@@ -4,6 +4,7 @@ import {
 	climate,
 	climateRange,
 	flood,
+	hydrostaticBasin,
 	phaseChange,
 	rainfall,
 	visible,
@@ -414,3 +415,56 @@ assert.equal(
 	null,
 );
 assert.equal(climate(scope, profiles, 3.9).anomaly, false);
+
+for (const line of readFileSync(
+	"benchmarks/fixtures/hydrostatic-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [size, ...row] = line.split(" ").map(Number);
+	const [widthM, depthM, rimM, waterM3, densityKgM3, gravityMps2, ...data] =
+		row.slice(0, size);
+	const spheres = Array.from({ length: data.length / 4 }, (_, i) => ({
+		centerM: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] as const,
+		radiusM: data[i * 4 + 3],
+	}));
+	const solve = () =>
+		hydrostaticBasin({
+			widthM,
+			depthM,
+			rimM,
+			waterM3,
+			densityKgM3,
+			gravityMps2,
+			spheres,
+		});
+	if (row.length === size) {
+		assert.throws(solve, RangeError);
+		continue;
+	}
+	const b = solve();
+	const actual = [
+		b.levelM,
+		b.displacedM3,
+		b.retainedM3,
+		b.spilledM3,
+		b.retainedKg,
+		b.reactionYN,
+		...b.spheres.flatMap((s) => [s.displacedM3, s.buoyancyN]),
+	];
+	assert.equal(actual.length, row.length - size);
+	for (const [i, x] of actual.entries())
+		assert.ok(
+			Math.abs(x - row[size + i]) <
+				(i === 4 ? 1e-8 : i >= 5 && i % 2 ? 1e-7 : 1e-10),
+		);
+	assert.ok(
+		Math.abs(b.levelM * widthM * depthM - b.displacedM3 - b.retainedM3) < 1e-10,
+	);
+	assert.ok(
+		Math.abs(
+			b.reactionYN + b.spheres.reduce((sum, s) => sum + s.buoyancyN, 0),
+		) < 1e-7,
+	);
+}

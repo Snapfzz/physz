@@ -210,3 +210,20 @@ const modules = [
 ```
 
 Each forcing carries timestamps, units, coordinates and source revision. Missing coverage must surface explicitly. Swap prescribed inputs for validated simulated providers only when ownership is unambiguous. Keep flood and slope failure labels in passive observers. Checkpoint exchanges at synchronized boundaries. Read the [delivery plan](PLAN.md#regional-worlds-and-feedback) before using this sketch.
+
+### Experimental hydrostatic query
+
+After building, import `hydrostaticBasin` from `./dist/sdk/environment.js`. This standalone query takes prescribed sphere positions in metres relative to the lower corner of a rectangular tank. Y points up. Positive gravity is a magnitude. The surface is horizontal. The idealized water has uniform density. Contact with walls, the floor or another sphere is unsupported. The water input is the volume before spillage.
+
+```ts
+const result = hydrostaticBasin({
+  widthM: 4, depthM: 4, rimM: 3, waterM3: 48,
+  densityKgM3: 1000, gravityMps2: 10,
+  spheres: [
+    { centerM: [1, 1, 2], radiusM: 0.5 },
+    { centerM: [3, 1, 2], radiusM: 0.5 }
+  ]
+});
+```
+
+The two submerged spheres displace π/3 m³ together. The same volume spills. Each receives 5000π/3 N upward. The signed vertical reaction on water is −10000π/3 N. The result excludes bed loads, impact, waves and fluid motion. The query never advances World time or applies forces to bodies.

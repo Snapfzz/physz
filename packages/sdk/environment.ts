@@ -1,4 +1,5 @@
 import type { ObservationRule, Plugin } from "./application.js";
+import { solveBasin } from "./bindings.js";
 import { assessScene } from "./scene.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
@@ -557,4 +558,60 @@ export function aboveElevation(
 			return null;
 		},
 	};
+}
+
+/** Experimental fixed-position spheres in still water. Y up from the tank floor. */
+export function hydrostaticBasin(tank: {
+	widthM: number;
+	depthM: number;
+	rimM: number;
+	waterM3: number;
+	densityKgM3: number;
+	gravityMps2: number;
+	spheres: readonly {
+		centerM: readonly [number, number, number];
+		radiusM: number;
+	}[];
+}) {
+	const header = [
+		tank.widthM,
+		tank.depthM,
+		tank.rimM,
+		tank.waterM3,
+		tank.densityKgM3,
+		tank.gravityMps2,
+	];
+	numbers(...header);
+	requireValue(Array.isArray(tank.spheres), "spheres");
+	const data = new Float64Array(6 + tank.spheres.length * 4);
+	data.set(header);
+	for (const [i, s] of tank.spheres.entries()) {
+		requireValue(
+			Array.isArray(s?.centerM) && s.centerM.length === 3,
+			"centerM",
+		);
+		numbers(...s.centerM, s.radiusM);
+		data.set(s.centerM, 6 + i * 4);
+		data[9 + i * 4] = s.radiusM;
+	}
+	try {
+		const result = solveBasin(data);
+		const [levelM, displacedM3, retainedM3, spilledM3, retainedKg, reactionYN] =
+			result;
+		return {
+			levelM,
+			displacedM3,
+			retainedM3,
+			spilledM3,
+			retainedKg,
+			reactionYN,
+			spheres: tank.spheres.map((_, i) => ({
+				displacedM3: result[6 + i * 2],
+				buoyancyN: result[7 + i * 2],
+			})),
+		};
+	} catch (error) {
+		if (typeof error !== "string") throw error;
+		throw RangeError(error);
+	}
 }

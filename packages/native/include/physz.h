@@ -61,6 +61,13 @@ PhysZStatus physz_v1_sphere_pairs(const double *data, uint32_t length, uint32_t 
 /* Relative start XYZ, end XYZ, constant effective radius in metres.
    Output is the entry-plane correction XYZ. Resolve initial overlap separately. */
 PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
+/* Static open tank, SI. Input width, depth, rim height, water volume,
+   density, gravity magnitude, then N XYZR rows. Origin at lower corner, Y up.
+   Output level, displaced, retained, spilled, retained mass, vertical reaction
+   on water, then (displaced volume, upward force) per sphere.
+   Length and capacity count doubles. Failure preserves output. */
+PhysZStatus physz_v1_hydrostatic(const double *input, uint32_t length,
+    double *out, uint32_t capacity);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

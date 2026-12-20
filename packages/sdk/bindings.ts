@@ -3,6 +3,7 @@ import {
 	dispatch,
 	flight_batch,
 	flight_step,
+	hydrostatic,
 	initSync,
 	mass_properties,
 	registry_edit,
@@ -71,3 +72,5 @@ export const sweepSphere: (
 	w: number,
 	r: number,
 ) => Float64Array = sweep_sphere;
+
+export const solveBasin: (input: Float64Array) => Float64Array = hydrostatic;

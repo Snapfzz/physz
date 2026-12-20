@@ -113,3 +113,9 @@ pub fn sweep_sphere(
         .ok_or("Invalid sweep")?
         .to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn hydrostatic(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::hydrostatic::solve(input)
+        .ok_or_else(|| "Invalid or unresolved hydrostatic basin".into())
+}

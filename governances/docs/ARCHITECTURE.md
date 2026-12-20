@@ -19,6 +19,10 @@ Applications declare the laws that apply. PhysZ schedules the systems, validates
 - **Composition.** Systems read the same starting snapshot and contribute changes. One owner commits each result. Distinguish previous-tick reads from same-tick dependencies. Reject missing providers, duplicate writers and same-tick cycles before execution.
 - **Portability.** Keep physics independent of meshes and cameras. Each model declares units, domain limits, test cases, tolerances and workload. Adding a second module should leave the host loop unchanged.
 
+## Physical state and passive observers
+
+[ADR-004](../adrs/ADR-004-observed-phenomena.md) distinguishes model outputs from passive observation. The application observation phase computes declared in-graph outputs such as energy. These participate in validation and replay. Passive observers run after commit and cannot supply same-tick dependencies. A downstream solver reads a physical quantity such as water pressure directly from its provider. It must continue operating when no observer is installed.
+
 ## Proposed interfaces
 
 | Surface | Language | Responsibility |

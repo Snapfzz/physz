@@ -6,6 +6,8 @@ Workspace 0.0.1 · [Foundations implementation checklist](FOUNDATIONS.md) · [Re
 
 PhysZ aims to make the physical rules of a world portable, programmable and testable. An application should be able to describe a world once, run it interactively or headlessly, and explain why a physical outcome followed from its inputs. A game, a science lesson, a simulation service and a novel can share the same definitions of materials, units and laws.
 
+A world evolves from its initial conditions, laws and physical inputs. Observers may describe the result at different scales without changing that evolution. [ADR-004](../adrs/ADR-004-observed-phenomena.md) defines the boundary.
+
 ### What the framework owns
 
 The NestJS analogy is inversion of control. The application chooses the rules and provides observations. PhysZ connects the modules, manages their lifetimes, schedules computation, validates results and publishes consistent state. A developer should be able to add a module or replace a provider without rewriting the host loop or editing framework internals. A library consumer can embed the runtime directly without a project generator, network service or required renderer.
@@ -127,7 +129,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
 | F32 | Balance water over a bounded area | F27 | WATER-1 | [Single interval](../../benchmarks/environment.ts) |
-| F33 | Assess river flooding | F32 | WATER-2 | [Constant-area basin](../../benchmarks/environment.ts) |
+| F33 | Compare water surface and bank elevation at one point | F32 | WATER-2 | [Constant-area basin](../../benchmarks/environment.ts) |
 | F34 | Track snow and ice transitions | F32,F02 | WATER-3 | [Melting point only](../../benchmarks/environment.ts) |
 | F35 | Resolve local weather | F28 | WEATHER-1 | [Exact scope](../../benchmarks/environment.ts) |
 | F36 | Integrate precipitation | F35,F32 | WEATHER-2 | [Disjoint intervals](../../benchmarks/environment.ts) |
@@ -136,6 +138,16 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F39 | Compare weather with seasonal ranges | F38,F35 | CLIMATE-2 | [Range anomaly](../../benchmarks/environment.ts) |
 | F40 | Separate historical and authored climates | F38 | CLIMATE-3 | [Explicit profile switch](../../benchmarks/environment.ts) |
 
+
+## State evolution and observation
+
+| ID | Feature | Needs | SRS | Exit evidence |
+|---|---|---|---|---|
+| F71 | Integrate regional water storage over successive intervals | F32,F58 | OBS-1 | Balance inputs once, retain storage, reject incomplete forcing |
+| F72 | Detect transitions between committed measurements | F12,F55 | OBS-2, OBS-3 | Zero, one and multiple observers produce the same physical trace |
+| F73 | Compare elevations across the same recorded world | F33,F61,F71,F72 | OBS-4 | Two thresholds, replay, reset and missing datum checks |
+
+Further models need separate physical evidence. Spatial routing requires terrain and fluxes between cells. Slope deformation requires a constitutive model, forces and material state. Deposition changes geometry for subsequent flow steps. Keep these mechanisms distinct from the names a host gives their outcomes.
 
 ## Playground · reference before runtime integration
 

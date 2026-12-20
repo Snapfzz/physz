@@ -87,7 +87,11 @@ A physical entity needs identity, a role and at least one capability. The role d
 | Thermal transfer | Thermal provider and clock | Temperature, capacity, link conductance and endpoints | Kelvin snapshot and energy check. Geometry is unnecessary for lumped bodies. |
 | Cloth | Substeps, gravity and optional wind | Topology, pins, seams, thickness and material | Mass from rest area and areal density. Missing wind remains distinguishable from calm air. |
 | Hearing | Sound rule and scoped evidence | Source excitation, path and listener assessment | A source alone cannot establish hearing. |
-| Flooding | Time, point and common datum | Level and bank intervals or validated basin geometry | Return missing evidence for unmatched datums. |
+| Bank elevation observation | Time, point and common datum | Level and bank intervals or validated basin geometry | Return missing evidence for unmatched datums. |
+
+### What belongs outside the world definition
+
+The world owns state. An observation rule owns a question about that state. Store the region, geometry and water budget in the physical configuration. Supply the threshold, comparison tolerance and reporting scope to the observer. Never require a list of possible disasters for a world to run. A narrative can supply an observed event as evidence without manufacturing its underlying physical history. See [ADR-004](../adrs/ADR-004-observed-phenomena.md).
 
 ### Worked dynamic example
 

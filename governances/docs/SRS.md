@@ -190,6 +190,13 @@ The [parameter tables and dependency matrix](WORLD-ENTITY.md) are normative for 
 - ENTITY-3. Accept one authority for each property. For a uniform sphere derive volume as 4πr³/3 and principal inertia as 2mr²/5. Derive mass from density times valid volume or use explicit mass. Derive heat capacity from mass times specific heat or use explicit capacity. Reject nonfinite or nonpositive required properties. The 7.26 kg, 0.06 m reference shall yield 0.0104544 kg·m² per principal axis within 1e-12 kg·m².
 - ENTITY-4. Commit creation, permitted updates and removal as one tick-boundary transaction. A failed edit preserves prior entities, links and generation numbers. Reject dangling links and stale handles. Reset restores the initial entities and invalidates prior handles.
 
-## 12. Open constraints
+## 12. Physical state and observations · F71–F73
+
+- OBS-1. A constant-area storage provider shall consume a complete water budget per interval, derive elevation from bed height and stored volume, and retain the committed volume for the next interval. Reject missing, duplicate or invalid interval budgets before publishing the affected tick. Reject direct commands to cause a named outcome.
+- OBS-2. Passive observers shall read immutable, adjacent committed frames. Installation, removal, count and evaluation order shall leave physics, commands, configuration identity and replay unchanged. A failing observer shall not roll back a committed tick or suppress an independent observer.
+- OBS-3. Emit enter or exit once per known change. An unknown endpoint cannot establish a transition. Compare the actual initial frame after construction or reset. Include the rule ID, revision, scope and tick. Disposing the application shall detach observers.
+- OBS-4. Compare water elevation and a supplied threshold only in a common vertical datum. Respect a nonnegative tolerance. Changing an observer threshold must not change storage. Preserve the cause of a physical intervention as an explicit recorded command. Assign no geographic extent, damage or soil stability from a point comparison.
+
+## 13. Open constraints
 
 Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

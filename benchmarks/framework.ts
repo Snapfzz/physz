@@ -17,6 +17,7 @@ import {
 	type Plugin,
 	replay,
 	thermal,
+	type Value,
 	verifyReplay,
 } from "../dist/sdk/systems.js";
 
@@ -421,3 +422,50 @@ assert.throws(
 		}),
 	/observer stopped/,
 );
+
+const nested = { n: 1 };
+const shallow = Object.freeze({ nested });
+const shared = createApplication(60, [
+	{
+		id: "share",
+		revision: "1",
+		phase: "loads",
+		config: null,
+		create: () => ({
+			shareUnchanged: true,
+			initial: null,
+			update: ({ tick }) => (tick === 3 ? { nested: { n: NaN } } : shallow),
+		}),
+	},
+]);
+const firstState = shared.step();
+nested.n = 2;
+assert.deepEqual(firstState.state.share, { nested: { n: 1 } });
+const secondState = shared.step();
+assert.deepEqual(secondState.state.share, { nested: { n: 2 } });
+assert.throws(() => shared.step(), /Fault in share/);
+assert.equal(shared.readState(), secondState);
+shared.dispose();
+
+const cyclic: Record<string, Value> = {};
+cyclic.loop = cyclic;
+const unsafeKeys = JSON.parse('{"__proto__":{"owned":42}}');
+const guarded = createApplication(1, [
+	{
+		id: "guard",
+		phase: "loads",
+		revision: "1",
+		config: null,
+		create: () => ({
+			initial: null,
+			shareUnchanged: true,
+			update: ({ tick }) => (tick === 1 ? unsafeKeys : cyclic),
+		}),
+	},
+]);
+const guardedFrame = guarded.step();
+assert.equal(Object.getPrototypeOf(guardedFrame.state.guard), Object.prototype);
+assert.ok(Object.hasOwn(guardedFrame.state.guard as object, "__proto__"));
+assert.throws(() => guarded.step(), /Fault in guard/);
+assert.equal(guarded.readState(), guardedFrame);
+guarded.dispose();

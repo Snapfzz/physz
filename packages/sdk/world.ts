@@ -551,6 +551,7 @@ function prepare(input: Simulation) {
 			create() {
 				motion = createMotion();
 				return {
+					shareUnchanged: true,
 					dispose: () => motion.free(),
 					initial,
 					update({ previous, commands, tick }) {
@@ -560,7 +561,14 @@ function prepare(input: Simulation) {
 						const prior = previous.entities as Snapshot;
 						const s = changes.length
 							? apply(prior, changes as Edit[])
-							: { ...prior, bodies: prior.bodies.map((b) => ({ ...b })) };
+							: {
+									...prior,
+									bodies: prior.bodies.map((b) =>
+										b.source.role === "static" && b.temperatureK === null
+											? b
+											: { ...b },
+									),
+								};
 						integrate(s, gravity, hz, motion, tick === 1 || changes.length > 0);
 						return s;
 					},

@@ -208,6 +208,9 @@ assert.ok(Object.isFrozen(body.source));
 const trace = Array.from({ length: 120 }, () => app.step());
 assert.ok(Math.abs(app.read(handle).positionM![1] - (1.96 - 4.905)) < 1e-10);
 assert.equal(body.positionM![1], 1.96);
+assert.equal(app.read(handle).source, body.source);
+assert.notEqual(app.read(handle).positionM, body.positionM);
+assert.ok(Object.isFrozen(app.read(handle).positionM));
 const noMotion = createWorld({
 	...input,
 	profile: "zero-gravity@1",
@@ -263,6 +266,20 @@ const moving: Entity = {
 	role: "kinematic",
 	trajectory: { velocityMps: [0, 1, 0] },
 };
+const stationary = createWorld({ ...input, entities: [marker] });
+const wall = stationary.handle("wall");
+const oldWall = stationary.read(wall);
+stationary.step();
+assert.equal(stationary.read(wall), oldWall);
+stationary.step([{ replace: wall, with: { ...marker, positionM: [0, 3, 0] } }]);
+assert.deepEqual(oldWall.positionM, [0, 0, 0]);
+assert.throws(() => stationary.read(wall));
+stationary.reset();
+assert.deepEqual(
+	stationary.read(stationary.handle("wall")).positionM,
+	[0, 0, 0],
+);
+stationary.dispose();
 trace.push(app.step([{ insert: marker }, { insert: moving }]));
 assert.equal(app.read(app.handle("lift")).positionM![1], 1 / 120);
 const old = app.handle("wall");

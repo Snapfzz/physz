@@ -29,6 +29,8 @@ export interface Context {
 	emit: (event: Value) => void;
 }
 export interface System {
+	/** Share unchanged branches of the previous validated frame by identity. */
+	shareUnchanged?: boolean;
 	initial: Value;
 	update: (ctx: Context) => Value;
 	dispose?: () => void;
@@ -99,6 +101,59 @@ function copy<T>(v: T): T {
 	const data = structuredClone(v);
 	check(data);
 	return data;
+}
+
+// Only the corresponding branch of our prior frame is trusted. A host can
+// freeze a wrapper without freezing its children.
+function capture(
+	value: Value,
+	prior: Value | undefined,
+	seen = new WeakMap<object, Value>(),
+): Value {
+	if (value === null || typeof value !== "object") {
+		check(value);
+		return value;
+	}
+	if (value === prior) return value;
+	const known = seen.get(value);
+	if (known !== undefined) {
+		if (!Object.isFrozen(known)) throw TypeError("Cyclic state");
+		return known;
+	}
+	if (Array.isArray(value)) {
+		const result: Value[] = [];
+		seen.set(value, result);
+		const before = Array.isArray(prior) ? prior : undefined;
+		for (let i = 0; i < value.length; i++)
+			result.push(
+				capture(
+					value[i],
+					before && Object.hasOwn(before, i) ? before[i] : undefined,
+					seen,
+				),
+			);
+		return Object.freeze(result);
+	}
+	const proto = Object.getPrototypeOf(value);
+	if (proto !== Object.prototype && proto !== null)
+		throw TypeError("Expected a data record");
+	const result: Record<string, Value> = {};
+	seen.set(value, result);
+	const before =
+		prior && typeof prior === "object" && !Array.isArray(prior)
+			? (prior as State)
+			: undefined;
+	for (const key of Object.keys(value)) {
+		const child = capture(
+			(value as State)[key],
+			before && Object.hasOwn(before, key) ? before[key] : undefined,
+			seen,
+		);
+		if (key === "__proto__")
+			Object.defineProperty(result, key, { value: child, enumerable: true });
+		else result[key] = child;
+	}
+	return Object.freeze(result);
 }
 
 function order(plugins: readonly Plugin[]) {
@@ -263,7 +318,9 @@ export function createApplication(
 						staged.push({ source: p.id, event: copy(event) });
 					},
 				});
-				state[p.id] = copy(value);
+				state[p.id] = s.shareUnchanged
+					? capture(value, frame.state[p.id])
+					: copy(value);
 			}
 			const candidate = Object.freeze({
 				tick: next,

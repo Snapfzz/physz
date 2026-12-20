@@ -7,7 +7,7 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "build": "cargo build --workspace --locked && tsc --target es2022 --moduleResolution bundler --module esnext --strict --noEmit --skipLibCheck packages/sdk/index.ts",
-    "test": "cargo test --workspace --locked && bun test benchmarks/preset.test.ts",
+    "test": "cargo test --workspace --locked && bun test ./benchmarks/preset.test.ts",
     "eval": "node --test benchmarks/*.test.mjs",
     "parity": "node benchmarks/parity.mjs",
     "sdk": "bun packages/sdk/build.mjs",

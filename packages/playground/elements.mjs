@@ -7,10 +7,8 @@ import {
 	Vector2,
 	WebGLRenderer,
 } from "three";
-import { initialize } from "../../dist/sdk/runtime.js";
 import shader from "./elements.glsl" with { type: "text" };
-
-const { sample } = await initialize();
+import { sample } from "./runtime.mjs";
 
 const element = (id) => document.getElementById(id);
 const text = (id, v) => {

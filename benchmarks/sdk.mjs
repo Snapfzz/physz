@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { initialize } from "../dist/sdk/runtime.js";
 import { initSync } from "../dist/sdk/bridge.js";
+import { initialize } from "../dist/sdk/runtime.js";
 import { pairStep } from "./thermal.mjs";
+
 const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
 const controller = new AbortController();
 const loading = initialize(controller.signal);
@@ -56,8 +57,10 @@ world.dispose();
 assert.throws(() => world.step());
 replay.dispose();
 console.log("SDK lifecycle, memory growth and replay passed");
+
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { localPose } from "../packages/playground/pose.mjs";
+
 for (const axis of ["Y", "Z"]) {
 	const up = axis === "Y" ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
 	const q = new Quaternion().setFromAxisAngle(up, Math.PI / 2);
@@ -101,6 +104,7 @@ assert.equal(broken.readState().tick, 1);
 broken.dispose();
 
 import { advance } from "../packages/playground/model.mjs";
+
 let water = { kg: 1, c: 20 },
 	reference = water;
 for (let tick = 0; tick < 900; tick++) {
@@ -110,4 +114,22 @@ for (let tick = 0; tick < 900; tick++) {
 	assert.ok(Math.abs(water.c - reference.c) < 1e-9);
 	assert.ok(Math.abs(water.kg - reference.kg) < 1e-9);
 	assert.equal(water.joules, watts);
+}
+
+for (const axis of ["Y", "Z"]) {
+	const pivot = new Vector3(1, 2, 3);
+	const parent = new Matrix4().makeRotationY(0.9).setPosition(-3, 5, 2);
+	const pose = {
+		position: new Vector3(4, 5, 6),
+		orientation: new Quaternion(),
+	};
+	const basis = new Matrix4().makeRotationX(axis === "Z" ? -Math.PI / 2 : 0);
+	const local = localPose(pose, pose, 1, parent, pivot, axis);
+	const roundTrip = pivot
+		.clone()
+		.applyMatrix4(basis)
+		.applyMatrix4(local)
+		.applyMatrix4(parent)
+		.applyMatrix4(basis.invert());
+	assert.ok(roundTrip.distanceTo(pose.position) < 1e-10);
 }

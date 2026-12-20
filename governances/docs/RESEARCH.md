@@ -23,3 +23,22 @@ Append decisions by date and feature. Follow [RB-003](../runbooks/RB-003-scienti
 Baseline 85cc8aa has no coupled immersion solution. Candidate owner is physz_core::hydrostatic. Queries on arXiv and MathWorld covered Archimedes bottom contact, errata and spherical cap volume. F. M. S. Lima, [arXiv manuscript (2011), sections 2.2 and 3](https://arxiv.org/pdf/1110.5264), motivates excluding sealed contact and treating the surrounding medium explicitly. Eric Weisstein, [Spherical Cap, equation 6](https://mathworld.wolfram.com/SphericalCap.html), supplies the analytic geometry. No imported code or calibration. Independent experimental validation and a publisher correction audit remain open.
 
 Predeclared checks for a rectangular tank under uniform gravity with negligible air density and surface tension. Compare dry, hemisphere and full sphere against 0, 2πr³/3 and 4πr³/3. Hold out two separated spheres and overflow. Compare absolute height and volume within 1e-10 m and m³, loads within 1e-7 N and mass within 1e-8 kg across Rust, WASM and C. Require opposite interface forces and volume closure. Reject invalid dimensions, contact, overlap and unresolved balance. Use f64 and at most 96 bisections. This static reference has no time step, mesh, random seed or fitted constants. No latency or scale claim until a matched benchmark is available. Defer production adoption pending independent review. Revisit before dynamic entry and on inconsistent measurements. Rollback removes the experimental entry point.
+
+## 2026-12-20 · F85–F87 · Quarterly coverage inventory
+
+Source revision c671427. The register contains two F77 entries. Missing means no algorithm review is recorded here, even if the implementation has tests or citations elsewhere. The responsible agent is the maintainer of the listed source area. Independent reviewers remain unassigned. Missing reviews are due in 2026 Q4 or before the next release, whichever comes first. Recheck every row in 2027 Q1 and on the triggers in SCI-3.
+
+| Source area under packages | Starting evidence under benchmarks | Review status and next independent check |
+| --- | --- | --- |
+| core/src/flight.rs and mass.rs | fixtures/flight-v1.txt and mass-v1.txt | Missing. Compare long-run pose and inertia with analytic rotations and asymmetric mass distributions. |
+| core/src/mechanics.rs | fixtures/mechanics.json | Missing. Check force balance and alternate load paths against solved structures. |
+| core/src/projectile.rs | No independent trace identified | Missing. Separate first-impact range from bounce and rolling distance. Require measured restitution and spin traces for each claimed surface. |
+| core/src/spatial.rs | fixtures/spatial-v1.txt and sweep-v1.txt | Missing. Compare candidate pairs and contact times against exhaustive small scenes including grazing contact. |
+| thermal/src/lib.rs and preset.rs | thermal.test.ts and fixtures/thermal-entity-v1.txt | Missing. Check isolated-pair relaxation separately from measured water properties and preset calibration. |
+| core/src/hydrostatic.rs | fixtures/hydrostatic-v1.txt | F77 static reference above awaits independent review. Repeat volume and load checks before coupling to motion. |
+| Rigid body entry into water | F77 literature entry above | Deferred. Obtain independent transient force and free-surface traces before claiming dynamic entry. |
+| sdk/environment.ts | environment.ts | Missing. Review storage, runoff, phase changes, weather and climate aggregation separately. Test inundation as an observed outcome against held-out water levels. |
+| sdk/cloth.ts | cloth-gravity.ts and cloth.ts | Missing. Compare drape, contact, moisture and heat responses with independent fabric measurements. |
+| sdk/evidence.ts and scene.ts | evidence.ts and scene.ts | Missing. Validate crossing and sound judgments on independently labeled cases including insufficient evidence. |
+
+SDK rows identify the orchestration or model under review. Verify Rust ownership per operation before extending any result to native engines. Record each completed review separately with its exact revision and evidence. Grouped rows remain open while any listed operation lacks a verdict.

@@ -1,6 +1,6 @@
 # PhysZ · Feature-driven delivery plan
 
-Workspace 0.0.1 · [Requirements](SRS.md) · [Architecture and proposed API](ARCHITECTURE.md) · [Estimation policy](../governances/ESTIMATES.md)
+Workspace 0.0.1 · [Requirements](SRS.md) · [Architecture and proposed API](ARCHITECTURE.md) · [Estimation policy](../ESTIMATES.md)
 
 ## Domain model
 
@@ -12,11 +12,11 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
-| F01 | Convert a nonzero clock rate to seconds | — | CLK | Done · [core](../packages/core/src/lib.rs) |
-| F02 | Advance one isolated thermal pair in Rust | F01 | HEAT | Done · [thermal](../packages/thermal/src/lib.rs) |
-| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../evals/thermal.test.mjs) run separately |
-| F04 | Describe a thermal link in TypeScript | — | DATA | Done · [types only](../packages/sdk/index.ts) |
-| F05 | Identify each reference measurement by revision | F03 | PERF | Done · [clean 0.0.1 sample](../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
+| F01 | Convert a nonzero clock rate to seconds | — | CLK | Done · [core](../../packages/core/src/lib.rs) |
+| F02 | Advance one isolated thermal pair in Rust | F01 | HEAT | Done · [thermal](../../packages/thermal/src/lib.rs) |
+| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../../evals/thermal.test.mjs) run separately |
+| F04 | Describe a thermal link in TypeScript | — | DATA | Done · [types only](../../packages/sdk/index.ts) |
+| F05 | Identify each reference measurement by revision | F03 | PERF | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
 | F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Planned · machine-readable error per target and tick |
 
 ## World and modules
@@ -61,6 +61,6 @@ Future research includes fluids, soft bodies, optics, electromagnetism and waves
 1. Establish cross-target evidence with F06. F07 can proceed independently. Do not expand the solver list until the reference path works.
 2. Complete F07–F13 in dependency order, then F14. Keep engine dependencies outside Rust models.
 3. Validate F15–F17 against real integrations. Complete F18–F19 before requesting release approval. F20–F26 are separate follow-up tracks.
-4. For each feature, record its owner, requirement, design delta, test and workload before implementation. Review the diff and evidence, then link the accepted commit and update the row. Reopen failed gates. Use the [runbook](../governances/runbooks/RB-001-check.md).
+4. For each feature, record its owner, requirement, design delta, test and workload before implementation. Review the diff and evidence, then link the accepted commit and update the row. Reopen failed gates. Use the [runbook](../runbooks/RB-001-check.md).
 
-**Forecast status:** unestimated for all open features. The [evidence ledger](../governances/ESTIMATES.md) has no comparable completed agent sessions with measured effort. Dependencies establish order only.
+**Forecast status:** unestimated for all open features. The [evidence ledger](../ESTIMATES.md) has no comparable completed agent sessions with measured effort. Dependencies establish order only.

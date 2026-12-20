@@ -2,7 +2,7 @@
 
 ## Scope and ownership
 
-Snapfzz maintains PhysZ under [Apache-2.0](../LICENSE). The framework includes the core, public interfaces, shared adapters, example presets, benchmarks and offline evaluations. Goozz UI is an optional consumer. Keep proprietary game code out of fixtures.
+Snapfzz maintains PhysZ under [Apache-2.0](../../LICENSE). The framework includes the core, public interfaces, shared adapters, example presets, benchmarks and offline evaluations. Goozz UI is an optional consumer. Keep proprietary game code out of fixtures.
 
 Snapfzz services can consume a released version of PhysZ. After v0.1, a candidate experiment is to submit a core version, seed and preset for headless batch simulation and return results with an error report. Local and hosted runs must meet the same tolerances. Authentication, quotas, billing, storage and worker orchestration belong in the service. Evaluate replay and latency before pursuing multiplayer.
 
@@ -86,4 +86,4 @@ For two isolated bodies with heat capacities of 100 J/K, initial temperatures of
 
 Add fields, buoyancy and Rapier, then try one preset across two solvers. Prioritize breakable links, fluids, optics and electromagnetism by game needs. Introduce a C ABI with handles, batched buffers and error codes when a native project needs it. Each Unity, Godot or Unreal integration must pass the fixtures, axis conversions and an exported player build.
 
-Follow the [validation runbook](../governances/runbooks/RB-001-check.md) and [workspace rules](../AGENTS.md). Before distributing, review target-specific Cargo and npm dependencies, generated code, WASM, fonts and assets. Prefer MIT, BSD and Apache-2.0. Retain applicable copyright, license, NOTICE and modification notices. Block distribution where rights remain unclear.
+Follow the [validation runbook](../runbooks/RB-001-check.md) and [workspace rules](../../AGENTS.md). Before distributing, review target-specific Cargo and npm dependencies, generated code, WASM, fonts and assets. Prefer MIT, BSD and Apache-2.0. Retain applicable copyright, license, NOTICE and modification notices. Block distribution where rights remain unclear.

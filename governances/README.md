@@ -1,5 +1,7 @@
 # Technical governance
 
+[Feature plan](docs/PLAN.md) · [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Documentation layout](adrs/ADR-002-docs.md)
+
 Snapfzz maintainers review technical changes. The owner approves license selection, public API breaks, publication and release. Business records stay in Solo Engineer HQ. Do not include customer data, secrets or commercial service code here.
 
 ## Contributions

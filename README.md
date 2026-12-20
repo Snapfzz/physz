@@ -3,11 +3,11 @@
 **Declare the laws. Simulate the world.**
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Status: experimental](https://img.shields.io/badge/status-experimental-orange)](docs/PLAN.md)
+[![Status: experimental](https://img.shields.io/badge/status-experimental-orange)](governances/docs/PLAN.md)
 
 PhysZ is an experimental physics framework for games. The goal is to describe a physical interaction once and reuse it across engines. The first model simulates heat exchange between two objects in contact.
 
-[Try it](#run-the-thermal-model) · [FDD plan](docs/PLAN.md) · [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Evaluations](evals/README.md) · [Benchmarks](benchmarks/README.md) · [Contributing](#contributing)
+[Try it](#run-the-thermal-model) · [FDD plan](governances/docs/PLAN.md) · [Requirements](governances/docs/SRS.md) · [Architecture](governances/docs/ARCHITECTURE.md) · [Evaluations](evals/README.md) · [Benchmarks](benchmarks/README.md) · [Contributing](#contributing)
 
 ## Run the thermal model
 

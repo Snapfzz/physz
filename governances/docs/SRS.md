@@ -47,7 +47,7 @@ The first product covers isolated thermal pairs, a typed browser integration and
 
 - HEAT-1. For a closed pair at constant capacities, conserve E = C₁T₁ + C₂T₂ and decay the temperature difference by exp(−Gh(1/C₁ + 1/C₂)) per tick. Equilibrium is E/(C₁+C₂). No external heat, phase transition or internal gradient is modeled.
 - HEAT-2. Zero G, separation or equal temperatures shall cause zero transfer. A contact change at tick 120 applies after 119 conducting ticks. Reconnection shall resume from current state. Never invert hot and cold ordering through passive exchange.
-- HEAT-3. For capacities 100 J/K each, temperatures 350 and 250 K and G = 10 W/K at 60 Hz, tick 300 shall be within 0.01 K of 318.394 and 281.606 K. Relative energy drift shall stay ≤ 1e-5 of positive initial energy. At zero initial energy require zero final energy. Also test unequal capacities, nonfinite values, zero capacity and negative conductance. Use the [reference cases](../evals/README.md).
+- HEAT-3. For capacities 100 J/K each, temperatures 350 and 250 K and G = 10 W/K at 60 Hz, tick 300 shall be within 0.01 K of 318.394 and 281.606 K. Relative energy drift shall stay ≤ 1e-5 of positive initial energy. At zero initial energy require zero final energy. Also test unequal capacities, nonfinite values, zero capacity and negative conductance. Use the [reference cases](../../evals/README.md).
 
 ### STATE · F12, F13
 
@@ -84,12 +84,12 @@ The first product covers isolated thermal pairs, a typed browser integration and
 
 - PERF-1. Report version, Git SHA, tree status, workload protocol, report schema, target, runtime, timestamp and sample counts. Preserve historical results. Exclude dirty or unverifiable runs from approved baselines. A JS reference batch average cannot certify runtime tick latency.
 - PERF-2. Measure 20, 100 and 500 independent pairs after warm-up. The initial desktop target is p95 below 2 ms per full tick for 100 pairs. Include commands and state reads. Record load time, memory, compressed size, solver time and rendering separately. Mobile results require separate hardware evidence.
-- PERF-3. Compare compressed size against the last approved equivalent build. Growth above 15% requires investigation before acceptance. Set absolute ceilings only after reviewing the first consumer build. Missing baselines require manual review. See [measurement policy](../benchmarks/README.md).
+- PERF-3. Compare compressed size against the last approved equivalent build. Growth above 15% requires investigation before acceptance. Set absolute ceilings only after reviewing the first consumer build. Missing baselines require manual review. See [measurement policy](../../benchmarks/README.md).
 
 ### REL · F19 and all release candidates
 
-- REL-1. Run the [locked validation workflow](../governances/runbooks/RB-001-check.md) from a clean checkout. Ship only after all mandatory feature tests pass, artifacts match version metadata and rollback to the previous approved build has been rehearsed. Block a first release until removal and clean reinstall have been tested.
-- REL-2. Keep the runtime offline and telemetry-free. Validate external configuration, bounded buffer sizes and IDs. Do not store secrets, user identifiers or private traces in shared reports. Handle security disclosures privately under [governance](../governances/README.md).
+- REL-1. Run the [locked validation workflow](../runbooks/RB-001-check.md) from a clean checkout. Ship only after all mandatory feature tests pass, artifacts match version metadata and rollback to the previous approved build has been rehearsed. Block a first release until removal and clean reinstall have been tested.
+- REL-2. Keep the runtime offline and telemetry-free. Validate external configuration, bounded buffer sizes and IDs. Do not store secrets, user identifiers or private traces in shared reports. Handle security disclosures privately under [governance](../README.md).
 - REL-3. Retain Apache-2.0 notices and review transitive licenses per target. Version presets independently. Document migration and deprecation before breaking public contracts. Require explicit owner approval to publish.
 - REL-4. Each new model requires validity limits, units, independent reference, edge cases, tolerance and benchmark workload. Each change shall cite the FDD row, requirement IDs and acceptance evidence. Track unresolved failures and superseding decisions in the engineering record.
 

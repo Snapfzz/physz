@@ -1,7 +1,11 @@
 # Goozz PhysZ
 
-Framework mô phỏng vật lý thời gian thực cho game. Three.js là tích hợp đầu tiên. Tên repo dự kiến `goozz-ui/physZ`, npm `@goozz-ui/physz`. Chưa phát hành.
+Declare the laws. Simulate the world.
 
-[Plan triển khai và tiêu chí nghiệm thu](PLAN.md)
+Framework vật lý nhúng trực tiếp vào game. Game khai báo mô hình, tham số và nguồn dữ liệu. PhysZ điều phối các hệ vật lý theo từng bước thời gian, kiểm tra kết quả và phát sự kiện.
 
-Z gợi chiều sâu mô phỏng. Hướng đứng do adapter và preset xác định. Người dùng có thể bắt đầu với một cảnh mẫu, hoặc nhúng runtime vào game hiện tại mà không cần CLI.
+API đầu tiên dùng TypeScript cho Three.js. Lõi Rust chạy qua WebAssembly trên web. Các engine native sau này dùng chung lõi qua C ABI.
+
+[Kế hoạch, ví dụ API và tiêu chí nghiệm thu](PLAN.md)
+
+Đang ở giai đoạn thiết kế. Tên dự kiến là `goozz-ui/physZ` trên GitHub và `@goozz-ui/physz` trên npm.

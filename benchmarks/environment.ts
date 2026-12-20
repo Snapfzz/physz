@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
 	climate,
 	climateRange,
@@ -374,3 +375,42 @@ assert.equal(
 	climate({ ...station, period: "2024-02" }, [january.profile], 3.3).anomaly,
 	null,
 );
+
+const winters: Record<string, number[]> = JSON.parse(
+	readFileSync("benchmarks/fixtures/boston-winter-tmax.json", "utf8"),
+);
+const daily: number[] = [];
+assert.equal(Object.keys(winters).length, 90);
+for (let year = 1991; year <= 2020; year++) {
+	for (const [y, m] of [
+		[year - 1, 12],
+		[year, 1],
+		[year, 2],
+	]) {
+		const days = winters[String(y * 100 + m)];
+		assert.equal(days.length, new Date(Date.UTC(y, m, 0)).getUTCDate());
+		for (const value of days) {
+			assert.ok(Number.isInteger(value) && value !== -9999);
+			daily.push(value / 10);
+		}
+	}
+}
+const scope = { ...station, period: "DJF 1991–2020" };
+const winterRange = climateRange(scope, daily, 0.25, 0.75);
+assert.equal(winterRange.observed, 2708);
+assert.equal(winterRange.coverage, 1);
+assert.ok(winterRange.profile);
+assert.equal(winterRange.profile.lowerC, 0.6);
+assert.equal(winterRange.profile.upperC, 7.8);
+assert.equal(climate(scope, [winterRange.profile], 3.9).anomaly, false);
+const masked = daily.slice() as (number | null)[];
+masked[0] = null;
+assert.equal(climateRange(scope, masked, 0.25, 0.75).coverage, 2707 / 2708);
+const alternate = { ...scope, kind: "authored" as const };
+const profiles = [winterRange.profile, { ...alternate, lowerC: 4, upperC: 10 }];
+assert.equal(climate(alternate, profiles, 3.9).anomaly, true);
+assert.equal(
+	climate({ ...alternate, revision: 2 }, profiles, 3.9).anomaly,
+	null,
+);
+assert.equal(climate(scope, profiles, 3.9).anomaly, false);

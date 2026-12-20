@@ -192,3 +192,51 @@ const depth = (f: Frame) =>
 assert.ok(depth(fold.readState()) > 0);
 assert.ok(depth(fold.step()) < 1e-8);
 fold.dispose();
+
+const pinned = overlap.positions.map((_, i) => i);
+const fixed = createApplication(60, [
+	fabricSystem({ ...overlap, pins: pinned }),
+]);
+for (const tick of [1, 2, 3]) {
+	fixed.enqueue({
+		tick,
+		target: "cloth",
+		value: fabricPose({
+			pins: overlap.positions,
+			windMps: null,
+			sphere: tick < 3 ? { center: [0, 0, 0], radiusM: 0.1 } : null,
+		}),
+	});
+	const contact = fixed.step().state.cloth as {
+		sphereOverlapSeconds: number;
+		selfOverlapSeconds: number;
+		overlapSeconds: number;
+	};
+	assert.equal(contact.sphereOverlapSeconds, tick < 3 ? tick / 60 : 0);
+	assert.equal(contact.selfOverlapSeconds, tick / 60);
+	assert.equal(contact.overlapSeconds, tick / 60);
+}
+fixed.dispose();
+
+const sheet = {
+	...panel(3, 3, "cotton", 0.2),
+	pins: [],
+	gravityMps2: 0,
+	substeps: 4,
+};
+const sweep = createApplication(60, [fabricSystem(sheet)]);
+const [x, y] = sheet.positions[4];
+for (const tick of [1, 2]) {
+	sweep.enqueue({
+		tick,
+		target: "cloth",
+		value: fabricPose({
+			pins: [],
+			windMps: null,
+			sphere: { center: [x, y, tick === 1 ? -0.2 : 0.2], radiusM: 0.12 },
+		}),
+	});
+	sweep.step();
+}
+assert.ok(state(sweep.readState()).positions[4][2] > 0.1);
+sweep.dispose();

@@ -278,7 +278,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "4",
+		revision: "5",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -294,7 +294,9 @@ export function fabricSystem(input: Pattern): Plugin {
 				pins: pins.map((i) => rest[i]),
 				sphere: null,
 			};
-			let overlapSeconds = 0;
+			let overlapSeconds = 0,
+				sphereOverlapSeconds = 0,
+				selfOverlapSeconds = 0;
 			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
 
 			function snapshot() {
@@ -327,6 +329,8 @@ export function fabricSystem(input: Pattern): Plugin {
 					seamGapM,
 					selfPenetrationM: selfContact(false),
 					penetrationM,
+					sphereOverlapSeconds,
+					selfOverlapSeconds,
 					overlapSeconds,
 					airKnown: pose.windMps !== null,
 				};
@@ -456,7 +460,17 @@ export function fabricSystem(input: Pattern): Plugin {
 								step / substeps,
 							);
 						}
-						const sphere = pose.sphere;
+						let sphere = pose.sphere;
+						if (sphere && prev.sphere && step < substeps) {
+							const center: Vec = [...prev.sphere.center];
+							add(center, sub(sphere.center, center), step / substeps);
+							sphere = {
+								center,
+								radiusM:
+									prev.sphere.radiusM +
+									((sphere.radiusM - prev.sphere.radiusM) * step) / substeps,
+							};
+						}
 						for (let iteration = 0; iteration < 4; iteration++) {
 							for (const i of queue) {
 								if (!inverse[i]) continue;
@@ -498,7 +512,16 @@ export function fabricSystem(input: Pattern): Plugin {
 						Math.max(result.penetrationM, result.selfPenetrationM) > 1e-6
 							? overlapSeconds + dt
 							: 0;
-					return { ...result, overlapSeconds };
+					sphereOverlapSeconds =
+						result.penetrationM > 1e-6 ? sphereOverlapSeconds + dt : 0;
+					selfOverlapSeconds =
+						result.selfPenetrationM > 1e-6 ? selfOverlapSeconds + dt : 0;
+					return {
+						...result,
+						overlapSeconds,
+						sphereOverlapSeconds,
+						selfOverlapSeconds,
+					};
 				},
 			};
 		},

@@ -7,6 +7,8 @@ import {
 	type SoundRequest,
 } from "../dist/sdk/evidence.js";
 
+import { assessScene, type SceneRequest } from "../dist/sdk/scene.js";
+
 const q = {
 	world: "w",
 	branch: "A",
@@ -95,6 +97,9 @@ const hearing: SoundRequest = {
 		{ id: "source", condition: "sourceActive", value: true },
 	],
 };
+const coldStart = performance.now();
+const firstSound = assessSound(leaves);
+const firstCallMs = performance.now() - coldStart;
 assert.deepEqual(
 	assessSound({ ...leaves, season: "summer" }),
 	assessSound(leaves),
@@ -110,7 +115,7 @@ assert.equal(
 	}).reason,
 	"conflict",
 );
-const labels: [SoundRequest, string][] = [
+const labels: [SoundRequest, ReturnType<typeof assessSound>["verdict"]][] = [
 	[winter, "insufficient_evidence"],
 	[leaves, "plausible"],
 	[vacuum, "contradicted"],
@@ -131,34 +136,79 @@ const start = performance.now();
 const results = assessBatch(requests);
 const elapsedMs = performance.now() - start;
 assert.deepEqual(results, assessBatch(requests.reverse()));
-let errors = 0,
-	abstentions = 0,
-	falseContradictions = 0,
-	missedContradictions = 0;
-const counts = new Map<string, number>();
+const crossing: SceneRequest = {
+	claimId: q.claimId,
+	scope: { location: q.location, time: String(q.at), datum: q.datum },
+	model: "bank_overtopping",
+	version: 1,
+	toleranceM: q.toleranceM,
+	facts: [bank.fact, level.fact],
+	assumptions: [],
+};
+const mixed = assessBatch([crossing, ...requests]);
+assert.deepEqual(mixed, assessBatch([...requests, crossing]));
+assert.deepEqual(mixed.get(q.claimId), assessScene(crossing));
+assert.deepEqual(mixed.get(leaves.claimId), firstSound);
+assert.throws(
+	() => assessBatch([winter, { ...crossing, claimId: winter.claimId }]),
+	/Duplicate claim/,
+);
+
+const warmStart = performance.now();
+const singles = requests.map(assessSound);
+const warmMeanMs = (performance.now() - warmStart) / requests.length;
+for (const single of singles)
+	assert.deepEqual(results.get(single.claimId), single);
+const byVerdict = Object.fromEntries(
+	["plausible", "contradicted", "insufficient_evidence", "unsupported"].map(
+		(key) => [key, { expected: 0, predicted: 0, missed: 0, falsePositive: 0 }],
+	),
+);
+const gaps = [];
+let errors = 0;
 for (const [request, expected] of labels) {
 	const result = results.get(request.claimId)!;
-	assert.deepEqual(result, assessSound(request));
-	counts.set(result.verdict, (counts.get(result.verdict) ?? 0) + 1);
-	if (
-		result.verdict === "insufficient_evidence" ||
-		result.verdict === "unsupported"
-	)
-		abstentions++;
-	if (result.verdict !== expected) {
+	const actual = result.verdict;
+	byVerdict[expected].expected++;
+	byVerdict[actual].predicted++;
+	if (actual !== expected) {
 		errors++;
-		if (result.verdict === "contradicted") falseContradictions++;
-		if (expected === "contradicted") missedContradictions++;
+		byVerdict[expected].missed++;
+		byVerdict[actual].falsePositive++;
 	}
+	if (result.missing.length)
+		gaps.push({
+			claimId: request.claimId,
+			reason: result.reason,
+			conditions: result.missing,
+		});
 }
-console.log({
-	protocol: "sound-dev-v1",
-	n: results.size,
-	counts,
-	abstentions,
-	errors,
-	falseContradictions,
-	missedContradictions,
-	elapsedMs,
-});
+const decided =
+	byVerdict.plausible.predicted + byVerdict.contradicted.predicted;
+console.log(
+	JSON.stringify({
+		protocol: "sound-dev-v2",
+		ruleRevision: 1,
+		scope: winter.scope,
+		cache: "none",
+		n: results.size,
+		evidenceCount: requests.reduce((n, r) => n + r.evidence.length, 0),
+		decided,
+		coverage: decided / results.size,
+		abstentions: results.size - decided,
+		byVerdict,
+		gaps,
+		errors,
+		firstCallMs,
+		warmMeanMs,
+		batchMs: elapsedMs,
+		claimsPerSecond: elapsedMs > 0 ? (1000 * results.size) / elapsedMs : null,
+		processPeakRssKiB: process.resourceUsage().maxRSS,
+	}),
+);
+assert.equal(decided, 3);
+assert.deepEqual(
+	gaps.map((g) => g.claimId),
+	["winter", "heard"],
+);
 assert.equal(errors, 0);

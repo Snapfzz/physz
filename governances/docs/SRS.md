@@ -112,7 +112,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ### ASSESS · F31
 
-- ASSESS-1. Batch results shall match single-query results by claim ID regardless of input order. Report coverage, per-verdict errors, missing evidence and latency separately from simulation ticks. Follow the [evaluation protocol](../../benchmarks/README.md).
+- ASSESS-1. Batch results shall match single-query results by claim ID regardless of input order. Reject duplicate claim IDs across model families. Define coverage as plausible plus contradicted decisions divided by all claims. Report unsupported and insufficient evidence separately as abstentions. For each verdict report expected and predicted totals, missed cases and false positives. Identify evidence gaps by claim and reason. Measure first-call, warm single-query and batch latency separately from simulation ticks. Follow the [evaluation protocol](../../benchmarks/README.md).
 
 ## 7. Environmental conditions
 

@@ -5,6 +5,7 @@ import {
 	createTimeline,
 	dispatchPlan,
 	providerOrder,
+	replayFrames,
 } from "../dist/sdk/bindings.js";
 import { initialize } from "../dist/sdk/runtime.js";
 import { supports } from "../dist/sdk/supports.js";
@@ -362,3 +363,61 @@ assert.deepEqual(replay(makeQueue, queued.recording()), queued.readState());
 queued.reset();
 for (let i = 0; i < 7; i++) assert.deepEqual(queued.step().state.q, []);
 queued.dispose();
+
+for (const line of readFileSync(
+	"benchmarks/fixtures/replay-driver-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [ticks, diverge, fail, status, first, count] = line
+		.split(" ")
+		.map(Number);
+	let calls = 0;
+	const error = Error("provider fault");
+	const run = () =>
+		replayFrames(ticks, {
+			frame(tick) {
+				assert.equal(tick, ++calls);
+				if (tick === fail) throw error;
+				return tick !== diverge;
+			},
+		});
+	if (status === 2) assert.throws(run, (e) => e === error);
+	else assert.equal(run(), first);
+	assert.equal(calls, count);
+}
+const original = makeQueue();
+const reference = [original.step(), original.step(), original.step()];
+const recording = original.recording();
+original.dispose();
+const wrong = reference.slice();
+wrong[1] = { ...reference[1], state: { q: [42] } };
+assert.throws(
+	() =>
+		verifyReplay(
+			() => {
+				wrong[1] = reference[1];
+				return makeQueue();
+			},
+			recording,
+			wrong,
+		),
+	/Divergence at tick 2/,
+);
+assert.throws(
+	() =>
+		replay(() => {
+			const a = makeQueue();
+			a.step();
+			return a;
+		}, recording),
+	/fresh application/,
+);
+assert.throws(
+	() =>
+		replay(makeQueue, recording, () => {
+			throw Error("observer stopped");
+		}),
+	/observer stopped/,
+);

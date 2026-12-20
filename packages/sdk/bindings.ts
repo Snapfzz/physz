@@ -8,6 +8,7 @@ import {
 	initSync,
 	mass_properties,
 	registry_edit,
+	replay_frames,
 	schedule,
 	sphere_pairs,
 	sweep_sphere,
@@ -82,3 +83,8 @@ export const createTimeline: () => {
 	commit(tick: number, count: number): boolean;
 	free(): void;
 } = () => CommandTimeline.empty();
+
+export const replayFrames: (
+	ticks: number,
+	host: { frame(tick: number): boolean },
+) => number = replay_frames;

@@ -64,3 +64,35 @@ fn timeline_v1() {
     assert!(bounded.commit(1, 65536));
     assert!(!bounded.enqueue(2));
 }
+
+/// Fixed replay protocol. Hosts publish a committed frame for each requested
+/// tick and report whether its observables match. Zero means all matched.
+pub fn replay<E>(ticks: u32, mut frame: impl FnMut(u32) -> Result<bool, E>) -> Result<u32, E> {
+    for tick in 1..=ticks {
+        if !frame(tick)? {
+            return Ok(tick);
+        }
+    }
+    Ok(0)
+}
+
+#[test]
+fn replay_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/replay-driver-v1.txt").lines() {
+        let v: Vec<u32> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let mut calls = 0;
+        let result = replay(v[0], |tick| {
+            calls += 1;
+            assert_eq!(tick, calls);
+            if tick == v[2] {
+                return Err(());
+            }
+            Ok(tick != v[1])
+        });
+        assert_eq!(result.ok(), (v[3] != 2).then_some(v[4]));
+        assert_eq!(calls, v[5]);
+    }
+}

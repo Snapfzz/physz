@@ -77,6 +77,12 @@ PhysZStatus physz_v1_timeline_enqueue(PhysZHandle id, uint64_t tick);
 PhysZStatus physz_v1_timeline_due(PhysZHandle id, uint32_t *out, uint32_t capacity, uint32_t *written);
 PhysZStatus physz_v1_timeline_commit(PhysZHandle id, uint64_t tick, uint32_t count);
 PhysZStatus physz_v1_timeline_destroy(PhysZHandle id);
+/* Synchronous fixed replay, up to 1,000,000 ticks. Host initializes a fresh
+   matching world. Callback returns 1 for a matching committed frame, 0 on
+   divergence or -1 on failure. It must not unwind across the ABI. OK writes
+   the first divergent tick or zero for agreement. Failure preserves first. */
+typedef int32_t (*PhysZReplayFrame)(void *host, uint32_t tick);
+PhysZStatus physz_v1_replay_frames(uint32_t ticks, void *host, PhysZReplayFrame frame, uint32_t *first);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

@@ -9,6 +9,13 @@ static void *foreign_thread(void *handle) {
     return NULL;
 }
 
+struct ReplayCheck { uint32_t mismatch, fault, calls; };
+static int32_t compare_frame(void *opaque, uint32_t tick) {
+    struct ReplayCheck *check = opaque;
+    assert(tick == ++check->calls);
+    return tick == check->fault ? -1 : tick != check->mismatch;
+}
+
 int main(void) {
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);
@@ -217,6 +224,23 @@ int main(void) {
     fclose(rows);
     assert(physz_v1_timeline_destroy(timeline)==PHYSZ_OK);
     assert(physz_v1_timeline_enqueue(timeline,5)==PHYSZ_INVALID_HANDLE);
+    rows=fopen("benchmarks/fixtures/replay-driver-v1.txt","r");
+    assert(rows);
+    count=0;
+    unsigned ticks, verdict, first, calls;
+    struct ReplayCheck test={0};
+    while(fscanf(rows,"%u%u%u%u%u%u",&ticks,&test.mismatch,&test.fault,&verdict,&first,&calls)==6){
+        test.calls=0;
+        uint32_t actual=999;
+        int status=physz_v1_replay_frames(ticks,&test,compare_frame,&actual);
+        assert(status==(verdict==2?PHYSZ_STEP:PHYSZ_OK));
+        assert(actual==(verdict==2?999:first) && calls==test.calls);
+        count++;
+    }
+    assert(feof(rows) && count==7);
+    fclose(rows);
+    assert(physz_v1_replay_frames(1000001,&test,compare_frame,&first)==PHYSZ_LIMIT);
+    assert(physz_v1_replay_frames(1,&test,NULL,&first)==PHYSZ_POINTER);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

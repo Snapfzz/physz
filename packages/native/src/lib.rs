@@ -48,6 +48,33 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_replay_frames(
+        ticks: u32,
+        host: *mut std::ffi::c_void,
+        frame: Option<unsafe extern "C" fn(*mut std::ffi::c_void, u32) -> i32>,
+        first: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(first)?;
+            let callback = frame.ok_or(Error::Pointer)?;
+            if ticks > 1_000_000 {
+                return Err(Error::Limit);
+            }
+            let result = physz_core::timeline::replay(ticks, |tick| {
+                // SAFETY: synchronous callback and context stay live throughout replay.
+                match unsafe { callback(host, tick) } {
+                    1 => Ok(true),
+                    0 => Ok(false),
+                    _ => Err(Error::Step),
+                }
+            })?;
+            // SAFETY: caller supplies one writable result outside callback storage.
+            unsafe { first.write(result) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_timeline_create(out: *mut u64) -> i32 {
         boundary(|| {
             check(out)?;

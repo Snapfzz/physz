@@ -139,3 +139,24 @@ impl CommandTimeline {
         tick.fract() == 0.0 && self.0.commit(tick as u64, count)
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+mod replay_driver {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(typescript_type = "ReplayHost")]
+        pub type Host;
+        #[wasm_bindgen(method, structural, catch)]
+        fn frame(this: &Host, tick: u32) -> Result<bool, JsValue>;
+    }
+    #[wasm_bindgen(typescript_custom_section)]
+    const HOST: &str = "export interface ReplayHost { frame(tick: number): boolean; }";
+    #[wasm_bindgen]
+    pub fn replay_frames(ticks: u32, host: &Host) -> Result<u32, JsValue> {
+        if ticks > 1_000_000 {
+            return Err(JsValue::from_str("Invalid workload"));
+        }
+        physz_core::timeline::replay(ticks, |tick| host.frame(tick))
+    }
+}

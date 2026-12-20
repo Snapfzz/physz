@@ -1,4 +1,9 @@
-import { createTimeline, dispatchPlan, providerOrder } from "./bindings.js";
+import {
+	createTimeline,
+	dispatchPlan,
+	providerOrder,
+	replayFrames,
+} from "./bindings.js";
 // Synchronous world orchestration. Factories own resources, never the host clock.
 export type Value =
 	| number
@@ -409,8 +414,17 @@ export function createApplication(
 /** The caller supplies fresh deterministic factories for the matching build. */
 export function replay(
 	create: () => Application,
+	record: Recording,
+	observe?: (frame: Frame) => void,
+) {
+	return runReplay(create, record, observe);
+}
+
+function runReplay(
+	create: () => Application,
 	{ ticks, identity, commands }: Recording,
 	observe?: (frame: Frame) => void,
+	expected?: readonly Frame[],
 ) {
 	if (
 		!Number.isSafeInteger(ticks) ||
@@ -421,31 +435,48 @@ export function replay(
 	)
 		throw RangeError("Invalid workload");
 	const inputs = copy(commands);
+
+	if (
+		expected !== undefined &&
+		(!Array.isArray(expected) || expected.length !== ticks)
+	)
+		throw Error("Incomplete trace");
+	const reference =
+		expected === undefined
+			? undefined
+			: Array.from(expected, (f) => JSON.stringify(copy(f)));
 	const app = create();
 	try {
-		if (app.recording().identity !== identity)
-			throw Error("Configuration mismatch");
+		const initial = app.recording();
+		if (initial.identity !== identity) throw Error("Configuration mismatch");
+		if (initial.ticks !== 0 || initial.commands.length !== 0)
+			throw Error("Expected fresh application");
 		for (const command of inputs) app.enqueue(command);
-		for (let i = 0; i < ticks; i++) {
-			const frame = app.step();
-			observe?.(frame);
-		}
+		const first = replayFrames(ticks, {
+			frame(tick) {
+				const current = app.step();
+				if (
+					current.tick !== tick ||
+					(reference && JSON.stringify(current) !== reference[tick - 1])
+				)
+					return false;
+				observe?.(current);
+				return true;
+			},
+		});
+		if (first) throw Error("Divergence at tick " + first);
 		return app.readState();
 	} finally {
 		app.dispose();
 	}
 }
-
 export function verifyReplay(
 	create: () => Application,
 	record: Recording,
 	expected: readonly Frame[],
 ) {
-	if (expected.length !== record.ticks) throw Error("Incomplete trace");
-	return replay(create, record, (frame) => {
-		if (JSON.stringify(frame) !== JSON.stringify(expected[frame.tick - 1]))
-			throw Error("Divergence at tick " + frame.tick);
-	});
+	if (!Array.isArray(expected)) throw Error("Incomplete trace");
+	return runReplay(create, record, undefined, expected);
 }
 
 export interface ObservationRule {

@@ -1,0 +1,25 @@
+# Host integration and offline candidate review
+
+## Scope
+
+The thermal candidate remains private. Engineering checks do not authorize publication. The host integrations live in separate repositories and require their respective changes plus the locally built SDK.
+
+| Feature | Requirement | Local revision and evidence |
+| --- | --- | --- |
+| F16 | HOST-2 | Basic Science 880b266. The energy lesson imports the SDK only with `?lab=thermal`. Chromium checked the rendered English page, static output at 2 s (333.52 and 266.48 K), analytical agreement, live updates, pause, resume and pagehide cleanup. All 260 simulation tests passed using the existing knowledge export. The VM had Lean 4.36, so the 4.37 export was not regenerated. |
+| F17 | HOST-3 | Orbit a5fffab. The optional thermal view retains Cannon's clock. Seven tests passed, including a synthetic separation trace and actual static support contacts. Vite built the application. No change to Space Inhabitats. |
+| F18 | PERF-1–3 | PhysZ 497af6a. [Candidate report](../../benchmarks/results/sdk-pair-v2-497af6a.json) and [reference](../../benchmarks/results/sdk-pair-v2-f8bcf31.json). The 100-pair p95 includes input and snapshot copies. Gzip refers to the five loaded ESM files. Report memory separately. No absolute memory ceiling has been approved. |
+| F19 | REL-1–4 | Same revision. Clean locked build, 34 tests, SDK lifecycle checks, 7,200 parity comparisons, notice generation, two offline installations and removals passed. The reference is provisional and requires review before release. |
+
+## Reproduce
+
+1. In an isolated, clean checkout follow [RB-001](RB-001-check.md). Run `bun install --frozen-lockfile` then `bun run candidate`. Save the final JSON outside the checkout. Reject incomplete reports, p95 at or above the configured 100-pair limit or compressed growth over the configured threshold. Review changes to the file list, workload and machine before accepting comparisons.
+2. Copy the generated JavaScript files from dist/sdk with LICENSE and THIRD_PARTY_NOTICES into the Basic Science web/static/vendor/physz or Orbit public/physz directory. Never combine outputs from different revisions. Keep the SDK private. For a public build review all transitive notices, the included WASM glue, the target toolchain and host assets separately.
+3. In Basic Science run the locked site build, simulation tests and the energy lesson with and without the query. In Orbit run the locked build and `node --test cargo.test.mjs thermal.test.mjs`. Check the thermal view with `?lab=thermal`. Without the query neither application needs the SDK.
+4. For this first candidate, remove the installed package and reinstall it into a clean consumer as exercised by [the candidate check](../../benchmarks/candidate.mjs). Disable the query to return to the original host experience. For later releases retain the previous approved package and restore it as a unit, then rerun consumer checks and replay compatible fixtures before rollout.
+
+## Compatibility and limits
+
+Schema 1 and the public command format remain unchanged. No preset migration is required. A future incompatible change needs a new schema identifier, a tested conversion, a deprecation window and owner approval. Retain the original input for rollback.
+
+Presets are limited to 4 MiB and elapsed catch-up to 3,600 ticks. The runtime caps pending commands plus undrained events at 65,536. The SDK caps recorded commands at one million per reset. Export the recording before resetting. These are initial safety limits for local testing. They do not establish production capacity. Never publish private recordings.

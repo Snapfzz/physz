@@ -58,10 +58,10 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 |---|---|---|---|---|
 | F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB | Implemented · [verification](FOUNDATIONS.md#completion-record) · Clean offline ESM consumer creates, steps, reads and disposes a world. Retry failed WASM initialization without a second loop |
 | F15 | Render thermal state in Three.js | F14 | HOST | Implemented · [verification](FOUNDATIONS.md#completion-record) · Playground renders SDK snapshots. Verify parent transforms, axis round trips and headless replay equivalence |
-| F16 | Compare the Basic Science scene with theory | F15 | HOST | Static, paused and live modes, chart and cleanup |
-| F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST | Existing Cannon motion tests and heat-on-contact trace |
-| F18 | Enforce runtime and distribution budgets | F16,F17 | PERF | Full tick samples, memory and compressed size report |
-| F19 | Validate a candidate distribution offline | F18 | REL | Locked build, dependency notices, migration and rollback rehearsal |
+| F16 | Compare the Basic Science scene with theory | F15 | HOST | [Locally verified](../runbooks/RB-002-candidate.md) · Static, paused and live modes, chart and cleanup |
+| F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST | [Locally verified](../runbooks/RB-002-candidate.md) · Existing Cannon motion tests and heat-on-contact trace |
+| F18 | Enforce runtime and distribution budgets | F16,F17 | PERF | [Locally verified](../runbooks/RB-002-candidate.md) · Full tick samples, memory and compressed size report |
+| F19 | Validate a candidate distribution offline | F18 | REL | [Locally verified](../runbooks/RB-002-candidate.md) · Locked build, dependency notices, migration and rollback rehearsal |
 
 ## Later feature sets
 

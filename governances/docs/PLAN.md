@@ -54,7 +54,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | F25 | Drive Unreal through a runtime plugin | F22 | ABI | Packaged game, centimeter and axis tests |
 | F26 | Disconnect a breakable link once | F20 | MECH | Threshold, duplicate event and alternate anchor tests |
 
-Future research includes fluids, soft bodies, optics, electromagnetism and waves. Each needs an approved model, validity domain, reference case and performance budget before scheduling. Hosted services and billing stay outside this plan.
+Future research includes full fluid dynamics, soft bodies, optics, electromagnetism and waves. Each needs an approved model, validity domain, reference case and performance budget before scheduling. Hosted services and billing stay outside this plan.
 
 ## Physical world models · independent of the web prototype
 
@@ -63,12 +63,27 @@ Future research includes fluids, soft bodies, optics, electromagnetism and waves
 | F27 | Evaluate a structured claim against a partial scene | — | SCENE | Clock-free request, explicit unknowns and model provenance |
 | F28 | Resolve evidence in a world branch at a story time | F27 | EVID | No future facts, sibling branch leakage or invented units |
 | F29 | Separate rustle generation from audibility | F27 | SOUND | Winter cases and counterfactuals in the [assessment contract](WORLD-MODELS.md) |
-| F30 | Adapt HRLWM references to physical assessments | F28,F29 | EVID | Synthetic book fixture, unchanged source and traceable result |
-| F31 | Evaluate decisions and abstentions in batches | F30 | ASSESS | Independent labels, error counts and latency per workload |
+| F30 | Adapt HRLWM references to physical assessments | F28,F29,F31 | EVID | Synthetic book fixture, unchanged source and traceable result |
+| F31 | Evaluate decisions and abstentions in batches | F27 | ASSESS | Independent labels, error counts and latency per workload |
+
+## Environment · shared by simulation and scene assessment
+
+| ID | Feature | Needs | SRS | Exit evidence · all planned |
+|---|---|---|---|---|
+| F32 | Balance water over a bounded area | F27 | WATER | Rainfall volume and storage residual |
+| F33 | Assess river flooding | F32 | WATER | Upstream inflow and bank elevation cases |
+| F34 | Track snow and ice transitions | F32,F02 | WATER | Mass and energy checks |
+| F35 | Resolve local weather | F28 | WEATHER | Spatial and temporal coverage checks |
+| F36 | Integrate precipitation | F35,F32 | WEATHER | Rate and accumulation agree |
+| F37 | Assess visibility in fog | F35 | WEATHER | Known and missing visibility ranges |
+| F38 | Select a regional climate baseline | F28 | CLIMATE | Period and location match |
+| F39 | Compare weather with seasonal ranges | F38,F35 | CLIMATE | Rare event remains possible |
+| F40 | Separate historical and authored climates | F38 | CLIMATE | Reproducible profile switch |
+
 
 ## Delivery gates
 
-1. Start F27 alongside the simulation track. Run F28 and F29 independently before F30, then F31. Establish cross-target evidence with F06. F07 can proceed independently. Do not expand the solver list until the reference path works.
+1. Start F27 alongside the simulation track. Run F28, F29 and F31 independently. Gate the optional F30 book adapter on F28, F29 and a passing F31 comparison with direct PhysZ requests. Establish cross-target evidence with F06. F07 can proceed independently. Do not expand the solver list until the reference path works.
 2. Complete F07–F13 in dependency order, then F14. Keep engine dependencies outside Rust models.
 3. Validate F15–F17 against real integrations. Complete F18–F19 before requesting release approval. F20–F26 are separate follow-up tracks.
 4. For each feature, record its owner, requirement, design delta, test and workload before implementation. Review the diff and evidence, then link the accepted commit and update the row. Reopen failed gates. Use the [runbook](../runbooks/RB-001-check.md).

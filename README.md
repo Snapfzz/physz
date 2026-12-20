@@ -54,7 +54,7 @@ The model assumes constant heat capacities, constant conductance within a tick a
 
 ## Project status
 
-Today the executable model covers heat transfer between two isolated bodies. [Scene assessment and the HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.
+Today the executable model covers heat transfer between two isolated bodies. [Water, weather, climate, scene assessment and the optional HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.
 
 | Component | Available today |
 |---|---|

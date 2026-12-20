@@ -36,3 +36,9 @@ Winter is context. It does not entail bare trees, still air, snow or silence. So
 | A fictional transmission mechanism without a defined model | An observer heard it through that mechanism | unsupported |
 
 A direct hearing claim also requires source strength, distance, obstacles, background noise and observer sensitivity or equivalent evidence. Avoid an invented decibel cutoff. An authored assumption can support a conditional result only when labeled. No rule may infer that absence of evidence means silence.
+
+## First book integration · a flooded crossing
+
+Start with a direct PhysZ request. A book supplies a claim that the river overtopped a particular bank at dusk. A level of 3.2 m and a bank elevation of 3.0 m at the same point, time and datum with negligible uncertainty support the claim. A wet season and upstream rain alone leave it unresolved. Neither case establishes whether a character could swim across.
+
+Once the direct cases pass, run them through a book-side adapter using synthetic HRLWM references. Compare verdict, missing conditions and evidence mapping. Change the level in one branch and verify the other branch and the original book remain unchanged. This integration can ship independently of climate data ingestion or a river flow solver.

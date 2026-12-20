@@ -113,6 +113,26 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 
 - ASSESS-1. Batch results shall match single-query results by claim ID regardless of input order. Report coverage, per-verdict errors, missing evidence and latency separately from simulation ticks. Follow the [evaluation protocol](../../evals/README.md).
 
-## 7. Open constraints
+## 7. Environmental conditions
+
+### WATER · F32–F34
+
+- WATER-1. Account for storage change, precipitation, upstream inflow, runoff leaving the area, infiltration and evaporation over one interval. Report residuals in cubic metres and distinguish unknown fluxes from zero.
+- WATER-2. Compare water level and bank elevation in a common vertical datum. Deriving level from volume requires basin geometry or a calibrated relation. Local rain alone cannot establish flooding or current speed.
+- WATER-3. Conserve water mass across liquid, snow and ice. Require initial state and an energy budget including latent heat to predict melt or freezing. A single air temperature cannot establish ice thickness.
+
+### WEATHER · F35–F37
+
+- WEATHER-1. Bind wind speed and direction, temperature, humidity and precipitation to location, height, interval, units and provenance. Preserve gaps and conflicting observations.
+- WEATHER-2. Integrate rates over covered intervals. Reject double counting overlapping totals and rates. Pass liquid precipitation to the water balance once.
+- WEATHER-3. Compare sight distance with a supplied visibility range under the same viewing conditions. Fog alone leaves visibility at a specified distance unresolved.
+
+### CLIMATE · F38–F40
+
+- CLIMATE-1. Select distributions by region, elevation, calendar, season, reference period and source. Report uncertainty and missing coverage.
+- CLIMATE-2. Report anomalies separately from verdicts. Never substitute seasonal averages for observations or reject a scene solely because a value is rare.
+- CLIMATE-3. Version authored climate profiles independently. Switching profiles shall preserve observations and invalidate dependent comparisons without rewriting historical evidence.
+
+## 8. Open constraints
 
 Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

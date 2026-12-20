@@ -89,3 +89,9 @@ For two isolated bodies with heat capacities of 100 J/K, initial temperatures of
 Add fields, buoyancy and Rapier, then try one preset across two solvers. Prioritize breakable links, fluids, optics and electromagnetism by application requirements. Introduce a C ABI with handles, batched buffers and error codes when a native project needs it. Each Unity, Godot or Unreal integration must pass the fixtures, axis conversions and an exported player build.
 
 Follow the [validation runbook](../runbooks/RB-001-check.md) and [workspace rules](../../AGENTS.md). Before distributing, review target-specific Cargo and npm dependencies, generated code, WASM, fonts and assets. Prefer MIT, BSD and Apache-2.0. Retain applicable copyright, license, NOTICE and modification notices. Block distribution where rights remain unclear.
+
+## Environmental inputs · planned
+
+Keep units, time conversion, spatial scope, uncertainty and conservation checks in PhysZ. A climate profile supplies seasonal context. Weather supplies local conditions over intervals. Water models consume precipitation and boundary flows, carrying storage between intervals. Split updates at observation boundaries so a render loop cannot apply a daily total once per frame.
+
+The book application joins HRLWM references with physical inputs and calls the same models as other hosts. Keep manuscript parsing, historical calendars and canon outside the physics core. A direct request and its adapted equivalent must agree before enabling the adapter.

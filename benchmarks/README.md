@@ -33,3 +33,5 @@ Archive reviewed clean runs under results/<backend>-v<version>-p<protocol>-<shor
 ## Planned scene assessments
 
 Measure cold and warm single-query latency, batch throughput, peak memory and evidence count for a versioned fixture set. Record model revision, branch and cache state. Compare only matching workloads. Report accuracy and abstentions alongside timings. The thermal tick budget does not apply.
+
+For planned environmental workloads, record catchment count, interval count and profile revision. Measure direct assessments separately from HRLWM reference resolution and report water balance residuals alongside throughput.

@@ -184,15 +184,15 @@ F49 accepts a prescribed wind vector before a weather provider exists. F53 requi
 
 PhysZ maintainers own the engineering checks below. Each row extends the existing feature and its SRS conditions. Record independent review separately from the implementing commit. A missing input keeps the affected claim incomplete.
 
-| Features | Evidence still needed | Acceptance procedure |
+| Evidence still needed | Features | Acceptance procedure |
 |---|---|---|
-| F18–F19 | Consumer review and distribution size limit | Follow the [distribution review](../runbooks/RB-002-candidate.md#distribution-review-at-e060f77). Compare matching inventories and record the approved byte ceiling, reviewer and revision before enforcing it. |
-| F25 | Unreal engine build and packaged player | Start with `bun run unreal:adapter`. Build the plugin against the declared engine version, package the fixture and run it outside the editor. Record coordinate round trips, lifecycle, error handling and unload results against ABI-1 and ABI-2. |
-| F30–F31 | Independent labels and integration evidence | Freeze licensed cases, expected verdicts and missing conditions before running the assessor. Compare direct and branch-resolved inputs on identical claims. Attribute mismatches to reference resolution or physical evaluation. Publish ASSESS-1 counts separately for development and held-out cases. |
-| F38–F40 | Distribution coverage beyond supplied climate ranges | Record source, reference period, quantile definition and coverage. Compare known, missing and ambiguous profiles. Verify that switching an authored revision changes only dependent comparisons. Preserve raw evidence. |
-| F46 | Matched captures across revisions and hardware review | Run `bun run visual` on both revisions with identical scene inputs and camera. Record hardware, renderer, frame timing and independent review of the same frames. Keep numerical checks separate. |
-| F48–F52 | Mesh convergence, contact and interaction | Run both [gravity controls](../../benchmarks/README.md#gravity-only-panel-regression) before the wind workload. Compare peak and spatial strain, pins, seam separation and penetration at fixed physical times. Verify the proposed settings in the moving garment and measure their cost before changing defaults. |
-| F53–F54 | Reviewed material and thermal evidence | Reconcile mass and energy per interval. Require material revision, sample conditions, uncertainty and independent measurements of ignition and damage. Check boundaries and out-of-domain rejection before enabling each transition. |
+| Consumer review and distribution size limit | F18–F19 | Follow the [distribution review](../runbooks/RB-002-candidate.md#distribution-review-at-e060f77). Compare matching inventories and record the approved byte ceiling, reviewer and revision before enforcing it. |
+| Unreal engine build and packaged player | F25 | Start with `bun run unreal:adapter`. Build the plugin against the declared engine version, package the fixture and run it outside the editor. Record coordinate round trips, lifecycle, error handling and unload results against ABI-1 and ABI-2. |
+| Independent labels and integration evidence | F30–F31 | Freeze licensed cases, expected verdicts and missing conditions before running the assessor. Compare direct and branch-resolved inputs on identical claims. Attribute mismatches to reference resolution or physical evaluation. Publish ASSESS-1 counts separately for development and held-out cases. |
+| Distribution coverage beyond supplied climate ranges | F38–F40 | Record source, reference period, quantile definition and coverage. Compare known, missing and ambiguous profiles. Verify that switching an authored revision changes only dependent comparisons. Preserve raw evidence. |
+| Matched captures across revisions and hardware review | F46 | Run `bun run visual` on both revisions with identical scene inputs and camera. Record hardware, renderer, frame timing and independent review of the same frames. Keep numerical checks separate. |
+| Mesh convergence, contact and interaction | F48–F52 | Run both [gravity controls](../../benchmarks/README.md#gravity-only-panel-regression) before the wind workload. Compare peak and spatial strain, pins, seam separation and penetration at fixed physical times. Verify the proposed settings in the moving garment and measure their cost before changing defaults. |
+| Reviewed material and thermal evidence | F53–F54 | Reconcile mass and energy per interval. Require material revision, sample conditions, uncertainty and independent measurements of ignition and damage. Check boundaries and out-of-domain rejection before enabling each transition. |
 
 ## Engineering acceptance gates
 

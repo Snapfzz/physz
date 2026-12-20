@@ -41,6 +41,14 @@ PhysZStatus physz_v1_dispatch(uint32_t hz, uint32_t limit, double fraction,
    Output capacity in uint32_t elements. Returns zero-based execution order. */
 PhysZStatus physz_v1_schedule(uint32_t count, const uint8_t *graph,
     uint32_t length, uint32_t *out, uint32_t capacity);
+/* Registry v1, lengths in uint32_t words. Each row is [op, positive ID,
+   generation or from ID, thermal flag or to ID]. Initial body 0, link 1,
+   insert 2, replace 3, remove 4, connect 5, disconnect 6. Unused words zero.
+   Results are serial then (zero-based source row, generation) pairs in
+   stable order. Links use generation zero. On SHORT_BUFFER only written
+   changes. Never reuse a serial from a failed or superseded snapshot. */
+PhysZStatus physz_v1_registry_edit(uint32_t serial, const uint32_t *words,
+    uint32_t length, uint32_t *out, uint32_t capacity, uint32_t *written);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

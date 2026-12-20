@@ -4,6 +4,7 @@ import {
 	flight_step,
 	initSync,
 	mass_properties,
+	registry_edit,
 	schedule,
 	thermal_pair,
 	thermal_properties,
@@ -48,3 +49,6 @@ export const dispatchPlan: (
 ) => Float64Array = dispatch;
 export const providerOrder: (count: number, graph: Uint8Array) => Uint32Array =
 	schedule;
+
+export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
+	registry_edit;

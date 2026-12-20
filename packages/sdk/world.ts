@@ -10,6 +10,7 @@ import {
 import {
 	flightStep,
 	massProperties,
+	registryEdit,
 	thermalPair,
 	thermalProperties,
 } from "./bindings.js";
@@ -64,13 +65,6 @@ export type Edit =
 	| { replace: Handle; with: Entity }
 	| { connect: Link }
 	| { disconnect: string };
-type Change =
-	| { insert: Entity }
-	| { remove: string }
-	| { replace: string; with: Entity }
-	| { connect: Link }
-	| { disconnect: string };
-
 function requireAt(condition: unknown, path: string): asserts condition {
 	if (!condition) throw TypeError("Invalid world input at " + path);
 }
@@ -312,33 +306,6 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 }
 type Body = ReturnType<typeof entity> & { generation: number };
 type Snapshot = { bodies: Body[]; links: Link[]; serial: number };
-function validate(s: Snapshot) {
-	const ids = new Set<string>(),
-		attached = new Set<string>();
-	for (const b of s.bodies) {
-		requireAt(!ids.has(b.id), "entities." + b.id);
-		ids.add(b.id);
-	}
-	for (const l of s.links) {
-		keys(l, "links", "id from to conductanceWPerK");
-		label(l.id, "links.id");
-		requireAt(
-			!ids.has(l.id) &&
-				Number.isFinite(l.conductanceWPerK) &&
-				l.conductanceWPerK >= 0,
-			"links." + l.id,
-		);
-		ids.add(l.id);
-		for (const id of [l.from, l.to]) {
-			requireAt(
-				!attached.has(id) &&
-					s.bodies.some((b) => b.id === id && b.temperatureK !== null),
-				"links." + l.id + ".endpoint",
-			);
-			attached.add(id);
-		}
-	}
-}
 function header(w: Header) {
 	requireAt(w?.schemaVersion === 2, "schemaVersion");
 	label(w.id, "id");
@@ -444,14 +411,14 @@ function prepare(input: Simulation) {
 		requireAt(e?.role !== "evidence", path + ".role");
 		return { ...entity(e, path, enabled), generation };
 	}
-	const initial: Snapshot = {
-		bodies: Array.from(w.entities, (e, i) =>
-			body(e, i + 1, "entities[" + i + "]"),
-		),
-		links: w.links ?? [],
-		serial: w.entities.length,
-	};
-	validate(initial);
+	const initial = apply(
+		{ bodies: [], links: [], serial: 0 },
+		[
+			...Array.from(w.entities, (insert) => ({ insert })),
+			...Array.from(w.links ?? [], (connect) => ({ connect })),
+		],
+		true,
+	);
 	const gravity = w.profile === "earth-vacuum@1" ? -9.81 : 0;
 	const config = freeze({
 		definition: w,
@@ -463,45 +430,95 @@ function prepare(input: Simulation) {
 		gravityMps2: [0, gravity, 0],
 		dt: 1 / hz,
 	});
-	function apply(previous: Snapshot, changes: readonly Change[]) {
-		const s = structuredClone(previous);
-		const modified = new Set<string>();
-		for (const c of changes) {
+	function apply(
+		previous: Snapshot,
+		changes: readonly Edit[],
+		initializing = false,
+	): Snapshot {
+		const names = new Map<string, number>();
+		function key(id: string) {
+			label(id, "registry.id");
+			if (!names.has(id)) names.set(id, names.size + 1);
+			return names.get(id)!;
+		}
+		const words: number[] = [];
+		const sources: (Body | Link | null)[] = [];
+		function addBody(op: number, b: Body, generation: number) {
+			words.push(op, key(b.id), generation, Number(b.temperatureK !== null));
+			sources.push(b);
+		}
+		function addLink(op: number, l: Link) {
+			keys(l, "links", "id from to conductanceWPerK");
+			requireAt(
+				Number.isFinite(l.conductanceWPerK) && l.conductanceWPerK >= 0,
+				"links." + l.id,
+			);
+			words.push(op, key(l.id), key(l.from), key(l.to));
+			sources.push(l);
+		}
+		for (const b of previous.bodies) addBody(0, b, b.generation);
+		for (const l of previous.links) addLink(1, l);
+		for (const [index, c] of changes.entries()) {
 			keys(c, "edit", "insert connect disconnect remove replace with");
 			if ("insert" in c) {
 				keys(c, "edit", "insert");
-				s.bodies.push(body(c.insert, ++s.serial));
+				addBody(
+					2,
+					body(
+						c.insert,
+						0,
+						initializing ? "entities[" + index + "]" : "edit.entity",
+					),
+					0,
+				);
 			} else if ("connect" in c) {
 				keys(c, "edit", "connect");
-				s.links.push(c.connect);
+				addLink(5, c.connect);
 			} else if ("disconnect" in c) {
 				keys(c, "edit", "disconnect");
-				const i = s.links.findIndex((l) => l.id === c.disconnect);
-				requireAt(i >= 0, "edit.disconnect");
-				s.links.splice(i, 1);
+				words.push(6, key(c.disconnect), 0, 0);
+				sources.push(null);
 			} else {
 				requireAt("remove" in c || "replace" in c, "edit");
-				const id = "remove" in c ? c.remove : c.replace;
-				requireAt(!modified.has(id), "edit.duplicateTarget");
-				modified.add(id);
-				const i = s.bodies.findIndex((b) => b.id === id);
-				requireAt(i >= 0, "edit.target");
+				const target = "remove" in c ? c.remove : c.replace;
+				keys(target, "edit.target", "id generation");
+				const { id, generation } = target;
+				requireAt(
+					Number.isInteger(generation) &&
+						generation > 0 &&
+						generation <= 0xffffffff,
+					"edit.target.generation",
+				);
 				if ("remove" in c) {
 					keys(c, "edit", "remove");
-					s.bodies.splice(i, 1);
+					words.push(4, key(id), target.generation, 0);
+					sources.push(null);
 				} else {
 					keys(c, "edit", "replace with");
 					requireAt(c.with?.id === id, "edit.with.id");
-					s.bodies[i] = body(c.with, ++s.serial);
+					addBody(3, body(c.with, 0), target.generation);
 				}
 			}
 		}
-		validate(s);
-		return s;
+		let result: Uint32Array;
+		try {
+			result = registryEdit(previous.serial, new Uint32Array(words));
+		} catch (error) {
+			if (typeof error !== "string") throw error;
+			throw TypeError("Invalid world input at registry", { cause: error });
+		}
+		const next: Snapshot = { serial: result[0], bodies: [], links: [] };
+		for (let i = 1; i < result.length; i += 2) {
+			const item = sources[result[i]],
+				generation = result[i + 1];
+			if (generation) next.bodies.push({ ...(item as Body), generation });
+			else next.links.push(item as Link);
+		}
+		return next;
 	}
 	const plugin: Plugin = {
 		id: "entities",
-		revision: "3",
+		revision: "4",
 		phase: "integration",
 		config,
 		create() {
@@ -511,7 +528,10 @@ function prepare(input: Simulation) {
 					requireAt(commands.length <= 1, "edit.batch");
 					const changes = commands[0] ?? [];
 					requireAt(Array.isArray(changes), "edit");
-					const s = apply(previous.entities as Snapshot, changes as Change[]);
+					const prior = previous.entities as Snapshot;
+					const s = changes.length
+						? apply(prior, changes as Edit[])
+						: structuredClone(prior);
 					integrate(s, gravity, hz);
 					return s;
 				},
@@ -570,18 +590,11 @@ export function createWorld(input: Simulation) {
 			requireAt(config.definition.clock.dispatch === "fixed", "clock.dispatch");
 			requireAt(Array.isArray(edits), "edits");
 			if (edits.length) {
-				const changes = edits.map((edit): Change => {
-					keys(edit, "edit", "insert connect disconnect remove replace with");
-					if ("remove" in edit) {
-						keys(edit, "edit", "remove");
-						return { remove: read(edit.remove).id };
-					}
-					if ("replace" in edit) {
-						keys(edit, "edit", "replace with");
-						return { replace: read(edit.replace).id, with: edit.with };
-					}
-					return edit;
-				});
+				for (const edit of edits) {
+					if (edit && "remove" in edit) read(edit.remove);
+					if (edit && "replace" in edit) read(edit.replace);
+				}
+				const changes: readonly Edit[] = structuredClone(edits);
 				apply(state(), changes);
 				app.enqueue({
 					tick: app.readState().tick + 1,

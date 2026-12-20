@@ -47,6 +47,40 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_registry_edit(
+        serial: u32,
+        words: *const u32,
+        length: u32,
+        out: *mut u32,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(written)?;
+            if !(length as usize).is_multiple_of(4) || length as usize > isize::MAX as usize / 4 {
+                return Err(Error::Preset);
+            }
+            let input = if length == 0 {
+                &[][..]
+            } else {
+                check(words)?;
+                // SAFETY: the caller supplies length readable words.
+                unsafe { std::slice::from_raw_parts(words, length as usize) }
+            };
+            let result = physz_core::registry::transact(serial, input).ok_or(Error::Preset)?;
+            // SAFETY: caller supplies one writable length, separate from both buffers.
+            unsafe { written.write(result.len() as u32) };
+            if (capacity as usize) < result.len() {
+                return Err(Error::Short);
+            }
+            check(out)?;
+            // SAFETY: capacity covers the entire result, separate from Rust storage.
+            unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_dispatch(
         hz: u32,
         limit: u32,

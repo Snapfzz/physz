@@ -104,6 +104,29 @@ int main(void) {
     }
     assert(feof(rows) && count >= 6);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/registry-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    char line[512];
+    while (fgets(line, sizeof line, rows)) {
+        uint32_t data[64], size = 0, written = 0;
+        int used = 0;
+        for (char *p = line; size < 64 && sscanf(p,"%u%n",&data[size],&used)==1; p+=used) size++;
+        assert(size>=2 && data[1]<=size-2);
+        uint32_t want = size-2-data[1];
+        order[0] = 999;
+        int status = physz_v1_registry_edit(data[0], data+2, data[1], order, 0, &written);
+        assert(order[0]==999 && written==want);
+        if (!want) assert(status==PHYSZ_PRESET);
+        else {
+            assert(status==PHYSZ_SHORT_BUFFER);
+            assert(physz_v1_registry_edit(data[0],data+2,data[1],order,want,&written)==PHYSZ_OK);
+            for (unsigned i=0;i<want;i++) assert(order[i]==data[2+data[1]+i]);
+        }
+        count++;
+    }
+    assert(feof(rows) && count>=11);
+    fclose(rows);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

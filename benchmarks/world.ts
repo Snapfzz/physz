@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registryEdit } from "../dist/sdk/bindings.js";
 import { flightStep } from "../dist/sdk/supports.js";
 import {
 	assessWorld,
@@ -110,6 +111,38 @@ for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
 	}
 	world.dispose();
 }
+for (const row of readFileSync("benchmarks/fixtures/registry-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [serial, length, ...words] = row.split(" ").map(Number);
+	const expected = words.slice(length);
+	const edit = () =>
+		registryEdit(serial, new Uint32Array(words.slice(0, length)));
+	if (expected.length) assert.deepEqual([...edit()], expected);
+	else assert.throws(edit);
+}
+const registry = createWorld(input);
+const first = registry.handle("shot");
+const beforeEdit = registry.recording();
+assert.throws(() =>
+	registry.step([{ insert: { ...sphere, id: "other" } }, { insert: sphere }]),
+);
+assert.deepEqual(registry.recording(), beforeEdit);
+assert.equal(registry.read(first).generation, 1);
+registry.step([{ remove: first }, { insert: sphere }]);
+assert.throws(() => registry.read(first));
+assert.equal(registry.handle("shot").generation, 2);
+assert.deepEqual(
+	replayWorld(input, registry.recording()),
+	registry.readState(),
+);
+const stale = structuredClone(registry.recording());
+const [removal] = stale.commands[0].value as {
+	remove: { generation: number };
+}[];
+removal.remove.generation = 2;
+assert.throws(() => replayWorld(input, stale));
+registry.dispose();
 const app = createWorld(input);
 const handle = app.handle("shot");
 const body = app.read(handle);
@@ -185,8 +218,8 @@ assert.throws(() => app.handle("wall"));
 const recorded = app.recording();
 verifyWorldReplay(input, recorded, trace);
 const legacy = JSON.parse(recorded.identity);
-assert.equal(legacy.plugins[0].revision, "3");
-legacy.plugins[0].revision = "2";
+assert.equal(legacy.plugins[0].revision, "4");
+legacy.plugins[0].revision = "3";
 assert.throws(() =>
 	replayWorld(input, { ...recorded, identity: JSON.stringify(legacy) }),
 );

@@ -81,3 +81,9 @@ pub fn schedule(count: u32, graph: &[u8]) -> Result<Vec<u32>, String> {
     physz_core::modules::schedule(count as usize, graph)
         .ok_or_else(|| "Provider cycle or invalid phase dependency".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn registry_edit(serial: u32, words: &[u32]) -> Result<Vec<u32>, String> {
+    physz_core::registry::transact(serial, words)
+        .ok_or_else(|| "Invalid registry transaction".into())
+}

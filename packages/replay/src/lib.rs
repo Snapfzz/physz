@@ -108,7 +108,8 @@ impl SphereFlight {
             mass,
             radius,
             height,
-            angle,
+            dx,
+            dy,
             impulse,
         ] = p
         else {
@@ -125,7 +126,7 @@ impl SphereFlight {
             mass,
             radius,
             height,
-            angle.to_radians(),
+            [dx, dy],
             impulse,
         )
         .map(Self)

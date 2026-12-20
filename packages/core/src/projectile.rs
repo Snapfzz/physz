@@ -33,7 +33,7 @@ impl Projectile {
         mass: f64,
         radius: f64,
         height: f64,
-        angle: f64,
+        direction: [f64; 2],
         impulse: f64,
     ) -> Option<Self> {
         if ![
@@ -49,12 +49,13 @@ impl Projectile {
         .all(|v| v.is_finite() && *v > 0.)
             || !(0.0..=1.).contains(&surface.restitution)
             || surface.restitution == 1.
-            || !(0.0..=std::f64::consts::FRAC_PI_2).contains(&angle)
+            || !direction.iter().all(|v| (0.0..=1.).contains(v))
+            || (direction[0] * direction[0] + direction[1] * direction[1] - 1.).abs() > 1e-10
         {
             return None;
         }
         let speed = impulse / mass;
-        let (vy, vx) = (speed * angle.sin(), speed * angle.cos());
+        let (vy, vx) = (speed * direction[1], speed * direction[0]);
         let reference_range =
             vx * (vy + (vy * vy + 2. * surface.gravity * height).sqrt()) / surface.gravity;
         if !reference_range.is_finite() || !(speed / radius).is_finite() {

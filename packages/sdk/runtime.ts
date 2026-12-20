@@ -217,6 +217,9 @@ function launchSphere({
 	friction: number;
 	rolling: number;
 }) {
+	if (!Number.isFinite(angleDegrees) || angleDegrees < 0 || angleDegrees > 90)
+		throw RangeError("Invalid launch angle");
+	const angle = (angleDegrees * Math.PI) / 180;
 	const params = [
 		gravity,
 		restitution,
@@ -225,7 +228,8 @@ function launchSphere({
 		massKg,
 		radiusM,
 		heightM,
-		angleDegrees,
+		Math.cos(angle),
+		Math.sin(angle),
 		impulseNs,
 	];
 	if (!params.every(Number.isFinite)) throw RangeError("Invalid parameters");

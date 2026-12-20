@@ -60,16 +60,21 @@ The model assumes constant heat capacities, constant conductance within a tick a
 
 ## Project status
 
-The Rust model covers heat transfer between two isolated bodies. [Hydrology, weather, climate, scene assessment and the optional HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.
+Rust supports an isolated thermal pair and the fixed-pressure water model. [Hydrology, weather, climate, scene assessment and the optional HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.
 
 | Component | Available today |
 |---|---|
 | [Core](packages/core) | Fixed tick duration in seconds |
 | [Thermal](packages/thermal) | Rust solver for one pair, conservation checks and typed thermal preset validation |
+| [Replay](packages/replay) | Native and browser WASM conformance checks for two fixed scenarios |
 | [Web SDK](packages/sdk) | TypeScript configuration types only |
 | [Reference suite](benchmarks) | Independent JavaScript checks and a [timing baseline](benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
 
-The world scheduler, WebAssembly runtime and Three.js integration are planned. Native engine adapters follow the web prototype. Packages are unpublished.
+The world scheduler, production WebAssembly SDK and Three.js integration are planned. Native engine adapters follow the web prototype. Packages are unpublished.
+
+## Cross-runtime checks
+
+Run `bun run parity` for [native and browser comparisons](benchmarks/README.md#cross-runtime-replay). This separate check needs Chrome, the wasm32-unknown-unknown Rust target and wasm-bindgen-cli 0.2.130. The offline playground still runs the JavaScript reference.
 
 ## Contributing
 

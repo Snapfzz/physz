@@ -17,7 +17,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.mjs) run separately |
 | F04 | Describe a thermal link in TypeScript | — | DATA | Done · [types only](../../packages/sdk/index.ts) |
 | F05 | Identify each reference measurement by revision | F03 | PERF | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
-| F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Planned · machine-readable error per target and tick |
+| F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Done · [pair-v1 replay](../../benchmarks/parity.mjs) |
 
 ## World and modules
 
@@ -88,9 +88,15 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F41 | Heat, cool and evaporate water | F03 | LAB | JS reference · [analytical checks](../../benchmarks/campfire.test.mjs) |
 | F42 | Interact with a campfire offline | F41 | LAB | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
 | F43 | Gate timing on correctness | F41,F05 | LAB | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
-| F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB | Planned · compare state at heating, boiling, cooling and dry checkpoints |
+| F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
 
-Keep the JS reference independent. Finish F06 and F07 before expanding the runtime. Use F44 to decide whether a shared phase-change API is justified. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
+Keep the JS reference independent. Finish F07 before expanding the runtime. Use F44 to decide whether a shared phase-change API is justified. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
+
+## Foundation follow-up
+
+1. Complete F07 with explicit unit conversions at the boundary. Reject dimension mismatches and separate temperature differences from absolute temperatures. Add versioned material records when a second material needs shared properties.
+2. Use F08–F13 for module composition and full world replay. Keep fixed conformance scenarios separate from portable saved worlds.
+3. Expand the playground catalog when a second interactive scene ships. Require one analytical case, an adverse input and a replay trace per scene. Compare F18 performance against matching workload versions and hardware.
 
 ## Delivery gates
 

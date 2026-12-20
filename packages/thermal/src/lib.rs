@@ -48,3 +48,59 @@ fn isolated_pair() {
     assert!(step_pair([350.0, 250.0], [0.0, 1.0], 1.0, hz).is_none());
     assert!(step_pair([350.0, 250.0], [1.0; 2], f64::NAN, hz).is_none());
 }
+
+/// Well-mixed liquid at one atmosphere. Dry states retain their last reading.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Water {
+    pub kg: f64,
+    pub celsius: f64,
+}
+
+impl Water {
+    pub fn advance(self, watts: f64, air_c: f64, seconds: f64) -> Option<Self> {
+        if !(0.0..=3.0).contains(&self.kg)
+            || !(0.0..=100.0).contains(&self.celsius)
+            || !(0.0..=5000.0).contains(&watts)
+            || !(0.0..=40.0).contains(&air_c)
+            || !(0.0..=86400.0).contains(&seconds)
+        {
+            return None;
+        }
+        if self.kg == 0.0 || seconds == 0.0 {
+            return Some(self);
+        }
+        const LOSS_W_PER_K: f64 = 5.0;
+        const CAPACITY_J_PER_KG_K: f64 = 4184.0;
+        const LATENT_J_PER_KG: f64 = 2256000.0;
+        let equilibrium = air_c + watts / LOSS_W_PER_K;
+        let tau = self.kg * CAPACITY_J_PER_KG_K / LOSS_W_PER_K;
+        if equilibrium > 100.0 {
+            let boil = tau * ((100.0 - self.celsius) / (equilibrium - 100.0)).ln_1p();
+            if seconds >= boil {
+                let surplus = watts - LOSS_W_PER_K * (100.0 - air_c);
+                return Some(Self {
+                    kg: (self.kg - surplus * (seconds - boil) / LATENT_J_PER_KG).max(0.0),
+                    celsius: 100.0,
+                });
+            }
+        }
+        let rise = (equilibrium - self.celsius) * -(-seconds / tau).exp_m1();
+        Some(Self {
+            celsius: (self.celsius + rise).min(100.0),
+            ..self
+        })
+    }
+}
+
+#[test]
+fn phase_boundary_and_invalid_input() {
+    let water = Water {
+        kg: 1.0,
+        celsius: 100.0,
+    };
+    let after = water.advance(800.0, 20.0, 564.0).unwrap();
+    assert!((after.kg - 0.9).abs() < 1e-12);
+    assert!(after.advance(0.0, 20.0, 1.0).unwrap().celsius < 100.0);
+    assert!(water.advance(f64::NAN, 20.0, 1.0).is_none());
+    assert!(water.advance(100.0, 20.0, -1.0).is_none());
+}

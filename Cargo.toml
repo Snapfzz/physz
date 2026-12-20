@@ -1,5 +1,5 @@
 [workspace]
-members = ["packages/core", "packages/thermal"]
+members = ["packages/core", "packages/thermal", "packages/replay"]
 resolver = "3"
 
 [workspace.package]

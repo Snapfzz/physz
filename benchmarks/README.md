@@ -59,3 +59,16 @@ The [model](../packages/playground/model.mjs) treats water as well mixed at 1 at
 Below boiling, mass times specific heat times temperature rate equals delivered power minus 5 W/K times the water-to-air temperature difference. At 100 °C positive net heat removes mass. The [evaluations](campfire.test.mjs) check the analytical time constant, heat left after crossing boiling, zero mass, invalid values and step partitioning within 1e-9 °C or kg. These numerical tolerances describe agreement with the equations only.
 
 Protocol 1 for js-campfire starts 1 kg at 20 °C in 20 °C air with 2,400 W. Each batch runs 600 one-second steps. Check final mass against the analytical crossing time before accepting samples. Inspect campfire-latest.json for p50 and p95 batch means across 100 runs after 10 warmups. This excludes DOM work and rendering. Keep the isolated pair protocol separate.
+
+## Cross-runtime replay
+
+Run `bun run parity` from the root after adding the Rust wasm32-unknown-unknown target and installing wasm-bindgen-cli 0.2.130 with Cargo and its locked dependencies. Use Chrome on macOS or chromium on Linux, or set CHROME_BIN to the executable. The test builds both Rust targets in release mode and loads the WASM locally in a disposable browser profile. No web server is needed.
+
+The [runner](parity.mjs) supplies each value before its tick. Record readings after the tick. Scenario IDs fix initial conditions, units and sample rate. Change IDs when those semantics change.
+
+| Scenario | Initial state | Schedule | Channels |
+|---|---|---|---|
+| pair-v1 | 350 and 250 K, 100 J/K each | 300 ticks at 60 Hz, 10 W/K through tick 119 and zero thereafter | First and second body in K |
+| campfire-v1 | 1 kg, 20 °C water and air | 900 one-second steps, 2,400 W through step 210, off through 270, then 5,000 W | Temperature in °C and mass in kg |
+
+Inspect parity-latest.json for the input arrays and 4,800 scalar comparisons. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.

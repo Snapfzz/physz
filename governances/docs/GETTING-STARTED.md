@@ -85,3 +85,9 @@ A positive second argument to create selects elapsed time and limits catch-up ti
 Use Node 22.18+ with native TypeScript support and the workspace Bun version. Run `bun run check` to generate bridge declarations, build the SDK and Playground, and type-check the maintained TypeScript sources. Generated browser JavaScript and WASM glue stay in dist. The TypeScript development tools include Bun and Three.js declarations and the Cannon contract for the solver fixtures.
 
 For the [native API](ARCHITECTURE.md#native-boundary--f22-review-proposal), run `bun run native` with a POSIX C compiler and pthreads. The combined candidate check includes this test.
+
+## Stone Throw
+
+Open dist/throw.html after building the Playground. Set the angle and hold the button or Space to charge. Release in green for a strong throw. Entering red costs one attempt. Three attempts make a match. Escape cancels a charge.
+
+PhysZ supplies the initial impulse and gravity to a 2 kg Cannon body at 120 Hz. Three.js plays back the computed path. The scoring plane represents first contact, with 1.6 m of vertical travel from release. The game interpolates the crossing and compares range with the continuous projectile equation. The orange ring, spin and turf are visual. The model excludes drag, wind and bounce.

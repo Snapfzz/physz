@@ -162,3 +162,22 @@ for (const bad of [
 }
 sdk.submitLoads(body, loads);
 assert.deepEqual(receivedLoads, [[0, 19.62, 0, 0, 0, 1]]);
+
+import { flight, hz } from "../packages/playground/flight.ts";
+
+for (const angle of [10, 25, 42, 45, 60, 80]) {
+	for (const power of [0, 0.25, 0.6, 0.92]) {
+		const shot = flight(sdk, angle, power);
+		assert.equal(shot.path.at(-1)?.y, 0);
+		assert.ok(shot.path.every((point) => point.y >= 0));
+		assert.ok(Math.abs(shot.distance - shot.theory) <= shot.speed / hz);
+		for (const fps of [30, 60, 120]) {
+			const frame = Math.ceil(shot.seconds * fps);
+			const index = Math.min(
+				shot.path.length - 1,
+				Math.floor((frame * hz) / fps),
+			);
+			assert.equal(shot.path[index].x, shot.distance);
+		}
+	}
+}

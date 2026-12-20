@@ -5,6 +5,7 @@ await mkdir("dist", { recursive: true });
 for (const [name, entry, template] of [
 	["playground", "app", "index"],
 	["elements", "elements", "elements"],
+	["throw", "throw", "throw"],
 ]) {
 	const build = await Bun.build({
 		entrypoints: [`${dir}/${entry}.ts`],
@@ -19,8 +20,10 @@ for (const [name, entry, template] of [
 	const licenses = await Promise.all(
 		["LICENSE", "dist/sdk/THIRD_PARTY_NOTICES"].map((f) => Bun.file(f).text()),
 	);
+	if (name === "throw")
+		licenses.push(await Bun.file("node_modules/cannon-es/LICENSE").text());
 	const notice =
-		name === "elements"
+		name !== "playground"
 			? await Bun.file("node_modules/three/LICENSE").text()
 			: "";
 	await Bun.write(

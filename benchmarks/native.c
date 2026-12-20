@@ -28,6 +28,25 @@ int main(void) {
     assert(feof(rows) && count >= 6);
     fclose(rows);
     assert(physz_v1_mass(1, 1, 0, 0, 1, 1, 1, NULL) == PHYSZ_POINTER);
+    rows = fopen("benchmarks/fixtures/thermal-entity-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while (fscanf(rows, "%lf", &v[0]) == 1) {
+        for (int i = 1; i < 9; i++) assert(fscanf(rows, "%lf", &v[i]) == 1);
+        out[0] = -1;
+        int status = physz_v1_thermal_properties((uint32_t)v[0], v[1], (uint32_t)v[2], v[3], v[4], out);
+        if (v[6] == 0) assert(status == PHYSZ_PRESET && out[0] == -1);
+        else {
+            assert(status == PHYSZ_OK && fabs(out[0]-v[5]) < 1e-12 && fabs(out[1]-v[6]) < 1e-12);
+            assert(physz_v1_thermal_pair(out[0], 250, out[1], 100, 10, 1, out) == PHYSZ_OK);
+            assert(fabs(out[0]-v[7]) < 1e-10 && fabs(out[1]-v[8]) < 1e-10);
+        }
+        count++;
+    }
+    assert(feof(rows) && count >= 7);
+    fclose(rows);
+    out[0] = -1;
+    assert(physz_v1_thermal_pair(300, 250, 100, 100, 10, 0, out) == PHYSZ_STEP && out[0] == -1);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

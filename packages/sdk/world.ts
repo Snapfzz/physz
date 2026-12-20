@@ -8,7 +8,7 @@ import {
 	verifyReplay,
 } from "./application.js";
 import { assessClaim, type Claim } from "./evidence.js";
-import { massProperties } from "./supports.js";
+import { massProperties, thermalPair, thermalProperties } from "./supports.js";
 
 type Vec = [number, number, number];
 type Quaternion = [number, number, number, number];
@@ -236,31 +236,36 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 			(t.temperatureK === undefined) !== (t.temperatureC === undefined),
 			path + ".thermal.temperatureK",
 		);
-		if (t.temperatureC !== undefined)
-			requireAt(
-				Number.isFinite(t.temperatureC),
-				path + ".thermal.temperatureC",
+		const celsius = t.temperatureC !== undefined;
+		const temperature = celsius ? t.temperatureC : t.temperatureK;
+		requireAt(
+			Number.isFinite(temperature),
+			path + (celsius ? ".thermal.temperatureC" : ".thermal.temperatureK"),
+		);
+		const specific = t.specificHeatJPerKgK !== undefined;
+		requireAt(
+			(t.heatCapacityJPerK === undefined) === specific,
+			path + ".thermal.heatCapacityJPerK",
+		);
+		const value = positive(
+			specific ? t.specificHeatJPerKgK : t.heatCapacityJPerK,
+			path +
+				(specific
+					? ".thermal.specificHeatJPerKgK"
+					: ".thermal.heatCapacityJPerK"),
+		);
+		try {
+			[temperatureK, heatCapacityJPerK] = thermalProperties(
+				Number(celsius),
+				temperature!,
+				Number(specific),
+				value,
+				specific ? (massKg ?? 0) : 0,
 			);
-		temperatureK =
-			t.temperatureC === undefined ? t.temperatureK! : t.temperatureC + 273.15;
-		requireAt(
-			Number.isFinite(temperatureK) && temperatureK >= 0,
-			path + ".thermal.temperatureK",
-		);
-		requireAt(
-			(t.heatCapacityJPerK === undefined) !==
-				(t.specificHeatJPerKgK === undefined),
-			path + ".thermal.heatCapacityJPerK",
-		);
-		heatCapacityJPerK = positive(
-			t.specificHeatJPerKgK === undefined
-				? t.heatCapacityJPerK
-				: positive(
-						t.specificHeatJPerKgK,
-						path + ".thermal.specificHeatJPerKgK",
-					) * (massKg ?? 0),
-			path + ".thermal.heatCapacityJPerK",
-		);
+		} catch (error) {
+			if (typeof error !== "string") throw error;
+			throw TypeError("Invalid world input at " + path + ".thermal." + error);
+		}
 	} else requireAt(e.thermal === undefined, path + ".thermal");
 	return {
 		id: e.id,
@@ -371,7 +376,8 @@ export function assessWorld(input: Assessment) {
 	return freeze({ world: w, result });
 }
 
-function integrate(s: Snapshot, g: number, dt: number) {
+function integrate(s: Snapshot, g: number, hz: number) {
+	const dt = 1 / hz;
 	for (const b of s.bodies) {
 		if (!b.positionM) continue;
 		const a = b.source.role === "dynamic" ? g : 0;
@@ -402,16 +408,14 @@ function integrate(s: Snapshot, g: number, dt: number) {
 	for (const l of s.links) {
 		const x = s.bodies.find((b) => b.id === l.from)!,
 			y = s.bodies.find((b) => b.id === l.to)!;
-		const a = x.heatCapacityJPerK!,
-			b = y.heatCapacityJPerK!;
-		if (l.conductanceWPerK === 0) continue;
-		const rate = l.conductanceWPerK / a + l.conductanceWPerK / b;
-		const fraction = -Math.expm1(-rate * dt);
-		const scale = Math.max(a, b),
-			sum = a / scale + b / scale;
-		const delta = (x.temperatureK! - y.temperatureK!) * fraction;
-		x.temperatureK = x.temperatureK! - delta * (b / scale / sum);
-		y.temperatureK = y.temperatureK! + delta * (a / scale / sum);
+		[x.temperatureK, y.temperatureK] = thermalPair(
+			x.temperatureK!,
+			y.temperatureK!,
+			x.heatCapacityJPerK!,
+			y.heatCapacityJPerK!,
+			l.conductanceWPerK,
+			hz,
+		);
 	}
 }
 
@@ -503,18 +507,18 @@ function prepare(input: Simulation) {
 	}
 	const plugin: Plugin = {
 		id: "entities",
-		revision: "1",
+		revision: "2",
 		phase: "integration",
 		config,
 		create() {
 			return {
 				initial,
-				update({ previous, commands, dt }) {
+				update({ previous, commands }) {
 					requireAt(commands.length <= 1, "edit.batch");
 					const changes = commands[0] ?? [];
 					requireAt(Array.isArray(changes), "edit");
 					const s = apply(previous.entities as Snapshot, changes as Change[]);
-					integrate(s, gravity, dt);
+					integrate(s, gravity, hz);
 					return s;
 				},
 			};

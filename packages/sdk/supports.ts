@@ -1,6 +1,12 @@
 import type { Plugin } from "./application.js";
 import { bytes } from "./linkbytes.js";
-import { initSync, mass_properties, SupportGraph } from "./links.js";
+import {
+	initSync,
+	mass_properties,
+	SupportGraph,
+	thermal_pair,
+	thermal_properties,
+} from "./links.js";
 import { tuple } from "./systems.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
@@ -14,6 +20,21 @@ export const massProperties: (
 	value: number,
 	spin: boolean,
 ) => Float64Array = mass_properties;
+export const thermalProperties: (
+	unit: number,
+	t: number,
+	source: number,
+	value: number,
+	mass: number,
+) => Float64Array = thermal_properties;
+export const thermalPair: (
+	a: number,
+	b: number,
+	ca: number,
+	cb: number,
+	g: number,
+	hz: number,
+) => Float64Array = thermal_pair;
 export function supports(
 	body: number,
 	anchors: readonly number[],

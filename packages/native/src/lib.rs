@@ -47,6 +47,45 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_thermal_properties(
+        unit: u32,
+        t: f64,
+        source: u32,
+        value: f64,
+        mass: f64,
+        out: *mut [f64; 2],
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let props = physz_thermal::properties(unit, t, source, value, mass)
+                .map_err(|_| Error::Preset)?;
+            // SAFETY: caller provides two writable doubles.
+            unsafe { out.write(props) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_thermal_pair(
+        a: f64,
+        b: f64,
+        ca: f64,
+        cb: f64,
+        g: f64,
+        hz: u32,
+        out: *mut [f64; 2],
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let hz = std::num::NonZeroU32::new(hz).ok_or(Error::Step)?;
+            let next = physz_thermal::step_pair([a, b], [ca, cb], g, hz).ok_or(Error::Step)?;
+            // SAFETY: caller provides two writable doubles.
+            unsafe { out.write(next) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_mass(
         shape: u32,
         x: f64,

@@ -38,3 +38,22 @@ pub fn mass_properties(
 ) -> Result<Vec<f64>, String> {
     Ok(physz_core::mass::properties(shape, [x, y, z], source, value, spin)?.to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn thermal_properties(
+    unit: u32,
+    t: f64,
+    source: u32,
+    value: f64,
+    mass: f64,
+) -> Result<Vec<f64>, String> {
+    Ok(physz_thermal::properties(unit, t, source, value, mass)?.to_vec())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn thermal_pair(a: f64, b: f64, ca: f64, cb: f64, g: f64, hz: u32) -> Result<Vec<f64>, String> {
+    let hz = std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?;
+    Ok(physz_thermal::step_pair([a, b], [ca, cb], g, hz)
+        .ok_or("Invalid thermal pair")?
+        .to_vec())
+}

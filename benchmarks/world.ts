@@ -128,6 +128,12 @@ trace.push(app.step([{ remove: app.handle("wall") }]));
 assert.throws(() => app.handle("wall"));
 const recorded = app.recording();
 verifyWorldReplay(input, recorded, trace);
+const legacy = JSON.parse(recorded.identity);
+assert.equal(legacy.plugins[0].revision, "2");
+legacy.plugins[0].revision = "1";
+assert.throws(() =>
+	replayWorld(input, { ...recorded, identity: JSON.stringify(legacy) }),
+);
 assert.throws(
 	() => verifyWorldReplay(input, recorded, trace.slice(1)),
 	/Incomplete trace/,
@@ -178,6 +184,56 @@ const sample: Entity = {
 	densityKgM3: 2,
 	thermal: { temperatureK: 350, specificHeatJPerKgK: 50 },
 };
+for (const row of readFileSync(
+	"benchmarks/fixtures/thermal-entity-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [unit, t, source, value, mass, k, c, ta, tb] = row
+		.split(" ")
+		.map(Number);
+	const entity: Entity = {
+		id: "a",
+		role: "thermal",
+		capabilities: ["thermal"],
+		...(mass ? { massKg: mass } : {}),
+		thermal: {
+			...(unit ? { temperatureC: t } : { temperatureK: t }),
+			...(source
+				? { specificHeatJPerKgK: value }
+				: { heatCapacityJPerK: value }),
+		},
+	};
+	const load = () =>
+		createWorld({
+			...input,
+			clock: { hz: 1, dispatch: "fixed" },
+			modules: [{ provider: "thermal-pairs@1", config: {} }],
+			entities: [
+				entity,
+				{
+					...sample,
+					id: "b",
+					thermal: { temperatureK: 250, heatCapacityJPerK: 100 },
+				},
+			],
+			links: [{ id: "ab", from: "a", to: "b", conductanceWPerK: 10 }],
+		});
+	if (!c) {
+		assert.throws(load, /Invalid world input.*thermal/);
+		continue;
+	}
+	const test = load();
+	const a = test.handle("a"),
+		b = test.handle("b");
+	assert.ok(Math.abs(test.read(a).temperatureK! - k) < 1e-12);
+	assert.ok(Math.abs(test.read(a).heatCapacityJPerK! - c) < 1e-12);
+	test.step();
+	assert.ok(Math.abs(test.read(a).temperatureK! - ta) < 1e-10);
+	assert.ok(Math.abs(test.read(b).temperatureK! - tb) < 1e-10);
+	test.dispose();
+}
 const pair = createWorld({
 	...input,
 	modules: [{ provider: "thermal-pairs@1", config: {} }],

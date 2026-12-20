@@ -36,6 +36,7 @@ version = "0.0.1"
 dependencies = [
  "physz-core",
  "physz-replay",
+ "physz-thermal",
 ]
 
 [[package]]
@@ -53,6 +54,7 @@ name = "physz-supports"
 version = "0.0.1"
 dependencies = [
  "physz-core",
+ "physz-thermal",
  "wasm-bindgen",
 ]
 

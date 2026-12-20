@@ -54,3 +54,25 @@ test("rejects unsupported or ambiguous thermal data with its field path", () => 
 			read({ ...world, modules: [{ ...thermal, ...patch }] }),
 		).toThrow(`at modules[0].${path}`);
 });
+
+test("preserves error categories and paths for invalid pair inputs", () => {
+	for (const [patch, kind, path] of [
+		[{ links: [{ ...link, id: "a" }] }, "DuplicateId", "links[0].id"],
+		[{ links: [{ ...link, to: "c" }] }, "UnknownBody", "links[0].to"],
+		[{ links: [{ ...link, to: "a" }] }, "SharedEndpoint", "links[0].to"],
+		[{ links: [link, link] }, "DuplicateId", "links[1].id"],
+		[
+			{ links: [link, { ...link, id: "ba" }] },
+			"SharedEndpoint",
+			"links[1].from",
+		],
+		[
+			{ links: [{ ...link, conductanceWPerK: -1 }] },
+			"InvalidValue",
+			"links[0].conductanceWPerK",
+		],
+	] as const)
+		expect(() =>
+			read({ ...world, modules: [{ ...thermal, ...patch }] }),
+		).toThrow(`${kind} at modules[0].${path}`);
+});

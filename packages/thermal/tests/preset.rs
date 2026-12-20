@@ -94,6 +94,14 @@ fn rejects_invalid_fields() {
         );
     }
     for (link, kind, path) in [
+        (
+            Link {
+                conductance_w_per_k: -1.0,
+                ..AB
+            },
+            InvalidValue,
+            "links[0].conductanceWPerK",
+        ),
         (Link { id: "a", ..AB }, DuplicateId, "links[0].id"),
         (Link { to: "c", ..AB }, UnknownBody, "links[0].to"),
         (Link { to: "a", ..AB }, SharedEndpoint, "links[0].to"),

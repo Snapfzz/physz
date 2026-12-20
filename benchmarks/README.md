@@ -17,7 +17,7 @@ Review local `latest.json` before copying it to `results/` under a new name. Pre
 - **1.** Evaluate lifecycle, isolated worlds, same-tick commands, replay and cumulative error. Every new model needs a reference, domain limits, edge cases and a workload before merge.
 - **2.** Measure compressed JS and WASM in a clean consumer. Set an absolute byte limit after reviewing the first sample. Block growth above 15% on equivalent builds. Check types, unused modules, repeated initialization and disposal, memory and preset compatibility.
 - **3–4.** Replay identical inputs in Basic Science and Orbit at 30, 60 and 120 FPS. Compare screenshots only on matched platforms and browsers. Retain numerical checks for the physics.
-- **5.** Automate checks in gumpbox-dev. Record revision, public machine label, target, versions, settings, sample count and reproducible failures. Require manual review for missing baselines. Keep private traces, personal hostnames and secrets out of artifacts.
+- **5.** Automate checks in the designated build environment. Record revision, public machine label, target, versions, settings, sample count and reproducible failures. Require manual review for missing baselines. Keep private traces, personal hostnames and secrets out of artifacts.
 
 ## Version history
 

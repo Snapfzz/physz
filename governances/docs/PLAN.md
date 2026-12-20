@@ -131,10 +131,10 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F32 | Balance water over a bounded area | F27 | WATER-1 | [Single interval](../../benchmarks/environment.ts) |
 | F33 | Compare water surface and bank elevation at one point | F32 | WATER-2 | [Constant-area basin](../../benchmarks/environment.ts) |
 | F34 | Track snow and ice transitions | F32,F02 | WATER-3 | [Melting point only](../../benchmarks/environment.ts) |
-| F35 | Resolve local weather | F28 | WEATHER-1 | [Exact scope](../../benchmarks/environment.ts) |
+| F35 | Resolve local weather | F28 | WEATHER-1 | [Partial coverage, gaps and overlap conflicts](../../benchmarks/environment.ts) |
 | F36 | Integrate precipitation | F35,F32 | WEATHER-2 | [Disjoint intervals](../../benchmarks/environment.ts) |
 | F37 | Assess visibility in fog | F35 | WEATHER-3 | [Supplied range](../../benchmarks/environment.ts) |
-| F38 | Select a regional climate baseline | F28 | CLIMATE-1 | [Supplied profiles](../../benchmarks/environment.ts) |
+| F38 | Select a regional climate baseline | F28 | CLIMATE-1 | [Source selection and ambiguous baselines](../../benchmarks/environment.ts) |
 | F39 | Compare weather with seasonal ranges | F38,F35 | CLIMATE-2 | [Range anomaly](../../benchmarks/environment.ts) |
 | F40 | Separate historical and authored climates | F38 | CLIMATE-3 | [Explicit profile switch](../../benchmarks/environment.ts) |
 

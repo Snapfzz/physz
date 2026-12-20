@@ -124,13 +124,13 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ### WEATHER · F35–F37
 
-- WEATHER-1. Bind wind speed and direction, temperature, humidity and precipitation to location, height, interval, units and provenance. Preserve gaps and conflicting observations.
-- WEATHER-2. Integrate rates over covered intervals. Reject double counting overlapping totals and rates. Pass liquid precipitation to the water balance once.
+- WEATHER-1. Bind wind speed and direction, temperature, humidity and precipitation to location, height, interval, units and provenance. Use half-open intervals. Retain clipped observations and uncovered intervals per measurement. Different simultaneous values conflict. Changes in adjacent intervals are valid. Return a scalar only for complete, constant coverage. Treat 360° and 0° as the same wind heading while retaining the reported angles.
+- WEATHER-2. Integrate rates over covered intervals. Reject double counting overlapping totals and rates. Reject a partially covered accumulation. An uncovered interval leaves the total unknown even if all known rates are zero. Pass liquid precipitation to the water balance once.
 - WEATHER-3. Compare sight distance with a supplied visibility range under the same viewing conditions. Fog alone leaves visibility at a specified distance unresolved.
 
 ### CLIMATE · F38–F40
 
-- CLIMATE-1. Select distributions by region, elevation, calendar, season, reference period and source. Report uncertainty and missing coverage.
+- CLIMATE-1. Select distributions by region, elevation, calendar, season, reference period and source. Report uncertainty and missing coverage. For the range model, preserve the supplied bounds and all matching profiles. Match an explicit source exactly. If omitted, compare only when one baseline matches. Distinguish absent profiles, ambiguous profiles and missing observations. Do not infer a probability from the supplied bounds.
 - CLIMATE-2. Report anomalies separately from verdicts. Never substitute seasonal averages for observations or reject a scene solely because a value is rare.
 - CLIMATE-3. Version authored climate profiles independently. Switching profiles shall preserve observations and invalidate dependent comparisons without rewriting historical evidence.
 

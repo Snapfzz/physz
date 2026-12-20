@@ -215,9 +215,10 @@ export function weather(period: Interval, observations: readonly Weather[]) {
 				);
 		}
 		return (
-			matching(period, o) && o.startS <= period.startS && o.endS >= period.endS
+			matching(period, o) && o.startS < period.endS && o.endS > period.startS
 		);
 	});
+	matches.sort((a, b) => a.startS - b.startS);
 	function resolve(
 		k:
 			| "temperatureC"
@@ -227,12 +228,39 @@ export function weather(period: Interval, observations: readonly Weather[]) {
 			| "visibilityM",
 	) {
 		const evidence = matches.flatMap((o) =>
-			o[k] === null ? [] : [{ value: o[k], source: o.source }],
+			o[k] === null
+				? []
+				: [
+						{
+							value: o[k],
+							source: o.source,
+							startS: Math.max(period.startS, o.startS),
+							endS: Math.min(period.endS, o.endS),
+						},
+					],
 		);
-		const values = new Set(evidence.map((e) => e.value));
+		let through = period.startS,
+			covering: number | null = null,
+			conflict = false;
+		const gaps = [];
+		const values = new Set<number>();
+		for (const row of evidence) {
+			const value = k === "windFromDeg" && row.value === 360 ? 0 : row.value;
+			values.add(value);
+			if (row.startS > through)
+				gaps.push({ startS: through, endS: row.startS });
+			if (row.startS < through && value !== covering) conflict = true;
+			if (row.endS > through) {
+				through = row.endS;
+				covering = value;
+			}
+		}
+		if (through < period.endS)
+			gaps.push({ startS: through, endS: period.endS });
 		return {
-			value: values.size === 1 ? evidence[0].value : null,
-			conflict: values.size > 1,
+			value: !gaps.length && values.size === 1 ? covering : null,
+			conflict,
+			gaps,
 			evidence,
 		};
 	}
@@ -275,11 +303,12 @@ function region(r: Region) {
 	);
 }
 export function climate(
-	scope: Region,
+	scope: Region & { source?: string },
 	profiles: readonly Climate[],
 	temperatureC: number | null,
 ) {
 	region(scope);
+	if (scope.source !== undefined) labels(scope.source);
 	if (temperatureC !== null) {
 		numbers(temperatureC);
 		requireValue(temperatureC >= -273.15, "temperature");
@@ -290,20 +319,30 @@ export function climate(
 		numbers(p.lowerC, p.upperC);
 		requireValue(p.lowerC >= -273.15 && p.lowerC <= p.upperC, "climate range");
 		return (
-			[
-				"region",
-				"elevationM",
-				"season",
-				"calendar",
-				"period",
-				"kind",
-				"revision",
-			] as const
-		).every((k) => p[k] === scope[k]);
+			(
+				[
+					"region",
+					"elevationM",
+					"season",
+					"calendar",
+					"period",
+					"kind",
+					"revision",
+				] as const
+			).every((k) => p[k] === scope[k]) &&
+			(scope.source === undefined || scope.source === p.source)
+		);
 	});
 	const p = matches.length === 1 ? matches[0] : null;
 	return {
 		profiles: matches.map((m) => ({ ...m })),
+		reason: !matches.length
+			? "missing_profile"
+			: !p
+				? "ambiguous_profile"
+				: temperatureC === null
+					? "missing_observation"
+					: "compared",
 		temperatureC,
 		anomaly:
 			!p || temperatureC === null

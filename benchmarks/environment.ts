@@ -27,6 +27,12 @@ assert.equal(
 );
 assert.equal(rainfall(period, [{ ...rate, endS: 3600 }]).mm, null);
 assert.throws(() => rainfall(period, [rate, { ...rate, kind: "totalMm" }]));
+assert.equal(rainfall(period, [{ ...rate, value: 0 }]).mm, 0);
+assert.equal(rainfall(period, [{ ...rate, value: 0, startS: 1 }]).mm, null);
+assert.throws(
+	() => rainfall(period, [{ ...rate, kind: "totalMm", startS: -1 }]),
+	/partial/,
+);
 const budget = {
 	areaM2: 100,
 	initialM3: 0,
@@ -79,6 +85,27 @@ assert.equal(
 	weather(period, [fog, { ...fog, windMps: 2 }]).windMps.conflict,
 	true,
 );
+const early = { ...fog, endS: 3600, windMps: 2, windFromDeg: 360 };
+const late = {
+	...early,
+	startS: 3600,
+	endS: 8000,
+	windFromDeg: 0,
+	visibilityM: null,
+};
+const joined = weather(period, [late, early]);
+assert.equal(joined.windMps.value, 2);
+assert.equal(joined.windFromDeg.value, 0);
+assert.equal(joined.visibilityM.value, null);
+assert.deepEqual(joined.visibilityM.gaps, [{ startS: 3600, endS: 7200 }]);
+const varying = weather(period, [early, { ...late, windMps: 3 }]).windMps;
+assert.equal(varying.value, null);
+assert.equal(varying.conflict, false);
+assert.deepEqual(varying.gaps, []);
+const partial = weather(period, [fog, { ...early, startS: 1 }]).windMps;
+assert.equal(partial.conflict, true);
+assert.equal(partial.value, null);
+assert.equal(weather(period, [fog, { ...early, heightM: 5 }]).windMps.value, 0);
 const base = {
 	region: "valley",
 	elevationM: 12,
@@ -91,6 +118,19 @@ const base = {
 	upperC: 15,
 	source: "fixture",
 };
+const alternative = { ...base, source: "alternative", lowerC: -5 };
+const { source: _, ...unscoped } = base;
+assert.equal(climate(unscoped, [base, alternative], -2).anomaly, null);
+assert.equal(climate(base, [base, alternative], -2).anomaly, true);
+assert.equal(climate(alternative, [base, alternative], -2).anomaly, false);
+assert.throws(() => climate({ ...base, source: " " }, [base], -2));
+assert.equal(
+	climate(unscoped, [base, alternative], -2).reason,
+	"ambiguous_profile",
+);
+assert.equal(climate(base, [alternative], -2).reason, "missing_profile");
+assert.equal(climate(base, [base], null).reason, "missing_observation");
+assert.equal(climate(base, [base], 0).reason, "compared");
 const authored = { ...base, kind: "authored" as const, lowerC: -5 };
 assert.equal(climate(base, [base, authored], -2).anomaly, true);
 assert.equal(climate(authored, [base, authored], -2).anomaly, false);

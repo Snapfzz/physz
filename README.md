@@ -7,7 +7,7 @@
 
 PhysZ is an experimental physics framework for games. The goal is to describe a physical interaction once and reuse it across engines. The first model simulates heat exchange between two objects in contact.
 
-[Try it](#run-the-thermal-model) · [Roadmap](docs/PLAN.md) · [Evaluations](evals/README.md) · [Benchmarks](benchmarks/README.md) · [Contributing](#contributing)
+[Try it](#run-the-thermal-model) · [FDD plan](docs/PLAN.md) · [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Evaluations](evals/README.md) · [Benchmarks](benchmarks/README.md) · [Contributing](#contributing)
 
 ## Run the thermal model
 
@@ -59,7 +59,7 @@ The model assumes constant heat capacities, constant conductance within a tick a
 | [Core](packages/core) | Fixed tick duration in seconds |
 | [Thermal](packages/thermal) | Rust solver for one pair, with conservation checks |
 | [Web SDK](packages/sdk) | TypeScript configuration types only |
-| [Reference suite](evals) | Independent JavaScript checks and a [timing baseline](benchmarks/results/js-reference-v1.json) |
+| [Reference suite](evals) | Independent JavaScript checks and a [timing baseline](benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
 
 The world scheduler, WebAssembly runtime and Three.js integration are planned. Native engine adapters follow the web prototype. Packages are unpublished.
 

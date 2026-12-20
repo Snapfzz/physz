@@ -15,3 +15,5 @@ Track Rust and web API versions explicitly. Before 1.0 signal breaking changes w
 Review lockfiles, target-specific dependencies, WASM output and bundled assets. Prefer MIT, BSD and Apache-2.0. Record obligations before shipping. Keep publish disabled until the owner approves the notices and exact release under [Apache-2.0](../LICENSE). Report vulnerabilities privately to the maintainer before public disclosure. Provide a minimal sanitized reproduction.
 
 [ADR-001](adrs/ADR-001-workspaces.md) records the repository boundary.
+
+Follow the [agent estimation policy](ESTIMATES.md) for forecasts. Link each feature to its requirements and acceptance evidence.

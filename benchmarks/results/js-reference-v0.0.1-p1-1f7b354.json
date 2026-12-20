@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "version": "0.0.1",
+  "commit": "1f7b3540d5681cf0c7f59dbe734bbd4ea77b256a",
+  "dirty": false,
+  "protocol": {
+    "version": 1,
+    "hz": 60,
+    "ticks": 300,
+    "warmup": 10,
+    "samples": 100
+  },
+  "backend": "js-reference",
+  "node": "v26.14.0",
+  "os": "darwin",
+  "arch": "arm64",
+  "date": "2026-12-20T08:25:01.834Z",
+  "results": [
+    {
+      "pairs": 20,
+      "p50BatchMeanMsPerTick": 0.000035969999999991844,
+      "p95BatchMeanMsPerTick": 0.00007486333333334964
+    },
+    {
+      "pairs": 100,
+      "p50BatchMeanMsPerTick": 0.00009277666666664667,
+      "p95BatchMeanMsPerTick": 0.00012111000000002056
+    },
+    {
+      "pairs": 500,
+      "p50BatchMeanMsPerTick": 0.00046152666666666656,
+      "p95BatchMeanMsPerTick": 0.0005334733333333475
+    }
+  ]
+}

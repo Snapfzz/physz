@@ -1,106 +1,66 @@
-# Snapfzz PhysZ implementation plan
+# PhysZ · Feature-driven delivery plan
 
-20 December 2026 · [Current implementation](../README.md) · [Acceptance criteria](../benchmarks/README.md)
+Workspace 0.0.1 · [Requirements](SRS.md) · [Architecture and proposed API](ARCHITECTURE.md) · [Estimation policy](../governances/ESTIMATES.md)
 
-## Scope and ownership
+## Domain model
 
-Snapfzz maintains PhysZ under [Apache-2.0](../LICENSE). The framework includes the core, public interfaces, shared adapters, example presets, benchmarks and offline evaluations. Goozz UI is an optional consumer. Keep proprietary game code out of fixtures.
+A host owns the game loop. A world owns its tick, configuration and command queue. A module declares inputs and outputs. A body owns thermal state. A link exchanges energy between bodies. An adapter supplies contacts or time. An evaluation checks physical invariants and a benchmark records a workload against a revision.
 
-Snapfzz services can consume a released version of PhysZ. After v0.1, a candidate experiment is to submit a core version, seed and preset for headless batch simulation and return results with an error report. Local and hosted runs must meet the same tolerances. Authentication, quotas, billing, storage and worker orchestration belong in the service. Evaluate replay and latency before pursuing multiplayer.
+The tables decompose each feature set into independently reviewable outcomes. IDs are stable. Each row names its prerequisites, requirement group and exit evidence. Done means implemented within the stated boundary. Planned means no completion claim. Version 0.0.1 identifies the repository snapshot, not a published SDK.
 
-Use the full name Snapfzz PhysZ to distinguish the project from [Fusion Engine Labs](https://github.com/Fusion-Engine-Labs/physZ), [another PhysZ repository](https://github.com/egorusakov373-design/PhysZ) and [ZXEngine](https://github.com/AshenvaleZX/ZXEngine). The proposed npm name is `@snapfzz/physz`. Registry reservation and trademark clearance remain unconfirmed.
+## Foundation and measurement
 
-## Design principles
+| ID | Feature | Needs | SRS | Status and evidence |
+|---|---|---|---|---|
+| F01 | Convert a nonzero clock rate to seconds | — | CLK | Done · [core](../packages/core/src/lib.rs) |
+| F02 | Advance one isolated thermal pair in Rust | F01 | HEAT | Done · [thermal](../packages/thermal/src/lib.rs) |
+| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../evals/thermal.test.mjs) run separately |
+| F04 | Describe a thermal link in TypeScript | — | DATA | Done · [types only](../packages/sdk/index.ts) |
+| F05 | Identify each reference measurement by revision | F03 | PERF | Done · [clean 0.0.1 sample](../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
+| F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Planned · machine-readable error per target and tick |
 
-Games declare the laws that apply. PhysZ schedules the systems, validates their results and publishes events. A world runs inside the game process or headlessly, without a network service, account, generator or CLI.
+## World and modules
 
-- **Inversion of control.** The host supplies time, input and engine data. PhysZ owns the order of force calculations, energy exchange and validation.
-- **Explicit dependencies.** Modules declare inputs, services and parameters. At creation, bind each requirement to exactly one provider. For example, thermal contacts can come from declared links or a Cannon adapter. Prefer typed constructors over runtime reflection.
-- **Composition.** Systems read the same starting snapshot and contribute changes. One owner commits each result. Distinguish previous-tick reads from same-tick dependencies. Reject missing providers, duplicate writers and same-tick cycles before execution.
-- **Portability.** Keep physics independent of meshes and cameras. Each model declares units, domain limits, test cases, tolerances and workload. Adding a second module should leave the game loop unchanged.
+| ID | Feature | Needs | SRS | Exit evidence · all planned |
+|---|---|---|---|---|
+| F07 | Reject invalid world presets before allocation | F04 | DATA | Negative fixtures with field paths |
+| F08 | Resolve module providers per world | F07 | MOD | Missing, duplicate and cyclic providers rejected |
+| F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK | Two independent worlds and equivalent render schedules |
+| F10 | Apply ordered commands at tick boundaries | F09 | CMD | Two commands on one tick and rejection of late input |
+| F11 | Transfer heat while contact exists | F02,F10 | HEAT | Disconnect and reconnect trace, no heat on separation |
+| F12 | Publish snapshots and events after commit | F11 | STATE | Fault injection preserves last valid state |
+| F13 | Reset, replay and dispose worlds | F12 | STATE | Same-seed replay, repeated disposal and cancellation |
 
-## Proposed interfaces
+## Web, integration and release
 
-| Surface | Language | Responsibility |
-|---|---|---|
-| Web | TypeScript with ESM and declarations | Configure worlds, submit commands and read state from Three.js or plain JavaScript |
-| Core | Rust | Shared formulas, scheduling, validation and conservation rules |
-| Web bridge | Rust with wasm-bindgen | Initialize WASM asynchronously and transfer state in batches |
-| Native bridge | Versioned C ABI | Support Unity C#, Godot GDScript via C++ GDExtension and Unreal C++ or Blueprint |
+| ID | Feature | Needs | SRS | Exit evidence · all planned |
+|---|---|---|---|---|
+| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB | Production ESM import and example type check without Rust installed |
+| F15 | Render thermal state in Three.js | F14 | HOST | Parent transform and axis round-trip tests |
+| F16 | Compare the Basic Science scene with theory | F15 | HOST | Static, paused and live modes, chart and cleanup |
+| F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST | Existing Cannon motion tests and heat-on-contact trace |
+| F18 | Enforce runtime and distribution budgets | F16,F17 | PERF | Full tick samples, memory and compressed size report |
+| F19 | Validate a candidate distribution offline | F18 | REL | Locked build, dependency notices, migration and rollback rehearsal |
 
-Use typed configuration objects with a shared preset and fixture schema. Keep engine-specific input, contact and display logic in adapters. The example below is a design proposal. The current SDK exports types only.
+## Later feature sets
 
-```ts
-import { PhysZ, thermal } from '@snapfzz/physz'
+| ID | Feature | Needs | SRS | Exit evidence · all planned |
+|---|---|---|---|---|
+| F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Free fall, equilibrium and momentum fixtures |
+| F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT | Per-observable tolerance report |
+| F22 | Expose a versioned native boundary | F19 | ABI | Invalid handles and buffer length tests |
+| F23 | Drive Unity from C# | F22 | ABI | Player build and coordinate fixture |
+| F24 | Drive Godot through GDExtension | F22 | ABI | Exported game and unload test |
+| F25 | Drive Unreal through a runtime plugin | F22 | ABI | Packaged game, centimeter and axis tests |
+| F26 | Disconnect a breakable link once | F20 | MECH | Threshold, duplicate event and alternate anchor tests |
 
-const world = await PhysZ.create({
-  hz: 60,
-  modules: [thermal({
-    bodies: [
-      { id: 'a', temperatureK: 350, heatCapacityJPerK: 100 },
-      { id: 'b', temperatureK: 250, heatCapacityJPerK: 100 }
-    ],
-    links: [{ id: 'ab', from: 'a', to: 'b', conductanceWPerK: 10 }]
-  })]
-})
+Future research includes fluids, soft bodies, optics, electromagnetism and waves. Each needs an approved model, validity domain, reference case and performance budget before scheduling. Hosted services and billing stay outside this plan.
 
-world.enqueue({ tick: 120, type: 'thermal.setConductance',
-                link: 'ab', conductanceWPerK: 5 })
+## Delivery gates
 
-// Called by the existing game loop with elapsed seconds.
-function update(dtSeconds: number) {
-  world.advance(dtSeconds)
-  return world.readState()
-}
+1. Establish cross-target evidence with F06. F07 can proceed independently. Do not expand the solver list until the reference path works.
+2. Complete F07–F13 in dependency order, then F14. Keep engine dependencies outside Rust models.
+3. Validate F15–F17 against real integrations. Complete F18–F19 before requesting release approval. F20–F26 are separate follow-up tracks.
+4. For each feature, record its owner, requirement, design delta, test and workload before implementation. Review the diff and evidence, then link the accepted commit and update the row. Reopen failed gates. Use the [runbook](../governances/runbooks/RB-001-check.md).
 
-function dispose() {
-  world.dispose()
-}
-```
-
-The example changes conductance at tick 120. Compare against a piecewise solution. Omit the command for the constant-conductance reference. Reject overlapping pairs until a network solver is available.
-
-## World lifecycle
-
-1. **Create.** Validate inputs at the Rust boundary, resolve providers, allocate buffers and initialize in dependency order. On failure release initialized resources and return an error code and parameter path.
-2. **Advance.** Use advance(seconds) for variable frame deltas or step() once per matching host tick. Reject mixed clocks. Reuse the host accumulator and render loop where present.
-3. **Tick.** Number ticks from one. Apply queued commands in insertion order before computing the next state. Reject past commands. Collect contributions, run any owned solver and validate before committing. On nonfinite output stop at the last valid state and report module, body and tick. An external solver cannot be rewound by PhysZ.
-4. **Publish.** Expose committed state through readState(). Emit events in stable ID order. Callbacks can only enqueue future commands. Batch WASM transfers, avoid frame-by-frame JSON and distinguish tolerance warnings from invalid inputs.
-5. **Dispose.** Release resources in reverse order, clear listeners and pending commands, allow repeated disposal and reject later steps. Worlds must remain independent.
-
-## Runtime boundaries
-
-- Start with core and thermal Rust crates. Consider glam for vectors and Serde for presets when needed. Use a fixed 60 Hz trial with interpolated rendering.
-- Mechanics is optional. Consider Rapier for new web games and keep Cannon in Orbit. If the host owns the solver, submit contributions before its step and read contacts afterward for the next tick. Otherwise advance the owned solver once. Apply gravity once.
-- Use SI units and a right-handed Y-up frame internally. Set the adapter up axis to Y or Z at creation. Gravity is an independent vector. For Unreal default positions in centimeters use 100 × (−z, x, y). Test rotations separately. Mesh scale does not determine physical units.
-- Version environment, material and body presets. Validate live changes at tick boundaries. Recreate the world when changing solver or axes. Distinguish conductivity in W/(m·K) from link conductance in W/K. Reject nonfinite values, nonpositive mass or heat capacity, negative conductance, unknown IDs and conflicting solvers.
-
-## Web prototype milestones
-
-Every milestone adds [evaluation cases](../evals/README.md) and [measurements](../benchmarks/README.md). The JavaScript reference is the starting point. Native adapters need their own baselines.
-
-| Milestone | Work and acceptance criteria | Person-days |
-|---|---|---:|
-| 0 | Settle units, schema and dependency licenses. Lock dependencies and run a shared fixture on native Rust and browser WASM. Resolve toolchain failures before expanding the model set. | 1–2 |
-| 1 | Implement world creation, scheduling, thermal contacts, reset and snapshots. Reject invalid dependency graphs and isolate two worlds. | 3–4 |
-| 2 | Ship a trial ESM build with types and presets to a clean Three.js consumer. Verify the example, tick-specific changes and recreation without a Rust install in the game. | 3–5 |
-| 3 | Add a Basic Science scene. Plot temperature and error. Verify static mode, pause, navigation and cleanup without loading PhysZ for unrelated lessons. | 2–3 |
-| 4 | Use cannon-es contacts between two Orbit cargo boxes. Stop heat transfer on separation. Preserve motion and existing cargo tests. Keep camera and mesh dependencies outside core. | 2–4 |
-| 5 | Review performance, licensing, embedding docs, package contents, known limits and rollback before an internal trial. | 2–3 |
-
-The 13–21 person-day estimate covers one developer on the web prototype. It excludes hardware delays, CI automation, services and public release.
-
-## Reference and integration checks
-
-For two isolated bodies with heat capacities of 100 J/K, initial temperatures of 350 K and 250 K and conductance of 10 W/K, the temperature gap after t seconds is 100 exp(−0.2t) K. At five seconds expect 318.394 K and 281.606 K. The equilibrium limit is 300 K. Transfer equal and opposite energy. Zero conductance or separation must stop exchange.
-
-- Target 0.01 K absolute error at five seconds and relative energy drift at most 10⁻⁵ against positive initial total energy. Test unequal capacities, equilibrium and a change on tick 120. Temperatures must never cross.
-- Compare tick 300 under identical commands at 30, 60 and 120 render FPS. Test teardown during loading and repeated disposal. Avoid duplicate animation loops and per-body buffer allocation each tick.
-- Basic Science calls mount synchronously after import in scene-runner.js. Await WASM before mounting and support update(0, STATIC_T). In Orbit, read contacts after world.step in cargo.js. Validate Orbit before changing Space Inhabitats.
-- After warm-up compare scenes with PhysZ enabled and disabled for 20, 100 and 500 pairs. Record p50 and p95, memory, load time, compressed size and separate mobile results. The 100-pair desktop goal of 2 ms p95 covers PhysZ alone. Measure full-frame performance separately.
-
-## Beyond the prototype
-
-Add fields, buoyancy and Rapier, then try one preset across two solvers. Prioritize breakable links, fluids, optics and electromagnetism by game needs. Introduce a C ABI with handles, batched buffers and error codes when a native project needs it. Each Unity, Godot or Unreal integration must pass the fixtures, axis conversions and an exported player build.
-
-Follow the [validation runbook](../governances/runbooks/RB-001-check.md) and [workspace rules](../AGENTS.md). Before distributing, review target-specific Cargo and npm dependencies, generated code, WASM, fonts and assets. Prefer MIT, BSD and Apache-2.0. Retain applicable copyright, license, NOTICE and modification notices. Block distribution where rights remain unclear.
+**Forecast status:** unestimated for all open features. The [evidence ledger](../governances/ESTIMATES.md) has no comparable completed agent sessions with measured effort. Dependencies establish order only.

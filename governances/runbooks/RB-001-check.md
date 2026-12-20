@@ -9,3 +9,4 @@ Use an isolated checkout containing the proposed change and both lockfiles. Foll
 5. If a regression appears, reproduce using the same scenario and toolchain on the last accepted revision. Revert the offending commit on a new branch, restore matching lockfiles and repeat checks. Never reset shared history.
 
 6. For changes to thermal physics or replay, run [cross-runtime replay](../../benchmarks/README.md#cross-runtime-replay) after the workspace checks. Require both target traces and a passing verdict. Verify missing-browser handling with an invalid CHROME_BIN, then restore the passing report.
+7. Open dist/elements.html with WebGL 2. Check Fire at zero and positive power, then switch to Water. At 5,000 W and 60× verify boiling and mass loss. Reset and return to Fire. Its energy should persist. Repeat at 375 px and check the console for shader errors.

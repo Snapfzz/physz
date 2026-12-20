@@ -7,11 +7,17 @@
 
 PhysZ is an experimental framework for physical simulation and plausibility checks across applications. A game can advance a scene in real time, a science tool can replay an experiment, and a literary world model can ask whether a described event fits the known conditions.
 
-[Try it](#campfire-playground) · [FDD plan](governances/docs/PLAN.md) · [Requirements](governances/docs/SRS.md) · [Architecture](governances/docs/ARCHITECTURE.md) · [Benchmarks and evaluations](benchmarks/README.md) · [Contributing](#contributing)
+[Try it](#fire-and-water) · [FDD plan](governances/docs/PLAN.md) · [Requirements](governances/docs/SRS.md) · [Architecture](governances/docs/ARCHITECTURE.md) · [Benchmarks and evaluations](benchmarks/README.md) · [Contributing](#contributing)
+
+## Fire and Water
+
+Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/elements.html` locally in a WebGL 2 browser. Select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
+
+Fire integrates prescribed power in joules. Water uses the [thermal model](packages/playground/model.mjs). The [Three.js shader](packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, embers, waves and reflections. The ocean view is a visual metaphor for a small sample. Surface motion runs on a separate presentation clock. These effects do not predict combustion or fluid dynamics.
 
 ## Campfire playground
 
-Run `bun run playground` with Bun 1.4.5 and open `dist/playground.html` in a browser. The single file works offline. Start with 1 kg at 2,400 W. Advance six 30-second steps, watch the remaining mass fall, then set power to zero and step again. Try doubling the initial mass.
+Open `dist/playground.html` in a browser. The single file works offline. Start with 1 kg at 2,400 W. Advance six 30-second steps, watch the remaining mass fall, then set power to zero and step again. Try doubling the initial mass.
 
 The [JavaScript reference](packages/playground/model.mjs) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](benchmarks/README.md#campfire-and-water).
 

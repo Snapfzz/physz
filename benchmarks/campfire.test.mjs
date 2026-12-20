@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advance } from "../packages/playground/model.mjs";
+import { advance, deliveredJoules } from "../packages/playground/model.mjs";
 
 const initial = { kg: 1, c: 20 };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, [a, b].join(" vs "));
@@ -32,4 +32,12 @@ test("invalid inputs fail before simulation", () => {
 		[{ kg: 1, c: 101 }, 0, 20, 1],
 	])
 		assert.throws(() => advance(...args), RangeError);
+});
+
+test("fire integrates power changes and stops delivering energy at zero", () => {
+	const energy =
+		deliveredJoules(2400, 5) + deliveredJoules(0, 30) + deliveredJoules(500, 2);
+	assert.equal(energy, 13000);
+	assert.throws(() => deliveredJoules(-1, 1), RangeError);
+	assert.throws(() => deliveredJoules(1, Infinity), RangeError);
 });

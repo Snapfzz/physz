@@ -35,3 +35,17 @@ export function advance({ kg, c }, watts, ambient, seconds) {
 		c: Math.min(100, c + (equilibrium - c) * -Math.expm1(-seconds / tau)),
 	};
 }
+
+// Energy crossing the heat-source boundary before environmental losses.
+export function deliveredJoules(watts, seconds) {
+	if (
+		!Number.isFinite(watts) ||
+		watts < 0 ||
+		watts > 5000 ||
+		!Number.isFinite(seconds) ||
+		seconds < 0 ||
+		seconds > 86400
+	)
+		throw new RangeError("Outside heat source limits");
+	return watts * seconds;
+}

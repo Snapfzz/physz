@@ -89,6 +89,8 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F42 | Interact with a campfire offline | F41 | LAB | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
 | F43 | Gate timing on correctness | F41,F05 | LAB | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
 | F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
+| F45 | Inspect Fire and Water separately | F41,F42 | LAB | [Three.js scenes](../../packages/playground/elements.mjs) · power integration, independent controls and WebGL 2 smoke check |
+| F46 | Compare visual changes with fixed inputs | F45 | LAB | Planned · fixed-time captures, hardware frame timings and reviewed visual references |
 
 Keep the JS reference independent. Finish F07 before expanding the runtime. Use F44 to decide whether a shared phase-change API is justified. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 

@@ -189,6 +189,9 @@ export function assessSound(r: SoundRequest) {
 }
 
 export type Claim = SceneRequest | SoundRequest;
+export function assessClaim(request: Claim) {
+	return "evidence" in request ? assessSound(request) : assessScene(request);
+}
 export function assessBatch(requests: readonly Claim[]) {
 	const results = new Map<
 		string,
@@ -196,7 +199,7 @@ export function assessBatch(requests: readonly Claim[]) {
 	>();
 	for (const r of requests) {
 		if (results.has(r.claimId)) throw Error("Duplicate claim");
-		results.set(r.claimId, "evidence" in r ? assessSound(r) : assessScene(r));
+		results.set(r.claimId, assessClaim(r));
 	}
 	return results;
 }

@@ -7,7 +7,7 @@ import {
 	type Value,
 	verifyReplay,
 } from "./application.js";
-import { assessScene, type SceneRequest } from "./scene.js";
+import { assessClaim, type Claim } from "./evidence.js";
 
 type Vec = [number, number, number];
 type Quaternion = [number, number, number, number];
@@ -50,7 +50,7 @@ export type Simulation = Header & {
 	modules: { provider: Provider; config: Record<string, never> }[];
 	links?: Link[];
 };
-export type Assessment = Header & { mode: "assessment"; claim: SceneRequest };
+export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
 	| { insert: Entity }
@@ -355,9 +355,12 @@ export function assessWorld(input: Assessment) {
 	header(w);
 	keys(w, "$", "schemaVersion id mode profile entities claim");
 	requireAt(w.mode === "assessment", "mode");
-	const result = assessScene(w.claim);
+	const result = assessClaim(w.claim);
 	const refs = new Set(
-		[...w.claim.facts, ...w.claim.assumptions].map((f) => f.id),
+		("evidence" in w.claim
+			? w.claim.evidence
+			: [...w.claim.facts, ...w.claim.assumptions]
+		).map((f) => f.id),
 	);
 	const ids = new Set<string>();
 	for (const [i, e] of w.entities.entries()) {
@@ -609,14 +612,14 @@ export function createWorld(input: Simulation) {
 		readState: app.readState,
 		recording: () => freeze(app.recording()),
 		dispose: app.dispose,
-		assess(claim: SceneRequest) {
+		assess(claim: Claim) {
 			const frame = app.readState();
 			return freeze({
 				evidence: structuredClone(claim),
 				worldId: config.definition.id,
 				profile: config.definition.profile,
 				tick: frame.tick,
-				result: assessScene(claim),
+				result: assessClaim(claim),
 			});
 		},
 	};

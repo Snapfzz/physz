@@ -106,9 +106,9 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 - EVID-1. Bind each assertion to world, branch, checkpoint, time and source. Exclude invalid references and later observations. Distinguish physical conditions from observer knowledge. Preserve competing readings without averaging them.
 - EVID-2. An optional adapter shall consume validated HRLWM references and explicit typed annotations. Return a separate report. Never mutate canon, assign historical truth or label numerical output as a proof. Verify with a synthetic two-branch fixture.
 
-### SOUND · F29
+### SOUND · F29, F70
 
-- SOUND-1. Distinguish source excitation, propagation and perception. Test the same physical inputs with contrasting seasons, a missing listener path and an explicitly blocked airborne path. Report separate outcomes for each scoped claim.
+- SOUND-1. Distinguish source excitation, propagation and perception. Test the same physical inputs with contrasting seasons, a missing listener path and an explicitly blocked airborne path. Report separate outcomes for each scoped claim. Accept sound claims through clock-free World v2 and live read-only assessment. Preserve assumption IDs and reject dangling evidence references. The same supplied claim shall give the same verdict in both modes without advancing the simulation.
 
 ### ASSESS · F31
 

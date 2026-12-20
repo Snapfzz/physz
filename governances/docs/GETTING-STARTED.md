@@ -200,3 +200,22 @@ if (range.profile) {
 ```
 
 Four of five slots are observed. The middle half of this synthetic sample spans 7.5 to 22.5 °C by linear interpolation. A reading of 23 °C falls outside that range. This comparison alone cannot establish a physical contradiction. Retain the coverage report alongside the comparison.
+
+### Assess a winter scene without a simulation clock
+
+```ts
+import { assessWorld } from "./dist/sdk/world.js";
+
+const scene = assessWorld({
+  schemaVersion: 2, id: "book", profile: "earth-vacuum@1", mode: "assessment",
+  entities: [{ id: "grove", role: "evidence", capabilities: ["evidence"], evidence: ["wind"] }],
+  claim: {
+    claimId: "rustle", scope: "grove/chapter-2", season: "winter",
+    model: "excitation", version: 1,
+    evidence: [{ id: "wind", condition: "movingAir", value: true }]
+  }
+});
+console.log(scene.result.missing);
+```
+
+The host supplies local observations independently of the simulation profile. The source rule still needs loose leaves and agitation. Even when both are present, hearing requires separate evidence about the path and listener. TypeScript callers reading rule-specific fields should narrow the result by model or scope.

@@ -228,3 +228,39 @@ assert.throws(
 );
 assert.equal(Object.isFrozen(evidence), false);
 assert.equal(Object.isFrozen(known.world.entities[0]), true);
+
+const rustle = {
+	claimId: "winter-rustle",
+	scope: "grove/chapter-2",
+	season: "winter",
+	model: "excitation",
+	version: 1,
+	evidence: [{ id: "wind", condition: "movingAir", value: true }],
+} as const;
+const grove = {
+	...scenario,
+	claim: rustle,
+	entities: [{ ...evidence, evidence: ["wind"] }],
+};
+const partial = assessWorld(grove);
+assert.deepEqual(partial.result.missing, ["looseLeaves", "agitation"]);
+assert.throws(
+	() => assessWorld({ ...grove, entities: [evidence] }),
+	/evidence/,
+);
+const complete = {
+	...rustle,
+	evidence: [
+		...rustle.evidence,
+		{ id: "leaves", condition: "looseLeaves", value: true },
+		{ id: "motion", condition: "agitation", value: true, assumed: true },
+	],
+} as const;
+const plausible = assessWorld({ ...grove, claim: complete });
+assert.equal(plausible.result.verdict, "plausible");
+assert.deepEqual(plausible.result.assumptions, ["motion"]);
+const live = createWorld(input);
+const snapshot = live.recording();
+assert.deepEqual(live.assess(complete).result, plausible.result);
+assert.deepEqual(live.recording(), snapshot);
+live.dispose();

@@ -152,6 +152,105 @@ fn thermal_entity_v1() {
         let [t, c] = result.unwrap();
         assert!((t - v[5]).abs() < 1e-12 && (c - v[6]).abs() < 1e-12);
         let [a, b] = step_pair([t, 250.0], [c, 100.0], 10.0, NonZeroU32::new(1).unwrap()).unwrap();
+        let mut state = WorldState::default();
+        state.stage(None, 1).unwrap();
+        assert_eq!(
+            &state.stage_pairs(Some(&[t, 250., c, 100., 10.])).unwrap()[..2],
+            &[a, b]
+        );
+        assert!(state.commit());
         assert!((a - v[7]).abs() < 1e-10 && (b - v[8]).abs() < 1e-10);
     }
+}
+
+/// Motion and isolated pair rows share one publication boundary.
+/// A failed pair stage also invalidates the pending motion step.
+#[derive(Default)]
+pub struct WorldState {
+    motion: physz_core::flight::Motion,
+    pairs: Vec<f64>,
+    staged: Vec<f64>,
+    hz: Option<NonZeroU32>,
+    ready: bool,
+}
+
+impl WorldState {
+    pub fn len_words(&self) -> usize {
+        self.motion.len_words()
+    }
+    pub fn pair_words(&self) -> usize {
+        self.pairs.len()
+    }
+    pub fn discard(&mut self) {
+        self.motion.discard();
+        self.hz = None;
+        self.ready = false;
+    }
+    pub fn stage(&mut self, rows: Option<&[f64]>, hz: u32) -> Option<&[f64]> {
+        self.discard();
+        let result = self.motion.stage(rows, hz)?;
+        self.hz = NonZeroU32::new(hz);
+        self.ready = self.pairs.is_empty();
+        Some(result)
+    }
+    /// Rows contain K, K, J/K, J/K, W/K. None preserves the existing topology.
+    pub fn stage_pairs(&mut self, rows: Option<&[f64]>) -> Option<&[f64]> {
+        self.ready = false;
+        let hz = self.hz.take()?;
+        let source = rows.unwrap_or(&self.pairs);
+        let (pairs, tail) = source.as_chunks::<5>();
+        if !tail.is_empty() {
+            return None;
+        }
+        self.staged.clear();
+        self.staged.reserve(source.len());
+        for &[a, b, ca, cb, g] in pairs {
+            let [x, y] = step_pair([a, b], [ca, cb], g, hz)?;
+            self.staged.extend([x, y, ca, cb, g]);
+        }
+        self.ready = true;
+        Some(&self.staged)
+    }
+    pub fn commit(&mut self) -> bool {
+        if !self.ready || !self.motion.commit() {
+            return false;
+        }
+        if self.hz.is_none() {
+            std::mem::swap(&mut self.pairs, &mut self.staged);
+        }
+        self.hz = None;
+        self.ready = false;
+        true
+    }
+}
+
+#[test]
+fn coupled_rollback() {
+    let mut state = WorldState::default();
+    let mut body = [0.; 14];
+    body[3] = 1.;
+    body[9] = 1.;
+    state.stage(Some(&body), 1).unwrap();
+    let first = state
+        .stage_pairs(Some(&[350., 250., 100., 100., 10.]))
+        .unwrap()[0];
+    assert!(state.commit());
+    assert_eq!(state.stage(None, 1).unwrap()[0], 2.);
+    assert!(!state.commit());
+    assert!(
+        state
+            .stage_pairs(Some(&[350., 250., 100., 100., 10., 1., 2., 0., 1., 10.]))
+            .is_none()
+    );
+    assert!(!state.commit());
+    assert_eq!(state.stage(None, 1).unwrap()[0], 2.);
+    let expected = step_pair(
+        [first, 600. - first],
+        [100., 100.],
+        10.,
+        NonZeroU32::new(1).unwrap(),
+    )
+    .unwrap();
+    assert!((state.stage_pairs(None).unwrap()[0] - expected[0]).abs() < 1e-12);
+    assert!(state.commit());
 }

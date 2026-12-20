@@ -163,7 +163,7 @@ mod replay_driver {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[derive(Default)]
-pub struct MotionBuffer(physz_core::flight::Motion);
+pub struct MotionBuffer(physz_thermal::WorldState);
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 impl MotionBuffer {
@@ -175,6 +175,13 @@ impl MotionBuffer {
             .0
             .stage(rows.as_deref(), hz)
             .ok_or("Invalid motion batch")?
+            .to_vec())
+    }
+    pub fn pairs(&mut self, rows: Option<Vec<f64>>) -> Result<Vec<f64>, String> {
+        Ok(self
+            .0
+            .stage_pairs(rows.as_deref())
+            .ok_or("Invalid thermal batch")?
             .to_vec())
     }
     pub fn commit(&mut self) -> bool {

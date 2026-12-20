@@ -20,7 +20,7 @@ enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 thread_local! {
-    static MOTION:RefCell<HashMap<u64,physz_core::flight::Motion>>=RefCell::new(HashMap::new());
+    static MOTION:RefCell<HashMap<u64,physz_thermal::WorldState>>=RefCell::new(HashMap::new());
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
     static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
 }
@@ -71,36 +71,80 @@ mod ffi {
         out: *mut f64,
         capacity: u32,
     ) -> i32 {
+        // SAFETY: the exported function requires the same buffer contract.
+        unsafe { stage_buffer(id, rows, length, hz, out, capacity, false) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_pairs(
+        id: u64,
+        rows: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: the exported function requires the same buffer contract.
+        unsafe { stage_buffer(id, rows, length, 0, out, capacity, true) }
+    }
+
+    unsafe fn stage_buffer(
+        id: u64,
+        rows: *const f64,
+        length: u32,
+        hz: u32,
+        out: *mut f64,
+        capacity: u32,
+        thermal: bool,
+    ) -> i32 {
         boundary(|| {
             MOTION.with_borrow_mut(|all| {
                 let motion = all.get_mut(&id).ok_or(Error::Handle)?;
-                motion.discard();
-                let replacement = if rows.is_null() {
-                    if length != 0 {
-                        return Err(Error::Pointer);
+                let result = (|| {
+                    let replacement = if rows.is_null() {
+                        if length != 0 {
+                            return Err(Error::Pointer);
+                        }
+                        None
+                    } else {
+                        check(rows)?;
+                        if length as usize > isize::MAX as usize / 8 {
+                            return Err(Error::Limit);
+                        }
+                        // SAFETY: caller provides length initialized doubles.
+                        Some(unsafe { std::slice::from_raw_parts(rows, length as usize) })
+                    };
+                    let required = replacement.map_or_else(
+                        || {
+                            if thermal {
+                                motion.pair_words()
+                            } else {
+                                motion.len_words()
+                            }
+                        },
+                        |v| v.len(),
+                    );
+                    if required > capacity as usize {
+                        return Err(Error::Short);
                     }
-                    None
-                } else {
-                    check(rows)?;
-                    if length as usize > isize::MAX as usize / 8 {
-                        return Err(Error::Limit);
+                    if required > 0 {
+                        check(out)?;
                     }
-                    // SAFETY: caller provides length initialized doubles.
-                    Some(unsafe { std::slice::from_raw_parts(rows, length as usize) })
-                };
-                let required = replacement.map_or_else(|| motion.len_words(), |v| v.len());
-                if required > capacity as usize {
-                    return Err(Error::Short);
+                    let result = (if thermal {
+                        motion.stage_pairs(replacement)
+                    } else {
+                        motion.stage(replacement, hz)
+                    })
+                    .ok_or(Error::Step)?;
+                    if !result.is_empty() {
+                        // SAFETY: output capacity covers one result per input value.
+                        unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
+                    }
+                    Ok(())
+                })();
+                if result.is_err() {
+                    motion.discard();
                 }
-                if required > 0 {
-                    check(out)?;
-                }
-                let result = motion.stage(replacement, hz).ok_or(Error::Step)?;
-                if !result.is_empty() {
-                    // SAFETY: output capacity covers one result per input value.
-                    unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
-                }
-                Ok(())
+                result
             })
         })
     }

@@ -45,7 +45,23 @@ int main(void) {
         if (v[6] == 0) assert(status == PHYSZ_PRESET && out[0] == -1);
         else {
             assert(status == PHYSZ_OK && fabs(out[0]-v[5]) < 1e-12 && fabs(out[1]-v[6]) < 1e-12);
-            assert(physz_v1_thermal_pair(out[0], 250, out[1], 100, 10, 1, out) == PHYSZ_OK);
+            PhysZHandle store=0;
+            double first[5]={out[0],250,out[1],100,10}, pair[5];
+            assert(physz_v1_motion_create(&store)==PHYSZ_OK);
+            assert(physz_v1_motion_stage(store,NULL,0,1,NULL,0)==PHYSZ_OK);
+            assert(physz_v1_motion_pairs(store,first,5,pair,5)==PHYSZ_OK);
+            assert(fabs(pair[0]-v[7])<1e-10 && fabs(pair[1]-v[8])<1e-10);
+            assert(physz_v1_motion_commit(store)==PHYSZ_OK);
+            assert(physz_v1_motion_stage(store,NULL,0,1,NULL,0)==PHYSZ_OK);
+            assert(physz_v1_motion_commit(store)==PHYSZ_STEP);
+            assert(physz_v1_motion_pairs(store,NULL,0,pair,4)==PHYSZ_SHORT_BUFFER);
+            assert(physz_v1_motion_commit(store)==PHYSZ_STEP);
+            assert(physz_v1_motion_stage(store,NULL,0,1,NULL,0)==PHYSZ_OK);
+            assert(physz_v1_motion_pairs(store,NULL,0,pair,5)==PHYSZ_OK);
+            assert(physz_v1_thermal_pair(v[7],v[8],v[6],100,10,1,out)==PHYSZ_OK);
+            assert(fabs(pair[0]-out[0])<1e-10 && fabs(pair[1]-out[1])<1e-10);
+            assert(physz_v1_motion_destroy(store)==PHYSZ_OK);
+            assert(physz_v1_thermal_pair(first[0], 250, first[2], 100, 10, 1, out) == PHYSZ_OK);
             assert(fabs(out[0]-v[7]) < 1e-10 && fabs(out[1]-v[8]) < 1e-10);
         }
         count++;

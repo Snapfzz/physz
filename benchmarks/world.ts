@@ -380,6 +380,36 @@ for (const row of readFileSync(
 	assert.ok(Math.abs(test.read(b).temperatureK! - tb) < 1e-10);
 	test.dispose();
 }
+const failureWorld = createWorld({
+	...input,
+	modules: [...input.modules, { provider: "thermal-pairs@1", config: {} }],
+	entities: [
+		sphere,
+		sample,
+		...["b", "c", "d"].map((id) => ({
+			...sample,
+			id,
+			thermal: {
+				temperatureK: 250,
+				heatCapacityJPerK: id === "d" ? Number.MIN_VALUE : 100,
+			},
+		})),
+	],
+	links: [{ id: "ab", from: "a", to: "b", conductanceWPerK: 10 }],
+});
+failureWorld.step();
+const lastGood = failureWorld.readState();
+assert.throws(
+	() =>
+		failureWorld.step([
+			{ connect: { id: "cd", from: "c", to: "d", conductanceWPerK: 10 } },
+		]),
+	/Fault in entities/,
+);
+assert.equal(failureWorld.readState(), lastGood);
+failureWorld.reset();
+assert.deepEqual(failureWorld.step(), lastGood);
+failureWorld.dispose();
 const pair = createWorld({
 	...input,
 	modules: [{ provider: "thermal-pairs@1", config: {} }],
@@ -399,6 +429,14 @@ assert.throws(() => pair.step([{ remove: a }]));
 assert.equal(pair.readState().tick, 0);
 for (let i = 0; i < 600; i++) pair.step();
 assert.ok(Math.abs(pair.read(a).temperatureK! - 318.394) < 0.001);
+pair.step([{ disconnect: "ab" }]);
+const disconnected = pair.read(a).temperatureK;
+pair.step();
+assert.equal(pair.read(a).temperatureK, disconnected);
+pair.step([
+	{ connect: { id: "ab", from: "a", to: "b", conductanceWPerK: 10 } },
+]);
+assert.ok(pair.read(a).temperatureK! < disconnected!);
 pair.step([{ remove: a }, { disconnect: "ab" }]);
 assert.throws(() => pair.read(a));
 pair.dispose();

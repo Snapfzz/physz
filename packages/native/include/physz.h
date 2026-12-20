@@ -89,6 +89,11 @@ PhysZStatus physz_v1_replay_frames(uint32_t ticks, void *host, PhysZReplayFrame 
 PhysZStatus physz_v1_motion_create(PhysZHandle *out);
 PhysZStatus physz_v1_motion_stage(PhysZHandle id, const double *rows, uint32_t length,
     uint32_t hz, double *out, uint32_t capacity);
+/* Stage isolated pairs after motion, before the same commit. Rows contain
+   K, K, J/K, J/K, W/K. NULL,0 reuses committed pairs and non-null,0 clears.
+   Required each tick while pairs exist. Failure invalidates both stages. */
+PhysZStatus physz_v1_motion_pairs(PhysZHandle id, const double *rows, uint32_t length,
+    double *out, uint32_t capacity);
 PhysZStatus physz_v1_motion_commit(PhysZHandle id);
 PhysZStatus physz_v1_motion_destroy(PhysZHandle id);
 /* JSON is UTF-8. Length excludes any trailing NUL. */

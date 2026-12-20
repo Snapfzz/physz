@@ -12,7 +12,6 @@ import {
 	massProperties,
 	registryEdit,
 	spherePairs,
-	thermalPair,
 	thermalProperties,
 } from "./bindings.js";
 import { assessClaim, type Claim } from "./evidence.js";
@@ -379,19 +378,30 @@ function integrate(
 		b.velocityMps = [data[k + 3], data[k + 4], data[k + 5]];
 		b.orientation = [data[k + 6], data[k + 7], data[k + 8], data[k + 9]];
 	}
-	if (!s.links.length) return;
-	const byId = new Map(s.bodies.map((b) => [b.id, b]));
-	for (const l of s.links) {
-		const x = byId.get(l.from)!,
-			y = byId.get(l.to)!;
-		[x.temperatureK, y.temperatureK] = thermalPair(
-			x.temperatureK!,
-			y.temperatureK!,
-			x.heatCapacityJPerK!,
-			y.heatCapacityJPerK!,
-			l.conductanceWPerK,
-			hz,
-		);
+	if (!s.links.length && !rebuild) return;
+	const byId = new Map<string, Body>();
+	if (s.links.length) for (const b of s.bodies) byId.set(b.id, b);
+	const thermal = rebuild ? new Float64Array(s.links.length * 5) : undefined;
+	if (thermal)
+		for (const [i, l] of s.links.entries()) {
+			const a = byId.get(l.from)!,
+				b = byId.get(l.to)!;
+			thermal.set(
+				[
+					a.temperatureK!,
+					b.temperatureK!,
+					a.heatCapacityJPerK!,
+					b.heatCapacityJPerK!,
+					l.conductanceWPerK,
+				],
+				i * 5,
+			);
+		}
+	const pairs = motion.pairs(thermal);
+	requireAt(pairs.length === s.links.length * 5, "thermal.rows");
+	for (const [i, l] of s.links.entries()) {
+		byId.get(l.from)!.temperatureK = pairs[i * 5];
+		byId.get(l.to)!.temperatureK = pairs[i * 5 + 1];
 	}
 }
 

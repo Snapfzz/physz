@@ -91,6 +91,7 @@ export const replayFrames: (
 ) => number = replay_frames;
 
 export const createMotion: () => {
+	pairs(rows: Float64Array | undefined): Float64Array;
 	stage(rows: Float64Array | undefined, hz: number): Float64Array;
 	commit(): boolean;
 	free(): void;

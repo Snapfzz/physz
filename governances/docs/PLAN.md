@@ -23,7 +23,7 @@ A practical test of this vision is whether a host can exchange a contact provide
 
 ## Current engineering scope
 
-F07–F15 establish the [thermal reference](FOUNDATIONS.md#completion-record). F16–F24 exercise host boundaries through Godot. F25 requires a packaged Unreal player. F26 and F27 provide connectivity and direct scene assessment. The shared application runtime now drives both mechanics demos. The next design gate is a common world and entity description. Preserve the clock-free assessment path.
+F07–F15 establish the [thermal reference](FOUNDATIONS.md#completion-record). F16–F24 exercise host boundaries through Godot. F25 requires a packaged Unreal player. F26 and F27 provide connectivity and direct scene assessment. The shared application runtime now drives both mechanics demos. F65–F70 implement the [portable world subset](WORLD-ENTITY.md#portable-description-v2). F71–F73 run storage and passive observations through the application runtime. The portable decoder currently accepts free flight and thermal pairs. Assessment remains clock-free.
 
 ## Framework hardening
 
@@ -60,7 +60,7 @@ The [input specification](WORLD-ENTITY.md) lists the supported v2 subset. The [T
 
 ## Domain model
 
-A host supplies a loop, a finite replay or a single structured claim. Only simulations require a clock. A world owns its tick, configuration and command queue. A module declares inputs and outputs. A body owns thermal state. A link exchanges energy between bodies. An adapter supplies contacts or time. An evaluation checks physical invariants and a benchmark records a workload against a revision.
+A host supplies a loop, a finite replay or a single structured claim. Only simulations require a clock. A world owns its tick, configuration and command queue. A module declares inputs and outputs. An entity owns state required by its capabilities. A thermal link exchanges energy between two thermal endpoints. An adapter supplies contacts or time. An evaluation checks physical invariants and a benchmark records a workload against a revision.
 
 Run `node benchmarks/requirements.ts` from the repository root to verify requirement coverage, dependency order and local document targets. This checks the structure of the plan. Runtime verification is separate.
 
@@ -179,6 +179,20 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 
 F49 accepts a prescribed wind vector before a weather provider exists. F53 requires a reviewed evaporation model. F54 requires material-specific evidence before any ignition claim.
 
+
+## Remaining acceptance work
+
+PhysZ maintainers own the engineering checks below. Each row extends the existing feature and its SRS conditions. Record independent review separately from the implementing commit. A missing input keeps the affected claim incomplete.
+
+| Features | Evidence still needed | Acceptance procedure |
+|---|---|---|
+| F18–F19 | Consumer review and distribution size limit | Follow the [distribution review](../runbooks/RB-002-candidate.md#distribution-review-at-e060f77). Compare matching inventories and record the approved byte ceiling, reviewer and revision before enforcing it. |
+| F25 | Unreal engine build and packaged player | Start with `bun run unreal:adapter`. Build the plugin against the declared engine version, package the fixture and run it outside the editor. Record coordinate round trips, lifecycle, error handling and unload results against ABI-1 and ABI-2. |
+| F30–F31 | Independent labels and integration evidence | Freeze licensed cases, expected verdicts and missing conditions before running the assessor. Compare direct and branch-resolved inputs on identical claims. Attribute mismatches to reference resolution or physical evaluation. Publish ASSESS-1 counts separately for development and held-out cases. |
+| F38–F40 | Distribution coverage beyond supplied climate ranges | Record source, reference period, quantile definition and coverage. Compare known, missing and ambiguous profiles. Verify that switching an authored revision changes only dependent comparisons. Preserve raw evidence. |
+| F46 | Matched captures across revisions and hardware review | Run `bun run visual` on both revisions with identical scene inputs and camera. Record hardware, renderer, frame timing and independent review of the same frames. Keep numerical checks separate. |
+| F48–F52 | Mesh convergence, contact and interaction | Run both [gravity controls](../../benchmarks/README.md#gravity-only-panel-regression) before the wind workload. Compare peak and spatial strain, pins, seam separation and penetration at fixed physical times. Verify the proposed settings in the moving garment and measure their cost before changing defaults. |
+| F53–F54 | Reviewed material and thermal evidence | Reconcile mass and energy per interval. Require material revision, sample conditions, uncertainty and independent measurements of ignition and damage. Check boundaries and out-of-domain rejection before enabling each transition. |
 
 ## Engineering acceptance gates
 

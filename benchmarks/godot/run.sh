@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cpp=${GODOT_CPP:?Set GODOT_CPP to the built godot-cpp directory}
+mkdir -p dist
+out=$(mktemp -d "$PWD/dist/godot.XXXXXX")
+project="$out/project"
+mkdir "$project"
+cp benchmarks/godot/{project.godot,main.tscn,check.gd,export_presets.cfg} benchmarks/fixtures/world.json packages/godot/physz.gdextension "$project"
+cargo build --locked --release -p physz-native
+clang++ -std=c++17 -dynamiclib -arch arm64 -fvisibility=hidden -O2 -Ipackages/native/include \
+    -I"$cpp/include" -I"$cpp/gen/include" -I"$cpp/gdextension" packages/godot/thermal.cpp \
+    "$cpp/bin/libgodot-cpp.macos.template_release.arm64.a" "${CARGO_TARGET_DIR:-target}/release/libphysz_native.a" \
+    -framework Security -framework CoreFoundation -o "$project/physz.dylib"
+echo "custom_template/release=\"$GODOT_TEMPLATE\"" >> "$project/export_presets.cfg"
+echo "custom_template/debug=\"$GODOT_TEMPLATE\"" >> "$project/export_presets.cfg"
+"$GODOT_EDITOR" --headless --path "$project" --import
+"$GODOT_EDITOR" --headless --path "$project" --export-release macOS "$out/PhysZCheck.app"
+"$out/PhysZCheck.app/Contents/MacOS/PhysZCheck" --headless --quit-after 60 2>&1 | tee "$out/player.log"
+grep -Fxq 'PHYSZ_GODOT_PASS 100 worlds 30000 steps unloaded' "$out/player.log"

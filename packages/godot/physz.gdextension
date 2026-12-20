@@ -1,0 +1,5 @@
+[configuration]
+entry_symbol = "physz_init"
+compatibility_minimum = "4.4"
+[libraries]
+macos.arm64 = "res://physz.dylib"

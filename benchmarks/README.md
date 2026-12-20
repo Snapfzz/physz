@@ -125,3 +125,9 @@ Run `bun run native` in a POSIX environment with Cargo, a C11 compiler and pthre
 ## Unity · F23
 
 Set UNITY_EDITOR to the Unity executable and run `bun run unity` on macOS arm64. The runner builds the release native library, assembles a local test project under dist/Unity, exports a standalone Player and requires the success marker in player.log. Unity 6000.3.29f1 passed 100 world lifecycles, 30,000 thermal steps, short-buffer rejection, disposal and unit, axis and 90° yaw fixtures. Use the C# binding on the creating thread. The conversion keeps meters and reflects Z, with the corresponding axial-vector and quaternion mapping. This evidence covers the locally executed macOS Player only.
+
+### F24 · Godot exported player
+
+Use macOS arm64, Godot 4.4.1 stable, its matching macos.zip export template and godot-cpp at godot-4.4.1-stable. Build godot-cpp with `scons platform=macos arch=arm64 target=template_release`. Set GODOT_CPP to its absolute source directory, GODOT_EDITOR to the executable and GODOT_TEMPLATE to macos.zip. Run `bun run godot` at the workspace root. Each run creates an isolated project and unsigned test application under dist.
+
+The exported headless player checks a positive Y quarter-turn from +X to −Z and a position round trip. Godot and PhysZ share right-handed Y-up meter coordinates. On the main thread, instantiate PhysZThermal, call open with the world JSON, step, then read snapshot.status before tick and kelvin. Close before unloading. All status codes follow the native ABI. The fixture rejects invalid JSON, checks 100 worlds at tick 0 and tick 300 against 318.394 K and 281.606 K within 0.001 K, exercises explicit and reference-counted teardown, and requires successful extension unload and class removal. The VM run returned PHYSZ_GODOT_PASS with 30,000 steps. This validates thermal worlds only.

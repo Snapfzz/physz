@@ -158,7 +158,7 @@ Further models need separate physical evidence. Spatial routing requires terrain
 | F43 | Gate timing on correctness | F41,F05 | LAB-3 | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
 | F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB-4 | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
 | F45 | Inspect Fire and Water separately | F41,F42 | LAB-5 | [Three.js scenes](../../packages/playground/elements.ts) · power integration, independent controls and WebGL 2 smoke check |
-| F46 | Compare visual changes with fixed inputs | F45 | LAB-6 | [Repeat captures on a VM, hardware baseline and review pending](../../benchmarks/visual.ts) |
+| F46 | Compare visual changes with fixed inputs | F45 | LAB-6 | [Repeat captures on a VM](../../benchmarks/visual.ts) · [Matched revisions](../../benchmarks/README.md#matched-visual-captures) |
 
 Keep the TypeScript reference independent. F44 covers fixed traces. F13 and F14 require a general world lifecycle and public API. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 
@@ -172,7 +172,7 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 | F48 | Simulate gravity, stretch, shear, bending and folds | F47,F09 | CLOTH-2 | [Particle constraints](../../benchmarks/cloth.ts) · [Resolution study](../../benchmarks/results/cloth-panel-v1-70e5106.json) shows excessive strain. [Gravity-only regression](../../benchmarks/cloth-gravity.ts) improved in revision 4. [Joint time and mesh refinement](../../benchmarks/README.md#gravity-only-panel-regression) reduces peak strain. Convergence remains open. |
 | F49 | Apply steady wind and gusts | F48,F10 | CLOTH-3 | [Uniform free-sheet displacement](../../benchmarks/cloth.ts) and [pinned workload](../../benchmarks/results/cloth-panel-v1-062a9d6.json) |
 | F50 | Resolve body contact and self-contact | F48 | CLOTH-4 | [Sphere and particle contact only](../../benchmarks/cloth.ts) |
-| F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH-5 | [Standalone scene](../../benchmarks/visual.ts) |
+| F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH-5 | [Standalone scene](../../benchmarks/visual.ts) · [Matched revisions](../../benchmarks/README.md#matched-visual-captures) |
 | F52 | Simulate a sewn garment on a moving body | F50,F51,F13 | CLOTH-6 | [Moving anchors and sphere](../../benchmarks/cloth.ts) |
 | F53 | Couple moisture and heat to fabric | F52,F32,F36 | CLOTH-7 | [Revision 2 · simultaneous loads, dry interval and replay](../../benchmarks/cloth.ts) |
 | F54 | Evaluate fire exposure and material damage | F53 | CLOTH-8 | [Exposure only, calibrated transition data missing](../../benchmarks/cloth.ts) |

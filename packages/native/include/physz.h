@@ -68,6 +68,15 @@ PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
    Length and capacity count doubles. Failure preserves output. */
 PhysZStatus physz_v1_hydrostatic(const double *input, uint32_t length,
     double *out, uint32_t capacity);
+/* Timeline handles own scheduling. Hosts store command payloads in successful
+   submission order (maximum 65536). due returns zero-based indices for the
+   next tick without consuming them. Only commit after successful execution.
+   SHORT_BUFFER reports the required number of indices in written. */
+PhysZStatus physz_v1_timeline_create(PhysZHandle *out);
+PhysZStatus physz_v1_timeline_enqueue(PhysZHandle id, uint64_t tick);
+PhysZStatus physz_v1_timeline_due(PhysZHandle id, uint32_t *out, uint32_t capacity, uint32_t *written);
+PhysZStatus physz_v1_timeline_commit(PhysZHandle id, uint64_t tick, uint32_t count);
+PhysZStatus physz_v1_timeline_destroy(PhysZHandle id);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

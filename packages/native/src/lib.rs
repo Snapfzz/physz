@@ -20,6 +20,7 @@ enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 thread_local! {
+    static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
     static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
 }
 static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -45,6 +46,77 @@ fn check<T>(p: *const T) -> Result<()> {
 #[allow(unsafe_code)]
 mod ffi {
     use super::*;
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_timeline_create(out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let id = NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+                .map_err(|_| Error::Limit)?;
+            TIMELINES.with_borrow_mut(|all| all.insert(id, Default::default()));
+            // SAFETY: caller supplies one writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_timeline_enqueue(id: u64, tick: u64) -> i32 {
+        boundary(|| {
+            TIMELINES.with_borrow_mut(|all| {
+                all.get_mut(&id)
+                    .ok_or(Error::Handle)?
+                    .enqueue(tick)
+                    .then_some(())
+                    .ok_or(Error::Step)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_timeline_due(
+        id: u64,
+        out: *mut u32,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            TIMELINES.with_borrow(|all| {
+                let due = all.get(&id).ok_or(Error::Handle)?.due();
+                check(written)?;
+                // SAFETY: caller supplies a separate writable count.
+                unsafe { written.write(due.len() as u32) };
+                if (capacity as usize) < due.len() {
+                    return Err(Error::Short);
+                }
+                if !due.is_empty() {
+                    check(out)?;
+                    // SAFETY: capacity covers the entire batch.
+                    unsafe { out.copy_from_nonoverlapping(due.as_ptr(), due.len()) };
+                }
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_timeline_commit(id: u64, tick: u64, count: u32) -> i32 {
+        boundary(|| {
+            TIMELINES.with_borrow_mut(|all| {
+                all.get_mut(&id)
+                    .ok_or(Error::Handle)?
+                    .commit(tick, count)
+                    .then_some(())
+                    .ok_or(Error::Step)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_timeline_destroy(id: u64) -> i32 {
+        boundary(|| TIMELINES.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
+    }
 
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_hydrostatic(

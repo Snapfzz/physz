@@ -193,6 +193,30 @@ int main(void) {
     }
     assert(feof(rows) && count>=11);
     fclose(rows);
+    PhysZHandle timeline=0;
+    assert(physz_v1_timeline_create(&timeline)==PHYSZ_OK && timeline);
+    rows=fopen("benchmarks/fixtures/timeline-v1.txt","r");
+    assert(rows);
+    count=0;
+    while(fgets(line,sizeof line,rows)){
+        unsigned long long fields[16];
+        unsigned size=0;
+        int used=0;
+        for(char *p=line;size<16 && sscanf(p,"%llu%n",&fields[size],&used)==1;p+=used) size++;
+        assert(size>=4);
+        int status=fields[0]?physz_v1_timeline_commit(timeline,fields[1],(uint32_t)fields[2]):physz_v1_timeline_enqueue(timeline,fields[1]);
+        assert(status==(fields[3]?PHYSZ_OK:PHYSZ_STEP));
+        uint32_t written=999;
+        assert(physz_v1_timeline_due(timeline,NULL,0,&written)==(size>4?PHYSZ_SHORT_BUFFER:PHYSZ_OK));
+        assert(written==size-4);
+        assert(physz_v1_timeline_due(timeline,order,256,&written)==PHYSZ_OK);
+        for(unsigned i=0;i<written;i++) assert(order[i]==fields[i+4]);
+        count++;
+    }
+    assert(feof(rows) && count>=13);
+    fclose(rows);
+    assert(physz_v1_timeline_destroy(timeline)==PHYSZ_OK);
+    assert(physz_v1_timeline_enqueue(timeline,5)==PHYSZ_INVALID_HANDLE);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

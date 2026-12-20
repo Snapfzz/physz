@@ -1,4 +1,4 @@
-import { dispatchPlan, providerOrder } from "./bindings.js";
+import { createTimeline, dispatchPlan, providerOrder } from "./bindings.js";
 // Synchronous world orchestration. Factories own resources, never the host clock.
 export type Value =
 	| number
@@ -176,8 +176,8 @@ export function createApplication(
 		commands = 0,
 		fraction = 0;
 	let mode: "elapsed" | "fixed" | undefined;
-	const queue = new Map<number, Command[]>(),
-		log: Command[] = [];
+	let queue = createTimeline();
+	const log: Command[] = [];
 	function idle() {
 		if (disposed || running)
 			throw Error(disposed ? "Disposed" : "Reentrant call");
@@ -196,7 +196,7 @@ export function createApplication(
 			}
 		systems.clear();
 
-		queue.clear();
+		queue.free();
 		log.length = 0;
 		if (errors.length) throw new AggregateError(errors, "Disposal failed");
 	}
@@ -229,7 +229,7 @@ export function createApplication(
 		const next = frame.tick + 1;
 		const state: Record<string, Value> = Object.create(null);
 		const staged: { source: string; event: Value }[] = [];
-		const batch = queue.get(next) ?? [];
+		const batch = Array.from(queue.due(), (i) => log[i]);
 		const start = performance.now();
 		let source = "";
 		running = true;
@@ -260,12 +260,13 @@ export function createApplication(
 				});
 				state[p.id] = copy(value);
 			}
-			frame = Object.freeze({
+			const candidate = Object.freeze({
 				tick: next,
 				state: Object.freeze(state),
 				events: Object.freeze(staged.map((e) => Object.freeze(e))),
 			});
-			queue.delete(next);
+			if (!queue.commit(next, batch.length)) throw Error("Stale command batch");
+			frame = candidate;
 			commands += batch.length;
 			events += staged.length;
 		} catch (cause) {
@@ -313,6 +314,7 @@ export function createApplication(
 		reset() {
 			idle();
 			release();
+			queue = createTimeline();
 			disposed = false;
 			paused = false;
 			pausedBy = null;
@@ -358,13 +360,7 @@ export function createApplication(
 		},
 		enqueue({ tick, target, value, cause }) {
 			idle();
-			if (
-				pausedBy ||
-				!Number.isSafeInteger(tick) ||
-				tick <= frame.tick ||
-				!systems.has(target) ||
-				log.length >= 65536
-			)
+			if (pausedBy || !Number.isSafeInteger(tick) || !systems.has(target))
 				throw RangeError("Invalid command or full recording");
 			let origin: Transition | undefined;
 			if (cause !== undefined) {
@@ -386,9 +382,9 @@ export function createApplication(
 				value: copy(value),
 				...(origin && { cause: origin }),
 			});
-			const batch = queue.get(tick) ?? [];
-			batch.push(entry);
-			queue.set(tick, batch);
+			idle();
+			if (pausedBy || !queue.enqueue(tick))
+				throw RangeError("Invalid command or full recording");
 			log.push(entry);
 		},
 		recording() {

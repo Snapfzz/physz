@@ -119,3 +119,23 @@ pub fn hydrostatic(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::hydrostatic::solve(input)
         .ok_or_else(|| "Invalid or unresolved hydrostatic basin".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+#[derive(Default)]
+pub struct CommandTimeline(physz_core::timeline::Timeline);
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+impl CommandTimeline {
+    pub fn empty() -> Self {
+        Self::default()
+    }
+    pub fn enqueue(&mut self, tick: f64) -> bool {
+        tick.fract() == 0.0 && self.0.enqueue(tick as u64)
+    }
+    pub fn due(&self) -> Vec<u32> {
+        self.0.due().to_vec()
+    }
+    pub fn commit(&mut self, tick: f64, count: u32) -> bool {
+        tick.fract() == 0.0 && self.0.commit(tick as u64, count)
+    }
+}

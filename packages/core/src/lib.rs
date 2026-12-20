@@ -14,3 +14,4 @@ pub mod modules;
 pub mod projectile;
 pub mod registry;
 pub mod spatial;
+pub mod timeline;

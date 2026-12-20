@@ -1,5 +1,6 @@
 import { bytes } from "./linkbytes.js";
 import {
+	CommandTimeline,
 	dispatch,
 	flight_batch,
 	flight_step,
@@ -74,3 +75,10 @@ export const sweepSphere: (
 ) => Float64Array = sweep_sphere;
 
 export const solveBasin: (input: Float64Array) => Float64Array = hydrostatic;
+
+export const createTimeline: () => {
+	enqueue(tick: number): boolean;
+	due(): Uint32Array;
+	commit(tick: number, count: number): boolean;
+	free(): void;
+} = () => CommandTimeline.empty();

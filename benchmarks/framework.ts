@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { dispatchPlan, providerOrder } from "../dist/sdk/bindings.js";
+import {
+	createTimeline,
+	dispatchPlan,
+	providerOrder,
+} from "../dist/sdk/bindings.js";
 import { initialize } from "../dist/sdk/runtime.js";
 import { supports } from "../dist/sdk/supports.js";
 import {
@@ -318,3 +322,43 @@ assert.ok(thrown.imprint(landing, 0) < 0);
 thrown.app.reset();
 assert.equal(thrown.imprint(landing, 0), 0);
 thrown.dispose();
+
+const timeline = createTimeline();
+for (const line of readFileSync("benchmarks/fixtures/timeline-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [op, tick, count, ok, ...due] = line.split(" ").map(Number);
+	assert.equal(
+		op ? timeline.commit(tick, count) : timeline.enqueue(tick),
+		Boolean(ok),
+	);
+	assert.deepEqual([...timeline.due()], due);
+}
+timeline.free();
+const makeQueue = () =>
+	createApplication(60, [
+		{
+			id: "q",
+			phase: "loads",
+			config: null,
+			revision: "1",
+			create: () => ({ initial: [], update: ({ commands }) => commands }),
+		},
+	]);
+const queued = makeQueue();
+for (const [tick, value] of [
+	[3, 10],
+	[1, 20],
+	[1, 30],
+	[3, 40],
+	[7, 50],
+])
+	queued.enqueue({ target: "q", tick, value });
+assert.deepEqual(queued.step().state.q, [20, 30]);
+assert.throws(() => queued.enqueue({ target: "q", tick: 1, value: 0 }));
+assert.deepEqual(queued.step().state.q, []);
+assert.deepEqual(queued.step().state.q, [10, 40]);
+assert.deepEqual(replay(makeQueue, queued.recording()), queued.readState());
+queued.reset();
+for (let i = 0; i < 7; i++) assert.deepEqual(queued.step().state.q, []);
+queued.dispose();

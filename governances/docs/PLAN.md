@@ -10,7 +10,7 @@ A world evolves from its initial conditions, laws and physical inputs. Observers
 
 World size is independent of the number of objects visible or resident on one device. Preserve physical identity across representations and partitions. One million is a workload parameter. Capacity claims require measured execution within declared accuracy and resource budgets.
 
-Scientific improvement continues throughout each model’s lifetime. Agents track primary research worldwide, test proposed changes against independent evidence and preserve the reasoning behind both adoption and rejection.
+Scientific improvement continues throughout each model’s lifetime. Review every active model quarterly, including unchanged solvers. Turn reproducible gaps into benchmark cases and prioritize revisions by measured error within the supported regime. Agents track primary research worldwide, test proposed changes against independent evidence and preserve the reasoning behind both adoption and rejection.
 
 ### What the framework owns
 

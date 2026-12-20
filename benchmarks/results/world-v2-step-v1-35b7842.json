@@ -1,0 +1,58 @@
+[
+  {
+    "protocol": "world-v2-step-v1",
+    "sha": "f03e9a7192a8871d361828fd8c05af29eef68924",
+    "node": "v26.14.0",
+    "mode": "flight",
+    "count": 4096,
+    "hz": 60,
+    "warmup": 3,
+    "samples": 30,
+    "createMs": 129.99645800000002,
+    "medianMs": 23.51679150000001,
+    "p95Ms": 29.66083299999991,
+    "processPeakKiB": 411408
+  },
+  {
+    "protocol": "world-v2-step-v1",
+    "sha": "f03e9a7192a8871d361828fd8c05af29eef68924",
+    "node": "v26.14.0",
+    "mode": "thermal",
+    "count": 4096,
+    "hz": 60,
+    "warmup": 3,
+    "samples": 30,
+    "createMs": 76.643125,
+    "medianMs": 13.972916499999997,
+    "p95Ms": 15.321124999999995,
+    "processPeakKiB": 178960
+  },
+  {
+    "protocol": "world-v2-step-v1",
+    "sha": "35b7842442f68fcfba61839fbc6f06ecac2d0117",
+    "node": "v26.14.0",
+    "mode": "flight",
+    "count": 4096,
+    "hz": 60,
+    "warmup": 3,
+    "samples": 30,
+    "createMs": 114.75770800000001,
+    "medianMs": 5.20289600000001,
+    "p95Ms": 8.293583000000012,
+    "processPeakKiB": 280768
+  },
+  {
+    "protocol": "world-v2-step-v1",
+    "sha": "35b7842442f68fcfba61839fbc6f06ecac2d0117",
+    "node": "v26.14.0",
+    "mode": "thermal",
+    "count": 4096,
+    "hz": 60,
+    "warmup": 3,
+    "samples": 30,
+    "createMs": 77.333917,
+    "medianMs": 2.7894589999999937,
+    "p95Ms": 4.047415999999998,
+    "processPeakKiB": 178992
+  }
+]

@@ -21,6 +21,7 @@ Follow [ADR-006](governances/adrs/ADR-006-scientific-review.md) and
 simulation algorithm change and release review. Refresh primary sources,
 compare against the existing model and independent references, and update
 the [research register](governances/docs/RESEARCH.md) in the same PR.
+At the start of simulation work, check the register for overdue quarterly reviews under SCI-3.
 Record negative results and evidence gaps. Keep unsupported improvements
 experimental and reopen claims affected by corrections or regressions.
 

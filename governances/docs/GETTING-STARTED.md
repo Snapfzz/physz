@@ -100,3 +100,26 @@ Open the standalone files after `bun run playground`. Bob 0.1.10 sources and sce
 - **Heavy Bag** in `dist/boxing.html` uses a 35 or 55 kg uniform cylinder suspended at a swivel. Adjust impulse, height and lateral offset, then press Space. The SDK integrates swing, torsion and localized damped compression at 240 Hz. The glove visualizes the prescribed strike. The suspension moves as a rigid assembly. Repeated strikes reuse one compression mode at the latest contact.
 
 Both demos support quarter speed. Material values are illustrative. These examples do not predict certified sports performance, individual sand grains, fabric failure or glove collisions.
+
+## Headless physics application
+
+After `bun run sdk`, run the following TypeScript from the repository root.
+
+```ts
+import { initialize } from "./dist/sdk/runtime.js";
+import { mechanics, replay } from "./dist/sdk/systems.js";
+
+const sports = mechanics(await initialize());
+const create = () => sports.bag(35);
+const bag = create();
+try {
+  bag.strike(36, 1.2, 0.04);
+  const pose = bag.advance(0.25);
+  const frame = replay(() => create().app, bag.app.recording());
+  console.log(pose.dent, frame.tick, bag.app.metrics());
+} finally {
+  bag.dispose();
+}
+```
+
+Use `sports.shot(42, 98, "loose@1")` for a 42 degree launch at 98 N·s. The two sand profiles and leather padding are illustrative. Supply your own versioned registry as the second argument to mechanics. The [framework checks](../../benchmarks/framework.ts) show a custom energy observer, thermal commands, alternate supports and deterministic replay.

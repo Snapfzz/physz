@@ -22,7 +22,7 @@
     "benchmark": "bun run eval && node benchmarks/run.ts",
     "format": "cargo fmt --all && biome format --write packages/sdk packages/playground/*.ts benchmarks/*.ts",
     "lint": "bun benchmarks/sources.ts && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk packages/playground/*.ts benchmarks/*.ts",
-    "check": "bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts && node benchmarks/scene.ts"
+    "check": "bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts && node benchmarks/scene.ts && node benchmarks/framework.ts"
   },
   "devDependencies": {
     "cannon-es": "0.20.0",

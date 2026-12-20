@@ -1,10 +1,12 @@
+import { mechanics } from "../../dist/sdk/systems.js";
+
 const shotUrl = "bob:shot";
 
 import * as T from "three";
 import { initialize } from "../../dist/sdk/runtime.js";
 import { model, trail } from "./models.ts";
 
-const sdk = await initialize();
+const sdk = mechanics(await initialize());
 const get = (id: string) => document.getElementById(id)!;
 const angle = get("angle") as HTMLInputElement;
 const action = get("action") as HTMLButtonElement;
@@ -218,7 +220,7 @@ const results: (number | null)[] = [];
 let state: "ready" | "charge" | "air" | "landed" = "ready";
 let started = 0,
 	power = 0,
-	shot: ReturnType<typeof sdk.launchOnSand> | undefined;
+	shot: ReturnType<typeof sdk.shot> | undefined;
 let view = 0,
 	landing: number | null = null;
 const viewButton = get("view");
@@ -342,10 +344,10 @@ function release() {
 		return;
 	}
 	surface.disabled = true;
-	shot = sdk.launchOnSand(
+	shot = sdk.shot(
 		Number(angle.value),
 		32 + 76 * power,
-		surface.value === "loose",
+		surface.value === "loose" ? "loose@1" : "packed@1",
 	);
 	path.add(0, 1.96);
 	started = performance.now();

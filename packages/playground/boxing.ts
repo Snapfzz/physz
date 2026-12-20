@@ -1,5 +1,6 @@
 import * as T from "three";
 import { initialize } from "../../dist/sdk/runtime.js";
+import { mechanics } from "../../dist/sdk/systems.js";
 import { model, trail } from "./models.ts";
 
 const bagURL = "bob:heavybag";
@@ -90,13 +91,15 @@ const arrow = new T.ArrowHelper(
 );
 bag.add(glove, point, arrow);
 let previous = 0;
-let body = sdk.suspendedBag(35),
+const physics = mechanics(sdk);
+let body = physics.bag(35),
 	peak = 0,
 	last = performance.now(),
 	since = 1,
 	active = false;
 function reset() {
-	body = sdk.suspendedBag(+input("mass").value);
+	body.dispose();
+	body = physics.bag(+input("mass").value);
 	peak = 0;
 	since = 1;
 	active = false;

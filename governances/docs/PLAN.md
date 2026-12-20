@@ -14,14 +14,33 @@ The NestJS analogy is inversion of control. The application chooses the rules an
 - **Run a world.** Advance in real time, step through an experiment, or replay a recorded workload in a headless process. Independent worlds can use different clocks, providers and laws without sharing mutable state.
 - **Connect physical systems.** Wind can move cloth, rain can change its mass, and heat can dry it. Each interaction has an explicit source, units and state owner. A renderer can change the appearance without changing the physical result.
 - **Assess incomplete scenes.** A caller can ask whether winter wind could rustle leaves without simulating an entire season. Separate source motion from audibility. Report assumptions, missing evidence and unsupported mechanisms. The book retains its narrative and historical authority.
-- **Move between hosts.** Reuse the same physical definitions and fixtures across Rust, browser WASM, Three.js and future Unity, Godot and Unreal adapters. Compare observable results within declared tolerances. Expose unsupported capabilities at the boundary.
+- **Move between hosts.** Reuse the same physical definitions and fixtures across Rust, browser WASM, Three.js and Unity, Godot and future Unreal adapters. Compare observable results within declared tolerances. Expose unsupported capabilities at the boundary.
 - **Explain and verify.** Trace a result to inputs, model revision, solver settings and events. A failing replay should identify the first divergent tick or claim. Report numerical accuracy, performance and visual quality separately.
 
 A practical test of this vision is whether a host can exchange a contact provider, replay the same contact history without graphics, and recover the same thermal state within tolerance. A separate test is whether an assessment can state exactly which evidence is missing. Neither depends on the visual realism of a demo.
 
 ## Current engineering scope
 
-**F07–F15 have a working thermal implementation.** See the [verification record](FOUNDATIONS.md#completion-record). Review the first consumer measurements before setting release budgets. F16–F19 cover downstream integration and release work.
+F07–F15 establish the [thermal reference](FOUNDATIONS.md#completion-record). F16–F24 exercise host boundaries through Godot. F25 requires a packaged Unreal player. F26 and F27 provide connectivity and direct scene assessment. The next integration gate is the shared application runtime below. Preserve the clock-free assessment path.
+
+## Framework hardening
+
+Owner: PhysZ maintainers. Stable IDs extend the FDD without renumbering domain work. The SDK orchestrates host extensions and delegates existing numerical solvers to their current owners. No generator or network transport is required.
+
+| ID | Feature | Needs | SRS | Exit evidence |
+|---|---|---|---|---|
+| F55 | Compose isolated physics applications | F08,F13 | APP-1 | Two worlds, failed construction, reverse teardown |
+| F56 | Inject replaceable providers | F55 | APP-2 | Missing, duplicate and cyclic dependency rejection |
+| F57 | Resolve versioned material profiles | F56 | APP-3 | Sand and leather, invalid coefficients and per-world overrides |
+| F58 | Schedule a physics pipeline | F55,F56 | APP-4 | Commands, loads, contacts, deformation, committed events |
+| F59 | Register independent plugins | F58 | APP-5 | External consumer composes thermal and mechanics providers |
+| F60 | Run without graphics | F59 | APP-6 | Batch process and interactive host agree |
+| F61 | Replay inputs across domains | F58 | APP-7 | Same inputs across frame schedules, first divergent tick |
+| F62 | Observe state and failures | F61 | APP-8 | Energy, validation failure, tick timing, event counts |
+| F63 | Connect breakable supports to the SDK | F26,F59 | APP-9 | Alternate anchors and duplicate hits through the Rust bridge |
+| F64 | Verify material and mechanics responses | F57,F62 | APP-10 | Shot and bag fixtures, independent checks and timing |
+
+After this gate, F28 and F29 can proceed independently alongside F31. F30 consumes their results. Start water balance at F32, connect weather and climate through F35 and F38, and reuse F57–F62 for cloth. Keep F46 separate from numerical validation. F25 remains an independent host gate.
 
 ## Domain model
 

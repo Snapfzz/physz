@@ -48,6 +48,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "physz-supports"
+version = "0.0.1"
+dependencies = [
+ "physz-core",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "physz-thermal"
 version = "0.0.1"
 dependencies = [

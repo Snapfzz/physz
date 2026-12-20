@@ -1,0 +1,225 @@
+import { createApplication, type Plugin, type Value } from "./application.js";
+
+import type { initialize } from "./runtime.js";
+
+export * from "./application.js";
+
+type SDK = Awaited<ReturnType<typeof initialize>>;
+type Material = {
+	id: string;
+	revision: number;
+	source: string;
+	illustrative: boolean;
+} & (
+	| {
+			kind: "sand";
+			restitution: number;
+			friction: number;
+			rolling: number;
+			stoppingMps2: number;
+	  }
+	| { kind: "bag"; springPerS2: number; dampingPerS: number }
+);
+const sample = { revision: 1, source: "PhysZ demo", illustrative: true };
+const defaults: Material[] = [
+	{
+		...sample,
+		id: "loose",
+		kind: "sand",
+		restitution: 0.09,
+		friction: 0.84,
+		rolling: 1.15,
+		stoppingMps2: 1400,
+	},
+	{
+		...sample,
+		id: "packed",
+		kind: "sand",
+		restitution: 0.28,
+		friction: 0.58,
+		rolling: 0.56,
+		stoppingMps2: 3900,
+	},
+	{ ...sample, id: "leather", kind: "bag", springPerS2: 900, dampingPerS: 46 },
+];
+export function materials(profiles: readonly Material[] = defaults) {
+	const entries = new Map<string, Readonly<Material>>();
+	for (const p of profiles) {
+		const key = p.id + "@" + p.revision;
+		const positive = (v: number) => Number.isFinite(v) && v > 0;
+		if (
+			typeof p.id !== "string" ||
+			!p.id.trim() ||
+			typeof p.source !== "string" ||
+			!p.source.trim() ||
+			typeof p.illustrative !== "boolean" ||
+			!Number.isSafeInteger(p.revision) ||
+			p.revision < 1 ||
+			entries.has(key) ||
+			!(p.kind === "sand"
+				? Number.isFinite(p.restitution) &&
+					p.restitution >= 0 &&
+					p.restitution < 1 &&
+					positive(p.friction) &&
+					positive(p.rolling) &&
+					positive(p.stoppingMps2)
+				: p.kind === "bag" &&
+					positive(p.springPerS2) &&
+					p.springPerS2 <= 10000 &&
+					positive(p.dampingPerS) &&
+					p.dampingPerS <= 200)
+		)
+			throw RangeError("Invalid profile " + key);
+		entries.set(key, Object.freeze({ ...p }));
+	}
+	return (key: string) => {
+		const entry = entries.get(key);
+		if (!entry) throw Error("Unknown material " + key);
+		return entry;
+	};
+}
+export function tuple(value: Value, n: number): number[] {
+	if (
+		!Array.isArray(value) ||
+		value.length !== n ||
+		!value.every(Number.isFinite)
+	)
+		throw TypeError("Invalid command");
+	return value;
+}
+
+export function thermal(sdk: SDK, json: string): Plugin {
+	return {
+		id: "thermal",
+		phase: "integration",
+		revision: "1",
+		config: json,
+		create(hz) {
+			if (JSON.parse(json).hz !== hz) throw Error("Thermal clock mismatch");
+			const world = sdk.create(json);
+			const read = () => Array.from(world.readState().temperaturesK);
+			return {
+				initial: read(),
+				dispose: world.dispose,
+				update({ commands, tick, emit }) {
+					for (const c of commands) {
+						if (
+							!c ||
+							typeof c !== "object" ||
+							!("link" in c) ||
+							typeof c.link !== "string" ||
+							!("kind" in c) ||
+							!("value" in c)
+						)
+							throw TypeError("Invalid thermal input");
+						if (c.kind === "contact" && typeof c.value === "boolean")
+							world.enqueue({
+								tick,
+								kind: c.kind,
+								value: c.value,
+								link: c.link,
+							});
+						else if (c.kind === "conductance" && typeof c.value === "number")
+							world.enqueue({
+								tick,
+								kind: c.kind,
+								value: c.value,
+								link: c.link,
+							});
+						else throw TypeError("Invalid thermal command");
+					}
+					world.step();
+					for (const c of commands) emit(c);
+					return read();
+				},
+			};
+		},
+	};
+}
+
+export function mechanics(sdk: SDK, resolve = materials()) {
+	function shot(angleDegrees: number, impulseNs: number, key: string) {
+		const material = resolve(key);
+		if (material.kind !== "sand") throw Error("Expected sand");
+		const surface = material;
+		let model: ReturnType<SDK["launchOnSand"]>;
+		const app = createApplication(120, [
+			{
+				id: "shot",
+				revision: "1",
+				phase: "integration",
+				config: { angleDegrees, impulseNs, material },
+				create() {
+					model = sdk.launchOnSand(angleDegrees, impulseNs, false, surface);
+					let impacts = 0;
+					return {
+						initial: model.advance(0),
+						dispose: model.dispose,
+						update({ dt, emit, commands }) {
+							if (commands.length) throw Error("Shot is launch-only");
+							const p = model.advance(dt);
+							if (p.impacts !== impacts) {
+								impacts = p.impacts;
+								emit({ kind: "impact", impacts });
+							}
+							return p;
+						},
+					};
+				},
+			},
+		]);
+		return {
+			app,
+			dispose: app.dispose,
+			imprint: model!.imprint,
+			advance: (dt: number) =>
+				app.advance(dt).state.shot as ReturnType<typeof model.advance>,
+		};
+	}
+	function bag(massKg: number, key = "leather@1") {
+		const material = resolve(key);
+		if (material.kind !== "bag") throw Error("Expected padding");
+		const padding = material;
+		let model: ReturnType<SDK["suspendedBag"]>;
+		const app = createApplication(240, [
+			{
+				id: "bag",
+				revision: "1",
+				phase: "deformation",
+				config: { material, massKg },
+				create() {
+					model = sdk.suspendedBag(
+						massKg,
+						padding.springPerS2,
+						padding.dampingPerS,
+					);
+					return {
+						initial: model.advance(0),
+						update({ commands, dt, emit }) {
+							for (const c of commands) {
+								const [impulse, height, offset] = tuple(c, 3);
+								model.strike(impulse, height, offset);
+								emit({ kind: "strike", impulse });
+							}
+							return model.advance(dt);
+						},
+					};
+				},
+			},
+		]);
+		return {
+			app,
+			dispose: app.dispose,
+			displacement: model!.displacement,
+			strike: (...args: Parameters<typeof model.strike>) =>
+				app.enqueue({
+					target: "bag",
+					tick: app.readState().tick + 1,
+					value: args,
+				}),
+			advance: (dt: number) =>
+				app.advance(dt).state.bag as ReturnType<typeof model.advance>,
+		};
+	}
+	return { shot, bag };
+}

@@ -1,0 +1,216 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+import { initialize } from "../dist/sdk/runtime.js";
+import { supports } from "../dist/sdk/supports.js";
+import {
+	createApplication,
+	type Frame,
+	materials,
+	mechanics,
+	type Plugin,
+	replay,
+	thermal,
+	verifyReplay,
+} from "../dist/sdk/systems.js";
+
+const sdk = await initialize();
+const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
+const trace: string[] = [];
+function probe(id: string, requires: string[] = []): Plugin {
+	return {
+		id,
+		requires,
+		config: null,
+		phase: "loads",
+		revision: "1",
+		create() {
+			trace.push(id);
+			return {
+				initial: 0,
+				update: ({ tick }) => tick,
+				dispose: () => trace.push("-" + id),
+			};
+		},
+	};
+}
+for (const plan of [
+	[probe("a"), probe("a")],
+	[probe("a", ["b"])],
+	[probe("a", ["b"]), probe("b", ["a"])],
+	[probe("a", ["b"]), { ...probe("b"), phase: "contact" as const }],
+]) {
+	assert.throws(() => createApplication(60, plan));
+}
+assert.deepEqual(trace, []);
+assert.throws(() =>
+	createApplication(60, [
+		probe("b", ["a"]),
+		probe("a"),
+		{
+			...probe("fail"),
+			create() {
+				throw Error("stop");
+			},
+		},
+	]),
+);
+assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
+const fault = createApplication(60, [
+	{
+		...probe("broken"),
+		create: () => ({
+			initial: null,
+			update({ emit, tick }) {
+				emit(tick);
+				return tick === 2 ? NaN : tick;
+			},
+		}),
+	},
+]);
+const last = fault.step();
+assert.throws(() => fault.step(), /broken at tick 2/);
+assert.equal(fault.readState(), last);
+assert.equal(fault.metrics().events, 1);
+assert.throws(() => fault.step());
+fault.dispose();
+fault.dispose();
+assert.throws(() => fault.step());
+const energy: Plugin = {
+	id: "energyJ",
+	phase: "observation",
+	revision: "1",
+	config: [100, 100],
+	requires: ["thermal"],
+	create: () => ({
+		initial: 60000,
+		update({ input }) {
+			const [a, b] = input("thermal") as number[];
+			return 100 * (a + b);
+		},
+	}),
+};
+const make = () =>
+	createApplication(60, [
+		energy,
+		thermal(sdk, json),
+		supports(
+			1,
+			[2, 3],
+			[
+				[1, 2, 5],
+				[1, 3, 6],
+			],
+		),
+	]);
+const app = make();
+const frames: Frame[] = [];
+app.onCommit((f) => frames.push(f));
+for (const tick of [1, 2])
+	app.enqueue({ target: "supports", tick, value: [0, 3, 4, 0] });
+app.enqueue({ target: "supports", tick: 3, value: [1, 7, 0, 0] });
+for (const value of [false, true])
+	app.enqueue({
+		target: "thermal",
+		tick: 120,
+		value: { kind: "contact", link: "ab", value },
+	});
+for (let i = 0; i < 300; i++) app.step();
+assert.equal(frames[0].state.supports, true);
+assert.equal(frames[1].events.length, 0);
+assert.equal(frames[2].state.supports, false);
+assert.equal(app.metrics().events, 4);
+assert.ok(
+	frames.every((f) => Math.abs(Number(f.state.energyJ) - 60000) < 1e-6),
+);
+assert.ok(
+	Math.abs((app.readState().state.thermal as number[])[0] - 318.394) < 0.001,
+);
+const log = app.recording();
+assert.deepEqual(verifyReplay(make, log, frames), app.readState());
+assert.throws(
+	() => verifyReplay(make, log, [frames[1], ...frames.slice(1)]),
+	/tick 1/,
+);
+assert.throws(() => replay(make, { ...log, identity: "wrong" }));
+assert.throws(() => app.advance(0.1));
+app.dispose();
+for (const fps of [30, 60, 120]) {
+	const live = make();
+	const observed: Frame[] = [];
+	live.onCommit((f) => observed.push(f));
+	for (const c of log.commands) live.enqueue(c);
+	for (let i = 0; i < fps * 5; i++) live.advance(1 / fps);
+	assert.deepEqual(observed, frames);
+	live.dispose();
+}
+const sports = mechanics(sdk);
+const leather = {
+	kind: "bag" as const,
+	id: "test",
+	revision: 1,
+	source: "synthetic",
+	illustrative: true,
+	springPerS2: 600,
+	dampingPerS: 38,
+};
+assert.throws(() => materials([leather, leather]));
+assert.throws(() => materials([{ ...leather, springPerS2: -1 }]));
+assert.throws(() => sports.shot(42, 98, "bad"));
+const bag = sports.bag(35);
+const custom = mechanics(sdk, materials([leather])).bag(35, "test@1");
+for (const b of [bag, custom]) b.strike(36, 1.2, 0.04);
+const response = bag.advance(1 / 240);
+assert.ok(Math.abs(response.dent - (3.6 * (1 - 46 / 240)) / 240) < 1e-12);
+assert.notEqual(custom.advance(1 / 240).dent, response.dent);
+assert.deepEqual(
+	replay(() => sports.bag(35).app, bag.app.recording()),
+	bag.app.readState(),
+);
+bag.dispose();
+custom.dispose();
+for (const key of ["loose@1", "packed@1"]) {
+	const factory = () => sports.shot(42, 98, key);
+	const shot = factory();
+	const t = performance.now();
+	const state = shot.advance(1);
+	const v = 98 / 7.26,
+		angle = (42 * Math.PI) / 180;
+	assert.ok(Math.abs(state.x - v * Math.cos(angle)) < 1e-9);
+	assert.ok(Math.abs(state.y - (1.96 + v * Math.sin(angle) - 9.81 / 2)) < 1e-9);
+	for (let i = 0; i < 9; i++) shot.advance(1);
+	const final = shot.advance(0);
+	assert.ok(final.resting);
+	assert.ok(
+		Math.abs(
+			final.depth -
+				Math.min(
+					0.049,
+					((v * Math.sin(angle)) ** 2 + 2 * 9.81 * 1.9) /
+						(key === "loose@1" ? 2800 : 7800),
+				),
+		) < 1e-9,
+	);
+	console.log(key, "1200 ticks ms", performance.now() - t);
+	assert.deepEqual(
+		replay(() => factory().app, shot.app.recording()),
+		shot.app.readState(),
+	);
+	shot.dispose();
+}
+for (const name of [
+	"systems",
+	"application",
+	"supports",
+	"links",
+	"linkbytes",
+]) {
+	console.log(
+		name,
+		"gzip bytes",
+		gzipSync(readFileSync("dist/sdk/" + name + ".js")).length,
+	);
+}
+console.log(
+	"Application lifecycle, headless replay, mechanics and material checks passed",
+);

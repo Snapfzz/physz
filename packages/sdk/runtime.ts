@@ -282,7 +282,20 @@ function launchSphere({
 }
 
 // Reduced-order material response. Coefficients are illustrative, not calibrated.
-function launchOnSand(angleDegrees: number, impulseNs: number, loose: boolean) {
+function launchOnSand(
+	angleDegrees: number,
+	impulseNs: number,
+	loose: boolean,
+	material?: {
+		restitution: number;
+		friction: number;
+		rolling: number;
+		stoppingMps2: number;
+	},
+) {
+	const stopping = material?.stoppingMps2 ?? (loose ? 1400 : 3900);
+	if (!Number.isFinite(stopping) || stopping <= 0)
+		throw RangeError("Invalid stopping acceleration");
 	if (typeof loose !== "boolean") throw TypeError("Expected sand setting");
 	const shot = launchSphere({
 		angleDegrees,
@@ -291,14 +304,14 @@ function launchOnSand(angleDegrees: number, impulseNs: number, loose: boolean) {
 		radiusM: 0.06,
 		heightM: 1.9,
 		gravity: 9.81,
-		restitution: loose ? 0.09 : 0.28,
-		friction: loose ? 0.84 : 0.58,
-		rolling: loose ? 1.15 : 0.56,
+		restitution: material?.restitution ?? (loose ? 0.09 : 0.28),
+		friction: material?.friction ?? (loose ? 0.84 : 0.58),
+		rolling: material?.rolling ?? (loose ? 1.15 : 0.56),
 	});
 	const vertical = shot.advance(0).vy;
 	const depth = Math.min(
 		0.049,
-		(vertical * vertical + 2 * 9.81 * 1.9) / (2 * (loose ? 1400 : 3900)),
+		(vertical * vertical + 2 * 9.81 * 1.9) / (2 * stopping),
 	);
 	let first: number | null = null;
 	function imprint(x: number, z: number) {
@@ -322,7 +335,16 @@ function launchOnSand(angleDegrees: number, impulseNs: number, loose: boolean) {
 }
 
 // Physical pendulum about the swivel, axial torsion and a damped local compression mode.
-function suspendedBag(massKg: number) {
+function suspendedBag(massKg: number, spring = 900, damping = 46) {
+	if (
+		!Number.isFinite(spring) ||
+		spring <= 0 ||
+		spring > 10000 ||
+		!Number.isFinite(damping) ||
+		damping <= 0 ||
+		damping > 200
+	)
+		throw RangeError("Invalid compression coefficients");
 	if (!Number.isFinite(massKg) || massKg < 15 || massKg > 100)
 		throw RangeError("Invalid bag mass");
 	let angle = 0,
@@ -371,7 +393,7 @@ function suspendedBag(massKg: number) {
 				angle += omega / 240;
 				spin -= (12 * twist + 3 * spin) / 240;
 				twist += spin / 240;
-				rate -= (900 * dent + 46 * rate) / 240;
+				rate -= (spring * dent + damping * rate) / 240;
 				dent += rate / 240;
 				peak = Math.max(peak, Math.min(0.078, dent));
 				if (dent > 0.078) {

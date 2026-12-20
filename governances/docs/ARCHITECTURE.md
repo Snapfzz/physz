@@ -121,3 +121,13 @@ Handles use a monotonic process-local counter for the lifetime of the loaded lib
 The dedicated native crate denies unsafe code outside the FFI module. The shared crates retain the workspace prohibition. Rust checks nulls, alignment, declared capacity and stale IDs. The caller must guarantee allocation size, pointer lifetime and non-overlap. A panic caught during unwinding maps to PHYSZ_INTERNAL. Discard that world. This cannot recover from invalid host memory or process aborts. No allocation crosses the ownership boundary.
 
 The native consumer test uses a POSIX C compiler with pthreads. Engine bindings, coordinate conversion and exported-player checks remain separate milestones.
+
+## Application runtime · F55–F64
+
+The optional ESM entry `dist/sdk/systems.js` exports createApplication, thermal, mechanics, materials, replay and verifyReplay. A plugin supplies a unique ID, revision, phase, declared dependencies, replay configuration and synchronous factory. Its ID is the provided capability. Register another factory with that ID and a distinct revision to replace it. Factories must allocate fresh state and capture immutable settings. Treat plugins as trusted code. Only finite data may cross the snapshot boundary.
+
+The application schedules loads, integration, contact, deformation and observation in that order. Ties preserve registration order. A system can read its declared current inputs and the previous committed frame. Each system consumes its ordered commands at the start of its update. Atomic solvers retain ownership of internal contact substeps. Observers receive every successful tick via onCommit, including intermediate ticks in a long frame. Callback exceptions are reported after the batch. A solver failure suspends the application. Recreate it from the recording to recover. Disposal releases providers in reverse construction order.
+
+A recording identifies the schedule and configuration within a matching build. Persist the build revision alongside it. Tick traces exclude diagnostic timings. The command log permits 65,536 commands, an elapsed call accepts at most one second, and a single replay is limited to one million ticks. Hosts own backpressure and long-term storage. Headless consumers run the same application in process. No network listener is installed.
+
+The optional `supports.js` entry initializes a second embedded WASM module for the Rust support graph. It accepts node IDs, anchor IDs and edges with thresholds in N·s. A command is [edge index, x, y, z] in N·s. A break reports lost connectivity only. It does not solve moving ropes.

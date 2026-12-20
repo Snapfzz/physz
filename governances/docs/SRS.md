@@ -159,6 +159,19 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 - CLOTH-8. Separate heat exposure, ignition and damage. Require a validated model and applicable material data for each transition. Return unsupported for uncovered conditions. Never infer damage from visible flame overlap alone.
 
 
-## 10. Open constraints
+## 10. Shared application runtime · F55–F64
+
+- APP-1. Construct isolated applications from versioned module descriptions. Validate the complete dependency graph before running factories. Release owned resources in reverse order on failure and shutdown. Repeated disposal is safe.
+- APP-2. Bind a capability to exactly one provider per world. Resolve dependencies before consumers. Reject missing or ambiguous providers, cycles and dependencies on later phases. Preserve registration order for equal priority.
+- APP-3. Select explicit material IDs and revisions. Validate dimensionless contact coefficients, stopping acceleration in m/s² and spring and damping rates in s⁻² and s⁻¹. Keep illustrative data distinguishable from measured data. Reject missing profiles before starting a model.
+- APP-4. Apply ordered commands before loads, integration, contact, deformation and observation. A solver may own several stages atomically. Publish finite snapshots and events only after all systems succeed. Suspend a failed world at its last committed tick.
+- APP-5. Register typed synchronous factories without global mutation or core edits. Give systems read access only to declared current dependencies and immutable prior state. Existing direct SDK consumers remain supported.
+- APP-6. Run bounded headless workloads in process with the same providers as interactive applications. Leave transport, persistence and identity to the embedding service.
+- APP-7. Record configuration identity, provider revisions, tick rate, material choices and ordered commands. Replay from fresh state and reject mismatches. Compare traces by tick and identify the first difference. Determinism claims require matching builds and deterministic providers.
+- APP-8. Expose committed tick, command and event counts, per-system fault context and step duration. Keep timing outside replay state. Report energy only where the model supplies a defined observable.
+- APP-9. Expose Rust support connectivity to TypeScript. Emit one break per link at or above its impulse threshold. Preserve alternate support paths.
+- APP-10. Compare each material response to explicit reference cases. Keep delivery measurements, numerical checks and visual quality separate. Require measured data before advertising calibrated materials.
+
+## 11. Open constraints
 
 Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

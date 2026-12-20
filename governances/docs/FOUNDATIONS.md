@@ -93,3 +93,18 @@ Implementation owner: Codex. Runtime revision 554b855, measurement revision f8bc
 | F15 | [Three.js consumer](../../packages/playground/elements.ts), [pose conversion](../../packages/playground/pose.ts) and [measurements](../../benchmarks/README.md#foundation-sdk-measurements). Chromium checked both offline pages at 375 and 1280 px, including pause, boiling, dry state, reset and per-scene state. Pose interpolation is tested independently of the full-screen shader. |
 
 Keep release estimates open under the [evidence policy](../ESTIMATES.md). Repeat the [runbook](../runbooks/RB-001-check.md) on changes and reopen failed checks.
+
+## Cross-domain evidence
+
+The original checklist above covers the thermal path. This register separates executable checks from remaining acceptance work. Consult the [plan](PLAN.md) for dependencies and the [input contract](WORLD-ENTITY.md) for the minimum per mode.
+
+| Scope | Evidence | Boundary |
+|---|---|---|
+| F16–F22 | [Consumer runbook](../runbooks/RB-002-candidate.md), [solver checks](../../benchmarks/solver-parity.ts), [native lifecycle](../../benchmarks/native.c) | Consumer and external solver runs are separate from the default candidate. |
+| F23–F25 | [Unity](../../benchmarks/unity/PlayerCheck.cs), [Godot](../../benchmarks/godot/check.gd), [Unreal adapter](../../benchmarks/unreal.cpp) | Unity and Godot runs cover thermal worlds on macOS arm64. C++ adapter evidence does not establish Unreal compatibility. |
+| F26–F31 | [Links](../../packages/core/tests/supports.rs), [direct claims](../../benchmarks/scene.ts), [branch and sound fixtures](../../benchmarks/evidence.ts) | Synthetic book annotations and development labels only. No independent accuracy claim. |
+| F32–F40 | [Environment checks](../../benchmarks/environment.ts) at a6c0ecf and later | Supplied observations and explicit assumptions. No historical data ingestion or hydrodynamic solver. |
+| F41–F46 | [Campfire](../../benchmarks/campfire.test.ts), [repeat captures](../../benchmarks/visual.ts) | Six same-run comparisons in Chrome on a virtual GPU. Review across revisions and physical hardware remains open. |
+| F47–F54 | [Cloth fixture](../../benchmarks/cloth.ts) at 9104678 and d77e36a | TypeScript particle solver. No native cloth parity, certified textile properties or calibrated ignition data. |
+| F55–F64 | [Application fixture](../../benchmarks/framework.ts) at bdd6a13 and d77e36a | Host-level scheduling, thermal and mechanical replay, optional Rust support graph. Illustrative coefficients. |
+| F65–F70 | [Single-body input](../../benchmarks/fixtures/single-body.json) | The v1 example executes. The common decoder, entity transactions and cross-mode replay are proposed. |

@@ -1,0 +1,125 @@
+# World and entity requirements
+
+[Plan F65–F70](PLAN.md#world-and-entity-contract) · [SRS](SRS.md#11-world-and-entity-contract) · [Assessment rules](WORLD-MODELS.md)
+
+## What works today
+
+Select the entry point by the operation the caller needs. Each interface has a different minimum. No renderer, project generator, remote service, camera, mesh asset or display name is required.
+
+| Operation | Entry point | Minimum caller input |
+|---|---|---|
+| Run one thermal body | `sdk.create(json)` after `initialize()` | Version 1, positive integer Hz, Y or Z up, a thermal module with bodies and links arrays. Each body needs a unique ID, exactly one temperature and positive heat capacity. |
+| Compose local systems | `createApplication(hz, plugins)` | Integer 1–3600 Hz, 1–256 providers. Each supplies ID, revision, phase, finite configuration and factory. Every dependency must have one compatible provider. |
+| Assess a partial scene | `assessScene(request)` | Claim ID, location, story time, vertical datum, model and version, comparison tolerance in m, facts and assumptions arrays. They can both be empty. |
+| Create a hanging panel | `fabricSystem(pattern)` in an application | Rest vertices and triangles, pins and seams arrays, fabric key, gravity, thickness and substeps. `panel` generates these. The cloth provider requires at least 30 Hz. |
+
+The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executable example. Its body persists at 293.15 K because no link transfers energy. A second body and a conductance link are needed to observe exchange. Adding mass, gravity or geometry to a thermal v1 body is a schema error.
+
+## Proposed common description
+
+The rest of this document specifies a future portable input contract. These examples are design fixtures and cannot be passed directly to the thermal decoder. Keep thermal v1 and the independent, clock-free claim API backward compatible. The new description resolves into an application plan before any solver allocates state.
+
+### Presence and provenance
+
+| Class | Interpretation |
+|---|---|
+| Required | The caller supplies the field on every record of this type. |
+| Conditional | Required only when a named capability consumes it. |
+| Inherited | Resolved from a specific provider, world profile or material revision. Record the source. |
+| Derived | Computed from validated inputs. Record the formula version and units. Reject a second conflicting authority. |
+| Optional | Omission leaves the documented behavior unchanged. |
+| Unknown | Evidence is insufficient. Preserve the gap during assessment. Block a dependent simulation until resolved. |
+
+These classes describe different dimensions. A conditional requirement can be satisfied by inheritance or derivation. Unknown is an evidence state. It is never a numeric value. Use zero for an explicitly measured zero, false for an explicit negative and an empty list for a known empty set.
+
+### World schema
+
+| Field | Class | Type, unit and validation |
+|---|---|---|
+| schemaVersion | Required | Positive integer. Select the common decoder explicitly. Unsupported versions fail before provider resolution. |
+| id | Required | Nonblank string, unique within the host registry. Entity references are scoped to this ID. |
+| mode | Required | simulation or assessment. Replay runs a simulation with a recorded schedule. |
+| profile | Required | Immutable ID and positive integer revision, represented as `id@revision`. Resolve units, laws and provider defaults locally. |
+| entities | Required | Array. Empty is legal if all active providers permit it. A model can refer to evidence without creating a body. |
+| clock | Conditional | Simulation only. Supply integer hz and either fixed or elapsed dispatch. Optional maxCatchUp is a positive integer tick count. Derive dt in seconds as 1/hz. |
+| modules | Conditional | Simulation requires an ordered nonempty list of provider IDs, versions and configuration. Resolve phases and dependencies from the registry. Assessment selects rules by model and version. |
+| frame | Inherited | Spatial providers require dimensions, unit scale, handedness, origin and up axis. Normalize to SI, right-handed Y-up once. The first common spatial profile covers 3D. |
+| gravityMps2 | Conditional | One finite 3-vector in m/s² for gravity consumers, from the world or one provider. Zero gravity is explicit. No second solver may also apply gravity. |
+| bounds | Inherited | Unbounded or explicitly bounded per axis. A bounded axis requires finite min < max and a boundary response. Camera clipping is unrelated. |
+| medium | Conditional | Vacuum, gas or liquid profile at the relevant location and time. Require only fields consumed by active laws. |
+| solver | Conditional | Each integrated domain names an authority, version, fixed substeps and tolerances through its module or profile. Record any backend flags affecting results. |
+| seed | Conditional | Deterministic stochastic modules require an explicit integer seed and generator revision. No implicit system randomness. |
+| claim | Conditional | Assessment requires a scoped, versioned physical question, evidence and labeled assumptions. Story time remains in its declared unit. |
+| metadata | Optional | Human labels and host references. Excluded from physical equations. |
+
+A profile must pin its transitive revisions. Never fall back to the newest profile. The host resolves a profile without network access. Profile defaults are materialized in replay records. Changing a law, basis, tick rate or solver creates a new world revision.
+
+### Entity schema
+
+A physical entity needs identity, a role and at least one capability. The role determines who can change it. Its world is inherited from containment. The initial lifecycle state is active after a successful world commit.
+
+| Field | Class | Type, unit and validation |
+|---|---|---|
+| id | Required | Nonblank string unique across the world's entity namespace. Pair it with a generation for runtime handles. |
+| role | Required | static, kinematic, dynamic, field, thermal or evidence. A fixed object can still exchange heat. |
+| capabilities | Required | Nonempty set of registered feature IDs. Validate each dependency and reject mutually exclusive motion owners. |
+| positionM | Conditional | Spatial bodies require finite [x,y,z] in metres, relative to the world origin. Fields require a domain or an explicit global scope. |
+| orientation | Conditional | Oriented shapes require a unit quaternion [x,y,z,w]. Spheres may inherit identity. Reject zero length. |
+| shape | Conditional | Collision, volume and inertia require a matching shape or explicit representation. A sphere uses positive radiusM. A box uses positive full extents in m. |
+| motion | Conditional | Dynamic bodies require a declared initial state, either atRest or both linear velocity in m/s and angular velocity in rad/s. Kinematic bodies require a pose source. |
+| massKg | Conditional or derived | Dynamic bodies require one positive finite mass. Supply it directly or derive it from densityKgM3 and a valid volumeM3. Static and kinematic bodies do not use an infinite mass sentinel. |
+| centerOfMassM and inertiaKgM2 | Derived or conditional | Uniform primitives derive both in body coordinates. General rotating bodies require a finite center and symmetric positive definite inertia tensor consistent with the mass distribution. |
+| material | Conditional or inherited | Pin a profile for contact, deformation or heat when coefficients are not supplied by the owning module. Record the contact mixing rule and revision. |
+| thermal | Conditional | Exactly one of temperatureK ≥ 0 or temperatureC ≥ −273.15. Require heatCapacityJPerK > 0 or derive it from mass and specific heat. |
+| constraints | Optional | Link IDs, endpoints and optional break threshold in N·s. Check references against the complete entity set. |
+| evidence | Conditional | Assessment references source IDs and origin. Branch-aware queries also require world, branch, checkpoint, inclusive interval and observation time. |
+
+### Capability dependency matrix
+
+| Capability | World input | Entity input | Derived output or failure |
+|---|---|---|---|
+| Static collision | Spatial frame and contact provider | Pose, collider, contact profile | World-space collider. No dynamic mass required. |
+| Kinematic motion | Clock and pose provider | Initial pose and trajectory reference | Pose for each tick. Reject a competing dynamic solver. |
+| Dynamic translation | Integrator, clock, gravity if enabled | Position, motion and mass authority | Acceleration and momentum. Missing mass blocks activation. |
+| Rotation | Angular solver and frame | Orientation, angular velocity, center and inertia | Angular response. Reject a singular inertia tensor. |
+| Buoyancy | Liquid density and gravity | Displaced volume or validated submerged geometry | Force in N. Do not assume the body is fully submerged. |
+| Air drag | Relative flow and density | Drag law, area and coefficient | Force in N. Vacuum disables aerodynamic force. Unknown air is unresolved. |
+| Thermal transfer | Thermal provider and clock | Temperature, capacity, link conductance and endpoints | Kelvin snapshot and energy check. Geometry is unnecessary for lumped bodies. |
+| Cloth | Substeps, gravity and optional wind | Topology, pins, seams, thickness and material | Mass from rest area and areal density. Missing wind remains distinguishable from calm air. |
+| Hearing | Sound rule and scoped evidence | Source excitation, path and listener assessment | A source alone cannot establish hearing. |
+| Flooding | Time, point and common datum | Level and bank intervals or validated basin geometry | Return missing evidence for unmatched datums. |
+
+### Worked dynamic example
+
+The proposed input below assumes a local profile defining SI, a right-handed Y-up frame, unbounded space and gravity [0, −9.81, 0] m/s². Its referenced provider represents free flight without air resistance or contacts. The provider ID is illustrative.
+
+```json
+{
+  "schemaVersion": 2,
+  "id": "flight",
+  "mode": "simulation",
+  "profile": "earth-vacuum@1",
+  "clock": { "hz": 120, "dispatch": "fixed" },
+  "modules": [{ "provider": "free-flight@1", "config": {} }],
+  "entities": [{
+    "id": "shot",
+    "role": "dynamic",
+    "capabilities": ["translation", "rotation"],
+    "positionM": [0, 1.96, 0],
+    "motion": { "atRest": true },
+    "shape": { "kind": "sphere", "radiusM": 0.06 },
+    "massKg": 7.26
+  }]
+}
+```
+
+The position is the center. Initial clearance is 1.90 m. A uniform sphere has volume 4πr³/3, center at its local origin and principal moments 2mr²/5. Each moment here is 0.0104544 kg·m². To add a sand landing, declare a static ground collider, contact material pair and compatible collision provider. Gravity alone cannot produce a bounce.
+
+### Resolution and failure contract
+
+1. Check schema, mode, IDs, field types, finite ranges and units. Reject unknown physical fields. Return a stable category and field path.
+2. Resolve exact revisions, required capabilities, endpoint references and single-writer ownership. Reject missing providers or same-tick cycles.
+3. Resolve inherited values and calculate derived quantities in SI. Reject overflow, mismatched dimensions and conflicting authorities. Keep a provenance record for each resolved quantity.
+4. Validate all required fields for the selected mode. A valid incomplete assessment may abstain. An unsupported model cannot silently fall back to a different law.
+5. Create providers in dependency order and publish the complete world atomically. Unwind failures in reverse order. Apply permitted edits at tick boundaries. Removal must explicitly remove incident links or reject the transaction. Reject stale handles after reset, deletion and disposal.
+6. Record resolved profiles, seeds, ordered commands and initial state. Rebuild from the record and report the first divergent tick. For assessment record the evidence scope and rule version instead of manufacturing ticks.

@@ -22,7 +22,7 @@ PhysZ is experimental. Thermal simulation is the first working example. We use i
 | --- | --- |
 | Physical models and measurement | Working thermal models and independent reference checks |
 | Framework foundations | Working prototype with world execution, replay, an offline web SDK and a Three.js Playground |
-| Wider applications | Planned extensions to other physical domains, engine adapters and scene assessment |
+| Wider applications | Experimental mechanics, fabric simulation, native thermal adapters and scene assessment |
 
 The [Foundations checklist](governances/docs/FOUNDATIONS.md) tracks implementation and test evidence. The [engineering plan](governances/docs/PLAN.md) describes what comes next.
 

@@ -8,7 +8,7 @@ This specification defines observable behavior for framework maintainers, applic
 
 PhysZ runs embedded or headlessly for interactive, batch and evidence-based workloads. A host supplies time only for simulations. A world owns simulation data. A module contributes physical behavior. A provider supplies a declared capability. An adapter translates host data. A tick is one fixed interval. A snapshot represents a completed tick. A fixture combines input, expected observables and tolerances.
 
-The simulation track covers isolated thermal pairs, a typed browser integration and two host trials. Mechanics and native targets extend this contract later. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.
+The simulation track covers thermal, mechanical and cloth providers, browser and native hosts, and the proposed portable world description. The assessment track covers partial evidence and scoped environmental models. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.
 
 ## 2. Interfaces and data requirements
 
@@ -145,7 +145,7 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 - LAB-5. Fire integrates supplied power over simulated seconds. Water advances the thermal reference. The inactive scene shall retain its state. Reset clears only the selected scene. Appearance changes must leave the physical inputs unchanged.
 - LAB-6. Record scene, settings, time, viewport, renderer and device for visual comparisons. Separate numerical error, frame time and human review of realism.
 
-## 9. Cloth and clothing · planned
+## 9. Cloth and clothing
 
 ### CLOTH · F47–F54
 
@@ -172,6 +172,24 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 - APP-9. Expose Rust support connectivity to TypeScript. Emit one break per link at or above its impulse threshold. Preserve alternate support paths.
 - APP-10. Compare each material response to explicit reference cases. Keep delivery measurements, numerical checks and visual quality separate. Require measured data before advertising calibrated materials.
 
-## 11. Open constraints
+## 11. World and entity contract
+
+The [parameter tables and dependency matrix](WORLD-ENTITY.md) are normative for the proposed common format. The first requirement records the current compatibility boundary. WORLD-2 through WORLD-4 and ENTITY-1 through ENTITY-4 describe planned behavior.
+
+### WORLD · F65, F66, F70
+
+- WORLD-1. The existing thermal decoder shall accept one body with ID, temperature and heat capacity in a v1 world with hz, upAxis and a thermal module containing an empty links array. After 300 ticks its temperature shall remain unchanged. Reject omitted required fields. Do not require geometry, gravity or contacts.
+- WORLD-2. The common decoder shall require schema version, world ID, operation mode, exact profile revision and an entity list. Resolve the capability graph before invoking any factory. A simulation requires a clock and providers. An assessment requires a claim and can omit the clock. Reject a mismatched mode with a field path.
+- WORLD-3. Resolve units, axes, laws, boundaries, medium, solver and seed only where consumed. Convert external coordinates once. Reject missing required simulation inputs and duplicate owners. An explicit zero vector is a valid gravity field. Missing wind evidence is distinct from calm air.
+- WORLD-4. Persist an immutable record of resolved inputs, source revisions, unit conversions and derivations. Replay shall reject incompatible profiles before stepping. When the same scope is assessed, leave the simulation and source evidence unchanged. Record an unresolved condition rather than deriving a measurement from an absent value.
+
+### ENTITY · F67–F69
+
+- ENTITY-1. Within one world, require a nonblank ID, role and nonempty capabilities. Enforce uniqueness and resolve all references before creation. Reject duplicate motion owners. Static, thermal and evidence-only entities shall not require dynamic mass.
+- ENTITY-2. Apply the capability matrix to pose, geometry, motion, material, medium and constraints. Require a finite pose for spatial bodies, a trajectory authority for kinematic motion and explicit initial motion or rest for dynamic motion. Reject unsupported shapes and incompatible roles.
+- ENTITY-3. Accept one authority for each property. For a uniform sphere derive volume as 4πr³/3 and principal inertia as 2mr²/5. Derive mass from density times valid volume or use explicit mass. Derive heat capacity from mass times specific heat or use explicit capacity. Reject nonfinite or nonpositive required properties. The 7.26 kg, 0.06 m reference shall yield 0.0104544 kg·m² per principal axis within 1e-12 kg·m².
+- ENTITY-4. Commit creation, permitted updates and removal as one tick-boundary transaction. A failed edit preserves prior entities, links and generation numbers. Reject dangling links and stale handles. Reset restores the initial entities and invalidates prior handles.
+
+## 12. Open constraints
 
 Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

@@ -21,11 +21,11 @@ A practical test of this vision is whether a host can exchange a contact provide
 
 ## Current engineering scope
 
-F07–F15 establish the [thermal reference](FOUNDATIONS.md#completion-record). F16–F24 exercise host boundaries through Godot. F25 requires a packaged Unreal player. F26 and F27 provide connectivity and direct scene assessment. The next integration gate is the shared application runtime below. Preserve the clock-free assessment path.
+F07–F15 establish the [thermal reference](FOUNDATIONS.md#completion-record). F16–F24 exercise host boundaries through Godot. F25 requires a packaged Unreal player. F26 and F27 provide connectivity and direct scene assessment. The shared application runtime now drives both mechanics demos. The next design gate is a common world and entity description. Preserve the clock-free assessment path.
 
 ## Framework hardening
 
-Owner: PhysZ maintainers. Stable IDs extend the FDD without renumbering domain work. The SDK orchestrates host extensions and delegates existing numerical solvers to their current owners. No generator or network transport is required.
+Owner: PhysZ maintainers. Implementation bdd6a13 and lifecycle checks d77e36a. See [framework tests](../../benchmarks/framework.ts) and the [current boundaries](FOUNDATIONS.md#cross-domain-evidence). Stable IDs extend the FDD without renumbering domain work. The SDK orchestrates host extensions and delegates existing numerical solvers to their current owners. No generator or network transport is required.
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
@@ -40,11 +40,27 @@ Owner: PhysZ maintainers. Stable IDs extend the FDD without renumbering domain w
 | F63 | Connect breakable supports to the SDK | F26,F59 | APP-9 | Alternate anchors and duplicate hits through the Rust bridge |
 | F64 | Verify material and mechanics responses | F57,F62 | APP-10 | Shot and bag fixtures, independent checks and timing |
 
-After this gate, F28 and F29 can proceed independently alongside F31. F30 consumes their results. Start water balance at F32, connect weather and climate through F35 and F38, and reuse F57–F62 for cloth. Keep F46 separate from numerical validation. F25 remains an independent host gate.
+The clock-free model track uses F28 and F29 independently of the simulation tick. F30 consumes annotated references. F31 measures decisions separately from solver performance. F25 remains an independent host gate.
+
+## World and entity contract
+
+The [input specification](WORLD-ENTITY.md) distinguishes existing SDK entry points from the proposed common format. The common input is additive. Keep the v1 thermal decoder strict. Each row below is a design requirement until the referenced implementation passes its exit checks.
+
+| ID | Feature | Needs | SRS | Status and exit evidence |
+|---|---|---|---|---|
+| F65 | Identify the smallest executable world and body | F07,F14 | WORLD-1 | Thermal v1 verified with [one body](../../benchmarks/fixtures/single-body.json), 300 ticks and seven missing-field rejections in [SDK checks](../../benchmarks/sdk.ts) |
+| F66 | Resolve the portable world description | F55,F65 | WORLD-2, WORLD-3 | Proposed · resolve laws, units, profile and provider revisions without allocating a solver |
+| F67 | Validate a capability-specific entity | F66 | ENTITY-1, ENTITY-2 | Proposed · compare static, kinematic, dynamic, thermal and evidence-only entities |
+| F68 | Derive mass, inertia and thermal properties | F57,F67 | ENTITY-3 | Proposed · test uniform sphere, invalid geometry, duplicate authority and overflow |
+| F69 | Commit entity lifecycle changes | F10,F12,F67 | ENTITY-4 | Proposed · atomic insert, remove, reset and stale generation tests |
+| F70 | Replay and assess the same resolved scene | F27,F61,F68,F69 | WORLD-4 | Proposed · immutable evidence record, matched replay and first mismatch report |
+
 
 ## Domain model
 
 A host supplies a loop, a finite replay or a single structured claim. Only simulations require a clock. A world owns its tick, configuration and command queue. A module declares inputs and outputs. A body owns thermal state. A link exchanges energy between bodies. An adapter supplies contacts or time. An evaluation checks physical invariants and a benchmark records a workload against a revision.
+
+Run `node benchmarks/requirements.ts` from the repository root to verify requirement coverage, dependency order and local document targets. This checks the structure of the plan. Runtime verification is separate.
 
 The tables decompose each feature set into independently reviewable outcomes. IDs are stable. Each row names its prerequisites, requirement group and exit evidence. Done means implemented within the stated boundary. Planned means no completion claim. Version 0.0.1 identifies the repository snapshot, not a published SDK.
 
@@ -52,47 +68,47 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
-| F01 | Convert a nonzero clock rate to seconds | — | CLK | Done · [core](../../packages/core/src/lib.rs) |
-| F02 | Advance one isolated thermal pair in Rust | F01 | HEAT | Done · [thermal](../../packages/thermal/src/lib.rs) |
-| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.ts) run separately |
-| F04 | Describe a thermal link in TypeScript | — | DATA | Done · [types only](../../packages/sdk/index.ts) |
-| F05 | Identify each reference measurement by revision | F03 | PERF | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
-| F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Done · [pair-v1 replay](../../benchmarks/parity.ts) |
+| F01 | Convert a nonzero clock rate to seconds | — | CLK-1 | Done · [core](../../packages/core/src/lib.rs) |
+| F02 | Advance one isolated thermal pair in Rust | F01 | HEAT-1 | Done · [thermal](../../packages/thermal/src/lib.rs) |
+| F03 | Check analytical temperature and energy | F02 | HEAT-3 | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.ts) run separately |
+| F04 | Describe a thermal link in TypeScript | — | DATA-1, DATA-2 | Done · [types only](../../packages/sdk/index.ts) |
+| F05 | Identify each reference measurement by revision | F03 | PERF-1 | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
+| F06 | Compare one fixture across Rust, browser WASM and JS | F02,F03,F04,F05 | PORT-1 | Done · [pair-v1 replay](../../benchmarks/parity.ts) |
 
 ## World and modules
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F07 | Reject invalid world presets before allocation | F04 | DATA | Implemented · [verification](FOUNDATIONS.md#completion-record) · Thermal and optional contact schemas |
-| F08 | Resolve module providers per world | F07 | MOD | Implemented · [verification](FOUNDATIONS.md#completion-record) · Provider injection and reverse cleanup |
-| F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fixed and elapsed world dispatch |
-| F10 | Apply ordered commands at tick boundaries | F09 | CMD | Implemented · [verification](FOUNDATIONS.md#completion-record) · Two commands on one tick and rejection of late input |
-| F11 | Transfer heat while contact exists | F02,F10 | HEAT | Implemented · [verification](FOUNDATIONS.md#completion-record) · Disconnect and reconnect trace, no heat on separation |
-| F12 | Publish snapshots and events after commit | F11 | STATE | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fault injection preserves last valid state |
-| F13 | Reset, replay and dispose worlds | F12 | STATE | Implemented · [verification](FOUNDATIONS.md#completion-record) · Same-seed replay, repeated disposal and cancellation |
+| F07 | Reject invalid world presets before allocation | F04 | DATA-1, DATA-2, DATA-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Thermal and optional contact schemas |
+| F08 | Resolve module providers per world | F07 | MOD-1, MOD-2, MOD-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Provider injection and reverse cleanup |
+| F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK-1, CLK-2, CLK-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fixed and elapsed world dispatch |
+| F10 | Apply ordered commands at tick boundaries | F09 | CMD-1, CMD-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Two commands on one tick and rejection of late input |
+| F11 | Transfer heat while contact exists | F02,F10 | HEAT-1, HEAT-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Disconnect and reconnect trace, no heat on separation |
+| F12 | Publish snapshots and events after commit | F11 | STATE-1, STATE-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fault injection preserves last valid state |
+| F13 | Reset, replay and dispose worlds | F12 | STATE-3, DATA-4 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Same-seed replay, repeated disposal and cancellation |
 
 ## Web, integration and release
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB | Implemented · [verification](FOUNDATIONS.md#completion-record) · Clean offline ESM consumer creates, steps, reads and disposes a world. Retry failed WASM initialization without a second loop |
-| F15 | Render thermal state in Three.js | F14 | HOST | Implemented · [verification](FOUNDATIONS.md#completion-record) · Playground renders SDK snapshots. Verify parent transforms, axis round trips and headless replay equivalence |
-| F16 | Compare the Basic Science scene with theory | F15 | HOST | [Locally verified](../runbooks/RB-002-candidate.md) · Static, paused and live modes, chart and cleanup |
-| F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST | [Locally verified](../runbooks/RB-002-candidate.md) · Existing Cannon motion tests and heat-on-contact trace |
-| F18 | Enforce runtime and distribution budgets | F16,F17 | PERF | [Locally verified](../runbooks/RB-002-candidate.md) · Full tick samples, memory and compressed size report |
-| F19 | Validate a candidate distribution offline | F18 | REL | [Locally verified](../runbooks/RB-002-candidate.md) · Locked build, dependency notices, migration and rollback rehearsal |
+| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB-1, WEB-2, WEB-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Clean offline ESM consumer creates, steps, reads and disposes a world. Retry failed WASM initialization without a second loop |
+| F15 | Render thermal state in Three.js | F14 | HOST-1 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Playground renders SDK snapshots. Verify parent transforms, axis round trips and headless replay equivalence |
+| F16 | Compare the Basic Science scene with theory | F15 | HOST-2 | [Locally verified](../runbooks/RB-002-candidate.md) · Static, paused and live modes, chart and cleanup |
+| F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST-3 | [Locally verified](../runbooks/RB-002-candidate.md) · Existing Cannon motion tests and heat-on-contact trace |
+| F18 | Enforce runtime and distribution budgets | F16,F17 | PERF-1, PERF-2, PERF-3 | [Locally verified](../runbooks/RB-002-candidate.md) · Full tick samples, memory and compressed size report |
+| F19 | Validate a candidate distribution offline | F18 | REL-1, REL-2, REL-3, REL-4 | [Locally verified](../runbooks/RB-002-candidate.md) · Locked build, dependency notices, migration and rollback rehearsal |
 
-## Later feature sets
+## Native hosts and mechanics
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Implemented · [Rust loads](../../packages/core/src/mechanics.rs) and [Cannon fixtures](../../benchmarks/cannon.ts) cover free fall, neutral buoyancy and collision momentum |
-| F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT | Implemented · [shared preset and per-observable tolerance report](../../benchmarks/README.md#solver-parity--f21) |
-| F22 | Expose a versioned native boundary | F19 | ABI | Implemented · [ABI v1](../../packages/native/include/physz.h) and [native consumer checks](../../benchmarks/native.c). Player validation belongs to F23–F25. |
-| F23 | Drive Unity from C# | F22 | ABI | Verified on macOS arm64 · [C# binding](../../packages/unity/ThermalWorld.cs) and [Player fixture](../../benchmarks/unity/PlayerCheck.cs) |
-| F24 | Drive Godot through GDExtension | F22 | ABI | Verified on macOS arm64 · [thermal binding](../../packages/godot/thermal.cpp) and [exported game with unload check](../../benchmarks/godot/check.gd) |
-| F25 | Drive Unreal through a runtime plugin | F22 | ABI | Packaged game, centimeter and axis tests |
-| F26 | Disconnect a breakable link once | F20 | MECH | Implemented in Rust · [threshold, event and alternate anchor tests](../../packages/core/tests/supports.rs) |
+| F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH-1 | Implemented · [Rust loads](../../packages/core/src/mechanics.rs) and [Cannon fixtures](../../benchmarks/cannon.ts) cover free fall, neutral buoyancy and collision momentum |
+| F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT-2 | Implemented · [shared preset and per-observable tolerance report](../../benchmarks/README.md#solver-parity--f21) |
+| F22 | Expose a versioned native boundary | F19 | ABI-1 | Implemented · [ABI v1](../../packages/native/include/physz.h) and [native consumer checks](../../benchmarks/native.c). Player validation belongs to F23–F25. |
+| F23 | Drive Unity from C# | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [C# binding](../../packages/unity/ThermalWorld.cs) and [Player fixture](../../benchmarks/unity/PlayerCheck.cs) |
+| F24 | Drive Godot through GDExtension | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [thermal binding](../../packages/godot/thermal.cpp) and [exported game with unload check](../../benchmarks/godot/check.gd) |
+| F25 | Drive Unreal through a runtime plugin | F22 | ABI-1, ABI-2 | Partial · [C++ checks](../../benchmarks/unreal.cpp) passed. Unreal build and packaged game remain unverified. |
+| F26 | Disconnect a breakable link once | F20 | MECH-2 | Implemented in Rust · [threshold, event and alternate anchor tests](../../packages/core/tests/supports.rs) |
 
 Future research includes full fluid dynamics, soft bodies, optics, electromagnetism and waves. Each needs an approved model, validity domain, reference case and performance budget before scheduling. Hosted services and billing stay outside this plan.
 
@@ -100,54 +116,54 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F27 | Evaluate a structured claim against a partial scene | — | SCENE | Implemented · [direct assessment](../../packages/sdk/scene.ts) and [bank overtopping checks](../../benchmarks/scene.ts) |
-| F28 | Resolve evidence in a world branch at a story time | F27 | EVID | No future facts, sibling branch leakage or invented units |
-| F29 | Separate rustle generation from audibility | F27 | SOUND | Winter cases and counterfactuals in the [assessment contract](WORLD-MODELS.md) |
-| F30 | Adapt HRLWM references to physical assessments | F28,F29,F31 | EVID | Synthetic book fixture, unchanged source and traceable result |
-| F31 | Evaluate decisions and abstentions in batches | F27 | ASSESS | Independent labels, error counts and latency per workload |
+| F27 | Evaluate a structured claim against a partial scene | — | SCENE-1, SCENE-2 | Implemented · [direct assessment](../../packages/sdk/scene.ts) and [bank overtopping checks](../../benchmarks/scene.ts) |
+| F28 | Resolve evidence in a world branch at a story time | F27 | EVID-1 | [Scoped synthetic branches](../../benchmarks/evidence.ts) |
+| F29 | Separate rustle generation from audibility | F27 | SOUND-1 | [Conditional sound rules](../../benchmarks/evidence.ts) |
+| F30 | Adapt HRLWM references to physical assessments | F28,F29,F31 | EVID-2 | [Synthetic validated-reference adapter only](../../benchmarks/evidence.ts) |
+| F31 | Evaluate decisions and abstentions in batches | F27 | ASSESS-1 | [Development suite only, independent labels pending](../../benchmarks/evidence.ts) |
 
 ## Environment · shared by simulation and scene assessment
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F32 | Balance water over a bounded area | F27 | WATER | Rainfall volume and storage residual |
-| F33 | Assess river flooding | F32 | WATER | Upstream inflow and bank elevation cases |
-| F34 | Track snow and ice transitions | F32,F02 | WATER | Mass and energy checks |
-| F35 | Resolve local weather | F28 | WEATHER | Spatial and temporal coverage checks |
-| F36 | Integrate precipitation | F35,F32 | WEATHER | Rate and accumulation agree |
-| F37 | Assess visibility in fog | F35 | WEATHER | Known and missing visibility ranges |
-| F38 | Select a regional climate baseline | F28 | CLIMATE | Period and location match |
-| F39 | Compare weather with seasonal ranges | F38,F35 | CLIMATE | Rare event remains possible |
-| F40 | Separate historical and authored climates | F38 | CLIMATE | Reproducible profile switch |
+| F32 | Balance water over a bounded area | F27 | WATER-1 | [Single interval](../../benchmarks/environment.ts) |
+| F33 | Assess river flooding | F32 | WATER-2 | [Constant-area basin](../../benchmarks/environment.ts) |
+| F34 | Track snow and ice transitions | F32,F02 | WATER-3 | [Melting point only](../../benchmarks/environment.ts) |
+| F35 | Resolve local weather | F28 | WEATHER-1 | [Exact scope](../../benchmarks/environment.ts) |
+| F36 | Integrate precipitation | F35,F32 | WEATHER-2 | [Disjoint intervals](../../benchmarks/environment.ts) |
+| F37 | Assess visibility in fog | F35 | WEATHER-3 | [Supplied range](../../benchmarks/environment.ts) |
+| F38 | Select a regional climate baseline | F28 | CLIMATE-1 | [Supplied profiles](../../benchmarks/environment.ts) |
+| F39 | Compare weather with seasonal ranges | F38,F35 | CLIMATE-2 | [Range anomaly](../../benchmarks/environment.ts) |
+| F40 | Separate historical and authored climates | F38 | CLIMATE-3 | [Explicit profile switch](../../benchmarks/environment.ts) |
 
 
 ## Playground · reference before runtime integration
 
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
-| F41 | Heat, cool and evaporate water | F03 | LAB | TypeScript reference · [analytical checks](../../benchmarks/campfire.test.ts) |
-| F42 | Interact with a campfire offline | F41 | LAB | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
-| F43 | Gate timing on correctness | F41,F05 | LAB | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
-| F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
-| F45 | Inspect Fire and Water separately | F41,F42 | LAB | [Three.js scenes](../../packages/playground/elements.ts) · power integration, independent controls and WebGL 2 smoke check |
-| F46 | Compare visual changes with fixed inputs | F45 | LAB | Planned · fixed-time captures, hardware frame timings and reviewed visual references |
+| F41 | Heat, cool and evaporate water | F03 | LAB-1 | TypeScript reference · [analytical checks](../../benchmarks/campfire.test.ts) |
+| F42 | Interact with a campfire offline | F41 | LAB-2 | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
+| F43 | Gate timing on correctness | F41,F05 | LAB-3 | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
+| F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB-4 | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
+| F45 | Inspect Fire and Water separately | F41,F42 | LAB-5 | [Three.js scenes](../../packages/playground/elements.ts) · power integration, independent controls and WebGL 2 smoke check |
+| F46 | Compare visual changes with fixed inputs | F45 | LAB-6 | [Repeat captures on a VM, hardware baseline and review pending](../../benchmarks/visual.ts) |
 
 Keep the TypeScript reference independent. F44 covers fixed traces. F13 and F14 require a general world lifecycle and public API. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 
-## Cloth and clothing · planned
+## Cloth and clothing · experimental
 
 Start with a hanging fabric panel. Use the same physics for a sewn garment on a moving body. Keep the [acceptance cases](../../benchmarks/README.md#cloth-and-clothing) independent of visual quality.
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
-| F47 | Validate mesh and fabric presets | F07 | CLOTH | Four versioned presets, invalid topology and unit fixtures |
-| F48 | Simulate gravity, stretch, shear, bending and folds | F47,F09 | CLOTH | Free fall, pinned corners and bending recovery |
-| F49 | Apply steady wind and gusts | F48,F10 | CLOTH | Zero wind baseline and reversed gust replay |
-| F50 | Resolve body contact and self-contact | F48 | CLOTH | Drape over a sphere and fold without persistent overlap |
-| F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH | Interactive hanging panel, reset, trace and frame measurements |
-| F52 | Simulate a sewn garment on a moving body | F50,F51,F13 | CLOTH | Cape on moving shoulders, seam and collision checks |
-| F53 | Couple moisture and heat to fabric | F52,F32,F36 | CLOTH | Rain, drying, mass and energy balances |
-| F54 | Evaluate fire exposure and material damage | F53 | CLOTH | Calibrated exposure cases and explicit unsupported outcomes |
+| F47 | Validate mesh and fabric presets | F07 | CLOTH-1 | [Illustrative profiles](../../benchmarks/cloth.ts) |
+| F48 | Simulate gravity, stretch, shear, bending and folds | F47,F09 | CLOTH-2 | [Particle constraints](../../benchmarks/cloth.ts) |
+| F49 | Apply steady wind and gusts | F48,F10 | CLOTH-3 | [Prescribed velocity](../../benchmarks/cloth.ts) |
+| F50 | Resolve body contact and self-contact | F48 | CLOTH-4 | [Sphere and particle contact only](../../benchmarks/cloth.ts) |
+| F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH-5 | [Standalone scene](../../benchmarks/visual.ts) |
+| F52 | Simulate a sewn garment on a moving body | F50,F51,F13 | CLOTH-6 | [Moving anchors and sphere](../../benchmarks/cloth.ts) |
+| F53 | Couple moisture and heat to fabric | F52,F32,F36 | CLOTH-7 | [Prescribed heat and water only](../../benchmarks/cloth.ts) |
+| F54 | Evaluate fire exposure and material damage | F53 | CLOTH-8 | [Exposure only, calibrated transition data missing](../../benchmarks/cloth.ts) |
 
 F49 accepts a prescribed wind vector before a weather provider exists. F53 requires a reviewed evaporation model. F54 requires material-specific evidence before any ignition claim.
 

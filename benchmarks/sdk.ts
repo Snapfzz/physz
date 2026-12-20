@@ -227,3 +227,26 @@ for (let i = 0; i < 20; i++) bag.advance(1);
 assert.ok(
 	Math.abs(bag.advance(0).angle) < 0.01 && bag.advance(0).dent < 0.0001,
 );
+
+const singleSource = readFileSync(
+	"benchmarks/fixtures/single-body.json",
+	"utf8",
+);
+const single = sdk.create(singleSource);
+try {
+	for (let tick = 0; tick < 300; tick++) single.step();
+	assert.equal(single.readState().tick, 300);
+	assert.deepEqual([...single.readState().temperaturesK], [293.15]);
+} finally {
+	single.dispose();
+}
+for (const key of ["schemaVersion", "hz", "upAxis", "modules"]) {
+	const invalid = JSON.parse(singleSource);
+	delete invalid[key];
+	assert.throws(() => sdk.create(JSON.stringify(invalid)));
+}
+for (const key of ["id", "temperatureK", "heatCapacityJPerK"]) {
+	const invalid = JSON.parse(singleSource);
+	delete invalid.modules[0].bodies[0][key];
+	assert.throws(() => sdk.create(JSON.stringify(invalid)));
+}

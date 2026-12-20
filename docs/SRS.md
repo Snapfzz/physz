@@ -1,0 +1,98 @@
+# PhysZ software requirements specification
+
+Baseline 0.0.1 · 2026-12-20 · Scope: web prototype and native extension contracts
+
+## 1. Purpose, audience and boundaries
+
+This specification defines observable behavior for framework maintainers, game integrators and evaluation authors. “Shall” denotes an acceptance condition for the linked feature. The [FDD plan](PLAN.md) is the delivery status register. Only F01–F05 are implemented at this baseline. [Architecture](ARCHITECTURE.md) describes proposed implementation and API examples.
+
+PhysZ runs inside the host process or in a headless test. A host supplies time and input. A world owns simulation data. A module contributes physical behavior. A provider supplies a declared capability. An adapter translates host data. A tick is one fixed interval. A snapshot represents a completed tick. A fixture combines input, expected observables and tolerances.
+
+The first product covers isolated thermal pairs, a typed browser integration and two host trials. Mechanics and native targets extend this contract later. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.
+
+## 2. Interfaces and data requirements
+
+### DATA · F04, F07
+
+- DATA-1. A preset shall carry a schema version, positive integer frequency in Hz, axis convention, module configuration and world-local IDs. Unknown versions and unsupported modules shall fail before the first tick. Default trial frequency is 60 Hz, up axis Y. External adapters may select Z at creation.
+- DATA-2. A thermal body shall have a unique nonempty string ID, finite temperature in K ≥ 0 and finite heat capacity in J/K > 0. A link shall have a unique ID, two distinct existing endpoints and finite conductance in W/K ≥ 0. Reject shared endpoints across links in the isolated-pair release. Bulk conductivity in W/(m·K) is a separate quantity.
+- DATA-3. Validate every external field at the Rust boundary before state mutation. Return a stable error category and field path for invalid input. Never coerce missing quantities to zero. Reject duplicate IDs, invalid references and unsupported solver capabilities. An invalid configuration shall leave no allocated live world.
+- DATA-4. Replays shall record schema and runtime versions, backend configuration, frequency, units, initial state, seed when applicable and ordered input per tick. Record external contacts needed to reproduce host input. Persistence belongs to the caller. Internal solver memory is not a portable format.
+
+### WEB · F14
+
+- WEB-1. A consumer shall be able to load the ESM package with typed declarations and its matching WASM artifact, offline and without a Rust toolchain. Initialization shall resolve before use. Missing or incompatible artifacts shall produce a recoverable error.
+- WEB-2. The public surface shall support creation, command submission, elapsed-time or single-step advance, read-only state, event delivery, reset and disposal. Test a clean consumer build and a failed load followed by retry. No implicit network access or additional render loop.
+- WEB-3. Host adapters shall batch state transfer, refresh stale memory views after WASM growth and release callbacks on teardown. A frame shall not require per-body JSON serialization.
+
+## 3. Functional behavior
+
+### MOD · F08
+
+- MOD-1. Resolve exactly one provider per required capability in each world. Reject missing dependencies, duplicate writers and same-tick cycles with the affected module IDs. Prior-tick feedback is permitted.
+- MOD-2. Initialize in dependency order and release in reverse order on failure. Modules shall read a common start-of-step state. Each output has one final writer. Independent world instances shall share no mutable simulation state.
+
+### CLK · F01, F09
+
+- CLK-1. A nonzero u32 frequency defines h = 1/Hz seconds. A world begins at tick 0 and its first update executes tick 1. Each step advances exactly h. Reject invalid rates and negative or nonfinite elapsed time.
+- CLK-2. A world shall use either host fixed steps or accumulated elapsed seconds. Reject mixed modes. Zero elapsed time shall not advance state. Preserve fractional remainder. A configured catch-up limit shall report skipped duration. Pausing shall prevent time debt on resume.
+- CLK-3. Replay the same tick-indexed inputs at 30, 60 and 120 render FPS without dropped time. Compare state at tick 300 under the applicable model tolerance. Rendering interpolation shall never feed back into the solver.
+
+### CMD · F10
+
+- CMD-1. Apply commands before computing their target tick, preserving submission order for ties. The final valid write to the same property wins. Reject late commands, invalid targets and invalid values without corrupting earlier accepted commands.
+- CMD-2. Conductance and contact changes shall take effect at a tick boundary. Axis, clock frequency and solver replacement require a new world. Event handlers may schedule future ticks only. Reject reentrant stepping.
+
+### HEAT · F02, F03, F11
+
+- HEAT-1. For a closed pair at constant capacities, conserve E = C₁T₁ + C₂T₂ and decay the temperature difference by exp(−Gh(1/C₁ + 1/C₂)) per tick. Equilibrium is E/(C₁+C₂). No external heat, phase transition or internal gradient is modeled.
+- HEAT-2. Zero G, separation or equal temperatures shall cause zero transfer. A contact change at tick 120 applies after 119 conducting ticks. Reconnection shall resume from current state. Never invert hot and cold ordering through passive exchange.
+- HEAT-3. For capacities 100 J/K each, temperatures 350 and 250 K and G = 10 W/K at 60 Hz, tick 300 shall be within 0.01 K of 318.394 and 281.606 K. Relative energy drift shall stay ≤ 1e-5 of positive initial energy. At zero initial energy require zero final energy. Also test unequal capacities, nonfinite values, zero capacity and negative conductance. Use the [reference cases](../evals/README.md).
+
+### STATE · F12, F13
+
+- STATE-1. Publish state only after successful validation. Events shall include tick, kind and affected IDs in stable order. Reject access to partially updated data. Caller writes to a snapshot shall not affect future simulation.
+- STATE-2. On nonfinite computation or failure, preserve the last valid internal snapshot, suspend stepping and report tick, module and affected body when known. Outside solver state cannot be rolled back. Require host resynchronization before retry. Tolerance warnings shall be distinct from fatal errors.
+- STATE-3. Reset shall restore initial configuration and tick zero, clearing pending commands and events. Replaying the same trace on a matching build shall meet model tolerances. Disposal shall be idempotent, reject later steps and prevent callbacks after cancellation, including scene unload during async initialization.
+
+## 4. Integration contracts
+
+### HOST · F15–F17
+
+- HOST-1. Three.js shall render interpolated local poses derived from world poses, accounting for parent transform and pivot. Test a rotated parent, a displaced pivot and a 90° yaw. The renderer stays outside core.
+- HOST-2. Basic Science shall load WASM only for participating scenes, await readiness before synchronous mount, support static updates, and chart analytical and computed temperatures. Navigating away shall release the world.
+- HOST-3. Orbit shall retain its Cannon clock and motion authority. Capture contacts after each solver step for the next tick. Require passing cargo regression tests and zero heat flow after separation. Do not apply gravity twice.
+
+### PORT · F06, F21
+
+- PORT-1. Native Rust, browser WASM and the independent JS reference shall consume equivalent fixtures. Report target, tick, expected value, measured value, unit, tolerance and verdict. Missing inputs shall produce an explicit incomplete verdict.
+- PORT-2. Compare like observables across engines using absolute plus relative tolerance and defined event windows. Preserve solver settings. Bit-identical results across different solvers are outside the guarantee.
+
+### MECH · F20, F26
+
+- MECH-1. Use meters, kilograms, seconds, radians and newtons. Require finite positive dynamic mass. Give each body one motion authority. Test constant acceleration against the analytical trajectory with separately documented integration error, buoyancy at equilibrium and momentum in isolated collisions.
+- MECH-2. Break a link once when impulse magnitude reaches its positive threshold in N·s. Test below, at and above threshold. Preserve alternate support paths and suppress duplicate break events. This is a gameplay model for connectivity.
+
+### ABI · F22–F25
+
+- ABI-1. Provide version negotiation, opaque handles, fixed-width fields, buffer lengths and explicit errors. Reject stale handles and short buffers. Never propagate a Rust panic across the ABI. Verify repeated world creation and destruction in each exported player.
+- ABI-2. Support Unity C#, Godot GDExtension and Unreal C++ through separate adapters. Map right-handed Y-up meters to the host basis. Verify unit scale, angular direction and round trips including Unreal centimeters. Each adapter requires its own build and fixture evidence before support is advertised.
+
+## 5. Quality, operations and verification
+
+### PERF · F05, F18
+
+- PERF-1. Report version, Git SHA, tree status, workload protocol, report schema, target, runtime, timestamp and sample counts. Preserve historical results. Exclude dirty or unverifiable runs from approved baselines. A JS reference batch average cannot certify runtime tick latency.
+- PERF-2. Measure 20, 100 and 500 independent pairs after warm-up. The initial desktop target is p95 below 2 ms per full tick for 100 pairs. Include commands and state reads. Record load time, memory, compressed size, solver time and rendering separately. Mobile results require separate hardware evidence.
+- PERF-3. Compare compressed size against the last approved equivalent build. Growth above 15% requires investigation before acceptance. Set absolute ceilings only after reviewing the first consumer build. Missing baselines require manual review. See [measurement policy](../benchmarks/README.md).
+
+### REL · F19 and all release candidates
+
+- REL-1. Run the [locked validation workflow](../governances/runbooks/RB-001-check.md) from a clean checkout. Ship only after all mandatory feature tests pass, artifacts match version metadata and rollback to the previous approved build has been rehearsed. Block a first release until removal and clean reinstall have been tested.
+- REL-2. Keep the runtime offline and telemetry-free. Validate external configuration, bounded buffer sizes and IDs. Do not store secrets, user identifiers or private traces in shared reports. Handle security disclosures privately under [governance](../governances/README.md).
+- REL-3. Retain Apache-2.0 notices and review transitive licenses per target. Version presets independently. Document migration and deprecation before breaking public contracts. Require explicit owner approval to publish.
+- REL-4. Each new model requires validity limits, units, independent reference, edge cases, tolerance and benchmark workload. Each change shall cite the FDD row, requirement IDs and acceptance evidence. Track unresolved failures and superseding decisions in the engineering record.
+
+## 6. Open constraints
+
+Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

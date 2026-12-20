@@ -1,0 +1,13 @@
+[
+  ["/schemaVersion", 2, "UnsupportedVersion at schemaVersion"],
+  ["/hz", 0, "InvalidValue at hz"],
+  ["/upAxis", "X", "InvalidValue at upAxis"],
+  ["/modules/1/type", "gravity", "UnsupportedModule at modules[1].type"],
+  ["/modules/1/connected", 1, "InvalidValue at modules[1].connected"],
+  ["/modules/0/bodies/1/id", "a", "DuplicateId at modules[0].bodies[1].id"],
+  ["/modules/0/bodies/0/temperatureC", -274, "InvalidValue at modules[0].bodies[0].temperatureC"],
+  ["/modules/0/bodies/1/heatCapacityJPerK", null, "InvalidValue at modules[0].bodies[1].heatCapacityJPerK"],
+  ["/modules/0/links/0/to", "a", "SharedEndpoint at modules[0].links[0].to"],
+  ["/modules/0/links/0/to", "x", "UnknownBody at modules[0].links[0].to"],
+  ["/modules/0/links/0/conductanceWPerK", -1, "InvalidValue at modules[0].links[0].conductanceWPerK"]
+]

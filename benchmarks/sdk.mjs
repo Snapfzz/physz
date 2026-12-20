@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { initialize } from "../dist/sdk/runtime.js";
+import { initSync } from "../dist/sdk/bridge.js";
+import { pairStep } from "./thermal.mjs";
+const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
+const controller = new AbortController();
+const loading = initialize(controller.signal);
+controller.abort();
+await assert.rejects(loading);
+await assert.rejects(initialize(undefined, new Uint8Array()));
+const sdk = await initialize();
+const world = sdk.create(json);
+const initial = world.readState();
+initial.temperaturesK.fill(0);
+const memory = initSync().memory;
+memory.grow(2);
+assert.deepEqual([...world.readState().temperaturesK], [350, 250]);
+const events = [];
+world.onEvent((event) => {
+	events.push(event);
+	assert.throws(() => world.step());
+	assert.throws(() =>
+		world.enqueue({
+			tick: event.tick,
+			link: "ab",
+			kind: "contact",
+			value: true,
+		}),
+	);
+	if (event.tick === 120)
+		world.enqueue({ tick: 180, link: "ab", kind: "contact", value: true });
+});
+world.enqueue({ tick: 120, link: "ab", kind: "contact", value: false });
+const expected = [350, 250];
+for (let i = 1; i <= 300; i++) {
+	world.step();
+	pairStep(100, 100, i >= 120 && i < 180 ? 0 : 10, 1 / 60)(expected);
+	const snapshot = world.readState();
+	assert.equal(snapshot.tick, i);
+	for (const k of [0, 1])
+		assert.ok(Math.abs(snapshot.temperaturesK[k] - expected[k]) < 1e-8);
+}
+const record = JSON.parse(JSON.stringify(world.recording()));
+const replay = sdk.create(JSON.stringify(record.preset), record.limit);
+for (const command of record.commands) replay.enqueue(command);
+const received = [];
+replay.onEvent((e) => received.push(e));
+for (let i = 0; i < record.tick; i++) replay.step();
+assert.deepEqual(received, events);
+assert.deepEqual(replay.readState(), world.readState());
+world.reset();
+assert.equal(world.readState().tick, 0);
+world.dispose();
+world.dispose();
+assert.throws(() => world.step());
+replay.dispose();
+console.log("SDK lifecycle, memory growth and replay passed");
+import { Matrix4, Quaternion, Vector3 } from "three";
+import { localPose } from "../packages/playground/pose.mjs";
+for (const axis of ["Y", "Z"]) {
+	const up = axis === "Y" ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
+	const q = new Quaternion().setFromAxisAngle(up, Math.PI / 2);
+	const parent = new Matrix4().makeRotationZ(0.7).setPosition(3, 4, 5);
+	const pivot = new Vector3(1, 0, 0);
+	const from = { position: new Vector3(), orientation: q };
+	const to = { position: up.clone().multiplyScalar(4), orientation: q };
+	const result = parent
+		.clone()
+		.multiply(localPose(from, to, 0.5, parent, pivot, axis));
+	assert.ok(
+		pivot
+			.clone()
+			.applyMatrix4(result)
+			.distanceTo(new Vector3(0, 2, 0)) < 1e-10,
+	);
+	assert.ok(
+		new Vector3(2, 0, 0)
+			.applyMatrix4(result)
+			.distanceTo(new Vector3(0, 2, -1)) < 1e-10,
+	);
+	assert.equal(to.position.length(), 4);
+}
+
+const broken = sdk.create(
+	json.replaceAll('"heatCapacityJPerK": 100', '"heatCapacityJPerK": 0.000001'),
+	4,
+);
+const commits = [];
+broken.onEvent((event) => commits.push(event.tick));
+broken.enqueue({ tick: 1, link: "ab", kind: "contact", value: true });
+broken.enqueue({
+	tick: 2,
+	link: "ab",
+	kind: "conductance",
+	value: Number.MAX_VALUE,
+});
+assert.throws(() => broken.advance(2 / 60));
+assert.deepEqual(commits, [1]);
+assert.equal(broken.readState().tick, 1);
+broken.dispose();

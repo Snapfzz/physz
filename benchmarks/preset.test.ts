@@ -76,3 +76,24 @@ test("preserves error categories and paths for invalid pair inputs", () => {
 			read({ ...world, modules: [{ ...thermal, ...patch }] }),
 		).toThrow(`${kind} at modules[0].${path}`);
 });
+
+test("shared Rust and SDK wire fixtures", async () => {
+	const fixture = await Bun.file("benchmarks/fixtures/world.json").json();
+	const preset = read(fixture);
+	expect([
+		preset.hz,
+		preset.upAxis,
+		preset.connected,
+		preset.bodies[0].temperatureK,
+	]).toEqual([60, "Y", true, 350]);
+	for (const [pointer, value, error] of await Bun.file(
+		"benchmarks/fixtures/rejections.json",
+	).json()) {
+		const bad = structuredClone(fixture);
+		const keys = pointer.slice(1).split("/");
+		const last = keys.pop();
+		keys.reduce((v: Record<string, unknown>, k: string) => v[k], bad)[last] =
+			value;
+		expect(() => read(bad)).toThrow(error);
+	}
+});

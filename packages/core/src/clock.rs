@@ -52,6 +52,11 @@ impl Clock {
         Ok(Self { tick, ..self })
     }
 
+    /// Record one successfully solved tick within an already planned batch.
+    pub fn committed_tick(self) -> Result<Self, ClockError> {
+        self.next(1)
+    }
+
     pub fn step(self) -> Result<Self, ClockError> {
         if self.mode != Mode::Fixed {
             return Err(ClockError::MixedMode);

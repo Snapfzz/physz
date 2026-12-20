@@ -1,4 +1,7 @@
-import { advance, loss } from "./model.mjs";
+import { initialize } from "../../dist/sdk/runtime.js";
+import { loss } from "./model.mjs";
+
+const { sample: advance } = await initialize();
 
 const $ = (id) => document.getElementById(id);
 const number = (id) => $(id).valueAsNumber;

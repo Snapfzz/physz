@@ -18,6 +18,7 @@ export interface ThermalPreset extends ThermalConfig {
 	schemaVersion: 1;
 	hz: number;
 	upAxis: "Y" | "Z";
+	connected?: boolean;
 }
 
-export { decodeWorldPreset, PresetError } from "./preset";
+export { decodeWorldPreset, PresetError } from "./preset.js";

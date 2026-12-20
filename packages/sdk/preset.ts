@@ -1,4 +1,4 @@
-import type { ThermalPreset } from "./index";
+import type { ThermalPreset } from "./index.js";
 
 export class PresetError extends Error {
 	constructor(
@@ -44,7 +44,11 @@ export function decodeWorldPreset(json: string): ThermalPreset {
 	if (!Number.isInteger(hz) || hz > 0xffffffff) throw new PresetError("hz");
 	if (root.upAxis !== "Y" && root.upAxis !== "Z")
 		throw new PresetError("upAxis");
-	if (!Array.isArray(root.modules) || root.modules.length !== 1)
+	if (
+		!Array.isArray(root.modules) ||
+		root.modules.length < 1 ||
+		root.modules.length > 2
+	)
 		throw new PresetError("modules");
 	const path = "modules[0]";
 	const module = record(root.modules[0], path, ["type", "bodies", "links"]);
@@ -97,5 +101,23 @@ export function decodeWorldPreset(json: string): ThermalPreset {
 			conductanceWPerK: numeric(l.conductanceWPerK, `${p}.conductanceWPerK`),
 		};
 	});
-	return { schemaVersion: 1, hz, upAxis: root.upAxis, bodies, links };
+	const preset: ThermalPreset = {
+		schemaVersion: 1,
+		hz,
+		upAxis: root.upAxis,
+		bodies,
+		links,
+	};
+	if (root.modules.length === 2) {
+		const c = root.modules[1];
+		if (!c || typeof c !== "object" || Array.isArray(c))
+			throw new PresetError("modules[1]");
+		if (c.type !== "contacts")
+			throw new PresetError("modules[1].type", "UnsupportedModule");
+		record(c, "modules[1]", ["type", "connected"]);
+		if (typeof c.connected !== "boolean")
+			throw new PresetError("modules[1].connected");
+		preset.connected = c.connected;
+	}
+	return preset;
 }

@@ -7,8 +7,10 @@ import {
 	Vector2,
 	WebGLRenderer,
 } from "three";
+import { initialize } from "../../dist/sdk/runtime.js";
 import shader from "./elements.glsl" with { type: "text" };
-import { advance, deliveredJoules } from "./model.mjs";
+
+const { sample } = await initialize();
 
 const element = (id) => document.getElementById(id);
 const text = (id, v) => {
@@ -147,7 +149,9 @@ function resize() {
 	renderer.getDrawingBufferSize(uniforms.resolution.value);
 	render();
 }
-new ResizeObserver(resize).observe(canvas);
+const observer = new ResizeObserver(resize);
+observer.observe(canvas);
+let frameId;
 function frame(now) {
 	const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
 	last = now;
@@ -156,13 +160,23 @@ function frame(now) {
 		active.time += dt;
 		active.seconds += seconds;
 		if (key === "water") {
-			Object.assign(active, advance(active, active.power, 20, seconds));
+			Object.assign(active, sample(active, active.power, 20, seconds));
 			if (!active.kg) active.playing = false;
-		} else active.energy += deliveredJoules(active.power, seconds);
+		} else active.energy += sample(active, active.power, 20, seconds).joules;
 		render();
 	}
-	requestAnimationFrame(frame);
+	frameId = requestAnimationFrame(frame);
 }
 resize();
 select("fire");
-requestAnimationFrame(frame);
+frameId = requestAnimationFrame(frame);
+window.addEventListener("pagehide", (event) => {
+	if (event.persisted) return;
+	cancelAnimationFrame(frameId);
+	observer.disconnect();
+	for (const mesh of scene.children) {
+		mesh.geometry.dispose();
+		mesh.material.dispose();
+	}
+	renderer.dispose();
+});

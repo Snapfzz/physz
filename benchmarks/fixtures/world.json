@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1, "hz": 60, "upAxis": "Y",
+  "modules": [
+    {
+      "type": "thermal",
+      "bodies": [
+        { "id": "a", "temperatureC": 76.85, "heatCapacityJPerK": 100 },
+        { "id": "b", "temperatureK": 250, "heatCapacityJPerK": 100 }
+      ],
+      "links": [{ "id": "ab", "from": "a", "to": "b", "conductanceWPerK": 10 }]
+    },
+    { "type": "contacts", "connected": true }
+  ]
+}

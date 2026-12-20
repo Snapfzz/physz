@@ -1,6 +1,5 @@
 //! Batch adapter for the two versioned conformance fixtures.
-use physz_thermal::{Water, step_pair};
-use std::num::NonZeroU32;
+use physz_thermal::Water;
 
 /// Return two readings per tick. Reject invalid batches without partial output.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
@@ -10,11 +9,29 @@ pub fn replay(scenario: &str, inputs: &[f64]) -> Option<Vec<f64>> {
     }
     let mut trace = Vec::with_capacity(inputs.len() * 2);
     match scenario {
-        "pair-v1" => {
-            let mut t = [350.0, 250.0];
+        "pair-v1" | "pair-connected" | "pair-reconnect" => {
+            let mut world = world::ThermalWorld::create(
+                include_str!("../../../benchmarks/fixtures/world.json"),
+                0,
+            )
+            .ok()?;
+            let mut previous = 10.0;
             for &conductance in inputs {
-                t = step_pair(t, [100.0; 2], conductance, NonZeroU32::new(60)?)?;
-                trace.extend(t);
+                if previous != conductance {
+                    let tick = world.tick() + 1.0;
+                    world
+                        .enqueue(
+                            tick,
+                            "ab",
+                            "contact",
+                            if conductance == 0.0 { 0.0 } else { 1.0 },
+                        )
+                        .ok()?;
+                    world.enqueue(tick, "ab", "conductance", conductance).ok()?;
+                    previous = conductance;
+                }
+                world.step().ok()?;
+                trace.extend(world.temperatures());
             }
         }
         "campfire-v1" => {
@@ -40,4 +57,13 @@ fn replay_is_isolated() {
     assert!(replay("pair-v2", &[1.0]).is_none());
     assert!(replay("pair-v1", &[]).is_none());
     assert_eq!(Some(trace), replay("pair-v1", &[10.0, 0.0]));
+}
+
+mod input;
+pub mod world;
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn thermal_sample(kg: f64, celsius: f64, watts: f64, air: f64, dt: f64) -> Option<Vec<f64>> {
+    let water = Water { kg, celsius }.advance(watts, air, dt)?;
+    Some(vec![water.kg, water.celsius, watts * dt])
 }

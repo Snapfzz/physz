@@ -10,11 +10,12 @@
     "test": "cargo test --workspace --locked && bun test benchmarks/preset.test.ts",
     "eval": "node --test benchmarks/*.test.mjs",
     "parity": "node benchmarks/parity.mjs",
-    "playground": "bun packages/playground/build.mjs",
+    "sdk": "bun packages/sdk/build.mjs",
+    "playground": "bun run sdk && bun packages/playground/build.mjs",
     "benchmark": "bun run eval && node benchmarks/run.mjs",
     "format": "cargo fmt --all && biome format --write packages/sdk packages/playground/*.mjs benchmarks/campfire.test.mjs benchmarks/parity.mjs benchmarks/preset.test.ts",
     "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk packages/playground/*.mjs benchmarks/campfire.test.mjs benchmarks/parity.mjs benchmarks/preset.test.ts",
-    "check": "bun run build && bun run lint && bun run test && bun run benchmark && bun run playground"
+    "check": "bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && node benchmarks/sdk.mjs"
   },
   "devDependencies": {
     "three": "0.180.0",

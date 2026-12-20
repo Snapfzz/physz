@@ -1,0 +1,144 @@
+// Compiled alongside the generated wasm-bindgen declarations by build.mjs.
+import { initSync, ThermalWorld, thermal_sample } from "./bridge.js";
+import { bytes } from "./embedded.js";
+import { decodeWorldPreset } from "./preset.js";
+
+export * from "./index.js";
+
+type Command = { tick: number; link: string } & (
+	| { kind: "contact"; value: boolean }
+	| { kind: "conductance"; value: number }
+);
+type Event = { tick: number; link: string; kind: Command["kind"] };
+export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
+	signal?.throwIfAborted();
+	const embedded = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
+	if (
+		artifact &&
+		(artifact.length !== embedded.length ||
+			artifact.some((v, i) => v !== embedded[i]))
+	)
+		throw Error("Incompatible PhysZ artifact");
+	const module = await WebAssembly.compile(embedded);
+	signal?.throwIfAborted();
+	initSync({ module });
+	return { create, sample };
+}
+
+function sample(
+	state: { kg: number; c: number },
+	watts: number,
+	air: number,
+	dt: number,
+) {
+	const result = thermal_sample(state.kg, state.c, watts, air, dt);
+	if (!result) throw RangeError("Invalid thermal sample");
+	return { kg: result[0], c: result[1], joules: result[2] };
+}
+
+function create(json: string, limit = 0) {
+	const preset = decodeWorldPreset(json);
+	if (!Number.isInteger(limit) || limit < 0 || limit > 0xffffffff)
+		throw RangeError("Invalid catch-up limit");
+	const raw = ThermalWorld.create(json, limit);
+	const listeners = new Set<(event: Event) => void>();
+	const commands: Command[] = [];
+	let busy = false,
+		disposed = false;
+	function check() {
+		if (disposed) throw Error("Disposed");
+	}
+	function idle() {
+		check();
+		if (busy) throw Error("Reentrant step");
+	}
+	function run(dt?: number) {
+		idle();
+		busy = true;
+		try {
+			let skipped = 0;
+			let fault: unknown;
+			try {
+				if (dt === undefined) raw.step();
+				else skipped = raw.advance(dt);
+			} catch (e) {
+				fault = e;
+			}
+			// A frame may contain committed ticks before the first failed tick.
+
+			const values = raw.events();
+			for (let i = 0; i < values.length; i += 3) {
+				const event: Event = Object.freeze({
+					tick: values[i],
+					link: preset.links[values[i + 1]].id,
+					kind: values[i + 2] ? "conductance" : "contact",
+				});
+				for (const listener of [...listeners])
+					if (listeners.has(listener)) listener(event);
+			}
+			if (fault !== undefined) throw fault;
+			return skipped;
+		} finally {
+			busy = false;
+		}
+	}
+	return {
+		step: () => run(),
+		advance: (dt: number) => {
+			if (!Number.isFinite(dt)) throw RangeError("Invalid elapsed");
+			return run(dt);
+		},
+		pause: (paused: boolean) => {
+			idle();
+			raw.pause(paused);
+		},
+		enqueue(command: Command) {
+			check();
+			const { tick, link, kind, value } = command;
+			if (
+				!Number.isSafeInteger(tick) ||
+				typeof link !== "string" ||
+				(kind === "contact"
+					? typeof value !== "boolean"
+					: kind !== "conductance" || !Number.isFinite(value))
+			)
+				throw Error("Invalid command");
+			raw.enqueue(tick, link, kind, Number(value));
+			commands.push({ ...command });
+		},
+		readState() {
+			check();
+			return { tick: raw.tick(), temperaturesK: raw.temperatures() };
+		},
+		onEvent(listener: (event: Event) => void) {
+			check();
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+		recording() {
+			check();
+			return {
+				version: "0.0.1",
+				backend: "wasm",
+				units: ["K", "J/K", "W/K"],
+				preset: JSON.parse(json),
+				limit,
+				tick: raw.tick(),
+				commands: commands.map((c) => ({ ...c })),
+			};
+		},
+		reset() {
+			idle();
+			raw.reset();
+			commands.length = 0;
+		},
+		dispose() {
+			if (!disposed) {
+				disposed = true;
+				listeners.clear();
+				commands.length = 0;
+				raw.free();
+			}
+		},
+	};
+}

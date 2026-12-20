@@ -7,6 +7,14 @@ import { advance } from "../packages/playground/model.mjs";
 import { pairStep } from "./thermal.mjs";
 
 const scenarios = [
+	{ id: "pair-connected", units: ["K", "K"], inputs: Array(300).fill(10) },
+	{
+		id: "pair-reconnect",
+		units: ["K", "K"],
+		inputs: Array.from({ length: 300 }, (_, i) =>
+			i >= 119 && i < 179 ? 0 : 10,
+		),
+	},
 	{
 		id: "pair-v1",
 		units: ["K", "K"],
@@ -25,7 +33,7 @@ function reference({ id, inputs }) {
 	const pair = new Float64Array([350, 250]);
 	let water = { kg: 1, c: 20 };
 	return inputs.flatMap((value) => {
-		if (id === "pair-v1") {
+		if (id.startsWith("pair-")) {
 			pairStep(100, 100, value, 1 / 60)(pair);
 			return [...pair];
 		}

@@ -41,14 +41,14 @@ fn custom_consumer_uses_world_local_provider() {
     }
 }
 
+struct Guard<'a>(&'a str, &'a RefCell<Vec<String>>);
+impl Drop for Guard<'_> {
+    fn drop(&mut self) {
+        self.1.borrow_mut().push(self.0.to_owned());
+    }
+}
 #[test]
 fn startup_failure_releases_consumers_first() {
-    struct Guard<'a>(&'a str, &'a RefCell<Vec<String>>);
-    impl Drop for Guard<'_> {
-        fn drop(&mut self) {
-            self.1.borrow_mut().push(self.0.to_owned());
-        }
-    }
     let released = RefCell::new(Vec::new());
     let mut modules: Vec<_> = MODULES.iter().map(|m| Module { ..*m }).collect();
     modules.push(Module {
@@ -69,5 +69,13 @@ fn startup_failure_releases_consumers_first() {
             source: "offline"
         })
     ));
+    assert_eq!(*released.borrow(), ["cloth", "weather"]);
+}
+
+#[test]
+fn normal_drop_releases_consumers_first() {
+    let released = RefCell::new(Vec::new());
+    let world = WorldModules::start(MODULES, |m, _| Ok::<_, ()>(Guard(m.id, &released))).unwrap();
+    drop(world);
     assert_eq!(*released.borrow(), ["cloth", "weather"]);
 }

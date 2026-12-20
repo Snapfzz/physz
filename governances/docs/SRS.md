@@ -142,7 +142,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 - LAB-2. The offline UI shall show temperature, mass, net heat and a five-minute trace. Support pause, reset, 30-second stepping and accelerated playback. Reset retains controls and clears elapsed time and history. Start paused for reduced motion.
 - LAB-3. Failed evaluations shall stop the benchmark command. Record model timings separately from rendering, with versioned workloads and revision metadata.
 - LAB-4. Before switching the playground to production solvers, compare identical input events at one-second boundaries against the reference and report the first divergent checkpoint. Document target precision before accepting a backend.
-- LAB-5. Fire integrates supplied power over simulated seconds. Water advances the thermal reference. The inactive scene shall retain its state. Reset clears only the selected scene. Appearance changes must leave the physical inputs unchanged.
+- LAB-5. Fire integrates supplied power over simulated seconds. Water advances the thermal reference. The inactive scene shall retain its state. Reset clears only the selected scene. Appearance changes must leave the physical inputs unchanged. Under the [motion protocol](../../benchmarks/README.md#matched-visual-captures), apply 5,000 W for 120 simulated seconds. Require 600 kJ delivered in Fire, a boiling sample with partial water loss in Water and reproducible changed frames after reset at both viewport widths.
 - LAB-6. Record scene, settings, time, viewport, renderer and device for visual comparisons. Separate numerical error, frame time and human review of realism.
 
 ## 9. Cloth and clothing

@@ -67,9 +67,19 @@ for (let n = 1; n <= graph.size; n++)
 for (const file of ["PLAN.md", "SRS.md", "WORLD-ENTITY.md", "FOUNDATIONS.md"]) {
 	for (const [, href] of read(file).matchAll(/\]\(([^)]+)\)/g)) {
 		if (href.startsWith("https://")) continue;
-		const path = href.split("#")[0];
+		const [path, anchor] = href.split("#");
 		if (path)
 			assert.ok(existsSync(resolve(root, path)), file + " missing " + href);
+		if (anchor) {
+			const headings = read(path || file).matchAll(/^#{1,6} (.+)$/gm);
+			const targets = Array.from(headings, (m) =>
+				m[1]
+					.toLowerCase()
+					.replace(/[^a-z0-9 -]/g, "")
+					.replaceAll(" ", "-"),
+			);
+			assert.ok(targets.includes(anchor), file + " missing section " + href);
+		}
 	}
 }
 console.log(

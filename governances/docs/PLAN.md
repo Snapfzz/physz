@@ -62,7 +62,7 @@ The [input specification](WORLD-ENTITY.md) lists the supported v2 subset. The [T
 
 A host supplies a loop, a finite replay or a single structured claim. Only simulations require a clock. A world owns its tick, configuration and command queue. A module declares inputs and outputs. An entity owns state required by its capabilities. A thermal link exchanges energy between two thermal endpoints. An adapter supplies contacts or time. An evaluation checks physical invariants and a benchmark records a workload against a revision.
 
-Run `node benchmarks/requirements.ts` from the repository root to verify requirement coverage, dependency order and local document targets. This checks the structure of the plan. Runtime verification is separate.
+Run `node benchmarks/requirements.ts` from the repository root to verify requirement coverage, dependency order and local document targets and linked sections. This checks the structure of the plan. Runtime verification is separate.
 
 The tables decompose each feature set into independently reviewable outcomes. IDs are stable. Each row names its prerequisites, requirement group and exit evidence. Done means implemented within the stated boundary. Planned means no completion claim. Version 0.0.1 identifies the repository snapshot, not a published SDK.
 
@@ -157,7 +157,7 @@ Further models need separate physical evidence. Spatial routing requires terrain
 | F42 | Interact with a campfire offline | F41 | LAB-2 | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
 | F43 | Gate timing on correctness | F41,F05 | LAB-3 | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
 | F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB-4 | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
-| F45 | Inspect Fire and Water separately | F41,F42 | LAB-5 | [Three.js scenes](../../packages/playground/elements.ts) · power integration, independent controls and WebGL 2 smoke check |
+| F45 | Inspect Fire and Water separately | F41,F42 | LAB-5 | [Three.js scenes](../../packages/playground/elements.ts) · [120-second motion and reset checks](../../benchmarks/visual.ts) at 375 and 1280 CSS pixels |
 | F46 | Compare visual changes with fixed inputs | F45 | LAB-6 | [Repeat captures on a VM](../../benchmarks/visual.ts) · [Matched revisions](../../benchmarks/README.md#matched-visual-captures) |
 
 Keep the TypeScript reference independent. F44 covers fixed traces. F13 and F14 require a general world lifecycle and public API. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
@@ -189,7 +189,7 @@ PhysZ maintainers own the engineering checks below. Each row extends the existin
 | Consumer review and distribution size limit | F18–F19 | Follow the [distribution review](../runbooks/RB-002-candidate.md#distribution-review-at-e060f77). Compare matching inventories and record the approved byte ceiling, reviewer and revision before enforcing it. |
 | Unreal engine build and packaged player | F25 | Start with `bun run unreal:adapter`. Build the plugin against the declared engine version, package the fixture and run it outside the editor. Record coordinate round trips, lifecycle, error handling and unload results against ABI-1 and ABI-2. |
 | Independent labels and integration evidence | F30–F31 | Freeze licensed cases, expected verdicts and missing conditions before running the assessor. Compare direct and branch-resolved inputs on identical claims. Attribute mismatches to reference resolution or physical evaluation. Publish ASSESS-1 counts separately for development and held-out cases. |
-| Matched captures across revisions and hardware review | F46 | Run `bun run visual` on both revisions with identical scene inputs and camera. Record hardware, renderer, frame timing and independent review of the same frames. Keep numerical checks separate. |
+| Physical GPU timing and independent review | F46 | Run `bun run visual` on both revisions with identical scene inputs and camera. Record hardware, renderer, frame timing and independent review of the same frames. Keep numerical checks separate. |
 | Mesh convergence, contact and interaction | F48–F52 | Run both [gravity controls](../../benchmarks/README.md#gravity-only-panel-regression) before the wind workload. Compare peak and spatial strain, pins, seam separation and penetration at fixed physical times. Verify the proposed settings in the moving garment and measure their cost before changing defaults. |
 | Reviewed material and thermal evidence | F53–F54 | Reconcile mass and energy per interval. Require material revision, sample conditions, uncertainty and independent measurements of ignition and damage. Check boundaries and out-of-domain rejection before enabling each transition. |
 
@@ -201,7 +201,7 @@ Apply the [target criteria](SRS.md#13-target-acceptance-and-unresolved-evidence)
 2. **Execution · F09–F12.** Use the existing thermal pair with a replaceable contact provider. Disconnect at tick 120 and compare the state at tick 300 across 30, 60 and 120 FPS. Inject a nonfinite result and verify that observers see only the last committed state.
 3. **Lifecycle and SDK · F13–F14.** Replay after reset, cancel during initialization and dispose twice. Run the same fixture from a clean TypeScript consumer. The fixed replay harness alone cannot satisfy this gate.
 4. **First integration · F15.** Drive the Playground from the SDK with Three.js reading snapshots. Retain the independent TypeScript reference for comparisons. Measure initialization, step cost and rendering separately before expanding the scene catalog.
-5. **Subsequent work.** Review F16–F19 against real integrations and release criteria. Reassess the dependencies of F20–F40 and F47–F54 after the framework gates pass. Gate the optional F30 adapter on direct assessment tests. Pause new scene work including F46 until the first integration passes.
+5. **Subsequent work.** Review F16–F19 against real integrations and release criteria. Reassess the dependencies of F20–F40 and F47–F54 after the framework gates pass. Gate the optional F30 adapter on direct assessment tests. Repeat F46 when the rendering path or simulated scene changes.
 
 For each feature, record its owner, requirement, design change, test and workload. Link the accepted commit and evidence before marking it done. Reopen failed gates. Follow the [runbook](../runbooks/RB-001-check.md).
 

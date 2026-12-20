@@ -121,3 +121,7 @@ The first VM run with cannon-es 0.20.0 (10 iterations) and Rapier 0.21.0 (4 iter
 ## Native boundary · F22
 
 Run `bun run native` in a POSIX environment with Cargo, a C11 compiler and pthreads. The TypeScript runner links a C consumer against the release dynamic library. The fixture checks version negotiation, malformed JSON, wrong-thread access, invalid handles, short buffers and 1,000 create/step/read/destroy cycles. Each world advances 300 ticks and must match 318.394 K and 281.606 K within 0.001 K. The Rust test suite injects a panic to verify error translation. This checks the C interface independently of Unity, Godot and Unreal.
+
+## Unity · F23
+
+Set UNITY_EDITOR to the Unity executable and run `bun run unity` on macOS arm64. The runner builds the release native library, assembles a local test project under dist/Unity, exports a standalone Player and requires the success marker in player.log. Unity 6000.3.29f1 passed 100 world lifecycles, 30,000 thermal steps, short-buffer rejection, disposal and unit, axis and 90° yaw fixtures. Use the C# binding on the creating thread. The conversion keeps meters and reflects Z, with the corresponding axial-vector and quaternion mapping. This evidence covers the locally executed macOS Player only.

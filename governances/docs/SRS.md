@@ -201,6 +201,16 @@ The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physi
 - OBS-3. Emit enter or exit once per known change. An unknown endpoint cannot establish a transition. Compare the actual initial frame after construction or reset. Include the rule ID, revision, scope and tick. Disposing the application shall detach observers.
 - OBS-4. Compare water elevation and a supplied threshold only in a common vertical datum. Respect a nonnegative tolerance. Changing an observer threshold must not change storage. For an observation-driven intervention, record the host-supplied transition (rule ID, revision, scope, tick and enter/exit kind) alongside the physical command. Require a positive observation tick earlier than the command tick. Reject malformed metadata before queueing or replay. Replay the command once without requiring an observer. Assign no geographic extent, damage or soil stability from a point comparison.
 
-## 13. Open constraints
+## 13. Target acceptance and unresolved evidence
 
-Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.
+The [plan](PLAN.md) assigns features to requirements. PhysZ maintainers record a verdict per target and revision. A failed assertion fails the target. Missing prerequisites, unmatched baselines and absent reviews leave it incomplete. A passing result applies only to the tested scope. Retain the command, fixture revision, environment and raw report with the verdict.
+
+| Scope | Required decision and evidence |
+|---|---|
+| WEB-1–3, HOST-1 | Record browser build, OS, architecture and graphics backend. Run offline initialization, failure recovery, parity and Playground lifecycle checks for each claimed combination. A headless WASM pass alone cannot establish WebGL support. |
+| ABI-1–2 | Record engine, adapter, compiler, OS and CPU versions. Run ABI checks and the packaged player lifecycle and coordinate fixtures on each advertised combination. Track editor and exported builds separately. |
+| PERF-1–3 | Compare like file sets and protocols using the [budget configuration](../../benchmarks/budgets.json). Review the absolute compressed byte limit for each distribution with its consumer before approval. Record the limit and reference revision. A relative pass alone cannot establish an absolute limit. |
+| CLK-2 | In the [TypeScript application](../../packages/sdk/application.ts), accept 0–1 elapsed seconds per call. Limit catch-up to an integer 1–3600 ticks, defaulting to the tick frequency. Drop excess whole ticks, accumulate skipped seconds, preserve fractional ticks, ignore paused elapsed time and clear both counters on reset. Hosts select a smaller cap against their measured frame budget. |
+| PORT-2, REL-4 | Before evaluating each nonthermal model, record observable, unit, reference, domain, absolute and relative tolerances and event window where applicable. Accept a scalar only if absolute error is at most the absolute tolerance plus the relative tolerance times the absolute reference value. Evaluate event timing separately. A missing reference or tolerance prevents a pass. |
+
+Use the [candidate review](../runbooks/RB-002-candidate.md) and [evidence register](FOUNDATIONS.md#cross-domain-evidence) for measured scope and remaining work. No delivery dates are implied by dependency order.

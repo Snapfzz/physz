@@ -182,6 +182,8 @@ F49 accepts a prescribed wind vector before a weather provider exists. F53 requi
 
 ## Engineering acceptance gates
 
+Apply the [target criteria](SRS.md#13-target-acceptance-and-unresolved-evidence) to each claimed platform. The feature table identifies implementation evidence. Release approval also requires the applicable target verdicts.
+
 1. **Construction · F07–F08.** Validate configuration before creating live state. Resolve dependencies separately for each world. Exercise a failed initialization and verify reverse cleanup.
 2. **Execution · F09–F12.** Use the existing thermal pair with a replaceable contact provider. Disconnect at tick 120 and compare the state at tick 300 across 30, 60 and 120 FPS. Inject a nonfinite result and verify that observers see only the last committed state.
 3. **Lifecycle and SDK · F13–F14.** Replay after reset, cancel during initialization and dispose twice. Run the same fixture from a clean TypeScript consumer. The fixed replay harness alone cannot satisfy this gate.

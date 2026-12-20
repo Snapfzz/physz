@@ -44,26 +44,24 @@ Sloppiness dressed up as speed is dishonesty about effort.
 
 ## Confirm convictions — MANDATORY, NON-NEGOTIABLE
 
-Before acting, the agent's conviction — its understanding of the user's
-intent, requirements, and expected outcome — must be confirmed to match the
-user's conviction. Never assume the two align; verify the alignment first by:
+Before **every** question to the founder, including requests for confirmation
+or approval, check the relevant technical decision chain in this repository.
 
-- **Asking the user questions** when intent, requirements, or the desired
-  outcome are ambiguous or can be reasonably interpreted in more than one way.
-- **Searching the code** — read the actual implementation before claiming
-  what it does, how it behaves, or what it affects.
-- **Searching documentation and other sources** (docs, config, commit
-  history, web) to verify facts before relying on them.
-
-Do NOT jump to conclusions:
-
-- Do not assume intent that the user did not state; if a requirement is
-  unclear, ask instead of guessing.
-- Do not claim code behaves a certain way without reading it.
-- The agent's conviction is only actionable once it is confirmed to match the
-  user's conviction. If it cannot be verified through code, docs, or
-  questions, state it explicitly as an unverified assumption and get the
-  user's confirmation before acting on it.
+1. Read the current request and any explicit corrections. Search `governances/`
+   for the topic, related terms, requirement IDs and decision records. Check
+   the README and relevant Git history for changes to those records.
+2. Follow references, dependencies, amendments and superseding decisions in
+   both directions. Check status and scope. Distinguish accepted decisions
+   from proposals, examples and open questions.
+3. Verify implementation claims against the affected code, configuration
+   and tests. Report any difference between intended and observed behavior.
+   Never invent a decision, citation, test result or approval.
+4. If the evidence resolves the question, apply it without asking again.
+   A design decision alone does not grant permission for a separate action.
+   If a required approval or material ambiguity remains, cite the relevant
+   file and section or commit, explain the exact gap or conflict, and ask
+   only about that point. If no record is available, state what you searched
+   and what remains unknown. Continue independent work where possible.
 
 ## Dependency safety — MANDATORY, NON-NEGOTIABLE
 

@@ -1,0 +1,17 @@
+# Technical governance
+
+Snapfzz maintainers review technical changes. The owner approves license selection, public API breaks, publication and release. Business records stay in Solo Engineer HQ. Do not include customer data, secrets or commercial service code here.
+
+## Contributions
+
+Branch from current main. Use Conventional Commits such as `test(thermal): cover disconnected bodies`. Include the motivation, affected packages, evidence from [RB-001](runbooks/RB-001-check.md) and rollback in the review. A reviewer other than the author approves changes before merge. Do not approve your own release.
+
+For a new dependency boundary, solver, serialization format or breaking API, propose an RFC in the review with alternatives, risks and acceptance criteria. Record the accepted outcome in adrs/ADR-NNN-topic.md with context, decision and consequences. Supersede merged records by linking a new record. Keep procedures in runbooks/ and current architecture in docs/.
+
+## Compatibility and release
+
+Track Rust and web API versions explicitly. Before 1.0 signal breaking changes with a minor bump. After 1.0 use SemVer and reserve breaking changes for major releases. Document replacements for at least one minor release before removal unless an urgent security fix prevents it. Version fixture schemas separately. Never silently reinterpret a unit.
+
+Review lockfiles, target-specific dependencies, WASM output and bundled assets. Prefer MIT, BSD and Apache-2.0. Record obligations before shipping. Keep publish disabled until the owner approves the project license, notices and exact release. Report vulnerabilities privately to the maintainer before public disclosure. Provide a minimal sanitized reproduction.
+
+[ADR-001](adrs/ADR-001-workspaces.md) records the repository boundary.

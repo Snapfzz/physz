@@ -1,1 +1,6 @@
 /benchmarks/latest.json
+/target/
+node_modules/
+.env
+.env.*
+.DS_Store

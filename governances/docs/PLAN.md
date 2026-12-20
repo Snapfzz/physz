@@ -121,7 +121,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F27 | Evaluate a structured claim against a partial scene | — | SCENE-1, SCENE-2 | Implemented · [direct assessment](../../packages/sdk/scene.ts) and [bank overtopping checks](../../benchmarks/scene.ts) |
 | F28 | Resolve evidence in a world branch at a story time | F27 | EVID-1 | [Scoped synthetic branches](../../benchmarks/evidence.ts) |
 | F29 | Separate rustle generation from audibility | F27 | SOUND-1 | [Conditional sound rules](../../benchmarks/evidence.ts) |
-| F30 | Adapt HRLWM references to physical assessments | F28,F29,F31 | EVID-2 | [Synthetic validated-reference adapter only](../../benchmarks/evidence.ts) |
+| F30 | Adapt HRLWM references to physical assessments | F28,F29,F31 | EVID-2 | [Synthetic branch parity, missing datum and report field checks](../../benchmarks/evidence.ts) |
 | F31 | Evaluate decisions and abstentions in batches | F27 | ASSESS-1 | [Mixed batches and sound-dev-v2 metrics, independent labels pending](../../benchmarks/evidence.ts) |
 
 ## Environment · shared by simulation and scene assessment

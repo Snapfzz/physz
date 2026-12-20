@@ -13,7 +13,7 @@ export type Annotation = Moment & {
 	from: number;
 	through: number;
 	location: string;
-	datum: string;
+	datum: string | null;
 	origin: "observed" | "inferred" | "assumed" | "knowledge";
 	fact: SceneFact;
 };
@@ -48,6 +48,7 @@ export function assessCrossing(
 	for (const item of validated) {
 		if (
 			![item.ref, item.source, item.path].every(text) ||
+			(item.contentId !== undefined && !text(item.contentId)) ||
 			references.has(item.ref)
 		)
 			throw Error("Invalid or duplicate reference");
@@ -74,7 +75,10 @@ export function assessCrossing(
 			continue;
 		(note.origin === "assumed" ? assumptions : facts).push(note.fact);
 		provenance.push({
-			...ref,
+			ref: ref.ref,
+			source: ref.source,
+			path: ref.path,
+			...(ref.contentId !== undefined ? { contentId: ref.contentId } : {}),
 			id: note.fact.id,
 			origin: note.origin,
 			at: note.at,
@@ -95,7 +99,32 @@ export function assessCrossing(
 		facts,
 		assumptions,
 	});
-	return { ...result, coordinate: { ...query }, provenance };
+	const {
+		world,
+		branch,
+		checkpoint,
+		clockUnit,
+		at,
+		location,
+		datum,
+		claimId,
+		toleranceM,
+	} = query;
+	return {
+		...result,
+		coordinate: {
+			world,
+			branch,
+			checkpoint,
+			clockUnit,
+			at,
+			location,
+			datum,
+			claimId,
+			toleranceM,
+		},
+		provenance,
+	};
 }
 
 const soundConditions = {

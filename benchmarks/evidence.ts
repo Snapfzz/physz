@@ -54,6 +54,7 @@ for (const override of [
 	{ through: 1 },
 	{ checkpoint: "future" },
 	{ datum: "sea" },
+	{ datum: null },
 	{ world: "other" },
 	{ branch: "B" },
 	{ origin: "knowledge" as const },
@@ -145,6 +146,34 @@ const crossing: SceneRequest = {
 	facts: [bank.fact, level.fact],
 	assumptions: [],
 };
+const privateQuery = { ...q, manuscript: "private" };
+const privateRefs = refs.map((ref) => ({ ...ref, excerpt: "private" }));
+const report = assessCrossing(privateQuery, privateRefs, [
+	...notes,
+	{ ...level, at: 3 },
+]);
+assert.equal(JSON.stringify(report).includes("private"), false);
+assert.deepEqual(report, assessCrossing(q, refs, notes));
+assert.throws(() => assessCrossing(q, [{ ...refs[0], contentId: " " }], notes));
+for (const branch of ["A", "B"]) {
+	const selected = notes.filter((note) => note.branch === branch);
+	const direct = assessScene({
+		...crossing,
+		scope: { ...crossing.scope, time: "chapter@2" },
+		facts: selected.map((note) => note.fact),
+	});
+	const { coordinate, provenance, ...via } = assessCrossing(
+		{ ...q, branch },
+		refs,
+		notes,
+	);
+	assert.deepEqual(via, direct);
+	assert.equal(coordinate.branch, branch);
+	assert.deepEqual(
+		provenance.map((p) => p.id),
+		selected.map((n) => n.fact.id),
+	);
+}
 const mixed = assessBatch([crossing, ...requests]);
 assert.deepEqual(mixed, assessBatch([...requests, crossing]));
 assert.deepEqual(mixed.get(q.claimId), assessScene(crossing));

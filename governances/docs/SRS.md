@@ -104,7 +104,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 ### EVID · F28, F30
 
 - EVID-1. Bind each assertion to world, branch, checkpoint, time and source. Exclude invalid references and later observations. Distinguish physical conditions from observer knowledge. Preserve competing readings without averaging them.
-- EVID-2. An optional adapter shall consume validated HRLWM references and explicit typed annotations. Return a separate report. Never mutate canon, assign historical truth or label numerical output as a proof. Verify with a synthetic two-branch fixture.
+- EVID-2. An optional adapter shall consume validated HRLWM references and explicit typed annotations. Return a separate report. Never mutate canon, assign historical truth or label numerical output as a proof. Verify direct and adapted results on both branches of a synthetic fixture. A missing observation datum cannot supply an elevation. Return only declared coordinate and provenance fields. Hosts must keep manuscript text out of identifiers and paths.
 
 ### SOUND · F29, F70
 

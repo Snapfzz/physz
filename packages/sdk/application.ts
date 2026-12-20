@@ -40,7 +40,12 @@ export interface Frame {
 	state: State;
 	events: readonly { source: string; event: Value }[];
 }
-type Command = { tick: number; target: string; value: Value };
+type Command = {
+	tick: number;
+	target: string;
+	value: Value;
+	cause?: Transition;
+};
 export interface Recording {
 	identity: string;
 	ticks: number;
@@ -346,7 +351,7 @@ export function createApplication(
 			idle();
 			return frame;
 		},
-		enqueue({ tick, target, value }) {
+		enqueue({ tick, target, value, cause }) {
 			idle();
 			if (
 				pausedBy ||
@@ -356,7 +361,26 @@ export function createApplication(
 				log.length >= 65536
 			)
 				throw RangeError("Invalid command or full recording");
-			const entry = Object.freeze({ tick, target, value: copy(value) });
+			let origin: Transition | undefined;
+			if (cause !== undefined) {
+				if (
+					!cause ||
+					!validRule(cause) ||
+					!Number.isSafeInteger(cause.tick) ||
+					cause.tick < 1 ||
+					cause.tick >= tick ||
+					(cause.kind !== "enter" && cause.kind !== "exit")
+				)
+					throw RangeError("Invalid intervention cause");
+				const { id, revision, scope, tick: at, kind } = cause;
+				origin = Object.freeze({ id, revision, scope, tick: at, kind });
+			}
+			const entry = Object.freeze({
+				tick,
+				target,
+				value: copy(value),
+				...(origin && { cause: origin }),
+			});
 			const batch = queue.get(tick) ?? [];
 			batch.push(entry);
 			queue.set(tick, batch);
@@ -436,6 +460,21 @@ export interface Transition {
 	kind: "enter" | "exit";
 }
 
+function validRule({
+	id,
+	scope,
+	revision,
+}: Pick<ObservationRule, "id" | "scope" | "revision">) {
+	return (
+		typeof id === "string" &&
+		!!id.trim() &&
+		typeof scope === "string" &&
+		!!scope.trim() &&
+		Number.isSafeInteger(revision) &&
+		revision >= 1
+	);
+}
+
 /** Pure classification over adjacent commits. Unknown endpoints do not imply an edge. */
 export function observe(
 	app: Application,
@@ -444,12 +483,7 @@ export function observe(
 ) {
 	const { id, revision, scope, test } = rule;
 	if (
-		typeof id !== "string" ||
-		!id.trim() ||
-		typeof scope !== "string" ||
-		!scope.trim() ||
-		!Number.isSafeInteger(revision) ||
-		revision < 1 ||
+		!validRule(rule) ||
 		typeof test !== "function" ||
 		typeof notify !== "function"
 	)

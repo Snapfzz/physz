@@ -178,6 +178,43 @@ assert.deepEqual(
 	simulate([aboveElevation("gap", "reach", "river", 1, 0.015)]).events,
 	[],
 );
+const controlled = create();
+observe(controlled, low, (cause) => {
+	if (cause.kind === "enter")
+		controlled.enqueue({
+			tick: cause.tick + 1,
+			target: "reach",
+			value: interval(0, 2),
+			cause,
+		});
+});
+const initial = controlled.readState().state;
+controlled.enqueue({ tick: 1, target: "reach", value: interval(2) });
+const physical = [controlled.step(), controlled.step()];
+const record = controlled.recording();
+assert.deepEqual(record.commands[1].cause, both.events[0]);
+assert.ok(Object.isFrozen(record.commands[1].cause));
+assert.deepEqual(physical[1].state.reach, initial.reach);
+verifyReplay(create, JSON.parse(JSON.stringify(record)), physical);
+for (const cause of [
+	{ ...both.events[0], tick: 2 },
+	{ ...both.events[0], revision: 0 },
+]) {
+	assert.throws(
+		() =>
+			verifyReplay(
+				create,
+				{
+					...record,
+					commands: [record.commands[0], { ...record.commands[1], cause }],
+				},
+				physical,
+			),
+		/Invalid intervention cause/,
+	);
+}
+controlled.dispose();
+
 const monitored = create();
 const notices: Transition[] = [];
 const stop = observe(monitored, low, (e) => notices.push(e));

@@ -132,6 +132,31 @@ assert.throws(
 	() => verifyReplay(make, log, [frames[1], ...frames.slice(1)]),
 	/tick 1/,
 );
+const mutable = structuredClone(log);
+const restored = replay(
+	() => {
+		mutable.commands[0].target = "invalid";
+		return make();
+	},
+	mutable,
+	() => {
+		mutable.ticks = 1;
+	},
+);
+assert.deepEqual(restored, app.readState());
+let allocations = 0;
+assert.throws(
+	() =>
+		replay(
+			() => {
+				allocations++;
+				return make();
+			},
+			{ ...log, commands: [{ ...log.commands[0], value: NaN }] },
+		),
+	/finite data/,
+);
+assert.equal(allocations, 0);
 assert.throws(() => replay(make, { ...log, identity: "wrong" }));
 assert.throws(() => app.advance(0.1));
 app.dispose();

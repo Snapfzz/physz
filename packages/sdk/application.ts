@@ -408,23 +408,24 @@ export function createApplication(
 /** The caller supplies fresh deterministic factories for the matching build. */
 export function replay(
 	create: () => Application,
-	record: Recording,
+	{ ticks, identity, commands }: Recording,
 	observe?: (frame: Frame) => void,
 ) {
 	if (
-		!Number.isSafeInteger(record.ticks) ||
-		record.ticks < 0 ||
-		record.ticks > 1_000_000 ||
-		!Array.isArray(record.commands) ||
-		record.commands.length > 65536
+		!Number.isSafeInteger(ticks) ||
+		ticks < 0 ||
+		ticks > 1_000_000 ||
+		!Array.isArray(commands) ||
+		commands.length > 65536
 	)
 		throw RangeError("Invalid workload");
+	const inputs = copy(commands);
 	const app = create();
 	try {
-		if (app.recording().identity !== record.identity)
+		if (app.recording().identity !== identity)
 			throw Error("Configuration mismatch");
-		for (const command of record.commands) app.enqueue(command);
-		for (let i = 0; i < record.ticks; i++) {
+		for (const command of inputs) app.enqueue(command);
+		for (let i = 0; i < ticks; i++) {
 			const frame = app.step();
 			observe?.(frame);
 		}

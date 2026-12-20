@@ -170,6 +170,45 @@ function interval(upstreamM3: number, runoffM3 = 0) {
 		evaporationM3: 0,
 	};
 }
+const gauge = { location: period.location, heightM: 2, startS: 10 };
+const measured = () =>
+	createApplication(2, [storage({ ...site, rainGauge: gauge })]);
+const measuredApp = measured();
+const crossings: Transition[] = [];
+observe(measuredApp, aboveElevation("bank", "reach", "river", 0.9900015), (e) =>
+	crossings.push(e),
+);
+const { rainMm: ignoredRain, ...fluxes } = interval(0);
+const sample = { ...rate, startS: 10, endS: 11, value: 7.2 };
+const forcing = { ...fluxes, rain: [sample] };
+const rainTrace = [1, 2].map((tick) => {
+	measuredApp.enqueue({ target: "reach", tick, value: forcing });
+	return measuredApp.step();
+});
+assert.deepEqual(
+	crossings.map((e) => [e.kind, e.tick]),
+	[["enter", 2]],
+);
+assert.ok(
+	Math.abs(
+		(rainTrace[1].state.reach as { volumeM3: number }).volumeM3 - 99.0002,
+	) < 1e-10,
+);
+verifyReplay(measured, measuredApp.recording(), rainTrace);
+measuredApp.dispose();
+for (const bad of [
+	{ ...forcing, rainMm: 0 },
+	{ ...forcing, rain: [{ ...sample, heightM: 3 }] },
+	{ ...forcing, rain: [{ ...sample, kind: "totalMm" }] },
+	{ ...forcing, rain: [sample, sample] },
+	interval(0),
+]) {
+	const invalid = measured();
+	invalid.enqueue({ target: "reach", tick: 1, value: bad });
+	assert.throws(() => invalid.step(), /Fault in reach/);
+	assert.equal(invalid.readState().tick, 0);
+	invalid.dispose();
+}
 const series = [
 	interval(2),
 	interval(2),

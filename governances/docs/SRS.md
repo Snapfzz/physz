@@ -125,7 +125,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 ### WEATHER · F35–F37
 
 - WEATHER-1. Bind wind speed and direction, temperature, humidity and precipitation to location, height, interval, units and provenance. Use half-open intervals. Retain clipped observations and uncovered intervals per measurement. Different simultaneous values conflict. Changes in adjacent intervals are valid. Return a scalar only for complete, constant coverage. Treat 360° and 0° as the same wind heading while retaining the reported angles.
-- WEATHER-2. Integrate rates over covered intervals. Reject double counting overlapping totals and rates. Reject a partially covered accumulation. An uncovered interval leaves the total unknown even if all known rates are zero. Pass liquid precipitation to the water balance once.
+- WEATHER-2. Integrate rates over covered intervals. Reject double counting overlapping totals and rates. Reject a partially covered accumulation. An uncovered interval leaves the total unknown even if all known rates are zero. Pass liquid precipitation to the water balance once. In gauge mode bind location, height and start time to the storage configuration. For tick n at frequency f, integrate only the interval [start + (n−1)/f, start + n/f). Reject missing coverage or simultaneous manual totals before committing the tick. Preserve observations and their sources in the recording.
 - WEATHER-3. Compare sight distance with a supplied visibility range under the same viewing conditions. Fog alone leaves visibility at a specified distance unresolved.
 
 ### CLIMATE · F38–F40

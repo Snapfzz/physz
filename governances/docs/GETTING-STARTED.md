@@ -153,3 +153,31 @@ The level rises from 0.99 m to 1.01 m. The observer reports one entry. A thresho
 ## Portable world and entity inputs
 
 Use the [v2 example and capability matrix](WORLD-ENTITY.md) to choose a provider, resolve initial properties and submit atomic edits.
+
+### Drive storage from a rain gauge
+
+Use the imports above. Configure one gauge whose liquid rainfall is representative of the whole basin. Supply the raw observations covering each tick in `rain`. Omit `rainMm`. The other water fluxes remain per-tick totals in cubic metres.
+
+```ts
+const gauge = { location: "crossing", heightM: 2, startS: 10 };
+const reach = storage({
+  id: "reach", datum: "local", areaM2: 100, bedM: 0, initialM3: 99,
+  rainGauge: gauge
+});
+const simulation = createApplication(2, [reach]);
+const reading = {
+  ...gauge, endS: 11, kind: "rateMmPerHour", value: 7.2, source: "station"
+};
+for (const tick of [1, 2]) {
+  simulation.enqueue({
+    target: "reach", tick,
+    value: { source: "budget", rain: [reading], upstreamM3: 0,
+      runoffM3: 0, infiltrationM3: 0, evaporationM3: 0 }
+  });
+  simulation.step();
+}
+console.log(simulation.readState().state.reach);
+simulation.dispose();
+```
+
+Each half-second uses only its share of the rate. The final volume is 99.0002 m³. A `totalMm` reading must fit wholly within one tick because its timing inside the accumulation period is unknown. For coarse historical totals use `rainfall` and `waterBalance` over the full measurement interval.

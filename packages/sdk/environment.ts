@@ -142,7 +142,7 @@ function interval(p: Interval) {
 	numbers(p.heightM, p.startS, p.endS);
 	requireValue(p.endS > p.startS, "interval");
 }
-type Rain = Interval & {
+export type Rain = Interval & {
 	source: string;
 	kind: "rateMmPerHour" | "totalMm";
 	value: number;
@@ -357,14 +357,31 @@ export type Basin = {
 	bedM: number;
 	areaM2: number;
 	initialM3: number;
+	rainGauge?: Pick<Interval, "location" | "heightM" | "startS">;
 };
 export type IntervalBudget = Omit<
 	Budget,
 	"areaM2" | "initialM3" | "observedEndM3"
 > & { source: string };
 
-/** Fixed plan area. One command contains totals for one tick, never rates. */
-export function storage({ id, datum, bedM, areaM2, initialM3 }: Basin): Plugin {
+export type GaugeBudget = Omit<IntervalBudget, "rainMm"> & {
+	rain: readonly Rain[];
+};
+/** Fixed plan area. A configured gauge replaces the per-tick rain total. */
+export function storage({
+	id,
+	datum,
+	bedM,
+	areaM2,
+	initialM3,
+	rainGauge,
+}: Basin): Plugin {
+	const gauge =
+		rainGauge === undefined ? undefined : Object.freeze({ ...rainGauge });
+	if (gauge) {
+		labels(gauge.location);
+		numbers(gauge.heightM, gauge.startS);
+	}
 	labels(id, datum);
 	positive(areaM2, initialM3);
 	numbers(bedM);
@@ -377,13 +394,19 @@ export function storage({ id, datum, bedM, areaM2, initialM3 }: Basin): Plugin {
 	const initial = state(initialM3);
 	return {
 		id,
-		revision: "1",
+		revision: gauge ? "2" : "1",
 		phase: "integration",
-		config: { datum, bedM, areaM2, initialM3 },
-		create() {
+		config: {
+			datum,
+			bedM,
+			areaM2,
+			initialM3,
+			...(gauge && { rainGauge: gauge }),
+		},
+		create(hz) {
 			return {
 				initial,
-				update({ commands, previous }) {
+				update({ commands, previous, tick }) {
 					requireValue(commands.length === 1, "interval count");
 					const input = commands[0];
 					requireValue(
@@ -391,7 +414,7 @@ export function storage({ id, datum, bedM, areaM2, initialM3 }: Basin): Plugin {
 						"interval",
 					);
 					const fields = [
-						"rainMm",
+						gauge ? "rain" : "rainMm",
 						"upstreamM3",
 						"runoffM3",
 						"infiltrationM3",
@@ -403,11 +426,30 @@ export function storage({ id, datum, bedM, areaM2, initialM3 }: Basin): Plugin {
 							fields.every((k) => Object.hasOwn(input, k)),
 						"budget fields",
 					);
-					const budget = input as IntervalBudget;
+					const budget = input as IntervalBudget | GaugeBudget;
+					let rainMm: number | null;
+					if (gauge) {
+						requireValue(
+							"rain" in budget && Array.isArray(budget.rain),
+							"rain observations",
+						);
+						rainMm = rainfall(
+							{
+								...gauge,
+								startS: gauge.startS + (tick - 1) / hz,
+								endS: gauge.startS + tick / hz,
+							},
+							budget.rain,
+						).mm;
+					} else {
+						requireValue("rainMm" in budget, "rain total");
+						rainMm = budget.rainMm;
+					}
 					labels(budget.source);
 					const prior = previous[id] as ReturnType<typeof state>;
 					const result = waterBalance({
 						...budget,
+						rainMm,
 						areaM2,
 						initialM3: prior.volumeM3,
 					});

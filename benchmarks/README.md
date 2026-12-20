@@ -109,3 +109,11 @@ After building the SDK, run `node benchmarks/cannon.mjs /path/to/Orbit` with the
 - In zero gravity, give 2 kg and 1 kg spheres initial impulses of +4 and −1 N·s along X. Require contact, reversal of the second body's velocity and total momentum of 3 kg·m/s within 1e-9 on every one of 90 ticks.
 
 These are correctness checks. The thermal workload budgets do not measure mechanics throughput.
+
+## Solver parity · F21
+
+After the frozen workspace install and `bun run sdk`, run `bun run parity:solvers /path/to/Orbit` with Orbit's locked cannon-es installed. The [runner](solver-parity.mjs) uses Rapier from the development workspace. Neither engine is bundled into the SDK. The [preset](fixtures/mechanics.json) specifies SI values, no damping and 60 Hz. Each solver owns its integration. The fixture clears Rapier's persistent forces on its dedicated bodies before each submission.
+
+Inspect `benchmarks/solver-parity-latest.json` for versions, solver settings and per-tick measurements. Missing inputs or traces produce incomplete and exit nonzero. Each observation compares Cannon and Rapier separately to theory and directly to each other. Limits are absolute plus 1e-5 times the reference magnitude. Velocity and momentum use an absolute floor of 1e-5 in m/s and kg·m/s respectively. Position uses 1e-5 m plus the F20 integration allowance. First contact has a one-tick window around the analytical impact tick with no relative allowance.
+
+The first VM run with cannon-es 0.20.0 (10 iterations) and Rapier 0.21.0 (4 iterations) passed 1,713 comparisons. Both detected contact at tick 21 against an analytical impact at tick 20. Maximum inter-engine differences were 0.061314 m in position, 0.00001282 m/s in velocity and zero in total axial momentum. Position agreement at centimetre precision is outside this result. The fixture does not compare general contact manifolds or rotational dynamics.

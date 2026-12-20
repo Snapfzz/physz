@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hz": 60,
+  "radiusM": 0.5,
+  "densityKgM3": 1000,
+  "gravity": [0, -9.81, 0],
+  "massKg": 2,
+  "freeTicks": 60,
+  "equilibriumM3": 0.002,
+  "collision": {
+    "ticks": 90,
+    "bodies": [
+      {"kg": 2, "x": -1, "impulse": 4},
+      {"kg": 1, "x": 1, "impulse": -1}
+    ]
+  }
+}

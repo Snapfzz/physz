@@ -10,6 +10,7 @@
     "test": "cargo test --workspace --locked && bun test ./benchmarks/preset.test.ts",
     "eval": "node --test benchmarks/*.test.mjs",
     "parity": "node benchmarks/parity.mjs",
+    "parity:solvers": "node benchmarks/solver-parity.mjs",
     "candidate": "bun run check && bun run parity && bun benchmarks/candidate.mjs && node benchmarks/budget.mjs",
     "sdk": "bun packages/sdk/build.mjs",
     "playground": "bun run sdk && bun packages/playground/build.mjs",
@@ -19,6 +20,7 @@
     "check": "bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && node benchmarks/sdk.mjs"
   },
   "devDependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "three": "0.180.0",
     "@biomejs/biome": "2.3.8",
     "typescript": "5.9.3"

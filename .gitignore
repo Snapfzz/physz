@@ -7,3 +7,4 @@ node_modules/
 /dist/
 /benchmarks/campfire-latest.json
 /benchmarks/parity-latest.json
+/benchmarks/solver-parity-latest.json

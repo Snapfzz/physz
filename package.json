@@ -16,6 +16,7 @@
     "native": "bun benchmarks/native.ts",
     "unity": "bun benchmarks/unity.ts",
     "godot": "bash benchmarks/godot/run.sh",
+    "unreal:adapter": "bash benchmarks/unreal.sh",
     "visual": "node benchmarks/visual.ts",
     "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/budget.ts",
     "sdk": "bun packages/sdk/build.ts",

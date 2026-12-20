@@ -1,0 +1,9 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.0.1",
+  "FriendlyName": "PhysZ",
+  "IsBetaVersion": true,
+  "SupportedTargetPlatforms": ["Mac"],
+  "Modules": [{"Name": "PhysZ", "Type": "Runtime", "LoadingPhase": "Default"}]
+}

@@ -28,37 +28,7 @@ Applications declare the laws that apply. PhysZ schedules the systems, validates
 | Web bridge | Rust with wasm-bindgen | Initialize WASM asynchronously and transfer state in batches |
 | Native bridge | Versioned C ABI | Support Unity C#, Godot GDScript via C++ GDExtension and Unreal C++ or Blueprint |
 
-Use typed configuration objects with a shared preset and fixture schema. Keep engine-specific input, contact and display logic in adapters. The example below is a design proposal. The current SDK exposes types and a JSON decoder. The world factory remains planned.
-
-```ts
-import { PhysZ, thermal } from '@snapfzz/physz'
-
-const world = await PhysZ.create({
-  hz: 60,
-  modules: [thermal({
-    bodies: [
-      { id: 'a', temperatureK: 350, heatCapacityJPerK: 100 },
-      { id: 'b', temperatureK: 250, heatCapacityJPerK: 100 }
-    ],
-    links: [{ id: 'ab', from: 'a', to: 'b', conductanceWPerK: 10 }]
-  })]
-})
-
-world.enqueue({ tick: 120, type: 'thermal.setConductance',
-                link: 'ab', conductanceWPerK: 5 })
-
-// Called by the existing host loop with elapsed seconds.
-function update(dtSeconds: number) {
-  world.advance(dtSeconds)
-  return world.readState()
-}
-
-function dispose() {
-  world.dispose()
-}
-```
-
-The example changes conductance at tick 120. Compare against a piecewise solution. Omit the command for the constant-conductance reference. Reject overlapping pairs until a network solver is available.
+The [offline SDK example](GETTING-STARTED.md#offline-sdk) uses the current ESM surface. A fixed world takes one step per host tick. An elapsed world receives seconds and returns skipped time. Both expose copied temperature arrays in preset order. Command events retain submission order within a tick and are delivered after a host call. Event handlers may enqueue commands strictly beyond the committed tick.
 
 ## Functional state transitions
 
@@ -71,7 +41,7 @@ In the TypeScript SDK, prefer typed transformations over shared mutable state. K
 1. **Create.** Validate inputs at the Rust boundary, resolve providers, allocate buffers and initialize in dependency order. On failure release initialized resources and return an error code and parameter path.
 2. **Advance.** Use advance(seconds) for variable frame deltas or step() once per matching host tick. Reject mixed clocks. Reuse the host accumulator and render loop where present.
 3. **Tick.** Number ticks from one. Apply queued commands in insertion order before computing the next state. Reject past commands. Collect contributions, run any owned solver and validate before committing. On nonfinite output stop at the last valid state and report module, body and tick. An external solver cannot be rewound by PhysZ.
-4. **Publish.** Expose committed state through readState(). Emit events in stable ID order. Callbacks can only enqueue future commands. Batch WASM transfers, avoid frame-by-frame JSON and distinguish tolerance warnings from invalid inputs.
+4. **Publish.** Expose committed state through readState(). Emit events in tick and submission order. Callbacks can only enqueue future commands. Batch WASM transfers, avoid frame-by-frame JSON and distinguish tolerance warnings from invalid inputs.
 5. **Dispose.** Release resources in reverse order, clear listeners and pending commands, allow repeated disposal and reject later steps. Worlds must remain independent.
 
 ## Runtime boundaries
@@ -108,7 +78,7 @@ Rust owns fabric topology, material parameters, constraints and dynamic state. H
 
 ## Construction primitives · F07 and F08
 
-The [SDK decoder](../../packages/sdk/preset.ts) accepts a JSON string representing one thermal module. It returns the existing flat ThermalPreset. Input follows JSON.parse semantics, including last value wins for repeated keys. Each body supplies exactly one absolute temperature. Celsius is converted to kelvin. Temperature differences and bulk conductivity are rejected in place of absolute temperature and link conductance. PresetError exposes kind and path.
+The [SDK decoder](../../packages/sdk/preset.ts) accepts a JSON string representing one thermal module followed by an optional contacts module with a boolean connected field. It returns the existing flat ThermalPreset. Input follows JSON.parse semantics, including last value wins for repeated keys. Each body supplies exactly one absolute temperature. Celsius is converted to kelvin. Temperature differences and bulk conductivity are rejected in place of absolute temperature and link conductance. PresetError exposes kind and path.
 
 ```json
 {
@@ -128,4 +98,10 @@ The [Rust resolver](../../packages/core/src/modules.rs) takes module declaration
 
 `WorldModules::start` validates the entire graph before invoking the host factory. Each call receives the module declaration and its providers in `requires` order. The factory chooses the application type and can clone service handles for use after construction. Use fresh mutable state per world. The framework cannot prevent a factory from sharing external handles. Dropping the world or returning an initialization error drops stored instances in reverse order. The failing constructor owns cleanup of its partial state.
 
-The [integration example](../../packages/core/tests/world.rs) uses synthetic wind and drag functions to test binding. It does not simulate cloth. Rust validation of serialized presets and a shared start-of-tick snapshot remain separate work.
+The [integration example](../../packages/core/tests/world.rs) uses synthetic wind and drag functions to test binding. It does not simulate cloth. The [thermal runtime](../../packages/replay/src/world.rs) validates serialized inputs, stages each pair from the same committed temperatures and swaps buffers only after all pairs succeed. The Playground uses the SDK sample function for its open thermal system. It does not model a pot as an isolated pair.
+
+## Review proposal · JSON and the browser boundary
+
+Use serde_json at the Rust adapter boundary to parse configuration once, then reuse typed thermal validation. This keeps the core and solver independent of the serialization library. A JavaScript-only validator would leave direct Rust callers unchecked. A custom parser would require maintaining number, escape and nesting rules. The tradeoffs are additional WASM size and parser dependencies. Reject invalid inputs before running any factory and retain shared rejection fixtures as the compatibility gate.
+
+The adapter crate also contains the native replay runner. Its benchmark entry point embeds the conformance fixture. Before publishing a general-purpose SDK, review that coupling, the initial size measurement and third-party notices. Cargo.lock pins serde_json 1.0.157, itoa 1.0.19, memchr 2.8.4, serde_core 1.0.230 and zmij 1.0.23. The lock also resolves serde and serde_derive 1.0.230. All offer MIT terms. Use the dependency tree for the actual target when assembling notices.

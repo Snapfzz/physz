@@ -1,10 +1,14 @@
 # Try PhysZ
 
+## Build from source
+
+Use a checkout of the repository and run commands from its root. The web build requires Bun 1.4.5, Node.js 20 or later, Rust with edition 2024 support, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130. The resulting HTML files run offline. A consumer of the built SDK does not need Rust.
+
 ## Fire and Water
 
 Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/elements.html` locally in a WebGL 2 browser. Select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
 
-Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/playground/model.mjs). The [Three.js shader](../../packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, embers, waves and reflections. The ocean view is a visual metaphor for a small sample. Surface motion runs on a separate presentation clock. These effects do not predict combustion or fluid dynamics.
+Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). The [Three.js shader](../../packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, embers, waves and reflections. The ocean view is a visual metaphor for a small sample. Surface motion runs on a separate presentation clock. These effects do not predict combustion or fluid dynamics.
 
 ## Campfire playground
 
@@ -54,3 +58,24 @@ fn main() {
 ```
 
 The model assumes constant heat capacities, constant conductance within a tick and an isolated pair. It does not simulate phase changes or a network of contacts.
+
+## Offline SDK
+
+Run `bun run sdk` after installing workspace dependencies. The generated package in `dist/sdk` contains ESM, declarations and matching embedded WASM. Use the local build in a consumer. The package is unpublished.
+
+```js
+import { initialize } from "./dist/sdk/runtime.js"
+import { readFileSync } from "node:fs"
+
+const sdk = await initialize()
+const world = sdk.create(readFileSync("benchmarks/fixtures/world.json", "utf8"))
+try {
+  world.enqueue({ tick: 120, link: "ab", kind: "contact", value: false })
+  for (let i = 0; i < 300; i++) world.step()
+  console.log(world.readState())
+} finally {
+  world.dispose()
+}
+```
+
+A positive second argument to create selects elapsed time and limits catch-up ticks. Use advance(seconds) exclusively in that mode. Pass an AbortSignal to initialize for cancellation. See [lifecycle tests](../../benchmarks/sdk.mjs) for replay and failure handling.

@@ -69,9 +69,11 @@ The [runner](parity.mjs) supplies each value before its tick. Record readings af
 | Scenario | Initial state | Schedule | Channels |
 |---|---|---|---|
 | pair-v1 | 350 and 250 K, 100 J/K each | 300 ticks at 60 Hz, 10 W/K through tick 119 and zero thereafter | First and second body in K |
+| pair-connected | Same as pair-v1 | Connected for all 300 ticks | Both temperatures in K |
+| pair-reconnect | Same as pair-v1 | Disconnect at tick 120, reconnect at tick 180 | Both temperatures in K |
 | campfire-v1 | 1 kg, 20 °C water and air | 900 one-second steps, 2,400 W through step 210, off through 270, then 5,000 W | Temperature in °C and mass in kg |
 
-Inspect parity-latest.json for the input arrays and 4,800 scalar comparisons. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.
+Inspect parity-latest.json for the input arrays and 7,200 scalar comparisons. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.
 
 ## Cloth and clothing
 
@@ -83,3 +85,17 @@ Planned protocol 1 uses a 1 m square panel with 17×17, 33×33 and 65×65 vertic
 - For wet and heated cases, reconcile incoming water with retained, drained and evaporated mass. Compare energy changes against supplied heat and losses. Test missing ignition data explicitly.
 
 Approve numerical tolerances before accepting each fixture. Report p50 and p95 solver time, rendering time and peak memory separately by resolution, backend and hardware. Preserve earlier protocols when changing workloads.
+
+## Foundation SDK measurements
+
+Run `node benchmarks/foundation.mjs` on a clean checkout after `bun run check`. [Protocol v2](results/sdk-pair-v2-f8bcf31.json) adds individual tick workloads to the [v1 solver probe](results/sdk-pair-v1-554b855.json). Each workload warms up for 100 ticks and measures 1,000 ticks at a simulated 60 Hz. Each tick submits one contact command, crosses the WASM boundary, runs all pairs, drains events and copies the temperature snapshot. Percentiles use nearest rank.
+
+| Independent pairs | p50 (ms) | p95 (ms) |
+|---:|---:|---:|
+| 20 | 0.00246 | 0.00342 |
+| 100 | 0.00529 | 0.00746 |
+| 500 | 0.02167 | 0.02525 |
+
+These are Node 26.14 measurements on a macOS arm64 VM. The one-pair batch means in the raw file time step calls separately without command submission or snapshot reads. Initialization took 7.36 ms after importing the SDK. WASM linear memory reached 2,228,224 bytes after the workloads. The five ESM files including embedded WASM totaled 85,129 gzip bytes. The standalone WASM copy is excluded. This is the first consumer measurement and needs baseline review before applying the 15% growth rule.
+
+A separate Fire rendering probe on revision 554b855 used headless Chromium 161.0.8219.4 with SwiftShader at 1280 × 900. The median of 30 draws after five warmups was 46.5 ms, including a synchronous one-pixel readback after drawElements. This diagnostic includes software rendering and synchronization. It cannot predict hardware FPS or mobile performance.

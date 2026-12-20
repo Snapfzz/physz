@@ -21,7 +21,7 @@ A practical test of this vision is whether a host can exchange a contact provide
 
 ## Current engineering scope
 
-**F07–F14 are the active sequence.** Complete the reusable runtime and typed SDK before adding physical domains. Existing models, reference scenes and replay checks remain available as test fixtures. F15 is the first renderer integration through the public SDK. Later feature sets remain in scope for the long term.
+**F07–F15 have a working thermal implementation.** See the [verification record](FOUNDATIONS.md#completion-record). Review the first consumer measurements before setting release budgets. F16–F19 cover downstream integration and release work.
 
 ## Domain model
 
@@ -44,20 +44,20 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F07 | Reject invalid world presets before allocation | F04 | DATA | Partial · [typed Rust thermal presets](../../packages/thermal/src/preset.rs) and [negative fixtures](../../packages/thermal/tests/preset.rs). [SDK decoder](../../packages/sdk/preset.ts) handles one serialized thermal module. General module schemas and Rust wire validation pending |
-| F08 | Resolve module providers per world | F07 | MOD | Implemented · [WorldModules](../../packages/core/src/modules.rs) validates the graph, injects providers and releases instances in reverse order. [Integration tests](../../packages/core/tests/world.rs) cover provider substitution and startup rollback. Common tick snapshots remain pending in the runtime. |
-| F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK | Partial · [clock](../../packages/core/src/clock.rs) and [schedule tests](../../packages/thermal/tests/schedules.rs) pass. World dispatch and per-tick commit pending |
-| F10 | Apply ordered commands at tick boundaries | F09 | CMD | Two commands on one tick and rejection of late input |
-| F11 | Transfer heat while contact exists | F02,F10 | HEAT | Disconnect and reconnect trace, no heat on separation |
-| F12 | Publish snapshots and events after commit | F11 | STATE | Fault injection preserves last valid state |
-| F13 | Reset, replay and dispose worlds | F12 | STATE | Same-seed replay, repeated disposal and cancellation |
+| F07 | Reject invalid world presets before allocation | F04 | DATA | Implemented · [verification](FOUNDATIONS.md#completion-record) · Thermal and optional contact schemas |
+| F08 | Resolve module providers per world | F07 | MOD | Implemented · [verification](FOUNDATIONS.md#completion-record) · Provider injection and reverse cleanup |
+| F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fixed and elapsed world dispatch |
+| F10 | Apply ordered commands at tick boundaries | F09 | CMD | Implemented · [verification](FOUNDATIONS.md#completion-record) · Two commands on one tick and rejection of late input |
+| F11 | Transfer heat while contact exists | F02,F10 | HEAT | Implemented · [verification](FOUNDATIONS.md#completion-record) · Disconnect and reconnect trace, no heat on separation |
+| F12 | Publish snapshots and events after commit | F11 | STATE | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fault injection preserves last valid state |
+| F13 | Reset, replay and dispose worlds | F12 | STATE | Implemented · [verification](FOUNDATIONS.md#completion-record) · Same-seed replay, repeated disposal and cancellation |
 
 ## Web, integration and release
 
-| ID | Feature | Needs | SRS | Exit evidence · all planned |
+| ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB | Clean offline ESM consumer creates, steps, reads and disposes a world. Retry failed WASM initialization without a second loop |
-| F15 | Render thermal state in Three.js | F14 | HOST | Playground renders SDK snapshots. Verify parent transforms, axis round trips and headless replay equivalence |
+| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB | Implemented · [verification](FOUNDATIONS.md#completion-record) · Clean offline ESM consumer creates, steps, reads and disposes a world. Retry failed WASM initialization without a second loop |
+| F15 | Render thermal state in Three.js | F14 | HOST | Implemented · [verification](FOUNDATIONS.md#completion-record) · Playground renders SDK snapshots. Verify parent transforms, axis round trips and headless replay equivalence |
 | F16 | Compare the Basic Science scene with theory | F15 | HOST | Static, paused and live modes, chart and cleanup |
 | F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST | Existing Cannon motion tests and heat-on-contact trace |
 | F18 | Enforce runtime and distribution budgets | F16,F17 | PERF | Full tick samples, memory and compressed size report |
@@ -65,7 +65,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 ## Later feature sets
 
-| ID | Feature | Needs | SRS | Exit evidence · all planned |
+| ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
 | F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Free fall, equilibrium and momentum fixtures |
 | F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT | Per-observable tolerance report |
@@ -79,7 +79,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 ## Physical world models · independent of the web prototype
 
-| ID | Feature | Needs | SRS | Exit evidence · all planned |
+| ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
 | F27 | Evaluate a structured claim against a partial scene | — | SCENE | Clock-free request, explicit unknowns and model provenance |
 | F28 | Resolve evidence in a world branch at a story time | F27 | EVID | No future facts, sibling branch leakage or invented units |
@@ -89,7 +89,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 ## Environment · shared by simulation and scene assessment
 
-| ID | Feature | Needs | SRS | Exit evidence · all planned |
+| ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
 | F32 | Balance water over a bounded area | F27 | WATER | Rainfall volume and storage residual |
 | F33 | Assess river flooding | F32 | WATER | Upstream inflow and bank elevation cases |

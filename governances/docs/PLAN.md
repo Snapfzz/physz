@@ -14,7 +14,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 |---|---|---|---|---|
 | F01 | Convert a nonzero clock rate to seconds | — | CLK | Done · [core](../../packages/core/src/lib.rs) |
 | F02 | Advance one isolated thermal pair in Rust | F01 | HEAT | Done · [thermal](../../packages/thermal/src/lib.rs) |
-| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../../evals/thermal.test.mjs) run separately |
+| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.mjs) run separately |
 | F04 | Describe a thermal link in TypeScript | — | DATA | Done · [types only](../../packages/sdk/index.ts) |
 | F05 | Identify each reference measurement by revision | F03 | PERF | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
 | F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Planned · machine-readable error per target and tick |
@@ -80,6 +80,17 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F39 | Compare weather with seasonal ranges | F38,F35 | CLIMATE | Rare event remains possible |
 | F40 | Separate historical and authored climates | F38 | CLIMATE | Reproducible profile switch |
 
+
+## Playground · reference before runtime integration
+
+| ID | Feature | Needs | SRS | Status and evidence |
+|---|---|---|---|---|
+| F41 | Heat, cool and evaporate water | F03 | LAB | JS reference · [analytical checks](../../benchmarks/campfire.test.mjs) |
+| F42 | Interact with a campfire offline | F41 | LAB | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
+| F43 | Gate timing on correctness | F41,F05 | LAB | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
+| F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB | Planned · compare state at heating, boiling, cooling and dry checkpoints |
+
+Keep the JS reference independent. Finish F06 and F07 before expanding the runtime. Use F44 to decide whether a shared phase-change API is justified. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 
 ## Delivery gates
 

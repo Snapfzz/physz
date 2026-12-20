@@ -47,7 +47,7 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 
 - HEAT-1. For a closed pair at constant capacities, conserve E = C₁T₁ + C₂T₂ and decay the temperature difference by exp(−Gh(1/C₁ + 1/C₂)) per tick. Equilibrium is E/(C₁+C₂). No external heat, phase transition or internal gradient is modeled.
 - HEAT-2. Zero G, separation or equal temperatures shall cause zero transfer. A contact change at tick 120 applies after 119 conducting ticks. Reconnection shall resume from current state. Never invert hot and cold ordering through passive exchange.
-- HEAT-3. For capacities 100 J/K each, temperatures 350 and 250 K and G = 10 W/K at 60 Hz, tick 300 shall be within 0.01 K of 318.394 and 281.606 K. Relative energy drift shall stay ≤ 1e-5 of positive initial energy. At zero initial energy require zero final energy. Also test unequal capacities, nonfinite values, zero capacity and negative conductance. Use the [reference cases](../../evals/README.md).
+- HEAT-3. For capacities 100 J/K each, temperatures 350 and 250 K and G = 10 W/K at 60 Hz, tick 300 shall be within 0.01 K of 318.394 and 281.606 K. Relative energy drift shall stay ≤ 1e-5 of positive initial energy. At zero initial energy require zero final energy. Also test unequal capacities, nonfinite values, zero capacity and negative conductance. Use the [reference cases](../../benchmarks/README.md).
 
 ### STATE · F12, F13
 
@@ -111,7 +111,7 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 
 ### ASSESS · F31
 
-- ASSESS-1. Batch results shall match single-query results by claim ID regardless of input order. Report coverage, per-verdict errors, missing evidence and latency separately from simulation ticks. Follow the [evaluation protocol](../../evals/README.md).
+- ASSESS-1. Batch results shall match single-query results by claim ID regardless of input order. Report coverage, per-verdict errors, missing evidence and latency separately from simulation ticks. Follow the [evaluation protocol](../../benchmarks/README.md).
 
 ## 7. Environmental conditions
 
@@ -133,6 +133,15 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 - CLIMATE-2. Report anomalies separately from verdicts. Never substitute seasonal averages for observations or reject a scene solely because a value is rare.
 - CLIMATE-3. Version authored climate profiles independently. Switching profiles shall preserve observations and invalidate dependent comparisons without rewriting historical evidence.
 
-## 8. Open constraints
+## 8. Playground
+
+### LAB · F41–F44
+
+- LAB-1. The reference shall use the [campfire assumptions](../../benchmarks/README.md#campfire-and-water), clamp remaining mass at zero and allow cooling after boiling. Reject invalid inputs before advancing.
+- LAB-2. The offline UI shall show temperature, mass, net heat and a five-minute trace. Support pause, reset, 30-second stepping and accelerated playback. Reset retains controls and clears elapsed time and history. Start paused for reduced motion.
+- LAB-3. Failed evaluations shall stop the benchmark command. Record model timings separately from rendering, with versioned workloads and revision metadata.
+- LAB-4. Before switching the playground to production solvers, compare identical input events at one-second boundaries against the reference and report the first divergent checkpoint. Document target precision before accepting a backend.
+
+## 9. Open constraints
 
 Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

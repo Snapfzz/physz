@@ -1,6 +1,6 @@
-# PhysZ benchmarks
+# PhysZ benchmarks and evaluations
 
-Run `bun run eval` before `bun run benchmark` from the workspace root. Both scripts use Node.js. A failed evaluation or incorrect benchmark result blocks acceptance.
+Run `bun run benchmark` to evaluate correctness first and then measure performance from the workspace root. Both scripts use Node.js. A failed evaluation or incorrect benchmark result blocks acceptance.
 
 ## Reading the reference sample
 
@@ -12,7 +12,7 @@ Review local `latest.json` before copying it to `results/` under a new name. Pre
 
 ## Acceptance criteria by milestone
 
-- **Reference.** The [thermal evaluations](../evals/README.md) cover temperature tolerance, energy drift, temperature ordering, disconnection at tick 120, unequal capacities and invalid inputs.
+- **Reference.** The [thermal evaluations](#thermal-reference-evaluations) cover temperature tolerance, energy drift, temperature ordering, disconnection at tick 120, unequal capacities and invalid inputs.
 - **0.** Run the same fixtures on native Rust and WebAssembly. Once the runtime exists, measure individual ticks including commands and state reads. Break down loading, boundary crossings, solver work and rendering. The [budget](budgets.json) targets p95 below 2 ms for 100 pairs on a designated machine. Other environments are informational. This target excludes the current reference harness.
 - **1.** Evaluate lifecycle, isolated worlds, same-tick commands, replay and cumulative error. Every new model needs a reference, domain limits, edge cases and a workload before merge.
 - **2.** Measure compressed JS and WASM in a clean consumer. Set an absolute byte limit after reviewing the first sample. Block growth above 15% on equivalent builds. Check types, unused modules, repeated initialization and disposal, memory and preset compatibility.
@@ -35,3 +35,27 @@ Archive reviewed clean runs under results/<backend>-v<version>-p<protocol>-<shor
 Measure cold and warm single-query latency, batch throughput, peak memory and evidence count for a versioned fixture set. Record model revision, branch and cache state. Compare only matching workloads. Report accuracy and abstentions alongside timings. The thermal tick budget does not apply.
 
 For planned environmental workloads, record catchment count, interval count and profile revision. Measure direct assessments separately from HRLWM reference resolution and report water balance residuals alongside throughput.
+
+## Thermal reference evaluations
+
+Run `bun run eval` for the independent Node reference and `bun run test` for Rust. The suites currently mirror cases manually. Cross-runtime trace comparison remains planned.
+
+Two isolated bodies start at 350 K and 250 K. Each has heat capacity 100 J/K unless the second is set to 200 J/K. At 60 Hz for 300 ticks, the analytic temperature gap decays as exp(−G × t × (1/C₁ + 1/C₂)) times the initial gap. G starts at 10 W/K. Disconnection at the start of tick 120 leaves 119 conducting ticks.
+
+Check final temperature within 0.01 K, energy drift at most 1e-5 relative, no inversion, and invalid configuration rejection. Keep benchmark timing separate from correctness.
+
+### Planned scene evaluations
+
+Use the [winter cases](../governances/docs/WORLD-MODELS.md) for development. Independently label a separate held-out set before running the evaluator. Vary season alone, remove the source, change only the listener path and introduce future or conflicting evidence. Report counts and denominators for each verdict, false contradictions, missed contradictions and abstentions. Separate interpretation errors from physics errors. Use synthetic or licensed fixtures only.
+
+### Planned environmental checks
+
+Apply 10 mm of rain over 100 m² with 0.25 m³ leaving and all other fluxes explicitly zero. Expect a storage gain of 0.75 m³. Repeat with 5 mm/h for two hours and with different tick sizes. Remove the outflow observation and expect an unresolved balance. Run the [flooded crossing](../governances/docs/WORLD-MODELS.md) with a mismatched datum and with a dry seasonal baseline. Only the datum mismatch should prevent the level comparison.
+
+## Campfire and water
+
+The [model](../packages/playground/model.mjs) treats water as well mixed at 1 atm. The initial temperature is 20 °C. Input power is 0–5,000 W, ambient temperature 0–40 °C and initial mass 0.25–3 kg. Use constant specific heat 4,184 J/(kg·K), conductance 5 W/K and vaporization energy 2,256,000 J/kg as illustrative assumptions. There is no pot heat capacity, sub-boiling evaporation, combustion or flow.
+
+Below boiling, mass times specific heat times temperature rate equals delivered power minus 5 W/K times the water-to-air temperature difference. At 100 °C positive net heat removes mass. The [evaluations](campfire.test.mjs) check the analytical time constant, heat left after crossing boiling, zero mass, invalid values and step partitioning within 1e-9 °C or kg. These numerical tolerances describe agreement with the equations only.
+
+Protocol 1 for js-campfire starts 1 kg at 20 °C in 20 °C air with 2,400 W. Each batch runs 600 one-second steps. Check final mass against the analytical crossing time before accepting samples. Inspect campfire-latest.json for p50 and p95 batch means across 100 runs after 10 warmups. This excludes DOM work and rendering. Keep the isolated pair protocol separate.

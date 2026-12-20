@@ -1,6 +1,7 @@
+import { advance } from "../packages/playground/model.mjs"
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { pairStep } from '../evals/thermal.mjs'
+import { pairStep } from './thermal.mjs'
 
 const root = new URL('../', import.meta.url)
 const { version } = JSON.parse(readFileSync(new URL('packages/sdk/package.json', root)))
@@ -36,3 +37,24 @@ const results = [20, budgets.referencePairs, 500].map(pairs => {
 report.results = results
 writeFileSync(new URL('latest.json', import.meta.url), JSON.stringify(report, null, 2) + '\n')
 console.table(results)
+
+// Independent workload and protocol so the historical pair series stays comparable.
+const times = []
+const steps = 600
+for (let i = 0; i < warmup + count; i++) {
+  let state = {kg: 1, c: 20}
+  const start = performance.now()
+  for (let j = 0; j < steps; j++) state = advance(state, 2400, 20, 1)
+  const ms = (performance.now() - start) / steps
+  const expected = 1 - (steps - 836.8 * Math.log(1.2)) * 2000 / 2256000
+  if (state.c !== 100 || !(Math.abs(state.kg - expected) < 1e-9)) throw Error('Campfire drift')
+  if (i >= warmup) times.push(ms)
+}
+times.sort((a,b) => a-b)
+const campfire = {
+  ...report, backend: 'js-campfire',
+  protocol: {version: 1, steps, dtSeconds: 1, warmup, samples: count, kg: 1, startC: 20, airC: 20, watts: 2400},
+  results: [{p50BatchMeanMsPerStep: times[Math.ceil(count * 0.5) - 1], p95BatchMeanMsPerStep: times[Math.ceil(count * 0.95) - 1]}],
+}
+console.log('Campfire', campfire.results)
+writeFileSync(new URL('campfire-latest.json', import.meta.url), JSON.stringify(campfire, null, 2) + '\n')

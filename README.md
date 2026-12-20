@@ -7,7 +7,13 @@
 
 PhysZ is an experimental framework for physical simulation and plausibility checks across applications. A game can advance a scene in real time, a science tool can replay an experiment, and a literary world model can ask whether a described event fits the known conditions.
 
-[Try it](#run-the-thermal-model) · [FDD plan](governances/docs/PLAN.md) · [Requirements](governances/docs/SRS.md) · [Architecture](governances/docs/ARCHITECTURE.md) · [Evaluations](evals/README.md) · [Benchmarks](benchmarks/README.md) · [Contributing](#contributing)
+[Try it](#campfire-playground) · [FDD plan](governances/docs/PLAN.md) · [Requirements](governances/docs/SRS.md) · [Architecture](governances/docs/ARCHITECTURE.md) · [Benchmarks and evaluations](benchmarks/README.md) · [Contributing](#contributing)
+
+## Campfire playground
+
+Run `bun run playground` with Bun 1.4.5 and open `dist/playground.html` in a browser. The single file works offline. Start with 1 kg at 2,400 W. Advance six 30-second steps, watch the remaining mass fall, then set power to zero and step again. Try doubling the initial mass.
+
+The [JavaScript reference](packages/playground/model.mjs) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](benchmarks/README.md#campfire-and-water).
 
 ## Run the thermal model
 
@@ -54,14 +60,14 @@ The model assumes constant heat capacities, constant conductance within a tick a
 
 ## Project status
 
-Today the executable model covers heat transfer between two isolated bodies. [Water, weather, climate, scene assessment and the optional HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.
+The Rust model covers heat transfer between two isolated bodies. [Hydrology, weather, climate, scene assessment and the optional HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.
 
 | Component | Available today |
 |---|---|
 | [Core](packages/core) | Fixed tick duration in seconds |
 | [Thermal](packages/thermal) | Rust solver for one pair, conservation checks and typed thermal preset validation |
 | [Web SDK](packages/sdk) | TypeScript configuration types only |
-| [Reference suite](evals) | Independent JavaScript checks and a [timing baseline](benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
+| [Reference suite](benchmarks) | Independent JavaScript checks and a [timing baseline](benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
 
 The world scheduler, WebAssembly runtime and Three.js integration are planned. Native engine adapters follow the web prototype. Packages are unpublished.
 
@@ -72,10 +78,9 @@ Read the [contribution guidelines](governances/README.md) and [validation runboo
 ```sh
 bun install --frozen-lockfile
 bun run check
-bun run benchmark
 ```
 
-The checks build the Rust crates, type-check the SDK, run linters and execute both test suites. The benchmark measures the JavaScript reference only. See [how to interpret the results](benchmarks/README.md) before comparing runs.
+The checks build the Rust crates, type-check the SDK, run linters and execute both test suites. The same command measures the two JavaScript workloads and builds the offline playground. See [how to interpret the results](benchmarks/README.md) before comparing runs.
 
 ## License
 

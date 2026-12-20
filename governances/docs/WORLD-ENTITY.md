@@ -158,3 +158,55 @@ A batch passed to step can insert, replace, remove, connect and disconnect. Repl
 4. Validate all required fields for the selected mode. A valid incomplete assessment may abstain. An unsupported model cannot silently fall back to a different law.
 5. Create providers in dependency order and publish the complete world atomically. Unwind failures in reverse order. Apply permitted edits at tick boundaries. Removal must explicitly remove incident links or reject the transaction. Reject stale handles after reset, deletion and disposal.
 6. Record resolved profiles, seeds, ordered commands and initial state. Rebuild from the record and report the first divergent tick. For assessment record the evidence scope and rule version instead of manufacturing ticks.
+
+## Regional world API
+
+### Available in the workspace
+
+After building the SDK, run the following TypeScript from the repository root. The stationary rock touches the falling rock after one second. This query observes a single committed pose. It does not compute impact time, rebound or water displacement.
+
+```ts
+import { createWorld } from "./dist/sdk/world.js";
+
+const world = createWorld({
+  schemaVersion: 2,
+  id: "ridge",
+  mode: "simulation",
+  profile: "earth-vacuum@1",
+  clock: { hz: 1, dispatch: "fixed" },
+  modules: [{ provider: "free-flight@1", config: {} }],
+  entities: [
+    { id: "rock", role: "dynamic", capabilities: ["translation"],
+      massKg: 10, positionM: [0, 5.905, 0], motion: { atRest: true },
+      shape: { kind: "sphere", radiusM: 0.5 } },
+    { id: "base", role: "static", capabilities: ["pose"],
+      positionM: [0, 0, 0], shape: { kind: "sphere", radiusM: 0.5 } }
+  ]
+});
+try {
+  const rock = world.handle("rock");
+  world.step();
+  console.log(world.read(rock).positionM);
+  console.log(world.sphereOverlaps(100));
+} finally {
+  world.dispose();
+}
+```
+
+Pairs follow entity order. Only spatial spheres participate. A nonnegative integer budget counts pairs. Invalid budgets and overflow reject the query without changing the world. A median split bounds tree depth even for coincident centres. Dense output can still grow quadratically.
+
+### Proposed regional contract
+
+The [regional requirements](SRS.md#region--f79f84) describe future providers. Keep the same application lifecycle. Pass terrain, forcing series and material references through provider configuration. The following design sketch is intentionally outside the current Simulation type.
+
+```ts
+const modules = [
+  { provider: "solar@1", config: { terrain, irradiance, sunDirection } },
+  { provider: "canopy@1", config: { stands, wind, rainfall } },
+  { provider: "catchment@1", config: { terrain, soils, outlets } },
+  { provider: "slope@1", config: { terrain, strength, porePressure } },
+  { provider: "rock-water@1", config: { basin, bed, materials } }
+];
+```
+
+Each forcing carries timestamps, units, coordinates and source revision. Missing coverage must surface explicitly. Swap prescribed inputs for validated simulated providers only when ownership is unambiguous. Keep flood and slope failure labels in passive observers. Checkpoint exchanges at synchronized boundaries. Read the [delivery plan](PLAN.md#regional-worlds-and-feedback) before using this sketch.

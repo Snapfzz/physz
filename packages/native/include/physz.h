@@ -52,6 +52,12 @@ PhysZStatus physz_v1_registry_edit(uint32_t serial, const uint32_t *words,
 /* Nonempty rows of 13 flight values then signed Y acceleration. Length counts
    doubles. A rejected row leaves every row unchanged. */
 PhysZStatus physz_v1_flight_batch(double *data, uint32_t length, uint32_t hz);
+/* Snapshot XYZR in metres. Length in doubles, limit in pairs, capacity
+   and written in uint32 indices. Lexicographic i,j pairs with i<j.
+   SHORT_BUFFER writes only the required count. STEP rejects invalid geometry
+   or pair budget overflow without publishing any result. */
+PhysZStatus physz_v1_sphere_pairs(const double *data, uint32_t length, uint32_t limit,
+    uint32_t *out, uint32_t capacity, uint32_t *written);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

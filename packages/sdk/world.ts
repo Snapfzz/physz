@@ -11,6 +11,7 @@ import {
 	flightBatch,
 	massProperties,
 	registryEdit,
+	spherePairs,
 	thermalPair,
 	thermalProperties,
 } from "./bindings.js";
@@ -593,6 +594,35 @@ export function createWorld(input: Simulation) {
 	}
 	return {
 		config,
+		/** Snapshot only. Includes touching spheres, excludes other shapes. */
+		sphereOverlaps(maxPairs: number) {
+			requireAt(
+				Number.isInteger(maxPairs) && maxPairs >= 0 && maxPairs <= 0x7fffffff,
+				"maxPairs",
+			);
+			const bodies = state().bodies.filter(
+				(b) => b.positionM && b.source.shape?.kind === "sphere",
+			);
+			const data = new Float64Array(4 * bodies.length);
+			for (const [i, b] of bodies.entries()) {
+				const shape = b.source.shape;
+				if (shape?.kind === "sphere") {
+					data.set(b.positionM!, 4 * i);
+					data[4 * i + 3] = shape.radiusM;
+				}
+			}
+			try {
+				const pairs = spherePairs(data, maxPairs);
+				return Array.from(
+					{ length: pairs.length / 2 },
+					(_, i) =>
+						[bodies[pairs[2 * i]].id, bodies[pairs[2 * i + 1]].id] as const,
+				);
+			} catch (error) {
+				if (typeof error !== "string") throw error;
+				throw RangeError(error);
+			}
+		},
 		handle(id: string) {
 			const b = state().bodies.find((b) => b.id === id);
 			requireAt(b, "unknown entity");

@@ -133,6 +133,29 @@ int main(void) {
     }
     assert(feof(rows) && count>=11);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/spatial-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while (fgets(line, sizeof line, rows)) {
+        double data[64];
+        unsigned size = 0;
+        int used = 0;
+        for (char *p=line; size<64 && sscanf(p,"%lf%n",&data[size],&used)==1; p+=used) size++;
+        assert(size>=3);
+        uint32_t len = 4*(uint32_t)data[0], written=999, limit=(uint32_t)data[1];
+        assert(size>=3+len);
+        order[0]=999;
+        int status=physz_v1_sphere_pairs(data+3,len,limit,order,256,&written);
+        if (!data[2]) assert(status==PHYSZ_STEP && written==999 && order[0]==999);
+        else {
+            assert(status==PHYSZ_OK && written==size-3-len);
+            for(unsigned i=0;i<written;i++) assert(order[i]==data[3+len+i]);
+            if (written) assert(physz_v1_sphere_pairs(data+3,len,limit,NULL,0,&written)==PHYSZ_SHORT_BUFFER);
+        }
+        count++;
+    }
+    assert(feof(rows) && count>=7);
+    fclose(rows);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

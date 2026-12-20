@@ -165,6 +165,21 @@ Use adaptive subdivision where it reduces candidate work. Stop at the configured
 
 Start with a submerged sphere and a closed water column. Add simultaneous entries, rock contacts and bed settling, then moving surfaces and open boundaries. Compare against independent measurements at each step. A separate droplet study must establish a collision, breakup and coalescence model. A fluid particle count alone cannot verify a count of resolved droplets.
 
+## Regional worlds and feedback
+
+The reference scene follows a mountain catchment through daylight, wind, rain and the following night. Build it first with prescribed forcing and a single basin. Replace one forcing at a time with a validated provider. An observed or authored storm does not establish predictive weather capability. Use the [API guide](WORLD-ENTITY.md#regional-world-api) to distinguish executable calls from planned contracts.
+
+| ID | Feature | Needs | SRS | Exit evidence |
+|---|---|---|---|---|
+| F79 | Synchronize fast and slow providers | F58,F75 | REGION-1 | Compare a common fine step with subcycling and checkpoint restart |
+| F80 | Resolve terrain exposure and solar heating | F79,F35 | REGION-2 | Flat, shadowed and night energy budgets |
+| F81 | Exchange wind momentum and canopy water | F80,F76 | REGION-3 | Isolated tree, stand and bare terrain comparisons |
+| F82 | Route rainfall through soil and connected basins | F81,F71 | REGION-4 | Wet and dry catchments, downstream delay and water balance |
+| F83 | Couple slope stability to rocks, vegetation and water | F82,F77 | REGION-5 | Stable control and measured failure with changed downstream geometry |
+| F84 | Evaluate the regional world across scales | F83,F78,F30 | REGION-6 | Replay with and without observers, resolution sweep and independent references |
+
+Atmospheric circulation, cloud microphysics and climate evolution require separate model review. A prescribed sun direction, wind field or rainfall series remains a boundary condition. Emit flood, slope failure and audible impact descriptions only when supported by measurements. Never schedule those outcomes as physical inputs.
+
 ## Playground · reference before runtime integration
 
 | ID | Feature | Needs | SRS | Status and evidence |

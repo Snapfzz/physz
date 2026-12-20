@@ -7,6 +7,7 @@ import {
 	mass_properties,
 	registry_edit,
 	schedule,
+	sphere_pairs,
 	thermal_pair,
 	thermal_properties,
 } from "./links.js";
@@ -56,3 +57,6 @@ export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
 
 export const flightBatch: (data: Float64Array, hz: number) => void =
 	flight_batch;
+
+export const spherePairs: (data: Float64Array, limit: number) => Uint32Array =
+	sphere_pairs;

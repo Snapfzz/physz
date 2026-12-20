@@ -47,6 +47,42 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_sphere_pairs(
+        data: *const f64,
+        length: u32,
+        limit: u32,
+        out: *mut u32,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(written)?;
+            if length as usize > isize::MAX as usize / 8 {
+                return Err(Error::Limit);
+            }
+            let rows = if length == 0 {
+                &[][..]
+            } else {
+                check(data)?;
+                // SAFETY: caller supplies length readable doubles.
+                unsafe { std::slice::from_raw_parts(data, length as usize) }
+            };
+            let pairs = physz_core::spatial::overlaps(rows, limit).ok_or(Error::Step)?;
+            // SAFETY: caller supplies one separate writable count.
+            unsafe { written.write(pairs.len() as u32) };
+            if (capacity as usize) < pairs.len() {
+                return Err(Error::Short);
+            }
+            if !pairs.is_empty() {
+                check(out)?;
+                // SAFETY: caller supplies capacity writable indices.
+                unsafe { out.copy_from_nonoverlapping(pairs.as_ptr(), pairs.len()) };
+            }
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_flight_batch(data: *mut f64, length: u32, hz: u32) -> i32 {
         boundary(|| {
             check(data)?;

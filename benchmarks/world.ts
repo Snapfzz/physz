@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { flightBatch, registryEdit } from "../dist/sdk/bindings.js";
+import {
+	flightBatch,
+	registryEdit,
+	spherePairs,
+} from "../dist/sdk/bindings.js";
 import { flightStep } from "../dist/sdk/supports.js";
 import {
 	assessWorld,
@@ -474,3 +478,43 @@ const snapshot = live.recording();
 assert.deepEqual(live.assess(complete).result, plausible.result);
 assert.deepEqual(live.recording(), snapshot);
 live.dispose();
+
+for (const row of readFileSync("benchmarks/fixtures/spatial-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [count, limit, valid, ...v] = row.split(" ").map(Number);
+	const query = () =>
+		spherePairs(new Float64Array(v.slice(0, 4 * count)), limit);
+	if (valid) assert.deepEqual([...query()], v.slice(4 * count));
+	else assert.throws(query);
+}
+const rocks = Array.from(
+	{ length: 193 },
+	(_, i): Entity => ({
+		...sphere,
+		id: String(i),
+		positionM: [((i * 7) % 19) - 9, ((i * 13) % 23) - 11, ((i * 5) % 11) - 5],
+		shape: { kind: "sphere", radiusM: 0.25 + (i % 7) * 0.5 },
+	}),
+);
+const spatial = createWorld({ ...input, entities: rocks });
+const oracle: string[][] = [];
+for (const [i, a] of rocks.entries())
+	for (const b of rocks.slice(i + 1)) {
+		const d = a.positionM!.reduce(
+			(sum, x, k) => sum + (x - b.positionM![k]) ** 2,
+			0,
+		);
+		if (
+			a.shape?.kind === "sphere" &&
+			b.shape?.kind === "sphere" &&
+			d <= (a.shape.radiusM + b.shape.radiusM) ** 2
+		)
+			oracle.push([a.id, b.id]);
+	}
+assert.ok(oracle.length > 0);
+const snapshotBefore = spatial.readState();
+assert.throws(() => spatial.sphereOverlaps(oracle.length - 1), RangeError);
+assert.deepEqual(spatial.sphereOverlaps(oracle.length), oracle);
+assert.equal(spatial.readState(), snapshotBefore);
+spatial.dispose();

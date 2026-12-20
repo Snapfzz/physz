@@ -13,6 +13,7 @@ assert.equal(
 	requirements.length,
 	"Duplicate SRS ID",
 );
+const families = new Map<string, Set<string>>();
 const used = new Set<string>();
 const graph = new Map<string, string[]>();
 for (const row of read("PLAN.md")
@@ -30,9 +31,28 @@ for (const row of read("PLAN.md")
 	for (const key of ids.split(",").map((s) => s.trim())) {
 		assert.ok(requirements.includes(key), id + " cites unknown " + key);
 		used.add(key);
+		const family = key.split("-")[0];
+		if (!families.has(family)) families.set(family, new Set());
+		families.get(family)!.add(id);
 	}
 }
 assert.deepEqual(used, new Set(requirements), "Unmapped requirements");
+for (const [, family, list] of read("SRS.md").matchAll(
+	/^### ([A-Z]+) · (.+)$/gm,
+)) {
+	const indexed = new Set<string>();
+	for (const [, first, last] of list.matchAll(/F(\d+)(?:–F(\d+))?/g)) {
+		for (let n = Number(first); n <= Number(last ?? first); n++)
+			indexed.add("F" + String(n).padStart(2, "0"));
+	}
+	assert.deepEqual(
+		indexed,
+		families.get(family),
+		"Stale SRS index for " + family,
+	);
+	families.delete(family);
+}
+assert.equal(families.size, 0, "Missing SRS index for " + [...families.keys()]);
 const done = new Set<string>();
 function visit(id: string, chain: string[]) {
 	if (done.has(id)) return;

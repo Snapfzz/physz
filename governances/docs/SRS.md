@@ -12,7 +12,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ## 2. Interfaces and data requirements
 
-### DATA · F04, F07
+### DATA · F04, F07, F13
 
 - DATA-1. A preset shall carry a schema version, positive integer frequency in Hz, axis convention, module configuration and world-local IDs. Unknown versions and unsupported modules shall fail before the first tick. Default trial frequency is 60 Hz, up axis Y. External adapters may select Z at creation.
 - DATA-2. A thermal body shall have a unique nonempty string ID, finite temperature in K ≥ 0 and finite heat capacity in J/K > 0. A link shall have a unique ID, two distinct existing endpoints and finite conductance in W/K ≥ 0. Reject shared endpoints across links in the isolated-pair release. Bulk conductivity in W/(m·K) is a separate quantity.
@@ -122,7 +122,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 - WATER-2. Compare water level and bank elevation in a common vertical datum. Deriving level from volume requires basin geometry or a calibrated relation. Local rain alone cannot establish flooding or current speed.
 - WATER-3. Conserve water mass across liquid, snow and ice. Require initial state and an energy budget including latent heat to predict melt or freezing. A single air temperature cannot establish ice thickness.
 
-### WEATHER · F35–F37
+### WEATHER · F35–F37, F71
 
 - WEATHER-1. Bind wind speed and direction, temperature, humidity and precipitation to location, height, interval, units and provenance. Use half-open intervals. Retain clipped observations and uncovered intervals per measurement. Different simultaneous values conflict. Changes in adjacent intervals are valid. Return a scalar only for complete, constant coverage. Treat 360° and 0° as the same wind heading while retaining the reported angles.
 - WEATHER-2. Integrate rates over covered intervals. Reject double counting overlapping totals and rates. Reject a partially covered accumulation. An uncovered interval leaves the total unknown even if all known rates are zero. Pass liquid precipitation to the water balance once. In gauge mode bind location, height and start time to the storage configuration. For tick n at frequency f, integrate only the interval [start + (n−1)/f, start + n/f). Reject missing coverage or simultaneous manual totals before committing the tick. Preserve observations and their sources in the recording.
@@ -159,7 +159,9 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 - CLOTH-8. Separate heat exposure, ignition and damage. Require a validated model and applicable material data for each transition. Return unsupported for uncovered conditions. Never infer damage from visible flame overlap alone.
 
 
-## 10. Shared application runtime · F55–F64
+## 10. Shared application runtime
+
+### APP · F55–F64
 
 - APP-1. Construct isolated applications from versioned module descriptions. Validate the complete dependency graph before running factories. Release owned resources in reverse order on failure and shutdown. Repeated disposal is safe.
 - APP-2. Bind a capability to exactly one provider per world. Resolve dependencies before consumers. Reject missing or ambiguous providers, cycles and dependencies on later phases. Preserve registration order for equal priority.
@@ -190,7 +192,9 @@ The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physi
 - ENTITY-3. Accept one authority for each property. For a uniform sphere derive volume as 4πr³/3 and principal inertia as 2mr²/5. Derive mass from density times valid volume or use explicit mass. Derive heat capacity from mass times specific heat or use explicit capacity. Reject nonfinite or nonpositive required properties. The 7.26 kg, 0.06 m reference shall yield 0.0104544 kg·m² per principal axis within 1e-12 kg·m².
 - ENTITY-4. Commit creation, permitted updates and removal as one tick-boundary transaction. A failed edit preserves prior entities, links and generation numbers. Reject dangling links and stale handles. Reset restores the initial entities and invalidates prior handles.
 
-## 12. Physical state and observations · F71–F73
+## 12. Physical state and observations
+
+### OBS · F71–F73
 
 - OBS-1. A constant-area storage provider shall consume a complete water budget per interval, derive elevation from bed height and stored volume, and retain the committed volume for the next interval. Reject missing, duplicate or invalid interval budgets before publishing the affected tick. Reject direct commands to cause a named outcome.
 - OBS-2. Passive observers shall read immutable, adjacent committed frames. Installation, removal, count and evaluation order shall leave physics, commands, configuration identity and replay unchanged. A failing observer shall not roll back a committed tick or suppress an independent observer.

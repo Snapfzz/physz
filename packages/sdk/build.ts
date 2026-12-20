@@ -29,7 +29,7 @@ run(
 	"--out-dir",
 	out,
 );
-for (const file of ["index", "preset", "runtime"])
+for (const file of ["index", "preset", "runtime", "scene"])
 	copyFileSync("packages/sdk/" + file + ".ts", out + "/" + file + ".ts");
 writeFileSync(
 	out + "/embedded.ts",
@@ -64,6 +64,7 @@ run(
 	"--skipLibCheck",
 	"--declaration",
 	out + "/runtime.ts",
+	out + "/scene.ts",
 );
 
 writeFileSync(out + "/THIRD_PARTY_NOTICES", notices());

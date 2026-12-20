@@ -81,7 +81,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F27 | Evaluate a structured claim against a partial scene | — | SCENE | Clock-free request, explicit unknowns and model provenance |
+| F27 | Evaluate a structured claim against a partial scene | — | SCENE | Implemented · [direct assessment](../../packages/sdk/scene.ts) and [bank overtopping checks](../../benchmarks/scene.ts) |
 | F28 | Resolve evidence in a world branch at a story time | F27 | EVID | No future facts, sibling branch leakage or invented units |
 | F29 | Separate rustle generation from audibility | F27 | SOUND | Winter cases and counterfactuals in the [assessment contract](WORLD-MODELS.md) |
 | F30 | Adapt HRLWM references to physical assessments | F28,F29,F31 | EVID | Synthetic book fixture, unchanged source and traceable result |

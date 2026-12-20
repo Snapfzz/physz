@@ -94,7 +94,7 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 - REL-3. Retain Apache-2.0 notices and review transitive licenses per target. Version presets independently. Document migration and deprecation before breaking public contracts. Require explicit owner approval to publish.
 - REL-4. Each new model requires validity limits, units, independent reference, edge cases, tolerance and benchmark workload. Each change shall cite the FDD row, requirement IDs and acceptance evidence. Track unresolved failures and superseding decisions in the engineering record.
 
-## 6. Physical scene assessment · proposed
+## 6. Physical scene assessment
 
 ### SCENE · F27
 

@@ -2,6 +2,7 @@
 import {
 	body_force,
 	initSync,
+	SphereFlight,
 	ThermalWorld,
 	thermal_sample,
 } from "./bridge.js";
@@ -27,7 +28,7 @@ export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
 	const module = await WebAssembly.compile(embedded);
 	signal?.throwIfAborted();
 	initSync({ module });
-	return { create, sample, submitLoads };
+	return { create, sample, submitLoads, launchSphere };
 }
 
 function sample(
@@ -194,4 +195,77 @@ function submitLoads(
 		impulse,
 	);
 	body.apply(force, impulse);
+}
+function launchSphere({
+	angleDegrees,
+	impulseNs,
+	massKg,
+	radiusM,
+	heightM,
+	gravity,
+	restitution,
+	friction,
+	rolling,
+}: {
+	angleDegrees: number;
+	impulseNs: number;
+	massKg: number;
+	radiusM: number;
+	heightM: number;
+	gravity: number;
+	restitution: number;
+	friction: number;
+	rolling: number;
+}) {
+	const params = [
+		gravity,
+		restitution,
+		friction,
+		rolling,
+		massKg,
+		radiusM,
+		heightM,
+		angleDegrees,
+		impulseNs,
+	];
+	if (!params.every(Number.isFinite)) throw RangeError("Invalid parameters");
+	const raw = SphereFlight.launch(new Float64Array(params));
+	let remainder = 0;
+	return {
+		advance(seconds: number) {
+			if (!Number.isFinite(seconds) || seconds < 0 || seconds > 1)
+				throw RangeError("Expected 0–1 seconds");
+			const ticks = seconds * 120 + remainder;
+			const [
+				x,
+				h,
+				rotationZ,
+				vx,
+				vy,
+				spin,
+				first,
+				impacts,
+				theory,
+				speed,
+				rest,
+			] = raw.advance(Math.floor(ticks));
+			remainder = ticks - Math.floor(ticks);
+			return {
+				x,
+				y: h + radiusM,
+				rotationZ,
+				vx,
+				vy,
+				spin,
+				firstContact: first < 0 ? null : first,
+				impacts,
+				theory,
+				speed,
+				resting: rest === 1,
+			};
+		},
+		dispose() {
+			raw.free();
+		},
+	};
 }

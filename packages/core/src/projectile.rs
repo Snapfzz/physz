@@ -1,0 +1,150 @@
+//! A uniform sphere launched in a vertical plane above a horizontal surface.
+//! Clearance is measured from the bottom of the sphere. Positive spin rolls forward.
+use crate::tick_seconds;
+use std::num::NonZeroU32;
+
+#[derive(Clone, Copy)]
+pub struct Surface {
+    pub gravity: f64,
+    pub restitution: f64,
+    pub friction: f64,
+    pub rolling: f64,
+}
+pub struct Projectile {
+    surface: Surface,
+    radius: f64,
+    dt: f64,
+    pub x: f64,
+    pub clearance: f64,
+    pub vx: f64,
+    pub vy: f64,
+    pub spin: f64,
+    pub rotation: f64,
+    pub first_contact: Option<f64>,
+    pub impacts: u32,
+    pub reference_range: f64,
+    pub speed: f64,
+}
+
+impl Projectile {
+    pub fn launch(
+        hz: NonZeroU32,
+        surface: Surface,
+        mass: f64,
+        radius: f64,
+        height: f64,
+        angle: f64,
+        impulse: f64,
+    ) -> Option<Self> {
+        if ![
+            surface.gravity,
+            mass,
+            radius,
+            height,
+            impulse,
+            surface.friction,
+            surface.rolling,
+        ]
+        .iter()
+        .all(|v| v.is_finite() && *v > 0.)
+            || !(0.0..=1.).contains(&surface.restitution)
+            || surface.restitution == 1.
+            || !(0.0..=std::f64::consts::FRAC_PI_2).contains(&angle)
+        {
+            return None;
+        }
+        let speed = impulse / mass;
+        let (vy, vx) = (speed * angle.sin(), speed * angle.cos());
+        let reference_range =
+            vx * (vy + (vy * vy + 2. * surface.gravity * height).sqrt()) / surface.gravity;
+        if !reference_range.is_finite() || !(speed / radius).is_finite() {
+            return None;
+        }
+        Some(Self {
+            surface,
+            radius,
+            dt: tick_seconds(hz),
+            x: 0.,
+            clearance: height,
+            vx,
+            vy,
+            spin: 0.,
+            rotation: 0.,
+            first_contact: None,
+            impacts: 0,
+            reference_range,
+            speed,
+        })
+    }
+    pub fn resting(&self) -> bool {
+        self.clearance == 0. && self.vy == 0. && self.vx == 0. && self.spin == 0.
+    }
+    fn ground(&mut self, mut dt: f64) {
+        // I = 2 m r² / 5. Sliding friction removes slip at 7/2 times the linear deceleration.
+        let slip = self.vx - self.spin * self.radius;
+        let a = self.surface.gravity * self.surface.friction;
+        let until_roll = slip.abs() / (3.5 * a);
+        let t = until_roll.min(dt);
+        let dv = -slip.signum() * a * t;
+        self.x += (self.vx + dv * 0.5) * t;
+        self.rotation += (self.spin - 1.25 * dv / self.radius) * t;
+        self.vx += dv;
+        self.spin -= 2.5 * dv / self.radius;
+        if dt < until_roll {
+            return;
+        }
+        dt -= t;
+        let brake = self.surface.rolling * self.surface.gravity;
+        let stop = self.vx.abs() / brake;
+        let t = dt.min(stop);
+        let dx = (self.vx - 0.5 * self.vx.signum() * brake * t) * t;
+        self.x += dx;
+        self.rotation += dx / self.radius;
+        self.vx = if dt >= stop {
+            0.
+        } else {
+            self.vx - self.vx.signum() * brake * t
+        };
+        self.spin = self.vx / self.radius;
+    }
+    pub fn step(&mut self) {
+        let g = self.surface.gravity;
+        let mut left = self.dt;
+        while left > 0. && !self.resting() {
+            if self.clearance == 0. && self.vy == 0. {
+                self.ground(left);
+                break;
+            }
+            // Solve the crossing inside this tick, then consume its remaining time.
+            let down = (self.vy * self.vy + 2. * g * self.clearance).sqrt();
+            let hit = if self.vy < 0. {
+                2. * self.clearance / (down - self.vy)
+            } else {
+                (self.vy + down) / g
+            };
+            let t = left.min(hit);
+            self.x += self.vx * t;
+            self.rotation += self.spin * t;
+            if hit > left {
+                self.clearance = (self.clearance + (self.vy - 0.5 * g * t) * t).max(0.);
+                self.vy -= g * t;
+                break;
+            }
+            self.clearance = 0.;
+            self.first_contact.get_or_insert(self.x);
+            self.impacts += 1;
+            let rebound = down * self.surface.restitution;
+            // Below a tick of flight the normal contact becomes sustained.
+            self.vy = if 2. * rebound <= g * self.dt {
+                0.
+            } else {
+                rebound
+            };
+            let max_dv = self.surface.friction * (down + self.vy);
+            let dv = (-(self.vx - self.spin * self.radius) / 3.5).clamp(-max_dv, max_dv);
+            self.vx += dv;
+            self.spin -= 2.5 * dv / self.radius;
+            left -= t;
+        }
+    }
+}

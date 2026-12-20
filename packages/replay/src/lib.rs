@@ -94,3 +94,63 @@ pub fn body_force(
         .map(Vec::from)
         .map_err(|e| format!("{e:?}"))
 }
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct SphereFlight(physz_core::projectile::Projectile);
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+impl SphereFlight {
+    pub fn launch(p: &[f64]) -> Result<SphereFlight, String> {
+        use physz_core::projectile::{Projectile, Surface};
+        let &[
+            gravity,
+            restitution,
+            friction,
+            rolling,
+            mass,
+            radius,
+            height,
+            angle,
+            impulse,
+        ] = p
+        else {
+            return Err("Invalid fields".into());
+        };
+        Projectile::launch(
+            std::num::NonZeroU32::new(120).unwrap(),
+            Surface {
+                gravity,
+                restitution,
+                friction,
+                rolling,
+            },
+            mass,
+            radius,
+            height,
+            angle.to_radians(),
+            impulse,
+        )
+        .map(Self)
+        .ok_or_else(|| "Invalid launch".into())
+    }
+    pub fn advance(&mut self, ticks: u32) -> Result<Vec<f64>, String> {
+        if ticks > 120 {
+            return Err("Tick limit".into());
+        }
+        for _ in 0..ticks {
+            self.0.step();
+        }
+        let s = &self.0;
+        Ok(vec![
+            s.x,
+            s.clearance,
+            -s.rotation,
+            s.vx,
+            s.vy,
+            s.spin,
+            s.first_contact.unwrap_or(-1.),
+            s.impacts as f64,
+            s.reference_range,
+            s.speed,
+            if s.resting() { 1. } else { 0. },
+        ])
+    }
+}

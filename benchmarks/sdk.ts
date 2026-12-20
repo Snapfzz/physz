@@ -163,21 +163,40 @@ for (const bad of [
 sdk.submitLoads(body, loads);
 assert.deepEqual(receivedLoads, [[0, 19.62, 0, 0, 0, 1]]);
 
-import { flight, hz } from "../packages/playground/flight.ts";
-
-for (const angle of [10, 25, 42, 45, 60, 80]) {
+for (const angleDegrees of [10, 25, 42, 45, 60, 80])
 	for (const power of [0, 0.25, 0.6, 0.92]) {
-		const shot = flight(sdk, angle, power);
-		assert.equal(shot.path.at(-1)?.y, 0);
-		assert.ok(shot.path.every((point) => point.y >= 0));
-		assert.ok(Math.abs(shot.distance - shot.theory) <= shot.speed / hz);
+		let end: number | undefined;
 		for (const fps of [30, 60, 120]) {
-			const frame = Math.ceil(shot.seconds * fps);
-			const index = Math.min(
-				shot.path.length - 1,
-				Math.floor((frame * hz) / fps),
+			const shot = sdk.launchSphere({
+				angleDegrees,
+				massKg: 2,
+				radiusM: 0.25,
+				heightM: 1.6,
+				gravity: 9.81,
+				restitution: 0.38,
+				friction: 0.46,
+				rolling: 0.4,
+				impulseNs: 12 + 36 * power,
+			});
+			let pt = shot.advance(0);
+			let bounced = false,
+				rolled = false;
+			for (let i = 0; i < 20 * fps && !pt.resting; i++) {
+				pt = shot.advance(1 / fps);
+				assert.ok(pt.y >= 0.25);
+				if (pt.impacts && pt.vy > 0) bounced = true;
+				if (pt.impacts && pt.vy === 0 && pt.vx > 0 && pt.spin > 0)
+					rolled = true;
+			}
+			assert.ok(pt.resting && bounced && rolled);
+			assert.ok(
+				pt.firstContact !== null &&
+					Math.abs(pt.firstContact - pt.theory) < 1e-8 &&
+					pt.x > pt.firstContact,
 			);
-			assert.equal(shot.path[index].x, shot.distance);
+			assert.equal(pt.x, end ?? pt.x);
+			end = pt.x;
+			assert.deepEqual(shot.advance(1), pt);
+			shot.dispose();
 		}
 	}
-}

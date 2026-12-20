@@ -1,6 +1,5 @@
 import * as T from "three";
 import { initialize } from "../../dist/sdk/runtime.js";
-import { flight, hz } from "./flight.ts";
 
 const sdk = await initialize();
 const get = (id: string) => document.getElementById(id)!;
@@ -104,7 +103,7 @@ for (const side of [-1, 1]) {
 	for (let i = 0; i < 7; i++)
 		box(0x36485d, i * 10 - 6, 3.5, side * 25, 0.19, 7, 0.19);
 }
-for (let x = 5; x <= 65; x += 5) {
+for (let x = 5; x <= 130; x += 5) {
 	box(0xd9f7cc, x, 0.015, 0, 0.06, 0.018, 2 + x * 0.417);
 	const tag = document.createElement("canvas");
 	tag.width = 160;
@@ -125,8 +124,8 @@ for (let x = 5; x <= 65; x += 5) {
 }
 mesh(new T.CylinderGeometry(2, 2, 0.1, 64), 0xe5d6be, -1.7, 0.03, 0);
 box(0xff7a1e, 0, 0.11, 0, 0.18, 0.18, 3.8);
-const stone = mesh(new T.IcosahedronGeometry(0.235, 1), 0x434455, 0, 1.6, 0);
-stone.scale.set(1.22, 1, 0.92);
+const stone = mesh(new T.IcosahedronGeometry(0.25, 2), 0x434455, 0, 1.6, 0);
+
 const ring = mesh(new T.TorusGeometry(0.24, 0.025, 8, 32), 0xffa21e, 0, 0, 0);
 stone.add(ring);
 ring.rotation.x = 1.15;
@@ -143,14 +142,14 @@ const results: (number | null)[] = [];
 let state: "ready" | "charge" | "air" | "landed" = "ready";
 let started = 0,
 	power = 0,
-	shot: ReturnType<typeof flight> | undefined;
+	shot: ReturnType<typeof sdk.launchSphere> | undefined;
 const cameraPoint = new T.Vector3(),
 	target = new T.Vector3();
 function place(x: number, y: number) {
-	stone.position.set(x, y + 0.25, 0);
+	stone.position.set(x, y, 0);
 	shadow.position.x = x;
-	cameraPoint.set(x - 5, Math.max(3.5, y + 2.3), innerWidth < 650 ? 1.8 : 3.6);
-	target.set(x + 1.8, y - 0.95, 0);
+	cameraPoint.set(x - 3, Math.max(2.6, y + 1.2), innerWidth < 650 ? 9 : 6);
+	target.set(x + 0.6, Math.max(0.65, y - 0.5), 0);
 	camera.position.copy(cameraPoint);
 	camera.lookAt(target);
 }
@@ -161,11 +160,7 @@ function preview() {
 	arc.geometry = new T.BufferGeometry().setFromPoints(
 		[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(
 			(i) =>
-				new T.Vector3(
-					0.44 * i * Math.cos(a),
-					1.85 + 0.44 * i * Math.sin(a) - 0.005 * i * i,
-					0,
-				),
+				new T.Vector3(0.44 * i * Math.cos(a), 1.85 + 0.44 * i * Math.sin(a), 0),
 		),
 	);
 	arc.computeLineDistances();
@@ -179,6 +174,7 @@ function meter(value: number) {
 function ready() {
 	state = "ready";
 	angle.disabled = false;
+	shot?.dispose();
 	shot = undefined;
 	action.disabled = false;
 	action.textContent = "Giữ để lấy lực";
@@ -189,7 +185,8 @@ function ready() {
 	mark.visible = false;
 	arc.visible = true;
 	meter(0);
-	place(0, 1.6);
+	stone.rotation.z = 0;
+	place(0, 1.85);
 	preview();
 }
 function reset() {
@@ -211,16 +208,7 @@ function finish(distance: number | null) {
 		results.length === 3 ? "Kết thúc · 3 lượt" : "Lượt " + results.length;
 	get("reading").textContent =
 		distance === null ? "Phạm lỗi" : distance.toFixed(2) + " m";
-	if (shot && distance !== null) {
-		mark.visible = true;
-		mark.position.x = distance;
-		get("stats").textContent =
-			"Lý thuyết " +
-			shot.theory.toFixed(2) +
-			" m · Δ " +
-			((distance - shot.theory) * 100).toFixed(1) +
-			" cm";
-	} else get("stats").textContent = "Thả sớm hơn ở vùng xanh";
+	if (distance === null) get("stats").textContent = "Thả sớm hơn ở vùng xanh";
 	action.disabled = false;
 	action.textContent = results.length === 3 ? "Thi lại" : "Lượt tiếp theo";
 }
@@ -243,14 +231,24 @@ function release() {
 		finish(null);
 		return;
 	}
-	shot = flight(sdk, Number(angle.value), power);
+	shot = sdk.launchSphere({
+		angleDegrees: Number(angle.value),
+		massKg: 2,
+		radiusM: 0.25,
+		heightM: 1.6,
+		gravity: 9.81,
+		restitution: 0.38,
+		friction: 0.46,
+		rolling: 0.4,
+		impulseNs: 12 + 36 * power,
+	});
 	started = performance.now();
 	state = "air";
 	action.disabled = true;
 	action.textContent = "Đang bay…";
 	arc.visible = false;
 	get("phase").textContent =
-		shot.speed.toFixed(2) + " m/s · " + angle.value + "°";
+		shot.advance(0).speed.toFixed(2) + " m/s · " + angle.value + "°";
 	get("reading").textContent = "Đang bay";
 }
 action.onpointerdown = (e) => {
@@ -285,24 +283,32 @@ window.onresize = () => {
 	renderer.setSize(innerWidth, innerHeight);
 	camera.aspect = innerWidth / innerHeight;
 	camera.updateProjectionMatrix();
-	place(stone.position.x, stone.position.y - 0.25);
+	place(stone.position.x, stone.position.y);
 };
 window.dispatchEvent(new Event("resize"));
 ready();
 renderer.setAnimationLoop(() => {
-	const elapsed = Math.max(0, (performance.now() - started) / 1000);
+	if (document.hidden) return;
+	const now = performance.now();
+	const elapsed = Math.max(0, (now - started) / 1000);
 	if (state === "charge") {
 		meter(Math.min(1, elapsed / 1.7));
 		if (power >= 0.94) finish(null);
 	}
 	if (state === "air" && shot) {
-		const pt =
-			shot.path[Math.min(shot.path.length - 1, Math.floor(elapsed * hz))];
+		const pt = shot.advance(Math.min(1, elapsed));
+		started = now;
 		place(pt.x, pt.y);
-		stone.rotation.z = -elapsed * 6;
-		if (elapsed >= shot.seconds) {
-			place(shot.distance, 0);
-			finish(shot.distance);
+		stone.rotation.z = pt.rotationZ;
+		if (pt.firstContact !== null) {
+			mark.visible = true;
+			mark.position.x = pt.firstContact;
+			get("reading").textContent = pt.firstContact.toFixed(2) + " m";
+			get("stats").textContent =
+				"Vị trí " + pt.x.toFixed(2) + " m · " + pt.impacts + " va chạm";
+			action.textContent = pt.vy === 0 ? "Đang lăn…" : "Đang nảy…";
+			get("phase").textContent = "Chạm đất lần đầu";
+			if (pt.resting) finish(pt.firstContact);
 		}
 	}
 	renderer.render(scene, camera);

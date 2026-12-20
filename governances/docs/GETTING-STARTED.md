@@ -90,4 +90,4 @@ For the [native API](ARCHITECTURE.md#native-boundary--f22-review-proposal), run 
 
 Open dist/throw.html after building the Playground. Set the angle and hold the button or Space to charge. Release in green for a strong throw. Entering red costs one attempt. Three attempts make a match. Escape cancels a charge.
 
-PhysZ supplies the initial impulse and gravity to a 2 kg Cannon body at 120 Hz. Three.js plays back the computed path. The scoring plane represents first contact, with 1.6 m of vertical travel from release. The game interpolates the crossing and compares range with the continuous projectile equation. The orange ring, spin and turf are visual. The model excludes drag, wind and bounce.
+PhysZ advances a uniform 2 kg sphere at 120 Hz through flight, impact, sliding and rolling until rest. Three.js displays the SDK pose. The orange ring marks the first contact used for scoring. Flat ground and illustrative friction coefficients exclude wind, drag and irregular stone geometry.

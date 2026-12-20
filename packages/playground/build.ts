@@ -20,8 +20,6 @@ for (const [name, entry, template] of [
 	const licenses = await Promise.all(
 		["LICENSE", "dist/sdk/THIRD_PARTY_NOTICES"].map((f) => Bun.file(f).text()),
 	);
-	if (name === "throw")
-		licenses.push(await Bun.file("node_modules/cannon-es/LICENSE").text());
 	const notice =
 		name !== "playground"
 			? await Bun.file("node_modules/three/LICENSE").text()

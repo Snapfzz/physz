@@ -1,14 +1,20 @@
-# Đánh giá PhysZ
+# PhysZ benchmarks
 
-Chạy bun run eval và bun run benchmark tại root. Hai script tham chiếu dùng Node. [Mẫu ban đầu](results/js-reference-v1.json) chỉ đo phép truyền nhiệt giữa các cặp độc lập trong Float64Array. Không có runtime PhysZ, render, cấp phát world, WASM hoặc truyền dữ liệu qua biên.
+Run `bun run eval` before `bun run benchmark` from the workspace root. Both scripts use Node.js. A failed evaluation or incorrect benchmark result blocks acceptance.
 
-Mỗi kích thước dùng 10 lượt làm nóng, 100 lượt đo, mỗi lượt 300 tick ở bước mô phỏng 1/60 giây. Reset ngoài khoảng đo. JSON ghi p50 và p95 của thời gian trung bình mỗi tick trong từng lượt. Không diễn giải thành p95 từng tick. latest.json là kết quả cục bộ. Chỉ chép sang results/ sau review, giữ mốc cũ. So cùng máy, runtime, cấu hình build và workload.
+## Reading the reference sample
 
-## Điều kiện cho mỗi thay đổi
+The [initial sample](results/js-reference-v1.json) measures heat transfer between independent pairs in a Float64Array. It excludes world allocation, rendering, WebAssembly and data transfer across runtime boundaries.
 
-- Hiện tại chạy eval trước benchmark. Bất kỳ ca sai hoặc kết quả benchmark sai đều chặn. Ca nhiệt kiểm tra sai số 0,01 K, năng lượng tương đối 10⁻⁵, thứ tự nóng lạnh, tách liên kết ở đầu tick 120, nhiệt dung khác nhau và cấu hình lỗi.
-- Mốc 0 đưa cùng dữ liệu sang Rust và WASM. Khi có runtime, đo từng tick toàn đường xử lý, gồm lệnh và đọc trạng thái. Tách thời gian tải, JS/WASM, solver và render. Mục tiêu trong budgets.json là 2 ms p95 cho 100 cặp trên máy chuẩn. Timing máy khác chỉ để tham khảo. Chưa áp ngưỡng này cho JS tham chiếu.
-- Mốc 1 thêm eval vòng đời, world độc lập, lệnh cùng tick, replay và sai số tích lũy. Mỗi mô hình mới cần nghiệm hoặc dữ liệu đối chiếu, miền hợp lệ, ca biên và workload trước khi merge.
-- Mốc 2 đo bundle JS + WASM gzip từ consumer sạch. Chốt trần byte từ bản đầu đã duyệt. Chặn tăng trên 15% so với bản cùng cấu hình. Kiểm tra kiểu API, module không dùng, init/dispose lặp, RAM và tương thích preset.
-- Mốc 3–4 kiểm 30/60/120 FPS và replay cùng input trong Basic Science và Orbit. Chụp hình khi cần kiểm UI. Chỉ so pixel cùng nền tảng và trình duyệt. Không dùng hình ảnh thay cho số đo vật lý.
-- Mốc 5 tự động chạy trong gumpbox-dev. Lưu commit, nhãn máy công khai, target, phiên bản, cấu hình, số mẫu và lỗi tái hiện được. Nếu thiếu mốc, yêu cầu duyệt thủ công. Không tự ghi đè baseline khi test lỗi. Không đưa tên máy cá nhân, trace riêng hoặc secret vào artifact công khai.
+Each workload uses 10 warm-up batches and 100 measured batches. A batch advances 300 ticks at a simulated 60 Hz. Resets happen outside the timed interval. The reported p50 and p95 describe **batch averages per tick**. Individual ticks can take longer.
+
+Review local `latest.json` before copying it to `results/` under a new name. Preserve earlier versions. Compare matching hardware, runtime, build profile and workload. Never overwrite a baseline to resolve a failure.
+
+## Acceptance criteria by milestone
+
+- **Reference.** The [thermal evaluations](../evals/README.md) cover temperature tolerance, energy drift, temperature ordering, disconnection at tick 120, unequal capacities and invalid inputs.
+- **0.** Run the same fixtures on native Rust and WebAssembly. Once the runtime exists, measure individual ticks including commands and state reads. Break down loading, boundary crossings, solver work and rendering. The [budget](budgets.json) targets p95 below 2 ms for 100 pairs on a designated machine. Other environments are informational. This target excludes the current reference harness.
+- **1.** Evaluate lifecycle, isolated worlds, same-tick commands, replay and cumulative error. Every new model needs a reference, domain limits, edge cases and a workload before merge.
+- **2.** Measure compressed JS and WASM in a clean consumer. Set an absolute byte limit after reviewing the first sample. Block growth above 15% on equivalent builds. Check types, unused modules, repeated initialization and disposal, memory and preset compatibility.
+- **3–4.** Replay identical inputs in Basic Science and Orbit at 30, 60 and 120 FPS. Compare screenshots only on matched platforms and browsers. Retain numerical checks for the physics.
+- **5.** Automate checks in gumpbox-dev. Record revision, public machine label, target, versions, settings, sample count and reproducible failures. Require manual review for missing baselines. Keep private traces, personal hostnames and secrets out of artifacts.

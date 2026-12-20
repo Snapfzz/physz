@@ -1,40 +1,34 @@
-# Snapfzz PhysZ · Kế hoạch triển khai 20/12/2026
+# Snapfzz PhysZ implementation plan
 
-## Snapfzz và phạm vi mã nguồn mở
+20 December 2026 · [Current implementation](../README.md) · [Acceptance criteria](../benchmarks/README.md)
 
-Snapfzz duy trì PhysZ như framework OSS. Goozz UI là consumer tùy chọn. Giữ core, API, adapter chung, preset ví dụ, benchmark và eval chạy offline trong repo công khai dự kiến. Đề xuất Apache-2.0 cho mã mới, chờ chủ sở hữu chốt trước khi phát hành. Không đưa code game riêng vào fixture.
+## Scope and ownership
 
-Dịch vụ Snapfzz phát triển riêng, phụ thuộc một chiều vào bản phát hành PhysZ. Thử nghiệm đầu tiên sau v0.1 là chạy hàng loạt scenario headless, gửi phiên bản core, seed và preset, trả kết quả cùng báo cáo sai số. Cùng input phải đáp ứng cùng dung sai ở local và dịch vụ. Auth, quota, billing, storage và điều phối worker nằm ngoài framework. Chỉ xem xét multiplayer sau khi đo replay và độ trễ. Không bắt buộc kết nối dịch vụ khi chạy game.
+Snapfzz maintains PhysZ under [Apache-2.0](../LICENSE). The framework includes the core, public interfaces, shared adapters, example presets, benchmarks and offline evaluations. Goozz UI is an optional consumer. Keep proprietary game code out of fixtures.
 
-## Benchmark và eval từ ngày đầu
+Snapfzz services can consume a released version of PhysZ. After v0.1, a candidate experiment is to submit a core version, seed and preset for headless batch simulation and return results with an error report. Local and hosted runs must meet the same tolerances. Authentication, quotas, billing, storage and worker orchestration belong in the service. Evaluate replay and latency before pursuing multiplayer.
 
-[Quy trình, ngân sách và điều kiện duyệt](../benchmarks/README.md). Mốc chuẩn bị đã có harness JS tham chiếu. Mỗi mốc bên dưới phải bổ sung eval và benchmark tương ứng trước khi chuyển mốc. Mốc 0 ưu tiên tái sử dụng ca chuẩn trên native và WASM. Không trì hoãn việc đo tới cuối dự án. Sau v0.1, mỗi adapter native phải qua cùng bộ ca và có baseline riêng. Ước lượng cũ 13–21 ngày chỉ bao gồm bản thử web, chưa tính tự động hóa CI, dịch vụ hoặc công bố OSS.
+Use the full name Snapfzz PhysZ to distinguish the project from [Fusion Engine Labs](https://github.com/Fusion-Engine-Labs/physZ), [another PhysZ repository](https://github.com/egorusakov373-design/PhysZ) and [ZXEngine](https://github.com/AshenvaleZX/ZXEngine). The proposed npm name is `@snapfzz/physz`. Registry reservation and trademark clearance remain unconfirmed.
 
+## Design principles
 
-## Mục tiêu runtime
-Từ một cấu hình có đơn vị rõ ràng, tái tạo cùng quy luật trong nhiều game. Vòng đời giống một framework ứng dụng. Module khai báo dữ liệu cần đọc, đại lượng đóng góp và sự kiện đầu ra. Server mặc định nằm trong tiến trình game. Không cần HTTP, cơ sở dữ liệu, tài khoản hay máy chủ mạng.
+Games declare the laws that apply. PhysZ schedules the systems, validates their results and publishes events. A world runs inside the game process or headlessly, without a network service, account, generator or CLI.
 
-Tên PhysZ đã xuất hiện ở [Fusion Engine Labs](https://github.com/Fusion-Engine-Labs/physZ), [một repo khác](https://github.com/egorusakov373-design/PhysZ) và [ZXEngine](https://github.com/AshenvaleZX/ZXEngine). Dùng đầy đủ Snapfzz PhysZ. Tại ngày khảo sát không tìm thấy snapfzz/physz qua git ls-remote, npm công khai trả 404 cho @snapfzz/physz. Chưa giữ tên hay xác minh nhãn hiệu.
+- **Inversion of control.** The host supplies time, input and engine data. PhysZ owns the order of force calculations, energy exchange and validation.
+- **Explicit dependencies.** Modules declare inputs, services and parameters. At creation, bind each requirement to exactly one provider. For example, thermal contacts can come from declared links or a Cannon adapter. Prefer typed constructors over runtime reflection.
+- **Composition.** Systems read the same starting snapshot and contribute changes. One owner commits each result. Distinguish previous-tick reads from same-tick dependencies. Reject missing providers, duplicate writers and same-tick cycles before execution.
+- **Portability.** Keep physics independent of meshes and cameras. Each model declares units, domain limits, test cases, tolerances and workload. Adding a second module should leave the game loop unchanged.
 
-## Triết lý framework
+## Proposed interfaces
 
-Game khai báo **quy luật nào áp dụng**. PhysZ chịu trách nhiệm **khi nào và theo thứ tự nào các hệ chạy**. Game chỉ cấp thời gian, input và dữ liệu engine. Một world là một physics server trong tiến trình, có thể chạy không renderer. Không yêu cầu mạng, starter, trình tạo dự án hay CLI.
-
-- **Đảo ngược quyền điều khiển.** Framework gọi các hệ theo vòng đời đã định. Không để từng game tự ghép thứ tự tính lực, trao đổi nhiệt và kiểm tra kết quả.
-- **Module và cấp phát phụ thuộc.** Module công bố dữ liệu đầu vào, dịch vụ cung cấp và tham số. Khi tạo world, framework nối từng nhu cầu với đúng một nguồn, chẳng hạn module nhiệt nhận contact từ liên kết khai báo hoặc adapter Cannon. Dùng kiểu dữ liệu và hàm khởi tạo tường minh. Không cần reflection, decorator hay container DI tổng quát.
-- **Kết hợp có kiểm soát.** Hệ đọc cùng trạng thái đầu bước, trả đóng góp. Chỉ một nơi ghi trạng thái cuối. Phân biệt dữ liệu đọc từ tick trước với phụ thuộc cùng tick. Báo lỗi thiếu nguồn, trùng quyền ghi hoặc chu trình cùng tick trước khi chạy.
-- **Độc lập nền tảng.** Công thức không biết mesh, camera hay engine. Mỗi module có đơn vị, miền hợp lệ, ca kiểm tra, dung sai và chi phí tính toán riêng. Thêm module thứ hai mà không sửa vòng lặp của game là tiêu chí thiết kế.
-
-## Ngôn ngữ và API
-
-| Bề mặt | Ngôn ngữ | Trách nhiệm |
+| Surface | Language | Responsibility |
 |---|---|---|
-| API chính v0.1 | TypeScript, phát hành ESM JavaScript và .d.ts | Khai báo world, nhận lệnh, đọc kết quả trong game Three.js hoặc web thuần |
-| Lõi và module vật lý dùng chung | Rust | Công thức, lịch tick, trạng thái, kiểm tra dữ liệu và quy tắc bảo toàn |
-| Cầu nối web | Rust qua wasm-bindgen, WebAssembly | Khởi tạo bất đồng bộ một lần, trao đổi dữ liệu theo lô |
-| Native sau v0.1 | Rust xuất C ABI | Unity gọi từ C#, Godot dùng GDScript qua GDExtension C++, Unreal dùng C++ và Blueprint |
+| Web | TypeScript with ESM and declarations | Configure worlds, submit commands and read state from Three.js or plain JavaScript |
+| Core | Rust | Shared formulas, scheduling, validation and conservation rules |
+| Web bridge | Rust with wasm-bindgen | Initialize WASM asynchronously and transfer state in batches |
+| Native bridge | Versioned C ABI | Support Unity C#, Godot GDScript via C++ GDExtension and Unreal C++ or Blueprint |
 
-Chọn object TypeScript có kiểu để cấu hình. Dùng cùng schema cho preset và fixture, không tạo ngôn ngữ mới. Logic vật lý muốn chia sẻ giữa các đích viết bằng Rust. Adapter xử lý input, contact và hiển thị riêng của game. Tên phương thức là đề xuất để duyệt trước khi viết SDK.
+Use typed configuration objects with a shared preset and fixture schema. Keep engine-specific input, contact and display logic in adapters. The example below is a design proposal. The current SDK exports types only.
 
 ```ts
 import { PhysZ, thermal } from '@snapfzz/physz'
@@ -53,7 +47,7 @@ const world = await PhysZ.create({
 world.enqueue({ tick: 120, type: 'thermal.setConductance',
                 link: 'ab', conductanceWPerK: 5 })
 
-// Gọi từ vòng lặp sẵn có của game, dtSeconds tính bằng giây.
+// Called by the existing game loop with elapsed seconds.
 function update(dtSeconds: number) {
   world.advance(dtSeconds)
   return world.readState()
@@ -64,53 +58,49 @@ function dispose() {
 }
 ```
 
-Ví dụ có thay đổi G nên dùng ca nghiệm từng đoạn để đối chiếu. Ca chuẩn G cố định bên dưới bỏ lệnh enqueue. Bản đầu chỉ chấp nhận các cặp nhiệt độc lập. Từ chối hai liên kết cùng chia sẻ một vật cho đến khi có solver mạng.
+The example changes conductance at tick 120. Compare against a piecewise solution. Omit the command for the constant-conductance reference. Reject overlapping pairs until a network solver is available.
 
-## Vòng đời và hợp đồng của world
+## World lifecycle
 
-1. **Create.** Kiểm tra cấu hình ở biên Rust, nối phụ thuộc, chuẩn bị buffer và khởi tạo theo thứ tự phụ thuộc. Nếu lỗi, giải phóng phần đã tạo và trả mã lỗi kèm đường dẫn tham số.
-2. **Advance.** Game có delta biến thiên dùng advance(seconds). Host có fixed tick gọi step() một lần mỗi bước đã khớp tần số. Cấm trộn hai chế độ trên một world. Không mở vòng render riêng.
-3. **Tick.** Bắt đầu từ tick 1. Áp lệnh trước tính toán theo thứ tự đăng ký, từ chối tick đã qua. Đọc snapshot, tính đóng góp, chạy solver thuộc quyền PhysZ nếu có, kiểm tra trước khi ghi kết quả. Khi xuất hiện NaN, dừng world ở trạng thái hợp lệ gần nhất và báo module, tick, body. Không tua lại solver ngoài.
-4. **Publish.** readState() chỉ đọc trạng thái đã hoàn thành. Phát sự kiện sau khi ghi, callback chỉ được đặt lệnh cho tick sau. Tránh callback xuyên WASM theo từng vật. Tách cảnh báo sai số khỏi lỗi input.
-5. **Dispose.** Giải phóng theo thứ tự ngược, bỏ listener và lệnh chờ. Cho phép dispose lặp. Từ chối step sau khi hủy.
+1. **Create.** Validate inputs at the Rust boundary, resolve providers, allocate buffers and initialize in dependency order. On failure release initialized resources and return an error code and parameter path.
+2. **Advance.** Use advance(seconds) for variable frame deltas or step() once per matching host tick. Reject mixed clocks. Reuse the host accumulator and render loop where present.
+3. **Tick.** Number ticks from one. Apply queued commands in insertion order before computing the next state. Reject past commands. Collect contributions, run any owned solver and validate before committing. On nonfinite output stop at the last valid state and report module, body and tick. An external solver cannot be rewound by PhysZ.
+4. **Publish.** Expose committed state through readState(). Emit events in stable ID order. Callbacks can only enqueue future commands. Batch WASM transfers, avoid frame-by-frame JSON and distinguish tolerance warnings from invalid inputs.
+5. **Dispose.** Release resources in reverse order, clear listeners and pending commands, allow repeated disposal and reject later steps. Worlds must remain independent.
 
-## Kiến trúc
+## Runtime boundaries
 
-- Hai crate Rust core và thermal, mô hình thuần và fixture độc lập renderer. Thêm glam cho toán vector, Serde khi cần preset, wasm-bindgen ở biên web. API TypeScript theo hợp đồng ở trên.
-- Backend cơ học tùy chọn. Rapier cho cảnh web mới cần rigid body, Cannon cho Orbit. Khi host điều khiển solver, PhysZ chỉ đưa đóng góp trước bước và nhận contact sau bước cho tick tiếp theo. Khi PhysZ điều khiển thì gọi solver một lần mỗi tick. Không áp gravity hai lần.
-- Chuẩn nội bộ SI, Y lên, thuận tay phải. Adapter chuyển orientation, chiều dài và vận tốc theo cơ sở. upAxis Y hoặc Z là cài đặt lúc tạo world. Vector gravity độc lập để hỗ trợ môi trường đặc biệt. Với Unreal mặc định (x,y,z) thành 100 × (−z,x,y) cho vị trí cm. Kiểm tra dấu quay riêng. Không nhân mọi tham số với scale mesh.
-- Mỗi tick nhận lệnh theo tick và thứ tự, chụp trạng thái, tính đóng góp từ cùng snapshot, tổng hợp, chạy solver nếu sở hữu, cập nhật contact, phát sự kiện ổn định theo ID. Dùng fixed step thử 60 Hz, render nội suy. Host đã có accumulator thì dùng lại. Không serialize JSON mỗi frame. Mỗi world giải phóng được độc lập.
-- Preset versioned gồm môi trường, vật liệu và body. Tham số nóng thay tại biên tick có kiểm tra miền. Thay solver hoặc hệ trục cần tái tạo world. Phân biệt hệ số dẫn nhiệt vật liệu W/(m·K) với độ dẫn của liên kết W/K. Từ chối giá trị không hữu hạn, khối lượng hoặc nhiệt dung không dương, độ dẫn âm, ID không tồn tại và cấu hình solver mâu thuẫn.
+- Start with core and thermal Rust crates. Consider glam for vectors and Serde for presets when needed. Use a fixed 60 Hz trial with interpolated rendering.
+- Mechanics is optional. Consider Rapier for new web games and keep Cannon in Orbit. If the host owns the solver, submit contributions before its step and read contacts afterward for the next tick. Otherwise advance the owned solver once. Apply gravity once.
+- Use SI units and a right-handed Y-up frame internally. Set the adapter up axis to Y or Z at creation. Gravity is an independent vector. For Unreal default positions in centimeters use 100 × (−z, x, y). Test rotations separately. Mesh scale does not determine physical units.
+- Version environment, material and body presets. Validate live changes at tick boundaries. Recreate the world when changing solver or axes. Distinguish conductivity in W/(m·K) from link conductance in W/K. Reject nonfinite values, nonpositive mass or heat capacity, negative conductance, unknown IDs and conflicting solvers.
 
-## Backlog theo thứ tự phụ thuộc
+## Web prototype milestones
 
-Ước lượng ngày công cho một người, chưa gồm thời gian chờ thiết bị. Mỗi mốc có thể dừng để đánh giá.
+Every milestone adds [evaluation cases](../evals/README.md) and [measurements](../benchmarks/README.md). The JavaScript reference is the starting point. Native adapters need their own baselines.
 
-| Mốc | Công việc và đầu ra | Nghiệm thu | Ngày |
-|---|---|---|---:|
-| 0 | Chốt schema, quy ước đơn vị, eval, benchmark, fixture và phạm vi license. Lập Rust crate và smoke build WASM trong VM. | Một fixture chạy được native và trình duyệt, khóa dependency. | 1–2 |
-| 1 | World, nối phụ thuộc, tick, command queue, thermal hai vật, trạng thái contact bật/tắt, reset và snapshot. | Qua ca chuẩn, từ chối phụ thuộc thiếu, trùng hoặc vòng. Hai world độc lập. | 3–4 |
-| 2 | Web bindings, ESM, types, lifecycle và preset. | Kiểm tra kiểu và chạy ví dụ API từ gói sạch trong trang Three.js có sẵn. Thay G đúng tick, hủy và tạo lại world, không cần Rust ở game. | 3–5 |
-| 3 | Gắn Basic Science bằng scene riêng. Test tĩnh, pause, điều hướng và cleanup. | Đồ thị nhiệt độ và sai số bằng UI hiện có, so nghiệm đúng với mô phỏng, không tăng tải bài khác. | 2–3 |
-| 4 | Thử tái sử dụng trên Orbit với cannon-es, một cặp thùng có trao đổi nhiệt. | Không thay đổi chuyển động, test cargo cũ vẫn qua, dừng truyền nhiệt khi tách. | 2–4 |
-| 5 | Kiểm performance, license, tài liệu nhúng và package thử nội bộ. | Đạt điều kiện phát hành bên dưới, có báo cáo giới hạn và cách quay lại bản trước. | 2–3 |
+| Milestone | Work and acceptance criteria | Person-days |
+|---|---|---:|
+| 0 | Settle units, schema and dependency licenses. Lock dependencies and run a shared fixture on native Rust and browser WASM. Resolve toolchain failures before expanding the model set. | 1–2 |
+| 1 | Implement world creation, scheduling, thermal contacts, reset and snapshots. Reject invalid dependency graphs and isolate two worlds. | 3–4 |
+| 2 | Ship a trial ESM build with types and presets to a clean Three.js consumer. Verify the example, tick-specific changes and recreation without a Rust install in the game. | 3–5 |
+| 3 | Add a Basic Science scene. Plot temperature and error. Verify static mode, pause, navigation and cleanup without loading PhysZ for unrelated lessons. | 2–3 |
+| 4 | Use cannon-es contacts between two Orbit cargo boxes. Stop heat transfer on separation. Preserve motion and existing cargo tests. Keep camera and mesh dependencies outside core. | 2–4 |
+| 5 | Review performance, licensing, embedding docs, package contents, known limits and rollback before an internal trial. | 2–3 |
 
-Tổng 13–21 ngày công cho bản thử web. Nếu mốc 0 chưa chạy WASM, giải quyết toolchain trước khi phát triển thêm module. Nếu mốc 4 cần sửa lõi để biết camera hay mesh, sửa lại ranh giới adapter.
+The 13–21 person-day estimate covers one developer on the web prototype. It excludes hardware delays, CI automation, services and public release.
 
-## Ca chuẩn và kiểm tra
+## Reference and integration checks
 
-Hai vật cô lập có nhiệt dung C₁=C₂=100 J/K, nhiệt độ 350 K và 250 K, độ dẫn G=10 W/K. Nhiệt độ cân bằng 300 K. Khi tiếp xúc liên tục, chênh lệch sau t giây là 100 exp(−0,2t) K. Sau 5 s kỳ vọng khoảng 318,394 K và 281,606 K. Dùng nghiệm cặp chính xác cho mô hình hai vật, phân bổ năng lượng bằng nhau trái dấu. Khi G=0 hoặc ngắt liên kết, nhiệt độ đứng yên. Chưa suy rộng nghiệm hai vật sang mạng nhiều liên kết.
+For two isolated bodies with heat capacities of 100 J/K, initial temperatures of 350 K and 250 K and conductance of 10 W/K, the temperature gap after t seconds is 100 exp(−0.2t) K. At five seconds expect 318.394 K and 281.606 K. The equilibrium limit is 300 K. Transfer equal and opposite energy. Zero conductance or separation must stop exchange.
 
-- Sai số thử ban đầu ≤0,01 K sau 5 s và sai lệch tổng năng lượng tương đối ≤10⁻⁵ tính theo tổng CᵢTᵢ ban đầu dương. Test thêm C khác nhau, trạng thái cân bằng và đổi G tại tick 120. Không đảo nóng lạnh.
-- Phát cùng lệnh ở cùng tick khi render 30/60/120 FPS. So tại tick 300. Thử tháo scene khi đang tải, dispose lặp, không có RAF kép, không cấp phát buffer theo từng body mỗi tick.
-- Basic Science dùng scene-runner.js gọi mount đồng bộ sau import. Đợi WASM trước mount, xử lý update(0, STATIC_T). Orbit dùng cargo.js có vòng step sẵn, nhận tiếp xúc sau world.step. Không sửa Space Inhabitats trước khi kiểm chứng Orbit.
-- Đo p50/p95 tại 20, 100, 500 cặp độc lập, so với scene tắt PhysZ sau warm-up. Mục tiêu thử p95 phần PhysZ dưới 2 ms cho 100 cặp trên máy thử desktop đã ghi cấu hình. Báo riêng mobile, thời gian tải, kích thước gzip và bộ nhớ. Không tuyên bố 60 FPS toàn game dựa vào riêng số này.
+- Target 0.01 K absolute error at five seconds and relative energy drift at most 10⁻⁵ against positive initial total energy. Test unequal capacities, equilibrium and a change on tick 120. Temperatures must never cross.
+- Compare tick 300 under identical commands at 30, 60 and 120 render FPS. Test teardown during loading and repeated disposal. Avoid duplicate animation loops and per-body buffer allocation each tick.
+- Basic Science calls mount synchronously after import in scene-runner.js. Await WASM before mounting and support update(0, STATIC_T). In Orbit, read contacts after world.step in cargo.js. Validate Orbit before changing Space Inhabitats.
+- After warm-up compare scenes with PhysZ enabled and disabled for 20, 100 and 500 pairs. Record p50 and p95, memory, load time, compressed size and separate mobile results. The 100-pair desktop goal of 2 ms p95 covers PhysZ alone. Measure full-frame performance separately.
 
-## Sau bản thử
+## Beyond the prototype
 
-1. Thêm bộ lực trường và lực nổi, backend Rapier cho game mới. Tái dùng preset qua hai solver. Sau đó mới xét liên kết gãy, chất lưu, quang và điện từ theo game cần.
-2. C ABI versioned dùng handle, buffer theo lô và mã lỗi. Chọn một native adapter theo project thực. Unity UPM + C#, Godot GDExtension, Unreal Runtime plugin. Mỗi adapter phải chạy fixture chuẩn, kiểm tra quy đổi trục và build được player ngoài editor.
+Add fields, buoyancy and Rapier, then try one preset across two solvers. Prioritize breakable links, fluids, optics and electromagnetism by game needs. Introduce a C ABI with handles, batched buffers and error codes when a native project needs it. Each Unity, Godot or Unreal integration must pass the fixtures, axis conversions and an exported player build.
 
-## Phát hành và trách nhiệm
-
-Chỉnh source trên Mac. Cài, build, test, server và deploy trong checkout cô lập gumpbox-dev theo quy ước workspace, không mount, không đưa secrets. Trước phát hành kiểm kê Cargo/npm theo target, mã sinh, WASM, font và asset. Ưu tiên MIT, BSD và Apache-2.0, giữ bản quyền, license, NOTICE và dấu thay đổi áp dụng. Dừng phát hành nếu thiếu quyền. Chưa chốt license phát hành. Repo, package và demo chưa công bố.
+Follow the [validation runbook](../governances/runbooks/RB-001-check.md) and [workspace rules](../AGENTS.md). Before distributing, review target-specific Cargo and npm dependencies, generated code, WASM, fonts and assets. Prefer MIT, BSD and Apache-2.0. Retain applicable copyright, license, NOTICE and modification notices. Block distribution where rights remain unclear.

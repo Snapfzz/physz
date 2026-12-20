@@ -8,7 +8,7 @@ import {
 	verifyReplay,
 } from "./application.js";
 import {
-	flightBatch,
+	createMotion,
 	massProperties,
 	registryEdit,
 	spherePairs,
@@ -349,36 +349,35 @@ export function assessWorld(input: Assessment) {
 	return freeze({ world: w, result });
 }
 
-function integrate(s: Snapshot, g: number, hz: number) {
+function integrate(
+	s: Snapshot,
+	g: number,
+	hz: number,
+	motion: ReturnType<typeof createMotion>,
+	rebuild: boolean,
+) {
 	const active = s.bodies.filter(
 		(b) => b.positionM && b.orientation && b.source.role !== "static",
 	);
-	const limit = 1024;
-	const data = new Float64Array(14 * Math.min(limit, active.length));
-	for (let start = 0; start < active.length; start += limit) {
-		const count = Math.min(limit, active.length - start);
-		for (let i = 0; i < count; i++) {
-			const b = active[start + i],
-				k = i * 14;
-			data.set(b.positionM!, k);
-			data.set(b.velocityMps, k + 3);
-			data.set(b.orientation!, k + 6);
-			data.set(b.angularRadps, k + 10);
-			data[k + 13] = b.source.role === "dynamic" ? g : 0;
+	let rows: Float64Array | undefined;
+	if (rebuild) {
+		rows = new Float64Array(active.length * 14);
+		for (const [i, b] of active.entries()) {
+			const k = i * 14;
+			rows.set(b.positionM!, k);
+			rows.set(b.velocityMps, k + 3);
+			rows.set(b.orientation!, k + 6);
+			rows.set(b.angularRadps, k + 10);
+			rows[k + 13] = b.source.role === "dynamic" ? g : 0;
 		}
-		try {
-			flightBatch(data.subarray(0, count * 14), hz);
-		} catch (error) {
-			if (typeof error !== "string") throw error;
-			throw RangeError(error);
-		}
-		for (let i = 0; i < count; i++) {
-			const b = active[start + i],
-				k = i * 14;
-			b.positionM = [data[k], data[k + 1], data[k + 2]];
-			b.velocityMps = [data[k + 3], data[k + 4], data[k + 5]];
-			b.orientation = [data[k + 6], data[k + 7], data[k + 8], data[k + 9]];
-		}
+	}
+	const data = motion.stage(rows, hz);
+	requireAt(data.length === active.length * 14, "motion.rows");
+	for (const [i, b] of active.entries()) {
+		const k = i * 14;
+		b.positionM = [data[k], data[k + 1], data[k + 2]];
+		b.velocityMps = [data[k + 3], data[k + 4], data[k + 5]];
+		b.orientation = [data[k + 6], data[k + 7], data[k + 8], data[k + 9]];
 	}
 	if (!s.links.length) return;
 	const byId = new Map(s.bodies.map((b) => [b.id, b]));
@@ -532,33 +531,39 @@ function prepare(input: Simulation) {
 		}
 		return next;
 	}
-	const plugin: Plugin = {
-		id: "entities",
-		revision: "4",
-		phase: "integration",
-		config,
-		create() {
-			return {
-				initial,
-				update({ previous, commands }) {
-					requireAt(commands.length <= 1, "edit.batch");
-					const changes = commands[0] ?? [];
-					requireAt(Array.isArray(changes), "edit");
-					const prior = previous.entities as Snapshot;
-					const s = changes.length
-						? apply(prior, changes as Edit[])
-						: { ...prior, bodies: prior.bodies.map((b) => ({ ...b })) };
-					integrate(s, gravity, hz);
-					return s;
-				},
-			};
-		},
-	};
-	return {
-		config,
-		apply,
-		create: () => createApplication(hz, [plugin], maxCatchUp),
-	};
+	function create() {
+		let motion: ReturnType<typeof createMotion>;
+		const plugin: Plugin = {
+			id: "entities",
+			revision: "4",
+			phase: "integration",
+			config,
+			create() {
+				motion = createMotion();
+				return {
+					dispose: () => motion.free(),
+					initial,
+					update({ previous, commands, tick }) {
+						requireAt(commands.length <= 1, "edit.batch");
+						const changes = commands[0] ?? [];
+						requireAt(Array.isArray(changes), "edit");
+						const prior = previous.entities as Snapshot;
+						const s = changes.length
+							? apply(prior, changes as Edit[])
+							: { ...prior, bodies: prior.bodies.map((b) => ({ ...b })) };
+						integrate(s, gravity, hz, motion, tick === 1 || changes.length > 0);
+						return s;
+					},
+				};
+			},
+		};
+		const app = createApplication(hz, [plugin], maxCatchUp);
+		app.onCommit(() => {
+			requireAt(motion.commit(), "motion.commit");
+		});
+		return app;
+	}
+	return { config, apply, create };
 }
 
 export function resolveWorld(input: Simulation) {

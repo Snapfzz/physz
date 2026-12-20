@@ -20,6 +20,7 @@ enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 thread_local! {
+    static MOTION:RefCell<HashMap<u64,physz_core::flight::Motion>>=RefCell::new(HashMap::new());
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
     static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
 }
@@ -46,6 +47,81 @@ fn check<T>(p: *const T) -> Result<()> {
 #[allow(unsafe_code)]
 mod ffi {
     use super::*;
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_create(out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let id = NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+                .map_err(|_| Error::Limit)?;
+            MOTION.with_borrow_mut(|all| all.insert(id, Default::default()));
+            // SAFETY: caller provides a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_stage(
+        id: u64,
+        rows: *const f64,
+        length: u32,
+        hz: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            MOTION.with_borrow_mut(|all| {
+                let motion = all.get_mut(&id).ok_or(Error::Handle)?;
+                motion.discard();
+                let replacement = if rows.is_null() {
+                    if length != 0 {
+                        return Err(Error::Pointer);
+                    }
+                    None
+                } else {
+                    check(rows)?;
+                    if length as usize > isize::MAX as usize / 8 {
+                        return Err(Error::Limit);
+                    }
+                    // SAFETY: caller provides length initialized doubles.
+                    Some(unsafe { std::slice::from_raw_parts(rows, length as usize) })
+                };
+                let required = replacement.map_or_else(|| motion.len_words(), |v| v.len());
+                if required > capacity as usize {
+                    return Err(Error::Short);
+                }
+                if required > 0 {
+                    check(out)?;
+                }
+                let result = motion.stage(replacement, hz).ok_or(Error::Step)?;
+                if !result.is_empty() {
+                    // SAFETY: output capacity covers one result per input value.
+                    unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
+                }
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_motion_commit(id: u64) -> i32 {
+        boundary(|| {
+            MOTION.with_borrow_mut(|all| {
+                all.get_mut(&id)
+                    .ok_or(Error::Handle)?
+                    .commit()
+                    .then_some(())
+                    .ok_or(Error::Step)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_motion_destroy(id: u64) -> i32 {
+        boundary(|| MOTION.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
+    }
 
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_replay_frames(

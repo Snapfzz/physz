@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+	createMotion,
 	flightBatch,
 	registryEdit,
 	spherePairs,
@@ -72,6 +73,7 @@ for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
 	rows.set(state, 14);
 	rows[27] = g;
 	const beforeRows = rows.slice();
+	const motion = createMotion();
 	const check = (values: number[]) => {
 		assert.equal(values.length, 13);
 		for (let i = 0; i < 10; i++)
@@ -81,15 +83,28 @@ for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
 	if (valid) {
 		flightStep(state, g, hz);
 		check([...state]);
+		const staged = motion.stage(rows, hz);
+		assert.ok(motion.commit());
+		assert.equal(motion.commit(), false);
 		flightBatch(rows, hz);
+		assert.deepEqual(staged, rows);
+		assert.equal(motion.stage(undefined, 1)[0], rows[0] + 1);
+		assert.throws(() => motion.stage(undefined, 0));
+		assert.equal(motion.commit(), false);
+		assert.equal(motion.stage(undefined, 1)[0], rows[0] + 1);
+		assert.equal(motion.stage(new Float64Array(), 1).length, 0);
+		assert.ok(motion.commit());
 		check([...rows.slice(14, 27)]);
 		assert.equal(rows[0], 1 / hz);
 	} else {
+		assert.throws(() => motion.stage(rows, hz));
+		assert.equal(motion.commit(), false);
 		assert.throws(() => flightStep(state, g, hz));
 		assert.throws(() => flightBatch(rows, hz));
 		assert.deepEqual(rows, beforeRows);
 		assert.deepEqual([...state], data.slice(0, 13));
 	}
+	motion.free();
 	const [x, y, z, u, v, w, i, j, k, r, ax, ay, az] = data;
 	const load = () =>
 		createWorld({

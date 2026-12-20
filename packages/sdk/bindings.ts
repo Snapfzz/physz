@@ -6,6 +6,7 @@ import {
 	flight_step,
 	hydrostatic,
 	initSync,
+	MotionBuffer,
 	mass_properties,
 	registry_edit,
 	replay_frames,
@@ -88,3 +89,9 @@ export const replayFrames: (
 	ticks: number,
 	host: { frame(tick: number): boolean },
 ) => number = replay_frames;
+
+export const createMotion: () => {
+	stage(rows: Float64Array | undefined, hz: number): Float64Array;
+	commit(): boolean;
+	free(): void;
+} = () => MotionBuffer.empty();

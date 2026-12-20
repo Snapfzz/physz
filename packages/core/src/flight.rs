@@ -64,7 +64,13 @@ fn flight_v1() {
         packed.extend_from_slice(&v[3..16]);
         packed.push(v[1]);
         let before = packed.clone();
+        let mut store = Motion::default();
+        let candidate = store.stage(Some(&packed), v[0] as u32).map(<[f64]>::to_vec);
         assert_eq!(batch(&mut packed, v[0] as u32).is_some(), result.is_some());
+        assert_eq!(store.commit(), result.is_some());
+        if let Some(values) = candidate {
+            assert_eq!(values, packed);
+        }
         if v[2] == 0.0 {
             assert_eq!(packed, before);
             assert!(result.is_none());
@@ -77,4 +83,67 @@ fn flight_v1() {
             assert!((a - b).abs() < 1e-12);
         }
     }
+}
+
+/// Per-world motion buffers. Rebuild the row set on membership changes only.
+#[derive(Default)]
+pub struct Motion {
+    committed: Vec<f64>,
+    candidate: Vec<f64>,
+    staged: bool,
+}
+
+impl Motion {
+    pub fn len_words(&self) -> usize {
+        self.committed.len()
+    }
+    pub fn discard(&mut self) {
+        self.staged = false;
+    }
+    /// None reuses the last committed rows. An empty replacement clears all bodies.
+    pub fn stage(&mut self, replacement: Option<&[f64]>, hz: u32) -> Option<&[f64]> {
+        self.staged = false;
+        let source = replacement.unwrap_or(&self.committed);
+        if hz == 0 || !source.len().is_multiple_of(14) {
+            return None;
+        }
+        self.candidate.clear();
+        self.candidate.reserve(source.len());
+        for row in source.as_chunks::<14>().0 {
+            self.candidate
+                .extend(step(row[..13].try_into().ok()?, row[13], hz)?);
+            self.candidate.push(row[13]);
+        }
+        self.staged = true;
+        Some(&self.candidate)
+    }
+
+    pub fn commit(&mut self) -> bool {
+        if !self.staged {
+            return false;
+        }
+        std::mem::swap(&mut self.committed, &mut self.candidate);
+        self.staged = false;
+        true
+    }
+}
+
+#[test]
+fn motion_v1() {
+    let mut m = Motion::default();
+    let mut row = [0.; 14];
+    row[3] = 1.;
+    row[9] = 1.;
+    assert_eq!(m.stage(Some(&row), 1).unwrap()[0], 1.);
+    assert!(m.commit());
+    assert_eq!(m.stage(None, 1).unwrap()[0], 2.);
+    row[9] = 0.;
+    assert!(m.stage(Some(&row), 1).is_none());
+    assert!(!m.commit());
+    assert_eq!(m.stage(None, 1).unwrap()[0], 2.);
+    assert!(m.commit());
+    assert!(!m.commit());
+    assert!(m.stage(Some(&[]), 1).unwrap().is_empty());
+    assert!(m.commit());
+    assert!(m.stage(None, 1).unwrap().is_empty());
 }

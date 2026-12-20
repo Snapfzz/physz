@@ -83,6 +83,14 @@ PhysZStatus physz_v1_timeline_destroy(PhysZHandle id);
    the first divergent tick or zero for agreement. Failure preserves first. */
 typedef int32_t (*PhysZReplayFrame)(void *host, uint32_t tick);
 PhysZStatus physz_v1_replay_frames(uint32_t ticks, void *host, PhysZReplayFrame frame, uint32_t *first);
+/* Persistent flight rows in flight_batch layout. Counts in doubles.
+   NULL,0 reuses committed state. A non-null pointer with zero length clears
+   all rows. Each stage supersedes pending work. Commit once after success. */
+PhysZStatus physz_v1_motion_create(PhysZHandle *out);
+PhysZStatus physz_v1_motion_stage(PhysZHandle id, const double *rows, uint32_t length,
+    uint32_t hz, double *out, uint32_t capacity);
+PhysZStatus physz_v1_motion_commit(PhysZHandle id);
+PhysZStatus physz_v1_motion_destroy(PhysZHandle id);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

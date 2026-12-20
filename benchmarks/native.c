@@ -66,7 +66,25 @@ int main(void) {
         double packed[28] = {[3]=1, [9]=1};
         for (int i=0;i<13;i++) packed[14+i]=row[3+i];
         packed[27]=row[1];
+        PhysZHandle motion=0;
+        double candidate[28]={999};
+        assert(physz_v1_motion_create(&motion)==PHYSZ_OK);
+        assert(physz_v1_motion_stage(motion,packed,28,(uint32_t)row[0],candidate,28)==status);
+        assert(physz_v1_motion_commit(motion)==status);
+        assert(physz_v1_motion_commit(motion)==PHYSZ_STEP);
         assert(physz_v1_flight_batch(packed,28,(uint32_t)row[0])==status);
+        if(status==PHYSZ_OK){
+            for(int k=0;k<28;k++)assert(candidate[k]==packed[k]);
+            assert(physz_v1_motion_stage(motion,NULL,0,1,candidate,27)==PHYSZ_SHORT_BUFFER);
+            assert(physz_v1_motion_stage(motion,NULL,0,1,candidate,28)==PHYSZ_OK);
+            assert(candidate[0]==packed[0]+1);
+            assert(physz_v1_motion_stage(motion,NULL,0,0,candidate,28)==PHYSZ_STEP);
+            assert(physz_v1_motion_commit(motion)==PHYSZ_STEP);
+            assert(physz_v1_motion_stage(motion,NULL,0,1,candidate,28)==PHYSZ_OK);
+            assert(candidate[0]==packed[0]+1);
+        }else assert(candidate[0]==999);
+        assert(physz_v1_motion_destroy(motion)==PHYSZ_OK);
+        assert(physz_v1_motion_commit(motion)==PHYSZ_INVALID_HANDLE);
         assert(packed[0]==(row[2]?1.0/row[0]:0));
         for (int i=0;i<13;i++) assert(packed[14+i]==state[i]);
         for (int i = 0; i < 13; i++) {

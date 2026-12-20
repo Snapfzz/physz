@@ -160,3 +160,24 @@ mod replay_driver {
         physz_core::timeline::replay(ticks, |tick| host.frame(tick))
     }
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+#[derive(Default)]
+pub struct MotionBuffer(physz_core::flight::Motion);
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+impl MotionBuffer {
+    pub fn empty() -> Self {
+        Self::default()
+    }
+    pub fn stage(&mut self, rows: Option<Vec<f64>>, hz: u32) -> Result<Vec<f64>, String> {
+        Ok(self
+            .0
+            .stage(rows.as_deref(), hz)
+            .ok_or("Invalid motion batch")?
+            .to_vec())
+    }
+    pub fn commit(&mut self) -> bool {
+        self.0.commit()
+    }
+}

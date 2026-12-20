@@ -87,3 +87,8 @@ pub fn registry_edit(serial: u32, words: &[u32]) -> Result<Vec<u32>, String> {
     physz_core::registry::transact(serial, words)
         .ok_or_else(|| "Invalid registry transaction".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn flight_batch(data: &mut [f64], hz: u32) -> Result<(), String> {
+    physz_core::flight::batch(data, hz).ok_or_else(|| "Invalid flight batch".into())
+}

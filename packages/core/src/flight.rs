@@ -36,17 +36,42 @@ pub fn step(state: [f64; 13], acceleration: f64, hz: u32) -> Option<[f64; 13]> {
     next.iter().all(|v| v.is_finite()).then_some(next)
 }
 
+/// One signed Y acceleration after each 13-component body. Publish only a complete batch.
+pub fn batch(data: &mut [f64], hz: u32) -> Option<()> {
+    let (rows, tail) = data.as_chunks::<14>();
+    if rows.is_empty() || !tail.is_empty() {
+        return None;
+    }
+    let mut staged = Vec::with_capacity(rows.len());
+    for row in rows {
+        staged.push(step(row[..13].try_into().ok()?, row[13], hz)?);
+    }
+    for (row, next) in data.as_chunks_mut::<14>().0.iter_mut().zip(staged) {
+        row[..13].copy_from_slice(&next);
+    }
+    Some(())
+}
+
 #[test]
 fn flight_v1() {
     for row in include_str!("../../../benchmarks/fixtures/flight-v1.txt").lines() {
         let v: Vec<f64> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
         assert_eq!(v.len(), 26);
         let result = step(v[3..16].try_into().unwrap(), v[1], v[0] as u32);
+        let mut packed = vec![0.0; 14];
+        packed[3] = 1.0;
+        packed[9] = 1.0;
+        packed.extend_from_slice(&v[3..16]);
+        packed.push(v[1]);
+        let before = packed.clone();
+        assert_eq!(batch(&mut packed, v[0] as u32).is_some(), result.is_some());
         if v[2] == 0.0 {
+            assert_eq!(packed, before);
             assert!(result.is_none());
             continue;
         }
         let actual = result.unwrap();
+        assert_eq!(packed[14..27], actual);
         assert_eq!(actual[10..], v[13..16]);
         for (a, b) in actual.iter().zip(&v[16..]) {
             assert!((a - b).abs() < 1e-12);

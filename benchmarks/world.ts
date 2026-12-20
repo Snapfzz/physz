@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registryEdit } from "../dist/sdk/bindings.js";
+import { flightBatch, registryEdit } from "../dist/sdk/bindings.js";
 import { flightStep } from "../dist/sdk/supports.js";
 import {
 	assessWorld,
@@ -62,6 +62,12 @@ for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
 	const [hz, g, valid, ...data] = row.split(" ").map(Number);
 	assert.equal(data.length, 23);
 	const state = new Float64Array(data.slice(0, 13));
+	const rows = new Float64Array(28);
+	rows[3] = 1;
+	rows[9] = 1;
+	rows.set(state, 14);
+	rows[27] = g;
+	const beforeRows = rows.slice();
 	const check = (values: number[]) => {
 		assert.equal(values.length, 13);
 		for (let i = 0; i < 10; i++)
@@ -71,8 +77,13 @@ for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
 	if (valid) {
 		flightStep(state, g, hz);
 		check([...state]);
+		flightBatch(rows, hz);
+		check([...rows.slice(14, 27)]);
+		assert.equal(rows[0], 1 / hz);
 	} else {
 		assert.throws(() => flightStep(state, g, hz));
+		assert.throws(() => flightBatch(rows, hz));
+		assert.deepEqual(rows, beforeRows);
 		assert.deepEqual([...state], data.slice(0, 13));
 	}
 	const [x, y, z, u, v, w, i, j, k, r, ax, ay, az] = data;
@@ -121,6 +132,33 @@ for (const row of readFileSync("benchmarks/fixtures/registry-v1.txt", "utf8")
 	if (expected.length) assert.deepEqual([...edit()], expected);
 	else assert.throws(edit);
 }
+const many = Array.from({ length: 1025 }, (_, i) => ({
+	...sphere,
+	id: String(i),
+}));
+const mixed = createWorld({ ...input, entities: many });
+mixed.step();
+assert.deepEqual(
+	mixed.read(mixed.handle("0")).positionM,
+	mixed.read(mixed.handle("1024")).positionM,
+);
+mixed.dispose();
+const failed = createWorld({
+	...input,
+	clock: { hz: 1, dispatch: "fixed" },
+	entities: [
+		...many,
+		{
+			...sphere,
+			positionM: [1e308, 0, 0],
+			motion: { linearMps: [1e308, 0, 0], angularRadps: [0, 0, 0] },
+		},
+	],
+});
+const beforeBatch = failed.readState();
+assert.throws(() => failed.step());
+assert.equal(failed.readState(), beforeBatch);
+failed.dispose();
 const registry = createWorld(input);
 const first = registry.handle("shot");
 const beforeEdit = registry.recording();

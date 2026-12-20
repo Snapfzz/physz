@@ -1,6 +1,7 @@
 import { bytes } from "./linkbytes.js";
 import {
 	dispatch,
+	flight_batch,
 	flight_step,
 	initSync,
 	mass_properties,
@@ -52,3 +53,6 @@ export const providerOrder: (count: number, graph: Uint8Array) => Uint32Array =
 
 export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
 	registry_edit;
+
+export const flightBatch: (data: Float64Array, hz: number) => void =
+	flight_batch;

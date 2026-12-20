@@ -213,7 +213,17 @@ The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physi
 - OBS-3. Emit enter or exit once per known change. An unknown endpoint cannot establish a transition. Compare the actual initial frame after construction or reset. Include the rule ID, revision, scope and tick. Disposing the application shall detach observers.
 - OBS-4. Compare water elevation and a supplied threshold only in a common vertical datum. Respect a nonnegative tolerance. Changing an observer threshold must not change storage. For an observation-driven intervention, record the host-supplied transition (rule ID, revision, scope, tick and enter/exit kind) alongside the physical command. Require a positive observation tick earlier than the command tick. Reject malformed metadata before queueing or replay. Replay the command once without requiring an observer. Assign no geographic extent, damage or soil stability from a point comparison.
 
-## 13. Target acceptance and unresolved evidence
+## 13. Scale and coupled domains
+
+### SCALE · F74–F78
+
+- SCALE-1. Preserve entity order and identity across batches. Compare free flight against the scalar reference within 1e-12 absolute per SI component. A failure in any batch shall leave the published frame unchanged. Resolve isolated thermal links in a single indexing pass per tick. Measure creation, median and p95 step latency and peak process memory separately from solver-only timings.
+- SCALE-2. Give each physical quantity one owner per interval. Record representation, resolution, units, precision, model revision and uncertainty. Track bodies, droplets, numerical particles, mesh elements and cells separately. Reject representation changes outside the declared error budget. Verify mass, energy and momentum before and after conversion including external fluxes.
+- SCALE-3. Compare spatial candidates against exhaustive small scenes. Miss no intersecting pair and apply each interaction once, including across boundaries. Bound recursion for clustered and coincident inputs. Preserve causal effects while sleeping, streaming or migrating regions. Visibility alone shall never deactivate physical interactions.
+- SCALE-4. For simultaneous rock entry, apply equal and opposite interface impulses once per substep. Track displaced volume, fluid mass, gravity, wall and bed reactions, dissipation and outflow. Reject nonconvergence atomically. Check dry, partial and full immersion, neutral buoyancy, asymmetric contacts and overflow. Report entry time, rebound, wave height and settled positions only for supported models with independent references and declared tolerances.
+- SCALE-5. Parameterize entity count, active fraction, interaction density, fluid resolution, timestep and backend. Record total, resident, active and visible counts separately. Exercise counts below and above one million where resources permit. Report hardware, build, sample count, latency distribution, memory, replay and residuals. Reject unsupported budgets explicitly. Require matched physical traces across claimed CPU, GPU and distributed paths before accepting acceleration claims.
+
+## 14. Target acceptance and unresolved evidence
 
 The [plan](PLAN.md) assigns features to requirements. PhysZ maintainers record a verdict per target and revision. A failed assertion fails the target. Missing prerequisites, unmatched baselines and absent reviews leave it incomplete. A passing result applies only to the tested scope. Retain the command, fixture revision, environment and raw report with the verdict.
 

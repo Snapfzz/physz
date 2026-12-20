@@ -56,6 +56,12 @@ int main(void) {
         for (int i = 0; i < 13; i++) state[i] = row[3+i];
         int status = physz_v1_flight_step(state, row[1], (uint32_t)row[0]);
         assert(status == (row[2] ? PHYSZ_OK : PHYSZ_STEP));
+        double packed[28] = {[3]=1, [9]=1};
+        for (int i=0;i<13;i++) packed[14+i]=row[3+i];
+        packed[27]=row[1];
+        assert(physz_v1_flight_batch(packed,28,(uint32_t)row[0])==status);
+        assert(packed[0]==(row[2]?1.0/row[0]:0));
+        for (int i=0;i<13;i++) assert(packed[14+i]==state[i]);
         for (int i = 0; i < 13; i++) {
             if (row[2] && i < 10) assert(fabs(state[i]-row[16+i]) < 1e-12);
             else assert(state[i] == row[3+i]);

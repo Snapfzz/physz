@@ -8,7 +8,7 @@ import {
 	verifyReplay,
 } from "./application.js";
 import {
-	flightStep,
+	flightBatch,
 	massProperties,
 	registryEdit,
 	thermalPair,
@@ -349,26 +349,41 @@ export function assessWorld(input: Assessment) {
 }
 
 function integrate(s: Snapshot, g: number, hz: number) {
-	const state = new Float64Array(13);
-	for (const b of s.bodies) {
-		if (!b.positionM || !b.orientation || b.source.role === "static") continue;
-		state.set(b.positionM);
-		state.set(b.velocityMps, 3);
-		state.set(b.orientation, 6);
-		state.set(b.angularRadps, 10);
+	const active = s.bodies.filter(
+		(b) => b.positionM && b.orientation && b.source.role !== "static",
+	);
+	const limit = 1024;
+	const data = new Float64Array(14 * Math.min(limit, active.length));
+	for (let start = 0; start < active.length; start += limit) {
+		const count = Math.min(limit, active.length - start);
+		for (let i = 0; i < count; i++) {
+			const b = active[start + i],
+				k = i * 14;
+			data.set(b.positionM!, k);
+			data.set(b.velocityMps, k + 3);
+			data.set(b.orientation!, k + 6);
+			data.set(b.angularRadps, k + 10);
+			data[k + 13] = b.source.role === "dynamic" ? g : 0;
+		}
 		try {
-			flightStep(state, b.source.role === "dynamic" ? g : 0, hz);
+			flightBatch(data.subarray(0, count * 14), hz);
 		} catch (error) {
 			if (typeof error !== "string") throw error;
 			throw RangeError(error);
 		}
-		b.positionM = [state[0], state[1], state[2]];
-		b.velocityMps = [state[3], state[4], state[5]];
-		b.orientation = [state[6], state[7], state[8], state[9]];
+		for (let i = 0; i < count; i++) {
+			const b = active[start + i],
+				k = i * 14;
+			b.positionM = [data[k], data[k + 1], data[k + 2]];
+			b.velocityMps = [data[k + 3], data[k + 4], data[k + 5]];
+			b.orientation = [data[k + 6], data[k + 7], data[k + 8], data[k + 9]];
+		}
 	}
+	if (!s.links.length) return;
+	const byId = new Map(s.bodies.map((b) => [b.id, b]));
 	for (const l of s.links) {
-		const x = s.bodies.find((b) => b.id === l.from)!,
-			y = s.bodies.find((b) => b.id === l.to)!;
+		const x = byId.get(l.from)!,
+			y = byId.get(l.to)!;
 		[x.temperatureK, y.temperatureK] = thermalPair(
 			x.temperatureK!,
 			y.temperatureK!,
@@ -531,7 +546,7 @@ function prepare(input: Simulation) {
 					const prior = previous.entities as Snapshot;
 					const s = changes.length
 						? apply(prior, changes as Edit[])
-						: structuredClone(prior);
+						: { ...prior, bodies: prior.bodies.map((b) => ({ ...b })) };
 					integrate(s, gravity, hz);
 					return s;
 				},

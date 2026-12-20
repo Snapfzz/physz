@@ -47,6 +47,19 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_flight_batch(data: *mut f64, length: u32, hz: u32) -> i32 {
+        boundary(|| {
+            check(data)?;
+            if length as usize > isize::MAX as usize / 8 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: caller supplies length initialized, exclusively writable doubles.
+            let rows = unsafe { std::slice::from_raw_parts_mut(data, length as usize) };
+            physz_core::flight::batch(rows, hz).ok_or(Error::Step)
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_registry_edit(
         serial: u32,
         words: *const u32,

@@ -8,6 +8,8 @@ PhysZ aims to make the physical rules of a world portable, programmable and test
 
 A world evolves from its initial conditions, laws and physical inputs. Observers may describe the result at different scales without changing that evolution. [ADR-004](../adrs/ADR-004-observed-phenomena.md) defines the boundary.
 
+World size is independent of the number of objects visible or resident on one device. Preserve physical identity across representations and partitions. One million is a workload parameter. Capacity claims require measured execution within declared accuracy and resource budgets.
+
 ### What the framework owns
 
 The NestJS analogy is inversion of control. The application chooses the rules and provides observations. PhysZ connects the modules, manages their lifetimes, schedules computation, validates results and publishes consistent state. A developer should be able to add a module or replace a provider without rewriting the host loop or editing framework internals. A library consumer can embed the runtime directly without a project generator, network service or required renderer.
@@ -149,6 +151,20 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 Further models need separate physical evidence. Spatial routing requires terrain and fluxes between cells. Slope deformation requires a constitutive model, forces and material state. Deposition changes geometry for subsequent flow steps. Keep these mechanisms distinct from the names a host gives their outcomes.
 
+## Scale and coupled domains
+
+| ID | Feature | Needs | SRS | Exit evidence |
+|---|---|---|---|---|
+| F74 | Batch motion and index thermal endpoints | F68,F69 | SCALE-1 | [World profile](../../benchmarks/world-profile.ts), scalar agreement and late rejection |
+| F75 | Separate bodies, particles, mesh elements and field cells | F74 | SCALE-2 | Stable ownership and conversion ledger across resolutions |
+| F76 | Partition active regions recursively and exchange boundary data | F75 | SCALE-3 | Brute-force pair oracle, seam crossing, coincident bodies and wake-up tests |
+| F77 | Couple rigid bodies, fluid and bed | F76,F71 | SCALE-4 | Immersion, impulse balance, settling and measured free-surface response |
+| F78 | Verify execution across resource limits | F77 | SCALE-5 | Repeatable workload sweep with backend and accuracy reports |
+
+Use adaptive subdivision where it reduces candidate work. Stop at the configured occupancy, depth or minimum cell width. A tree can be traversed iteratively. No physical self-similarity is assumed. The scheduler owns cross-region dependencies. Coupled solvers may iterate within a tick and must agree on exchanged quantities before publication.
+
+Start with a submerged sphere and a closed water column. Add simultaneous entries, rock contacts and bed settling, then moving surfaces and open boundaries. Compare against independent measurements at each step. A separate droplet study must establish a collision, breakup and coalescence model. A fluid particle count alone cannot verify a count of resolved droplets.
+
 ## Playground · reference before runtime integration
 
 | ID | Feature | Needs | SRS | Status and evidence |
@@ -204,7 +220,7 @@ PhysZ maintainers own the engineering checks below. Each row extends the existin
 
 ## Engineering acceptance gates
 
-Apply the [target criteria](SRS.md#13-target-acceptance-and-unresolved-evidence) to each claimed platform. The feature table identifies implementation evidence. Release approval also requires the applicable target verdicts.
+Apply the [target criteria](SRS.md#14-target-acceptance-and-unresolved-evidence) to each claimed platform. The feature table identifies implementation evidence. Release approval also requires the applicable target verdicts.
 
 1. **Construction · F07–F08.** Validate configuration before creating live state. Resolve dependencies separately for each world. Exercise a failed initialization and verify reverse cleanup.
 2. **Execution · F09–F12.** Use the existing thermal pair with a replaceable contact provider. Disconnect at tick 120 and compare the state at tick 300 across 30, 60 and 120 FPS. Inject a nonfinite result and verify that observers see only the last committed state.

@@ -2,7 +2,7 @@
 <html lang="vi">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stone Throw · PhysZ</title>
+<title>Shot Put · PhysZ</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:white;background:#102734;font:600 15px system-ui;overflow:hidden}canvas{display:block}main{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#07223988,transparent 25%,transparent 60%,#051d32c9);padding:clamp(14px,3vw,48px)}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
@@ -11,7 +11,7 @@ h1{font:italic 1000 clamp(24px,3vw,55px)/1 Arial;margin:5px 0;letter-spacing:-.0
 #score{font-size:clamp(21px,2.5vw,42px);font-variant-numeric:tabular-nums;text-align:right}
 footer{position:absolute;bottom:4vh;left:4vw;right:4vw;align-items:flex-end}
 section,button{pointer-events:auto}
-section{background:#092133ed;border:1px solid #ffffff30;border-radius:16px;padding:20px;width:min(375px,45vw);box-shadow:0 8px 30px #04192235}
+section{background:#092133ed;border:1px solid #ffffff30;border-radius:16px;padding:20px;width:min(350px,33vw);box-shadow:0 8px 30px #04192235}
 button{font:inherit;color:#092133;padding:16px 22px;border:none;border-radius:10px;background:#ffb530;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 button:disabled{opacity:.7}button:hover{background:#ffd372}input{width:100%;accent-color:#ffb530;margin:10px 0 16px}
 #track{height:11px;background:linear-gradient(90deg,#ffffff29 82%,#54d9a8 82% 94%,#f9644d 94%);margin:12px 0;border-radius:3px;position:relative}
@@ -19,11 +19,13 @@ button:disabled{opacity:.7}button:hover{background:#ffd372}input{width:100%;acce
 #action{width:100%;font-weight:850}p{font-size:13px;color:#dceaf1;margin:10px 0 0;line-height:1.5}#result{text-align:right;text-shadow:0 2px 9px #102334;max-width:46vw}h2{font:italic 900 clamp(26px,4vw,74px)/1 Arial;margin:10px 0}#log{font:600 14px monospace}#restart{background:#0a2333aa;color:white;padding:9px 14px;margin-top:12px}
 @media(max-width:650px){section{padding:12px;width:100%}footer{flex-direction:column-reverse;bottom:2vh;gap:8px}#result{max-width:100%;width:100%}h2{font-size:23px;margin:4px 0}#log,small,label{font-size:10px}#restart{font-size:12px;margin:0}p{font-size:11px;margin:4px 0}input{margin:5px 0}#action{padding:12px}}
 @media(max-height:530px){section{padding:10px}input{margin:3px 0}p{display:none}#action{padding:8px}footer{flex-direction:row}}
+aside{flex-wrap:wrap;max-width:92vw;position:absolute;left:4vw;top:calc(3vw + 88px);display:flex;gap:10px;align-items:center;background:#081c2ed9;padding:9px;border-radius:9px;pointer-events:auto}aside input{margin:0;width:auto}aside label,select{letter-spacing:0;font-size:11px}select{background:#162e40;color:white;padding:5px;border:none} @media(max-width:650px){aside{top:88px}}
 </style>
 <canvas></canvas>
 <main>
-<header><div><small>⚡ PHYSZ / 01</small><h1>STONE <em>THROW</em></h1><small id="round">Lượt 1 / 3</small></div>
+<header><div><small>⚡ PHYSZ / 01</small><h1>SHOT <em>PUT</em></h1><small id="round">Lượt 1 / 3</small></div>
 <div style="text-align:right"><small>Kỷ lục trận</small><div id="score">— m</div><span id="log">—　—　—</span></div></header>
+<aside><select id="surface" aria-label="Vật liệu"><option value="loose">Cát rời</option><option value="firm">Cát nén</option></select><label><input type="checkbox" checked id="overlays"> Quỹ đạo + v</label><label><input type="checkbox" checked id="dent"> Vết lún</label><label><input type="checkbox" id="slow"> ×¼</label></aside>
 <footer>
 <section>
 <div class="row"><label for="angle">Góc ném</label><output id="degrees">42°</output></div>
@@ -33,7 +35,7 @@ button:disabled{opacity:.7}button:hover{background:#ffd372}input{width:100%;acce
 <button id="action" disabled>Đang tải…</button>
 <p>Giữ nút hoặc phím cách. Thả ở vùng xanh để ném xa. Vào vùng đỏ sẽ phạm lỗi.</p>
 </section>
-<div id="result"><small id="phase">Đá 2 kg · 120 Hz</small><h2 id="reading" aria-live="polite">Ném xa nhất</h2><div id="stats"></div><button id="restart">↻ Chơi lại</button></div>
+<div id="result"><small id="phase">Tạ 7,26 kg · 120 Hz</small><h2 id="reading" aria-live="polite">Ném xa nhất</h2><div id="stats"></div><button id="view" style="padding:9px">Góc nhìn · Bám tạ</button> <button id="restart">↻ Chơi lại</button></div>
 </footer></main>
 <!-- app -->
 </html>

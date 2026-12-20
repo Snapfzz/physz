@@ -1,0 +1,35 @@
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+export async function model(url: string) {
+	const root = (await new GLTFLoader().loadAsync(url)).scene;
+	for (const obj of [...root.children]) {
+		if (!(obj instanceof T.Mesh)) root.remove(obj);
+		else {
+			obj.castShadow = true;
+			obj.receiveShadow = true;
+		}
+	}
+	return root;
+}
+export function trail(scene: T.Scene) {
+	const points: T.Vector3[] = [];
+	const line = new T.Line(
+		new T.BufferGeometry(),
+		new T.LineBasicMaterial({ color: 0xffab26 }),
+	);
+	scene.add(line);
+	return {
+		line,
+		reset() {
+			points.length = 0;
+			line.geometry.dispose();
+			line.geometry = new T.BufferGeometry();
+		},
+		add(x: number, y: number) {
+			points.push(new T.Vector3(x, y, 0));
+			if (points.length > 600) points.shift();
+			line.geometry.dispose();
+			line.geometry = new T.BufferGeometry().setFromPoints(points);
+		},
+	};
+}

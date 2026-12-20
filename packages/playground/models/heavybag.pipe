@@ -1,0 +1,36 @@
+# Heavy boxing bag, 1.2 m x Ø0.36 m, hung from a swivel. Pivot (swivel eye) at the origin.
+top = -0.6
+bot = -1.8
+R = 0.18
+
+bag = revolve([(0, bot), (0.15, bot), (0.172, bot+0.008) ] + [(R, bot+0.04+i*0.02) for i in range(57)] + [ (0.172, top-0.008), (0.15, top), (0, top)], segs=64)
+ | smooth() | mat("leather", color=(0.55,0.04,0.04), roughness=0.55, sheen=0.3, wear=0.15)
+
+bands = pipe(R+0.004, R-0.01, 0.07, segs=64, at=[(0,0,top-0.15), (0,0,bot+0.15)])
+ | smooth() | mat("tape", color=(0.04,0.04,0.04), roughness=0.7)
+
+cap = cyl(0.13, 0.025, at=(0,0,top+0.01)) | bevel(top_rim, 0.006, segs=3) | mat("dark_steel")
+
+_a = [i*90+45 for i in range(4)]
+rings = torus(0.025, 0.006, rot=(90,0,0), at=[(0.11*cos(radians(a)), 0.11*sin(radians(a)), top+0.045) for a in _a])
+ | mat("chrome")
+
+chains = tube([(0.11*cos(radians(_a[0])), 0.11*sin(radians(_a[0])), top+0.065), (0,0,-0.1)], r=0.005)
+ | add(tube([(0.11*cos(radians(_a[1])), 0.11*sin(radians(_a[1])), top+0.065), (0,0,-0.1)], r=0.005))
+ | add(tube([(0.11*cos(radians(_a[2])), 0.11*sin(radians(_a[2])), top+0.065), (0,0,-0.1)], r=0.005))
+ | add(tube([(0.11*cos(radians(_a[3])), 0.11*sin(radians(_a[3])), top+0.065), (0,0,-0.1)], r=0.005))
+ | mat("steel")
+
+swivel = torus(0.03, 0.007, at=(0,0,-0.1))
+ | add(cyl(0.012, 0.09, at=(0,0,-0.055)))
+ | add(cyl(0.005, 0.064, axis=x, at=(0,0,-0.1)))
+ | add(torus(0.02, 0.006, rot=(90,0,0), at=(0,0,0)))
+ | smooth() | mat("chrome")
+
+mount = box(0.16, 0.1, 0.02, at=(0,0,0.055)) | bevel(vertical, 0.01, segs=3)
+ | add(torus(0.02, 0.006, rot=(0,90,0), at=(0,0,0.025)))
+ | mat("dark_steel")
+
+camera((1.8,-2.6,0.2), (0,0,-0.9), fov=38)
+light("area", at=(-2,-3,1.5), look=(0,0,-0.9), power=700, size=1.2)
+render(size=(900,1200), spp=96)

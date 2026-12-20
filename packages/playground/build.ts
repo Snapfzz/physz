@@ -6,6 +6,7 @@ for (const [name, entry, template] of [
 	["playground", "app", "index"],
 	["elements", "elements", "elements"],
 	["throw", "throw", "throw"],
+	["boxing", "boxing", "boxing"],
 ]) {
 	const build = await Bun.build({
 		entrypoints: [`${dir}/${entry}.ts`],
@@ -14,7 +15,18 @@ for (const [name, entry, template] of [
 	});
 	if (!build.success) throw new AggregateError(build.logs);
 	const page = await Bun.file(`${dir}/${template}.html`).text();
-	const code = await build.outputs[0].text();
+	let code = await build.outputs[0].text();
+	for (const asset of ["shot", "glove", "heavybag"]) {
+		const token = "bob:" + asset;
+		if (code.includes(token))
+			code = code.replaceAll(
+				token,
+				"data:model/gltf-binary;base64," +
+					Buffer.from(
+						await Bun.file(dir + "/models/" + asset + ".glb").arrayBuffer(),
+					).toString("base64"),
+			);
+	}
 	if (!page.includes("<!-- app -->"))
 		throw new Error("Missing playground entry point");
 	const licenses = await Promise.all(

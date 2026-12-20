@@ -86,8 +86,17 @@ Use Node 22.18+ with native TypeScript support and the workspace Bun version. Ru
 
 For the [native API](ARCHITECTURE.md#native-boundary--f22-review-proposal), run `bun run native` with a POSIX C compiler and pthreads. The combined candidate check includes this test.
 
-## Stone Throw
+## Shot Put
 
 Open dist/throw.html after building the Playground. Set the angle and hold the button or Space to charge. Release in green for a strong throw. Entering red costs one attempt. Three attempts make a match. Escape cancels a charge.
 
-PhysZ advances a uniform 2 kg sphere at 120 Hz through flight, impact, sliding and rolling until rest. Three.js displays the SDK pose. The orange ring marks the first contact used for scoring. Flat ground and illustrative friction coefficients exclude wind, drag and irregular stone geometry.
+PhysZ advances a uniform steel sphere at 120 Hz through flight, impact, sliding and rolling until rest. Three.js displays the SDK pose. The orange ring marks the first contact used for scoring. The solver excludes wind and drag.
+
+## Material demos
+
+Open the standalone files after `bun run playground`. Bob 0.1.10 sources and scene exports are in `packages/playground/models`. Rebuild each asset with `bob eval --scene --out name.glb name.pipe`. Exported lights and cameras are discarded at load time.
+
+- **Shot Put** in `dist/throw.html` uses a 7.26 kg, 120 mm diameter shot. Select loose or packed sand before release. Switch between follow, impact and overview cameras. The SDK uses different restitution, sliding friction and rolling resistance for each bed. First impact leaves a persistent depression estimated from normal kinetic energy and constant stopping resistance. The profile offsets the rendered center while the contact solver assumes a flat plane. Subsequent rolls do not displace grains.
+- **Heavy Bag** in `dist/boxing.html` uses a 35 or 55 kg uniform cylinder suspended at a swivel. Adjust impulse, height and lateral offset, then press Space. The SDK integrates swing, torsion and localized damped compression at 240 Hz. The glove visualizes the prescribed strike. The suspension moves as a rigid assembly. Repeated strikes reuse one compression mode at the latest contact.
+
+Both demos support quarter speed. Material values are illustrative. These examples do not predict certified sports performance, individual sand grains, fabric failure or glove collisions.

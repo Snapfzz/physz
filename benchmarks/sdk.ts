@@ -200,3 +200,30 @@ for (const angleDegrees of [10, 25, 42, 45, 60, 80])
 			shot.dispose();
 		}
 	}
+
+function sandTest(loose: boolean) {
+	const s = sdk.launchOnSand(42, 98, loose);
+	let state = s.advance(0);
+	assert.equal(s.imprint(0, 0), 0);
+	for (let i = 0; i < 15 && !state.resting; i++) state = s.advance(1);
+	assert.ok(state.resting && state.firstContact !== null);
+	assert.equal(s.imprint(state.firstContact, 0), -state.depth);
+	s.dispose();
+	return state;
+}
+const looseSand = sandTest(true),
+	packedSand = sandTest(false);
+assert.equal(looseSand.firstContact, packedSand.firstContact);
+assert.ok(looseSand.depth > packedSand.depth && looseSand.x < packedSand.x);
+const bag = sdk.suspendedBag(35);
+assert.throws(() => bag.strike(50, 2, 0));
+bag.strike(36, 1.2, 0.04);
+const hit = bag.advance(0.05);
+assert.ok(hit.dent > 0 && hit.angle > 0 && hit.twist > 0);
+assert.ok(
+	bag.displacement(-0.18, -1.2, 0.04) > bag.displacement(-0.18, -1, 0.04),
+);
+for (let i = 0; i < 20; i++) bag.advance(1);
+assert.ok(
+	Math.abs(bag.advance(0).angle) < 0.01 && bag.advance(0).dent < 0.0001,
+);

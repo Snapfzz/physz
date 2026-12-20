@@ -1,15 +1,71 @@
 # Snapfzz PhysZ
 
-Declare the laws. Simulate the world.
+**Declare the laws. Simulate the world.**
 
-Framework vật lý nhúng vào game. Hiện có bước thời gian Rust, mô hình nhiệt hai vật, kiểu cấu hình TypeScript và bộ đối chiếu JavaScript. API world, WASM và Three.js đang được thiết kế.
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Status: experimental](https://img.shields.io/badge/status-experimental-orange)](docs/PLAN.md)
 
-- [Kiến trúc và roadmap](docs/PLAN.md)
-- [Quản trị kỹ thuật](governances/README.md) · [Quy trình kiểm tra](governances/runbooks/RB-001-check.md)
-- [Benchmark](benchmarks/README.md) · [Evals](evals/README.md)
-- [Quy tắc agent](AGENTS.md)
+PhysZ is an experimental physics framework for games. The goal is to describe a physical interaction once and reuse it across engines. The first model simulates heat exchange between two objects in contact.
 
-Trong checkout phát triển dùng Rust edition 2024 với rustfmt và Clippy, Bun 1.4.5, Node 20+.
+[Try it](#run-the-thermal-model) · [Roadmap](docs/PLAN.md) · [Evaluations](evals/README.md) · [Benchmarks](benchmarks/README.md) · [Contributing](#contributing)
+
+## Run the thermal model
+
+With stable Rust supporting edition 2024 and Cargo, run the model from the repository root. No browser, GPU or service account is required.
+
+```sh
+git clone https://github.com/Snapfzz/physz.git
+cd physz
+cargo test --locked -p physz-thermal isolated_pair
+```
+
+Two bodies start at **350 K** and **250 K**. Each has a heat capacity of 100 J/K. With a contact conductance of 10 W/K, they approach 300 K while conserving energy.
+
+| Elapsed time | Hot body | Cold body |
+|---|---:|---:|
+| Start | 350 K | 250 K |
+| 5 seconds at 60 Hz | 318.394 K | 281.606 K |
+| Equilibrium limit | 300 K | 300 K |
+
+To reproduce the five-second result in Rust, add the local crate to a consumer project.
+
+```toml
+[dependencies]
+physz-thermal = { path = "../physz/packages/thermal" }
+```
+
+```rust
+use physz_thermal::step_pair;
+use std::num::NonZeroU32;
+
+fn main() {
+    let hz = NonZeroU32::new(60).unwrap();
+    let mut temperatures = [350.0, 250.0];
+    for _ in 0..300 {
+        temperatures = step_pair(temperatures, [100.0, 100.0], 10.0, hz)
+            .expect("valid thermal inputs");
+    }
+    assert!((temperatures[0] - 318.394).abs() < 0.001);
+    assert!((temperatures[1] - 281.606).abs() < 0.001);
+}
+```
+
+The model assumes constant heat capacities, constant conductance within a tick and an isolated pair. It does not simulate phase changes or a network of contacts.
+
+## Project status
+
+| Component | Available today |
+|---|---|
+| [Core](packages/core) | Fixed tick duration in seconds |
+| [Thermal](packages/thermal) | Rust solver for one pair, with conservation checks |
+| [Web SDK](packages/sdk) | TypeScript configuration types only |
+| [Reference suite](evals) | Independent JavaScript checks and a [timing baseline](benchmarks/results/js-reference-v1.json) |
+
+The world scheduler, WebAssembly runtime and Three.js integration are planned. Native engine adapters follow the web prototype. Packages are unpublished.
+
+## Contributing
+
+Read the [contribution guidelines](governances/README.md) and [validation runbook](governances/runbooks/RB-001-check.md). For the full workspace, add rustfmt, Clippy, Bun 1.4.5 and Node.js 20 or newer.
 
 ```sh
 bun install --frozen-lockfile
@@ -17,4 +73,8 @@ bun run check
 bun run benchmark
 ```
 
-Dự kiến phát hành mã nguồn mở. Package đang private, chưa cấp giấy phép phân phối.
+The checks build the Rust crates, type-check the SDK, run linters and execute both test suites. The benchmark measures the JavaScript reference only. See [how to interpret the results](benchmarks/README.md) before comparing runs.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

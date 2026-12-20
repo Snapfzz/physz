@@ -12,6 +12,6 @@ For a new dependency boundary, solver, serialization format or breaking API, pro
 
 Track Rust and web API versions explicitly. Before 1.0 signal breaking changes with a minor bump. After 1.0 use SemVer and reserve breaking changes for major releases. Document replacements for at least one minor release before removal unless an urgent security fix prevents it. Version fixture schemas separately. Never silently reinterpret a unit.
 
-Review lockfiles, target-specific dependencies, WASM output and bundled assets. Prefer MIT, BSD and Apache-2.0. Record obligations before shipping. Keep publish disabled until the owner approves the project license, notices and exact release. Report vulnerabilities privately to the maintainer before public disclosure. Provide a minimal sanitized reproduction.
+Review lockfiles, target-specific dependencies, WASM output and bundled assets. Prefer MIT, BSD and Apache-2.0. Record obligations before shipping. Keep publish disabled until the owner approves the notices and exact release under [Apache-2.0](../LICENSE). Report vulnerabilities privately to the maintainer before public disclosure. Provide a minimal sanitized reproduction.
 
 [ADR-001](adrs/ADR-001-workspaces.md) records the repository boundary.

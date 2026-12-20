@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
 	createApplication,
 	type Frame,
 	verifyReplay,
 } from "../dist/sdk/application.js";
+import { sweepSphere } from "../dist/sdk/bindings.js";
 import {
 	cape,
 	fabricPose,
@@ -224,19 +226,46 @@ const sheet = {
 	gravityMps2: 0,
 	substeps: 4,
 };
-const sweep = createApplication(60, [fabricSystem(sheet)]);
-const [x, y] = sheet.positions[4];
-for (const tick of [1, 2]) {
-	sweep.enqueue({
-		tick,
-		target: "cloth",
-		value: fabricPose({
-			pins: [],
-			windMps: null,
-			sphere: { center: [x, y, tick === 1 ? -0.2 : 0.2], radiusM: 0.12 },
-		}),
-	});
-	sweep.step();
+for (const [substeps, direction, offset] of [
+	[1, 1, 0],
+	[4, 1, 0],
+	[1, -1, 0],
+	[1, 1, 1],
+]) {
+	const sweep = createApplication(60, [fabricSystem({ ...sheet, substeps })]);
+	const [x, y] = sheet.positions[4];
+	for (const tick of [1, 2]) {
+		sweep.enqueue({
+			tick,
+			target: "cloth",
+			value: fabricPose({
+				pins: [],
+				windMps: null,
+				sphere: {
+					center: [x + offset, y, direction * (tick === 1 ? -0.2 : 0.2)],
+					radiusM: 0.12,
+				},
+			}),
+		});
+		sweep.step();
+	}
+	const z = state(sweep.readState()).positions[4][2];
+	if (offset) assert.equal(z, 0);
+	else {
+		const pos = state(sweep.readState()).positions[4];
+		assert.ok(z * direction > 0.2);
+		assert.ok(
+			Math.hypot(pos[0] - x, pos[1] - y, z - direction * 0.2) >= 0.13 - 1e-10,
+		);
+	}
+	sweep.dispose();
 }
-assert.ok(state(sweep.readState()).positions[4][2] > 0.1);
-sweep.dispose();
+
+for (const row of readFileSync("benchmarks/fixtures/sweep-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [x, y, z, u, v, w, r, valid, ...expected] = row.split(" ").map(Number);
+	const run = () => sweepSphere(x, y, z, u, v, w, r);
+	if (!valid) assert.throws(run);
+	else assert.deepEqual([...run()], expected);
+}

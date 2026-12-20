@@ -47,6 +47,24 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_sweep_sphere(
+        input: *const [f64; 7],
+        out: *mut [f64; 3],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller provides seven initialized input doubles.
+            let [x, y, z, u, v, w, r] = unsafe { input.read() };
+            let correction =
+                physz_core::spatial::sweep([x, y, z], [u, v, w], r).ok_or(Error::Step)?;
+            // SAFETY: caller provides three writable doubles.
+            unsafe { out.write(correction) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_sphere_pairs(
         data: *const f64,
         length: u32,

@@ -98,3 +98,18 @@ pub fn sphere_pairs(data: &[f64], limit: u32) -> Result<Vec<u32>, String> {
     physz_core::spatial::overlaps(data, limit)
         .ok_or_else(|| "Invalid sphere geometry or pair budget exceeded".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn sweep_sphere(
+    x: f64,
+    y: f64,
+    z: f64,
+    u: f64,
+    v: f64,
+    w: f64,
+    r: f64,
+) -> Result<Vec<f64>, String> {
+    Ok(physz_core::spatial::sweep([x, y, z], [u, v, w], r)
+        .ok_or("Invalid sweep")?
+        .to_vec())
+}

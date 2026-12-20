@@ -98,3 +98,69 @@ fn spatial_v1() {
     assert!(overlaps(&[f64::NAN, 0., 0., 1.], 1).is_none());
     assert!(overlaps(&[0., 0., 0., 1.].repeat(65536), 10).is_none());
 }
+
+/// Correction in metres for a point crossing a fixed-radius sphere in relative coordinates.
+/// Initial penetration is handled by the caller's endpoint contact pass.
+pub fn sweep(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<[f64; 3]> {
+    let r2 = radius * radius;
+    if radius <= 0.0
+        || r2 == 0.0
+        || !r2.is_finite()
+        || start.iter().chain(&end).any(|x| !x.is_finite())
+    {
+        return None;
+    }
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let delta = std::array::from_fn(|i| end[i] - start[i]);
+    let b = dot(start, delta);
+    let c = dot(start, start) - r2;
+    if !b.is_finite() || !c.is_finite() {
+        return None;
+    }
+    if b >= 0.0 || c < -1e-12 * r2 {
+        return Some([0.; 3]);
+    }
+    let disc = b * b - dot(delta, delta) * c.max(0.);
+    if !disc.is_finite() {
+        return None;
+    }
+    if disc <= 0.0 {
+        return Some([0.; 3]);
+    }
+    let t = c.max(0.) / (disc.sqrt() - b);
+    if t >= 1.0 {
+        return Some([0.; 3]);
+    }
+    let entry = std::array::from_fn(|i| start[i] + t * delta[i]);
+    let depth = r2 - dot(entry, end);
+    if !depth.is_finite() {
+        return None;
+    }
+    let correction = entry.map(|v| v * (depth.max(0.) / r2));
+    correction
+        .iter()
+        .all(|v| v.is_finite())
+        .then_some(correction)
+}
+
+#[test]
+fn sweep_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/sweep-v1.txt").lines() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
+        let result = sweep(
+            v[..3].try_into().unwrap(),
+            v[3..6].try_into().unwrap(),
+            v[6],
+        );
+        if v[7] == 0.0 {
+            assert!(result.is_none());
+        } else {
+            for (a, b) in result.unwrap().iter().zip(&v[8..]) {
+                assert!((a - b).abs() < 1e-12);
+            }
+        }
+    }
+}

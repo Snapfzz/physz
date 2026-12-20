@@ -1,4 +1,5 @@
 import type { Plugin, Value } from "./application.js";
+import { sweepSphere } from "./bindings.js";
 
 type Vec = [number, number, number];
 export type Fabric = "cotton" | "silk" | "denim" | "leather";
@@ -117,6 +118,10 @@ function length(v: Vec) {
 }
 function add(a: Vec, v: Vec, t: number) {
 	for (let k = 0; k < 3; k++) a[k] += v[k] * t;
+}
+function sweep(start: Vec, end: Vec, radius: number, position: Vec) {
+	const correction = sweepSphere(...start, ...end, radius);
+	for (let i = 0; i < 3; i++) position[i] += correction[i];
 }
 function normal(a: Vec, b: Vec, c: Vec): Vec {
 	const [x, y, z] = sub(b, a),
@@ -278,7 +283,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "5",
+		revision: "6",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -417,6 +422,7 @@ export function fabricSystem(input: Pattern): Plugin {
 					);
 					const wetScale = dryKg / (dryKg + water.retainedKg);
 					const h = dt / substeps;
+					let previousSphere = prev.sphere;
 					for (let step = 1; step <= substeps; step++) {
 						const before = positions.map((p) => [...p] as Vec);
 						const wind = pose.windMps;
@@ -483,8 +489,17 @@ export function fabricSystem(input: Pattern): Plugin {
 							if (sphere)
 								for (let i = 0; i < positions.length; i++)
 									if (inverse[i]) {
-										const n = sub(positions[i], sphere.center),
-											r = length(n);
+										let n = sub(positions[i], sphere.center);
+										if (previousSphere?.radiusM === sphere.radiusM) {
+											sweep(
+												sub(before[i], previousSphere.center),
+												n,
+												sphere.radiusM + thicknessM,
+												positions[i],
+											);
+										}
+										n = sub(positions[i], sphere.center);
+										const r = length(n);
 										if (r < sphere.radiusM + thicknessM) {
 											if (!r) n[2] = 1;
 											add(
@@ -495,6 +510,7 @@ export function fabricSystem(input: Pattern): Plugin {
 										}
 									}
 						}
+						previousSphere = sphere;
 						for (let i = 0; i < positions.length; i++) {
 							const contact =
 								sphere &&

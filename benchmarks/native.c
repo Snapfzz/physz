@@ -156,6 +156,22 @@ int main(void) {
     }
     assert(feof(rows) && count>=7);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/sweep-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while(fscanf(rows,"%lf",&v[0])==1){
+        for(int i=1;i<11;i++) assert(fscanf(rows,"%lf",&v[i])==1);
+        out[0]=999;
+        int status=physz_v1_sweep_sphere(v,out);
+        if(!v[7]) assert(status==PHYSZ_STEP && out[0]==999);
+        else {
+            assert(status==PHYSZ_OK);
+            for(int i=0;i<3;i++) assert(fabs(out[i]-v[8+i])<1e-12);
+        }
+        count++;
+    }
+    assert(feof(rows) && count>=6);
+    fclose(rows);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

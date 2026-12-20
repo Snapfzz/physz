@@ -8,6 +8,7 @@ import {
 	registry_edit,
 	schedule,
 	sphere_pairs,
+	sweep_sphere,
 	thermal_pair,
 	thermal_properties,
 } from "./links.js";
@@ -60,3 +61,13 @@ export const flightBatch: (data: Float64Array, hz: number) => void =
 
 export const spherePairs: (data: Float64Array, limit: number) => Uint32Array =
 	sphere_pairs;
+
+export const sweepSphere: (
+	x: number,
+	y: number,
+	z: number,
+	u: number,
+	v: number,
+	w: number,
+	r: number,
+) => Float64Array = sweep_sphere;

@@ -58,6 +58,9 @@ PhysZStatus physz_v1_flight_batch(double *data, uint32_t length, uint32_t hz);
    or pair budget overflow without publishing any result. */
 PhysZStatus physz_v1_sphere_pairs(const double *data, uint32_t length, uint32_t limit,
     uint32_t *out, uint32_t capacity, uint32_t *written);
+/* Relative start XYZ, end XYZ, constant effective radius in metres.
+   Output is the entry-plane correction XYZ. Resolve initial overlap separately. */
+PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

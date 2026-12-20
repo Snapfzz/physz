@@ -62,6 +62,9 @@ try {
 	await Bun.write(
 		join(dir, "consumer.ts"),
 		`
+ import {supports} from "@snapfzz/physz/supports.js"
+ import {thermal,mechanics} from "@snapfzz/physz/systems.js"
+ import {panel,fabricSystem} from "@snapfzz/physz/cloth.js"
  import {initialize} from "@snapfzz/physz"
  import {createWorld} from "@snapfzz/physz/world.js"
  import {storage} from "@snapfzz/physz/environment.js"
@@ -75,6 +78,24 @@ try {
  if(!level || typeof level!=="object" || !("volumeM3" in level) || level.volumeM3!==1)throw Error("storage mismatch")
  basin.dispose()
  const sdk=await initialize()
+ const combined=createApplication(60,[
+   thermal(sdk,${JSON.stringify(input)}),
+   supports(1,[2],[[1,2,5]]),
+   fabricSystem(panel(3,3,"cotton")),
+   {id:"audit",phase:"observation",revision:"1",config:{},requires:["supports","thermal","cloth"],
+    create:()=>({initial:null,update:({input})=>[input("supports"),input("thermal"),input("cloth")]})}
+ ])
+ if(combined.readState().state.supports!==true)throw Error("missing anchor")
+ combined.enqueue({tick:1,target:"supports",value:[0,3,4,0]})
+ const audit=combined.step().state.audit
+ if(!Array.isArray(audit)||audit[0]!==false||!(audit[1][0]<350)||audit[2].pinErrorM!==0)throw Error("provider mismatch")
+ combined.reset()
+ if(combined.readState().state.supports!==true)throw Error("reset mismatch")
+ combined.dispose()
+ const bag=mechanics(sdk).bag(35)
+ bag.strike(36,1.2,0.04)
+ if(!(bag.advance(1/240).dent>0))throw Error("mechanics mismatch")
+ bag.dispose()
  const world=sdk.create(${JSON.stringify(input)})
  let seen=0
  world.onEvent(()=>seen++)

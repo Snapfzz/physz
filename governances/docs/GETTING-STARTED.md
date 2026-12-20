@@ -181,3 +181,22 @@ simulation.dispose();
 ```
 
 Each half-second uses only its share of the rate. The final volume is 99.0002 m³. A `totalMm` reading must fit wholly within one tick because its timing inside the accumulation period is unknown. For coarse historical totals use `rainfall` and `waterBalance` over the full measurement interval.
+
+### Compare a temperature with an empirical climate range
+
+Use one slot per expected observation from the same location, season, period and source. Mark gaps explicitly. The host selects equally spaced observations and checks their provenance.
+
+```ts
+import { climateRange, climate } from "./dist/sdk/environment.js";
+
+const scope = {
+  region: "valley", elevationM: 12, season: "winter", calendar: "gregorian",
+  period: "example", source: "synthetic", kind: "historical", revision: 1
+} as const;
+const range = climateRange(scope, [20, null, 0, 10, 30], 0.25, 0.75);
+if (range.profile) {
+  console.log(range.coverage, climate(scope, [range.profile], 23).anomaly);
+}
+```
+
+Four of five slots are observed. The middle half of this synthetic sample spans 7.5 to 22.5 °C by linear interpolation. A reading of 23 °C falls outside that range. This comparison alone cannot establish a physical contradiction. Retain the coverage report alongside the comparison.

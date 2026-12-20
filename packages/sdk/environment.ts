@@ -302,6 +302,69 @@ function region(r: Region) {
 		"climate profile",
 	);
 }
+/** One equally weighted slot per expected observation. Null denotes a gap. */
+export function climateRange(
+	scope: Region & { source: string },
+	slots: readonly (number | null)[],
+	lower: number,
+	upper: number,
+) {
+	region(scope);
+	labels(scope.source);
+	numbers(lower, upper);
+	requireValue(lower >= 0 && lower < upper && upper <= 1, "quantiles");
+	requireValue(Array.isArray(slots) && slots.length > 0, "climate slots");
+	const values: number[] = [];
+	const missing: number[] = [];
+	for (const [index, value] of slots.entries()) {
+		if (value === null) missing.push(index);
+		else {
+			numbers(value);
+			requireValue(value >= -273.15, "temperature");
+			values.push(value);
+		}
+	}
+	values.sort((a, b) => a - b);
+	function quantile(p: number) {
+		const rank = (values.length - 1) * p;
+		const i = Math.floor(rank);
+		return values[i] + (values[Math.ceil(rank)] - values[i]) * (rank - i);
+	}
+	const {
+		region: area,
+		elevationM,
+		season,
+		calendar,
+		period,
+		kind,
+		revision,
+		source,
+	} = scope;
+	const identity = {
+		region: area,
+		elevationM,
+		season,
+		calendar,
+		period,
+		kind,
+		revision,
+		source,
+	};
+	return {
+		scope: identity,
+		method: "linear-rank-v1",
+		lower,
+		upper,
+		observed: values.length,
+		expected: slots.length,
+		missing,
+		coverage: values.length / slots.length,
+		profile: values.length
+			? { ...identity, lowerC: quantile(lower), upperC: quantile(upper) }
+			: null,
+	};
+}
+
 export function climate(
 	scope: Region & { source?: string },
 	profiles: readonly Climate[],

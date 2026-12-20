@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
 	climate,
+	climateRange,
 	flood,
 	phaseChange,
 	rainfall,
@@ -131,6 +132,21 @@ assert.equal(
 assert.equal(climate(base, [alternative], -2).reason, "missing_profile");
 assert.equal(climate(base, [base], null).reason, "missing_observation");
 assert.equal(climate(base, [base], 0).reason, "compared");
+const readings = Object.freeze([20, null, 0, 10, 30]);
+const range = climateRange(base, readings, 0.25, 0.75);
+assert.deepEqual(range.missing, [1]);
+assert.equal(range.coverage, 0.8);
+assert.ok(range.profile);
+assert.equal(range.profile.lowerC, 7.5);
+assert.equal(range.profile.upperC, 22.5);
+assert.equal(climate(base, [range.profile], 7.5).anomaly, false);
+assert.equal(climate(base, [range.profile], 23).anomaly, true);
+assert.equal(climateRange(base, [null], 0, 1).profile, null);
+assert.equal(climateRange(base, [0], 0, 1).profile?.upperC, 0);
+assert.throws(() => climateRange(base, [], 0, 1));
+assert.throws(() => climateRange(base, [NaN], 0, 1));
+assert.throws(() => climateRange(base, [1], 0.8, 0.2));
+assert.throws(() => climateRange(base, new Array(2), 0, 1));
 const authored = { ...base, kind: "authored" as const, lowerC: -5 };
 assert.equal(climate(base, [base, authored], -2).anomaly, true);
 assert.equal(climate(authored, [base, authored], -2).anomaly, false);

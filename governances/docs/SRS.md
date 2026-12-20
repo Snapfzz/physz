@@ -130,7 +130,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ### CLIMATE · F38–F40
 
-- CLIMATE-1. Select distributions by region, elevation, calendar, season, reference period and source. Report uncertainty and missing coverage. For the range model, preserve the supplied bounds and all matching profiles. Match an explicit source exactly. If omitted, compare only when one baseline matches. Distinguish absent profiles, ambiguous profiles and missing observations. Do not infer a probability from the supplied bounds.
+- CLIMATE-1. Select distributions by region, elevation, calendar, season, reference period and source. Report uncertainty and missing coverage. For the range model, preserve the supplied bounds and all matching profiles. Match an explicit source exactly. If omitted, compare only when one baseline matches. Distinguish absent profiles, ambiguous profiles and missing observations. Do not infer a probability from the supplied bounds. For equally weighted samples use linear interpolation at zero-based rank (n−1)p among n observed temperatures. Require 0 ≤ lower < upper ≤ 1. Report source, revision, method, observed and expected counts, coverage and zero-based missing indices. Preserve zero readings. All-null input produces no profile.
 - CLIMATE-2. Report anomalies separately from verdicts. Never substitute seasonal averages for observations or reject a scene solely because a value is rare.
 - CLIMATE-3. Version authored climate profiles independently. Switching profiles shall preserve observations and invalidate dependent comparisons without rewriting historical evidence.
 

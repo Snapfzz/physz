@@ -134,7 +134,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F35 | Resolve local weather | F28 | WEATHER-1 | [Partial coverage, gaps and overlap conflicts](../../benchmarks/environment.ts) |
 | F36 | Integrate precipitation | F35,F32 | WEATHER-2 | [Disjoint intervals](../../benchmarks/environment.ts) |
 | F37 | Assess visibility in fog | F35 | WEATHER-3 | [Supplied range](../../benchmarks/environment.ts) |
-| F38 | Select a regional climate baseline | F28 | CLIMATE-1 | [Source selection and ambiguous baselines](../../benchmarks/environment.ts) |
+| F38 | Select a regional climate baseline | F28 | CLIMATE-1 | [Empirical quantiles, coverage and source selection](../../benchmarks/environment.ts) |
 | F39 | Compare weather with seasonal ranges | F38,F35 | CLIMATE-2 | [Range anomaly](../../benchmarks/environment.ts) |
 | F40 | Separate historical and authored climates | F38 | CLIMATE-3 | [Explicit profile switch](../../benchmarks/environment.ts) |
 
@@ -189,7 +189,7 @@ PhysZ maintainers own the engineering checks below. Each row extends the existin
 | Consumer review and distribution size limit | F18–F19 | Follow the [distribution review](../runbooks/RB-002-candidate.md#distribution-review-at-e060f77). Compare matching inventories and record the approved byte ceiling, reviewer and revision before enforcing it. |
 | Unreal engine build and packaged player | F25 | Start with `bun run unreal:adapter`. Build the plugin against the declared engine version, package the fixture and run it outside the editor. Record coordinate round trips, lifecycle, error handling and unload results against ABI-1 and ABI-2. |
 | Independent labels and integration evidence | F30–F31 | Freeze licensed cases, expected verdicts and missing conditions before running the assessor. Compare direct and branch-resolved inputs on identical claims. Attribute mismatches to reference resolution or physical evaluation. Publish ASSESS-1 counts separately for development and held-out cases. |
-| Distribution coverage beyond supplied climate ranges | F38–F40 | Record source, reference period, quantile definition and coverage. Compare known, missing and ambiguous profiles. Verify that switching an authored revision changes only dependent comparisons. Preserve raw evidence. |
+| Independent reference series for climate distributions | F38–F40 | Record source, reference period, quantile definition and coverage. Compare known, missing and ambiguous profiles. Verify that switching an authored revision changes only dependent comparisons. Preserve raw evidence. |
 | Matched captures across revisions and hardware review | F46 | Run `bun run visual` on both revisions with identical scene inputs and camera. Record hardware, renderer, frame timing and independent review of the same frames. Keep numerical checks separate. |
 | Mesh convergence, contact and interaction | F48–F52 | Run both [gravity controls](../../benchmarks/README.md#gravity-only-panel-regression) before the wind workload. Compare peak and spatial strain, pins, seam separation and penetration at fixed physical times. Verify the proposed settings in the moving garment and measure their cost before changing defaults. |
 | Reviewed material and thermal evidence | F53–F54 | Reconcile mass and energy per interval. Require material revision, sample conditions, uncertainty and independent measurements of ignition and damage. Check boundaries and out-of-domain rejection before enabling each transition. |

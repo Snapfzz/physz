@@ -99,3 +99,15 @@ assert.throws(() => broken.advance(2 / 60));
 assert.deepEqual(commits, [1]);
 assert.equal(broken.readState().tick, 1);
 broken.dispose();
+
+import { advance } from "../packages/playground/model.mjs";
+let water = { kg: 1, c: 20 },
+	reference = water;
+for (let tick = 0; tick < 900; tick++) {
+	const watts = tick < 210 ? 2400 : tick < 270 ? 0 : 5000;
+	water = sdk.sample(water, watts, 20, 1);
+	reference = advance(reference, watts, 20, 1);
+	assert.ok(Math.abs(water.c - reference.c) < 1e-9);
+	assert.ok(Math.abs(water.kg - reference.kg) < 1e-9);
+	assert.equal(water.joules, watts);
+}

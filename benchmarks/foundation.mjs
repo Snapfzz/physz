@@ -30,6 +30,45 @@ const gzipBytes = files.reduce(
 	(total, f) => total + gzipSync(readFileSync("dist/sdk/" + f)).length,
 	0,
 );
+function workload(pairs) {
+	const preset = JSON.parse(input);
+	const thermal = preset.modules[0];
+	const [a, b] = thermal.bodies;
+	const [link] = thermal.links;
+	thermal.bodies = [];
+	thermal.links = [];
+	for (let i = 0; i < pairs; i++) {
+		thermal.bodies.push({ ...a, id: "a" + i }, { ...b, id: "b" + i });
+		thermal.links.push({ ...link, id: "link" + i, from: "a" + i, to: "b" + i });
+	}
+	const world = runtime.create(JSON.stringify(preset));
+	const ticks = [];
+	for (let tick = 1; tick <= 1100; tick++) {
+		const before = performance.now();
+		world.enqueue({
+			tick,
+			kind: "contact",
+			link: "link" + (tick % pairs),
+			value: tick % 3 !== 0,
+		});
+		world.step();
+		const state = world.readState();
+		const ms = performance.now() - before;
+		if (state.tick !== tick || state.temperaturesK.length !== 2 * pairs)
+			throw Error("incomplete snapshot");
+		if (tick > 100) ticks.push(ms);
+	}
+	world.dispose();
+	ticks.sort((a, b) => a - b);
+	return {
+		pairs,
+		warmupTicks: 100,
+		measuredTicks: ticks.length,
+		p50Ms: ticks[499],
+		p95Ms: ticks[949],
+		maxMs: ticks.at(-1),
+	};
+}
 console.log(
 	JSON.stringify(
 		{
@@ -40,7 +79,8 @@ console.log(
 			timestamp: new Date().toISOString(),
 			target: process.platform + "-" + process.arch,
 			runtime: process.version,
-			protocol: "sdk-pair-v1",
+			protocol: "sdk-pair-v2",
+			workloads: [20, 100, 500].map(workload),
 			hz: 60,
 			pairs: 1,
 			ticks: 300,

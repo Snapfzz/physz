@@ -138,7 +138,8 @@ try {
 				if (prior)
 					assert.ok(prior.equals(evolved), scene + " failed motion replay");
 				prior = evolved;
-				if (run === 0) motionChecks.push({ scene, width, reading, seconds: 120 });
+				if (run === 0)
+					motionChecks.push({ scene, width, reading, seconds: 120 });
 			}
 		}
 		await motion.close();

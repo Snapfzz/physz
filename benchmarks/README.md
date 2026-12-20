@@ -18,3 +18,14 @@ Review local `latest.json` before copying it to `results/` under a new name. Pre
 - **2.** Measure compressed JS and WASM in a clean consumer. Set an absolute byte limit after reviewing the first sample. Block growth above 15% on equivalent builds. Check types, unused modules, repeated initialization and disposal, memory and preset compatibility.
 - **3–4.** Replay identical inputs in Basic Science and Orbit at 30, 60 and 120 FPS. Compare screenshots only on matched platforms and browsers. Retain numerical checks for the physics.
 - **5.** Automate checks in gumpbox-dev. Record revision, public machine label, target, versions, settings, sample count and reproducible failures. Require manual review for missing baselines. Keep private traces, personal hostnames and secrets out of artifacts.
+
+## Version history
+
+Schema 2 records the following identifiers in every new report.
+
+- `version` comes from packages/sdk/package.json. The current 0.0.0 denotes an unpublished workspace. The backend field identifies the code actually measured.
+- `commit` is the full Git revision. A dirty checkout sets `dirty: true`. For source archives pass the full SHA as BENCH_COMMIT. Without Git, working tree status is unknown and a missing revision is recorded as null.
+- `protocol.version` identifies the workload. Increment it when changing the model, inputs, sampling or timing boundaries. Compare only matching protocol versions and pair counts.
+- `schemaVersion` identifies the report format independently of the workload.
+
+Archive reviewed clean runs under results/<backend>-v<version>-p<protocol>-<short-sha>.json. Preserve the original js-reference-v1.json as a legacy sample. Its filename alone cannot establish a package version or a measured commit.

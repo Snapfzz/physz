@@ -262,7 +262,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "2",
+		revision: "3",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -271,7 +271,8 @@ export function fabricSystem(input: Pattern): Plugin {
 		create(hz) {
 			valid(hz >= 30);
 			const positions = structuredClone(rest),
-				velocity = rest.map((): Vec => [0, 0, 0]);
+				velocity = rest.map((): Vec => [0, 0, 0]),
+				windDelta = rest.map((): Vec => [0, 0, 0]);
 			let pose: Pose = {
 				windMps: null,
 				pins: pins.map((i) => rest[i]),
@@ -399,7 +400,9 @@ export function fabricSystem(input: Pattern): Plugin {
 					for (let step = 1; step <= substeps; step++) {
 						const before = positions.map((p) => [...p] as Vec);
 						const wind = pose.windMps;
-						if (wind)
+						if (wind) {
+							// All faces must sample the same pre-load velocities.
+							for (const delta of windDelta) delta.fill(0);
 							for (const [a, b, c] of triangles) {
 								const n = normal(positions[a], positions[b], positions[c]);
 								const size = length(n);
@@ -416,11 +419,14 @@ export function fabricSystem(input: Pattern): Plugin {
 									) / size;
 								for (const i of [a, b, c])
 									add(
-										velocity[i],
+										windDelta[i],
 										n,
 										0.1 * speed * Math.abs(speed) * h * inverse[i] * wetScale,
 									);
 							}
+							for (let i = 0; i < positions.length; i++)
+								add(velocity[i], windDelta[i], 1);
+						}
 						for (let i = 0; i < positions.length; i++)
 							if (inverse[i]) {
 								velocity[i][1] -= gravityMps2 * h;

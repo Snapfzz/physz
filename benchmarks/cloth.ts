@@ -57,6 +57,27 @@ assert.ok(
 		0.00001,
 );
 drop.dispose();
+// A uniform normal load translates a free planar sheet without stretching it.
+for (const n of [3, 17, 33, 65]) {
+	const sheet = {
+		...panel(n, n, "cotton", 1 / (n - 1)),
+		pins: [],
+		gravityMps2: 0,
+		substeps: 1,
+	};
+	const free = createApplication(60, [fabricSystem(sheet)]);
+	free.enqueue({
+		tick: 1,
+		target: "cloth",
+		value: fabricPose({ pins: [], sphere: null, windMps: [0, 0, 2] }),
+	});
+	const result = state(free.step());
+	const displacement = (0.6 * 4) / (0.18 * 60 ** 2);
+	for (const p of result.positions)
+		assert.ok(Math.abs(p[2] - displacement) < 1e-12);
+	assert.ok(result.maxStrain < 1e-10);
+	free.dispose();
+}
 function run(m: Pattern, wind: number, move: boolean) {
 	const factory = () => createApplication(60, [fabricSystem(m)]);
 	const app = factory();

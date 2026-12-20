@@ -1,0 +1,6 @@
+//! Fixed simulation time, independent of rendering.
+use std::num::NonZeroU32;
+
+pub fn tick_seconds(hz: NonZeroU32) -> f64 {
+    1.0 / f64::from(hz.get())
+}

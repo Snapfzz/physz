@@ -1,6 +1,6 @@
 # Đánh giá PhysZ
 
-Chạy hai lệnh trong README gốc. Không cần dependency ngoài Node. [Mẫu ban đầu](results/js-reference-v1.json) chỉ đo phép truyền nhiệt giữa các cặp độc lập trong Float64Array. Không có runtime PhysZ, render, cấp phát world, WASM hoặc truyền dữ liệu qua biên.
+Chạy bun run eval và bun run benchmark tại root. Hai script tham chiếu dùng Node. [Mẫu ban đầu](results/js-reference-v1.json) chỉ đo phép truyền nhiệt giữa các cặp độc lập trong Float64Array. Không có runtime PhysZ, render, cấp phát world, WASM hoặc truyền dữ liệu qua biên.
 
 Mỗi kích thước dùng 10 lượt làm nóng, 100 lượt đo, mỗi lượt 300 tick ở bước mô phỏng 1/60 giây. Reset ngoài khoảng đo. JSON ghi p50 và p95 của thời gian trung bình mỗi tick trong từng lượt. Không diễn giải thành p95 từng tick. latest.json là kết quả cục bộ. Chỉ chép sang results/ sau review, giữ mốc cũ. So cùng máy, runtime, cấu hình build và workload.
 

@@ -2,19 +2,19 @@
 
 Declare the laws. Simulate the world.
 
-Framework vật lý nhúng trực tiếp vào game. Game khai báo mô hình, tham số và nguồn dữ liệu. PhysZ điều phối các hệ vật lý theo từng bước thời gian, kiểm tra kết quả và phát sự kiện.
+Framework vật lý nhúng vào game. Hiện có bước thời gian Rust, mô hình nhiệt hai vật, kiểu cấu hình TypeScript và bộ đối chiếu JavaScript. API world, WASM và Three.js đang được thiết kế.
 
-API đầu tiên dùng TypeScript cho Three.js. Lõi Rust chạy qua WebAssembly trên web. Các engine native sau này dùng chung lõi qua C ABI.
+- [Kiến trúc và roadmap](docs/PLAN.md)
+- [Quản trị kỹ thuật](governances/README.md) · [Quy trình kiểm tra](governances/runbooks/RB-001-check.md)
+- [Benchmark](benchmarks/README.md) · [Evals](evals/README.md)
+- [Quy tắc agent](AGENTS.md)
 
-[Kế hoạch, ví dụ API và tiêu chí nghiệm thu](PLAN.md)
-
-Đang ở giai đoạn thiết kế. Tên dự kiến là `snapfzz/physz` trên GitHub và `@snapfzz/physz` trên npm.
-
-Snapfzz dự kiến phát hành framework mã nguồn mở. Mô phỏng và kiểm tra cục bộ không cần tài khoản. Goozz là dự án sử dụng độc lập.
-
-[Bộ đo và tiêu chí đánh giá](benchmarks/README.md) · Chạy bằng Node 20+ trong môi trường phát triển. Hai lệnh hiện kiểm tra công cụ bằng mô hình nhiệt tham chiếu JavaScript.
+Trong checkout phát triển dùng Rust edition 2024 với rustfmt và Clippy, Bun 1.4.5, Node 20+.
 
 ```sh
-node --test evals/thermal.test.mjs
-node benchmarks/run.mjs
+bun install --frozen-lockfile
+bun run check
+bun run benchmark
 ```
+
+Dự kiến phát hành mã nguồn mở. Package đang private, chưa cấp giấy phép phân phối.

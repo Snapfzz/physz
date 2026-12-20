@@ -1,0 +1,7 @@
+{
+	"name": "@snapfzz/physz",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"types": "./index.ts"
+}

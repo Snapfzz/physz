@@ -8,7 +8,7 @@ Dịch vụ Snapfzz phát triển riêng, phụ thuộc một chiều vào bản
 
 ## Benchmark và eval từ ngày đầu
 
-[Quy trình, ngân sách và điều kiện duyệt](benchmarks/README.md). Mốc chuẩn bị đã có harness JS tham chiếu. Mỗi mốc bên dưới phải bổ sung eval và benchmark tương ứng trước khi chuyển mốc. Mốc 0 ưu tiên tái sử dụng ca chuẩn trên native và WASM. Không trì hoãn việc đo tới cuối dự án. Sau v0.1, mỗi adapter native phải qua cùng bộ ca và có baseline riêng. Ước lượng cũ 13–21 ngày chỉ bao gồm bản thử web, chưa tính tự động hóa CI, dịch vụ hoặc công bố OSS.
+[Quy trình, ngân sách và điều kiện duyệt](../benchmarks/README.md). Mốc chuẩn bị đã có harness JS tham chiếu. Mỗi mốc bên dưới phải bổ sung eval và benchmark tương ứng trước khi chuyển mốc. Mốc 0 ưu tiên tái sử dụng ca chuẩn trên native và WASM. Không trì hoãn việc đo tới cuối dự án. Sau v0.1, mỗi adapter native phải qua cùng bộ ca và có baseline riêng. Ước lượng cũ 13–21 ngày chỉ bao gồm bản thử web, chưa tính tự động hóa CI, dịch vụ hoặc công bố OSS.
 
 
 ## Mục tiêu runtime
@@ -76,7 +76,7 @@ Ví dụ có thay đổi G nên dùng ca nghiệm từng đoạn để đối ch
 
 ## Kiến trúc
 
-- Một crate Rust đầu tiên, mô hình thuần và fixture độc lập renderer. Thêm glam cho toán vector, Serde khi cần preset, wasm-bindgen ở biên web. API TypeScript theo hợp đồng ở trên.
+- Hai crate Rust core và thermal, mô hình thuần và fixture độc lập renderer. Thêm glam cho toán vector, Serde khi cần preset, wasm-bindgen ở biên web. API TypeScript theo hợp đồng ở trên.
 - Backend cơ học tùy chọn. Rapier cho cảnh web mới cần rigid body, Cannon cho Orbit. Khi host điều khiển solver, PhysZ chỉ đưa đóng góp trước bước và nhận contact sau bước cho tick tiếp theo. Khi PhysZ điều khiển thì gọi solver một lần mỗi tick. Không áp gravity hai lần.
 - Chuẩn nội bộ SI, Y lên, thuận tay phải. Adapter chuyển orientation, chiều dài và vận tốc theo cơ sở. upAxis Y hoặc Z là cài đặt lúc tạo world. Vector gravity độc lập để hỗ trợ môi trường đặc biệt. Với Unreal mặc định (x,y,z) thành 100 × (−z,x,y) cho vị trí cm. Kiểm tra dấu quay riêng. Không nhân mọi tham số với scale mesh.
 - Mỗi tick nhận lệnh theo tick và thứ tự, chụp trạng thái, tính đóng góp từ cùng snapshot, tổng hợp, chạy solver nếu sở hữu, cập nhật contact, phát sự kiện ổn định theo ID. Dùng fixed step thử 60 Hz, render nội suy. Host đã có accumulator thì dùng lại. Không serialize JSON mỗi frame. Mỗi world giải phóng được độc lập.

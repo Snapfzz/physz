@@ -23,3 +23,9 @@ The thermal candidate remains private. Engineering checks do not authorize publi
 Schema 1 and the public command format remain unchanged. No preset migration is required. A future incompatible change needs a new schema identifier, a tested conversion, a deprecation window and owner approval. Retain the original input for rollback.
 
 Presets are limited to 4 MiB and elapsed catch-up to 3,600 ticks. The runtime caps pending commands plus undrained events at 65,536. The SDK caps recorded commands at one million per reset. Export the recording before resetting. These are initial safety limits for local testing. They do not establish production capacity. Never publish private recordings.
+
+## Distribution review at e060f77
+
+The [0.0.1 inventory](../../benchmarks/results/sdk-distribution-v1-e060f77.json) covers 37 files on macOS arm64. The sum of individually compressed sizes is 234,491 bytes. The candidate installed, compiled, executed and removed the package twice. The consumer exercised thermal contact, an empty World v2 tick and a 10 mm rain budget over 100 m² yielding 1 m³.
+
+For a new candidate, retain the JSON line with protocol `sdk-distribution-v1` from `bun run candidate`. Verify a clean tree, exact revision, matching package version and successful second installation. Compare the sorted file list before comparing bytes. Review added or removed files and changes in compression runtime separately. Keep the thermal comparison under `sdk-pair-v2`. Record approval and the absolute limit separately before enabling a distribution gate. This sample remains unapproved.

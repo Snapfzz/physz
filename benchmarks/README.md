@@ -149,3 +149,13 @@ The [revision 3 run](results/cloth-panel-v1-062a9d6.json) uses simultaneous wind
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.
+
+Run `node benchmarks/cloth-gravity.ts --refine` to halve the integration step each time the edge spacing halves. Keep the host at 60 Hz and use 3, 6 and 12 substeps respectively. This holds the ratio of integration step to grid spacing constant. Compare with the unchanged three-substep control above.
+
+| Vertices | Control peak | Refined peak | Refined peak tick |
+|---|---:|---:|---:|
+| 17×17 | 0.04488 | 0.04488 | 10 |
+| 33×33 | 0.16050 | 0.04828 | 9 |
+| 65×65 | 0.74439 | 0.05535 | 7 |
+
+The refined check uses a 0.06 regression ceiling rounded up from the observed peaks. This empirical guard applies only to this fixture. It provides no textile calibration or convergence proof. The largest mesh performs four times as many integration substeps per tick. Measure runtime separately before selecting settings for an interactive host. The SDK defaults remain unchanged.

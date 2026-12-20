@@ -169,7 +169,7 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
 | F47 | Validate mesh and fabric presets | F07 | CLOTH-1 | [Illustrative profiles](../../benchmarks/cloth.ts) |
-| F48 | Simulate gravity, stretch, shear, bending and folds | F47,F09 | CLOTH-2 | [Particle constraints](../../benchmarks/cloth.ts) · [Resolution study](../../benchmarks/results/cloth-panel-v1-70e5106.json) shows excessive strain. [Gravity-only regression](../../benchmarks/cloth-gravity.ts) improved in revision 4. Convergence remains open. |
+| F48 | Simulate gravity, stretch, shear, bending and folds | F47,F09 | CLOTH-2 | [Particle constraints](../../benchmarks/cloth.ts) · [Resolution study](../../benchmarks/results/cloth-panel-v1-70e5106.json) shows excessive strain. [Gravity-only regression](../../benchmarks/cloth-gravity.ts) improved in revision 4. [Joint time and mesh refinement](../../benchmarks/README.md#gravity-only-panel-regression) reduces peak strain. Convergence remains open. |
 | F49 | Apply steady wind and gusts | F48,F10 | CLOTH-3 | [Uniform free-sheet displacement](../../benchmarks/cloth.ts) and [pinned workload](../../benchmarks/results/cloth-panel-v1-062a9d6.json) |
 | F50 | Resolve body contact and self-contact | F48 | CLOTH-4 | [Sphere and particle contact only](../../benchmarks/cloth.ts) |
 | F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH-5 | [Standalone scene](../../benchmarks/visual.ts) |

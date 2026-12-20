@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createApplication } from "../dist/sdk/application.js";
 import { fabricSystem, panel } from "../dist/sdk/cloth.js";
 
+const refine = process.argv.includes("--refine");
 // Revision 3 measured peaks under gravity alone.
 for (const [n, prior] of [
 	[17, 0.358974],
@@ -9,6 +10,7 @@ for (const [n, prior] of [
 	[65, 17.927625],
 ]) {
 	const mesh = panel(n, n, "cotton", 1 / (n - 1));
+	if (refine) mesh.substeps *= (n - 1) / 16;
 	const app = createApplication(60, [fabricSystem(mesh)]);
 	let peak = 0,
 		away = 0,
@@ -38,6 +40,7 @@ for (const [n, prior] of [
 			}
 	}
 	app.dispose();
-	console.log({ n, peak, at, edge, away });
+	console.log({ n, substeps: mesh.substeps, peak, at, edge, away });
 	assert.ok(peak > 0 && peak < prior);
+	if (refine) assert.ok(peak < 0.06);
 }

@@ -48,6 +48,8 @@ export interface Recording {
 }
 export interface Application {
 	step(): Frame;
+	reset(): void;
+	pause(value: boolean): void;
 	advance(seconds: number): Frame;
 	readState(): Frame;
 	onCommit(listener: (frame: Frame) => void): () => void;
@@ -58,6 +60,7 @@ export interface Application {
 		commands: number;
 		events: number;
 		lastMs: number;
+		skippedSeconds: number;
 		fault: string | null;
 	};
 	dispose(): void;
@@ -123,7 +126,13 @@ function order(plugins: readonly Plugin[]) {
 			const next = waiting.find((p) =>
 				p.requires?.every((id) => !pending.has(id)),
 			);
-			if (!next) throw Error("Provider cycle in " + phase);
+			if (!next)
+				throw Error(
+					"Provider cycle in " +
+						phase +
+						": " +
+						waiting.map((p) => p.id).join(", "),
+				);
 			pending.delete(next.id);
 			result.push(next);
 		}
@@ -134,12 +143,17 @@ function order(plugins: readonly Plugin[]) {
 export function createApplication(
 	hz: number,
 	plugins: readonly Plugin[],
+	maxCatchUp = hz,
 ): Application {
+	if (!Number.isInteger(maxCatchUp) || maxCatchUp < 1 || maxCatchUp > 3600)
+		throw RangeError("Invalid catch-up limit");
 	if (!Number.isInteger(hz) || hz < 1 || hz > 3600)
 		throw RangeError("Invalid tick rate");
 	const plan = order(plugins);
 	const identity = JSON.stringify({
 		schema: 1,
+		runtime: "0.0.1",
+		maxCatchUp,
 		hz,
 		plugins: plan.map((p) => ({
 			id: p.id,
@@ -151,7 +165,9 @@ export function createApplication(
 	});
 	const systems = new Map<string, System>();
 	const listeners = new Set<(frame: Frame) => void>();
-	let delivering = false;
+	let delivering = false,
+		paused = false,
+		skippedSeconds = 0;
 	let frame: Frame = copy({ tick: 0, state: {}, events: [] });
 	let disposed = false,
 		running = false,
@@ -167,7 +183,7 @@ export function createApplication(
 		if (disposed || running)
 			throw Error(disposed ? "Disposed" : "Reentrant call");
 	}
-	function dispose() {
+	function release() {
 		if (disposed) return;
 		if (delivering) throw Error("Reentrant dispose");
 		idle();
@@ -180,29 +196,36 @@ export function createApplication(
 				errors.push(e);
 			}
 		systems.clear();
-		listeners.clear();
+
 		queue.clear();
 		log.length = 0;
 		if (errors.length) throw new AggregateError(errors, "Disposal failed");
 	}
-	try {
-		const initial: Record<string, Value> = Object.create(null);
-		for (const p of plan) {
-			const s = p.create(hz);
-			systems.set(p.id, s);
-			if (typeof s.update !== "function")
-				throw TypeError("Invalid system: " + p.id);
-			initial[p.id] = copy(s.initial);
-		}
-		frame = copy({ tick: 0, state: initial, events: [] });
-	} catch (e) {
-		try {
-			dispose();
-		} catch (cleanup) {
-			throw new AggregateError([e, cleanup]);
-		}
-		throw e;
+	function dispose() {
+		release();
+		listeners.clear();
 	}
+	function construct() {
+		try {
+			const initial: Record<string, Value> = Object.create(null);
+			for (const p of plan) {
+				const s = p.create(hz);
+				systems.set(p.id, s);
+				if (typeof s.update !== "function")
+					throw TypeError("Invalid system: " + p.id);
+				initial[p.id] = copy(s.initial);
+			}
+			frame = copy({ tick: 0, state: initial, events: [] });
+		} catch (e) {
+			try {
+				dispose();
+			} catch (cleanup) {
+				throw new AggregateError([e, cleanup]);
+			}
+			throw e;
+		}
+	}
+	construct();
 	function tick() {
 		const next = frame.tick + 1;
 		const state: Record<string, Value> = Object.create(null);
@@ -259,13 +282,14 @@ export function createApplication(
 		if (delivering) throw Error("Reentrant step");
 		if (pausedBy) throw Error("Fault in " + pausedBy);
 		if (mode && mode !== kind) throw Error("Mixed clocks");
+		if (paused) return frame;
 		mode = kind;
 		const errors = [];
 		for (let i = 0; i < count; i++) {
 			tick();
 			delivering = true;
 			try {
-				for (const listener of listeners)
+				for (const listener of [...listeners])
 					try {
 						listener(frame);
 					} catch (e) {
@@ -280,6 +304,22 @@ export function createApplication(
 		return frame;
 	}
 	return {
+		pause(value) {
+			idle();
+			if (delivering || typeof value !== "boolean")
+				throw Error("Invalid pause");
+			paused = value;
+		},
+		reset() {
+			idle();
+			release();
+			disposed = false;
+			paused = false;
+			pausedBy = null;
+			mode = undefined;
+			skippedSeconds = commands = events = lastMs = fraction = 0;
+			construct();
+		},
 		onCommit(listener) {
 			idle();
 			listeners.add(listener);
@@ -296,8 +336,10 @@ export function createApplication(
 			idle();
 			if (delivering || mode === "fixed")
 				throw Error("Mixed or reentrant clock");
+			if (paused || pausedBy) return run("elapsed", 0);
 			fraction = amount - ticks;
-			return run("elapsed", ticks);
+			skippedSeconds += Math.max(0, ticks - maxCatchUp) / hz;
+			return run("elapsed", Math.min(ticks, maxCatchUp));
 		},
 		readState() {
 			idle();
@@ -325,7 +367,14 @@ export function createApplication(
 		},
 		metrics() {
 			idle();
-			return { tick: frame.tick, commands, events, lastMs, fault: pausedBy };
+			return {
+				tick: frame.tick,
+				commands,
+				events,
+				lastMs,
+				skippedSeconds,
+				fault: pausedBy,
+			};
 		},
 		dispose,
 	};

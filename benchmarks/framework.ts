@@ -214,3 +214,21 @@ for (const name of [
 console.log(
 	"Application lifecycle, headless replay, mechanics and material checks passed",
 );
+
+const control = createApplication(60, [probe("clock")], 2);
+control.pause(true);
+assert.equal(control.advance(1).tick, 0);
+control.pause(false);
+assert.equal(control.advance(1).tick, 2);
+assert.equal(control.metrics().skippedSeconds, 58 / 60);
+control.reset();
+assert.equal(control.step().tick, 1);
+control.dispose();
+assert.throws(() => control.reset());
+const thrown = sports.shot(42, 98, "loose@1");
+for (let t = 0; t < 6; t++) thrown.advance(1);
+const landing = thrown.advance(0).firstContact!;
+assert.ok(thrown.imprint(landing, 0) < 0);
+thrown.app.reset();
+assert.equal(thrown.imprint(landing, 0), 0);
+thrown.dispose();

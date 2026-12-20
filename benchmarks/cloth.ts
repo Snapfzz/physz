@@ -105,3 +105,27 @@ const dry = moisture("cotton", 1, wet.retainedKg, 20, {
 });
 assert.ok(dry.retainedKg < 1e-10 && Math.abs(dry.unusedJ) < 1e-8);
 assert.equal(fireExposure("leather", 1500, 30).ignition, "unsupported");
+
+const overlap: Pattern = {
+	...panel(2, 2, "cotton"),
+	positions: [
+		[0, 0, 0],
+		[1, 0, 0],
+		[0, 1, 0],
+		[0, 0, 0],
+		[1, 0, 0],
+		[0, 1, 0],
+	],
+	triangles: [
+		[0, 1, 2],
+		[3, 4, 5],
+	],
+	pins: [],
+	gravityMps2: 0,
+};
+const fold = createApplication(60, [fabricSystem(overlap)]);
+const depth = (f: Frame) =>
+	(f.state.cloth as { selfPenetrationM: number }).selfPenetrationM;
+assert.ok(depth(fold.readState()) > 0);
+assert.ok(depth(fold.step()) < 1e-8);
+fold.dispose();

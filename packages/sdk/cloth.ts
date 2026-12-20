@@ -134,7 +134,7 @@ export function panel(
 			Number.isInteger(rows) &&
 			cols >= 2 &&
 			rows >= 2 &&
-			cols * rows <= 4096 &&
+			cols * rows <= 4225 &&
 			Number.isFinite(spacingM) &&
 			spacingM > 0,
 	);
@@ -187,7 +187,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	valid(
 		Object.hasOwn(profiles, fabric) &&
 			rest.length >= 3 &&
-			rest.length <= 4096 &&
+			rest.length <= 4225 &&
 			triangles.length > 0 &&
 			triangles.length <= 8192 &&
 			Number.isFinite(gravityMps2) &&
@@ -307,6 +307,7 @@ export function fabricSystem(input: Pattern): Plugin {
 					maxStrain,
 					pinErrorM,
 					seamGapM,
+					selfPenetrationM: selfContact(false),
 					penetrationM,
 					overlapSeconds,
 					airKnown: pose.windMps !== null,
@@ -325,7 +326,8 @@ export function fabricSystem(input: Pattern): Plugin {
 				add(positions[i], diff, scale * inverse[i]);
 				add(positions[j], diff, -scale * inverse[j]);
 			}
-			function selfContact() {
+			function selfContact(resolve = true) {
+				let depth = 0;
 				const bins = new Map<string, number[]>();
 				const size = 2 * thicknessM;
 				for (let i = 0; i < positions.length; i++) {
@@ -339,14 +341,21 @@ export function fabricSystem(input: Pattern): Plugin {
 										if (
 											!adjacent[i].has(j) &&
 											length(sub(positions[i], positions[j])) < size
-										)
-											project(i, j, size, 1);
+										) {
+											if (resolve) project(i, j, size, 1);
+											else
+												depth = Math.max(
+													depth,
+													size - length(sub(positions[i], positions[j])),
+												);
+										}
 							}
 					const key = [x, y, z].join();
 					const group = bins.get(key) ?? [];
 					group.push(i);
 					bins.set(key, group);
 				}
+				return depth;
 			}
 			return {
 				initial: snapshot(),
@@ -446,7 +455,10 @@ export function fabricSystem(input: Pattern): Plugin {
 						}
 					}
 					const result = snapshot();
-					overlapSeconds = result.penetrationM > 1e-6 ? overlapSeconds + dt : 0;
+					overlapSeconds =
+						Math.max(result.penetrationM, result.selfPenetrationM) > 1e-6
+							? overlapSeconds + dt
+							: 0;
 					return { ...result, overlapSeconds };
 				},
 			};

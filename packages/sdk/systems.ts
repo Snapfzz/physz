@@ -171,7 +171,7 @@ export function mechanics(sdk: SDK, resolve = materials()) {
 		return {
 			app,
 			dispose: app.dispose,
-			imprint: model!.imprint,
+			imprint: (x: number, z: number) => model.imprint(x, z),
 			advance: (dt: number) =>
 				app.advance(dt).state.shot as ReturnType<typeof model.advance>,
 		};
@@ -210,7 +210,8 @@ export function mechanics(sdk: SDK, resolve = materials()) {
 		return {
 			app,
 			dispose: app.dispose,
-			displacement: model!.displacement,
+			displacement: (x: number, y: number, z: number) =>
+				model.displacement(x, y, z),
 			strike: (...args: Parameters<typeof model.strike>) =>
 				app.enqueue({
 					target: "bag",

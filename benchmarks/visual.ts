@@ -16,6 +16,7 @@ const browser = await chromium.launch({
 const dir = "dist/visual";
 mkdirSync(dir, { recursive: true });
 const results = [];
+const motionChecks = [];
 try {
 	for (const width of [375, 1280]) {
 		const viewport = { width, height: width === 375 ? 812 : 800 };
@@ -87,6 +88,60 @@ try {
 		}
 		assert.deepEqual(errors, []);
 		await page.close();
+		const motion = await browser.newPage({ viewport, reducedMotion: "reduce" });
+		await motion.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+		await motion.clock.pauseAt(new Date("2026-01-01T00:00:05Z"));
+		await motion.goto(pathToFileURL(resolve("dist/elements.html")).href);
+		for (const scene of ["fire", "water"]) {
+			await motion.evaluate((id: string) => {
+				document.getElementById(id)!.click();
+				for (const [key, value] of [
+					["power", "5000"],
+					["speed", "60"],
+				]) {
+					const input = document.getElementById(key) as HTMLInputElement;
+					input.value = value;
+					input.dispatchEvent(new Event("input"));
+				}
+			}, scene);
+			const bounds = await motion.locator("canvas").boundingBox();
+			const capture = () =>
+				motion.screenshot({
+					clip: {
+						x: bounds.x + bounds.width / 4,
+						y: bounds.y + bounds.height / 3,
+						width: bounds.width / 2,
+						height: bounds.height / 3,
+					},
+				});
+			const initial = await capture();
+			let prior: Buffer | undefined;
+			for (let run = 0; run < 2; run++) {
+				await motion.evaluate(() => {
+					document.getElementById("reset")!.click();
+					document.getElementById("play")!.click();
+				});
+				for (let frame = 0; frame < 8; frame++)
+					await motion.clock.fastForward(250);
+				await motion.evaluate(() => document.getElementById("play")!.click());
+				assert.equal(await motion.innerText("#elapsed"), "2:00");
+				const reading = await motion.innerText("#second");
+				if (scene === "fire") assert.equal(reading, "600.0 kJ");
+				else {
+					assert.equal(await motion.innerText("#first"), "100.0 °C");
+					assert.ok(
+						Number.parseFloat(reading) < 1000 && Number.parseFloat(reading) > 0,
+					);
+				}
+				const evolved = await capture();
+				assert.ok(!initial.equals(evolved), scene + " stayed static");
+				if (prior)
+					assert.ok(prior.equals(evolved), scene + " failed motion replay");
+				prior = evolved;
+				if (run === 0) motionChecks.push({ scene, width, reading, seconds: 120 });
+			}
+		}
+		await motion.close();
 	}
 	writeFileSync(
 		dir + "/report.json",
@@ -99,6 +154,7 @@ try {
 				browser: browser.version(),
 				device: process.platform + "-" + process.arch,
 				results,
+				motionChecks,
 			},
 			null,
 			2,

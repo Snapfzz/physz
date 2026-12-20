@@ -6,6 +6,8 @@ Baseline 0.0.1 · 2026-12-20 · Scope: simulation, physical scene assessment and
 
 This specification defines observable behavior for framework maintainers, application integrators, literary world model maintainers and evaluation authors. “Shall” denotes an acceptance condition for the linked feature. The [FDD plan](PLAN.md) is the delivery status register. Fixed replay fixtures and reference scenes demonstrate individual behaviors. The plan tracks their status separately from the general runtime. [Architecture](ARCHITECTURE.md) describes proposed implementation and API examples.
 
+Under [ADR-005](../adrs/ADR-005-rust-ownership.md), each shared physics capability shall identify its authoritative Rust implementation and demonstrate matching observables and errors with the same versioned fixture in Rust, WASM and the native ABI. Record units and tolerances. Each advertised engine requires a separate integration check.
+
 PhysZ runs embedded or headlessly for interactive, batch and evidence-based workloads. A host supplies time only for simulations. A world owns simulation data. A module contributes physical behavior. A provider supplies a declared capability. An adapter translates host data. A tick is one fixed interval. A snapshot represents a completed tick. A fixture combines input, expected observables and tolerances.
 
 The simulation track covers thermal, mechanical and cloth providers, browser and native hosts, and the portable world description. The assessment track covers partial evidence and scoped environmental models. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.

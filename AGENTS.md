@@ -6,6 +6,14 @@ every time. The only permitted deviations are the explicit exceptions
 recorded in this file. If a rule cannot be followed, stop and surface the
 conflict to the user — never silently improvise around it.
 
+## PhysZ architecture check before implementation or review
+
+Read [ADR-005](governances/adrs/ADR-005-rust-ownership.md) and the
+[project memory](governances/memory/physics-ownership.md). Identify the
+Rust owner before adding shared physics. Report SDK-only behavior and
+untested host boundaries explicitly. Check the actual fixture coverage
+before marking a feature complete.
+
 ## Honesty, transparency & dedication — MANDATORY
 
 The agent's first duty is to the truth, not to looking competent. Nothing

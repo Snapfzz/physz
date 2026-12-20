@@ -4,6 +4,11 @@
 
 Snapfzz maintainers review technical changes. The owner approves license selection, public API breaks, publication and release. Do not include customer data, secrets or commercial service code here.
 
+## Decisions and project memory
+
+- [ADR-005 · Rust ownership and binding acceptance](adrs/ADR-005-rust-ownership.md)
+- [Review lesson · SDK demos and incomplete core coverage](memory/physics-ownership.md)
+
 ## Physical model review
 
 Follow [ADR-004](adrs/ADR-004-observed-phenomena.md). For each new mechanism, identify the conserved or exchanged quantities, initial and boundary conditions, state owner, units, assumptions and validity limits. Name the measurements that support each reported phenomenon. Check that removing a passive observer leaves the physical trace unchanged. Treat external interventions as recorded inputs.

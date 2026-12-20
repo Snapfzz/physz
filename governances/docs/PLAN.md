@@ -180,6 +180,15 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 F49 accepts a prescribed wind vector before a weather provider exists. F53 requires a reviewed evaporation model. F54 requires material-specific evidence before any ignition claim.
 
 
+## Shared runtime migration
+
+Apply [ADR-005](../adrs/ADR-005-rust-ownership.md) to every shared capability. Existing SDK tests establish host behavior only. Migrate in dependency order and retain the public entry points.
+
+1. F66–F68. Move mass, inertia and thermal derivations into Rust. Exercise identical valid and invalid inputs through Rust, WASM and C.
+2. F55–F62 and F69–F70. Reuse Rust clock and module resolution. Move authoritative state, transactions, scheduling and replay behind the bindings.
+3. F27–F40, F47–F54 and F71–F73. Move shared rules and solvers into Rust by domain. Preserve independent reference cases and host-owned evidence selection.
+4. F14–F25 and F41–F46. Verify each advertised host against the migrated paths. Remove duplicate production calculations only after matching results and error behavior.
+
 ## Remaining acceptance work
 
 PhysZ maintainers own the engineering checks below. Each row extends the existing feature and its SRS conditions. Record independent review separately from the implementing commit. A missing input keeps the affected claim incomplete.

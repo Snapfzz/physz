@@ -31,6 +31,13 @@ name = "physz-core"
 version = "0.0.1"
 
 [[package]]
+name = "physz-native"
+version = "0.0.1"
+dependencies = [
+ "physz-replay",
+]
+
+[[package]]
 name = "physz-replay"
 version = "0.0.1"
 dependencies = [

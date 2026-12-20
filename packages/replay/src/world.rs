@@ -49,6 +49,11 @@ pub struct ThermalWorld {
 }
 
 impl ThermalWorld {
+    /// Committed state without WASM number conversion or a second allocation.
+    pub fn snapshot(&self) -> (u64, &[f64]) {
+        (self.clock.tick(), &self.temperatures)
+    }
+
     /// Providers must be deterministic from the recorded tick, link and input.
     pub fn with_provider(
         json: &str,

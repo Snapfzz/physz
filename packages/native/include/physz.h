@@ -1,0 +1,29 @@
+#ifndef PHYSZ_H
+#define PHYSZ_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define PHYSZ_ABI_V1 UINT32_C(1)
+typedef uint64_t PhysZHandle;
+typedef int32_t PhysZStatus;
+enum {
+    PHYSZ_OK = 0, PHYSZ_VERSION = 1, PHYSZ_INVALID_HANDLE = 2,
+    PHYSZ_POINTER = 3, PHYSZ_SHORT_BUFFER = 4, PHYSZ_PRESET = 5,
+    PHYSZ_STEP = 6, PHYSZ_INTERNAL = 7, PHYSZ_LIMIT = 8
+};
+/* Pointers must be aligned, live, non-overlapping and valid for the call.
+   Handles belong to the creating thread. Zero is never a live handle. */
+PhysZStatus physz_negotiate(uint32_t minimum, uint32_t maximum, uint32_t *selected);
+/* JSON is UTF-8. Length excludes any trailing NUL. */
+PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
+PhysZStatus physz_v1_step(PhysZHandle world);
+/* Capacity counts doubles. Query with NULL, 0. On SHORT_BUFFER only
+   required is written. Success returns kelvin values in preset order. */
+PhysZStatus physz_v1_read(PhysZHandle world, double *values, uint32_t capacity,
+                          uint32_t *required, uint64_t *tick);
+PhysZStatus physz_v1_destroy(PhysZHandle world);
+#ifdef __cplusplus
+}
+#endif
+#endif

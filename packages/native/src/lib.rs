@@ -1,0 +1,140 @@
+//! Thread-affine native thermal worlds. Only the C boundary handles raw pointers.
+use physz_replay::world::ThermalWorld;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+const ABI: u32 = 1;
+#[repr(i32)]
+#[derive(Debug)]
+enum Error {
+    Version = 1,
+    Handle,
+    Pointer,
+    Short,
+    Preset,
+    Step,
+    Internal,
+    Limit,
+}
+type Result<T> = std::result::Result<T, Error>;
+thread_local! {
+    static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
+}
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
+fn boundary(f: impl FnOnce() -> Result<()>) -> i32 {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(Ok(())) => 0,
+        Ok(Err(error)) => error as i32,
+        Err(_) => Error::Internal as i32,
+    }
+}
+
+fn check<T>(p: *const T) -> Result<()> {
+    if p.is_null() || !p.is_aligned() {
+        Err(Error::Pointer)
+    } else {
+        Ok(())
+    }
+}
+
+// SAFETY: each exported name is unique in this library. C callers uphold the
+// pointer validity and exclusivity contract in include/physz.h.
+#[allow(unsafe_code)]
+mod ffi {
+    use super::*;
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_negotiate(min: u32, max: u32, out: *mut u32) -> i32 {
+        boundary(|| {
+            if !(min..=max).contains(&ABI) {
+                return Err(Error::Version);
+            }
+            check(out)?;
+            // SAFETY: caller provides one writable u32.
+            unsafe { out.write(ABI) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_create(data: *const u8, len: u32, out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            check(data)?;
+            if len > 4194304 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: caller guarantees len readable bytes for this call.
+            let bytes = unsafe { std::slice::from_raw_parts(data, len as usize) };
+            let json = std::str::from_utf8(bytes).map_err(|_| Error::Preset)?;
+            let world = ThermalWorld::create(json, 0).map_err(|_| Error::Preset)?;
+            let id = NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+                .map_err(|_| Error::Limit)?;
+            WORLDS.with_borrow_mut(|worlds| worlds.insert(id, world));
+            // SAFETY: caller provides a separate writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_step(id: u64) -> i32 {
+        boundary(|| {
+            WORLDS.with_borrow_mut(|worlds| {
+                worlds
+                    .get_mut(&id)
+                    .ok_or(Error::Handle)?
+                    .step()
+                    .map_err(|_| Error::Step)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_read(
+        id: u64,
+        values: *mut f64,
+        capacity: u32,
+        required: *mut u32,
+        tick: *mut u64,
+    ) -> i32 {
+        boundary(|| {
+            WORLDS.with_borrow(|worlds| {
+                let world = worlds.get(&id).ok_or(Error::Handle)?;
+                check(required)?;
+                let (index, snapshot) = world.snapshot();
+                let count = u32::try_from(snapshot.len()).map_err(|_| Error::Limit)?;
+                // SAFETY: required points to one writable u32, including size queries.
+                unsafe { required.write(count) };
+                if capacity < count {
+                    return Err(Error::Short);
+                }
+                check(tick)?;
+                if count > 0 {
+                    check(values)?;
+                    // SAFETY: capacity covers the snapshot and the host owns the output.
+                    unsafe { values.copy_from_nonoverlapping(snapshot.as_ptr(), snapshot.len()) };
+                }
+                // SAFETY: tick points to one writable u64.
+                unsafe { tick.write(index) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_destroy(id: u64) -> i32 {
+        boundary(|| {
+            WORLDS.with_borrow_mut(|worlds| worlds.remove(&id).ok_or(Error::Handle).map(drop))
+        })
+    }
+}
+
+#[test]
+fn unwind_becomes_status() {
+    assert_eq!(boundary(|| panic!("fixture")), Error::Internal as i32);
+}

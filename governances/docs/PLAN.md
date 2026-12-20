@@ -69,7 +69,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 |---|---|---|---|---|
 | F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Implemented · [Rust loads](../../packages/core/src/mechanics.rs) and [Cannon fixtures](../../benchmarks/cannon.ts) cover free fall, neutral buoyancy and collision momentum |
 | F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT | Implemented · [shared preset and per-observable tolerance report](../../benchmarks/README.md#solver-parity--f21) |
-| F22 | Expose a versioned native boundary | F19 | ABI | Invalid handles and buffer length tests |
+| F22 | Expose a versioned native boundary | F19 | ABI | Implemented · [ABI v1](../../packages/native/include/physz.h) and [native consumer checks](../../benchmarks/native.c). Player validation belongs to F23–F25. |
 | F23 | Drive Unity from C# | F22 | ABI | Player build and coordinate fixture |
 | F24 | Drive Godot through GDExtension | F22 | ABI | Exported game and unload test |
 | F25 | Drive Unreal through a runtime plugin | F22 | ABI | Packaged game, centimeter and axis tests |

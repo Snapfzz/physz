@@ -111,3 +111,13 @@ The adapter crate also contains the native replay runner. Its benchmark entry po
 The [Rust adapter](../../packages/core/src/mechanics.rs) accepts a dynamic body's mass in kg, gravity vector in m/s², fluid density in kg/m³, displaced volume in m³ and impulse in N·s. The [web SDK](../../packages/sdk/runtime.ts) exposes the same calculation through submitLoads. Submit once before each solver tick and pass a zero impulse after the tick that receives a kick. Use the solver's coordinate frame consistently.
 
 With solver gravity enabled, supply its actual acceleration and select solver ownership. PhysZ sends only the buoyant force −ρVg. With framework ownership disable the solver's gravity for that body. PhysZ sends (m − ρV)g. The host computes displaced volume and applies the resulting force and impulse at the centre of mass. The solver alone integrates motion and resolves collisions. This model excludes drag, torque and free-surface geometry. See [Cannon fixtures](../../benchmarks/README.md#mechanics--f20).
+
+## Native boundary · F22 review proposal
+
+The [C header](../../packages/native/include/physz.h) exposes a versioned, fixed-step thermal world. Call physz_negotiate with an inclusive version range before using v1. Pass the same UTF-8 preset as the SDK, without a trailing NUL. Query the required number of doubles, allocate the output once and reuse it. Read committed temperatures in preset order and the integer tick. A short buffer leaves the tick and temperatures untouched. A failed step preserves the last commit. Destroy the world before unloading the library.
+
+Handles use a monotonic process-local counter for the lifetime of the loaded library. Each world belongs to the thread that created it. Calling from a worker thread requires that thread to create its own world. Never persist handles across library reloads. A shared registry would require thread-safe providers. Thread-local ownership preserves the existing single-threaded provider contract.
+
+The dedicated native crate denies unsafe code outside the FFI module. The shared crates retain the workspace prohibition. Rust checks nulls, alignment, declared capacity and stale IDs. The caller must guarantee allocation size, pointer lifetime and non-overlap. A panic caught during unwinding maps to PHYSZ_INTERNAL. Discard that world. This cannot recover from invalid host memory or process aborts. No allocation crosses the ownership boundary.
+
+The native consumer test uses a POSIX C compiler with pthreads. Engine bindings, coordinate conversion and exported-player checks remain separate milestones.

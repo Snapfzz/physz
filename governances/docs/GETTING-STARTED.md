@@ -79,3 +79,9 @@ try {
 ```
 
 A positive second argument to create selects elapsed time and limits catch-up ticks. Use advance(seconds) exclusively in that mode. Pass an AbortSignal to initialize for cancellation. See [lifecycle tests](../../benchmarks/sdk.ts) for replay and failure handling.
+
+## Source checks
+
+Use Node 22.18+ with native TypeScript support and the workspace Bun version. Run `bun run check` to generate bridge declarations, build the SDK and Playground, and type-check the maintained TypeScript sources. Generated browser JavaScript and WASM glue stay in dist. The TypeScript development tools include Bun and Three.js declarations and the Cannon contract for the solver fixtures.
+
+For the [native API](ARCHITECTURE.md#native-boundary--f22-review-proposal), run `bun run native` with a POSIX C compiler and pthreads. The combined candidate check includes this test.

@@ -100,3 +100,117 @@ console.log(
 	balance.residualM3,
 	"m³",
 );
+
+import {
+	createApplication,
+	type Frame,
+	observe,
+	type Transition,
+	verifyReplay,
+} from "../dist/sdk/application.js";
+import { aboveElevation, storage } from "../dist/sdk/environment.js";
+
+const site = {
+	id: "reach",
+	datum: "river",
+	bedM: 0,
+	areaM2: 100,
+	initialM3: 99,
+};
+const create = () => createApplication(2, [storage(site)]);
+const low = aboveElevation("bank", "reach", "river", 1);
+const high = aboveElevation("door", "reach", "river", 1.02);
+function interval(upstreamM3: number, runoffM3 = 0) {
+	return {
+		source: "gauge",
+		rainMm: 0,
+		upstreamM3,
+		runoffM3,
+		infiltrationM3: 0,
+		evaporationM3: 0,
+	};
+}
+const series = [
+	interval(2),
+	interval(2),
+	interval(0),
+	interval(0, 3),
+	interval(1),
+	interval(0, 1),
+];
+function simulate(rules: (typeof low)[]) {
+	const app = create();
+	const trace: Frame[] = [],
+		events: Transition[] = [];
+	app.onCommit((f) => trace.push(f));
+	for (const rule of rules) observe(app, rule, (e) => events.push(e));
+	for (const [i, value] of series.entries())
+		app.enqueue({ tick: i + 1, target: "reach", value });
+	for (let i = 0; i < 3; i++) app.advance(1);
+	const record = app.recording();
+	app.dispose();
+	return { trace, events, record };
+}
+const none = simulate([]),
+	one = simulate([low]),
+	both = simulate([low, high]);
+for (const run of [one, both, simulate([high, low])]) {
+	assert.deepEqual(run.trace, none.trace);
+	assert.deepEqual(run.record, none.record);
+}
+verifyReplay(create, both.record, none.trace);
+assert.deepEqual(
+	both.events.map((e) => [e.id, e.tick, e.kind]),
+	[
+		["bank", 1, "enter"],
+		["door", 2, "enter"],
+		["bank", 4, "exit"],
+		["door", 4, "exit"],
+		["bank", 5, "enter"],
+		["bank", 6, "exit"],
+	],
+);
+assert.deepEqual(
+	simulate([aboveElevation("other", "reach", "sea", 1)]).events,
+	[],
+);
+assert.deepEqual(
+	simulate([aboveElevation("gap", "reach", "river", 1, 0.015)]).events,
+	[],
+);
+const monitored = create();
+const notices: Transition[] = [];
+const stop = observe(monitored, low, (e) => notices.push(e));
+const detach = observe(monitored, low, () => {
+	throw Error("observer");
+});
+const addWater = () =>
+	monitored.enqueue({ tick: 1, target: "reach", value: interval(2) });
+addWater();
+assert.throws(() => monitored.step(), AggregateError);
+assert.deepEqual(monitored.readState(), none.trace[0]);
+detach();
+monitored.reset();
+addWater();
+monitored.step();
+assert.equal(notices.length, 2);
+stop();
+monitored.reset();
+addWater();
+monitored.step();
+assert.equal(notices.length, 2);
+monitored.dispose();
+for (const invalid of [
+	[],
+	[interval(1), interval(2)],
+	[{ ...interval(1), rainMm: null }],
+	[{ ...interval(1), flood: true }],
+	[interval(0, 100)],
+]) {
+	const app = create();
+	for (const value of invalid) app.enqueue({ tick: 1, target: "reach", value });
+	assert.throws(() => app.step(), /Fault in reach/);
+	assert.equal(app.readState().tick, 0);
+	app.dispose();
+}
+console.log("Observer independence passed across six intervals");

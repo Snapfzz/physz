@@ -123,3 +123,29 @@ try {
 ```
 
 Use `sports.shot(42, 98, "loose@1")` for a 42 degree launch at 98 N·s. The two sand profiles and leather padding are illustrative. Supply your own versioned registry as the second argument to mechanics. The [framework checks](../../benchmarks/framework.ts) show a custom energy observer, thermal commands, alternate supports and deterministic replay.
+
+## Observe an elevation crossing
+
+Use the same physical state for several questions. The storage provider consumes one interval total per tick. With no command or incomplete forcing it faults at the last valid tick. Use the clock-free assessment API for incomplete historical evidence.
+
+```ts
+import { createApplication, observe } from "./dist/sdk/application.js";
+import { storage, aboveElevation } from "./dist/sdk/environment.js";
+
+const basin = storage({
+  id: "reach", datum: "local", areaM2: 100, bedM: 0, initialM3: 99
+});
+const world = createApplication(1, [basin]);
+const detach = observe(world, aboveElevation("bank", "reach", "local", 1),
+  event => console.log(event.kind, event.tick));
+world.enqueue({
+  target: "reach", tick: 1,
+  value: { source: "gauge", upstreamM3: 2, runoffM3: 0, rainMm: 0,
+    infiltrationM3: 0, evaporationM3: 0 }
+});
+world.step();
+detach();
+world.dispose();
+```
+
+The level rises from 0.99 m to 1.01 m. The observer reports one entry. A threshold of 1.02 m sees no crossing. The constant-area model has no spatial routing. An observer cannot remove water or determine the area inundated. Pass any measured outflow once via the next interval budget. Replay the physical inputs and attach the same versioned rules to reproduce notifications.

@@ -1,3 +1,4 @@
+import type { ObservationRule, Plugin } from "./application.js";
 import { assessScene } from "./scene.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
@@ -308,5 +309,108 @@ export function climate(
 			!p || temperatureC === null
 				? null
 				: temperatureC < p.lowerC || temperatureC > p.upperC,
+	};
+}
+
+export type Basin = {
+	id: string;
+	datum: string;
+	bedM: number;
+	areaM2: number;
+	initialM3: number;
+};
+export type IntervalBudget = Omit<
+	Budget,
+	"areaM2" | "initialM3" | "observedEndM3"
+> & { source: string };
+
+/** Fixed plan area. One command contains totals for one tick, never rates. */
+export function storage({ id, datum, bedM, areaM2, initialM3 }: Basin): Plugin {
+	labels(id, datum);
+	positive(areaM2, initialM3);
+	numbers(bedM);
+	requireValue(areaM2 > 0, "area");
+	function state(volumeM3: number) {
+		const surfaceM = bedM + volumeM3 / areaM2;
+		numbers(surfaceM);
+		return { volumeM3, surfaceM, datum };
+	}
+	const initial = state(initialM3);
+	return {
+		id,
+		revision: "1",
+		phase: "integration",
+		config: { datum, bedM, areaM2, initialM3 },
+		create() {
+			return {
+				initial,
+				update({ commands, previous }) {
+					requireValue(commands.length === 1, "interval count");
+					const input = commands[0];
+					requireValue(
+						!!input && typeof input === "object" && !Array.isArray(input),
+						"interval",
+					);
+					const fields = [
+						"rainMm",
+						"upstreamM3",
+						"runoffM3",
+						"infiltrationM3",
+						"evaporationM3",
+						"source",
+					];
+					requireValue(
+						Object.keys(input).length === fields.length &&
+							fields.every((k) => Object.hasOwn(input, k)),
+						"budget fields",
+					);
+					const budget = input as IntervalBudget;
+					labels(budget.source);
+					const prior = previous[id] as ReturnType<typeof state>;
+					const result = waterBalance({
+						...budget,
+						areaM2,
+						initialM3: prior.volumeM3,
+					});
+					requireValue(
+						result.finalM3 !== null,
+						"incomplete interval: " + result.missing.join(", "),
+					);
+					return state(result.finalM3);
+				},
+			};
+		},
+	};
+}
+
+export function aboveElevation(
+	id: string,
+	scope: string,
+	datum: string,
+	elevationM: number,
+	toleranceM = 0,
+): ObservationRule {
+	labels(id, scope, datum);
+	numbers(elevationM);
+	positive(toleranceM);
+	return {
+		id,
+		scope,
+		revision: 1,
+		test({ state }) {
+			const sample = state[scope];
+			if (
+				!sample ||
+				typeof sample !== "object" ||
+				!("datum" in sample) ||
+				sample.datum !== datum ||
+				!("surfaceM" in sample) ||
+				typeof sample.surfaceM !== "number"
+			)
+				return null;
+			if (sample.surfaceM > elevationM + toleranceM) return true;
+			if (sample.surfaceM <= elevationM - toleranceM) return false;
+			return null;
+		},
 	};
 }

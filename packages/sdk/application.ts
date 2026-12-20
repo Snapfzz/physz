@@ -52,7 +52,7 @@ export interface Application {
 	pause(value: boolean): void;
 	advance(seconds: number): Frame;
 	readState(): Frame;
-	onCommit(listener: (frame: Frame) => void): () => void;
+	onCommit(listener: (frame: Frame, previous: Frame) => void): () => void;
 	enqueue(command: Command): void;
 	recording(): Recording;
 	metrics(): {
@@ -164,7 +164,7 @@ export function createApplication(
 		})),
 	});
 	const systems = new Map<string, System>();
-	const listeners = new Set<(frame: Frame) => void>();
+	const listeners = new Set<(frame: Frame, previous: Frame) => void>();
 	let delivering = false,
 		paused = false,
 		skippedSeconds = 0;
@@ -286,12 +286,13 @@ export function createApplication(
 		mode = kind;
 		const errors = [];
 		for (let i = 0; i < count; i++) {
+			const previous = frame;
 			tick();
 			delivering = true;
 			try {
 				for (const listener of [...listeners])
 					try {
-						listener(frame);
+						listener(frame, previous);
 					} catch (e) {
 						errors.push(e);
 					}
@@ -418,5 +419,58 @@ export function verifyReplay(
 	return replay(create, record, (frame) => {
 		if (JSON.stringify(frame) !== JSON.stringify(expected[frame.tick - 1]))
 			throw Error("Divergence at tick " + frame.tick);
+	});
+}
+
+export interface ObservationRule {
+	id: string;
+	revision: number;
+	scope: string;
+	test: (frame: Frame) => boolean | null;
+}
+export interface Transition {
+	id: string;
+	revision: number;
+	scope: string;
+	tick: number;
+	kind: "enter" | "exit";
+}
+
+/** Pure classification over adjacent commits. Unknown endpoints do not imply an edge. */
+export function observe(
+	app: Application,
+	rule: ObservationRule,
+	notify: (event: Transition) => void,
+) {
+	const { id, revision, scope, test } = rule;
+	if (
+		typeof id !== "string" ||
+		!id.trim() ||
+		typeof scope !== "string" ||
+		!scope.trim() ||
+		!Number.isSafeInteger(revision) ||
+		revision < 1 ||
+		typeof test !== "function" ||
+		typeof notify !== "function"
+	)
+		throw TypeError("Invalid observation rule");
+	return app.onCommit((current, previous) => {
+		const before = test(previous),
+			after = test(current);
+		if (
+			(before !== null && typeof before !== "boolean") ||
+			(after !== null && typeof after !== "boolean")
+		)
+			throw TypeError("Expected a boolean or unknown");
+		if (before === null || after === null || before === after) return;
+		notify(
+			Object.freeze({
+				id,
+				revision,
+				scope,
+				tick: current.tick,
+				kind: after ? "enter" : "exit",
+			}),
+		);
 	});
 }

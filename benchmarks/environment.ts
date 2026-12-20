@@ -346,3 +346,31 @@ for (const invalid of [
 	app.dispose();
 }
 console.log("Observer independence passed across six intervals");
+
+// NOAA GHCN-Daily USW00014739, January 2024 TMAX. See benchmarks/README.md.
+const station = {
+	...base,
+	region: "Boston",
+	elevationM: 3.4,
+	period: "2024-01",
+	source: "GHCN-Daily/USW00014739/TMAX",
+};
+const january = climateRange(
+	station,
+	[
+		33, 50, 61, 72, 11, 28, 28, 22, 67, 133, 72, 83, 156, 50, 0, 17, -27, -16,
+		-16, -60, -21, 33, 44, 39, 111, 50, 39, 28, 22, 6, 17,
+	].map((v) => v / 10),
+	0.25,
+	0.75,
+);
+assert.equal(january.observed, 31);
+assert.equal(january.coverage, 1);
+assert.ok(january.profile);
+assert.ok(Math.abs(january.profile.lowerC - 1.4) < 1e-12);
+assert.ok(Math.abs(january.profile.upperC - 5.55) < 1e-12);
+assert.equal(climate(station, [january.profile], 3.3).anomaly, false);
+assert.equal(
+	climate({ ...station, period: "2024-02" }, [january.profile], 3.3).anomaly,
+	null,
+);

@@ -159,3 +159,7 @@ Run `node benchmarks/cloth-gravity.ts --refine` to halve the integration step ea
 | 65×65 | 0.74439 | 0.05535 | 7 |
 
 The refined check uses a 0.06 regression ceiling rounded up from the observed peaks. This empirical guard applies only to this fixture. It provides no textile calibration or convergence proof. The largest mesh performs four times as many integration substeps per tick. Measure runtime separately before selecting settings for an interactive host. The SDK defaults remain unchanged.
+
+### Observed temperature reference
+
+The F38–F40 offline check uses NOAA NCEI [GHCN-Daily USW00014739](https://www.ncei.noaa.gov/pub/data/ghcn/daily/all/USW00014739.dly), record USW00014739202401TMAX, retrieved 2026-12-20. The [station list](https://www.ncei.noaa.gov/pub/data/ghcn/daily/ghcnd-stations.txt) gives Boston, MA at 3.4 m. Read 31 eight-character slots after the 21-character header according to the [format](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt). Treat −9999 and nonblank quality flags as missing. All 31 readings here are present. Divide the stored integers by ten for °C. Python statistics.quantiles with n=4 and method="inclusive" independently gave 1.4, 3.3 and 5.55 °C. Compare the outer quartiles within 1e-12 °C. This checks arithmetic and period selection on a real month. It cannot establish a long-term climate normal.

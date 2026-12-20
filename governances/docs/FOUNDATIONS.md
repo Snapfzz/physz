@@ -4,11 +4,13 @@
 
 [Feature plan](PLAN.md#engineering-acceptance-gates) · [Requirements](SRS.md) · [Architecture](ARCHITECTURE.md) · [Validation runbook](../runbooks/RB-001-check.md)
 
-Start with F07 rejection fixtures and F09 clock tests. Clock tests can use typed inputs while the wire format is under review. Close construction before accepting execution. Keep new scenes, additional engines and release work behind F15.
+Next, connect F07 wire validation to F08 construction. The F09 clock can already drive typed inputs. Close construction before accepting execution. Keep new scenes, additional engines and release work behind F15.
 
 ## 1. Construct a world
 
 ### F07 · DATA-1–3 · SDK and Rust input boundary
+
+Owner: Codex. Commit 50deb91 checks matching link rejection categories and field suffixes in SDK and Rust tests. They still use separate inputs.
 
 - [x] Validate typed thermal inputs and decode a single thermal module in the SDK. See [Rust cases](../../packages/thermal/tests/preset.rs) and [SDK cases](../../benchmarks/preset.test.ts) at ec8e844.
 - [ ] Give the SDK and Rust the same valid preset and malformed variants. Assert the normalized units, schema version, Hz, axis, world-local IDs and module configuration.
@@ -25,9 +27,11 @@ Start with F07 rejection fixtures and F09 clock tests. Clock tests can use typed
 
 ### F09 · CLK-1–3 · Rust core after F01 and F08
 
-- [ ] Write clock tests first. Start at tick 0, execute tick 1 after one interval, preserve fractional time across two half intervals and leave zero elapsed time unchanged.
-- [ ] Implement fixed stepping and elapsed-time accumulation per world. Reject mixed modes, invalid rates, negative and nonfinite durations without advancing either world.
-- [ ] Exercise catch-up limits, report skipped time and resume without pause debt. Run five seconds at 30, 60 and 120 FPS with no dropped time and require 300 ticks at 60 Hz.
+Owner: Codex. Commit 50deb91 adds a [value-based clock](../../packages/core/src/clock.rs). [Clock tests](../../packages/core/tests/clock.rs) and [thermal schedules](../../packages/thermal/tests/schedules.rs) passed on gumpbox-dev with Rust 1.99.1 and Bun 1.4.5. All 12 trace/schedule combinations met the fixture below. The test harness supplies contact changes directly. Production world dispatch and per-tick commit remain open.
+
+- [x] Write clock tests first. Start at tick 0, execute tick 1 after one interval, preserve fractional time across two half intervals and leave zero elapsed time unchanged.
+- [x] Implement fixed stepping and elapsed-time accumulation per world. Reject mixed modes, invalid rates, negative and nonfinite durations without advancing either world.
+- [x] Exercise catch-up limits, report skipped time and resume without pause debt. Run five seconds at 30, 60 and 120 FPS with no dropped time and require 300 ticks at 60 Hz.
 
 ### F10 · CMD-1–2 · Rust core after F09
 

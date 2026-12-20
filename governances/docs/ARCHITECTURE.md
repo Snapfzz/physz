@@ -60,6 +60,12 @@ function dispose() {
 
 The example changes conductance at tick 120. Compare against a piecewise solution. Omit the command for the constant-conductance reference. Reject overlapping pairs until a network solver is available.
 
+## Functional state transitions
+
+Keep clock and solver calculations independent of host time, rendering and I/O. The [clock](../../packages/core/src/clock.rs) takes a value and returns a candidate clock. The host runs ticks from the previous tick plus one through the candidate tick, inclusive. Publish each validated tick in order. If a tick fails, retain the last successful snapshot and suspend the world. The candidate alone is never proof of successful execution.
+
+In the TypeScript SDK, prefer typed transformations over shared mutable state. Keep temporary sets local to a decoder call. Consider a utility library when repeated pipelines justify its runtime and packaging cost. Keep the Rust tick loop independent of JavaScript.
+
 ## World lifecycle
 
 1. **Create.** Validate inputs at the Rust boundary, resolve providers, allocate buffers and initialize in dependency order. On failure release initialized resources and return an error code and parameter path.

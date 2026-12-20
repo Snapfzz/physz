@@ -11,6 +11,15 @@ clang++ -std=c++17 -dynamiclib -arch arm64 -fvisibility=hidden -O2 -Ipackages/na
     -I"$cpp/include" -I"$cpp/gen/include" -I"$cpp/gdextension" packages/godot/thermal.cpp \
     "$cpp/bin/libgodot-cpp.macos.template_release.arm64.a" "${CARGO_TARGET_DIR:-target}/release/libphysz_native.a" \
     -framework Security -framework CoreFoundation -o "$project/physz.dylib"
+# The official archive ships universal binaries only.
+unzip -q "$GODOT_TEMPLATE" -d "$out/template"
+for kind in release debug; do
+    base="$out/template/macos_template.app/Contents/MacOS/godot_macos_$kind"
+    lipo "$base.universal" -thin arm64 -output "$base.arm64"
+    rm "$base.universal"
+done
+GODOT_TEMPLATE="$out/arm64.zip"
+(cd "$out/template" && zip -qry "$GODOT_TEMPLATE" macos_template.app)
 echo "custom_template/release=\"$GODOT_TEMPLATE\"" >> "$project/export_presets.cfg"
 echo "custom_template/debug=\"$GODOT_TEMPLATE\"" >> "$project/export_presets.cfg"
 "$GODOT_EDITOR" --headless --path "$project" --import

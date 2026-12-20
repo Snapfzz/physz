@@ -173,3 +173,9 @@ The [comparison](results/visual-v1-062a9d6-2f4a6b0.json) covers 062a9d6 and 2f4a
 Fire and Water matched at tick zero only. The denim cape at tick 30 changed in 44,984 of 165,321 pixels at 375 px and 113,918 of 553,488 pixels at 1280 px. Compare the desktop [before](results/cloth-1280-062a9d6.png) and [after](results/cloth-1280-2f4a6b0.png) frames. Counts include text and overlays. Browser animation intervals are not GPU execution times. Physical hardware timing and independent realism review remain open.
 
 The visual suite also advances Fire and Water by eight deterministic 250 ms browser frames at 60× speed and 5,000 W. At 120 simulated seconds require 600 kJ delivered for Fire and boiling with partial mass loss for Water. A central crop must differ from the starting image and repeat exactly after reset. This tests motion and displayed quantities separately from perceived realism.
+
+### Unreal packaged player gate
+
+Run `bun run unreal:adapter` on macOS arm64. It builds the regular plugin at `dist/PhysZ` and a separate test plugin at `dist/PhysZPlayerTest/PhysZ`. The standalone executable runs the shared fixture with assertions disabled. Explicit checks remain active. This step does not compile Unreal code.
+
+In an isolated C++ game project install only the test variant as `Plugins/PhysZ`. Enable PhysZ, package a Development Mac player and launch the packaged executable with `-PhysZCheck -log`. Require the log line `PhysZ player passed 100 worlds x 300 ticks`, normal shutdown and no plugin errors. Save engine and compiler versions, target architecture, revision, build and player logs. A missing marker is incomplete. A fixture error reports the failing line. The module omits the check in editor and shipping builds. Never distribute the test variant. Separately build and launch the regular plugin before claiming support.

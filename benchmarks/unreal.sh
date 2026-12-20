@@ -4,6 +4,17 @@ cargo build --locked --release -p physz-native
 mkdir -p dist/PhysZ/ThirdParty
 cp -R packages/unreal/{Source,PhysZ.uplugin} dist/PhysZ/
 cp packages/native/include/physz.h "${CARGO_TARGET_DIR:-target}/release/libphysz_native.a" dist/PhysZ/ThirdParty/
-clang++ -std=c++17 -Wall -Wextra -Werror -Idist/PhysZ/Source/PhysZ/Public -Idist/PhysZ/ThirdParty \
+fixture=dist/PhysZPlayerTest/PhysZ
+mkdir -p "$fixture"
+cp -R dist/PhysZ/{Source,ThirdParty,PhysZ.uplugin} "$fixture/"
+private="$fixture/Source/PhysZ/Private"
+cp benchmarks/PhysZPlayerCheck.h "$private/"
+cp benchmarks/UnrealPlayer.cpp "$private/PhysZ.cpp"
+{
+    echo 'static constexpr unsigned char PhysZFixture[] = {'
+    od -An -v -tu1 benchmarks/fixtures/world.json | awk '{for(i=1;i<=NF;i++) printf "%s,", $i}'
+    echo '};'
+} > "$private/PhysZFixture.h"
+clang++ -std=c++17 -DNDEBUG -I"$private" -Wall -Wextra -Werror -Idist/PhysZ/Source/PhysZ/Public -Idist/PhysZ/ThirdParty \
     benchmarks/unreal.cpp dist/PhysZ/ThirdParty/libphysz_native.a -framework Security -framework CoreFoundation -o dist/unreal-check
 dist/unreal-check

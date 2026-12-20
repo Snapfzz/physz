@@ -99,3 +99,13 @@ Run `node benchmarks/foundation.mjs` on a clean checkout after `bun run check`. 
 These are Node 26.14 measurements on a macOS arm64 VM. The one-pair batch means in the raw file time step calls separately without command submission or snapshot reads. Initialization took 7.36 ms after importing the SDK. WASM linear memory reached 2,228,224 bytes after the workloads. The five ESM files including embedded WASM totaled 85,129 gzip bytes. The standalone WASM copy is excluded. This is the first consumer measurement and needs baseline review before applying the 15% growth rule.
 
 A separate Fire rendering probe on revision 554b855 used headless Chromium 161.0.8219.4 with SwiftShader at 1280 × 900. The median of 30 draws after five warmups was 46.5 ms, including a synchronous one-pixel readback after drawElements. This diagnostic includes software rendering and synchronization. It cannot predict hardware FPS or mobile performance.
+
+## Mechanics · F20
+
+After building the SDK, run `node benchmarks/cannon.mjs /path/to/Orbit` with the Orbit lockfile installed in the isolated environment. The fixture resolves cannon-es from that host. PhysZ has no runtime dependency on Cannon.
+
+- Drop a 2 kg sphere for 60 ticks at 60 Hz without damping. Compare velocity with a·t to 1e-10 m/s. Cannon uses semi-implicit Euler, so the absolute position error relative to a·t²/2 is bounded by |a|·t·Δt/2 plus 1e-10 m. At one second with 9.81 m/s² this allows 0.08175 m of integration error.
+- Repeat with 0.002 m³ displaced at 1,000 kg/m³. Weight and buoyancy cancel. Exercise both gravity owners in each case.
+- In zero gravity, give 2 kg and 1 kg spheres initial impulses of +4 and −1 N·s along X. Require contact, reversal of the second body's velocity and total momentum of 3 kg·m/s within 1e-9 on every one of 90 ticks.
+
+These are correctness checks. The thermal workload budgets do not measure mechanics throughput.

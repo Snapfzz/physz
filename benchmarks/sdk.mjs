@@ -133,3 +133,28 @@ for (const axis of ["Y", "Z"]) {
 		.applyMatrix4(basis.invert());
 	assert.ok(roundTrip.distanceTo(pose.position) < 1e-10);
 }
+
+const loads = {
+	gravity: [0, -9.81, 0],
+	gravityOwner: "solver",
+	densityKgM3: 1000,
+	displacedM3: 0.002,
+	impulseNs: [0, 0, 1],
+};
+const receivedLoads = [];
+const body = {
+	massKg: 2,
+	apply: (force, impulse) =>
+		receivedLoads.push([...force, ...impulse].map((x) => x || 0)),
+};
+for (const bad of [
+	{ gravityOwner: "both" },
+	{ gravity: [0, 0] },
+	{ impulseNs: [1, 2, NaN] },
+	{ displacedM3: -1 },
+	{ densityKgM3: "1000" },
+]) {
+	assert.throws(() => sdk.submitLoads(body, { ...loads, ...bad }));
+}
+sdk.submitLoads(body, loads);
+assert.deepEqual(receivedLoads, [[0, 19.62, 0, 0, 0, 1]]);

@@ -67,7 +67,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Free fall, equilibrium and momentum fixtures |
+| F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Implemented · [Rust loads](../../packages/core/src/mechanics.rs) and [Cannon fixtures](../../benchmarks/cannon.mjs) cover free fall, neutral buoyancy and collision momentum |
 | F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT | Per-observable tolerance report |
 | F22 | Expose a versioned native boundary | F19 | ABI | Invalid handles and buffer length tests |
 | F23 | Drive Unity from C# | F22 | ABI | Player build and coordinate fixture |

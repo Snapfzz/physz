@@ -67,3 +67,30 @@ pub fn thermal_sample(kg: f64, celsius: f64, watts: f64, air: f64, dt: f64) -> O
     let water = Water { kg, celsius }.advance(watts, air, dt)?;
     Some(vec![water.kg, water.celsius, watts * dt])
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn body_force(
+    mass: f64,
+    gravity: &[f64],
+    solver_gravity: bool,
+    density: f64,
+    displaced: f64,
+    impulse: &[f64],
+) -> Result<Vec<f64>, String> {
+    use physz_core::mechanics::{Gravity, Loads};
+    let g = gravity.try_into().map_err(|_| "InvalidGravity")?;
+    let loads = Loads {
+        gravity: if solver_gravity {
+            Gravity::Solver(g)
+        } else {
+            Gravity::Framework(g)
+        },
+        density_kg_m3: density,
+        displaced_m3: displaced,
+        impulse_ns: impulse.try_into().map_err(|_| "InvalidImpulse")?,
+    };
+    loads
+        .force_n(mass)
+        .map(Vec::from)
+        .map_err(|e| format!("{e:?}"))
+}

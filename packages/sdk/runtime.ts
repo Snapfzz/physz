@@ -1,5 +1,10 @@
 // Compiled alongside the generated wasm-bindgen declarations by build.mjs.
-import { initSync, ThermalWorld, thermal_sample } from "./bridge.js";
+import {
+	body_force,
+	initSync,
+	ThermalWorld,
+	thermal_sample,
+} from "./bridge.js";
 import { bytes } from "./embedded.js";
 import { decodeWorldPreset } from "./preset.js";
 
@@ -22,7 +27,7 @@ export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
 	const module = await WebAssembly.compile(embedded);
 	signal?.throwIfAborted();
 	initSync({ module });
-	return { create, sample };
+	return { create, sample, submitLoads };
 }
 
 function sample(
@@ -147,4 +152,46 @@ function create(json: string, limit = 0) {
 			}
 		},
 	};
+}
+
+type Vector = readonly [number, number, number];
+export type SolverBody = {
+	massKg: number;
+	apply(forceN: Float64Array, impulseNs: Float64Array): void;
+};
+
+function submitLoads(
+	body: SolverBody,
+	loads: {
+		gravity: Vector;
+		gravityOwner: "solver" | "framework";
+		densityKgM3: number;
+		displacedM3: number;
+		impulseNs: Vector;
+	},
+) {
+	const { gravity, gravityOwner, densityKgM3, displacedM3, impulseNs } = loads;
+	const mass = body.massKg;
+	if (gravityOwner !== "solver" && gravityOwner !== "framework")
+		throw RangeError("Unknown gravity owner");
+	for (const vector of [gravity, impulseNs]) {
+		if (
+			!Array.isArray(vector) ||
+			vector.length !== 3 ||
+			!vector.every(Number.isFinite)
+		)
+			throw RangeError("Invalid load vector");
+	}
+	if (![mass, densityKgM3, displacedM3].every(Number.isFinite))
+		throw RangeError("Invalid load scalar");
+	const impulse = new Float64Array(impulseNs);
+	const force = body_force(
+		mass,
+		new Float64Array(gravity),
+		gravityOwner === "solver",
+		densityKgM3,
+		displacedM3,
+		impulse,
+	);
+	body.apply(force, impulse);
 }

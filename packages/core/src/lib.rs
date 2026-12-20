@@ -7,3 +7,4 @@ pub fn tick_seconds(hz: NonZeroU32) -> f64 {
 
 pub mod clock;
 pub mod modules;
+pub mod mechanics;

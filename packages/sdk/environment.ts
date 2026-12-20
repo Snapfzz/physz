@@ -56,7 +56,8 @@ export function waterBalance(b: Budget) {
 		missing,
 		finalM3,
 		changeM3,
-		residualM3: b.observedEndM3 === undefined ? null : finalM3 - b.observedEndM3,
+		residualM3:
+			b.observedEndM3 === undefined ? null : finalM3 - b.observedEndM3,
 	};
 }
 

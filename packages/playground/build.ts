@@ -7,6 +7,7 @@ for (const [name, entry, template] of [
 	["elements", "elements", "elements"],
 	["throw", "throw", "throw"],
 	["boxing", "boxing", "boxing"],
+	["cloth", "cloth", "cloth"],
 ]) {
 	const build = await Bun.build({
 		entrypoints: [`${dir}/${entry}.ts`],

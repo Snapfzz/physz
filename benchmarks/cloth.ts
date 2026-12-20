@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import {
+	createApplication,
+	type Frame,
+	verifyReplay,
+} from "../dist/sdk/application.js";
+import {
+	cape,
+	fabricPose,
+	fabricProfile,
+	fabricSystem,
+	fireExposure,
+	moisture,
+	type Pattern,
+	type Pose,
+	panel,
+} from "../dist/sdk/cloth.js";
+
+for (const key of ["cotton", "silk", "denim", "leather"] as const) {
+	const m = panel(3, 3, key, 0.1);
+	const app = createApplication(60, [fabricSystem(m)]);
+	assert.ok(
+		Math.abs(
+			(app.readState().state.cloth as { dryKg: number }).dryKg -
+				0.04 * fabricProfile(key).kgPerM2,
+		) < 1e-10,
+	);
+	app.dispose();
+}
+const mesh = panel(5, 6, "cotton");
+for (const bad of [
+	{ pins: [100] },
+	{ seams: [[1, 1]] },
+	{ triangles: [[0, 0, 1]] },
+	{ thicknessM: 0 },
+	{ substeps: 0 },
+	{ fabric: "unknown" },
+]) {
+	assert.throws(() => fabricSystem({ ...mesh, ...bad } as Pattern));
+}
+const drop = createApplication(60, [fabricSystem({ ...mesh, pins: [] })]);
+const state = (frame: Frame) =>
+	frame.state.cloth as {
+		positions: number[][];
+		pinErrorM: number;
+		maxStrain: number;
+		seamGapM: number;
+		penetrationM: number;
+		airKnown: boolean;
+		wetKg: number;
+	};
+assert.equal(state(drop.readState()).airKnown, false);
+assert.ok(
+	Math.abs(state(drop.step()).positions[0][1] - (1.6 - (9.81 * 6) / 180 ** 2)) <
+		0.00001,
+);
+drop.dispose();
+function run(m: Pattern, wind: number, move: boolean) {
+	const factory = () => createApplication(60, [fabricSystem(m)]);
+	const app = factory();
+	const frames: Frame[] = [];
+	const start = performance.now();
+	for (let tick = 1; tick <= 60; tick++) {
+		const t = move ? Math.max(0, tick - 15) / 45 : 0;
+		const pose: Pose = {
+			windMps: [0, 0, wind],
+			pins: m.pins.map((i) => {
+				const [x, y, z] = m.positions[i];
+				return [
+					x * Math.cos(t) + t * 0.1,
+					y + 0.02 * Math.sin(10 * t),
+					z + x * Math.sin(t),
+				];
+			}),
+			sphere: move ? { center: [t * 0.1, 1.15, -0.16], radiusM: 0.19 } : null,
+		};
+		app.enqueue({ tick, target: "cloth", value: fabricPose(pose) });
+		frames.push(app.step());
+	}
+	const elapsedMs = performance.now() - start;
+	const last = state(app.readState());
+	assert.ok(
+		frames.every(
+			(f) => state(f).pinErrorM < 1e-10 && state(f).penetrationM < 1e-6,
+		),
+	);
+	assert.ok(last.maxStrain < 1);
+	if (move) {
+		assert.ok(last.seamGapM < 0.01);
+		console.log("Cape 60 ticks", elapsedMs, "ms; seam gap m", last.seamGapM);
+	}
+	verifyReplay(factory, app.recording(), frames);
+	app.dispose();
+	return last.positions.at(-1)![2];
+}
+assert.equal(run(mesh, 0, false), 0);
+assert.ok(run(mesh, 2, false) > 0);
+assert.ok(run(mesh, -2, false) < 0);
+run(cape("denim"), 1, true);
+const wet = moisture("cotton", 1, 0, 20, { rainKg: 1, heatJ: 0 });
+assert.equal(wet.runoffKg, 0.35);
+const dry = moisture("cotton", 1, wet.retainedKg, 20, {
+	rainKg: 0,
+	heatJ: 80 * (1300 + 4184 * 0.65) + 0.65 * 2256000,
+});
+assert.ok(dry.retainedKg < 1e-10 && Math.abs(dry.unusedJ) < 1e-8);
+assert.equal(fireExposure("leather", 1500, 30).ignition, "unsupported");

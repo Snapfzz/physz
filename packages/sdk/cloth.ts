@@ -1,0 +1,458 @@
+import type { Plugin, Value } from "./application.js";
+
+type Vec = [number, number, number];
+export type Fabric = "cotton" | "silk" | "denim" | "leather";
+const profiles = {
+	cotton: [0.18, 0.84, 0.5, 0.09, 1.4, 0.4, 0.65],
+	silk: [0.08, 0.72, 0.42, 0.035, 0.9, 0.24, 0.3],
+	denim: [0.42, 0.92, 0.7, 0.22, 1.8, 0.52, 0.8],
+	leather: [0.8, 0.96, 0.76, 0.38, 2.1, 0.61, 0.18],
+} as const;
+export function fabricProfile(fabric: Fabric) {
+	valid(Object.hasOwn(profiles, fabric));
+	const [
+		kgPerM2,
+		stretch,
+		shear,
+		bend,
+		dampingPerS,
+		friction,
+		capacityKgPerKg,
+	] = profiles[fabric];
+	return {
+		fabric,
+		revision: 1,
+		source: "PhysZ illustrative panel",
+		calibrated: false,
+		kgPerM2,
+		stretch,
+		shear,
+		bend,
+		dampingPerS,
+		friction,
+		capacityKgPerKg,
+	};
+}
+type Exposure = { rainKg: number; heatJ: number };
+export function moisture(
+	fabric: Fabric,
+	dryKg: number,
+	retainedKg: number,
+	temperatureC: number,
+	load: Exposure,
+) {
+	const capacity = fabricProfile(fabric).capacityKgPerKg * dryKg;
+	valid(
+		[dryKg, retainedKg, temperatureC, load.rainKg, load.heatJ].every(
+			Number.isFinite,
+		) &&
+			dryKg > 0 &&
+			retainedKg >= 0 &&
+			retainedKg <= capacity &&
+			temperatureC >= 0 &&
+			temperatureC <= 100 &&
+			load.rainKg >= 0 &&
+			load.heatJ >= 0,
+	);
+	const absorbedKg = Math.min(capacity - retainedKg, load.rainKg);
+	const wet = retainedKg + absorbedKg;
+	// Rain arrives at fabric temperature. One atmosphere, no sub-boiling evaporation.
+	const heatCapacity = 1300 * dryKg + 4184 * wet;
+	const sensibleJ = Math.min(load.heatJ, (100 - temperatureC) * heatCapacity);
+	const evaporatedKg = Math.min(wet, (load.heatJ - sensibleJ) / 2256000);
+	return {
+		retainedKg: wet - evaporatedKg,
+		absorbedKg,
+		evaporatedKg,
+		runoffKg: load.rainKg - absorbedKg,
+		temperatureC: Math.min(100, temperatureC + sensibleJ / heatCapacity),
+		unusedJ: load.heatJ - sensibleJ - evaporatedKg * 2256000,
+	};
+}
+export function fireExposure(
+	fabric: Fabric,
+	fluxWPerM2: number,
+	seconds: number,
+) {
+	valid(
+		[fluxWPerM2, seconds, fluxWPerM2 * seconds].every(Number.isFinite) &&
+			fluxWPerM2 >= 0 &&
+			seconds >= 0,
+	);
+	return {
+		profile: fabricProfile(fabric),
+		exposureJPerM2: fluxWPerM2 * seconds,
+		ignition: "unsupported",
+		damage: "unsupported",
+	} as const;
+}
+export interface Pattern {
+	positions: Vec[];
+	triangles: Vec[];
+	pins: number[];
+	seams: [number, number][];
+	fabric: Fabric;
+	gravityMps2: number;
+	thicknessM: number;
+	substeps: number;
+}
+export interface Pose {
+	exposure?: Exposure;
+	windMps: Vec | null;
+	pins: Vec[];
+	sphere: { center: Vec; radiusM: number } | null;
+}
+function valid(ok: boolean): asserts ok {
+	if (!ok) throw RangeError("Invalid fabric input");
+}
+function vec(v: Vec) {
+	valid(Array.isArray(v) && v.length === 3 && v.every(Number.isFinite));
+}
+function sub(a: Vec, b: Vec): Vec {
+	return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+function length(v: Vec) {
+	return Math.hypot(...v);
+}
+function add(a: Vec, v: Vec, t: number) {
+	for (let k = 0; k < 3; k++) a[k] += v[k] * t;
+}
+function normal(a: Vec, b: Vec, c: Vec): Vec {
+	const [x, y, z] = sub(b, a),
+		[u, v, w] = sub(c, a);
+	return [y * w - z * v, z * u - x * w, x * v - y * u];
+}
+
+export function panel(
+	cols: number,
+	rows: number,
+	fabric: Fabric,
+	spacingM = 0.09,
+): Pattern {
+	valid(
+		Number.isInteger(cols) &&
+			Number.isInteger(rows) &&
+			cols >= 2 &&
+			rows >= 2 &&
+			cols * rows <= 4096 &&
+			Number.isFinite(spacingM) &&
+			spacingM > 0,
+	);
+	const positions: Vec[] = [],
+		triangles: Vec[] = [];
+	for (let j = 0; j < rows; j++)
+		for (let i = 0; i < cols; i++) {
+			const n = positions.length;
+			positions.push([(i - (cols - 1) / 2) * spacingM, 1.6 - j * spacingM, 0]);
+			if (i && j)
+				triangles.push([n - cols - 1, n - 1, n - cols], [n - cols, n - 1, n]);
+		}
+	return {
+		positions,
+		triangles,
+		fabric,
+		pins: [0, cols - 1],
+		seams: [],
+		gravityMps2: 9.81,
+		thicknessM: 0.01,
+		substeps: 3,
+	};
+}
+
+// Two panels share a sewn centre line. Rest vertices remain distinct.
+export function cape(fabric: Fabric): Pattern {
+	const a = panel(7, 15, fabric);
+	const b = panel(7, 15, fabric);
+	const n = a.positions.length;
+	for (const p of a.positions) p[0] -= 0.27;
+	for (const p of b.positions) p[0] += 0.27;
+	a.positions.push(...b.positions);
+	for (const [x, y, z] of b.triangles) a.triangles.push([n + x, n + y, n + z]);
+	a.pins = [0, n + 6];
+	for (let j = 0; j < 15; j++) a.seams.push([7 * j + 6, n + 7 * j]);
+	return a;
+}
+export function fabricSystem(input: Pattern): Plugin {
+	const spec = structuredClone(input);
+	const {
+		positions: rest,
+		triangles,
+		pins,
+		seams,
+		fabric,
+		gravityMps2,
+		thicknessM,
+		substeps,
+	} = spec;
+	valid(
+		Object.hasOwn(profiles, fabric) &&
+			rest.length >= 3 &&
+			rest.length <= 4096 &&
+			triangles.length > 0 &&
+			triangles.length <= 8192 &&
+			Number.isFinite(gravityMps2) &&
+			Number.isFinite(thicknessM) &&
+			thicknessM > 0 &&
+			Number.isInteger(substeps) &&
+			substeps >= 1 &&
+			substeps <= 16,
+	);
+	const [density, stretch, shear, bend, damping, friction] = profiles[fabric];
+	const index = (i: number) => Number.isInteger(i) && i >= 0 && i < rest.length;
+	rest.forEach(vec);
+	valid(pins.every(index) && new Set(pins).size === pins.length);
+	const pinned = new Set(pins);
+	const mass = rest.map(() => 0);
+	const constraints: [number, number, number, number][] = [];
+	const adjacent = rest.map(() => new Set<number>());
+	const opposites = new Map<number, number>();
+	const faces = new Set<string>();
+	function connect(a: number, b: number, d: number, k: number) {
+		constraints.push([a, b, d, k]);
+		adjacent[a].add(b);
+		adjacent[b].add(a);
+	}
+	for (const tri of triangles) {
+		valid(tri.length === 3 && tri.every(index));
+		const key = [...tri].sort((a, b) => a - b).join(",");
+		valid(!faces.has(key));
+		faces.add(key);
+		const [a, b, c] = tri;
+		const area = length(normal(rest[a], rest[b], rest[c])) * 0.5;
+		valid(Number.isFinite(area) && area > 1e-12);
+		for (const i of tri) mass[i] += (density * area) / 3;
+		for (const [i, j, k] of [
+			[a, b, c],
+			[b, c, a],
+			[c, a, b],
+		]) {
+			const key = Math.min(i, j) * rest.length + Math.max(i, j);
+			const other = opposites.get(key);
+			if (other === undefined) {
+				const delta = sub(rest[i], rest[j]);
+				connect(
+					i,
+					j,
+					length(delta),
+					delta.filter((n) => Math.abs(n) > 1e-9).length > 1 ? shear : stretch,
+				);
+				opposites.set(key, k);
+			} else {
+				valid(other >= 0);
+				connect(k, other, length(sub(rest[k], rest[other])), bend);
+				opposites.set(key, -1);
+			}
+		}
+	}
+	valid(mass.every((m) => m > 0 && Number.isFinite(m)));
+	for (const pair of seams) {
+		const [a, b] = pair;
+		valid(
+			pair.length === 2 &&
+				index(a) &&
+				index(b) &&
+				a !== b &&
+				!adjacent[a].has(b),
+		);
+		connect(a, b, 0, 1);
+	}
+	const dryKg = mass.reduce((a, b) => a + b, 0);
+	const inverse = mass.map((m, i) => (pinned.has(i) ? 0 : 1 / m));
+	return {
+		id: "cloth",
+		phase: "deformation",
+		revision: "1",
+		config: {
+			...structuredClone(spec),
+			profile: fabricProfile(fabric),
+			iterations: 4,
+		},
+		create(hz) {
+			valid(hz >= 30);
+			const positions = structuredClone(rest),
+				velocity = rest.map((): Vec => [0, 0, 0]);
+			let pose: Pose = {
+				windMps: null,
+				pins: pins.map((i) => rest[i]),
+				sphere: null,
+			};
+			let overlapSeconds = 0;
+			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
+			let wetScale = 1;
+			function snapshot() {
+				let maxStrain = 0,
+					seamGapM = 0,
+					penetrationM = 0;
+				for (const [i, j, d] of constraints) {
+					const gap = length(sub(positions[i], positions[j]));
+					if (d > 0) maxStrain = Math.max(maxStrain, Math.abs(gap / d - 1));
+					else seamGapM = Math.max(seamGapM, gap);
+				}
+				const sphere = pose.sphere;
+				if (sphere)
+					for (const p of positions)
+						penetrationM = Math.max(
+							penetrationM,
+							sphere.radiusM + thicknessM - length(sub(p, sphere.center)),
+						);
+				const pinErrorM = pins.reduce(
+					(v, i, j) => Math.max(v, length(sub(positions[i], pose.pins[j]))),
+					0,
+				);
+				return {
+					positions,
+					dryKg,
+					water,
+					wetKg: dryKg + water.retainedKg,
+					maxStrain,
+					pinErrorM,
+					seamGapM,
+					penetrationM,
+					overlapSeconds,
+					airKnown: pose.windMps !== null,
+				};
+			}
+			function project(i: number, j: number, d: number, k: number) {
+				const diff = sub(positions[j], positions[i]);
+				const r = length(diff),
+					sum = inverse[i] + inverse[j];
+				if (!sum) return;
+				if (r === 0) {
+					if (!d) return;
+					diff[2] = 1;
+				}
+				const scale = (k * (r - d)) / ((r || 1) * sum);
+				add(positions[i], diff, scale * inverse[i]);
+				add(positions[j], diff, -scale * inverse[j]);
+			}
+			function selfContact() {
+				const bins = new Map<string, number[]>();
+				const size = 2 * thicknessM;
+				for (let i = 0; i < positions.length; i++) {
+					const [x, y, z] = positions[i].map((v) => Math.floor(v / size));
+					for (let u = -1; u <= 1; u++)
+						for (let v = -1; v <= 1; v++)
+							for (let w = -1; w <= 1; w++) {
+								const nearby = bins.get([x + u, y + v, z + w].join());
+								if (nearby)
+									for (const j of nearby)
+										if (
+											!adjacent[i].has(j) &&
+											length(sub(positions[i], positions[j])) < size
+										)
+											project(i, j, size, 1);
+							}
+					const key = [x, y, z].join();
+					const group = bins.get(key) ?? [];
+					group.push(i);
+					bins.set(key, group);
+				}
+			}
+			return {
+				initial: snapshot(),
+				update({ commands, dt }) {
+					const prev = pose;
+					for (const c of commands) {
+						const next = c as unknown as Pose;
+						valid(next.pins.length === pins.length);
+						next.pins.forEach(vec);
+						if (next.windMps !== null) vec(next.windMps);
+						if (next.sphere !== null) {
+							vec(next.sphere.center);
+							valid(
+								Number.isFinite(next.sphere.radiusM) && next.sphere.radiusM > 0,
+							);
+						}
+						if (next.exposure) {
+							water = moisture(
+								fabric,
+								dryKg,
+								water.retainedKg,
+								water.temperatureC,
+								next.exposure,
+							);
+							wetScale = dryKg / (dryKg + water.retainedKg);
+						}
+						pose = next;
+					}
+					const h = dt / substeps;
+					for (let step = 1; step <= substeps; step++) {
+						const before = positions.map((p) => [...p] as Vec);
+						const wind = pose.windMps;
+						if (wind)
+							for (const [a, b, c] of triangles) {
+								const n = normal(positions[a], positions[b], positions[c]);
+								const size = length(n);
+								if (size < 1e-12) continue;
+								const speed =
+									n.reduce(
+										(v, x, k) =>
+											v +
+											x *
+												(wind[k] -
+													(velocity[a][k] + velocity[b][k] + velocity[c][k]) /
+														3),
+										0,
+									) / size;
+								for (const i of [a, b, c])
+									add(
+										velocity[i],
+										n,
+										0.1 * speed * Math.abs(speed) * h * inverse[i] * wetScale,
+									);
+							}
+						for (let i = 0; i < positions.length; i++)
+							if (inverse[i]) {
+								velocity[i][1] -= gravityMps2 * h;
+								add(positions[i], velocity[i], h);
+							}
+						for (const [j, i] of pins.entries()) {
+							positions[i] = [...prev.pins[j]];
+							add(
+								positions[i],
+								sub(pose.pins[j], prev.pins[j]),
+								step / substeps,
+							);
+						}
+						const sphere = pose.sphere;
+						for (let iteration = 0; iteration < 4; iteration++) {
+							for (const [a, b, d, k] of constraints) project(a, b, d, k);
+							if (iteration === 3) selfContact();
+							if (sphere)
+								for (let i = 0; i < positions.length; i++)
+									if (inverse[i]) {
+										const n = sub(positions[i], sphere.center),
+											r = length(n);
+										if (r < sphere.radiusM + thicknessM) {
+											if (!r) n[2] = 1;
+											add(
+												positions[i],
+												n,
+												(sphere.radiusM + thicknessM - r) / (r || 1),
+											);
+										}
+									}
+						}
+						for (let i = 0; i < positions.length; i++) {
+							const contact =
+								sphere &&
+								length(sub(positions[i], sphere.center)) <=
+									sphere.radiusM + thicknessM + 1e-8;
+							const scale =
+								(Math.exp(-damping * h) * (contact ? 1 - friction : 1)) / h;
+							velocity[i] = sub(positions[i], before[i]).map(
+								(x) => x * scale,
+							) as Vec;
+						}
+					}
+					const result = snapshot();
+					overlapSeconds = result.penetrationM > 1e-6 ? overlapSeconds + dt : 0;
+					return { ...result, overlapSeconds };
+				},
+			};
+		},
+	};
+}
+export function fabricPose(pose: Pose): Value {
+	return { ...pose };
+}

@@ -76,7 +76,7 @@ Rust supports an isolated thermal pair and the fixed-pressure water model. [Hydr
 
 | Component | Available today |
 |---|---|
-| [Core](packages/core) | Fixed tick duration and per-world module dependency ordering |
+| [Core](packages/core) | Fixed tick duration, per-world provider binding and reverse teardown |
 | [Thermal](packages/thermal) | Rust solver for one pair, conservation checks and typed thermal preset validation |
 | [Replay](packages/replay) | Native and browser WASM conformance checks for two fixed scenarios |
 | [Web SDK](packages/sdk) | Configuration types and a single-module JSON decoder |

@@ -97,6 +97,61 @@ pub fn resolve<'a>(modules: &[Module<'a>]) -> Result<Vec<usize>, ResolveError<'a
     Ok(order)
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum StartupError<'a, E> {
+    Graph(ResolveError<'a>),
+    Init { module: &'a str, source: E },
+}
+
+/// Instances belong to one world. T can be an application enum or trait object.
+pub struct WorldModules<T> {
+    instances: Vec<T>,
+}
+
+impl<T> WorldModules<T> {
+    /// Dependencies are passed in declaration order. Clone owned service handles
+    /// during construction if the consumer needs them after startup.
+    pub fn start<'a, E>(
+        modules: &[Module<'a>],
+        mut init: impl FnMut(&Module<'a>, &[&T]) -> Result<T, E>,
+    ) -> Result<Self, StartupError<'a, E>> {
+        let order = resolve(modules).map_err(StartupError::Graph)?;
+        let mut providers = HashMap::<&str, usize>::new();
+        let mut world = Self {
+            instances: Vec::with_capacity(order.len()),
+        };
+        for index in order {
+            let module = &modules[index];
+            let inputs: Vec<_> = module
+                .requires
+                .iter()
+                .map(|name| &world.instances[providers[name]])
+                .collect();
+            let instance = init(module, &inputs).map_err(|source| StartupError::Init {
+                module: module.id,
+                source,
+            })?;
+            for &name in module.provides {
+                providers.insert(name, world.instances.len());
+            }
+            world.instances.push(instance);
+        }
+        Ok(world)
+    }
+
+    /// Dependency order, independent of the host's registration order.
+    pub fn instances(&self) -> &[T] {
+        &self.instances
+    }
+}
+
+impl<T> Drop for WorldModules<T> {
+    fn drop(&mut self) {
+        // Consumers release their handles before the providers they use.
+        while self.instances.pop().is_some() {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Module, ResolveError::*, resolve};

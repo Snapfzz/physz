@@ -120,4 +120,6 @@ The [SDK decoder](../../packages/sdk/preset.ts) accepts a JSON string representi
 
 The [Rust resolver](../../packages/core/src/modules.rs) takes module declarations for one world and returns registration indices in initialization order. A provider must precede its same-tick consumers. Registration order breaks ties between ready modules. Previous-tick observations come from snapshots and introduce no edge. The resolver reports the actual cycle separately from blocked consumers.
 
-These entry points are independent. A future world constructor must revalidate external values in Rust, bind the resulting providers and release initialized instances in reverse order if startup fails.
+`WorldModules::start` validates the entire graph before invoking the host factory. Each call receives the module declaration and its providers in `requires` order. The factory chooses the application type and can clone service handles for use after construction. Use fresh mutable state per world. The framework cannot prevent a factory from sharing external handles. Dropping the world or returning an initialization error drops stored instances in reverse order. The failing constructor owns cleanup of its partial state.
+
+The [integration example](../../packages/core/tests/world.rs) uses synthetic wind and drag functions to test binding. It does not simulate cloth. Rust validation of serialized presets and a shared start-of-tick snapshot remain separate work.

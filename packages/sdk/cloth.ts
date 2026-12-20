@@ -257,12 +257,28 @@ export function fabricSystem(input: Pattern): Plugin {
 		);
 		connect(a, b, 0, 1);
 	}
+	// A path along mesh edges bounds extension without pulling folded layers together.
+	const anchors = rest.map((_, i) => (pinned.has(i) ? i : -1));
+	const reach = rest.map(() => 0);
+	const queue = [...pins];
+	for (const i of queue) {
+		for (const j of adjacent[i]) {
+			if (
+				anchors[j] !== -1 ||
+				!opposites.has(Math.min(i, j) * rest.length + Math.max(i, j))
+			)
+				continue;
+			anchors[j] = anchors[i];
+			reach[j] = reach[i] + length(sub(rest[i], rest[j]));
+			queue.push(j);
+		}
+	}
 	const dryKg = mass.reduce((a, b) => a + b, 0);
 	const inverse = mass.map((m, i) => (pinned.has(i) ? 0 : 1 / m));
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "3",
+		revision: "4",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -442,6 +458,12 @@ export function fabricSystem(input: Pattern): Plugin {
 						}
 						const sphere = pose.sphere;
 						for (let iteration = 0; iteration < 4; iteration++) {
+							for (const i of queue) {
+								if (!inverse[i]) continue;
+								const delta = sub(positions[anchors[i]], positions[i]);
+								const r = length(delta);
+								if (r > reach[i]) add(positions[i], delta, (r - reach[i]) / r);
+							}
 							for (const [a, b, d, k] of constraints) project(a, b, d, k);
 							if (iteration === 3) selfContact();
 							if (sphere)

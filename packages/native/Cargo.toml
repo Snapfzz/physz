@@ -9,6 +9,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib", "staticlib"]
 
 [dependencies]
+physz-core.workspace = true
 physz-replay = { path = "../replay" }
 
 [lints.rust]

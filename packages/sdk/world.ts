@@ -8,6 +8,7 @@ import {
 	verifyReplay,
 } from "./application.js";
 import { assessClaim, type Claim } from "./evidence.js";
+import { mass_properties } from "./supports.js";
 
 type Vec = [number, number, number];
 type Quaternion = [number, number, number, number];
@@ -176,54 +177,48 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 	} else requireAt(e.evidence === undefined, path + ".evidence");
 	let volumeM3: number | null = null;
 	const shape = e.shape;
-	if (shape !== undefined)
-		requireAt(shape && typeof shape === "object", path + ".shape");
+	let massKg: number | null = null;
+	let inertiaKgM2: Vec | null = null;
+	if (e.massKg !== undefined) massKg = positive(e.massKg, path + ".massKg");
+	if (e.densityKgM3 !== undefined) {
+		requireAt(massKg === null && shape !== undefined, path + ".densityKgM3");
+		positive(e.densityKgM3, path + ".densityKgM3");
+	}
+	if (dynamic)
+		requireAt(massKg !== null || e.densityKgM3 !== undefined, path + ".massKg");
+	if (spin) requireAt(shape, path + ".shape");
 	if (shape !== undefined) {
-		if (shape?.kind === "sphere") {
+		requireAt(shape && typeof shape === "object", path + ".shape");
+		let sides: Vec;
+		if (shape.kind === "sphere") {
 			keys(shape, path + ".shape", "kind radiusM");
-			volumeM3 =
-				(4 * Math.PI * positive(shape.radiusM, path + ".shape.radiusM") ** 3) /
-				3;
+			sides = [positive(shape.radiusM, path + ".shape.radiusM"), 0, 0];
 		} else {
 			keys(shape, path + ".shape", "kind extentsM");
 			requireAt(shape.kind === "box", path + ".shape.kind");
 			vector(shape.extentsM, path + ".shape.extentsM");
-			volumeM3 = shape.extentsM.reduce(
-				(a, x) => a * positive(x, path + ".shape.extentsM"),
-				1,
-			);
+			sides = shape.extentsM;
+			if (spin)
+				requireAt(
+					angular.every((x) => x === 0),
+					path + ".motion.angularRadps",
+				);
 		}
-		positive(volumeM3, path + ".volumeM3");
-	}
-	let massKg: number | null = null;
-	if (e.massKg !== undefined) massKg = positive(e.massKg, path + ".massKg");
-	if (e.densityKgM3 !== undefined) {
-		requireAt(massKg === null && volumeM3 !== null, path + ".densityKgM3");
-		massKg = positive(
-			positive(e.densityKgM3, path + ".densityKgM3") * volumeM3,
-			path + ".massKg",
-		);
-	}
-	if (dynamic) requireAt(massKg !== null, path + ".massKg");
-	let inertiaKgM2: Vec | null = null;
-	if (spin) {
-		requireAt(shape && massKg, path + ".shape");
-		if (shape.kind === "sphere") {
-			const i = positive(
-				0.4 * massKg * shape.radiusM ** 2,
-				path + ".inertiaKgM2",
+		const source = e.densityKgM3 !== undefined ? 2 : massKg !== null ? 1 : 0;
+		try {
+			const [volume, mass, x, y, z] = mass_properties(
+				shape.kind === "sphere" ? 1 : 2,
+				...sides,
+				source,
+				e.densityKgM3 ?? massKg ?? 0,
+				spin,
 			);
-			inertiaKgM2 = [i, i, i];
-		} else {
-			const [a, b, d] = shape.extentsM;
-			inertiaKgM2 = [b * b + d * d, a * a + d * d, a * a + b * b].map((x) =>
-				positive((massKg * x) / 12, path + ".inertiaKgM2"),
-			) as Vec;
-			// Constant world angular velocity is exact for spheres. Do not approximate tumbling boxes.
-			requireAt(
-				angular.every((x) => x === 0),
-				path + ".motion.angularRadps",
-			);
+			volumeM3 = volume;
+			if (source) massKg = mass;
+			if (spin) inertiaKgM2 = [x, y, z];
+		} catch (error) {
+			if (typeof error !== "string") throw error;
+			throw TypeError("Invalid world input at " + path + "." + error);
 		}
 	}
 	let temperatureK: number | null = null,

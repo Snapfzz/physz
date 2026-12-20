@@ -25,3 +25,16 @@ impl SupportGraph {
         self.0.supported(body, anchors)
     }
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn mass_properties(
+    shape: u32,
+    x: f64,
+    y: f64,
+    z: f64,
+    source: u32,
+    value: f64,
+    spin: bool,
+) -> Result<Vec<f64>, String> {
+    Ok(physz_core::mass::properties(shape, [x, y, z], source, value, spin)?.to_vec())
+}

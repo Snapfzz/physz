@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
 	assessWorld,
 	createWorld,
@@ -27,6 +28,32 @@ const input: Simulation = {
 	modules: [{ provider: "free-flight@1", config: {} }],
 	entities: [sphere],
 };
+for (const row of readFileSync("benchmarks/fixtures/mass-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [kind, x, y, z, source, value, ...expected] = row
+		.split(" ")
+		.map(Number);
+	const { massKg: _mass, ...base } = sphere;
+	const entity: Entity = {
+		...base,
+		orientation: [0, 0, 0, 1],
+		shape:
+			kind === 1
+				? { kind: "sphere", radiusM: x }
+				: { kind: "box", extentsM: [x, y, z] },
+		...(source === 1 ? { massKg: value } : { densityKgM3: value }),
+	};
+	const load = () => createWorld({ ...input, entities: [entity] });
+	if (!expected[0]) assert.throws(load, /Invalid world input/);
+	else {
+		const test = load();
+		const b = test.read(test.handle("shot"));
+		[b.volumeM3!, b.massKg!, ...b.inertiaKgM2!].forEach((a, i) => {
+			assert.ok(Math.abs(a - expected[i]) < 1e-12);
+		});
+	}
+}
 const app = createWorld(input);
 const handle = app.handle("shot");
 const body = app.read(handle);

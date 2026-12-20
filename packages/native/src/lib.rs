@@ -47,6 +47,30 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_mass(
+        shape: u32,
+        x: f64,
+        y: f64,
+        z: f64,
+        source: u32,
+        value: f64,
+        spin: u32,
+        out: *mut [f64; 5],
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            if spin > 1 {
+                return Err(Error::Preset);
+            }
+            let props = physz_core::mass::properties(shape, [x, y, z], source, value, spin == 1)
+                .map_err(|_| Error::Preset)?;
+            // SAFETY: caller provides five writable doubles.
+            unsafe { out.write(props) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_negotiate(min: u32, max: u32, out: *mut u32) -> i32 {
         boundary(|| {
             if !(min..=max).contains(&ABI) {

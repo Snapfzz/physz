@@ -1,3 +1,5 @@
+export { mass_properties } from "./links.js";
+
 import type { Plugin } from "./application.js";
 import { bytes } from "./linkbytes.js";
 import { initSync, SupportGraph } from "./links.js";

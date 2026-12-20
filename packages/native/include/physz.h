@@ -15,6 +15,11 @@ enum {
 /* Pointers must be aligned, live, non-overlapping and valid for the call.
    Handles belong to the creating thread. Zero is never a live handle. */
 PhysZStatus physz_negotiate(uint32_t minimum, uint32_t maximum, uint32_t *selected);
+/* 1 sphere (radius,0,0), 2 box (full lengths). Source 0 none (value=0),
+   1 kg, 2 kg/m^3. spin 0/1. Output m^3, kg, Ixx/Iyy/Izz in kg m^2.
+   Unrequested outputs are zero. Invalid inputs return PHYSZ_PRESET without writing. */
+PhysZStatus physz_v1_mass(uint32_t shape, double x, double y, double z,
+    uint32_t source, double value, uint32_t spin, double out[5]);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

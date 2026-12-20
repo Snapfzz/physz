@@ -10,6 +10,24 @@ static void *foreign_thread(void *handle) {
 }
 
 int main(void) {
+    FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
+    assert(rows);
+    double v[11], out[5];
+    int count = 0;
+    while (fscanf(rows, "%lf", &v[0]) == 1) {
+        for (int i = 1; i < 11; i++) assert(fscanf(rows, "%lf", &v[i]) == 1);
+        out[0] = -1;
+        int status = physz_v1_mass((uint32_t)v[0], v[1], v[2], v[3], (uint32_t)v[4], v[5], 1, out);
+        if (v[6] == 0) assert(status == PHYSZ_PRESET && out[0] == -1);
+        else {
+            assert(status == PHYSZ_OK);
+            for (int i = 0; i < 5; i++) assert(fabs(out[i] - v[i+6]) < 1e-12);
+        }
+        count++;
+    }
+    assert(feof(rows) && count >= 6);
+    fclose(rows);
+    assert(physz_v1_mass(1, 1, 0, 0, 1, 1, 1, NULL) == PHYSZ_POINTER);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

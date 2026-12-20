@@ -1,0 +1,24 @@
+{
+  "backend": "js-reference",
+  "node": "v26.14.0",
+  "os": "darwin",
+  "arch": "arm64",
+  "date": "2026-12-20T05:39:34.108Z",
+  "results": [
+    {
+      "pairs": 20,
+      "p50BatchMeanMsPerTick": 0.000037359999999999615,
+      "p95BatchMeanMsPerTick": 0.00003986333333333055
+    },
+    {
+      "pairs": 100,
+      "p50BatchMeanMsPerTick": 0.00009680333333333142,
+      "p95BatchMeanMsPerTick": 0.00011750000000000446
+    },
+    {
+      "pairs": 500,
+      "p50BatchMeanMsPerTick": 0.00046027666666667246,
+      "p95BatchMeanMsPerTick": 0.0004611099999999979
+    }
+  ]
+}

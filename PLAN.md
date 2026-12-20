@@ -1,10 +1,20 @@
-# Goozz PhysZ · Kế hoạch triển khai 20/12/2026
+# Snapfzz PhysZ · Kế hoạch triển khai 20/12/2026
 
-## Mục tiêu
+## Snapfzz và phạm vi mã nguồn mở
 
+Snapfzz duy trì PhysZ như framework OSS. Goozz UI là consumer tùy chọn. Giữ core, API, adapter chung, preset ví dụ, benchmark và eval chạy offline trong repo công khai dự kiến. Đề xuất Apache-2.0 cho mã mới, chờ chủ sở hữu chốt trước khi phát hành. Không đưa code game riêng vào fixture.
+
+Dịch vụ Snapfzz phát triển riêng, phụ thuộc một chiều vào bản phát hành PhysZ. Thử nghiệm đầu tiên sau v0.1 là chạy hàng loạt scenario headless, gửi phiên bản core, seed và preset, trả kết quả cùng báo cáo sai số. Cùng input phải đáp ứng cùng dung sai ở local và dịch vụ. Auth, quota, billing, storage và điều phối worker nằm ngoài framework. Chỉ xem xét multiplayer sau khi đo replay và độ trễ. Không bắt buộc kết nối dịch vụ khi chạy game.
+
+## Benchmark và eval từ ngày đầu
+
+[Quy trình, ngân sách và điều kiện duyệt](benchmarks/README.md). Mốc chuẩn bị đã có harness JS tham chiếu. Mỗi mốc bên dưới phải bổ sung eval và benchmark tương ứng trước khi chuyển mốc. Mốc 0 ưu tiên tái sử dụng ca chuẩn trên native và WASM. Không trì hoãn việc đo tới cuối dự án. Sau v0.1, mỗi adapter native phải qua cùng bộ ca và có baseline riêng. Ước lượng cũ 13–21 ngày chỉ bao gồm bản thử web, chưa tính tự động hóa CI, dịch vụ hoặc công bố OSS.
+
+
+## Mục tiêu runtime
 Từ một cấu hình có đơn vị rõ ràng, tái tạo cùng quy luật trong nhiều game. Vòng đời giống một framework ứng dụng. Module khai báo dữ liệu cần đọc, đại lượng đóng góp và sự kiện đầu ra. Server mặc định nằm trong tiến trình game. Không cần HTTP, cơ sở dữ liệu, tài khoản hay máy chủ mạng.
 
-Tên PhysZ đã xuất hiện ở [Fusion Engine Labs](https://github.com/Fusion-Engine-Labs/physZ), [một repo khác](https://github.com/egorusakov373-design/PhysZ) và [ZXEngine](https://github.com/AshenvaleZX/ZXEngine). Dùng đầy đủ Goozz PhysZ. Tại ngày khảo sát không tìm thấy goozz-ui/physZ qua git ls-remote, npm công khai trả 404 cho physz và @goozz-ui/physz. Chưa giữ tên hay xác minh nhãn hiệu.
+Tên PhysZ đã xuất hiện ở [Fusion Engine Labs](https://github.com/Fusion-Engine-Labs/physZ), [một repo khác](https://github.com/egorusakov373-design/PhysZ) và [ZXEngine](https://github.com/AshenvaleZX/ZXEngine). Dùng đầy đủ Snapfzz PhysZ. Tại ngày khảo sát không tìm thấy snapfzz/physz qua git ls-remote, npm công khai trả 404 cho @snapfzz/physz. Chưa giữ tên hay xác minh nhãn hiệu.
 
 ## Triết lý framework
 
@@ -27,7 +37,7 @@ Game khai báo **quy luật nào áp dụng**. PhysZ chịu trách nhiệm **khi
 Chọn object TypeScript có kiểu để cấu hình. Dùng cùng schema cho preset và fixture, không tạo ngôn ngữ mới. Logic vật lý muốn chia sẻ giữa các đích viết bằng Rust. Adapter xử lý input, contact và hiển thị riêng của game. Tên phương thức là đề xuất để duyệt trước khi viết SDK.
 
 ```ts
-import { PhysZ, thermal } from '@goozz-ui/physz'
+import { PhysZ, thermal } from '@snapfzz/physz'
 
 const world = await PhysZ.create({
   hz: 60,
@@ -78,7 +88,7 @@ Ví dụ có thay đổi G nên dùng ca nghiệm từng đoạn để đối ch
 
 | Mốc | Công việc và đầu ra | Nghiệm thu | Ngày |
 |---|---|---|---:|
-| 0 | Chốt schema, quy ước đơn vị, fixture và phạm vi license. Lập Rust crate và smoke build WASM trong VM. | Một fixture chạy được native và trình duyệt, khóa dependency. | 1–2 |
+| 0 | Chốt schema, quy ước đơn vị, eval, benchmark, fixture và phạm vi license. Lập Rust crate và smoke build WASM trong VM. | Một fixture chạy được native và trình duyệt, khóa dependency. | 1–2 |
 | 1 | World, nối phụ thuộc, tick, command queue, thermal hai vật, trạng thái contact bật/tắt, reset và snapshot. | Qua ca chuẩn, từ chối phụ thuộc thiếu, trùng hoặc vòng. Hai world độc lập. | 3–4 |
 | 2 | Web bindings, ESM, types, lifecycle và preset. | Kiểm tra kiểu và chạy ví dụ API từ gói sạch trong trang Three.js có sẵn. Thay G đúng tick, hủy và tạo lại world, không cần Rust ở game. | 3–5 |
 | 3 | Gắn Basic Science bằng scene riêng. Test tĩnh, pause, điều hướng và cleanup. | Đồ thị nhiệt độ và sai số bằng UI hiện có, so nghiệm đúng với mô phỏng, không tăng tải bài khác. | 2–3 |
@@ -103,4 +113,4 @@ Hai vật cô lập có nhiệt dung C₁=C₂=100 J/K, nhiệt độ 350 K và 
 
 ## Phát hành và trách nhiệm
 
-Chỉnh source trên Mac. Cài, build, test, server và deploy trong checkout cô lập gumpbox-dev theo quy ước workspace, không mount, không đưa secrets. Trước phát hành kiểm kê Cargo/npm theo target, mã sinh, WASM, font và asset. Ưu tiên MIT, BSD và Apache-2.0, giữ bản quyền, license, NOTICE và dấu thay đổi áp dụng. Dừng phát hành nếu thiếu quyền. Chưa chọn license cho mã riêng. Repo, package và demo chưa công bố.
+Chỉnh source trên Mac. Cài, build, test, server và deploy trong checkout cô lập gumpbox-dev theo quy ước workspace, không mount, không đưa secrets. Trước phát hành kiểm kê Cargo/npm theo target, mã sinh, WASM, font và asset. Ưu tiên MIT, BSD và Apache-2.0, giữ bản quyền, license, NOTICE và dấu thay đổi áp dụng. Dừng phát hành nếu thiếu quyền. Chưa chốt license phát hành. Repo, package và demo chưa công bố.

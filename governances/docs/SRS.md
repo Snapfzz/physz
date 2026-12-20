@@ -12,6 +12,16 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ## 2. Interfaces and data requirements
 
+Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The workspace release, schema, model and provider revisions are independent.
+
+| Entry point | Applicable contract |
+|---|---|
+| Thermal preset v1 | DATA-1–3 define the Rust input. Trial settings must be supplied explicitly. CLK-1 specifies the core clock representation. |
+| Application scheduler | APP-1–10 govern composition. CLK-2 governs elapsed dispatch. Each provider validates its command payload and declares how simultaneous inputs combine. |
+| Portable world v2 | WORLD-2–4 and ENTITY-1–4 define the [supported inputs](WORLD-ENTITY.md#portable-description-v2). The simulation clock uses the scheduler limits. The profile supplies the coordinate basis. |
+| Direct or world-scoped assessment | SCENE, EVID and SOUND apply by model. Assessment does not inherit simulation clock or body requirements. |
+| Replay | DATA-4 describes the complete persisted workload. A host retaining a command recording must also retain its matching configuration and build. |
+
 ### DATA · F04, F07, F13
 
 - DATA-1. A preset shall carry a schema version, positive integer frequency in Hz, axis convention, module configuration and world-local IDs. Unknown versions and unsupported modules shall fail before the first tick. Default trial frequency is 60 Hz, up axis Y. External adapters may select Z at creation.
@@ -41,7 +51,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ### CMD · F10
 
-- CMD-1. Apply commands before computing their target tick, preserving submission order for ties. The final valid write to the same property wins. Reject late commands, invalid targets and invalid values without corrupting earlier accepted commands.
+- CMD-1. Apply commands before computing their target tick, preserving submission order for ties. For repeated scalar assignments the final valid write wins. Additive loads accumulate once per input. Reject duplicate interval budgets under OBS-1 and conflicting entity edits under ENTITY-4. Reject late commands, invalid targets and invalid values without corrupting earlier accepted commands.
 - CMD-2. Conductance and contact changes shall take effect at a tick boundary. Axis, clock frequency and solver replacement require a new world. Event handlers may schedule future ticks only. Reject reentrant stepping.
 
 ### HEAT · F02, F03, F11

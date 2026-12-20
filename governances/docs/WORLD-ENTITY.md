@@ -10,6 +10,7 @@ Select the entry point by the operation the caller needs. Each interface has a d
 |---|---|---|
 | Run one thermal body | `sdk.create(json)` after `initialize()` | Version 1, positive integer Hz, Y or Z up, a thermal module with bodies and links arrays. Each body needs a unique ID, exactly one temperature and positive heat capacity. |
 | Compose local systems | `createApplication(hz, plugins)` | Integer 1–3600 Hz, 1–256 providers. Each supplies ID, revision, phase, finite configuration and factory. Every dependency must have one compatible provider. |
+| Assess a sound claim | `assessSound(request)` | Claim ID, nonblank host scope, model, version and evidence array. An empty array allows a missing-evidence verdict. |
 | Assess a partial scene | `assessScene(request)` | Claim ID, location, story time, vertical datum, model and version, comparison tolerance in m, facts and assumptions arrays. They can both be empty. |
 | Create a hanging panel | `fabricSystem(pattern)` in an application | Rest vertices and triangles, pins and seams arrays, fabric key, gravity, thickness and substeps. `panel` generates these. The cloth provider requires at least 30 Hz. |
 

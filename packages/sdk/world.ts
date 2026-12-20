@@ -5,6 +5,7 @@ import {
 	type Recording,
 	replay,
 	type Value,
+	verifyReplay,
 } from "./application.js";
 import { assessScene, type SceneRequest } from "./scene.js";
 
@@ -120,7 +121,7 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 					: [];
 	requireAt(
 		c.includes(allowed[0] as Entity["capabilities"][number]) &&
-			c.every((k) => allowed.includes(k)),
+			Array.from(c).every((k) => allowed.includes(k)),
 		path + ".role",
 	);
 	const spin = c.includes("rotation");
@@ -162,7 +163,9 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 	} else requireAt(e.motion === undefined, path + ".motion");
 	if (e.role === "evidence") {
 		requireAt(
-			Array.isArray(e.evidence) && e.evidence.length,
+			Array.isArray(e.evidence) &&
+				e.evidence.length &&
+				new Set(e.evidence).size === e.evidence.length,
 			path + ".evidence",
 		);
 		for (const id of e.evidence) label(id, path + ".evidence");
@@ -441,12 +444,14 @@ function prepare(input: Simulation) {
 		enabled.add(m.provider);
 	}
 	requireAt(w.links === undefined || Array.isArray(w.links), "links");
-	function body(e: Entity, generation: number): Body {
-		requireAt(e?.role !== "evidence", "entities.role");
-		return { ...entity(e, "entities[" + e?.id + "]", enabled), generation };
+	function body(e: Entity, generation: number, path = "edit.entity"): Body {
+		requireAt(e?.role !== "evidence", path + ".role");
+		return { ...entity(e, path, enabled), generation };
 	}
 	const initial: Snapshot = {
-		bodies: w.entities.map((e, i) => body(e, i + 1)),
+		bodies: Array.from(w.entities, (e, i) =>
+			body(e, i + 1, "entities[" + i + "]"),
+		),
 		links: w.links ?? [],
 		serial: w.entities.length,
 	};
@@ -490,7 +495,7 @@ function prepare(input: Simulation) {
 					s.bodies.splice(i, 1);
 				} else {
 					keys(c, "edit", "replace with");
-					requireAt(c.with.id === id, "edit.with.id");
+					requireAt(c.with?.id === id, "edit.with.id");
 					s.bodies[i] = body(c.with, ++s.serial);
 				}
 			}
@@ -533,6 +538,14 @@ export function replayWorld(
 	observe?: (frame: Frame) => void,
 ) {
 	return replay(prepare(input).create, record, observe);
+}
+
+export function verifyWorldReplay(
+	input: Simulation,
+	record: Recording,
+	expected: readonly Frame[],
+) {
+	return verifyReplay(prepare(input).create, record, expected);
 }
 
 export function createWorld(input: Simulation) {

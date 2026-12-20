@@ -17,7 +17,7 @@ The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executa
 
 ## Portable description v2
 
-Import `resolveWorld`, `createWorld`, `replayWorld` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
+Import `resolveWorld`, `createWorld`, `replayWorld`, `verifyWorldReplay` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
 
 - Both modes require schemaVersion 2, id, profile, mode and entities. The two immutable profiles are `earth-vacuum@1` and `zero-gravity@1`. They provide SI units, right-handed Y-up coordinates, vacuum, unbounded space and gravity of −9.81 or 0 m/s² on Y. Normalize host coordinates before calling the decoder.
 - Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. Providers are `free-flight@1` and `thermal-pairs@1`, each with an empty config. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
@@ -25,6 +25,8 @@ Import `resolveWorld`, `createWorld`, `replayWorld` and `assessWorld` from `dist
 - The thermal capability works on its own or alongside motion. Use thermal.specificHeatJPerKgK and a resolved mass to derive capacity. Optional links use id, from, to and conductanceWPerK. Only isolated pairs are supported. The backend evaluates the analytical two-body solution.
 - Assessment accepts claim and zero or more evidence entities with the evidence capability and an evidence array of fact or assumption IDs. It has no simulation clock. A live world's assess method associates an explicit claim with the current tick. It cannot infer a measurement from unrelated fields.
 - Other roles, materials, bounds, spatial fields, stochastic solvers and contact providers in the dependency matrix are outside this decoder. Use the corresponding standalone entry points where available. Unrecognized physical fields are rejected.
+
+For verification, collect each committed frame starting at tick 1. Call `verifyWorldReplay(input, world.recording(), frames)` with the original frame order and property order. Verification runs in a fresh application. A truncated trace fails before comparison. A mismatched frame reports its one-based tick even if the final frame matches.
 
 ### Presence and provenance
 

@@ -6,6 +6,7 @@ import {
 	replayWorld,
 	resolveWorld,
 	type Simulation,
+	verifyWorldReplay,
 } from "../dist/sdk/world.js";
 
 const sphere: Entity = {
@@ -31,7 +32,7 @@ const handle = app.handle("shot");
 const body = app.read(handle);
 assert.ok(Math.abs(body.inertiaKgM2![0] - 0.0104544) < 1e-12);
 assert.ok(Object.isFrozen(body.source));
-for (let i = 0; i < 120; i++) app.step();
+const trace = Array.from({ length: 120 }, () => app.step());
 assert.ok(Math.abs(app.read(handle).positionM![1] - (1.96 - 4.905)) < 1e-10);
 assert.equal(body.positionM![1], 1.96);
 const noMotion = createWorld({
@@ -56,7 +57,14 @@ for (const change of [
 ]) {
 	assert.throws(() => resolveWorld({ ...input, ...change } as Simulation));
 }
+const sparse = sphere.capabilities.slice();
+delete sparse[1];
+assert.throws(
+	() => resolveWorld({ ...input, entities: new Array<Entity>(1) }),
+	/Invalid world input at entities\[0\]/,
+);
 for (const bad of [
+	{ capabilities: sparse },
 	{ massKg: -1 },
 	{ densityKgM3: 100 },
 	{ motion: null },
@@ -82,14 +90,28 @@ const moving: Entity = {
 	role: "kinematic",
 	trajectory: { velocityMps: [0, 1, 0] },
 };
-app.step([{ insert: marker }, { insert: moving }]);
+trace.push(app.step([{ insert: marker }, { insert: moving }]));
 assert.equal(app.read(app.handle("lift")).positionM![1], 1 / 120);
 const old = app.handle("wall");
-app.step([{ replace: old, with: { ...marker, positionM: [0, 1, 0] } }]);
+trace.push(
+	app.step([{ replace: old, with: { ...marker, positionM: [0, 1, 0] } }]),
+);
 assert.throws(() => app.read(old));
-app.step([{ remove: app.handle("wall") }]);
+trace.push(app.step([{ remove: app.handle("wall") }]));
 assert.throws(() => app.handle("wall"));
 const recorded = app.recording();
+verifyWorldReplay(input, recorded, trace);
+assert.throws(
+	() => verifyWorldReplay(input, recorded, trace.slice(1)),
+	/Incomplete trace/,
+);
+const altered = trace.slice();
+altered[120] = { ...trace[120], state: trace[119].state };
+assert.throws(
+	() => verifyWorldReplay(input, recorded, altered),
+	/Divergence at tick 121$/,
+);
+assert.deepEqual(app.readState(), trace[122]);
 assert.deepEqual(replayWorld(input, recorded), app.readState());
 assert.throws(() =>
 	replayWorld({ ...input, profile: "zero-gravity@1" }, recorded),
@@ -196,5 +218,13 @@ const known = assessWorld({
 	},
 });
 assert.deepEqual(known.result.missing, ["waterLevel"]);
+assert.throws(
+	() =>
+		assessWorld({
+			...known.world,
+			entities: [{ ...evidence, evidence: ["survey", "survey"] }],
+		}),
+	/entities\[0\].evidence/,
+);
 assert.equal(Object.isFrozen(evidence), false);
 assert.equal(Object.isFrozen(known.world.entities[0]), true);

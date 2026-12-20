@@ -55,7 +55,7 @@ The [input specification](WORLD-ENTITY.md) lists the supported v2 subset. The [T
 | F67 | Validate a capability-specific entity | F66 | ENTITY-1, ENTITY-2 | Static, constant-velocity kinematic, dynamic, thermal and evidence roles |
 | F68 | Derive mass, inertia and thermal properties | F57,F67 | ENTITY-3 | Uniform sphere and box, heat capacity and authority checks |
 | F69 | Commit entity lifecycle changes | F10,F12,F67 | ENTITY-4 | Fixed-step transaction, stale handles and reset |
-| F70 | Replay and assess the same resolved scene | F27,F61,F68,F69 | WORLD-4 | Profile-bound replay and read-only claim assessment |
+| F70 | Replay and assess the same resolved scene | F27,F61,F68,F69 | WORLD-4 | [Profile-bound replay, first divergence and read-only assessment](../../benchmarks/world.ts) |
 
 
 ## Domain model

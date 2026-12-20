@@ -50,6 +50,8 @@ for (const file of [
 	"runtime",
 	"scene",
 	"application",
+	"evidence",
+	"environment",
 	"systems",
 	"supports",
 ])
@@ -82,6 +84,8 @@ run(
 	"--declaration",
 	out + "/runtime.ts",
 	out + "/scene.ts",
+	out + "/evidence.ts",
+	out + "/environment.ts",
 	out + "/systems.ts",
 	out + "/supports.ts",
 );

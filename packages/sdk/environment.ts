@@ -1,0 +1,311 @@
+import { assessScene } from "./scene.js";
+
+function requireValue(ok: boolean, name: string): asserts ok {
+	if (!ok) throw RangeError("Invalid " + name);
+}
+function numbers(...values: number[]) {
+	requireValue(values.every(Number.isFinite), "quantity");
+}
+function positive(...values: number[]) {
+	numbers(...values);
+	requireValue(
+		values.every((v) => v >= 0),
+		"nonnegative quantity",
+	);
+}
+function labels(...values: string[]) {
+	requireValue(
+		values.every((v) => typeof v === "string" && !!v.trim()),
+		"scope",
+	);
+}
+export interface Budget {
+	areaM2: number;
+	initialM3: number;
+	rainMm: number | null;
+	upstreamM3: number | null;
+	runoffM3: number | null;
+	infiltrationM3: number | null;
+	evaporationM3: number | null;
+	observedEndM3?: number;
+}
+export function waterBalance(b: Budget) {
+	positive(b.areaM2, b.initialM3);
+	requireValue(b.areaM2 > 0, "area");
+	if (b.observedEndM3 !== undefined) positive(b.observedEndM3);
+	const missing = [];
+	for (const k of [
+		"rainMm",
+		"upstreamM3",
+		"runoffM3",
+		"infiltrationM3",
+		"evaporationM3",
+	] as const) {
+		const v = b[k];
+		if (v === null) missing.push(k);
+		else positive(v);
+	}
+	if (missing.length)
+		return { missing, finalM3: null, residualM3: null, changeM3: null };
+	const rainM3 = (b.areaM2 * b.rainMm!) / 1000;
+	const changeM3 =
+		rainM3 + b.upstreamM3! - b.runoffM3! - b.infiltrationM3! - b.evaporationM3!;
+	const finalM3 = b.initialM3 + changeM3;
+	positive(finalM3);
+	return {
+		missing,
+		finalM3,
+		changeM3,
+		residualM3: b.observedEndM3 === undefined ? null : finalM3 - b.observedEndM3,
+	};
+}
+
+/** Constant horizontal cross section only. Never infer channel geometry from rain. */
+export function flood(
+	claimId: string,
+	location: string,
+	time: string,
+	b: Budget,
+	bed: { datum: string; elevationM: number } | null,
+	bank: { datum: string; elevationM: number },
+	toleranceM: number,
+) {
+	const balance = waterBalance(b);
+	labels(bank.datum);
+	numbers(bank.elevationM);
+	if (bed) {
+		labels(bed.datum);
+		numbers(bed.elevationM);
+	}
+	const level =
+		bed && bank.datum === bed.datum && balance.finalM3 !== null
+			? bed.elevationM + balance.finalM3 / b.areaM2
+			: null;
+	return {
+		balance,
+		assessment: assessScene({
+			claimId,
+			scope: { location, time, datum: bank.datum },
+			model: "bank_overtopping",
+			version: 1,
+			toleranceM,
+			facts: [
+				{
+					id: "bank",
+					quantity: "bankElevation",
+					unit: "m",
+					range: [bank.elevationM, bank.elevationM],
+				},
+				{
+					id: "storage",
+					quantity: "waterLevel",
+					unit: "m",
+					range: level === null ? null : [level, level],
+				},
+			],
+			assumptions: [],
+		}),
+	};
+}
+
+/** Phase boundary only. At the melting point, excess energy is returned to the caller. */
+export function phaseChange(
+	s: { waterKg: number; snowKg: number; iceKg: number },
+	energyJ: number | null,
+	fusionJPerKg: number,
+) {
+	positive(s.waterKg, s.snowKg, s.iceKg, fusionJPerKg);
+	requireValue(fusionJPerKg > 0, "fusion heat");
+	if (energyJ === null) return null;
+	numbers(energyJ);
+	const snow = Math.min(s.snowKg, Math.max(0, energyJ / fusionJPerKg));
+	const ice = Math.max(
+		-s.waterKg,
+		Math.min(s.iceKg, energyJ / fusionJPerKg - snow),
+	);
+	const waterKg = s.waterKg + (snow + ice);
+	const remainingJ = energyJ - (snow + ice) * fusionJPerKg;
+	numbers(waterKg, s.iceKg - ice, remainingJ);
+	return { waterKg, snowKg: s.snowKg - snow, iceKg: s.iceKg - ice, remainingJ };
+}
+
+type Interval = {
+	location: string;
+	heightM: number;
+	startS: number;
+	endS: number;
+};
+function interval(p: Interval) {
+	labels(p.location);
+	numbers(p.heightM, p.startS, p.endS);
+	requireValue(p.endS > p.startS, "interval");
+}
+type Rain = Interval & {
+	source: string;
+	kind: "rateMmPerHour" | "totalMm";
+	value: number;
+};
+function matching(a: Interval, b: Interval) {
+	return a.location === b.location && a.heightM === b.heightM;
+}
+export function rainfall(period: Interval, observations: readonly Rain[]) {
+	interval(period);
+	let through = period.startS,
+		mm = 0,
+		gap = false;
+	const sources: string[] = [];
+	for (const row of [...observations].sort((a, b) => a.startS - b.startS)) {
+		interval(row);
+		labels(row.source);
+		positive(row.value);
+		requireValue(
+			row.kind === "rateMmPerHour" || row.kind === "totalMm",
+			"precipitation unit",
+		);
+		if (
+			!matching(period, row) ||
+			row.endS <= period.startS ||
+			row.startS >= period.endS
+		)
+			continue;
+		const start = Math.max(period.startS, row.startS),
+			end = Math.min(period.endS, row.endS);
+		requireValue(start >= through, "overlapping precipitation");
+		if (start > through) gap = true;
+		if (row.kind === "totalMm")
+			requireValue(
+				start === row.startS && end === row.endS,
+				"partial accumulated total",
+			);
+		mm +=
+			row.kind === "totalMm" ? row.value : (row.value * (end - start)) / 3600;
+		through = end;
+		sources.push(row.source);
+	}
+	positive(mm);
+	return { mm: gap || through !== period.endS ? null : mm, sources };
+}
+
+export type Weather = Interval & {
+	source: string;
+	windMps: number | null;
+	windFromDeg: number | null;
+	temperatureC: number | null;
+	humidityPct: number | null;
+	visibilityM: number | null;
+};
+export function weather(period: Interval, observations: readonly Weather[]) {
+	interval(period);
+	const matches = observations.filter((o) => {
+		interval(o);
+		labels(o.source);
+		for (const [v, min, max] of [
+			[o.windMps, 0, Infinity],
+			[o.windFromDeg, 0, 360],
+			[o.temperatureC, -273.15, Infinity],
+			[o.humidityPct, 0, 100],
+			[o.visibilityM, 0, Infinity],
+		] as const) {
+			if (v !== null)
+				requireValue(
+					Number.isFinite(v) && v >= min && v <= max,
+					"weather measurement",
+				);
+		}
+		return (
+			matching(period, o) && o.startS <= period.startS && o.endS >= period.endS
+		);
+	});
+	function resolve(
+		k:
+			| "temperatureC"
+			| "windMps"
+			| "windFromDeg"
+			| "humidityPct"
+			| "visibilityM",
+	) {
+		const evidence = matches.flatMap((o) =>
+			o[k] === null ? [] : [{ value: o[k], source: o.source }],
+		);
+		const values = new Set(evidence.map((e) => e.value));
+		return {
+			value: values.size === 1 ? evidence[0].value : null,
+			conflict: values.size > 1,
+			evidence,
+		};
+	}
+	return {
+		temperatureC: resolve("temperatureC"),
+		windMps: resolve("windMps"),
+		windFromDeg: resolve("windFromDeg"),
+		humidityPct: resolve("humidityPct"),
+		visibilityM: resolve("visibilityM"),
+	};
+}
+export function visible(distanceM: number, visibilityM: number | null) {
+	positive(distanceM);
+	if (visibilityM === null) return null;
+	positive(visibilityM);
+	return distanceM <= visibilityM;
+}
+type Region = {
+	region: string;
+	elevationM: number;
+	season: string;
+	calendar: string;
+	period: string;
+	kind: "historical" | "authored";
+	revision: number;
+};
+export type Climate = Region & {
+	source: string;
+	lowerC: number;
+	upperC: number;
+};
+function region(r: Region) {
+	labels(r.region, r.season, r.calendar, r.period);
+	numbers(r.elevationM);
+	requireValue(
+		(r.kind === "historical" || r.kind === "authored") &&
+			Number.isSafeInteger(r.revision) &&
+			r.revision > 0,
+		"climate profile",
+	);
+}
+export function climate(
+	scope: Region,
+	profiles: readonly Climate[],
+	temperatureC: number | null,
+) {
+	region(scope);
+	if (temperatureC !== null) {
+		numbers(temperatureC);
+		requireValue(temperatureC >= -273.15, "temperature");
+	}
+	const matches = profiles.filter((p) => {
+		region(p);
+		labels(p.source);
+		numbers(p.lowerC, p.upperC);
+		requireValue(p.lowerC >= -273.15 && p.lowerC <= p.upperC, "climate range");
+		return (
+			[
+				"region",
+				"elevationM",
+				"season",
+				"calendar",
+				"period",
+				"kind",
+				"revision",
+			] as const
+		).every((k) => p[k] === scope[k]);
+	});
+	const p = matches.length === 1 ? matches[0] : null;
+	return {
+		profiles: matches.map((m) => ({ ...m })),
+		temperatureC,
+		anomaly:
+			!p || temperatureC === null
+				? null
+				: temperatureC < p.lowerC || temperatureC > p.upperC,
+	};
+}

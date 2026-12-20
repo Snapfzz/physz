@@ -95,3 +95,7 @@ Follow the [validation runbook](../runbooks/RB-001-check.md) and [workspace rule
 Keep units, time conversion, spatial scope, uncertainty and conservation checks in PhysZ. A climate profile supplies seasonal context. Weather supplies local conditions over intervals. Water models consume precipitation and boundary flows, carrying storage between intervals. Split updates at observation boundaries so a render loop cannot apply a daily total once per frame.
 
 The book application joins HRLWM references with physical inputs and calls the same models as other hosts. Keep manuscript parsing, historical calendars and canon outside the physics core. A direct request and its adapted equivalent must agree before enabling the adapter.
+
+## Cloth module · proposed
+
+Rust owns fabric topology, material parameters, constraints and dynamic state. Hosts provide collider transforms, attachment poses and environmental inputs at tick boundaries. Publish topology once per revision and batch vertex updates for rendering. Three.js consumes the same snapshots as replay clients. Keep garment seams and body attachments outside the renderer. Select the solver after comparing the [cloth fixtures](../../benchmarks/README.md#cloth-and-clothing) across resolutions.

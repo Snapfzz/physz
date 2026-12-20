@@ -11,6 +11,8 @@ PhysZ is an experimental framework for physical simulation and plausibility chec
 
 ## Fire and Water
 
+A separate [Cloth scene](governances/docs/PLAN.md#cloth-and-clothing--planned) is planned, starting with a wind-driven fabric panel and progressing to garments on moving bodies.
+
 Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/elements.html` locally in a WebGL 2 browser. Select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
 
 Fire integrates prescribed power in joules. Water uses the [thermal model](packages/playground/model.mjs). The [Three.js shader](packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, embers, waves and reflections. The ocean view is a visual metaphor for a small sample. Surface motion runs on a separate presentation clock. These effects do not predict combustion or fluid dynamics.

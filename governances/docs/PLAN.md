@@ -94,6 +94,24 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 Keep the JS reference independent. Finish F07 before expanding the runtime. Use F44 to decide whether a shared phase-change API is justified. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 
+## Cloth and clothing · planned
+
+Start with a hanging fabric panel. Use the same physics for a sewn garment on a moving body. Keep the [acceptance cases](../../benchmarks/README.md#cloth-and-clothing) independent of visual quality.
+
+| ID | Feature | Needs | SRS | Exit evidence |
+|---|---|---|---|---|
+| F47 | Validate mesh and fabric presets | F07 | CLOTH | Four versioned presets, invalid topology and unit fixtures |
+| F48 | Simulate gravity, stretch, shear, bending and folds | F47,F09 | CLOTH | Free fall, pinned corners and bending recovery |
+| F49 | Apply steady wind and gusts | F48,F10 | CLOTH | Zero wind baseline and reversed gust replay |
+| F50 | Resolve body contact and self-contact | F48 | CLOTH | Drape over a sphere and fold without persistent overlap |
+| F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH | Interactive hanging panel, reset, trace and frame measurements |
+| F52 | Simulate a sewn garment on a moving body | F50,F51,F13 | CLOTH | Cape on moving shoulders, seam and collision checks |
+| F53 | Couple moisture and heat to fabric | F52,F32,F36 | CLOTH | Rain, drying, mass and energy balances |
+| F54 | Evaluate fire exposure and material damage | F53 | CLOTH | Calibrated exposure cases and explicit unsupported outcomes |
+
+F49 accepts a prescribed wind vector before a weather provider exists. F53 requires a reviewed evaporation model. F54 requires material-specific evidence before any ignition claim.
+
+
 ## Foundation follow-up
 
 1. Complete F07 with explicit unit conversions at the boundary. Reject dimension mismatches and separate temperature differences from absolute temperatures. Add versioned material records when a second material needs shared properties.

@@ -72,3 +72,14 @@ The [runner](parity.mjs) supplies each value before its tick. Record readings af
 | campfire-v1 | 1 kg, 20 °C water and air | 900 one-second steps, 2,400 W through step 210, off through 270, then 5,000 W | Temperature in °C and mass in kg |
 
 Inspect parity-latest.json for the input arrays and 4,800 scalar comparisons. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.
+
+## Cloth and clothing
+
+Planned protocol 1 uses a 1 m square panel with 17×17, 33×33 and 65×65 vertices. Fix winding, triangle order, material revision, solver settings and input schedule. Record 600 steps at 60 Hz after a separate warmup. These are proposed workloads. No baseline has been measured.
+
+- Compare unpinned, drag-free motion with analytical free fall before contact. A stationary panel in zero gravity and still air must remain at rest. Reject degenerate triangles and invalid pins.
+- Pin two corners, apply a gust, reverse it and return to still air. Compare replay traces across native Rust and browser WASM. Report maximum pin error in metres, peak strain and the first divergent tick.
+- Drape over a sphere and replay a turning cape. Measure contact penetration, seam separation and recovery. Review matching frames separately for folds and visible clipping.
+- For wet and heated cases, reconcile incoming water with retained, drained and evaporated mass. Compare energy changes against supplied heat and losses. Test missing ignition data explicitly.
+
+Approve numerical tolerances before accepting each fixture. Report p50 and p95 solver time, rendering time and peak memory separately by resolution, backend and hardware. Preserve earlier protocols when changing workloads.

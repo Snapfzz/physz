@@ -144,6 +144,20 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 - LAB-5. Fire integrates supplied power over simulated seconds. Water advances the thermal reference. The inactive scene shall retain its state. Reset clears only the selected scene. Appearance changes must leave the physical inputs unchanged.
 - LAB-6. Record scene, settings, time, viewport, renderer and device for visual comparisons. Separate numerical error, frame time and human review of realism.
 
-## 9. Open constraints
+## 9. Cloth and clothing · planned
+
+### CLOTH · F47–F54
+
+- CLOTH-1. Validate metre-scale rest positions, nondegenerate triangles, index bounds, pins and seams. Compute dry mass from rest area and areal density in kg/m². Reject nonfinite inputs and nonpositive density. Version cotton, silk, denim and leather presets with units, source and calibration status for stretch, shear, bending, damping and friction. Label illustrative settings explicitly.
+- CLOTH-2. Advance at fixed simulation steps with recorded substeps and solver settings. Preserve pin targets. Publish vertex positions and strain independently of render rate. Reject nonfinite results before committing state.
+- CLOTH-3. Accept time-stamped air velocity in m/s. Account for relative surface velocity and orientation. Record wind inputs for replay. A missing weather observation must remain distinguishable from explicitly still air.
+- CLOTH-4. Support static and moving colliders, friction, thickness and self-contact. Exclude adjacent mesh elements from self-contact. Record penetration depth and duration.
+- CLOTH-5. Provide an independent Three.js Cloth scene with fabric, wind, gravity and pin controls. Allow pause, step, reset and replay. Preserve inactive scene state. Show mesh resolution and strain. Rendering controls shall never change physical state.
+- CLOTH-6. Support seam constraints and animated attachment points. Replay a cape through stationary, walking and turning poses. Report seam separation, pin error and clipping separately.
+- CLOTH-7. Track absorbed water, runoff and evaporation separately. Update wet mass and thermal state without counting rainfall or latent heat twice. Bound retained water by material capacity.
+- CLOTH-8. Separate heat exposure, ignition and damage. Require a validated model and applicable material data for each transition. Return unsupported for uncovered conditions. Never infer damage from visible flame overlap alone.
+
+
+## 10. Open constraints
 
 Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

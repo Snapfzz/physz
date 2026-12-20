@@ -42,3 +42,16 @@ Source revision c671427. The register contains two F77 entries. Missing means no
 | sdk/evidence.ts and scene.ts | evidence.ts and scene.ts | Missing. Validate crossing and sound judgments on independently labeled cases including insufficient evidence. |
 
 SDK rows identify the orchestration or model under review. Verify Rust ownership per operation before extending any result to native engines. Record each completed review separately with its exact revision and evidence. Grouped rows remain open while any listed operation lacks a verdict.
+
+## 2026-12-20 · Flight · Analytic regression baseline
+
+At bc80b16 run `cargo test -p physz-core --test flight -- --nocapture` on gumpbox-dev. The [test](../../packages/core/tests/flight.rs) compares every tick against elapsed-time kinematics and an independently rotated local Y axis for 60 simulated seconds. The four columns below report peak Euclidean position error (m), vertical velocity error (m/s), unit-vector distance and absolute squared quaternion norm error.
+
+| Hz | Position | Velocity | Direction | Norm |
+| --- | --- | --- | --- | --- |
+| 30 | 8.844e-11 | 2.956e-12 | 4.140e-14 | 4.441e-16 |
+| 60 | 8.767e-11 | 3.070e-12 | 4.322e-14 | 4.441e-16 |
+| 120 | 8.376e-11 | 4.457e-11 | 6.609e-14 | 4.441e-16 |
+| 240 | 3.640e-9 | 2.225e-10 | 8.087e-14 | 4.441e-16 |
+
+Retain the regression thresholds of 1e-7 m, 1e-8 m/s, 1e-10 and 1e-12 respectively. More ticks increased peak position error at 240 Hz in this run. This Rust f64 case covers constant vertical acceleration and prescribed angular velocity without drag or contact. A single tracked axis cannot detect twist around itself. Literature review, full attitude validation, inertia and cross-binding long-run checks remain open under the quarterly inventory.

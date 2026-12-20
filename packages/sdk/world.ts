@@ -8,7 +8,12 @@ import {
 	verifyReplay,
 } from "./application.js";
 import { assessClaim, type Claim } from "./evidence.js";
-import { massProperties, thermalPair, thermalProperties } from "./supports.js";
+import {
+	flightStep,
+	massProperties,
+	thermalPair,
+	thermalProperties,
+} from "./supports.js";
 
 type Vec = [number, number, number];
 type Quaternion = [number, number, number, number];
@@ -377,33 +382,22 @@ export function assessWorld(input: Assessment) {
 }
 
 function integrate(s: Snapshot, g: number, hz: number) {
-	const dt = 1 / hz;
+	const state = new Float64Array(13);
 	for (const b of s.bodies) {
-		if (!b.positionM) continue;
-		const a = b.source.role === "dynamic" ? g : 0;
-		b.positionM = b.positionM.map(
-			(x, k) => x + dt * (b.velocityMps[k] + (k === 1 ? (a * dt) / 2 : 0)),
-		) as Vec;
-		b.velocityMps = [
-			b.velocityMps[0],
-			b.velocityMps[1] + a * dt,
-			b.velocityMps[2],
-		];
-		const speed = Math.hypot(...b.angularRadps);
-		if (speed && b.orientation) {
-			const [x, y, z, w] = b.orientation;
-			const half = (speed * dt) / 2;
-			const [i, j, k] = b.angularRadps.map((v) => (v * Math.sin(half)) / speed),
-				r = Math.cos(half);
-			const q = [
-				r * x + i * w + j * z - k * y,
-				r * y + j * w + k * x - i * z,
-				r * z + k * w + i * y - j * x,
-				r * w - i * x - j * y - k * z,
-			];
-			const norm = Math.hypot(...q);
-			b.orientation = q.map((v) => v / norm) as Quaternion;
+		if (!b.positionM || !b.orientation || b.source.role === "static") continue;
+		state.set(b.positionM);
+		state.set(b.velocityMps, 3);
+		state.set(b.orientation, 6);
+		state.set(b.angularRadps, 10);
+		try {
+			flightStep(state, b.source.role === "dynamic" ? g : 0, hz);
+		} catch (error) {
+			if (typeof error !== "string") throw error;
+			throw RangeError(error);
 		}
+		b.positionM = [state[0], state[1], state[2]];
+		b.velocityMps = [state[3], state[4], state[5]];
+		b.orientation = [state[6], state[7], state[8], state[9]];
 	}
 	for (const l of s.links) {
 		const x = s.bodies.find((b) => b.id === l.from)!,
@@ -507,7 +501,7 @@ function prepare(input: Simulation) {
 	}
 	const plugin: Plugin = {
 		id: "entities",
-		revision: "2",
+		revision: "3",
 		phase: "integration",
 		config,
 		create() {

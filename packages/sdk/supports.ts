@@ -1,6 +1,7 @@
 import type { Plugin } from "./application.js";
 import { bytes } from "./linkbytes.js";
 import {
+	flight_step,
 	initSync,
 	mass_properties,
 	SupportGraph,
@@ -11,6 +12,11 @@ import { tuple } from "./systems.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
 // Keep generated WASM declarations out of the ES2022 consumer API.
+export const flightStep: (
+	state: Float64Array,
+	acceleration: number,
+	hz: number,
+) => void = flight_step;
 export const massProperties: (
 	shape: number,
 	x: number,

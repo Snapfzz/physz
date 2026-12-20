@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { flightStep } from "../dist/sdk/supports.js";
 import {
 	assessWorld,
 	createWorld,
@@ -53,6 +54,61 @@ for (const row of readFileSync("benchmarks/fixtures/mass-v1.txt", "utf8")
 			assert.ok(Math.abs(a - expected[i]) < 1e-12);
 		});
 	}
+}
+for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [hz, g, valid, ...data] = row.split(" ").map(Number);
+	assert.equal(data.length, 23);
+	const state = new Float64Array(data.slice(0, 13));
+	const check = (values: number[]) => {
+		assert.equal(values.length, 13);
+		for (let i = 0; i < 10; i++)
+			assert.ok(Math.abs(values[i] - data[13 + i]) < 1e-12);
+		assert.deepEqual(values.slice(10), data.slice(10, 13));
+	};
+	if (valid) {
+		flightStep(state, g, hz);
+		check([...state]);
+	} else {
+		assert.throws(() => flightStep(state, g, hz));
+		assert.deepEqual([...state], data.slice(0, 13));
+	}
+	const [x, y, z, u, v, w, i, j, k, r, ax, ay, az] = data;
+	const load = () =>
+		createWorld({
+			...input,
+			clock: { hz, dispatch: "fixed" },
+			profile: g === 0 ? "zero-gravity@1" : "earth-vacuum@1",
+			entities: [
+				{
+					...sphere,
+					positionM: [x, y, z],
+					orientation: [i, j, k, r],
+					motion: { linearMps: [u, v, w], angularRadps: [ax, ay, az] },
+				},
+			],
+		});
+	if (!hz || !(i || j || k || r)) {
+		assert.throws(load);
+		continue;
+	}
+	const world = load();
+	if (valid) {
+		world.step();
+		const b = world.read(world.handle("shot"));
+		check([
+			...b.positionM!,
+			...b.velocityMps,
+			...b.orientation!,
+			...b.angularRadps,
+		]);
+	} else {
+		const before = world.readState();
+		assert.throws(() => world.step());
+		assert.deepEqual(world.readState(), before);
+	}
+	world.dispose();
 }
 const app = createWorld(input);
 const handle = app.handle("shot");
@@ -129,8 +185,8 @@ assert.throws(() => app.handle("wall"));
 const recorded = app.recording();
 verifyWorldReplay(input, recorded, trace);
 const legacy = JSON.parse(recorded.identity);
-assert.equal(legacy.plugins[0].revision, "2");
-legacy.plugins[0].revision = "1";
+assert.equal(legacy.plugins[0].revision, "3");
+legacy.plugins[0].revision = "2";
 assert.throws(() =>
 	replayWorld(input, { ...recorded, identity: JSON.stringify(legacy) }),
 );

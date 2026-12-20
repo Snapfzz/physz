@@ -47,6 +47,23 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_flight_step(
+        state: *mut [f64; 13],
+        acceleration: f64,
+        hz: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(state)?;
+            // SAFETY: caller provides thirteen initialized, writable doubles.
+            let input = unsafe { state.read() };
+            let next = physz_core::flight::step(input, acceleration, hz).ok_or(Error::Step)?;
+            // SAFETY: the same exclusive buffer remains valid for this call.
+            unsafe { state.write(next) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_thermal_properties(
         unit: u32,
         t: f64,

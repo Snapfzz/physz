@@ -28,6 +28,10 @@ PhysZStatus physz_v1_thermal_properties(uint32_t unit, double t, uint32_t source
    in K. PHYSZ_STEP leaves output unchanged. */
 PhysZStatus physz_v1_thermal_pair(double a, double b, double ca, double cb,
     double g, uint32_t hz, double out[2]);
+/* In place, one tick at constant signed Y acceleration (m/s^2).
+   State is XYZ m, XYZ m/s, unit XYZW quaternion, world XYZ rad/s.
+   PHYSZ_STEP leaves all thirteen values unchanged. */
+PhysZStatus physz_v1_flight_step(double state[13], double acceleration, uint32_t hz);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

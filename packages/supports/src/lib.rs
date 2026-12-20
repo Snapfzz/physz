@@ -57,3 +57,14 @@ pub fn thermal_pair(a: f64, b: f64, ca: f64, cb: f64, g: f64, hz: u32) -> Result
         .ok_or("Invalid thermal pair")?
         .to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn flight_step(state: &mut [f64], acceleration: f64, hz: u32) -> Result<(), String> {
+    let input = state
+        .as_ref()
+        .try_into()
+        .map_err(|_| "Invalid flight state length")?;
+    let next = physz_core::flight::step(input, acceleration, hz).ok_or("Invalid flight step")?;
+    state.copy_from_slice(&next);
+    Ok(())
+}

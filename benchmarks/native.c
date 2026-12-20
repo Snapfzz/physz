@@ -47,6 +47,24 @@ int main(void) {
     fclose(rows);
     out[0] = -1;
     assert(physz_v1_thermal_pair(300, 250, 100, 100, 10, 0, out) == PHYSZ_STEP && out[0] == -1);
+    rows = fopen("benchmarks/fixtures/flight-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    double row[26], state[13];
+    while (fscanf(rows, "%lf", &row[0]) == 1) {
+        for (int i = 1; i < 26; i++) assert(fscanf(rows, "%lf", &row[i]) == 1);
+        for (int i = 0; i < 13; i++) state[i] = row[3+i];
+        int status = physz_v1_flight_step(state, row[1], (uint32_t)row[0]);
+        assert(status == (row[2] ? PHYSZ_OK : PHYSZ_STEP));
+        for (int i = 0; i < 13; i++) {
+            if (row[2] && i < 10) assert(fabs(state[i]-row[16+i]) < 1e-12);
+            else assert(state[i] == row[3+i]);
+        }
+        count++;
+    }
+    assert(feof(rows) && count >= 5);
+    fclose(rows);
+    assert(physz_v1_flight_step(NULL, 0, 1) == PHYSZ_POINTER);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

@@ -3,7 +3,12 @@ export const capacity = 4184,
 	latent = 2256000,
 	loss = 5;
 
-export function advance({ kg, c }, watts, ambient, seconds) {
+export function advance(
+	{ kg, c }: { kg: number; c: number },
+	watts: number,
+	ambient: number,
+	seconds: number,
+) {
 	if (
 		![kg, c, watts, ambient, seconds].every(Number.isFinite) ||
 		kg < 0 ||
@@ -37,7 +42,7 @@ export function advance({ kg, c }, watts, ambient, seconds) {
 }
 
 // Energy crossing the heat-source boundary before environmental losses.
-export function deliveredJoules(watts, seconds) {
+export function deliveredJoules(watts: number, seconds: number) {
 	if (
 		!Number.isFinite(watts) ||
 		watts < 0 ||

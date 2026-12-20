@@ -35,10 +35,10 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 |---|---|---|---|---|
 | F01 | Convert a nonzero clock rate to seconds | — | CLK | Done · [core](../../packages/core/src/lib.rs) |
 | F02 | Advance one isolated thermal pair in Rust | F01 | HEAT | Done · [thermal](../../packages/thermal/src/lib.rs) |
-| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.mjs) run separately |
+| F03 | Check analytical temperature and energy | F02 | HEAT | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.ts) run separately |
 | F04 | Describe a thermal link in TypeScript | — | DATA | Done · [types only](../../packages/sdk/index.ts) |
 | F05 | Identify each reference measurement by revision | F03 | PERF | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
-| F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Done · [pair-v1 replay](../../benchmarks/parity.mjs) |
+| F06 | Compare one fixture across Rust, browser WASM and JS | F02–F05 | PORT | Done · [pair-v1 replay](../../benchmarks/parity.ts) |
 
 ## World and modules
 
@@ -67,7 +67,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Implemented · [Rust loads](../../packages/core/src/mechanics.rs) and [Cannon fixtures](../../benchmarks/cannon.mjs) cover free fall, neutral buoyancy and collision momentum |
+| F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH | Implemented · [Rust loads](../../packages/core/src/mechanics.rs) and [Cannon fixtures](../../benchmarks/cannon.ts) cover free fall, neutral buoyancy and collision momentum |
 | F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT | Implemented · [shared preset and per-observable tolerance report](../../benchmarks/README.md#solver-parity--f21) |
 | F22 | Expose a versioned native boundary | F19 | ABI | Invalid handles and buffer length tests |
 | F23 | Drive Unity from C# | F22 | ABI | Player build and coordinate fixture |
@@ -106,14 +106,14 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
-| F41 | Heat, cool and evaporate water | F03 | LAB | JS reference · [analytical checks](../../benchmarks/campfire.test.mjs) |
+| F41 | Heat, cool and evaporate water | F03 | LAB | TypeScript reference · [analytical checks](../../benchmarks/campfire.test.ts) |
 | F42 | Interact with a campfire offline | F41 | LAB | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
 | F43 | Gate timing on correctness | F41,F05 | LAB | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
 | F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
-| F45 | Inspect Fire and Water separately | F41,F42 | LAB | [Three.js scenes](../../packages/playground/elements.mjs) · power integration, independent controls and WebGL 2 smoke check |
+| F45 | Inspect Fire and Water separately | F41,F42 | LAB | [Three.js scenes](../../packages/playground/elements.ts) · power integration, independent controls and WebGL 2 smoke check |
 | F46 | Compare visual changes with fixed inputs | F45 | LAB | Planned · fixed-time captures, hardware frame timings and reviewed visual references |
 
-Keep the JS reference independent. F44 covers fixed traces. F13 and F14 require a general world lifecycle and public API. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
+Keep the TypeScript reference independent. F44 covers fixed traces. F13 and F14 require a general world lifecycle and public API. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 
 ## Cloth and clothing · planned
 
@@ -138,7 +138,7 @@ F49 accepts a prescribed wind vector before a weather provider exists. F53 requi
 1. **Construction · F07–F08.** Validate configuration before creating live state. Resolve dependencies separately for each world. Exercise a failed initialization and verify reverse cleanup.
 2. **Execution · F09–F12.** Use the existing thermal pair with a replaceable contact provider. Disconnect at tick 120 and compare the state at tick 300 across 30, 60 and 120 FPS. Inject a nonfinite result and verify that observers see only the last committed state.
 3. **Lifecycle and SDK · F13–F14.** Replay after reset, cancel during initialization and dispose twice. Run the same fixture from a clean TypeScript consumer. The fixed replay harness alone cannot satisfy this gate.
-4. **First integration · F15.** Drive the Playground from the SDK with Three.js reading snapshots. Retain the independent JavaScript reference for comparisons. Measure initialization, step cost and rendering separately before expanding the scene catalog.
+4. **First integration · F15.** Drive the Playground from the SDK with Three.js reading snapshots. Retain the independent TypeScript reference for comparisons. Measure initialization, step cost and rendering separately before expanding the scene catalog.
 5. **Subsequent work.** Review F16–F19 against real integrations and release criteria. Reassess the dependencies of F20–F40 and F47–F54 after the framework gates pass. Gate the optional F30 adapter on direct assessment tests. Pause new scene work including F46 until the first integration passes.
 
 For each feature, record its owner, requirement, design change, test and workload. Link the accepted commit and evidence before marking it done. Reopen failed gates. Follow the [runbook](../runbooks/RB-001-check.md).

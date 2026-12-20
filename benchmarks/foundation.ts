@@ -2,9 +2,11 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { initialize } from "../dist/sdk/runtime.js";
 import { initSync } from "../dist/sdk/bridge.js";
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+import { initialize } from "../dist/sdk/runtime.js";
+
+const git = (...args: string[]) =>
+	execFileSync("git", args, { encoding: "utf8" }).trim();
 const input = readFileSync("benchmarks/fixtures/world.json", "utf8");
 const start = performance.now();
 const runtime = await initialize();
@@ -30,7 +32,7 @@ const gzipBytes = files.reduce(
 	(total, f) => total + gzipSync(readFileSync("dist/sdk/" + f)).length,
 	0,
 );
-function workload(pairs) {
+function workload(pairs: number) {
 	const preset = JSON.parse(input);
 	const thermal = preset.modules[0];
 	const [a, b] = thermal.bodies;
@@ -73,7 +75,7 @@ console.log(
 	JSON.stringify(
 		{
 			schemaVersion: 1,
-			version: JSON.parse(readFileSync("package.json")).version,
+			version: JSON.parse(readFileSync("package.json", "utf8")).version,
 			commit: git("rev-parse", "HEAD"),
 			dirty: !!git("status", "--porcelain", "--untracked-files=no"),
 			timestamp: new Date().toISOString(),
@@ -87,7 +89,9 @@ console.log(
 			warmups: 1,
 			samples: batches.length,
 			initMs,
-			wasmLinearMemoryBytes: initSync().memory.buffer.byteLength,
+			wasmLinearMemoryBytes: initSync({
+				module: readFileSync("dist/sdk/bridge_bg.wasm"),
+			}).memory.buffer.byteLength,
 			gzipBytes,
 			files,
 			p50Us: batches[14],

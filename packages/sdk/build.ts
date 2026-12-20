@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { notices } from "./notices.mjs";
+import { notices } from "./notices.ts";
 
-const run = (name, ...args) => execFileSync(name, args, { stdio: "inherit" });
+const run = (name: string, ...args: string[]) =>
+	execFileSync(name, args, { stdio: "inherit" });
 const out = "dist/sdk";
 mkdirSync(out, { recursive: true });
 run(
@@ -39,7 +40,8 @@ writeFileSync(
 	out + "/package.json",
 	JSON.stringify({
 		name: "@snapfzz/physz",
-		version: JSON.parse(readFileSync("packages/sdk/package.json")).version,
+		version: JSON.parse(readFileSync("packages/sdk/package.json", "utf8"))
+			.version,
 		private: true,
 		type: "module",
 		main: "./runtime.js",

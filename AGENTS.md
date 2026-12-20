@@ -147,7 +147,7 @@ failure, not a style preference.
   refuses connections (`curl` returns nothing) before claiming cleanup.
 - **Scratch files**: one-off probes, debug scripts, and throwaway captures
   are deleted when the task ends — never committed, never left as untracked
-  clutter (including gitignored patterns like `*.tmp.mjs`: gitignored is not
+  clutter (including gitignored patterns like `*.tmp.ts`: gitignored is not
   deleted). Repos keep only named, wired tools per their own scripts policy.
 - **Verify, then report**: "cleaned up" claims carry evidence — the worktree
   path is gone, `git branch --list` shows no leftovers, the port is closed,
@@ -207,3 +207,7 @@ Follow the [Ponytail](https://github.com/DietrichGebert/ponytail) ultra approach
 - Prefer the smallest complete change. Reuse existing code and standard tools before adding dependencies or abstractions.
 - Keep boundary validation, error handling, numerical safeguards and accessibility intact. Test nontrivial changes and disclose unchecked behavior and remaining risks.
 - For delivery estimates follow the [evidence policy](governances/ESTIMATES.md). Keep estimates open when comparable agent records are missing.
+
+## TypeScript sources
+
+Use TypeScript for all web code, scripts, benchmarks, tests and examples. Do not add hand-written JavaScript files or inline JavaScript. Keep compiler output and generated WASM glue in dist. Rust remains the simulation and native implementation language.

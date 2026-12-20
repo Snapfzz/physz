@@ -54,9 +54,9 @@ Apply 10 mm of rain over 100 m² with 0.25 m³ leaving and all other fluxes expl
 
 ## Campfire and water
 
-The [model](../packages/playground/model.mjs) treats water as well mixed at 1 atm. The initial temperature is 20 °C. Input power is 0–5,000 W, ambient temperature 0–40 °C and initial mass 0.25–3 kg. Use constant specific heat 4,184 J/(kg·K), conductance 5 W/K and vaporization energy 2,256,000 J/kg as illustrative assumptions. There is no pot heat capacity, sub-boiling evaporation, combustion or flow.
+The [model](../packages/playground/model.ts) treats water as well mixed at 1 atm. The initial temperature is 20 °C. Input power is 0–5,000 W, ambient temperature 0–40 °C and initial mass 0.25–3 kg. Use constant specific heat 4,184 J/(kg·K), conductance 5 W/K and vaporization energy 2,256,000 J/kg as illustrative assumptions. There is no pot heat capacity, sub-boiling evaporation, combustion or flow.
 
-Below boiling, mass times specific heat times temperature rate equals delivered power minus 5 W/K times the water-to-air temperature difference. At 100 °C positive net heat removes mass. The [evaluations](campfire.test.mjs) check the analytical time constant, heat left after crossing boiling, zero mass, invalid values and step partitioning within 1e-9 °C or kg. These numerical tolerances describe agreement with the equations only.
+Below boiling, mass times specific heat times temperature rate equals delivered power minus 5 W/K times the water-to-air temperature difference. At 100 °C positive net heat removes mass. The [evaluations](campfire.test.ts) check the analytical time constant, heat left after crossing boiling, zero mass, invalid values and step partitioning within 1e-9 °C or kg. These numerical tolerances describe agreement with the equations only.
 
 Protocol 1 for js-campfire starts 1 kg at 20 °C in 20 °C air with 2,400 W. Each batch runs 600 one-second steps. Check final mass against the analytical crossing time before accepting samples. Inspect campfire-latest.json for p50 and p95 batch means across 100 runs after 10 warmups. This excludes DOM work and rendering. Keep the isolated pair protocol separate.
 
@@ -64,7 +64,7 @@ Protocol 1 for js-campfire starts 1 kg at 20 °C in 20 °C air with 2,400 W. Eac
 
 Run `bun run parity` from the root after adding the Rust wasm32-unknown-unknown target and installing wasm-bindgen-cli 0.2.130 with Cargo and its locked dependencies. Use Chrome on macOS or chromium on Linux, or set CHROME_BIN to the executable. The test builds both Rust targets in release mode and loads the WASM locally in a disposable browser profile. No web server is needed.
 
-The [runner](parity.mjs) supplies each value before its tick. Record readings after the tick. Scenario IDs fix initial conditions, units and sample rate. Change IDs when those semantics change.
+The [runner](parity.ts) supplies each value before its tick. Record readings after the tick. Scenario IDs fix initial conditions, units and sample rate. Change IDs when those semantics change.
 
 | Scenario | Initial state | Schedule | Channels |
 |---|---|---|---|
@@ -88,7 +88,7 @@ Approve numerical tolerances before accepting each fixture. Report p50 and p95 s
 
 ## Foundation SDK measurements
 
-Run `node benchmarks/foundation.mjs` on a clean checkout after `bun run check`. [Protocol v2](results/sdk-pair-v2-f8bcf31.json) adds individual tick workloads to the [v1 solver probe](results/sdk-pair-v1-554b855.json). Each workload warms up for 100 ticks and measures 1,000 ticks at a simulated 60 Hz. Each tick submits one contact command, crosses the WASM boundary, runs all pairs, drains events and copies the temperature snapshot. Percentiles use nearest rank.
+Run `node benchmarks/foundation.ts` on a clean checkout after `bun run check`. [Protocol v2](results/sdk-pair-v2-f8bcf31.json) adds individual tick workloads to the [v1 solver probe](results/sdk-pair-v1-554b855.json). Each workload warms up for 100 ticks and measures 1,000 ticks at a simulated 60 Hz. Each tick submits one contact command, crosses the WASM boundary, runs all pairs, drains events and copies the temperature snapshot. Percentiles use nearest rank.
 
 | Independent pairs | p50 (ms) | p95 (ms) |
 |---:|---:|---:|
@@ -102,7 +102,7 @@ A separate Fire rendering probe on revision 554b855 used headless Chromium 161.0
 
 ## Mechanics · F20
 
-After building the SDK, run `node benchmarks/cannon.mjs /path/to/Orbit` with the Orbit lockfile installed in the isolated environment. The fixture resolves cannon-es from that host. PhysZ has no runtime dependency on Cannon.
+After building the SDK, run `node benchmarks/cannon.ts /path/to/Orbit` with the Orbit lockfile installed in the isolated environment. The fixture resolves cannon-es from that host. PhysZ has no runtime dependency on Cannon.
 
 - Drop a 2 kg sphere for 60 ticks at 60 Hz without damping. Compare velocity with a·t to 1e-10 m/s. Cannon uses semi-implicit Euler, so the absolute position error relative to a·t²/2 is bounded by |a|·t·Δt/2 plus 1e-10 m. At one second with 9.81 m/s² this allows 0.08175 m of integration error.
 - Repeat with 0.002 m³ displaced at 1,000 kg/m³. Weight and buoyancy cancel. Exercise both gravity owners in each case.
@@ -112,7 +112,7 @@ These are correctness checks. The thermal workload budgets do not measure mechan
 
 ## Solver parity · F21
 
-After the frozen workspace install and `bun run sdk`, run `bun run parity:solvers /path/to/Orbit` with Orbit's locked cannon-es installed. The [runner](solver-parity.mjs) uses Rapier from the development workspace. Neither engine is bundled into the SDK. The [preset](fixtures/mechanics.json) specifies SI values, no damping and 60 Hz. Each solver owns its integration. The fixture clears Rapier's persistent forces on its dedicated bodies before each submission.
+After the frozen workspace install and `bun run sdk`, run `bun run parity:solvers /path/to/Orbit` with Orbit's locked cannon-es installed. The [runner](solver-parity.ts) uses Rapier from the development workspace. Neither engine is bundled into the SDK. The [preset](fixtures/mechanics.json) specifies SI values, no damping and 60 Hz. Each solver owns its integration. The fixture clears Rapier's persistent forces on its dedicated bodies before each submission.
 
 Inspect `benchmarks/solver-parity-latest.json` for versions, solver settings and per-tick measurements. Missing inputs or traces produce incomplete and exit nonzero. Each observation compares Cannon and Rapier separately to theory and directly to each other. Limits are absolute plus 1e-5 times the reference magnitude. Velocity and momentum use an absolute floor of 1e-5 in m/s and kg·m/s respectively. Position uses 1e-5 m plus the F20 integration allowance. First contact has a one-tick window around the analytical impact tick with no relative allowance.
 

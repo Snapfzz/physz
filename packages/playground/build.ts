@@ -7,7 +7,7 @@ for (const [name, entry, template] of [
 	["elements", "elements", "elements"],
 ]) {
 	const build = await Bun.build({
-		entrypoints: [`${dir}/${entry}.mjs`],
+		entrypoints: [`${dir}/${entry}.ts`],
 		target: "browser",
 		minify: true,
 	});

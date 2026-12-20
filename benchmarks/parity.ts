@@ -3,10 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { advance } from "../packages/playground/model.mjs";
-import { pairStep } from "./thermal.mjs";
+import { advance } from "../packages/playground/model.ts";
+import { pairStep } from "./thermal.ts";
 
-const scenarios = [
+type Scenario = { id: string; units: string[]; inputs: number[] };
+const scenarios: Scenario[] = [
 	{ id: "pair-connected", units: ["K", "K"], inputs: Array(300).fill(10) },
 	{
 		id: "pair-reconnect",
@@ -29,7 +30,7 @@ const scenarios = [
 	},
 ];
 
-function reference({ id, inputs }) {
+function reference({ id, inputs }: Scenario) {
 	const pair = new Float64Array([350, 250]);
 	let water = { kg: 1, c: 20 };
 	return inputs.flatMap((value) => {
@@ -42,9 +43,23 @@ function reference({ id, inputs }) {
 	});
 }
 
-const run = (file, args, opts = {}) =>
+const run = (file: string, args: string[], opts: { input?: string } = {}) =>
 	execFileSync(file, args, { encoding: "utf8", timeout: 120000, ...opts });
-function browserTraces(dir) {
+type Bridge = {
+	initSync(options: { module: Uint8Array }): void;
+	replay(id: string, inputs: Float64Array): Float64Array;
+};
+function tracePage(bridge: Bridge, encoded: string, cases: Scenario[]) {
+	bridge.initSync({
+		module: Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)),
+	});
+	document.body.textContent = JSON.stringify(
+		cases.map((s) =>
+			Array.from(bridge.replay(s.id, new Float64Array(s.inputs))),
+		),
+	);
+}
+function browserTraces(dir: string) {
 	const chrome =
 		process.env.CHROME_BIN ||
 		(process.platform === "darwin"
@@ -56,9 +71,7 @@ function browserTraces(dir) {
 	writeFileSync(
 		page,
 		`<!doctype html><body><script>${glue}
-    wasm_bindgen.initSync({module:Uint8Array.from(atob('${wasm}'),c=>c.charCodeAt(0))})
-    const result=${JSON.stringify(scenarios)}.map(s=>Array.from(wasm_bindgen.replay(s.id,new Float64Array(s.inputs))))
-    document.body.textContent=JSON.stringify(result)
+    ;(${tracePage.toString()})(wasm_bindgen,'${wasm}',${JSON.stringify(scenarios)})
   </script>`,
 	);
 	const dom = run(chrome, [
@@ -72,7 +85,14 @@ function browserTraces(dir) {
 	return JSON.parse(dom.match(/<body>(\[.*\])<\/body>/)?.[1] ?? "null");
 }
 
-const report = { schemaVersion: 1, verdict: "incomplete", scenarios, rows: [] };
+const report: {
+	schemaVersion?: number;
+	protocol?: string;
+	verdict: string;
+	rows: { verdict: string; [key: string]: string | number }[];
+	reason?: string;
+	scenarios: Scenario[];
+} = { schemaVersion: 1, verdict: "incomplete", scenarios, rows: [] };
 const dir = mkdtempSync(join(tmpdir(), "physz-"));
 try {
 	run("cargo", [
@@ -143,8 +163,8 @@ try {
 	report.verdict = first ? "fail" : "pass";
 	if (first) console.error("First mismatch", first);
 } catch (error) {
-	report.reason = error.message;
-	console.error(error.message);
+	report.reason = String(error);
+	console.error(report.reason);
 } finally {
 	rmSync(dir, { recursive: true, force: true });
 	writeFileSync("benchmarks/parity-latest.json", JSON.stringify(report) + "\n");

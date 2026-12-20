@@ -3,7 +3,18 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export function notices() {
-	const { packages } = JSON.parse(
+	const {
+		packages,
+	}: {
+		packages: {
+			source: string | null;
+			license: string;
+			manifest_path: string;
+			name: string;
+			version: string;
+			repository: string;
+		}[];
+	} = JSON.parse(
 		execFileSync(
 			"cargo",
 			[
@@ -31,7 +42,7 @@ export function notices() {
 				].includes(license)
 			)
 				throw Error("Review license for " + p.name);
-			const read = (file) =>
+			const read = (file: string) =>
 				readFileSync(join(dirname(p.manifest_path), file), "utf8");
 			return [
 				p.name + " " + p.version,

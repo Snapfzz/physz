@@ -1,4 +1,4 @@
-// Compiled alongside the generated wasm-bindgen declarations by build.mjs.
+// Compiled alongside the generated wasm-bindgen declarations by build.ts.
 import {
 	body_force,
 	initSync,

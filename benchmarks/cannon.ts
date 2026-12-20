@@ -4,19 +4,21 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { initialize } from "../dist/sdk/runtime.js";
 
-const C = createRequire(resolve(process.argv[2], "package.json"))("cannon-es");
+const C: typeof import("cannon-es") = createRequire(
+	resolve(process.argv[2], "package.json"),
+)("cannon-es");
 const sdk = await initialize();
 const dt = 1 / 60;
-function adapter(body) {
+function adapter(body: import("cannon-es").Body) {
 	return {
 		massKg: body.mass,
-		apply(force, impulse) {
+		apply(force: Float64Array, impulse: Float64Array) {
 			body.applyForce(new C.Vec3(...force));
 			body.applyImpulse(new C.Vec3(...impulse));
 		},
 	};
 }
-function sphere(mass, x) {
+function sphere(mass: number, x: number) {
 	return new C.Body({
 		mass,
 		position: new C.Vec3(x, 0, 0),
@@ -25,16 +27,16 @@ function sphere(mass, x) {
 		angularDamping: 0,
 	});
 }
-for (const gravityOwner of ["framework", "solver"]) {
+for (const gravityOwner of ["framework", "solver"] as const) {
 	for (const displacedM3 of [0, 0.002]) {
-		const gravity = [0, -9.81, 0];
+		const gravity: [number, number, number] = [0, -9.81, 0];
 		const world = new C.World({
 			gravity:
 				gravityOwner === "solver" ? new C.Vec3(...gravity) : new C.Vec3(),
 		});
 		const body = sphere(2, 0);
 		world.addBody(body);
-		const loads = {
+		const loads: Parameters<typeof sdk.submitLoads>[1] = {
 			gravity,
 			gravityOwner,
 			densityKgM3: 1000,
@@ -59,7 +61,7 @@ const a = sphere(2, -1),
 	b = sphere(1, 1);
 world.addBody(a);
 world.addBody(b);
-const kick = (body, x) =>
+const kick = (body: import("cannon-es").Body, x: number) =>
 	sdk.submitLoads(adapter(body), {
 		gravity: [0, 0, 0],
 		gravityOwner: "solver",

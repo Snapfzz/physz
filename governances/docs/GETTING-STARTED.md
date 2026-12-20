@@ -2,7 +2,7 @@
 
 ## Build from source
 
-Use a checkout of the repository and run commands from its root. The web build requires Bun 1.4.5, Node.js 20 or later, Rust with edition 2024 support, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130. The resulting HTML files run offline. A consumer of the built SDK does not need Rust.
+Use a checkout of the repository and run commands from its root. The web build requires Bun 1.4.5, Node.js 22.18 or later with native TypeScript support, Rust with edition 2024 support, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130. The resulting HTML files run offline. A consumer of the built SDK does not need Rust.
 
 ## Fire and Water
 
@@ -14,7 +14,7 @@ Fire integrates prescribed power in joules. Water uses the [thermal model](../..
 
 Open `dist/playground.html` in a browser. The single file works offline. Start with 1 kg at 2,400 W. Advance six 30-second steps, watch the remaining mass fall, then set power to zero and step again. Try doubling the initial mass.
 
-The [JavaScript reference](../../packages/playground/model.mjs) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](../../benchmarks/README.md#campfire-and-water).
+The [TypeScript reference](../../packages/playground/model.ts) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](../../benchmarks/README.md#campfire-and-water).
 
 ## Run the thermal model
 
@@ -63,7 +63,7 @@ The model assumes constant heat capacities, constant conductance within a tick a
 
 Run `bun run sdk` after installing workspace dependencies. The generated package in `dist/sdk` contains ESM, declarations and matching embedded WASM. Use the local build in a consumer. The package is unpublished.
 
-```js
+```ts
 import { initialize } from "./dist/sdk/runtime.js"
 import { readFileSync } from "node:fs"
 
@@ -78,4 +78,4 @@ try {
 }
 ```
 
-A positive second argument to create selects elapsed time and limits catch-up ticks. Use advance(seconds) exclusively in that mode. Pass an AbortSignal to initialize for cancellation. See [lifecycle tests](../../benchmarks/sdk.mjs) for replay and failure handling.
+A positive second argument to create selects elapsed time and limits catch-up ticks. Use advance(seconds) exclusively in that mode. Pass an AbortSignal to initialize for cancellation. See [lifecycle tests](../../benchmarks/sdk.ts) for replay and failure handling.

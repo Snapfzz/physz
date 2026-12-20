@@ -58,7 +58,7 @@ Use two 100 J/K bodies at 350 K and 250 K, conductance 10 W/K and 60 Hz. For eac
 | Separation | Disconnect at 120, hold tick 119 temperatures through 300 | 119 |
 | Reconnection | Disconnect at 120, reconnect at 180 from the held state | 240 |
 
-The reconnect tick is a test input. Keep the [independent reference](../../benchmarks/thermal.mjs) separate from production calculations. Compare each schedule to the analytical result and to direct stepping.
+The reconnect tick is a test input. Keep the [independent reference](../../benchmarks/thermal.ts) separate from production calculations. Compare each schedule to the analytical result and to direct stepping.
 
 ## 3. Replay and expose the SDK
 
@@ -71,7 +71,7 @@ The reconnect tick is a test input. Keep the [independent reference](../../bench
 
 - [x] Build an offline TypeScript consumer from packaged ESM, declarations and matching WASM without Rust. Create, command, advance, read, observe, reset and dispose through public APIs.
 - [x] Retry a missing or mismatched artifact without duplicating loops. Cancel on unload. Grow WASM memory and verify refreshed batched views and callback cleanup.
-- [x] Run the shared fixture through native Rust, browser WASM and the JS reference. Report expected and observed values, units, tick, tolerance and verdict per target. Missing traces must yield incomplete.
+- [x] Run the shared fixture through native Rust, browser WASM and the TypeScript reference. Report expected and observed values, units, tick, tolerance and verdict per target. Missing traces must yield incomplete.
 
 ## 4. Drive the Playground
 
@@ -89,7 +89,7 @@ Implementation owner: Codex. Runtime revision 554b855, measurement revision f8bc
 | --- | --- |
 | F07–F08 | [Shared fixture](../../benchmarks/fixtures/world.json), [wire rejections](../../benchmarks/fixtures/rejections.json), [SDK checks](../../benchmarks/preset.test.ts) and [provider lifecycle](../../packages/core/tests/world.rs). Rust validation precedes the provider factory. |
 | F09–F12 | [World tests](../../packages/replay/tests/world.rs) exercise two independent providers, 12 trace/schedule combinations, rollback and ordered writes. A failed frame retains the last committed tick. Recovery requires resetting and replaying host inputs. Numeric tolerance failures are evaluated separately by the parity runner. |
-| F13–F14 | [Lifecycle checks](../../benchmarks/sdk.mjs) cover cancellation, retry, memory growth, replay and event delivery. A clean ESM consumer compiled from declarations and ran offline. [Parity](../../benchmarks/parity.mjs) passed 7,200 scalar comparisons after an intentional missing-browser run returned incomplete. |
-| F15 | [Three.js consumer](../../packages/playground/elements.mjs), [pose conversion](../../packages/playground/pose.mjs) and [measurements](../../benchmarks/README.md#foundation-sdk-measurements). Chromium checked both offline pages at 375 and 1280 px, including pause, boiling, dry state, reset and per-scene state. Pose interpolation is tested independently of the full-screen shader. |
+| F13–F14 | [Lifecycle checks](../../benchmarks/sdk.ts) cover cancellation, retry, memory growth, replay and event delivery. A clean ESM consumer compiled from declarations and ran offline. [Parity](../../benchmarks/parity.ts) passed 7,200 scalar comparisons after an intentional missing-browser run returned incomplete. |
+| F15 | [Three.js consumer](../../packages/playground/elements.ts), [pose conversion](../../packages/playground/pose.ts) and [measurements](../../benchmarks/README.md#foundation-sdk-measurements). Chromium checked both offline pages at 375 and 1280 px, including pause, boiling, dry state, reset and per-scene state. Pose interpolation is tested independently of the full-screen shader. |
 
 Keep release estimates open under the [evidence policy](../ESTIMATES.md). Repeat the [runbook](../runbooks/RB-001-check.md) on changes and reopen failed checks.

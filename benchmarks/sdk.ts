@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initSync } from "../dist/sdk/bridge.js";
 import { initialize } from "../dist/sdk/runtime.js";
-import { pairStep } from "./thermal.mjs";
+import { pairStep } from "./thermal.ts";
 
 const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
 const controller = new AbortController();
@@ -14,10 +14,12 @@ const sdk = await initialize();
 const world = sdk.create(json);
 const initial = world.readState();
 initial.temperaturesK.fill(0);
-const memory = initSync().memory;
+const memory = initSync({
+	module: readFileSync("dist/sdk/bridge_bg.wasm"),
+}).memory;
 memory.grow(2);
 assert.deepEqual([...world.readState().temperaturesK], [350, 250]);
-const events = [];
+const events: unknown[] = [];
 world.onEvent((event) => {
 	events.push(event);
 	assert.throws(() => world.step());
@@ -45,7 +47,7 @@ for (let i = 1; i <= 300; i++) {
 const record = JSON.parse(JSON.stringify(world.recording()));
 const replay = sdk.create(JSON.stringify(record.preset), record.limit);
 for (const command of record.commands) replay.enqueue(command);
-const received = [];
+const received: unknown[] = [];
 replay.onEvent((e) => received.push(e));
 for (let i = 0; i < record.tick; i++) replay.step();
 assert.deepEqual(received, events);
@@ -59,9 +61,9 @@ replay.dispose();
 console.log("SDK lifecycle, memory growth and replay passed");
 
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { localPose } from "../packages/playground/pose.mjs";
+import { localPose } from "../packages/playground/pose.ts";
 
-for (const axis of ["Y", "Z"]) {
+for (const axis of ["Y", "Z"] as const) {
 	const up = axis === "Y" ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
 	const q = new Quaternion().setFromAxisAngle(up, Math.PI / 2);
 	const parent = new Matrix4().makeRotationZ(0.7).setPosition(3, 4, 5);
@@ -89,7 +91,7 @@ const broken = sdk.create(
 	json.replaceAll('"heatCapacityJPerK": 100', '"heatCapacityJPerK": 0.000001'),
 	4,
 );
-const commits = [];
+const commits: number[] = [];
 broken.onEvent((event) => commits.push(event.tick));
 broken.enqueue({ tick: 1, link: "ab", kind: "contact", value: true });
 broken.enqueue({
@@ -103,10 +105,10 @@ assert.deepEqual(commits, [1]);
 assert.equal(broken.readState().tick, 1);
 broken.dispose();
 
-import { advance } from "../packages/playground/model.mjs";
+import { advance } from "../packages/playground/model.ts";
 
-let water = { kg: 1, c: 20 },
-	reference = water;
+let water = { kg: 1, c: 20, joules: 0 },
+	reference: { kg: number; c: number } = water;
 for (let tick = 0; tick < 900; tick++) {
 	const watts = tick < 210 ? 2400 : tick < 270 ? 0 : 5000;
 	water = sdk.sample(water, watts, 20, 1);
@@ -116,7 +118,7 @@ for (let tick = 0; tick < 900; tick++) {
 	assert.equal(water.joules, watts);
 }
 
-for (const axis of ["Y", "Z"]) {
+for (const axis of ["Y", "Z"] as const) {
 	const pivot = new Vector3(1, 2, 3);
 	const parent = new Matrix4().makeRotationY(0.9).setPosition(-3, 5, 2);
 	const pose = {
@@ -140,11 +142,11 @@ const loads = {
 	densityKgM3: 1000,
 	displacedM3: 0.002,
 	impulseNs: [0, 0, 1],
-};
-const receivedLoads = [];
+} as const;
+const receivedLoads: number[][] = [];
 const body = {
 	massKg: 2,
-	apply: (force, impulse) =>
+	apply: (force: Float64Array, impulse: Float64Array) =>
 		receivedLoads.push([...force, ...impulse].map((x) => x || 0)),
 };
 for (const bad of [
@@ -154,7 +156,9 @@ for (const bad of [
 	{ displacedM3: -1 },
 	{ densityKgM3: "1000" },
 ]) {
-	assert.throws(() => sdk.submitLoads(body, { ...loads, ...bad }));
+	assert.throws(() =>
+		sdk.submitLoads(body, { ...loads, ...bad } as typeof loads),
+	);
 }
 sdk.submitLoads(body, loads);
 assert.deepEqual(receivedLoads, [[0, 19.62, 0, 0, 0, 1]]);

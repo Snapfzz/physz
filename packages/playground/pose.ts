@@ -1,7 +1,15 @@
-import { Matrix4 } from "three";
+import { Matrix4, type Quaternion, type Vector3 } from "three";
 
 // Map a world-space pivot pose to a Three.js local matrix, preserving parent scale.
-export function localPose(previous, current, alpha, parent, pivot, upAxis) {
+type Pose = { position: Vector3; orientation: Quaternion };
+export function localPose(
+	previous: Pose,
+	current: Pose,
+	alpha: number,
+	parent: Matrix4,
+	pivot: Vector3,
+	upAxis: "Y" | "Z",
+) {
 	const position = previous.position.clone().lerp(current.position, alpha);
 	const orientation = previous.orientation
 		.clone()

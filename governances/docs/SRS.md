@@ -66,7 +66,7 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 
 ### PORT · F06, F21
 
-- PORT-1. Native Rust, browser WASM and the independent JS reference shall consume equivalent fixtures. Report target, tick, expected value, measured value, unit, tolerance and verdict. Missing inputs shall produce an explicit incomplete verdict.
+- PORT-1. Native Rust, browser WASM and the independent TypeScript reference shall consume equivalent fixtures. Report target, tick, expected value, measured value, unit, tolerance and verdict. Missing inputs shall produce an explicit incomplete verdict.
 - PORT-2. Compare like observables across engines using absolute plus relative tolerance and defined event windows. Preserve solver settings. Bit-identical results across different solvers are outside the guarantee.
 
 ### MECH · F20, F26
@@ -83,7 +83,7 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 
 ### PERF · F05, F18
 
-- PERF-1. Report version, Git SHA, tree status, workload protocol, report schema, target, runtime, timestamp and sample counts. Preserve historical results. Exclude dirty or unverifiable runs from approved baselines. A JS reference batch average cannot certify runtime tick latency.
+- PERF-1. Report version, Git SHA, tree status, workload protocol, report schema, target, runtime, timestamp and sample counts. Preserve historical results. Exclude dirty or unverifiable runs from approved baselines. A TypeScript reference batch average cannot certify runtime tick latency.
 - PERF-2. Measure 20, 100 and 500 independent pairs after warm-up. The initial desktop target is p95 below 2 ms per full tick for 100 pairs. Include commands and state reads. Record load time, memory, compressed size, solver time and rendering separately. Mobile results require separate hardware evidence.
 - PERF-3. Compare compressed size against the last approved equivalent build. Growth above 15% requires investigation before acceptance. Set absolute ceilings only after reviewing the first consumer build. Missing baselines require manual review. See [measurement policy](../../benchmarks/README.md).
 

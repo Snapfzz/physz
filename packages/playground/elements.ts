@@ -8,13 +8,17 @@ import {
 	WebGLRenderer,
 } from "three";
 import shader from "./elements.glsl" with { type: "text" };
-import { sample } from "./runtime.mjs";
+import { sample } from "./runtime.ts";
 
-const element = (id) => document.getElementById(id);
-const text = (id, v) => {
+const element = (id: string) => {
+	const el = document.getElementById(id);
+	if (!el) throw Error(id);
+	return el;
+};
+const text = (id: string, v: string) => {
 	element(id).textContent = v;
 };
-const canvas = document.querySelector("canvas");
+const canvas = document.querySelector("canvas")!;
 const context = canvas.getContext("webgl2", { alpha: false, antialias: false });
 if (!context) {
 	text(
@@ -45,7 +49,7 @@ scene.add(
 		}),
 	),
 );
-const make = (power, motion) => ({
+const make = (power: number, motion: number) => ({
 	power,
 	motion,
 	amount: 1,
@@ -58,7 +62,7 @@ const make = (power, motion) => ({
 	playing: !matchMedia("(prefers-reduced-motion: reduce)").matches,
 });
 const scenes = { fire: make(2800, 62), water: make(0, 42) };
-let key = "fire",
+let key: keyof typeof scenes = "fire",
 	active = scenes.fire,
 	last = performance.now();
 function render() {
@@ -80,8 +84,8 @@ function render() {
 		`${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`,
 	);
 	text("play", active.playing ? "Pause" : "Play");
-	element("play").disabled = water && !kg;
-	canvas.style.opacity = water && !kg ? 0 : 1;
+	(element("play") as HTMLButtonElement).disabled = water && !kg;
+	canvas.style.opacity = String(water && !kg ? 0 : 1);
 	renderer.render(scene, camera);
 }
 function controls() {
@@ -90,15 +94,15 @@ function controls() {
 	text("level", `${active.motion}%`);
 	render();
 }
-function select(id) {
+function select(id: keyof typeof scenes) {
 	key = id;
 	active = scenes[key];
 	const water = key === "water";
 	document.body.classList.toggle("water", water);
 	for (const name of Object.keys(scenes))
 		element(name).setAttribute("aria-pressed", String(name === id));
-	for (const input of ["power", "motion", "speed", "amount"])
-		element(input).value = active[input];
+	for (const input of ["power", "motion", "speed", "amount"] as const)
+		(element(input) as HTMLInputElement).value = String(active[input]);
 	element("amountRow").hidden = !water;
 	text("chapter", water ? "02　/　LIQUID" : "01　/　ENERGY");
 	text("title", water ? "Water" : "Fire");
@@ -133,9 +137,11 @@ element("play").onclick = () => {
 	last = performance.now();
 	render();
 };
-for (const id of ["power", "motion", "speed", "amount"]) {
+for (const id of ["power", "motion", "speed", "amount"] as const) {
 	element(id).oninput = () => {
-		active[id] = Number(element(id).value);
+		active[id] = Number(
+			(element(id) as HTMLInputElement | HTMLSelectElement).value,
+		);
 		if (id === "amount") reset();
 		else controls();
 	};
@@ -149,8 +155,8 @@ function resize() {
 }
 const observer = new ResizeObserver(resize);
 observer.observe(canvas);
-let frameId;
-function frame(now) {
+let frameId: number;
+function frame(now: number) {
 	const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
 	last = now;
 	if (active.playing && !document.hidden) {
@@ -173,6 +179,7 @@ window.addEventListener("pagehide", (event) => {
 	cancelAnimationFrame(frameId);
 	observer.disconnect();
 	for (const mesh of scene.children) {
+		if (!(mesh instanceof Mesh)) continue;
 		mesh.geometry.dispose();
 		mesh.material.dispose();
 	}

@@ -2,18 +2,38 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
-const report = {
+const report: {
+	schemaVersion?: number;
+	protocol?: string;
+	verdict: string;
+	rows: { verdict: string; [key: string]: string | number }[];
+	reason?: string;
+	settings: Record<string, string | number>;
+	preset?: Preset;
+} = {
 	protocol: "mechanics-v1",
 	verdict: "incomplete",
 	rows: [],
 	settings: {},
 };
-const zero = [0, 0, 0];
-const vector = ([x, y, z]) => ({ x, y, z });
+type Vec = [number, number, number];
+type Body = { kg: number; x: number };
+type Preset = Omit<typeof import("./fixtures/mechanics.json"), "gravity"> & {
+	gravity: Vec;
+};
+const zero: Vec = [0, 0, 0];
+const vector = ([x, y, z]: Vec | Float64Array) => ({ x, y, z });
 
-function cannon(C, preset, gravity, bodies) {
+function cannon(
+	C: typeof import("cannon-es"),
+	preset: Preset,
+	gravity: Vec,
+	bodies: Body[],
+) {
 	const world = new C.World({ gravity: new C.Vec3(...gravity) });
-	report.settings.cannonIterations = world.solver.iterations;
+	report.settings.cannonIterations = (
+		world.solver as import("cannon-es").GSSolver
+	).iterations;
 	const items = bodies.map(({ kg, x }) => {
 		const b = new C.Body({
 			mass: kg,
@@ -25,7 +45,7 @@ function cannon(C, preset, gravity, bodies) {
 		world.addBody(b);
 		return {
 			massKg: b.mass,
-			apply(force, impulse) {
+			apply(force: Float64Array, impulse: Float64Array) {
 				b.applyForce(new C.Vec3(...force));
 				b.applyImpulse(new C.Vec3(...impulse));
 			},
@@ -41,7 +61,12 @@ function cannon(C, preset, gravity, bodies) {
 	};
 }
 
-function rapier(R, preset, gravity, bodies) {
+function rapier(
+	R: typeof import("@dimforge/rapier3d-compat").default,
+	preset: Preset,
+	gravity: Vec,
+	bodies: Body[],
+) {
 	const world = new R.World(vector(gravity));
 	world.timestep = 1 / preset.hz;
 	report.settings.rapierIterations = world.numSolverIterations;
@@ -60,7 +85,7 @@ function rapier(R, preset, gravity, bodies) {
 		return {
 			collider,
 			massKg: b.mass(),
-			apply(force, impulse) {
+			apply(force: Float64Array, impulse: Float64Array) {
 				// Rapier retains external forces. These fixture bodies have no other writers.
 				b.resetForces(true);
 				b.addForce(vector(force), true);
@@ -89,21 +114,26 @@ function rapier(R, preset, gravity, bodies) {
 }
 
 function compare(
-	scenario,
-	tick,
-	observable,
-	unit,
-	expected,
-	values,
-	abs,
+	scenario: string,
+	tick: number,
+	observable: string,
+	unit: string,
+	expected: number,
+	values: (number | null)[],
+	abs: number,
 	relative = 1e-5,
 ) {
 	for (const [target, reference, measured] of [
 		["cannon", expected, values[0]],
 		["rapier", expected, values[1]],
 		["rapier-vs-cannon", values[0], values[1]],
-	]) {
-		if (!Number.isFinite(reference) || !Number.isFinite(measured))
+	] as const) {
+		if (
+			reference === null ||
+			measured === null ||
+			!Number.isFinite(reference) ||
+			!Number.isFinite(measured)
+		)
 			throw Error("Incomplete " + observable);
 		const tolerance = abs + relative * Math.abs(reference);
 		const error = Math.abs(measured - reference);
@@ -127,13 +157,17 @@ function compare(
 async function run() {
 	if (!process.argv[2])
 		throw Error("Pass the Orbit checkout with cannon-es installed");
-	const require = createRequire(resolve(process.argv[2], "package.json"));
+	const host = resolve(process.argv[2], "package.json");
+	const manifest = JSON.parse(readFileSync(host, "utf8"));
+	if (!manifest.dependencies?.["cannon-es"])
+		throw Error("Missing host cannon-es dependency");
+	const require = createRequire(host);
 	const C = require("cannon-es");
 	const R = (await import("@dimforge/rapier3d-compat")).default;
 	await R.init();
 	const sdk = await (await import("../dist/sdk/runtime.js")).initialize();
-	const p = JSON.parse(
-		readFileSync(new URL("./fixtures/mechanics.json", import.meta.url)),
+	const p: Preset = JSON.parse(
+		readFileSync(new URL("./fixtures/mechanics.json", import.meta.url), "utf8"),
 	);
 	if (
 		p.version !== 1 ||
@@ -149,11 +183,9 @@ async function run() {
 		damping: 0,
 		dt: 1 / p.hz,
 	};
-	const pair = (gravity, bodies) => [
-		cannon(C, p, gravity, bodies),
-		rapier(R, p, gravity, bodies),
-	];
-	for (const gravityOwner of ["framework", "solver"]) {
+	const pair = (gravity: Vec, bodies: Body[]) =>
+		[cannon(C, p, gravity, bodies), rapier(R, p, gravity, bodies)] as const;
+	for (const gravityOwner of ["framework", "solver"] as const) {
 		for (const displacedM3 of [0, p.equilibriumM3]) {
 			const name = gravityOwner + (displacedM3 ? "-equilibrium" : "-fall");
 			const worlds = pair(gravityOwner === "solver" ? p.gravity : zero, [
@@ -200,7 +232,7 @@ async function run() {
 	}
 	const [a, b] = p.collision.bodies;
 	const worlds = pair(zero, [a, b]);
-	const first = [null, null];
+	const first: (number | null)[] = [null, null];
 	try {
 		for (const w of worlds)
 			for (const [i, body] of w.items.entries()) {

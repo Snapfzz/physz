@@ -1,12 +1,16 @@
-import { loss } from "./model.mjs";
-import { sample as advance } from "./runtime.mjs";
+import { loss } from "./model.ts";
+import { sample as advance } from "./runtime.ts";
 
-const $ = (id) => document.getElementById(id);
-const number = (id) => $(id).valueAsNumber;
-const text = (id, value) => {
+const $ = (id: string) => {
+	const el = document.getElementById(id);
+	if (!el) throw Error(id);
+	return el;
+};
+const number = (id: string) => ($(id) as HTMLInputElement).valueAsNumber;
+const text = (id: string, value: string) => {
 	$(id).textContent = value;
 };
-const shapes = (id, count, fn) => {
+const shapes = (id: string, count: number, fn: (i: number) => string) => {
 	$(id).innerHTML = Array.from({ length: count }, (_, i) => fn(i)).join("");
 	return [...$(id).children];
 };
@@ -35,9 +39,9 @@ const flames = shapes(
 );
 const steam = shapes("steam", 3, () => "<path/>");
 const bubbles = shapes("bubbles", 10, () => '<circle r="3"/>');
-let state,
-	elapsed,
-	trace,
+let state: { kg: number; c: number },
+	elapsed: number,
+	trace: number[],
 	running = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let last = performance.now();
 function reset() {
@@ -48,7 +52,7 @@ function reset() {
 	last = performance.now();
 	draw();
 }
-function tick(seconds) {
+function tick(seconds: number) {
 	while (seconds > 0 && state.kg) {
 		const dt = Math.min(seconds, 1);
 		state = advance(state, number("power"), number("air"), dt);
@@ -89,19 +93,21 @@ function draw() {
 	text("mass", `${(kg * 1000).toFixed(0)} g`);
 	text("net", kg ? `${Math.round(net)} W` : "—");
 	text("play", running ? "Pause" : "Play");
-	$("step").disabled = $("play").disabled = !kg;
+	($("step") as HTMLButtonElement).disabled = (
+		$("play") as HTMLButtonElement
+	).disabled = !kg;
 	$("curve").setAttribute(
 		"points",
 		trace.map((v, i) => `${i},${105 - v}`).join(" "),
 	);
-	$("water").style.opacity = kg ? 1 : 0;
+	$("water").style.opacity = String(kg ? 1 : 0);
 	$("water").setAttribute("transform", `translate(0 ${250 - kg * 25})`);
-	$("bubbles").style.opacity = boiling ? 1 : 0;
-	$("steam").style.opacity = boiling ? 0.7 : 0;
-	$("fire").style.opacity = power ? 0.5 + power / 10000 : 0;
+	$("bubbles").style.opacity = String(boiling ? 1 : 0);
+	$("steam").style.opacity = String(boiling ? 0.7 : 0);
+	$("fire").style.opacity = String(power ? 0.5 + power / 10000 : 0);
 	animate(elapsed);
 }
-function animate(t) {
+function animate(t: number) {
 	const strength = Math.sqrt(number("power") / 5000);
 	flames.forEach((f, i) => {
 		const x = 400 + ((i % 5) - 2) * 24 + (i > 9 ? 24 : 0);
@@ -119,8 +125,8 @@ function animate(t) {
 		);
 	});
 	bubbles.forEach((b, i) => {
-		b.setAttribute("cx", i * 14 - 63);
-		b.setAttribute("cy", (i * 7 + 30 - ((t * 12) % 30)) % 30);
+		b.setAttribute("cx", String(i * 14 - 63));
+		b.setAttribute("cy", String((i * 7 + 30 - ((t * 12) % 30)) % 30));
 	});
 }
 $("play").onclick = () => {
@@ -135,10 +141,11 @@ $("step").onclick = () => {
 };
 $("power").oninput = $("air").oninput = draw;
 let fraction = 0;
-function frame(now) {
+function frame(now: number) {
 	if (running && !document.hidden) {
 		fraction +=
-			(Math.max(0, Math.min(now - last, 250)) * Number($("speed").value)) /
+			(Math.max(0, Math.min(now - last, 250)) *
+				Number(($("speed") as HTMLSelectElement).value)) /
 			1000;
 		if (fraction >= 1) {
 			const n = Math.floor(fraction);

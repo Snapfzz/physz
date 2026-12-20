@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, mkdirSync, cpSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { notices } from "../packages/sdk/notices.mjs";
-const read = (f) => readFileSync(f, "utf8");
-const json = (f) => JSON.parse(read(f));
+import { notices } from "../packages/sdk/notices.ts";
+
+const read = (f: string) => readFileSync(f, "utf8");
+const json = (f: string) => JSON.parse(read(f));
 const version = json("package.json").version;
 const manifest = json("dist/sdk/package.json");
 assert.equal(manifest.version, version);
@@ -19,7 +20,7 @@ function install() {
 	mkdirSync(target, { recursive: true });
 	for (const file of [
 		"package.json",
-		...manifest.files.flatMap((f) =>
+		...manifest.files.flatMap((f: string) =>
 			f.startsWith("*")
 				? Array.from(new Bun.Glob(f).scanSync({ cwd: "dist/sdk" }))
 				: [f],

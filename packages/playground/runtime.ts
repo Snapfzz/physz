@@ -1,7 +1,7 @@
 import { initialize } from "../../dist/sdk/runtime.js";
 
 const controller = new AbortController();
-function unload(event) {
+function unload(event: PageTransitionEvent) {
 	if (!event.persisted) controller.abort();
 }
 window.addEventListener("pagehide", unload);

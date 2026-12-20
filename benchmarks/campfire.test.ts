@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advance, deliveredJoules } from "../packages/playground/model.mjs";
+import { advance, deliveredJoules } from "../packages/playground/model.ts";
 
 const initial = { kg: 1, c: 20 };
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, [a, b].join(" vs "));
+const near = (a: number, b: number) =>
+	assert.ok(Math.abs(a - b) < 1e-9, [a, b].join(" vs "));
 test("heating and cooling follow the analytical time constant", () => {
 	near(advance(initial, 200, 20, 836.8).c, 60 - 40 / Math.E);
 	near(advance({ kg: 1, c: 100 }, 0, 20, 836.8).c, 20 + 80 / Math.E);
@@ -30,7 +31,7 @@ test("invalid inputs fail before simulation", () => {
 		[initial, 0, 20, -1],
 		[{ kg: -1, c: 0 }, 0, 20, 1],
 		[{ kg: 1, c: 101 }, 0, 20, 1],
-	])
+	] as Parameters<typeof advance>[])
 		assert.throws(() => advance(...args), RangeError);
 });
 

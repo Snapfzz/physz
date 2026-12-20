@@ -4,7 +4,7 @@ Baseline 0.0.1 · 2026-12-20 · Scope: simulation, physical scene assessment and
 
 ## 1. Purpose, audience and boundaries
 
-This specification defines observable behavior for framework maintainers, application integrators, literary world model maintainers and evaluation authors. “Shall” denotes an acceptance condition for the linked feature. The [FDD plan](PLAN.md) is the delivery status register. Only F01–F05 are implemented at this baseline. [Architecture](ARCHITECTURE.md) describes proposed implementation and API examples.
+This specification defines observable behavior for framework maintainers, application integrators, literary world model maintainers and evaluation authors. “Shall” denotes an acceptance condition for the linked feature. The [FDD plan](PLAN.md) is the delivery status register. Fixed replay fixtures and reference scenes demonstrate individual behaviors. The plan tracks their status separately from the general runtime. [Architecture](ARCHITECTURE.md) describes proposed implementation and API examples.
 
 PhysZ runs embedded or headlessly for interactive, batch and evidence-based workloads. A host supplies time only for simulations. A world owns simulation data. A module contributes physical behavior. A provider supplies a declared capability. An adapter translates host data. A tick is one fixed interval. A snapshot represents a completed tick. A fixture combines input, expected observables and tolerances.
 
@@ -31,6 +31,7 @@ The simulation track covers isolated thermal pairs, a typed browser integration 
 
 - MOD-1. Resolve exactly one provider per required capability in each world. Reject missing dependencies, duplicate writers and same-tick cycles with the affected module IDs. Prior-tick feedback is permitted.
 - MOD-2. Initialize in dependency order and release in reverse order on failure. Modules shall read a common start-of-step state. Each output has one final writer. Independent world instances shall share no mutable simulation state.
+- MOD-3. A consumer shall be able to register a custom module through the public module contract and substitute a compatible provider per world without changing the scheduler, host loop or framework source. Verify with two simultaneous worlds, different provider instances and matching recorded inputs.
 
 ### CLK · F01, F09
 

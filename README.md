@@ -66,6 +66,10 @@ fn main() {
 
 The model assumes constant heat capacities, constant conductance within a tick and an isolated pair. It does not simulate phase changes or a network of contacts.
 
+## Framework direction
+
+The [framework vision](governances/docs/PLAN.md#vision) is to let applications declare physical rules while PhysZ manages dependencies, time, validation and lifecycle. The current engineering priority is F07–F14. The Playground will be the first Three.js consumer of the public SDK.
+
 ## Project status
 
 Rust supports an isolated thermal pair and the fixed-pressure water model. [Hydrology, weather, climate, scene assessment and the optional HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.

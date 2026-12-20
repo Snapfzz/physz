@@ -4,7 +4,7 @@
 
 Snapfzz maintains PhysZ under [Apache-2.0](../../LICENSE). The framework includes the core, public interfaces, shared adapters, example presets, benchmarks and offline evaluations. Goozz UI is an optional consumer. Keep proprietary game code out of fixtures.
 
-Snapfzz services can consume a released version of PhysZ. After v0.1, a candidate experiment is to submit a core version, seed and preset for headless batch simulation and return results with an error report. Local and hosted runs must meet the same tolerances. Authentication, quotas, billing, storage and worker orchestration belong in the service. Evaluate replay and latency before pursuing multiplayer.
+A service can embed the same headless world as a local application. Transport, identity and storage belong to the host. Compare matching inputs and model versions using the same tolerances across hosts.
 
 Use the full name Snapfzz PhysZ to distinguish the project from [Fusion Engine Labs](https://github.com/Fusion-Engine-Labs/physZ), [another PhysZ repository](https://github.com/egorusakov373-design/PhysZ) and [ZXEngine](https://github.com/AshenvaleZX/ZXEngine). The proposed npm name is `@snapfzz/physz`. Registry reservation and trademark clearance remain unconfirmed.
 

@@ -1,6 +1,27 @@
-# PhysZ · Feature-driven delivery plan
+# PhysZ · Framework vision and engineering plan
 
 Workspace 0.0.1 · [Requirements](SRS.md) · [Architecture and proposed API](ARCHITECTURE.md) · [Estimation policy](../ESTIMATES.md)
+
+## Vision
+
+PhysZ aims to make the physical rules of a world portable, programmable and testable. An application should be able to describe a world once, run it interactively or headlessly, and explain why a physical outcome followed from its inputs. A game, a science lesson, a simulation service and a novel can share the same definitions of materials, units and laws.
+
+### What the framework owns
+
+The NestJS analogy is inversion of control. The application chooses the rules and provides observations. PhysZ connects the modules, manages their lifetimes, schedules computation, validates results and publishes consistent state. A developer should be able to add a module or replace a provider without rewriting the host loop or editing framework internals. A library consumer can embed the runtime directly without a project generator, network service or required renderer.
+
+- **Define a world.** Compose parameterized modules and versioned material profiles. Declare units, boundary conditions, model limits and any fictional laws. Changing a law creates a distinct, reproducible profile.
+- **Run a world.** Advance in real time, step through an experiment, or replay a recorded workload in a headless process. Independent worlds can use different clocks, providers and laws without sharing mutable state.
+- **Connect physical systems.** Wind can move cloth, rain can change its mass, and heat can dry it. Each interaction has an explicit source, units and state owner. A renderer can change the appearance without changing the physical result.
+- **Assess incomplete scenes.** A caller can ask whether winter wind could rustle leaves without simulating an entire season. Separate source motion from audibility. Report assumptions, missing evidence and unsupported mechanisms. The book retains its narrative and historical authority.
+- **Move between hosts.** Reuse the same physical definitions and fixtures across Rust, browser WASM, Three.js and future Unity, Godot and Unreal adapters. Compare observable results within declared tolerances. Expose unsupported capabilities at the boundary.
+- **Explain and verify.** Trace a result to inputs, model revision, solver settings and events. A failing replay should identify the first divergent tick or claim. Report numerical accuracy, performance and visual quality separately.
+
+A practical test of this vision is whether a host can exchange a contact provider, replay the same contact history without graphics, and recover the same thermal state within tolerance. A separate test is whether an assessment can state exactly which evidence is missing. Neither depends on the visual realism of a demo.
+
+## Current engineering scope
+
+**F07–F14 are the active sequence.** Complete the reusable runtime and typed SDK before adding physical domains. Existing models, reference scenes and replay checks remain available as test fixtures. F15 is the first renderer integration through the public SDK. Later feature sets remain in scope for the long term.
 
 ## Domain model
 
@@ -23,8 +44,8 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F07 | Reject invalid world presets before allocation | F04 | DATA | Partial · [typed Rust thermal presets](../../packages/thermal/src/preset.rs) and [negative fixtures](../../packages/thermal/tests/preset.rs). Dynamic module and wire input validation pending |
-| F08 | Resolve module providers per world | F07 | MOD | Missing, duplicate and cyclic providers rejected |
+| F07 | Reject invalid world presets before allocation | F04 | DATA | Partial · [typed Rust thermal presets](../../packages/thermal/src/preset.rs) and [negative fixtures](../../packages/thermal/tests/preset.rs). Pending · validate module declarations, serialized inputs and unit dimensions, including absolute temperature versus temperature differences |
+| F08 | Resolve module providers per world | F07 | MOD | Initialize a consumer-defined module with a per-world provider. Replace the provider without changing the host loop. Reject missing, duplicate and cyclic bindings |
 | F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK | Two independent worlds and equivalent render schedules |
 | F10 | Apply ordered commands at tick boundaries | F09 | CMD | Two commands on one tick and rejection of late input |
 | F11 | Transfer heat while contact exists | F02,F10 | HEAT | Disconnect and reconnect trace, no heat on separation |
@@ -35,8 +56,8 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Exit evidence · all planned |
 |---|---|---|---|---|
-| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB | Production ESM import and example type check without Rust installed |
-| F15 | Render thermal state in Three.js | F14 | HOST | Parent transform and axis round-trip tests |
+| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB | Clean offline ESM consumer creates, steps, reads and disposes a world. Retry failed WASM initialization without a second loop |
+| F15 | Render thermal state in Three.js | F14 | HOST | Playground renders SDK snapshots. Verify parent transforms, axis round trips and headless replay equivalence |
 | F16 | Compare the Basic Science scene with theory | F15 | HOST | Static, paused and live modes, chart and cleanup |
 | F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST | Existing Cannon motion tests and heat-on-contact trace |
 | F18 | Enforce runtime and distribution budgets | F16,F17 | PERF | Full tick samples, memory and compressed size report |
@@ -92,7 +113,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | F45 | Inspect Fire and Water separately | F41,F42 | LAB | [Three.js scenes](../../packages/playground/elements.mjs) · power integration, independent controls and WebGL 2 smoke check |
 | F46 | Compare visual changes with fixed inputs | F45 | LAB | Planned · fixed-time captures, hardware frame timings and reviewed visual references |
 
-Keep the JS reference independent. Finish F07 before expanding the runtime. Use F44 to decide whether a shared phase-change API is justified. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
+Keep the JS reference independent. F44 covers fixed traces. F13 and F14 require a general world lifecycle and public API. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 
 ## Cloth and clothing · planned
 
@@ -112,17 +133,14 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 F49 accepts a prescribed wind vector before a weather provider exists. F53 requires a reviewed evaporation model. F54 requires material-specific evidence before any ignition claim.
 
 
-## Foundation follow-up
+## Engineering acceptance gates
 
-1. Complete F07 with explicit unit conversions at the boundary. Reject dimension mismatches and separate temperature differences from absolute temperatures. Add versioned material records when a second material needs shared properties.
-2. Use F08–F13 for module composition and full world replay. Keep fixed conformance scenarios separate from portable saved worlds.
-3. Expand the playground catalog when a second interactive scene ships. Require one analytical case, an adverse input and a replay trace per scene. Compare F18 performance against matching workload versions and hardware.
+1. **Construction · F07–F08.** Validate configuration before creating live state. Resolve dependencies separately for each world. Exercise a failed initialization and verify reverse cleanup.
+2. **Execution · F09–F12.** Use the existing thermal pair with a replaceable contact provider. Disconnect at tick 120 and compare the state at tick 300 across 30, 60 and 120 FPS. Inject a nonfinite result and verify that observers see only the last committed state.
+3. **Lifecycle and SDK · F13–F14.** Replay after reset, cancel during initialization and dispose twice. Run the same fixture from a clean TypeScript consumer. The fixed replay harness alone cannot satisfy this gate.
+4. **First integration · F15.** Drive the Playground from the SDK with Three.js reading snapshots. Retain the independent JavaScript reference for comparisons. Measure initialization, step cost and rendering separately before expanding the scene catalog.
+5. **Subsequent work.** Review F16–F19 against real integrations and release criteria. Reassess the dependencies of F20–F40 and F47–F54 after the framework gates pass. Gate the optional F30 adapter on direct assessment tests. Pause new scene work including F46 until the first integration passes.
 
-## Delivery gates
-
-1. Start F27 alongside the simulation track. Run F28, F29 and F31 independently. Gate the optional F30 book adapter on F28, F29 and a passing F31 comparison with direct PhysZ requests. Establish cross-target evidence with F06. F07 can proceed independently. Do not expand the solver list until the reference path works.
-2. Complete F07–F13 in dependency order, then F14. Keep engine dependencies outside Rust models.
-3. Validate F15–F17 against real integrations. Complete F18–F19 before requesting release approval. F20–F26 are separate follow-up tracks.
-4. For each feature, record its owner, requirement, design delta, test and workload before implementation. Review the diff and evidence, then link the accepted commit and update the row. Reopen failed gates. Use the [runbook](../runbooks/RB-001-check.md).
+For each feature, record its owner, requirement, design change, test and workload. Link the accepted commit and evidence before marking it done. Reopen failed gates. Follow the [runbook](../runbooks/RB-001-check.md).
 
 **Forecast status:** unestimated for all open features. The [evidence ledger](../ESTIMATES.md) has no comparable completed agent sessions with measured effort. Dependencies establish order only.

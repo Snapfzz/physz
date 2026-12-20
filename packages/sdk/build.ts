@@ -19,6 +19,7 @@ run(
 );
 run(
 	"wasm-bindgen",
+	"--remove-name-section",
 	(process.env.CARGO_TARGET_DIR || "target") +
 		"/wasm32-unknown-unknown/release/physz_replay.wasm",
 	"--target",

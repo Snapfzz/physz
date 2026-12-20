@@ -23,7 +23,7 @@ Review local `latest.json` before copying it to `results/` under a new name. Pre
 
 Schema 2 records the following identifiers in every new report.
 
-- `version` comes from packages/sdk/package.json. The current 0.0.0 denotes an unpublished workspace. The backend field identifies the code actually measured.
+- `version` comes from packages/sdk/package.json. Version 0.0.1 is an unpublished workspace revision. The backend field identifies the code actually measured.
 - `commit` is the full Git revision. A dirty checkout sets `dirty: true`. For source archives pass the full SHA as BENCH_COMMIT. Without Git, working tree status is unknown and a missing revision is recorded as null.
 - `protocol.version` identifies the workload. Increment it when changing the model, inputs, sampling or timing boundaries. Compare only matching protocol versions and pair counts.
 - `schemaVersion` identifies the report format independently of the workload.

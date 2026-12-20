@@ -59,7 +59,7 @@ Today the executable model covers heat transfer between two isolated bodies. [Wa
 | Component | Available today |
 |---|---|
 | [Core](packages/core) | Fixed tick duration in seconds |
-| [Thermal](packages/thermal) | Rust solver for one pair, with conservation checks |
+| [Thermal](packages/thermal) | Rust solver for one pair, conservation checks and typed thermal preset validation |
 | [Web SDK](packages/sdk) | TypeScript configuration types only |
 | [Reference suite](evals) | Independent JavaScript checks and a [timing baseline](benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
 

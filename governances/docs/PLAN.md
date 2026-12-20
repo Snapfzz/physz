@@ -21,9 +21,9 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 ## World and modules
 
-| ID | Feature | Needs | SRS | Exit evidence · all planned |
+| ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F07 | Reject invalid world presets before allocation | F04 | DATA | Negative fixtures with field paths |
+| F07 | Reject invalid world presets before allocation | F04 | DATA | Partial · [typed Rust thermal presets](../../packages/thermal/src/preset.rs) and [negative fixtures](../../packages/thermal/tests/preset.rs). Dynamic module and wire input validation pending |
 | F08 | Resolve module providers per world | F07 | MOD | Missing, duplicate and cyclic providers rejected |
 | F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK | Two independent worlds and equivalent render schedules |
 | F10 | Apply ordered commands at tick boundaries | F09 | CMD | Two commands on one tick and rejection of late input |

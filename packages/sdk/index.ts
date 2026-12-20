@@ -12,3 +12,10 @@ export interface ThermalConfig {
 		conductanceWPerK: number;
 	}[];
 }
+
+/** Typed single-module input. Rust validates numeric ranges and references. */
+export interface ThermalPreset extends ThermalConfig {
+	schemaVersion: 1;
+	hz: number;
+	upAxis: "Y" | "Z";
+}

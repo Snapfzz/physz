@@ -77,7 +77,7 @@ Inspect parity-latest.json for the input arrays and 7,200 scalar comparisons. A 
 
 ## Cloth and clothing
 
-Planned protocol 1 uses a 1 m square panel with 17×17, 33×33 and 65×65 vertices. Fix winding, triangle order, material revision, solver settings and input schedule. Record 600 steps at 60 Hz after a separate warmup. These are proposed workloads. No baseline has been measured.
+Run `bun run candidate` then `bun run benchmark:cloth` from a clean checkout. The [cloth-panel-v1 workload](cloth-profile.ts) uses a 1 m square cotton panel with 17×17, 33×33 and 65×65 vertices. Pin both upper corners. Run 30 warmup steps, reset and measure 600 steps at 60 Hz. Set wind along Z to 0, 2, −2 and 0 m/s in consecutive 150-tick blocks. Each sample includes scheduled commands, integration and snapshot access. Report nearest-rank p95, peak pin error and peak strain. Timing excludes rendering. The 16.67 ms frame interval is a comparison point for interactive hosts. It includes all host work when deployed. This TypeScript measurement cannot establish native or browser performance.
 
 - Compare unpinned, drag-free motion with analytical free fall before contact. A stationary panel in zero gravity and still air must remain at rest. Reject degenerate triangles and invalid pins.
 - Pin two corners, apply a gust, reverse it and return to still air. Compare replay traces across native Rust and browser WASM. Report maximum pin error in metres, peak strain and the first divergent tick.
@@ -141,3 +141,5 @@ The F28–F31 development run uses `node benchmarks/evidence.ts` and a synthetic
 ### Offline distribution inventory
 
 F18 and F19 use two distinct size measurements. The sdk-pair-v2 growth check applies only to the five thermal entry files. The sdk-distribution-v1 report measures every manifest file copied during the offline install, including declarations, notices and standalone WASM. It sums independently compressed files, including embedded and standalone copies. This is neither a packed archive size nor a browser transfer estimate. Review the clean inventory separately before approving a distribution baseline. Both offline installs compile and run thermal, World v2 and water storage consumers.
+
+The [first panel run](results/cloth-panel-v1-70e5106.json) on a macOS arm64 VM measured p95 step times of 8.87, 36.83 and 136.69 ms in ascending resolution. Peak pin error was zero. Peak strain increased from 0.388 to 2.370 to 17.928. These samples expose mesh sensitivity. Do not approve them as a physical reference. Investigate constraint convergence under refinement before using the higher resolutions for material comparisons.

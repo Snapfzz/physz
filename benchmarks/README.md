@@ -29,3 +29,7 @@ Schema 2 records the following identifiers in every new report.
 - `schemaVersion` identifies the report format independently of the workload.
 
 Archive reviewed clean runs under results/<backend>-v<version>-p<protocol>-<short-sha>.json. Preserve the original js-reference-v1.json as a legacy sample. Its filename alone cannot establish a package version or a measured commit.
+
+## Planned scene assessments
+
+Measure cold and warm single-query latency, batch throughput, peak memory and evidence count for a versioned fixture set. Record model revision, branch and cache state. Compare only matching workloads. Report accuracy and abstentions alongside timings. The thermal tick budget does not apply.

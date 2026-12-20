@@ -1,11 +1,11 @@
 # Snapfzz PhysZ
 
-**Declare the laws. Simulate the world.**
+**Simulate physical processes. Check what a world permits.**
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Status: experimental](https://img.shields.io/badge/status-experimental-orange)](governances/docs/PLAN.md)
 
-PhysZ is an experimental physics framework for games. The goal is to describe a physical interaction once and reuse it across engines. The first model simulates heat exchange between two objects in contact.
+PhysZ is an experimental framework for physical simulation and plausibility checks across applications. A game can advance a scene in real time, a science tool can replay an experiment, and a literary world model can ask whether a described event fits the known conditions.
 
 [Try it](#run-the-thermal-model) · [FDD plan](governances/docs/PLAN.md) · [Requirements](governances/docs/SRS.md) · [Architecture](governances/docs/ARCHITECTURE.md) · [Evaluations](evals/README.md) · [Benchmarks](benchmarks/README.md) · [Contributing](#contributing)
 
@@ -53,6 +53,8 @@ fn main() {
 The model assumes constant heat capacities, constant conductance within a tick and an isolated pair. It does not simulate phase changes or a network of contacts.
 
 ## Project status
+
+Today the executable model covers heat transfer between two isolated bodies. [Scene assessment and the HRLWM bridge](governances/docs/WORLD-MODELS.md) are proposed extensions. For example, winter alone cannot establish whether a character heard leaves rustle.
 
 | Component | Available today |
 |---|---|

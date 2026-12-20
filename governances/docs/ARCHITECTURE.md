@@ -10,12 +10,14 @@ Use the full name Snapfzz PhysZ to distinguish the project from [Fusion Engine L
 
 ## Design principles
 
-Games declare the laws that apply. PhysZ schedules the systems, validates their results and publishes events. A world runs inside the game process or headlessly, without a network service, account, generator or CLI.
+Three execution modes share model definitions, units and validity limits. Streaming hosts supply ticks. Batch hosts replay finite workloads. [Scene assessment](WORLD-MODELS.md) evaluates partial evidence on demand without a clock or renderer. Only time-dependent claims with sufficient initial conditions invoke a solver. Preserve missing values when moving between modes.
 
-- **Inversion of control.** The host supplies time, input and engine data. PhysZ owns the order of force calculations, energy exchange and validation.
+Applications declare the laws that apply. PhysZ schedules the systems, validates their results and publishes events. A world runs inside the host process or headlessly, without a network service, account, generator or CLI.
+
+- **Inversion of control.** The host supplies observations, input and any required clock. PhysZ owns the order of force calculations, energy exchange and validation.
 - **Explicit dependencies.** Modules declare inputs, services and parameters. At creation, bind each requirement to exactly one provider. For example, thermal contacts can come from declared links or a Cannon adapter. Prefer typed constructors over runtime reflection.
 - **Composition.** Systems read the same starting snapshot and contribute changes. One owner commits each result. Distinguish previous-tick reads from same-tick dependencies. Reject missing providers, duplicate writers and same-tick cycles before execution.
-- **Portability.** Keep physics independent of meshes and cameras. Each model declares units, domain limits, test cases, tolerances and workload. Adding a second module should leave the game loop unchanged.
+- **Portability.** Keep physics independent of meshes and cameras. Each model declares units, domain limits, test cases, tolerances and workload. Adding a second module should leave the host loop unchanged.
 
 ## Proposed interfaces
 
@@ -45,7 +47,7 @@ const world = await PhysZ.create({
 world.enqueue({ tick: 120, type: 'thermal.setConductance',
                 link: 'ab', conductanceWPerK: 5 })
 
-// Called by the existing game loop with elapsed seconds.
+// Called by the existing host loop with elapsed seconds.
 function update(dtSeconds: number) {
   world.advance(dtSeconds)
   return world.readState()
@@ -84,6 +86,6 @@ For two isolated bodies with heat capacities of 100 J/K, initial temperatures of
 
 ## Beyond the prototype
 
-Add fields, buoyancy and Rapier, then try one preset across two solvers. Prioritize breakable links, fluids, optics and electromagnetism by game needs. Introduce a C ABI with handles, batched buffers and error codes when a native project needs it. Each Unity, Godot or Unreal integration must pass the fixtures, axis conversions and an exported player build.
+Add fields, buoyancy and Rapier, then try one preset across two solvers. Prioritize breakable links, fluids, optics and electromagnetism by application requirements. Introduce a C ABI with handles, batched buffers and error codes when a native project needs it. Each Unity, Godot or Unreal integration must pass the fixtures, axis conversions and an exported player build.
 
 Follow the [validation runbook](../runbooks/RB-001-check.md) and [workspace rules](../../AGENTS.md). Before distributing, review target-specific Cargo and npm dependencies, generated code, WASM, fonts and assets. Prefer MIT, BSD and Apache-2.0. Retain applicable copyright, license, NOTICE and modification notices. Block distribution where rights remain unclear.

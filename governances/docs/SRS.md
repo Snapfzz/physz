@@ -1,14 +1,14 @@
 # PhysZ software requirements specification
 
-Baseline 0.0.1 · 2026-12-20 · Scope: web prototype and native extension contracts
+Baseline 0.0.1 · 2026-12-20 · Scope: simulation, physical scene assessment and host integrations
 
 ## 1. Purpose, audience and boundaries
 
-This specification defines observable behavior for framework maintainers, game integrators and evaluation authors. “Shall” denotes an acceptance condition for the linked feature. The [FDD plan](PLAN.md) is the delivery status register. Only F01–F05 are implemented at this baseline. [Architecture](ARCHITECTURE.md) describes proposed implementation and API examples.
+This specification defines observable behavior for framework maintainers, application integrators, literary world model maintainers and evaluation authors. “Shall” denotes an acceptance condition for the linked feature. The [FDD plan](PLAN.md) is the delivery status register. Only F01–F05 are implemented at this baseline. [Architecture](ARCHITECTURE.md) describes proposed implementation and API examples.
 
-PhysZ runs inside the host process or in a headless test. A host supplies time and input. A world owns simulation data. A module contributes physical behavior. A provider supplies a declared capability. An adapter translates host data. A tick is one fixed interval. A snapshot represents a completed tick. A fixture combines input, expected observables and tolerances.
+PhysZ runs embedded or headlessly for interactive, batch and evidence-based workloads. A host supplies time only for simulations. A world owns simulation data. A module contributes physical behavior. A provider supplies a declared capability. An adapter translates host data. A tick is one fixed interval. A snapshot represents a completed tick. A fixture combines input, expected observables and tolerances.
 
-The first product covers isolated thermal pairs, a typed browser integration and two host trials. Mechanics and native targets extend this contract later. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.
+The simulation track covers isolated thermal pairs, a typed browser integration and two host trials. Mechanics and native targets extend this contract later. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.
 
 ## 2. Interfaces and data requirements
 
@@ -93,6 +93,26 @@ The first product covers isolated thermal pairs, a typed browser integration and
 - REL-3. Retain Apache-2.0 notices and review transitive licenses per target. Version presets independently. Document migration and deprecation before breaking public contracts. Require explicit owner approval to publish.
 - REL-4. Each new model requires validity limits, units, independent reference, edge cases, tolerance and benchmark workload. Each change shall cite the FDD row, requirement IDs and acceptance evidence. Track unresolved failures and superseding decisions in the engineering record.
 
-## 6. Open constraints
+## 6. Physical scene assessment · proposed
+
+### SCENE · F27
+
+- SCENE-1. Accept one structured physical claim, scene facts, declared assumptions and model version without a renderer, solver clock or network. Unknowns shall remain distinct from false and zero. Invalid inputs return validation errors.
+- SCENE-2. Emit a scoped verdict, reason, rule version, evidence references, missing inputs and assumptions according to the [assessment contract](WORLD-MODELS.md). Never equate plausibility with occurrence.
+
+### EVID · F28, F30
+
+- EVID-1. Bind each assertion to world, branch, checkpoint, time and source. Exclude invalid references and later observations. Distinguish physical conditions from observer knowledge. Preserve competing readings without averaging them.
+- EVID-2. An optional adapter shall consume validated HRLWM references and explicit typed annotations. Return a separate report. Never mutate canon, assign historical truth or label numerical output as a proof. Verify with a synthetic two-branch fixture.
+
+### SOUND · F29
+
+- SOUND-1. Distinguish source excitation, propagation and perception. Test the same physical inputs with contrasting seasons, a missing listener path and an explicitly blocked airborne path. Report separate outcomes for each scoped claim.
+
+### ASSESS · F31
+
+- ASSESS-1. Batch results shall match single-query results by claim ID regardless of input order. Report coverage, per-verdict errors, missing evidence and latency separately from simulation ticks. Follow the [evaluation protocol](../../evals/README.md).
+
+## 7. Open constraints
 
 Supported browser versions, native OS/CPU matrix, absolute bundle ceilings, catch-up limits and nonthermal error budgets require target-specific measurements or design review. Resolve each before accepting the affected feature. The [plan](PLAN.md) supplies the feature-to-requirement matrix. No delivery dates are implied by the order of requirements.

@@ -4,7 +4,7 @@ Workspace 0.0.1 · [Requirements](SRS.md) · [Architecture and proposed API](ARC
 
 ## Domain model
 
-A host owns the game loop. A world owns its tick, configuration and command queue. A module declares inputs and outputs. A body owns thermal state. A link exchanges energy between bodies. An adapter supplies contacts or time. An evaluation checks physical invariants and a benchmark records a workload against a revision.
+A host supplies a loop, a finite replay or a single structured claim. Only simulations require a clock. A world owns its tick, configuration and command queue. A module declares inputs and outputs. A body owns thermal state. A link exchanges energy between bodies. An adapter supplies contacts or time. An evaluation checks physical invariants and a benchmark records a workload against a revision.
 
 The tables decompose each feature set into independently reviewable outcomes. IDs are stable. Each row names its prerequisites, requirement group and exit evidence. Done means implemented within the stated boundary. Planned means no completion claim. Version 0.0.1 identifies the repository snapshot, not a published SDK.
 
@@ -56,9 +56,19 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 Future research includes fluids, soft bodies, optics, electromagnetism and waves. Each needs an approved model, validity domain, reference case and performance budget before scheduling. Hosted services and billing stay outside this plan.
 
+## Physical world models · independent of the web prototype
+
+| ID | Feature | Needs | SRS | Exit evidence · all planned |
+|---|---|---|---|---|
+| F27 | Evaluate a structured claim against a partial scene | — | SCENE | Clock-free request, explicit unknowns and model provenance |
+| F28 | Resolve evidence in a world branch at a story time | F27 | EVID | No future facts, sibling branch leakage or invented units |
+| F29 | Separate rustle generation from audibility | F27 | SOUND | Winter cases and counterfactuals in the [assessment contract](WORLD-MODELS.md) |
+| F30 | Adapt HRLWM references to physical assessments | F28,F29 | EVID | Synthetic book fixture, unchanged source and traceable result |
+| F31 | Evaluate decisions and abstentions in batches | F30 | ASSESS | Independent labels, error counts and latency per workload |
+
 ## Delivery gates
 
-1. Establish cross-target evidence with F06. F07 can proceed independently. Do not expand the solver list until the reference path works.
+1. Start F27 alongside the simulation track. Run F28 and F29 independently before F30, then F31. Establish cross-target evidence with F06. F07 can proceed independently. Do not expand the solver list until the reference path works.
 2. Complete F07–F13 in dependency order, then F14. Keep engine dependencies outside Rust models.
 3. Validate F15–F17 against real integrations. Complete F18–F19 before requesting release approval. F20–F26 are separate follow-up tracks.
 4. For each feature, record its owner, requirement, design delta, test and workload before implementation. Review the diff and evidence, then link the accepted commit and update the row. Reopen failed gates. Use the [runbook](../runbooks/RB-001-check.md).

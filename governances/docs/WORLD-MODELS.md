@@ -1,0 +1,38 @@
+# Physical world models · proposed contract
+
+A host can ask whether a mechanism fits a scene, even when a complete simulation is impossible. A novel, historical reconstruction, educational tool and game can use the same mechanism. The caller supplies the interpretation. PhysZ assesses the physical claim within an explicit model. It does not judge prose, intent, historical truth or literary quality.
+
+## HRLWM boundary
+
+Reviewed [HRLWM world model](https://github.com/Snapfzz/hrlwm/blob/2c8a4a96455ae3e51e36d0bba26c701008d20a4a/docs/world-model.md), [book integration](https://github.com/Snapfzz/hrlwm/blob/2c8a4a96455ae3e51e36d0bba26c701008d20a4a/docs/book-integration.md) and [scene example](https://github.com/Snapfzz/hrlwm/blob/2c8a4a96455ae3e51e36d0bba26c701008d20a4a/examples/book-world/chapters/ch01.world.tsv). This proposal adds no dependency on HRLWM.
+
+1. A book or reading layer interprets prose, retains the original span privately and identifies literal or metaphorical readings. Pass a stable span ID rather than manuscript text. Skip figurative claims unless the caller supplies a literal hypothesis.
+2. HRLWM validates the scene references (scene, t, rel, ref, note). Preserve provision paths, content IDs when available, source references and inclusive validity intervals. A missing or invalid reference is an evidence problem. A character knowing a fact does not make it physically true, nor does ignorance make it false.
+3. The host supplies a separate versioned annotation mapping references to typed physical facts. Record origin as observed, inferred or assumed. Include world, branch, checkpoint, clock unit and location. A year cannot determine weather at an instant. Never treat story ticks as SI seconds without a conversion. Do not invent new HRLWM relations or parse free-text notes as measurements.
+4. PhysZ returns a derived report for the caller. Branches inherit only the selected checkpoint and their own subsequent evidence. Cache by input facts, branch, time, rule version and assumptions. Changing a world law creates a separate profile. Keep historical checks and author-defined fictional laws distinguishable.
+
+## Decision contract
+
+For each claim return claim ID, scope, verdict, model and version, reasoning code, evidence IDs, assumptions and missing conditions. Include units and tolerance for numerical comparisons. Reject malformed ranges. If evidence conflicts, preserve alternatives and return insufficient evidence until resolved.
+
+| Verdict | Required evidence |
+|---|---|
+| plausible | A supported mechanism satisfies the stated conditions. This says nothing about whether the event occurred. |
+| contradicted | An explicit fact excludes a necessary condition for the exact mechanism under the selected laws. |
+| insufficient_evidence | Available inputs leave a necessary condition unresolved. Return the smallest useful missing fact. |
+| unsupported | No model covers this mechanism or validity range. |
+
+## Example · wind rustling in winter
+
+Winter is context. It does not entail bare trees, still air, snow or silence. Some trees retain dry leaves through winter, as documented by the [Arnold Arboretum](https://arboretum.harvard.edu/stories/the-essence-of-marcescence/). That observation establishes a possible mechanism, not the species or conditions in a particular scene.
+
+| Evidence under ordinary terrestrial conditions | Claim | Expected result |
+|---|---|---|
+| Winter only | Wind rustled leaves at this location | insufficient_evidence · identify a moving medium and a source |
+| Wind agitates loose dry leaves in air | Leaves can rustle | plausible |
+| Same source, unknown listener location and masking noise | The character heard it | insufficient_evidence · assess propagation and perception |
+| No leaves anywhere in the specified source region | Wind rustled those leaves | contradicted · other sources such as reeds or fabric remain possible |
+| Continuous vacuum gap and no alternate path | Sound reached the listener through air across the gap | contradicted · source motion remains possible |
+| A fictional transmission mechanism without a defined model | An observer heard it through that mechanism | unsupported |
+
+A direct hearing claim also requires source strength, distance, obstacles, background noise and observer sensitivity or equivalent evidence. Avoid an invented decibel cutoff. An authored assumption can support a conditional result only when labeled. No rule may infer that absence of evidence means silence.

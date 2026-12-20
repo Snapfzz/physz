@@ -239,3 +239,64 @@ mod tests {
         );
     }
 }
+
+/// Each row holds a phase followed by one dependency flag per provider.
+/// Registration indices are stable across the phase sort.
+pub fn schedule(count: usize, graph: &[u8]) -> Option<Vec<u32>> {
+    if !(1..=256).contains(&count) || graph.len() != count * (count + 1) {
+        return None;
+    }
+    let rows: Vec<_> = graph.chunks_exact(count + 1).collect();
+    let names: Vec<_> = (0..count).map(|i| i.to_string()).collect();
+    let ids: Vec<_> = names.iter().map(String::as_str).collect();
+    let mut deps = Vec::with_capacity(count);
+    for row in &rows {
+        if row[0] >= 5 {
+            return None;
+        }
+        let mut required = Vec::new();
+        for (i, &flag) in row[1..].iter().enumerate() {
+            match flag {
+                0 => (),
+                1 if rows[i][0] <= row[0] => required.push(ids[i]),
+                _ => return None,
+            }
+        }
+        deps.push(required);
+    }
+    let mut indices: Vec<_> = (0..count).collect();
+    indices.sort_by_key(|&i| rows[i][0]);
+    let modules: Vec<_> = indices
+        .iter()
+        .map(|&i| Module {
+            id: ids[i],
+            provides: &ids[i..=i],
+            requires: &deps[i],
+        })
+        .collect();
+    Some(
+        resolve(&modules)
+            .ok()?
+            .into_iter()
+            .map(|i| indices[i] as u32)
+            .collect(),
+    )
+}
+
+#[test]
+fn schedule_v1() {
+    for row in include_str!("../../../benchmarks/fixtures/schedule-v1.txt").lines() {
+        let v: Vec<u8> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let n = v[0] as usize;
+        let (graph, expected) = v[1..].split_at(n * (n + 1));
+        let result = schedule(n, graph);
+        if expected == [255] {
+            assert!(result.is_none());
+        } else {
+            assert_eq!(
+                result.unwrap(),
+                expected.iter().copied().map(u32::from).collect::<Vec<_>>()
+            );
+        }
+    }
+}

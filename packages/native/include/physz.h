@@ -32,6 +32,15 @@ PhysZStatus physz_v1_thermal_pair(double a, double b, double ca, double cb,
    State is XYZ m, XYZ m/s, unit XYZW quaternion, world XYZ rad/s.
    PHYSZ_STEP leaves all thirteen values unchanged. */
 PhysZStatus physz_v1_flight_step(double state[13], double acceleration, uint32_t hz);
+/* Hz and catch-up limit 1..3600, input fraction [0,1), seconds [0,1].
+   Returns tick count, next fraction and skipped seconds. */
+PhysZStatus physz_v1_dispatch(uint32_t hz, uint32_t limit, double fraction,
+    double seconds, double out[3]);
+/* 1..256 providers. Each row starts with phase 0..4 (loads, integration,
+   contact, deformation, observation), then count flags (1 requires column).
+   Output capacity in uint32_t elements. Returns zero-based execution order. */
+PhysZStatus physz_v1_schedule(uint32_t count, const uint8_t *graph,
+    uint32_t length, uint32_t *out, uint32_t capacity);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

@@ -68,3 +68,16 @@ pub fn flight_step(state: &mut [f64], acceleration: f64, hz: u32) -> Result<(), 
     state.copy_from_slice(&next);
     Ok(())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn dispatch(hz: u32, limit: u32, fraction: f64, seconds: f64) -> Result<Vec<f64>, String> {
+    Ok(physz_core::clock::plan(hz, limit, fraction, seconds)
+        .ok_or("Invalid clock")?
+        .to_vec())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn schedule(count: u32, graph: &[u8]) -> Result<Vec<u32>, String> {
+    physz_core::modules::schedule(count as usize, graph)
+        .ok_or_else(|| "Provider cycle or invalid phase dependency".into())
+}

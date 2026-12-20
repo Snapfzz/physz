@@ -47,6 +47,49 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_dispatch(
+        hz: u32,
+        limit: u32,
+        fraction: f64,
+        seconds: f64,
+        out: *mut [f64; 3],
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let next = physz_core::clock::plan(hz, limit, fraction, seconds).ok_or(Error::Step)?;
+            // SAFETY: caller provides three writable doubles.
+            unsafe { out.write(next) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_schedule(
+        count: u32,
+        graph: *const u8,
+        length: u32,
+        out: *mut u32,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            if !(1..=256).contains(&count) || length != count * (count + 1) {
+                return Err(Error::Preset);
+            }
+            if capacity < count {
+                return Err(Error::Short);
+            }
+            check(graph)?;
+            check(out)?;
+            // SAFETY: caller supplies length readable bytes. Length is bounded above.
+            let rows = unsafe { std::slice::from_raw_parts(graph, length as usize) };
+            let plan = physz_core::modules::schedule(count as usize, rows).ok_or(Error::Preset)?;
+            // SAFETY: the output holds at least count indices and cannot alias plan.
+            unsafe { out.copy_from_nonoverlapping(plan.as_ptr(), plan.len()) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_flight_step(
         state: *mut [f64; 13],
         acceleration: f64,

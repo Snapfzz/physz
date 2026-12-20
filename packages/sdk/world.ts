@@ -7,13 +7,13 @@ import {
 	type Value,
 	verifyReplay,
 } from "./application.js";
-import { assessClaim, type Claim } from "./evidence.js";
 import {
 	flightStep,
 	massProperties,
 	thermalPair,
 	thermalProperties,
-} from "./supports.js";
+} from "./bindings.js";
+import { assessClaim, type Claim } from "./evidence.js";
 
 type Vec = [number, number, number];
 type Quaternion = [number, number, number, number];

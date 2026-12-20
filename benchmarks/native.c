@@ -65,6 +65,45 @@ int main(void) {
     assert(feof(rows) && count >= 5);
     fclose(rows);
     assert(physz_v1_flight_step(NULL, 0, 1) == PHYSZ_POINTER);
+    rows = fopen("benchmarks/fixtures/dispatch-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while (fscanf(rows, "%lf", &v[0]) == 1) {
+        for (int i = 1; i < 7; i++) assert(fscanf(rows, "%lf", &v[i]) == 1);
+        out[0] = -1;
+        int status = physz_v1_dispatch((uint32_t)v[0], (uint32_t)v[1], v[2], v[3], out);
+        if (v[4] < 0) assert(status == PHYSZ_STEP && out[0] == -1);
+        else {
+            assert(status == PHYSZ_OK);
+            for (int i = 0; i < 3; i++) assert(fabs(out[i]-v[i+4]) < 1e-13);
+        }
+        count++;
+    }
+    assert(feof(rows) && count >= 8);
+    fclose(rows);
+    rows = fopen("benchmarks/fixtures/schedule-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    unsigned n, expected;
+    uint8_t graph[256*257];
+    uint32_t order[256];
+    while (fscanf(rows, "%u", &n) == 1) {
+        assert(n && n <= 256);
+        unsigned length = n*(n+1);
+        for (unsigned i=0; i<length; i++) assert(fscanf(rows, "%hhu", &graph[i]) == 1);
+        assert(fscanf(rows, "%u", &expected) == 1);
+        order[0] = 999;
+        assert(physz_v1_schedule(n,graph,length,order,n-1)==PHYSZ_SHORT_BUFFER);
+        int status = physz_v1_schedule(n,graph,length,order,n);
+        if (expected == 255 && n < 256) assert(status == PHYSZ_PRESET && order[0] == 999);
+        else {
+            assert(status == PHYSZ_OK && order[0] == expected);
+            for (unsigned i=1; i<n; i++) assert(fscanf(rows, "%u", &expected)==1 && order[i]==expected);
+        }
+        count++;
+    }
+    assert(feof(rows) && count >= 6);
+    fclose(rows);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);

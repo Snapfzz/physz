@@ -1,0 +1,50 @@
+import { bytes } from "./linkbytes.js";
+import {
+	dispatch,
+	flight_step,
+	initSync,
+	mass_properties,
+	schedule,
+	thermal_pair,
+	thermal_properties,
+} from "./links.js";
+
+initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
+// Keep generated WASM declarations out of the ES2022 consumer API.
+export const flightStep: (
+	state: Float64Array,
+	acceleration: number,
+	hz: number,
+) => void = flight_step;
+export const massProperties: (
+	shape: number,
+	x: number,
+	y: number,
+	z: number,
+	source: number,
+	value: number,
+	spin: boolean,
+) => Float64Array = mass_properties;
+export const thermalProperties: (
+	unit: number,
+	t: number,
+	source: number,
+	value: number,
+	mass: number,
+) => Float64Array = thermal_properties;
+export const thermalPair: (
+	a: number,
+	b: number,
+	ca: number,
+	cb: number,
+	g: number,
+	hz: number,
+) => Float64Array = thermal_pair;
+export const dispatchPlan: (
+	hz: number,
+	limit: number,
+	fraction: number,
+	seconds: number,
+) => Float64Array = dispatch;
+export const providerOrder: (count: number, graph: Uint8Array) => Uint32Array =
+	schedule;

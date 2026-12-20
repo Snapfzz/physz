@@ -1,3 +1,4 @@
+import { dispatchPlan, providerOrder } from "./bindings.js";
 // Synchronous world orchestration. Factories own resources, never the host clock.
 export type Value =
 	| number
@@ -117,32 +118,25 @@ function order(plugins: readonly Plugin[]) {
 			config: copy(p.config),
 		});
 	}
-	for (const p of pending.values())
+	const list = [...pending.values()];
+	const n = list.length;
+	const ids = new Map(list.map((p, i) => [p.id, i]));
+	const graph = new Uint8Array(n * (n + 1));
+	for (const [i, p] of list.entries()) {
+		const row = i * (n + 1);
+		graph[row] = phases.indexOf(p.phase);
 		for (const key of p.requires ?? []) {
-			const dep = pending.get(key);
-			if (!dep || phases.indexOf(dep.phase) > phases.indexOf(p.phase))
-				throw Error("Missing or later provider: " + key);
-		}
-	const result: Plugin[] = [];
-	for (const phase of phases) {
-		while (true) {
-			const waiting = [...pending.values()].filter((p) => p.phase === phase);
-			if (!waiting.length) break;
-			const next = waiting.find((p) =>
-				p.requires?.every((id) => !pending.has(id)),
-			);
-			if (!next)
-				throw Error(
-					"Provider cycle in " +
-						phase +
-						": " +
-						waiting.map((p) => p.id).join(", "),
-				);
-			pending.delete(next.id);
-			result.push(next);
+			const dep = ids.get(key);
+			if (dep === undefined) throw Error("Missing provider: " + key);
+			graph[row + 1 + dep] = 1;
 		}
 	}
-	return result;
+	try {
+		return Array.from(providerOrder(n, graph), (i) => list[i]);
+	} catch (error) {
+		if (typeof error !== "string") throw error;
+		throw Error(error);
+	}
 }
 
 export function createApplication(
@@ -337,15 +331,26 @@ export function createApplication(
 		advance(seconds) {
 			if (!Number.isFinite(seconds) || seconds < 0 || seconds > 1)
 				throw RangeError("Expected 0–1 seconds");
-			const amount = fraction + seconds * hz;
-			const ticks = Math.floor(amount + 1e-10);
+
 			idle();
 			if (delivering || mode === "fixed")
 				throw Error("Mixed or reentrant clock");
 			if (paused || pausedBy) return run("elapsed", 0);
-			fraction = amount - ticks;
-			skippedSeconds += Math.max(0, ticks - maxCatchUp) / hz;
-			return run("elapsed", Math.min(ticks, maxCatchUp));
+			const [ticks, remainder, skipped] = dispatchPlan(
+				hz,
+				maxCatchUp,
+				fraction,
+				seconds,
+			);
+			const start = frame.tick;
+			try {
+				return run("elapsed", ticks);
+			} finally {
+				if (frame.tick - start === ticks) {
+					fraction = remainder;
+					skippedSeconds += skipped;
+				}
+			}
 		},
 		readState() {
 			idle();

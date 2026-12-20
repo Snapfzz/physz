@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import { dispatchPlan, providerOrder } from "../dist/sdk/bindings.js";
 import { initialize } from "../dist/sdk/runtime.js";
 import { supports } from "../dist/sdk/supports.js";
 import {
@@ -34,6 +35,46 @@ function probe(id: string, requires: string[] = []): Plugin {
 		},
 	};
 }
+for (const row of readFileSync("benchmarks/fixtures/dispatch-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [hz, limit, fraction, seconds, ticks, rest, skipped] = row
+		.split(" ")
+		.map(Number);
+	const plan = () => dispatchPlan(hz, limit, fraction, seconds);
+	if (ticks < 0) assert.throws(plan);
+	else {
+		const [run, left, drop] = plan();
+		assert.equal(run, ticks);
+		assert.ok(
+			Math.abs(left - rest) < 1e-13 && Math.abs(drop - skipped) < 1e-13,
+		);
+	}
+}
+for (const row of readFileSync("benchmarks/fixtures/schedule-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [n, ...data] = row.split(" ").map(Number);
+	const graph = new Uint8Array(data.slice(0, n * (n + 1)));
+	const expected = data.slice(graph.length);
+	const plan = () => providerOrder(n, graph);
+	if (expected[0] === 255) assert.throws(plan);
+	else assert.deepEqual([...plan()], expected);
+}
+const edge = createApplication(1, [probe("edge")]);
+assert.equal(edge.advance(0.99999999999).tick, 0);
+assert.equal(edge.advance(1e-11).tick, 1);
+edge.dispose();
+const committed = createApplication(4, [probe("listener")], 1);
+const off = committed.onCommit(() => {
+	throw Error("listener failed");
+});
+assert.throws(() => committed.advance(0.625), AggregateError);
+off();
+assert.equal(committed.metrics().skippedSeconds, 0.25);
+assert.equal(committed.advance(0.125).tick, 2);
+committed.dispose();
+trace.length = 0;
 for (const plan of [
 	[probe("a"), probe("a")],
 	[probe("a", ["b"])],
@@ -56,23 +97,31 @@ assert.throws(() =>
 	]),
 );
 assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
-const fault = createApplication(60, [
-	{
-		...probe("broken"),
-		create: () => ({
-			initial: null,
-			update({ emit, tick }) {
-				emit(tick);
-				return tick === 2 ? NaN : tick;
-			},
-		}),
-	},
-]);
+const fault = createApplication(
+	60,
+	[
+		{
+			...probe("broken"),
+			create: () => ({
+				initial: null,
+				update({ emit, tick }) {
+					emit(tick);
+					return tick === 2 ? NaN : tick;
+				},
+			}),
+		},
+	],
+	2,
+);
 const last = fault.step();
 assert.throws(() => fault.step(), /broken at tick 2/);
 assert.equal(fault.readState(), last);
 assert.equal(fault.metrics().events, 1);
 assert.throws(() => fault.step());
+fault.reset();
+assert.throws(() => fault.advance(1), /broken at tick 2/);
+assert.equal(fault.readState().tick, 1);
+assert.equal(fault.metrics().skippedSeconds, 0);
 fault.dispose();
 fault.dispose();
 assert.throws(() => fault.step());

@@ -50,6 +50,7 @@ for (const file of [
 	"runtime",
 	"scene",
 	"application",
+	"bindings",
 	"world",
 	"evidence",
 	"environment",

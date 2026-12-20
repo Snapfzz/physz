@@ -8,7 +8,7 @@ This specification defines observable behavior for framework maintainers, applic
 
 PhysZ runs embedded or headlessly for interactive, batch and evidence-based workloads. A host supplies time only for simulations. A world owns simulation data. A module contributes physical behavior. A provider supplies a declared capability. An adapter translates host data. A tick is one fixed interval. A snapshot represents a completed tick. A fixture combines input, expected observables and tolerances.
 
-The simulation track covers thermal, mechanical and cloth providers, browser and native hosts, and the proposed portable world description. The assessment track covers partial evidence and scoped environmental models. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.
+The simulation track covers thermal, mechanical and cloth providers, browser and native hosts, and the portable world description. The assessment track covers partial evidence and scoped environmental models. Network transport, hosted accounts, rendering engines, authoring tools, industrial certification and unrestricted multiphysics are out of scope. No use-case narratives or user stories are required.
 
 ## 2. Interfaces and data requirements
 
@@ -174,7 +174,7 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ## 11. World and entity contract
 
-The [parameter tables and dependency matrix](WORLD-ENTITY.md) are normative for the proposed common format. The first requirement records the current compatibility boundary. WORLD-2 through WORLD-4 and ENTITY-1 through ENTITY-4 describe planned behavior.
+The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physical requirements. The supported v2 subset in that document defines the current decoder boundary. Unsupported profiles and fields must fail explicitly.
 
 ### WORLD · F65, F66, F70
 

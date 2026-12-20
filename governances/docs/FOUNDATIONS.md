@@ -107,4 +107,5 @@ The original checklist above covers the thermal path. This register separates ex
 | F41–F46 | [Campfire](../../benchmarks/campfire.test.ts), [repeat captures](../../benchmarks/visual.ts) | Six same-run comparisons in Chrome on a virtual GPU. Review across revisions and physical hardware remains open. |
 | F47–F54 | [Cloth fixture](../../benchmarks/cloth.ts) at 9104678 and d77e36a | TypeScript particle solver. No native cloth parity, certified textile properties or calibrated ignition data. |
 | F55–F64 | [Application fixture](../../benchmarks/framework.ts) at bdd6a13 and d77e36a | Host-level scheduling, thermal and mechanical replay, optional Rust support graph. Illustrative coefficients. |
-| F65–F70 | [Single-body input](../../benchmarks/fixtures/single-body.json) | The v1 example executes. The common decoder, entity transactions and cross-mode replay are proposed. |
+| F65–F70 | [Single-body input](../../benchmarks/fixtures/single-body.json) | The [v2 checks](../../benchmarks/world.ts) cover the supported profile subset, transactions and replay. |
+| F71–F73 | [Passive observation checks](../../benchmarks/environment.ts) | One constant-area basin, six intervals, two elevation thresholds, no spatial routing. |

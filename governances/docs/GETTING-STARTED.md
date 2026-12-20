@@ -149,3 +149,7 @@ world.dispose();
 ```
 
 The level rises from 0.99 m to 1.01 m. The observer reports one entry. A threshold of 1.02 m sees no crossing. The constant-area model has no spatial routing. An observer cannot remove water or determine the area inundated. Pass any measured outflow once via the next interval budget. Replay the physical inputs and attach the same versioned rules to reproduce notifications.
+
+## Portable world and entity inputs
+
+Use the [v2 example and capability matrix](WORLD-ENTITY.md) to choose a provider, resolve initial properties and submit atomic edits.

@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import {
+	assessWorld,
+	createWorld,
+	type Entity,
+	replayWorld,
+	resolveWorld,
+	type Simulation,
+} from "../dist/sdk/world.js";
+
+const sphere: Entity = {
+	id: "shot",
+	role: "dynamic",
+	capabilities: ["translation", "rotation"],
+	positionM: [0, 1.96, 0],
+	motion: { atRest: true },
+	shape: { kind: "sphere", radiusM: 0.06 },
+	massKg: 7.26,
+};
+const input: Simulation = {
+	schemaVersion: 2,
+	id: "flight",
+	mode: "simulation",
+	profile: "earth-vacuum@1",
+	clock: { hz: 120, dispatch: "fixed" },
+	modules: [{ provider: "free-flight@1", config: {} }],
+	entities: [sphere],
+};
+const app = createWorld(input);
+const handle = app.handle("shot");
+const body = app.read(handle);
+assert.ok(Math.abs(body.inertiaKgM2![0] - 0.0104544) < 1e-12);
+assert.ok(Object.isFrozen(body.source));
+for (let i = 0; i < 120; i++) app.step();
+assert.ok(Math.abs(app.read(handle).positionM![1] - (1.96 - 4.905)) < 1e-10);
+assert.equal(body.positionM![1], 1.96);
+const noMotion = createWorld({
+	...input,
+	profile: "zero-gravity@1",
+	clock: { hz: 120, dispatch: "elapsed" },
+});
+noMotion.advance(1);
+assert.deepEqual(
+	noMotion.read(noMotion.handle("shot")).positionM,
+	[0, 1.96, 0],
+);
+assert.throws(() => noMotion.read(handle));
+noMotion.dispose();
+for (const change of [
+	{ profile: "earth-vacuum@2" },
+	{ modules: [...input.modules, ...input.modules] },
+	{ entities: [sphere, sphere] },
+	{ mode: "assessment" },
+	{ clock: { hz: 0 } },
+	{ gravityMps2: [0, 0, 0] },
+]) {
+	assert.throws(() => resolveWorld({ ...input, ...change } as Simulation));
+}
+for (const bad of [
+	{ massKg: -1 },
+	{ densityKgM3: 100 },
+	{ motion: null },
+	{ positionM: [NaN, 0, 1] },
+	{ shape: { kind: "sphere", radiusM: 1e200 } },
+	{ orientation: [0, 0, 0, 0] },
+	{ role: "kinematic" },
+]) {
+	assert.throws(() =>
+		app.step([{ insert: { ...sphere, id: "other", ...bad } as Entity }]),
+	);
+}
+assert.equal(app.readState().tick, 120);
+const marker: Entity = {
+	id: "wall",
+	role: "static",
+	capabilities: ["pose"],
+	positionM: [0, 0, 0],
+};
+const moving: Entity = {
+	...marker,
+	id: "lift",
+	role: "kinematic",
+	trajectory: { velocityMps: [0, 1, 0] },
+};
+app.step([{ insert: marker }, { insert: moving }]);
+assert.equal(app.read(app.handle("lift")).positionM![1], 1 / 120);
+const old = app.handle("wall");
+app.step([{ replace: old, with: { ...marker, positionM: [0, 1, 0] } }]);
+assert.throws(() => app.read(old));
+app.step([{ remove: app.handle("wall") }]);
+assert.throws(() => app.handle("wall"));
+const recorded = app.recording();
+assert.deepEqual(replayWorld(input, recorded), app.readState());
+assert.throws(() =>
+	replayWorld({ ...input, profile: "zero-gravity@1" }, recorded),
+);
+const claim = {
+	claimId: "c",
+	scope: { time: "dusk", location: "bank", datum: "local" },
+	model: "bank_overtopping",
+	version: 1,
+	toleranceM: 0,
+	facts: [],
+	assumptions: [],
+};
+assert.equal(app.assess(claim).result.verdict, "insufficient_evidence");
+assert.deepEqual(app.recording(), recorded);
+assert.equal(
+	assessWorld({
+		id: "w",
+		profile: input.profile,
+		mode: "assessment",
+		schemaVersion: 2,
+		entities: [],
+		claim,
+	}).result.verdict,
+	"insufficient_evidence",
+);
+app.reset();
+assert.throws(() => app.read(handle));
+assert.equal(app.readState().tick, 0);
+app.dispose();
+assert.throws(() => app.handle("shot"));
+const sample: Entity = {
+	id: "a",
+	role: "thermal",
+	capabilities: ["thermal"],
+	shape: { kind: "box", extentsM: [1, 1, 1] },
+	densityKgM3: 2,
+	thermal: { temperatureK: 350, specificHeatJPerKgK: 50 },
+};
+const pair = createWorld({
+	...input,
+	modules: [{ provider: "thermal-pairs@1", config: {} }],
+	entities: [
+		sample,
+		{
+			...sample,
+			id: "b",
+			thermal: { temperatureK: 250, heatCapacityJPerK: 100 },
+		},
+	],
+	links: [{ id: "ab", from: "a", to: "b", conductanceWPerK: 10 }],
+});
+const a = pair.handle("a");
+assert.equal(pair.read(a).heatCapacityJPerK, 100);
+assert.throws(() => pair.step([{ remove: a }]));
+assert.equal(pair.readState().tick, 0);
+for (let i = 0; i < 600; i++) pair.step();
+assert.ok(Math.abs(pair.read(a).temperatureK! - 318.394) < 0.001);
+pair.step([{ remove: a }, { disconnect: "ab" }]);
+assert.throws(() => pair.read(a));
+pair.dispose();
+console.log("World v2 profiles, entity transactions and replay passed");
+
+const field = createWorld({
+	...input,
+	profile: "zero-gravity@1",
+	entities: [
+		{
+			...sphere,
+			motion: { linearMps: [0, 0, 0], angularRadps: [0, Math.PI / 2, 0] },
+		},
+	],
+});
+const target = field.handle("shot");
+assert.throws(() =>
+	field.step([{ replace: target, with: sphere }, { remove: target }]),
+);
+assert.equal(field.readState().tick, 0);
+for (let i = 0; i < 120; i++) field.step();
+assert.ok(Math.abs(field.read(target).orientation![1] - Math.SQRT1_2) < 1e-12);
+field.dispose();
+const evidence: Entity = {
+	id: "marker",
+	role: "evidence",
+	capabilities: ["evidence"],
+	evidence: ["survey"],
+};
+const scenario = {
+	id: "book",
+	mode: "assessment" as const,
+	schemaVersion: 2 as const,
+	profile: input.profile,
+	entities: [evidence],
+	claim,
+};
+assert.throws(() => assessWorld(scenario));
+const known = assessWorld({
+	...scenario,
+	claim: {
+		...claim,
+		facts: [
+			{ id: "survey", quantity: "bankElevation", unit: "m", range: [1, 1] },
+		],
+	},
+});
+assert.deepEqual(known.result.missing, ["waterLevel"]);
+assert.equal(Object.isFrozen(evidence), false);
+assert.equal(Object.isFrozen(known.world.entities[0]), true);

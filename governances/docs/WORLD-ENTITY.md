@@ -15,9 +15,16 @@ Select the entry point by the operation the caller needs. Each interface has a d
 
 The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executable example. Its body persists at 293.15 K because no link transfers energy. A second body and a conductance link are needed to observe exchange. Adding mass, gravity or geometry to a thermal v1 body is a schema error.
 
-## Proposed common description
+## Portable description v2
 
-The rest of this document specifies a future portable input contract. These examples are design fixtures and cannot be passed directly to the thermal decoder. Keep thermal v1 and the independent, clock-free claim API backward compatible. The new description resolves into an application plan before any solver allocates state.
+Import `resolveWorld`, `createWorld`, `replayWorld` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
+
+- Both modes require schemaVersion 2, id, profile, mode and entities. The two immutable profiles are `earth-vacuum@1` and `zero-gravity@1`. They provide SI units, right-handed Y-up coordinates, vacuum, unbounded space and gravity of −9.81 or 0 m/s² on Y. Normalize host coordinates before calling the decoder.
+- Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. Providers are `free-flight@1` and `thermal-pairs@1`, each with an empty config. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
+- Use pose for static and kinematic entities. Set positionM and supply trajectory.velocityMps for constant-velocity kinematics. A dynamic entity requires translation and may add rotation. Use motion.atRest or supply both motion.linearMps and motion.angularRadps. Rotation allows uniform spheres and initially stationary boxes. The solver integrates constant acceleration and constant world angular velocity for spheres. No ground contact is implied.
+- The thermal capability works on its own or alongside motion. Use thermal.specificHeatJPerKgK and a resolved mass to derive capacity. Optional links use id, from, to and conductanceWPerK. Only isolated pairs are supported. The backend evaluates the analytical two-body solution.
+- Assessment accepts claim and zero or more evidence entities with the evidence capability and an evidence array of fact or assumption IDs. It has no simulation clock. A live world's assess method associates an explicit claim with the current tick. It cannot infer a measurement from unrelated fields.
+- Other roles, materials, bounds, spatial fields, stochastic solvers and contact providers in the dependency matrix are outside this decoder. Use the corresponding standalone entry points where available. Unrecognized physical fields are rejected.
 
 ### Presence and provenance
 
@@ -95,7 +102,7 @@ The world owns state. An observation rule owns a question about that state. Stor
 
 ### Worked dynamic example
 
-The proposed input below assumes a local profile defining SI, a right-handed Y-up frame, unbounded space and gravity [0, −9.81, 0] m/s². Its referenced provider represents free flight without air resistance or contacts. The provider ID is illustrative.
+The executable input below uses a local profile defining SI, a right-handed Y-up frame, unbounded space and gravity [0, −9.81, 0] m/s². Its referenced provider represents free flight without air resistance or contacts.
 
 ```json
 {
@@ -118,6 +125,27 @@ The proposed input below assumes a local profile defining SI, a right-handed Y-u
 ```
 
 The position is the center. Initial clearance is 1.90 m. A uniform sphere has volume 4πr³/3, center at its local origin and principal moments 2mr²/5. Each moment here is 0.0104544 kg·m². To add a sand landing, declare a static ground collider, contact material pair and compatible collision provider. Gravity alone cannot produce a bounce.
+
+Save the object as `world.json` and run this example from the repository root after `bun run sdk`.
+
+```ts
+import { readFileSync } from "node:fs";
+import { createWorld, replayWorld } from "./dist/sdk/world.js";
+
+const input = JSON.parse(readFileSync("world.json", "utf8"));
+const world = createWorld(input);
+try {
+  const shot = world.handle("shot");
+  world.step();
+  console.log(world.read(shot).positionM);
+  world.step([{ remove: shot }]);
+  console.log(replayWorld(input, world.recording()).tick);
+} finally {
+  world.dispose();
+}
+```
+
+A batch passed to step can insert, replace, remove, connect and disconnect. Replace takes an existing handle and a complete new definition with the same ID. It invalidates the old handle. Recreate handles after reset. Handle identity stays local to one live world. Recordings store entity IDs and commands for deterministic reconstruction.
 
 ### Resolution and failure contract
 

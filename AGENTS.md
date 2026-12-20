@@ -14,6 +14,16 @@ Rust owner before adding shared physics. Report SDK-only behavior and
 untested host boundaries explicitly. Check the actual fixture coverage
 before marking a feature complete.
 
+## Scientific review before simulation changes
+
+Follow [ADR-006](governances/adrs/ADR-006-scientific-review.md) and
+[RB-003](governances/runbooks/RB-003-scientific-review.md) for every
+simulation algorithm change and release review. Refresh primary sources,
+compare against the existing model and independent references, and update
+the [research register](governances/docs/RESEARCH.md) in the same PR.
+Record negative results and evidence gaps. Keep unsupported improvements
+experimental and reopen claims affected by corrections or regressions.
+
 ## Honesty, transparency & dedication — MANDATORY
 
 The agent's first duty is to the truth, not to looking competent. Nothing

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 const root = "governances/docs";
 const read = (name: string) => readFileSync(resolve(root, name), "utf8");
@@ -64,14 +64,27 @@ function visit(id: string, chain: string[]) {
 }
 for (let n = 1; n <= graph.size; n++)
 	visit("F" + String(n).padStart(2, "0"), []);
-for (const file of ["PLAN.md", "SRS.md", "WORLD-ENTITY.md", "FOUNDATIONS.md"]) {
+for (const file of [
+	"PLAN.md",
+	"SRS.md",
+	"WORLD-ENTITY.md",
+	"FOUNDATIONS.md",
+	"RESEARCH.md",
+	"../runbooks/RB-003-scientific-review.md",
+	"../adrs/ADR-006-scientific-review.md",
+]) {
 	for (const [, href] of read(file).matchAll(/\]\(([^)]+)\)/g)) {
 		if (href.startsWith("https://")) continue;
 		const [path, anchor] = href.split("#");
 		if (path)
-			assert.ok(existsSync(resolve(root, path)), file + " missing " + href);
+			assert.ok(
+				existsSync(resolve(root, dirname(file), path)),
+				file + " missing " + href,
+			);
 		if (anchor) {
-			const headings = read(path || file).matchAll(/^#{1,6} (.+)$/gm);
+			const headings = read(
+				path ? resolve(root, dirname(file), path) : file,
+			).matchAll(/^#{1,6} (.+)$/gm);
 			const targets = Array.from(headings, (m) =>
 				m[1]
 					.toLowerCase()

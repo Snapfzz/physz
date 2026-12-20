@@ -10,6 +10,8 @@ A world evolves from its initial conditions, laws and physical inputs. Observers
 
 World size is independent of the number of objects visible or resident on one device. Preserve physical identity across representations and partitions. One million is a workload parameter. Capacity claims require measured execution within declared accuracy and resource budgets.
 
+Scientific improvement continues throughout each model’s lifetime. Agents track primary research worldwide, test proposed changes against independent evidence and preserve the reasoning behind both adoption and rejection.
+
 ### What the framework owns
 
 The NestJS analogy is inversion of control. The application chooses the rules and provides observations. PhysZ connects the modules, manages their lifetimes, schedules computation, validates results and publishes consistent state. A developer should be able to add a module or replace a provider without rewriting the host loop or editing framework internals. A library consumer can embed the runtime directly without a project generator, network service or required renderer.
@@ -179,6 +181,16 @@ The reference scene follows a mountain catchment through daylight, wind, rain an
 | F84 | Evaluate the regional world across scales | F83,F78,F30 | REGION-6 | Replay with and without observers, resolution sweep and independent references |
 
 Atmospheric circulation, cloud microphysics and climate evolution require separate model review. A prescribed sun direction, wind field or rainfall series remains a boundary condition. Emit flood, slope failure and audible impact descriptions only when supported by measurements. Never schedule those outcomes as physical inputs.
+
+## Continuous scientific review
+
+These recurring tasks apply across all simulation features, including existing models. Start at design, repeat on algorithm changes and review the full active inventory before release. A completed review applies to its recorded model revision and validity domain.
+
+| ID | Feature | Needs | SRS | Exit evidence |
+|---|---|---|---|---|
+| F85 | Refresh primary research and identify model gaps | — | SCI-1 | Dated [research register](RESEARCH.md) entry with sources, applicability and conflicts |
+| F86 | Reproduce and compare candidate methods | F85 | SCI-2 | Independent references, matched baseline, raw results and failure cases |
+| F87 | Review adoption and reopen affected decisions | F86 | SCI-3 | Independent verdict, rollback, release inventory and next trigger per [RB-003](../runbooks/RB-003-scientific-review.md) |
 
 ## Playground · reference before runtime integration
 

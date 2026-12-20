@@ -58,6 +58,7 @@ export function moisture(
 	const wet = retainedKg + absorbedKg;
 	// Rain arrives at fabric temperature. One atmosphere, no sub-boiling evaporation.
 	const heatCapacity = 1300 * dryKg + 4184 * wet;
+	valid(Number.isFinite(heatCapacity));
 	const sensibleJ = Math.min(load.heatJ, (100 - temperatureC) * heatCapacity);
 	const evaporatedKg = Math.min(wet, (load.heatJ - sensibleJ) / 2256000);
 	return {
@@ -66,7 +67,7 @@ export function moisture(
 		evaporatedKg,
 		runoffKg: load.rainKg - absorbedKg,
 		temperatureC: Math.min(100, temperatureC + sensibleJ / heatCapacity),
-		unusedJ: load.heatJ - sensibleJ - evaporatedKg * 2256000,
+		unusedJ: Math.max(0, load.heatJ - sensibleJ - evaporatedKg * 2256000),
 	};
 }
 export function fireExposure(
@@ -261,7 +262,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "1",
+		revision: "2",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -278,7 +279,7 @@ export function fabricSystem(input: Pattern): Plugin {
 			};
 			let overlapSeconds = 0;
 			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
-			let wetScale = 1;
+
 			function snapshot() {
 				let maxStrain = 0,
 					seamGapM = 0,
@@ -361,6 +362,7 @@ export function fabricSystem(input: Pattern): Plugin {
 				initial: snapshot(),
 				update({ commands, dt }) {
 					const prev = pose;
+					const load = { rainKg: 0, heatJ: 0 };
 					for (const c of commands) {
 						const next = c as unknown as Pose;
 						valid(next.pins.length === pins.length);
@@ -372,18 +374,27 @@ export function fabricSystem(input: Pattern): Plugin {
 								Number.isFinite(next.sphere.radiusM) && next.sphere.radiusM > 0,
 							);
 						}
-						if (next.exposure) {
-							water = moisture(
-								fabric,
-								dryKg,
-								water.retainedKg,
-								water.temperatureC,
-								next.exposure,
+						if (next.exposure !== undefined) {
+							const { rainKg, heatJ } = next.exposure;
+							valid(
+								Number.isFinite(rainKg) &&
+									rainKg >= 0 &&
+									Number.isFinite(heatJ) &&
+									heatJ >= 0,
 							);
-							wetScale = dryKg / (dryKg + water.retainedKg);
+							load.rainKg += rainKg;
+							load.heatJ += heatJ;
 						}
 						pose = next;
 					}
+					water = moisture(
+						fabric,
+						dryKg,
+						water.retainedKg,
+						water.temperatureC,
+						load,
+					);
+					const wetScale = dryKg / (dryKg + water.retainedKg);
 					const h = dt / substeps;
 					for (let step = 1; step <= substeps; step++) {
 						const before = positions.map((p) => [...p] as Vec);

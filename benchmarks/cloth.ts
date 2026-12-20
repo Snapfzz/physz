@@ -48,6 +48,8 @@ const state = (frame: Frame) =>
 		penetrationM: number;
 		airKnown: boolean;
 		wetKg: number;
+		dryKg: number;
+		water: ReturnType<typeof moisture>;
 	};
 assert.equal(state(drop.readState()).airKnown, false);
 assert.ok(
@@ -105,6 +107,46 @@ const dry = moisture("cotton", 1, wet.retainedKg, 20, {
 });
 assert.ok(dry.retainedKg < 1e-10 && Math.abs(dry.unusedJ) < 1e-8);
 assert.equal(fireExposure("leather", 1500, 30).ignition, "unsupported");
+
+const makeWet = () => createApplication(60, [fabricSystem(mesh)]);
+const soaked = makeWet();
+const mass = state(soaked.readState()).dryKg;
+const capacity = mass * 0.65;
+const energy = 80 * (1300 * mass + 4184 * capacity) + capacity * 0.5 * 2256000;
+function expose(rainKg: number, heatJ: number) {
+	soaked.enqueue({
+		tick: 1,
+		target: "cloth",
+		value: fabricPose({
+			pins: mesh.pins.map((i) => mesh.positions[i]),
+			windMps: null,
+			sphere: null,
+			exposure: { rainKg, heatJ },
+		}),
+	});
+}
+expose(0, energy);
+expose(capacity * 2, 0);
+const trace = [soaked.step(), soaked.step()];
+const first = state(trace[0]),
+	second = state(trace[1]);
+assert.equal(first.water.absorbedKg, capacity);
+assert.equal(first.water.runoffKg, capacity);
+assert.ok(Math.abs(first.water.evaporatedKg - capacity / 2) < 1e-12);
+assert.ok(Math.abs(first.wetKg - mass - capacity / 2) < 1e-12);
+assert.equal(second.wetKg, first.wetKg);
+assert.deepEqual(second.water, {
+	...first.water,
+	absorbedKg: 0,
+	runoffKg: 0,
+	evaporatedKg: 0,
+	unusedJ: 0,
+});
+verifyReplay(makeWet, soaked.recording(), trace);
+soaked.dispose();
+assert.throws(() =>
+	moisture("cotton", Number.MAX_VALUE, 0, 20, { rainKg: 0, heatJ: 1 }),
+);
 
 const overlap: Pattern = {
 	...panel(2, 2, "cotton"),

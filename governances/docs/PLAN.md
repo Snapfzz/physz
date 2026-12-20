@@ -174,7 +174,7 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 | F50 | Resolve body contact and self-contact | F48 | CLOTH-4 | [Sphere and particle contact only](../../benchmarks/cloth.ts) |
 | F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH-5 | [Standalone scene](../../benchmarks/visual.ts) |
 | F52 | Simulate a sewn garment on a moving body | F50,F51,F13 | CLOTH-6 | [Moving anchors and sphere](../../benchmarks/cloth.ts) |
-| F53 | Couple moisture and heat to fabric | F52,F32,F36 | CLOTH-7 | [Prescribed heat and water only](../../benchmarks/cloth.ts) |
+| F53 | Couple moisture and heat to fabric | F52,F32,F36 | CLOTH-7 | [Revision 2 · simultaneous loads, dry interval and replay](../../benchmarks/cloth.ts) |
 | F54 | Evaluate fire exposure and material damage | F53 | CLOTH-8 | [Exposure only, calibrated transition data missing](../../benchmarks/cloth.ts) |
 
 F49 accepts a prescribed wind vector before a weather provider exists. F53 requires a reviewed evaporation model. F54 requires material-specific evidence before any ignition claim.

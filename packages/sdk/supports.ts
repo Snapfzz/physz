@@ -1,11 +1,19 @@
-export { mass_properties } from "./links.js";
-
 import type { Plugin } from "./application.js";
 import { bytes } from "./linkbytes.js";
-import { initSync, SupportGraph } from "./links.js";
+import { initSync, mass_properties, SupportGraph } from "./links.js";
 import { tuple } from "./systems.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
+// Keep generated WASM declarations out of the ES2022 consumer API.
+export const massProperties: (
+	shape: number,
+	x: number,
+	y: number,
+	z: number,
+	source: number,
+	value: number,
+	spin: boolean,
+) => Float64Array = mass_properties;
 export function supports(
 	body: number,
 	anchors: readonly number[],

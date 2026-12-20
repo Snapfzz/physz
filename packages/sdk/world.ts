@@ -8,7 +8,7 @@ import {
 	verifyReplay,
 } from "./application.js";
 import { assessClaim, type Claim } from "./evidence.js";
-import { mass_properties } from "./supports.js";
+import { massProperties } from "./supports.js";
 
 type Vec = [number, number, number];
 type Quaternion = [number, number, number, number];
@@ -206,7 +206,7 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 		}
 		const source = e.densityKgM3 !== undefined ? 2 : massKg !== null ? 1 : 0;
 		try {
-			const [volume, mass, x, y, z] = mass_properties(
+			const [volume, mass, x, y, z] = massProperties(
 				shape.kind === "sphere" ? 1 : 2,
 				...sides,
 				source,

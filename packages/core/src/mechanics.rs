@@ -63,3 +63,88 @@ impl Loads {
         Ok(())
     }
 }
+
+/// Undirected gameplay constraints. Link IDs are stable insertion indices.
+#[derive(Default)]
+pub struct Supports {
+    links: Vec<Link>,
+}
+
+struct Link {
+    ends: [u32; 2],
+    threshold_ns: f64,
+    broken: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum LinkError {
+    SameEndpoint,
+    InvalidThreshold,
+    UnknownLink,
+    InvalidImpulse,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct LinkBroken {
+    pub id: usize,
+    pub ends: [u32; 2],
+}
+
+impl Supports {
+    pub fn connect(&mut self, a: u32, b: u32, threshold_ns: f64) -> Result<usize, LinkError> {
+        if a == b {
+            return Err(LinkError::SameEndpoint);
+        }
+        if !threshold_ns.is_finite() || threshold_ns <= 0.0 {
+            return Err(LinkError::InvalidThreshold);
+        }
+        let id = self.links.len();
+        self.links.push(Link {
+            ends: [a, b],
+            threshold_ns,
+            broken: false,
+        });
+        Ok(id)
+    }
+
+    /// Compare one impulse, without accumulating subthreshold hits.
+    pub fn apply_impulse(
+        &mut self,
+        id: usize,
+        impulse_ns: Vector,
+    ) -> Result<Option<LinkBroken>, LinkError> {
+        let link = self.links.get_mut(id).ok_or(LinkError::UnknownLink)?;
+        let [x, y, z] = impulse_ns;
+        if !impulse_ns.iter().all(|v| v.is_finite()) {
+            return Err(LinkError::InvalidImpulse);
+        }
+        if link.broken || x.hypot(y).hypot(z) < link.threshold_ns {
+            return Ok(None);
+        }
+        link.broken = true;
+        Ok(Some(LinkBroken {
+            id,
+            ends: link.ends,
+        }))
+    }
+
+    pub fn supported(&self, body: u32, anchors: &[u32]) -> bool {
+        let mut seen = std::collections::HashSet::from([body]);
+        let mut pending = vec![body];
+        while let Some(node) = pending.pop() {
+            if anchors.contains(&node) {
+                return true;
+            }
+            for link in &self.links {
+                if !link.broken && link.ends.contains(&node) {
+                    for next in link.ends {
+                        if seen.insert(next) {
+                            pending.push(next)
+                        }
+                    }
+                }
+            }
+        }
+        false
+    }
+}

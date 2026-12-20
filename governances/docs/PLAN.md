@@ -73,7 +73,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | F23 | Drive Unity from C# | F22 | ABI | Verified on macOS arm64 · [C# binding](../../packages/unity/ThermalWorld.cs) and [Player fixture](../../benchmarks/unity/PlayerCheck.cs) |
 | F24 | Drive Godot through GDExtension | F22 | ABI | Verified on macOS arm64 · [thermal binding](../../packages/godot/thermal.cpp) and [exported game with unload check](../../benchmarks/godot/check.gd) |
 | F25 | Drive Unreal through a runtime plugin | F22 | ABI | Packaged game, centimeter and axis tests |
-| F26 | Disconnect a breakable link once | F20 | MECH | Threshold, duplicate event and alternate anchor tests |
+| F26 | Disconnect a breakable link once | F20 | MECH | Implemented in Rust · [threshold, event and alternate anchor tests](../../packages/core/tests/supports.rs) |
 
 Future research includes full fluid dynamics, soft bodies, optics, electromagnetism and waves. Each needs an approved model, validity domain, reference case and performance budget before scheduling. Hosted services and billing stay outside this plan.
 

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 import { notices } from "../packages/sdk/notices.ts";
 
 const read = (f: string) => readFileSync(f, "utf8");
@@ -16,17 +17,44 @@ assert.equal(read("dist/sdk/LICENSE"), read("LICENSE"));
 assert.equal(read("dist/sdk/THIRD_PARTY_NOTICES"), notices());
 const dir = mkdtempSync(join(tmpdir(), "physz-offline-"));
 const target = join(dir, "node_modules/@snapfzz/physz");
+const files: string[] = [
+	"package.json",
+	...manifest.files.flatMap((f: string) =>
+		f.startsWith("*")
+			? Array.from(new Bun.Glob(f).scanSync({ cwd: "dist/sdk" }))
+			: [f],
+	),
+].sort();
+assert.equal(new Set(files).size, files.length);
+const sizes = files.map((file) => {
+	const data = readFileSync(join("dist/sdk", file));
+	assert.ok(data.length, file);
+	return { file, bytes: data.length, gzipBytes: gzipSync(data).length };
+});
+console.log(
+	JSON.stringify({
+		protocol: "sdk-distribution-v1",
+		version,
+		sha: execFileSync("git", ["rev-parse", "HEAD"], {
+			encoding: "utf8",
+		}).trim(),
+		schema: 1,
+		timestamp: new Date().toISOString(),
+		dirty: !!execFileSync("git", ["status", "--porcelain"], {
+			encoding: "utf8",
+		}).trim(),
+		samples: 1,
+		runtime: Bun.version,
+		platform: process.platform,
+		arch: process.arch,
+		files: sizes,
+		individualGzipBytes: sizes.reduce((sum, f) => sum + f.gzipBytes, 0),
+		baseline: "unreviewed",
+	}),
+);
 function install() {
 	mkdirSync(target, { recursive: true });
-	for (const file of [
-		"package.json",
-		...manifest.files.flatMap((f: string) =>
-			f.startsWith("*")
-				? Array.from(new Bun.Glob(f).scanSync({ cwd: "dist/sdk" }))
-				: [f],
-		),
-	])
-		cpSync(join("dist/sdk", file), join(target, file));
+	for (const file of files) cpSync(join("dist/sdk", file), join(target, file));
 }
 try {
 	const input = read("benchmarks/fixtures/world.json");
@@ -35,6 +63,17 @@ try {
 		join(dir, "consumer.ts"),
 		`
  import {initialize} from "@snapfzz/physz"
+ import {createWorld} from "@snapfzz/physz/world.js"
+ import {storage} from "@snapfzz/physz/environment.js"
+ import {createApplication} from "@snapfzz/physz/application.js"
+ const sim=createWorld({id:"test",schemaVersion:2,profile:"earth-vacuum@1",mode:"simulation",clock:{hz:60,dispatch:"fixed"},modules:[{provider:"free-flight@1",config:{}}],entities:[]})
+ if(sim.step().tick!==1)throw Error("world mismatch")
+ sim.dispose()
+ const basin=createApplication(1,[storage({id:"lake",datum:"local",bedM:0,areaM2:100,initialM3:0})])
+ basin.enqueue({tick:1,target:"lake",value:{source:"fixture",rainMm:10,upstreamM3:0,runoffM3:0,infiltrationM3:0,evaporationM3:0}})
+ const level=basin.step().state.lake
+ if(!level || typeof level!=="object" || !("volumeM3" in level) || level.volumeM3!==1)throw Error("storage mismatch")
+ basin.dispose()
  const sdk=await initialize()
  const world=sdk.create(${JSON.stringify(input)})
  let seen=0

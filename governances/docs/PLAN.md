@@ -44,8 +44,8 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F07 | Reject invalid world presets before allocation | F04 | DATA | Partial · [typed Rust thermal presets](../../packages/thermal/src/preset.rs) and [negative fixtures](../../packages/thermal/tests/preset.rs). Pending · validate module declarations, serialized inputs and unit dimensions, including absolute temperature versus temperature differences |
-| F08 | Resolve module providers per world | F07 | MOD | Initialize a consumer-defined module with a per-world provider. Replace the provider without changing the host loop. Reject missing, duplicate and cyclic bindings |
+| F07 | Reject invalid world presets before allocation | F04 | DATA | Partial · [typed Rust thermal presets](../../packages/thermal/src/preset.rs) and [negative fixtures](../../packages/thermal/tests/preset.rs). [SDK decoder](../../packages/sdk/preset.ts) handles one serialized thermal module. General module schemas and Rust wire validation pending |
+| F08 | Resolve module providers per world | F07 | MOD | Partial · [dependency ordering](../../packages/core/src/modules.rs) implemented. Pending · initialize a consumer-defined module with a per-world provider. Replace the provider without changing the host loop. Tests cover missing, duplicate and cyclic bindings |
 | F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK | Two independent worlds and equivalent render schedules |
 | F10 | Apply ordered commands at tick boundaries | F09 | CMD | Two commands on one tick and rejection of late input |
 | F11 | Transfer heat while contact exists | F02,F10 | HEAT | Disconnect and reconnect trace, no heat on separation |

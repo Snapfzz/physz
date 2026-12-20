@@ -19,3 +19,5 @@ export interface ThermalPreset extends ThermalConfig {
 	hz: number;
 	upAxis: "Y" | "Z";
 }
+
+export { decodeWorldPreset, PresetError } from "./preset";

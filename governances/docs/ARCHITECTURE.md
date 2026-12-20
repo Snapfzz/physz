@@ -28,7 +28,7 @@ Applications declare the laws that apply. PhysZ schedules the systems, validates
 | Web bridge | Rust with wasm-bindgen | Initialize WASM asynchronously and transfer state in batches |
 | Native bridge | Versioned C ABI | Support Unity C#, Godot GDScript via C++ GDExtension and Unreal C++ or Blueprint |
 
-Use typed configuration objects with a shared preset and fixture schema. Keep engine-specific input, contact and display logic in adapters. The example below is a design proposal. The current SDK exports types only.
+Use typed configuration objects with a shared preset and fixture schema. Keep engine-specific input, contact and display logic in adapters. The example below is a design proposal. The current SDK exposes types and a JSON decoder. The world factory remains planned.
 
 ```ts
 import { PhysZ, thermal } from '@snapfzz/physz'
@@ -99,3 +99,25 @@ The book application joins HRLWM references with physical inputs and calls the s
 ## Cloth module · proposed
 
 Rust owns fabric topology, material parameters, constraints and dynamic state. Hosts provide collider transforms, attachment poses and environmental inputs at tick boundaries. Publish topology once per revision and batch vertex updates for rendering. Three.js consumes the same snapshots as replay clients. Keep garment seams and body attachments outside the renderer. Select the solver after comparing the [cloth fixtures](../../benchmarks/README.md#cloth-and-clothing) across resolutions.
+
+## Construction primitives · F07 and F08
+
+The [SDK decoder](../../packages/sdk/preset.ts) accepts a JSON string representing one thermal module. It returns the existing flat ThermalPreset. Input follows JSON.parse semantics, including last value wins for repeated keys. Each body supplies exactly one absolute temperature. Celsius is converted to kelvin. Temperature differences and bulk conductivity are rejected in place of absolute temperature and link conductance. PresetError exposes kind and path.
+
+```json
+{
+  "schemaVersion": 1, "hz": 60, "upAxis": "Y",
+  "modules": [{
+    "type": "thermal",
+    "bodies": [
+      {"id":"a","temperatureC":20,"heatCapacityJPerK":100},
+      {"id":"b","temperatureK":250,"heatCapacityJPerK":100}
+    ],
+    "links": [{"id":"ab","from":"a","to":"b","conductanceWPerK":10}]
+  }]
+}
+```
+
+The [Rust resolver](../../packages/core/src/modules.rs) takes module declarations for one world and returns registration indices in initialization order. A provider must precede its same-tick consumers. Registration order breaks ties between ready modules. Previous-tick observations come from snapshots and introduce no edge. The resolver reports the actual cycle separately from blocked consumers.
+
+These entry points are independent. A future world constructor must revalidate external values in Rust, bind the resulting providers and release initialized instances in reverse order if startup fails.

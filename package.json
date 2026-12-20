@@ -6,14 +6,14 @@
   "packageManager": "bun@1.4.5",
   "workspaces": ["packages/*"],
   "scripts": {
-    "build": "cargo build --workspace --locked && tsc --strict --noEmit --skipLibCheck packages/sdk/index.ts",
-    "test": "cargo test --workspace --locked",
+    "build": "cargo build --workspace --locked && tsc --target es2022 --moduleResolution bundler --module esnext --strict --noEmit --skipLibCheck packages/sdk/index.ts",
+    "test": "cargo test --workspace --locked && bun test benchmarks/preset.test.ts",
     "eval": "node --test benchmarks/*.test.mjs",
     "parity": "node benchmarks/parity.mjs",
     "playground": "bun packages/playground/build.mjs",
     "benchmark": "bun run eval && node benchmarks/run.mjs",
-    "format": "cargo fmt --all && biome format --write packages/sdk packages/playground/*.mjs benchmarks/campfire.test.mjs benchmarks/parity.mjs",
-    "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk packages/playground/*.mjs benchmarks/campfire.test.mjs benchmarks/parity.mjs",
+    "format": "cargo fmt --all && biome format --write packages/sdk packages/playground/*.mjs benchmarks/campfire.test.mjs benchmarks/parity.mjs benchmarks/preset.test.ts",
+    "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk packages/playground/*.mjs benchmarks/campfire.test.mjs benchmarks/parity.mjs benchmarks/preset.test.ts",
     "check": "bun run build && bun run lint && bun run test && bun run benchmark && bun run playground"
   },
   "devDependencies": {

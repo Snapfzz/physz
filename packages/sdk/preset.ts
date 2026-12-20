@@ -26,6 +26,8 @@ function numeric(value: unknown, path: string, min = 0) {
 
 /** Decode a JSON world into canonical input for the typed Rust validator. */
 export function decodeWorldPreset(json: string): ThermalPreset {
+	if (json.length > 4194304 || new TextEncoder().encode(json).length > 4194304)
+		throw new PresetError("$", "LimitExceeded");
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(json);

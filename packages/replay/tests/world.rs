@@ -105,3 +105,16 @@ fn same_trace_across_hosts() {
         }
     }
 }
+
+#[test]
+fn bounded_inputs_fail_before_stepping() {
+    assert!(ThermalWorld::create(WORLD, 3601).is_err());
+    assert!(ThermalWorld::create(&" ".repeat(4194305), 0).is_err());
+    let mut world = ThermalWorld::create(WORLD, 0).unwrap();
+    for _ in 0..65536 {
+        world.enqueue(1., "ab", "contact", 1.).unwrap();
+    }
+    assert!(world.enqueue(1., "ab", "contact", 0.).is_err());
+    world.reset();
+    world.enqueue(1., "ab", "contact", 0.).unwrap();
+}

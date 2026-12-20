@@ -38,7 +38,7 @@ function sample(
 
 function create(json: string, limit = 0) {
 	const preset = decodeWorldPreset(json);
-	if (!Number.isInteger(limit) || limit < 0 || limit > 0xffffffff)
+	if (!Number.isInteger(limit) || limit < 0 || limit > 3600)
 		throw RangeError("Invalid catch-up limit");
 	const raw = ThermalWorld.create(json, limit);
 	const listeners = new Set<(event: Event) => void>();
@@ -103,8 +103,14 @@ function create(json: string, limit = 0) {
 					: kind !== "conductance" || !Number.isFinite(value))
 			)
 				throw Error("Invalid command");
+			if (commands.length >= 1000000)
+				throw Error("Recording full. Export and reset before continuing.");
 			raw.enqueue(tick, link, kind, Number(value));
-			commands.push({ ...command });
+			commands.push(
+				command.kind === "contact"
+					? { tick, link, kind: "contact", value: command.value }
+					: { tick, link, kind: "conductance", value: command.value },
+			);
 		},
 		readState() {
 			check();

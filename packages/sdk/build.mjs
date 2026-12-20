@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { notices } from "./notices.mjs";
 
 const run = (name, ...args) => execFileSync(name, args, { stdio: "inherit" });
 const out = "dist/sdk";
@@ -38,12 +39,13 @@ writeFileSync(
 	out + "/package.json",
 	JSON.stringify({
 		name: "@snapfzz/physz",
-		version: "0.0.1",
+		version: JSON.parse(readFileSync("packages/sdk/package.json")).version,
+		private: true,
 		type: "module",
 		main: "./runtime.js",
 		types: "./runtime.d.ts",
 		license: "Apache-2.0",
-		files: ["*.js", "*.d.ts", "*.wasm", "LICENSE"],
+		files: ["*.js", "*.d.ts", "*.wasm", "LICENSE", "THIRD_PARTY_NOTICES"],
 	}),
 );
 copyFileSync("LICENSE", out + "/LICENSE");
@@ -60,3 +62,5 @@ run(
 	"--declaration",
 	out + "/runtime.ts",
 );
+
+writeFileSync(out + "/THIRD_PARTY_NOTICES", notices());

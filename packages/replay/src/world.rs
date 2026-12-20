@@ -41,6 +41,7 @@ pub struct ThermalWorld {
     initial: Vec<f64>,
     links: Vec<Link>,
     initial_links: Vec<Link>,
+    pending_count: usize,
     commands: BTreeMap<u64, Vec<(usize, Change)>>,
     events: Vec<f64>,
     modules: WorldModules<Contact>,
@@ -54,9 +55,15 @@ impl ThermalWorld {
         mode: Mode,
         provider: impl FnOnce() -> Contact,
     ) -> Result<Self, String> {
+        if json.len() > 4 * 1024 * 1024 {
+            return Err("LimitExceeded at $".into());
+        }
         let root = serde_json::from_str(json).map_err(|_| "InvalidJson at $")?;
         let input = validate(&root)?;
         let clock = Clock::new(input.hz.get(), mode).map_err(|_| "InvalidValue at hz")?;
+        if matches!(mode,Mode::Elapsed(limit) if limit.get()>3600) {
+            return Err("LimitExceeded at catchUp".into());
+        }
         let mut provider = Some(provider);
         let modules = WorldModules::start(
             &[
@@ -111,6 +118,7 @@ impl ThermalWorld {
             initial,
             initial_links: links.clone(),
             links,
+            pending_count: 0,
             commands: BTreeMap::new(),
             events: vec![],
             modules,
@@ -162,6 +170,7 @@ impl ThermalWorld {
             if let Some(links) = pending {
                 self.links = links;
                 for (i, change) in self.commands.remove(&tick).unwrap_or_default() {
+                    self.pending_count -= 1;
                     self.events.extend([
                         tick as f64,
                         i as f64,
@@ -212,6 +221,10 @@ impl ThermalWorld {
             "conductance" if value.is_finite() && value >= 0. => Change::Conductance(value),
             _ => return Err("InvalidCommand".into()),
         };
+        if self.pending_count + self.events.len() / 3 >= 65536 {
+            return Err("Command buffer full".into());
+        }
+        self.pending_count += 1;
         self.commands
             .entry(tick as u64)
             .or_default()
@@ -231,6 +244,7 @@ impl ThermalWorld {
         self.temperatures.clone_from(&self.initial);
         self.staged.clone_from(&self.initial);
         self.links.clone_from(&self.initial_links);
+        self.pending_count = 0;
         self.commands.clear();
         self.events.clear();
         self.fault = None;

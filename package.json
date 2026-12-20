@@ -10,6 +10,7 @@
     "test": "cargo test --workspace --locked && bun test ./benchmarks/preset.test.ts",
     "eval": "node --test benchmarks/*.test.mjs",
     "parity": "node benchmarks/parity.mjs",
+    "candidate": "bun run check && bun run parity && bun benchmarks/candidate.mjs && node benchmarks/budget.mjs",
     "sdk": "bun packages/sdk/build.mjs",
     "playground": "bun run sdk && bun packages/playground/build.mjs",
     "benchmark": "bun run eval && node benchmarks/run.mjs",

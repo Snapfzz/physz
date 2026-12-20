@@ -16,6 +16,9 @@ for (const [name, entry, template] of [
 	const code = await build.outputs[0].text();
 	if (!page.includes("<!-- app -->"))
 		throw new Error("Missing playground entry point");
+	const licenses = await Promise.all(
+		["LICENSE", "dist/sdk/THIRD_PARTY_NOTICES"].map((f) => Bun.file(f).text()),
+	);
 	const notice =
 		name === "elements"
 			? await Bun.file("node_modules/three/LICENSE").text()
@@ -25,7 +28,7 @@ for (const [name, entry, template] of [
 		page.replace(
 			"<!-- app -->",
 			() =>
-				`<script type="module">/*${notice}*/\n${code.replaceAll("</script", "<\\/script")}</script>`,
+				`<script type="module">/*${[...licenses, notice].join("\n").replaceAll("*/", "* /").replaceAll("</script", "<\\/script")}*/\n${code.replaceAll("</script", "<\\/script")}</script>`,
 		),
 	);
 	console.log(`Open dist/${name}.html`);

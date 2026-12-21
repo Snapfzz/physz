@@ -12,7 +12,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
 ### Next work in dependency order
 
-- [ ] F93 / RAIN-1 · Reconstruct a measured initial slope profile and test propagation on a held-out frame. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
+- [ ] F93 / RAIN-1 · Digitize the [720 ms slope profile](RESEARCH.md#f93-measured-propagation-protocol), freeze the propagation inputs and score the 840 ms observation. Reserve another event for independent validation. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
 - [ ] F98 / PROCESS-1 · Combine independent components with a declared spatial spectrum. Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.
 - [ ] F101 / PROCESS-4 · Exercise actual tile eviction and reload across engine adapters and compare whole-world restoration, including pending commands.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
@@ -22,7 +22,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F97 / RAIN-5 · Compare committed coordinates, normals and bed changes in fixed-camera captures. Recheck the offline ZIP, headless parity, failed ticks and hardware performance. Keep visual acceptance open while bands and plot seams remain.
 
 - [x] F76 · Verify [dense-profile](../../benchmarks/dense-profile.rs) with sorted, reversed and shuffled IDs at 2,048, 6,912 and 16,384 bodies.
-- [ ] F76 · Compare late relaxation with ordinary projection on mixed masses, opening contacts and irregular graphs. Track new rejections at identical budgets.
+- [x] F76 · Compare ordinary and late relaxation on 40 perforated grids with mixed masses and opening layers at identical budgets.
+- [ ] F76 · Extend mixed-mass controls to oblique networks and verify adapter parity.
 - [ ] F76 · Test a working set larger than physical RAM, dense connected groups and actual I/O failure. Measure allocator, solver and directory costs separately.
 
 ### Verified controls

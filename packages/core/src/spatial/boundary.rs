@@ -619,7 +619,7 @@ fn streamed_contact_groups() {
     let body = |id: u32| SphereState {
         sphere: [10. * f64::from(id / 2) + 2. * f64::from(id % 2), 0., 0., 1.],
         mass_kg: 1.,
-        velocity_mps: [if id % 2 == 0 { 4. } else { 0. }, 0., 0.],
+        velocity_mps: [if id.is_multiple_of(2) { 4. } else { 0. }, 0., 0.],
     };
     let directory: BTreeMap<_, _> = (2..258).map(|id| (id, id + 1000)).collect();
     let pages: Vec<_> = directory

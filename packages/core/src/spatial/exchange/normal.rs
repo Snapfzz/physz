@@ -69,6 +69,10 @@ fn unresolved(velocities: &[Vector], contacts: &[Constraint], tolerance_mps: f64
     })
 }
 
+fn relaxation(sweep: u32) -> f64 {
+    if sweep < 128 { 1. } else { 1.75 }
+}
+
 fn project(
     relaxation: f64,
     velocities: &mut [Vector],
@@ -464,7 +468,7 @@ impl ContactExchange {
             return None;
         }
         for sweep in 0..sweeps {
-            let relaxation = if sweep < 128 { 1. } else { 1.75 };
+            let relaxation = relaxation(sweep);
             project(relaxation, &mut velocities, &masses, &mut contacts)?;
             if unresolved(&velocities, &contacts, tolerance_mps) {
                 continue;
@@ -1006,3 +1010,7 @@ fn chain_vs_general() {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "mixed.rs"]
+mod mixed;

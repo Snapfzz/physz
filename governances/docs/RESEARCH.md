@@ -2538,3 +2538,33 @@ All nine cases passed on gumpbox-dev. A separate sorted run at side 32
 (16,384 bodies, 92,256 pairs) took 880.8 ms for one step with maximum
 component error 3.91e-9 m/s. This is a correctness check. It establishes
 neither frame rate nor performance on irregular, mixed-mass networks.
+
+### F76 mixed contact regression
+
+The [mixed projection test](../../packages/core/src/spatial/exchange/mixed.rs)
+uses 40 seeds on perforated Cartesian grids with 5–18 columns and masses
+of 1–8 kg. Layers separate at 1 m/s relative speed. Within each layer,
+subtract the response to positive normal impulses from the target drift.
+This constructs a known solution even when individual impulses are ambiguous.
+With 512 sweeps and 1e-9 m/s residual tolerance, ordinary projection accepted
+23 cases. Late relaxation preserved those 23 and accepted the remaining 17.
+Every accepted component was within 1e-7 m/s of the target. This isolates
+the iteration kernel. Oblique mixed-mass networks and adapter parity remain open.
+
+### F93 measured propagation protocol
+
+[Craeye et al., section III and Fig. 3](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+compare a measured radial slope profile with a later observation. Use panel
+(a) as input, panel (c) as the comparison and exclude the prediction in (b).
+Both trough locations have already been inspected. Reserve a separate event
+for independent validation if any parameters are tuned on this pair.
+
+Archive axis calibration, trace uncertainty, missing spans and sample spacing.
+Use the outgoing radial wave assumption explicitly. One instantaneous slope
+profile alone does not determine the initial velocity. Propagate over the
+120 ms interval, recording the transform conventions, radial window, spectral
+cutoff, damping and edge treatment. Freeze inputs before scoring. Compare
+the signed profile against a stationary copy of (a) on the common support.
+Report sensitivity to timing and discretization separately. Even a successful
+transfer only checks propagation after the impact transient. Retain the
+failed Gaussian impulse as a separate source-generation control.

@@ -194,6 +194,7 @@ function readouts(v: Input) {
 }
 for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
+let rainPhase = 0;
 let previousRain: number[] = [];
 function present() {
 	const { state } = app.readState();
@@ -205,7 +206,7 @@ function present() {
 		filmM3: number;
 	};
 	land.rainReceipts(soil.arrivals);
-	land.glints.update(soil.arrivals, previousRain, hz);
+	land.glints.update(soil.arrivals, previousRain, hz, rainPhase);
 	land.wetGround(soil.cells);
 	land.waterSlopes(slopes(state.waves as number[]));
 	text(
@@ -274,6 +275,7 @@ function reset(again = false) {
 	skin.needsUpdate = true;
 	swing.rotation.z = bag.rotation.y = 0;
 	land.lake.position.y = -0.25;
+	rainPhase = 0;
 	previousRain = [];
 	land.animate(0, inputs().heat, 0);
 	if (!again) record.length = 0;
@@ -288,6 +290,7 @@ function advance() {
 	try {
 		const lake = app.readState().state.lake as { arrivals: number[] };
 		result = app.step(input);
+		rainPhase = 0;
 		previousRain = lake.arrivals;
 	} catch (error) {
 		playing = false;
@@ -419,6 +422,7 @@ renderer.setAnimationLoop((now) => {
 				advance();
 				debt -= 1_000_000;
 			}
+			if (playing) rainPhase = Math.max(0, debt / 1_000_000);
 			present();
 		}
 

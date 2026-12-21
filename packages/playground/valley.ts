@@ -593,11 +593,17 @@ export function rainGlints() {
 	mesh.frustumCulled = false;
 	mesh.renderOrder = 2;
 	const transform = new T.Matrix4();
-	function update(current: number[], previous: number[], hz: number) {
+	function update(
+		current: number[],
+		previous: number[],
+		hz: number,
+		phase = 0,
+	) {
 		mesh.count = 0;
 		for (const rows of [current, previous]) {
 			for (let i = 2; i < rows.length; i += 8) {
-				const age = (rows === current ? 1 : 2) - hz * rows[i + 3];
+				const age = (rows === current ? 1 : 2) + phase - hz * rows[i + 3];
+				if (age < 0 || age >= 2) continue;
 				// Projected area encodes sample volume and age, never drop diameter.
 				const scale = Math.sqrt(Math.min(1, rows[i + 7] * 1e6) * (1 - age / 2));
 				transform.makeScale(scale, 1, scale);

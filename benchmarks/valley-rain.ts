@@ -121,6 +121,19 @@ for (const { basin } of reference.history) {
 		assert(data[i * 16] > 0 && data[i * 16] <= 1);
 		if (i % 64) assert(data[i * 16] > data[(i - 1) * 16]);
 	}
+	const before = rows.slice();
+	glints.update(rows, prior, hz, 0.5);
+	let visible = 0;
+	for (const source of [rows, prior]) {
+		for (let j = 2; j < source.length; j += 8) {
+			const age = (source === rows ? 1.5 : 2.5) - source[j + 3] * hz;
+			if (age >= 2) continue;
+			const scale = Math.sqrt(Math.min(1, source[j + 7] * 1e6) * (1 - age / 2));
+			assert.equal(data[visible++ * 16], Math.fround(scale));
+		}
+	}
+	assert.equal(glints.mesh.count, visible);
+	assert.deepEqual(rows, before);
 	prior = rows;
 }
 assert.deepEqual(run(0, true), reference);

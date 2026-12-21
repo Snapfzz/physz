@@ -1538,28 +1538,46 @@ try {
 			friction: 0.25,
 			evidence: "synthetic",
 		};
-		const site={parcel:"11",reach:"9",elevationMm:"2000",areaM2:1};
-const def={...blockInput,terrain:[site]};
-const {flowMg:_,...base}=recharge;
-const route={...base,reachMm:"2000",channel:{lengthM:100,widthM:4,manningN:0.05}};
-for(const rootCohesionPa of [0,6000]){
-const app=createWorld(def);
-try{
-const frames=[app.step([{catchment:{...recharge,flowMg:"0"}}]),app.step([{slope:{...slopeEdit,rootCohesionPa}}]),app.step([{catchment:route}])];
-const state=frames[2].state.entities as {bedMm:Record<string,string>;parcels:Record<string,string[]>};
-assert.equal(state.bedMm["9"],rootCohesionPa?"2000":"1000");
-assert.equal(state.parcels["10"][5],rootCohesionPa?"22627416998":"16000000000");
-verifyWorldReplay(def,app.recording(),frames);
-}finally{app.dispose();}
-}
-const bad=createWorld({...def,terrain:[{...site,areaM2:2}]});
-try{
-bad.step([{catchment:recharge}]);
-const before=bad.readState();
-assert.throws(()=>bad.step([{slope:slopeEdit}]),/terrain/);
-assert.equal(bad.readState(),before);
-}finally{bad.dispose();}
-const motion = [
+		const site = { parcel: "11", reach: "9", elevationMm: "2000", areaM2: 1 };
+		const def = { ...blockInput, terrain: [site] };
+		const { flowMg: _, ...base } = recharge;
+		const route = {
+			...base,
+			reachMm: "2000",
+			channel: { lengthM: 100, widthM: 4, manningN: 0.05 },
+		};
+		for (const rootCohesionPa of [0, 6000]) {
+			const app = createWorld(def);
+			try {
+				const frames = [
+					app.step([{ catchment: { ...recharge, flowMg: "0" } }]),
+					app.step([{ slope: { ...slopeEdit, rootCohesionPa } }]),
+					app.step([{ catchment: route }]),
+				];
+				const state = frames[2].state.entities as {
+					bedMm: Record<string, string>;
+					parcels: Record<string, string[]>;
+				};
+				assert.equal(state.bedMm["9"], rootCohesionPa ? "2000" : "1000");
+				assert.equal(
+					state.parcels["10"][5],
+					rootCohesionPa ? "22627416998" : "16000000000",
+				);
+				verifyWorldReplay(def, app.recording(), frames);
+			} finally {
+				app.dispose();
+			}
+		}
+		const bad = createWorld({ ...def, terrain: [{ ...site, areaM2: 2 }] });
+		try {
+			bad.step([{ catchment: recharge }]);
+			const before = bad.readState();
+			assert.throws(() => bad.step([{ slope: slopeEdit }]), /terrain/);
+			assert.equal(bad.readState(), before);
+		} finally {
+			bad.dispose();
+		}
+		const motion = [
 			block.step([{ catchment: recharge }]),
 			block.step([{ slope: slopeEdit }]),
 			block.step([{ slide }]),

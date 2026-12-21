@@ -86,7 +86,12 @@ export type Simulation = Header & {
 	modules: { provider: Provider; config: Record<string, never> }[];
 	links?: Link[];
 	parcelLedger?: string[];
-terrain?: {parcel:string;reach:string;elevationMm:string;areaM2:number}[];
+	terrain?: {
+		parcel: string;
+		reach: string;
+		elevationMm: string;
+		areaM2: number;
+	}[];
 	region?: string[];
 	stands?: {
 		anchor: string;
@@ -434,8 +439,8 @@ type Snapshot = {
 	serial: number;
 	parcels?: Record<string, string[]>;
 	regionPlan?: string[];
-	bedMm?:Record<string,string>;
-sway?: Record<string, number[]>;
+	bedMm?: Record<string, string>;
+	sway?: Record<string, number[]>;
 };
 
 function ledgerWords(values: string[]) {
@@ -712,22 +717,34 @@ function prepare(input: Simulation) {
 				String,
 			);
 	}
-	const terrain=new Map<string,{reach:string;areaM2:number}>();
-if(w.terrain!==undefined){
-requireAt(Array.isArray(w.terrain)&&w.terrain.length>0&&dispatch==="fixed","terrain");
-const bed:Record<string,string>={};
-for(const item of w.terrain){
-keys(item,"terrain","parcel reach elevationMm areaM2");
-const {parcel,reach,elevationMm,areaM2}=item;
-ledgerWords([parcel,reach,elevationMm]);
-positive(areaM2,"terrain.areaM2");
-requireAt(parcel!==reach&&initial.parcels?.[parcel]?.[2]==="4"&&initial.parcels?.[reach]?.[2]==="4"&&!terrain.has(parcel)&&!terrain.has(reach)&&!Object.hasOwn(bed,reach)&&!Object.hasOwn(bed,parcel),"terrain.mapping");
-bed[reach]=elevationMm;
-terrain.set(parcel,{reach,areaM2});
-}
-initial.bedMm=bed;
-}
-const stems = new Map<bigint, { material: Float64Array; evidence: string }>();
+	const terrain = new Map<string, { reach: string; areaM2: number }>();
+	if (w.terrain !== undefined) {
+		requireAt(
+			Array.isArray(w.terrain) && w.terrain.length > 0 && dispatch === "fixed",
+			"terrain",
+		);
+		const bed: Record<string, string> = {};
+		for (const item of w.terrain) {
+			keys(item, "terrain", "parcel reach elevationMm areaM2");
+			const { parcel, reach, elevationMm, areaM2 } = item;
+			ledgerWords([parcel, reach, elevationMm]);
+			positive(areaM2, "terrain.areaM2");
+			requireAt(
+				parcel !== reach &&
+					initial.parcels?.[parcel]?.[2] === "4" &&
+					initial.parcels?.[reach]?.[2] === "4" &&
+					!terrain.has(parcel) &&
+					!terrain.has(reach) &&
+					!Object.hasOwn(bed, reach) &&
+					!Object.hasOwn(bed, parcel),
+				"terrain.mapping",
+			);
+			bed[reach] = elevationMm;
+			terrain.set(parcel, { reach, areaM2 });
+		}
+		initial.bedMm = bed;
+	}
+	const stems = new Map<bigint, { material: Float64Array; evidence: string }>();
 	const modes = new Map<string, [number, number, number]>();
 	const feedback = new Set<string>();
 	const stands = new Map<string, BigInt64Array>();
@@ -1089,23 +1106,25 @@ const stems = new Map<bigint, { material: Float64Array; evidence: string }>();
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: terrain.size?"13":feedback.size
-				? "12"
-				: modes.size
-					? "11"
-					: stems.size
-						? "10"
-						: stands.size
-							? "9"
-							: Array.isArray(solar)
-								? "8"
-								: solar
-									? "7"
-									: schedule
-										? "6"
-										: packed
-											? "5"
-											: "4",
+			revision: terrain.size
+				? "13"
+				: feedback.size
+					? "12"
+					: modes.size
+						? "11"
+						: stems.size
+							? "10"
+							: stands.size
+								? "9"
+								: Array.isArray(solar)
+									? "8"
+									: solar
+										? "7"
+										: schedule
+											? "6"
+											: packed
+												? "5"
+												: "4",
 			phase: "integration",
 			config,
 			create() {
@@ -1137,8 +1156,8 @@ const stems = new Map<bigint, { material: Float64Array; evidence: string }>();
 											: { ...b },
 									),
 								};
-						if(prior.bedMm)s.bedMm={...prior.bedMm};
-const bodies = integrate(
+						if (prior.bedMm) s.bedMm = { ...prior.bedMm };
+						const bodies = integrate(
 							s,
 							gravity,
 							hz,
@@ -1212,11 +1231,19 @@ const bodies = integrate(
 									factor,
 								);
 								if (proposal.length) {
-									const site=terrain.get(d.parcel);
-if(site){
-s.bedMm![site.reach]=String(ledger!.loweredBed(BigInt(d.parcel),BigInt(prior.bedMm![site.reach]),site.areaM2,a.bulkDensityKgM3,a.verticalDepthM));
-}
-detached.push(Array.from(proposal, String));
+									const site = terrain.get(d.parcel);
+									if (site) {
+										s.bedMm![site.reach] = String(
+											ledger!.loweredBed(
+												BigInt(d.parcel),
+												BigInt(prior.bedMm![site.reach]),
+												site.areaM2,
+												a.bulkDensityKgM3,
+												a.verticalDepthM,
+											),
+										);
+									}
+									detached.push(Array.from(proposal, String));
 									emit({
 										kind: "detachment",
 										id: a.id,
@@ -1239,13 +1266,17 @@ detached.push(Array.from(proposal, String));
 							});
 						}
 						if (ledger) {
-							const routes = (changes as Edit[]).flatMap((edit) =>
-								{
-if(!("catchment" in edit))return [];
-const a=edit.catchment;
-return [{...a,reachMm:prior.bedMm?.[a.parcels[6]]??a.reachMm,outletMm:prior.bedMm?.[a.parcels[8]]??a.outletMm}];
-},
-							);
+							const routes = (changes as Edit[]).flatMap((edit) => {
+								if (!("catchment" in edit)) return [];
+								const a = edit.catchment;
+								return [
+									{
+										...a,
+										reachMm: prior.bedMm?.[a.parcels[6]] ?? a.reachMm,
+										outletMm: prior.bedMm?.[a.parcels[8]] ?? a.outletMm,
+									},
+								];
+							});
 							let routed = false;
 							const rows = (changes as Edit[]).flatMap((edit) => {
 								if ("convert" in edit) return [edit.convert];

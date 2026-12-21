@@ -171,10 +171,16 @@ export function createParcelLedger(initial: BigInt64Array) {
 		detach(ids: BigInt64Array, factor: number): BigInt64Array {
 			return ledger.detach(ids, factor);
 		},
-		loweredBed(parcel:bigint,bed:bigint,area:number,density:number,depth:number){
-return ledger.lowered_bed(parcel,bed,area,density,depth);
-},
-porePressure(ids: BigInt64Array, params: Float64Array): number {
+		loweredBed(
+			parcel: bigint,
+			bed: bigint,
+			area: number,
+			density: number,
+			depth: number,
+		) {
+			return ledger.lowered_bed(parcel, bed, area, density, depth);
+		},
+		porePressure(ids: BigInt64Array, params: Float64Array): number {
 			return ledger.pore_pressure(ids, params);
 		},
 		manning(ids: BigInt64Array, geometry: Float64Array, hz: number): bigint {

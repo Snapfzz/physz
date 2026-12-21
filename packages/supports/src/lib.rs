@@ -244,8 +244,17 @@ impl ParcelLedger {
             .ok_or_else(|| "Invalid slope detachment".into())
     }
 
-    pub fn lowered_bed(&self, parcel:i64, bed:i64, area:f64, density:f64, depth:f64)->Result<i64,String>{
-        self.0.lowered_bed(parcel,bed,area,density,depth).ok_or_else(||"Unresolved terrain removal".into())
+    pub fn lowered_bed(
+        &self,
+        parcel: i64,
+        bed: i64,
+        area: f64,
+        density: f64,
+        depth: f64,
+    ) -> Result<i64, String> {
+        self.0
+            .lowered_bed(parcel, bed, area, density, depth)
+            .ok_or_else(|| "Unresolved terrain removal".into())
     }
 
     pub fn pore_pressure(&self, ids: &[i64], params: &[f64]) -> Result<f64, String> {

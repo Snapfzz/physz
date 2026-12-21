@@ -167,6 +167,11 @@ fn main() {
             rmse(&p)
         );
     }
+    // Sensitivity only. The scored interval stays fixed at 120 ms.
+    for ms in 80..=160 {
+        let p = profile(f64::from(ms) / 1000., 2., 560, 1200.);
+        println!("ms={ms} trough_mm={} RMSE {:.7}", trough(&p), rmse(&p));
+    }
 }
 
 #[test]
@@ -183,6 +188,15 @@ fn transfer_regression() {
         assert!((a - b).abs() < 1e-4);
     }
     assert!(propagated < stationary);
+    for ms in [91, 92, 126, 127] {
+        let error = profile(f64::from(ms) / 1000., 2., 560, 1200.)
+            .iter()
+            .enumerate()
+            .map(|(i, x)| (x - trace(LATE, (60 + i) as f64 / 1000.)).powi(2))
+            .sum::<f64>();
+        assert!(error.is_finite());
+        assert_eq!(error < stationary, matches!(ms, 92 | 126));
+    }
     // Numerical fingerprint only. There is no certified measurement interval.
     assert!(fine.iter().all(|&s| s >= fine[131 - 60]));
 }

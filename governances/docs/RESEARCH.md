@@ -2650,7 +2650,12 @@ Halving both steps gave 0.0064739. Lowering the cutoff from 1200 to
 800 rad/m gave 0.0064610. All three placed the trough at 131 mm against
 128 mm from the traced curve. The earlier 127 mm was a visual estimate.
 At 80 and 160 ms the trough moved to 121 and 140 mm with RMSE 0.0130553
-and 0.0146303. These are sensitivity probes. A shared impact-time offset
+and 0.0146303. On the fine grid with cutoff 1200 rad/m, only 35 of 81 integer
+intervals from 80 to 160 ms beat the stationary reference, spanning
+92–126 ms. At 126 and 127 ms RMSE rose from 0.0086498 to 0.0089896
+while the trough stayed at 132 mm. Thus a 7 ms increase over the fixed
+120 ms interval reverses the comparison on this trace. These probes
+neither estimate camera timing uncertainty nor change the scored interval. A shared impact-time offset
 can cancel in a frame difference. The interframe uncertainty, trace error
 and surface film properties remain unresolved. The numerical regression
 does not establish physical acceptance or change the browser simulation.

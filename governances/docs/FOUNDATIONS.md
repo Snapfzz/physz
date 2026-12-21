@@ -18,6 +18,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 ### Next work in dependency order
 
 - [x] F93 / RAIN-1 · Trace the 720 and 840 ms observations and [compare propagation with stationary slopes](RESEARCH.md#f93-transfer-diagnostic).
+- [x] F93 / RAIN-1 · Sweep 81 timing probes and test both sampled crossings of stationary error in ring-transfer.
 - [ ] F93 / RAIN-1 · Obtain independent centreline picks and frame timing bounds. Check another event before adopting a source model. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
 - [x] F98 / PROCESS-1 · Combine ordered independent components and verify two-band spatial and temporal covariance over 16,384 seeds.
 - [ ] F98 / PROCESS-1 · Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.

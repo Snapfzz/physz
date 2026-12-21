@@ -268,3 +268,14 @@ for (const key of ["id", "temperatureK", "heatCapacityJPerK"]) {
 	delete invalid.modules[0].bodies[0][key];
 	assert.throws(() => sdk.create(JSON.stringify(invalid)));
 }
+
+for(const [c,watts,seconds] of [[0,2400,200],[100,0,2400],[10,100,600]]){
+const initial={kg:1,c};
+const expected=heat.sample(initial,watts,0,seconds,"water@2");
+let state=initial;
+for(let i=0;i<seconds;i++)state=heat.sample(state,watts,0,1,"water@2");
+assert(Math.abs(state.c-expected.c)<1e-9&&Math.abs(state.kg-expected.kg)<1e-12);
+assert.notEqual(state.kg+state.c,heat.sample(initial,watts,0,seconds).kg+heat.sample(initial,watts,0,seconds).c);
+}
+const boiled=heat.sample({kg:1,c:100},800,20,564,"water@2");
+assert(Math.abs(225600/(1-boiled.kg)/2256400-1)<=0.0005);

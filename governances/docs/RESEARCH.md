@@ -726,3 +726,19 @@ enthalpy model against fixed-pressure held-out data this quarter.
 The 100 s probe infers a constant coefficient and does not measure
 cooling across a complete interval. A variable-property candidate needs
 a full enthalpy difference check. Independent review remains open.
+
+## 2026-12-21 · F41 · Water with temperature bands
+
+Baseline 372e4ed. NIST Chemistry WebBook, water isobaric fluid properties,
+1 bar, 5 through 95 °C by 10 K, Cp column, seven digits. Use midpoint
+values in ten 10 K bands. Unlike the Shomate fit starting at 298 K,
+this covers cold liquid. Exact constant-band Newton cooling with the
+existing 5 W/K loss crosses at most ten bands. Keep the 100 °C phase
+boundary and 2256000 J/kg latent approximation. No pressure solver.
+
+Reserve [1.01325 bar enthalpy increments](https://webbook.nist.gov/cgi/fluid.cgi?Action=Data&Wide=on&ID=C7732185&Type=IsoBar&Digits=7&P=1.01325&THigh=92&TLow=2&TInc=10&RefState=DEF&TUnit=C&PUnit=bar&DUnit=kg%2Fm3&HUnit=kJ%2Fkg&WUnit=m%2Fs&VisUnit=uPa*s&STUnit=N%2Fm)
+at 2 through 92 °C by 10 K. Require ≤0.5% error in every increment,
+the four existing saturation intervals and ≤0.05% latent error.
+Require full heating and cooling across all bands to compose within
+1e-9 K and 1e-12 kg. The NIST tables share thermodynamic foundations,
+so this holdout checks interpolation, not independent laboratory evidence.

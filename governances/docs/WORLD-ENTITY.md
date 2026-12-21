@@ -471,3 +471,22 @@ one ledger transaction. Reporting detail does not control this calculation.
 This explicit model holds stand velocity constant during each step. It
 cannot resolve individual wakes or opposing motions within a stand. Use
 separate stands for different airflow and check convergence under finer steps.
+
+### Catchment routing
+
+In a ledger World call `world.step([{ catchment }])` on a subsequent tick
+after canopy deposition. The [World example](../../benchmarks/world.ts)
+uses five distinct parcel ID and owner pairs in order of surface water,
+soil water, aquifer, reach and outlet. These are resolved stationary water
+cells with zero reference energy and common density. Surface input is the
+same parcel that received throughfall and drainage. Never add rain again.
+Conflicting writes in the same tick fail.
+
+Supply decimal integer strings. capacityMg and fieldMg set soil capacity
+and field storage. intakeMg caps infiltration per routing step. Excess enters
+the reach. percolationMg limits recharge above field storage up to
+aquiferCapacityMg. flowMg limits export of previously stored reach water.
+Scale interval limits when changing cadence. reachMm must exceed outletMm
+on a common datum. This is a direction check. The model does not infer
+travel time from slope or simulate backwater. Continue routing during dry
+steps to drain stored water. Read the catchment event for interval fluxes.

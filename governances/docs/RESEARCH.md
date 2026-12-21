@@ -312,3 +312,18 @@ at equal speed and reversed at 4 m/s crown speed. The two World runs
 agreed at rest. With feedback the air retained more momentum on tick two.
 Air and support totals stayed at 2000000 micro N·s and replay matched.
 Individual wake effects, long-run stability and field data remain open.
+
+## 2026-12-21 · F82 · Discrete catchment storage
+
+Searched “Horton infiltration hydrologic cycle 1933 corrigendum” and
+“HEC soil moisture accounting tension storage percolation”. [Horton (1933)](https://doi.org/10.1029/TR014i001p00446)
+motivates separating infiltration from surface excess. The [HEC-HMS manual](https://www.hec.usace.army.mil/confluence/hmsdocs/hmstrm/canopy-surface-infiltration-and-runoff-volume/infiltration/soil-moisture-accounting-loss-model)
+describes multiple storage layers. PhysZ uses supplied interval caps and a
+single aquifer. No correction surfaced in this screen. Recheck 2027 Q1.
+
+At 0373c1a on gumpbox-dev the synthetic World test conserved 300 mg over
+two canopy updates and four routing steps. Soil retained 50 mg, aquifer
+30 mg, canopy 90 mg and vapor 20 mg. The outlet gained 0, 60, 50 and 0 mg.
+Replay matched. Invalid owner, repeated ID, inverted slope and excess field
+storage preserved the previous frame. No observed hydrograph was used.
+Calibration, seam timing and physical travel times remain unresolved.

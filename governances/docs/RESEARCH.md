@@ -742,3 +742,18 @@ the four existing saturation intervals and ≤0.05% latent error.
 Require full heating and cooling across all bands to compose within
 1e-9 K and 1e-12 kg. The NIST tables share thermodynamic foundations,
 so this holdout checks interpolation, not independent laboratory evidence.
+
+At 6058e14 on gumpbox-dev, the candidate passed 10800 comparisons
+including the 900-step campfire-v2 trace. SDK one-second composition
+matched longer steps on heating, cooling and approach to a band boundary.
+At 4afc6ef the four saturation errors in percent were −0.0170, −0.0227,
+−0.0295 and −0.0603. The nine fixed-pressure absolute errors were at most
+0.0107%. The SDK latent check passed. Source Cp values come from the
+[NIST isobar query](https://webbook.nist.gov/cgi/fluid.cgi?Action=Data&Wide=on&ID=C7732185&Type=IsoBar&Digits=7&P=1&TLow=5&THigh=95&TInc=10&RefState=DEF&TUnit=C&PUnit=bar&DUnit=kg%2Fm3&HUnit=kJ%2Fkg).
+
+Initial SDK growth exceeded 15%. Separate size profiles and LTO did
+not resolve it. Restored normal release flags, shared the sample bridge
+and compacted generated glue with Bun. Final growth was 14.443%.
+Keep v2 opt-in pending independent review and apparatus calibration.
+Select v1 for historical traces. Its strict upper-interval failure remains.
+The Playground still defaults to v1. Revisit before default adoption.

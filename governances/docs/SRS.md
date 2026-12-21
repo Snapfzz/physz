@@ -150,7 +150,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 
 ### LAB · F41–F46
 
-- LAB-1. The reference shall use the [campfire assumptions](../../benchmarks/README.md#campfire-and-water), clamp remaining mass at zero and allow cooling after boiling. Reject invalid inputs before advancing. For property acceptance compare effective specific heat with each 20 K saturation enthalpy interval from 20 to 100 °C within 0.5% and latent heat at 100 °C within 0.05%. Preserve the constant-property reference separately.
+- LAB-1. The reference shall use the [campfire assumptions](../../benchmarks/README.md#campfire-and-water), clamp remaining mass at zero and allow cooling after boiling. Reject invalid inputs before advancing. For property acceptance compare effective specific heat with each 20 K saturation enthalpy interval from 20 to 100 °C within 0.5% and latent heat at 100 °C within 0.05%. Preserve the constant-property reference separately. Select water@2 explicitly. Integrate band crossings in the direction of travel and apply only post-boiling surplus to evaporation. Preserve water@1 by default.
 - LAB-2. The offline UI shall show temperature, mass, net heat and a five-minute trace. Support pause, reset, 30-second stepping and accelerated playback. Reset retains controls and clears elapsed time and history. Start paused for reduced motion.
 - LAB-3. Failed evaluations shall stop the benchmark command. Record model timings separately from rendering, with versioned workloads and revision metadata.
 - LAB-4. Before switching the playground to production solvers, compare identical input events at one-second boundaries against the reference and report the first divergent checkpoint. Document target precision before accepting a backend.

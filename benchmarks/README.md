@@ -183,3 +183,21 @@ In an isolated C++ game project install only the test variant as `Plugins/PhysZ`
 ### Browser delivery through the first thermal step
 
 Run `bun run candidate` in a clean checkout, then `PLAYWRIGHT_HOST=/path/to/host node benchmarks/browser-load.ts` with Playwright and its matching Chromium, Firefox and WebKit binaries installed in the test environment. Save the emitted JSON with its commit. The benchmark binds a temporary loopback HTTP server and serves only generated SDK JavaScript and a blank document. Each case gets a fresh browser context with caching disabled by the server. It counts gzip response bodies for SDK module requests, including embedded WASM. The document, preset supplied by the harness, headers, TLS, transport overhead, bundlers and production caching are outside this protocol.
+
+### Variable water heat capacity
+
+After SDK build, select the experimental profile explicitly.
+
+```ts
+const thermal = await initializeThermal();
+const next = thermal.sample({ kg: 1, c: 20 }, 2400, 20, 1, "water@2");
+```
+
+Inputs are kg, °C, delivered watts, ambient °C and seconds. The result
+includes input joules before losses. Persist the profile with the inputs.
+The fifth argument defaults to water@1. Rust callers use Water::advance_v2.
+Replay campfire-v2 uses the same initial state, forcing and one-second
+clock as campfire-v1. Its parity reference is the SDK sample path.
+Run `cargo test -p physz-thermal --lib water_v2_properties -- --nocapture`
+for the separate enthalpy check. Use the SDK suite for composition and
+vaporization. The original water:check still evaluates the legacy profile.

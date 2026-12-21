@@ -71,7 +71,9 @@ fn fine_grid_matches_subcycling_and_checkpoint_restart() {
             assert_eq!(fine.ledger().read(id), multi.ledger().read(id));
             assert_eq!(restart.ledger().read(id), multi.ledger().read(id));
         }
-        restart = multi.clone();
+        let bytes = multi.checkpoint();
+        restart = region(4).restore(boundary * 4, &bytes).unwrap();
+        assert_eq!(restart.checkpoint(), bytes);
     }
     assert_eq!(
         multi.ledger().read(3).unwrap().inventory,
@@ -142,4 +144,60 @@ fn invalid_cadences_and_duplicate_authorities_fail_at_creation() {
     ] {
         assert!(Region::new(120.try_into().unwrap(), 8, storage(1), &providers, 8).is_err());
     }
+}
+
+#[test]
+fn checkpoint_rejects_malformed_or_incompatible_state() {
+    let mut source = region(4);
+    source.commit(&transfers(&source)).unwrap();
+    let bytes = source.checkpoint();
+    let template = region(4);
+    assert!(template.restore(3, &bytes).is_err());
+    assert!(template.restore(8, &bytes).is_err());
+    assert!(region(1).restore(4, &bytes).is_err());
+    for n in 0..bytes.len() {
+        assert!(template.restore(4, &bytes[..n]).is_err());
+        let mut damaged = bytes.clone();
+        damaged[n] ^= 1;
+        assert!(template.restore(4, &damaged).is_err());
+    }
+    let mut extended = bytes.clone();
+    extended.push(0);
+    assert!(template.restore(4, &extended).is_err());
+    assert_eq!(template.ledger().tick(), 0);
+    assert_eq!(source.checkpoint(), bytes);
+}
+
+#[test]
+fn checkpoint_resumes_in_fresh_process() {
+    use std::{env, fs, process::Command};
+    const CHILD: &str = "PHYSZ_TEST_REGION_RESTORE_DIR";
+    if let Some(dir) = env::var_os(CHILD) {
+        let path = std::path::PathBuf::from(dir);
+        let bytes = fs::read(path.join("before")).unwrap();
+        let mut resumed = region(4).restore(600, &bytes).unwrap();
+        for _ in 0..150 {
+            resumed.commit(&transfers(&resumed)).unwrap();
+        }
+        fs::File::create_new(path.join("after")).and_then(|mut file| std::io::Write::write_all(&mut file, &resumed.checkpoint())).unwrap();
+        return;
+    }
+    let dir = env::temp_dir().join(format!("physz-region-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let mut uninterrupted = region(4);
+    for _ in 0..150 {
+        uninterrupted.commit(&transfers(&uninterrupted)).unwrap();
+    }
+    fs::write(dir.join("before"), uninterrupted.checkpoint()).unwrap();
+    let status = Command::new(env::current_exe().unwrap())
+        .args(["--exact", "checkpoint_resumes_in_fresh_process"])
+        .env(CHILD, &dir)
+        .status().unwrap();
+    for _ in 0..150 {
+        uninterrupted.commit(&transfers(&uninterrupted)).unwrap();
+    }
+    let actual = fs::read(dir.join("after"));
+    fs::remove_dir_all(dir).unwrap();
+    assert!(status.success());
+    assert_eq!(actual.unwrap(), uninterrupted.checkpoint());
 }

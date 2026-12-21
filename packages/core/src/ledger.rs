@@ -133,6 +133,52 @@ impl Ledger {
         self.parcels.get(&parcel).copied()
     }
 
+    pub(crate) fn layout(&self, bytes: &mut Vec<u8>) {
+        for value in self.budget.components() {
+            bytes.extend(value.to_le_bytes());
+        }
+        bytes.extend((self.parcels.len() as u64).to_le_bytes());
+        for (&id, r) in &self.parcels {
+            for word in [id, r.owner, r.revision, r.kind as u64, r.count, r.resolution_um] {
+                bytes.extend(word.to_le_bytes());
+            }
+            for value in r.uncertainty.components() {
+                bytes.extend(value.to_le_bytes());
+            }
+        }
+    }
+
+    pub(crate) fn write_inventories(&self, bytes: &mut Vec<u8>) {
+        for r in self.parcels.values() {
+            for value in r.inventory.components() {
+                bytes.extend(value.to_le_bytes());
+            }
+        }
+    }
+
+    /// Regional exchanges are internal, so all five totals must match the template.
+    pub(crate) fn restored(&self, tick: u64, bytes: &[u8]) -> Option<Self> {
+        let (rows, tail) = bytes.as_chunks::<40>();
+        if !tail.is_empty() || rows.len() != self.parcels.len() {
+            return None;
+        }
+        let mut candidate = self.clone();
+        let mut balance = [0_i128; 5];
+        for (r, row) in candidate.parcels.values_mut().zip(rows) {
+            let after = row.as_chunks::<8>().0;
+            let values = std::array::from_fn(|i| i64::from_le_bytes(after[i]));
+            if values[0] < 0 {
+                return None;
+            }
+            for (i, before) in r.inventory.components().into_iter().enumerate() {
+                balance[i] += i128::from(values[i]) - i128::from(before);
+            }
+            r.inventory = Inventory::from(values);
+        }
+        candidate.tick = tick;
+        (balance == [0; 5]).then_some(candidate)
+    }
+
     pub fn counts(&self) -> BTreeMap<Representation, u128> {
         let mut totals = BTreeMap::new();
         for record in self.parcels.values() {

@@ -31,6 +31,7 @@ pub struct Exchange {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum RegionError {
+    Checkpoint,
     Schedule,
     Interval,
     Missing,
@@ -100,6 +101,48 @@ impl Region {
 
     pub fn ledger(&self) -> &Ledger {
         &self.ledger
+    }
+
+    fn checkpoint_header(&self, tick: u64) -> Vec<u8> {
+        let mut bytes = b"PHYSZRG1".to_vec();
+        bytes.extend(tick.to_le_bytes());
+        bytes.extend(self.hz.get().to_le_bytes());
+        bytes.extend(self.period.to_le_bytes());
+        bytes.extend((self.providers.len() as u64).to_le_bytes());
+        for p in self.providers.values() {
+            for word in [p.id, p.revision, p.from, p.to] {
+                bytes.extend(word.to_le_bytes());
+            }
+            bytes.extend(p.period.to_le_bytes());
+            bytes.extend(p.stability_limit.to_le_bytes());
+        }
+        self.ledger.layout(&mut bytes);
+        bytes
+    }
+
+    /// Deterministic little-endian snapshot of the committed exchange state.
+    pub fn checkpoint(&self) -> Vec<u8> {
+        let mut bytes = self.checkpoint_header(self.ledger.tick());
+        self.ledger.write_inventories(&mut bytes);
+        bytes
+    }
+
+    /// Restore against a trusted region definition and an independently supplied boundary.
+    pub fn restore(&self, tick: u64, bytes: &[u8]) -> Result<Self, RegionError> {
+        let elapsed = tick.checked_sub(self.ledger.tick()).ok_or(RegionError::Interval)?;
+        if !elapsed.is_multiple_of(u64::from(self.period)) {
+            return Err(RegionError::Interval);
+        }
+        let header = self.checkpoint_header(tick);
+        let data = bytes.strip_prefix(header.as_slice()).ok_or(RegionError::Checkpoint)?;
+        let ledger = self.ledger.restored(tick, data).ok_or(RegionError::Checkpoint)?;
+        Ok(Self {
+            hz: self.hz,
+            ledger,
+            period: self.period,
+            providers: self.providers.clone(),
+            steps: self.steps,
+        })
     }
 
     pub fn plan(&self) -> Result<Vec<Window>, RegionError> {

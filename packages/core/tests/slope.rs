@@ -57,3 +57,21 @@ fn pressure_tracks_resolved_drainable_mass() {
             .is_none()
     );
 }
+
+#[test]
+fn failure_boundary_preserves_inventory_without_duplicate_handoff(){
+    use physz_core::ledger::PackedLedger;
+    let mut words=[0;21];
+    words[5..16].copy_from_slice(&[11,7,1,4,12,1000,2000000000,321,40,-50,60]);
+    let mut ledger=PackedLedger::new(&words).unwrap();
+    let ids=[11,7,1,12];
+    assert!(ledger.detach(&ids,1.).unwrap().is_empty());
+    assert!(ledger.detach(&ids,f64::NAN).is_none());
+    assert!(ledger.detach(&[11,7,2,12],0.9).is_none());
+    let mut batch=vec![0,1];
+    batch.extend(ledger.detach(&ids,0.9).unwrap());
+    ledger.commit(&batch).unwrap();
+    assert_eq!(ledger.read(11).unwrap()[6..11],words[11..16]);
+    assert!(ledger.detach(&ids,0.9).is_none());
+    assert!(ledger.detach(&[11,12,2,13],0.9).is_none());
+}

@@ -232,6 +232,10 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
+    pub fn detach(&self,ids:&[i64],factor:f64)->Result<Vec<i64>,String>{
+        self.0.detach(ids,factor).ok_or_else(||"Invalid slope detachment".into())
+    }
+
     pub fn pore_pressure(&self, ids: &[i64], params: &[f64]) -> Result<f64, String> {
         self.0
             .pore_pressure(ids, params)

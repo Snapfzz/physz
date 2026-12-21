@@ -403,6 +403,26 @@ impl PackedLedger {
         Some(result)
     }
 
+    /// Transfer a whole resolved cell to a body owner at the failure boundary.
+    /// The representation change itself supplies no impulse or energy.
+    pub fn detach(&self, ids:&[i64], factor:f64)->Option<Vec<i64>>{
+        let &[parcel,owner,revision,body_owner]=ids else{return None};
+        let mut next=self.0.read(parcel.try_into().ok()?)?;
+        if !factor.is_finite() || factor<0.0 || owner==body_owner || body_owner<=0
+            || next.owner!=owner.try_into().ok()? || next.revision!=revision.try_into().ok()?
+            || next.kind!=Representation::Cell || next.inventory.mass<=0
+            || next.uncertainty!=Inventory::default(){return None;}
+        if factor>=1.0{return Some(Vec::new());}
+        next.owner=body_owner as u64;
+        next.revision=revision.checked_add(1)? as u64;
+        next.kind=Representation::Body;
+        next.count=1;
+        let mut row=vec![parcel,owner];
+        row.extend(Self::encode(next));
+        row.extend([0;5]);
+        Some(row)
+    }
+
     fn water_mass(&self, id: i64, owner: i64) -> Option<i64> {
         let r = self.0.read(id.try_into().ok()?)?;
         (r.owner == owner.try_into().ok()?

@@ -1572,7 +1572,9 @@ try {
 		try {
 			bad.step([{ catchment: recharge }]);
 			const before = bad.readState();
-			assert.throws(() => bad.step([{ slope: slopeEdit }]), { cause: "Unresolved terrain removal" });
+			assert.throws(() => bad.step([{ slope: slopeEdit }]), {
+				cause: "Unresolved terrain removal",
+			});
 			assert.equal(bad.readState(), before);
 		} finally {
 			bad.dispose();

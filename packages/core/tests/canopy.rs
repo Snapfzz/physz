@@ -59,6 +59,15 @@ fn air_and_fixed_support_share_one_impulse() {
         let mut region = Region::new(1.try_into().unwrap(), 1, ledger, &[link], 1).unwrap();
         let window = region.plan().unwrap()[0];
         assert!(wind(&region, window, 1., f64::NAN).is_none());
+        if speed==2 && area==1.0 {
+            use physz_core::canopy::moving_wind;
+            let response=|rows:&[f64]|moving_wind(&region,window,1.,area,rows).unwrap().amount.momentum[0];
+            assert_eq!(response(&[1.,2.,0.]),0);
+            assert_eq!(response(&[1.,-1.,0.,3.,3.,0.]),0);
+            assert_eq!(response(&[1.,4.,0.]),-1000000);
+            assert_eq!(response(&[1.,-2.,0.]),2666667);
+            assert!(moving_wind(&region,window,1.,area,&[0.,0.,0.]).is_none());
+        }
         let impulse = wind(&region, window, 1., area).unwrap();
         region.commit(&[impulse]).unwrap();
         assert_eq!(

@@ -405,6 +405,10 @@ impl PackedLedger {
 
     /// Six parcel/owner pairs, then rain, capacity, cover ppm and evaporation demand.
     pub fn canopy(&self, words: &[i64], hz: u32, density: f64, area: f64) -> Option<Vec<i64>> {
+        self.moving_canopy(words,hz,density,area,&[])
+    }
+
+    pub fn moving_canopy(&self,words:&[i64],hz:u32,density:f64,area:f64,crowns:&[f64])->Option<Vec<i64>>{
         use crate::region::{Exchange, Provider, Region};
         let &[rain, capacity, cover, demand] = words.get(12..)? else {
             return None;
@@ -461,7 +465,7 @@ impl PackedLedger {
                 },
             })
             .collect();
-        let drag = crate::canopy::wind(&region, plan[4], density, area)?;
+        let drag = crate::canopy::moving_wind(&region, plan[4], density, area,crowns)?;
         batch.push(drag);
         let mut result = masses.to_vec();
         result.push(w.retained);

@@ -40,7 +40,7 @@ Owner: PhysZ maintainers. Implementation bdd6a13 and lifecycle checks d77e36a. S
 | F55 | Compose isolated physics applications | F08,F13 | APP-1 | Two worlds, failed construction, [reset subscriptions, nested disposal and aggregated teardown errors](../../benchmarks/framework.ts) |
 | F56 | Inject replaceable providers | F55 | APP-2 | [Dependency snapshot on reset](../../benchmarks/framework.ts) · missing, duplicate and cyclic dependency rejection · [Rust scheduler](../../packages/core/src/modules.rs) · 256-provider chain and cycle in [WASM](../../benchmarks/framework.ts) and [C](../../benchmarks/native.c) |
 | F57 | Resolve versioned material profiles | F56 | APP-3 | [Sand and padding limits](../../benchmarks/fixtures/material-v1.txt) across Rust, WASM and C · [custom resolver isolation](../../benchmarks/framework.ts) |
-| F58 | Schedule a physics pipeline | F55,F56 | APP-4 | [Full-batch command routing and replay](../../benchmarks/framework.ts), loads, contacts, deformation, committed events |
+| F58 | Schedule a physics pipeline | F55,F56 | APP-4 | [Command routing, replay and invalid data rollback](../../benchmarks/framework.ts), loads, contacts, deformation, committed events |
 | F59 | Register independent plugins | F58 | APP-5 | External consumer composes thermal and mechanics providers · [Dependency and callback isolation](../../benchmarks/framework.ts) |
 | F60 | Run without graphics | F59 | APP-6 | [Headless and interactive equivalence](../../benchmarks/framework.ts) at 30, 60 and 120 fps |
 | F61 | Replay inputs across domains | F58 | APP-7 | [Bounded replay](../../benchmarks/fixtures/replay-driver-v1.txt), first divergent tick and [cleanup failures](../../benchmarks/framework.ts) |

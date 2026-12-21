@@ -87,7 +87,13 @@ export interface Application {
 	dispose(): void;
 }
 
-function check(value: unknown): asserts value is Value {
+function checkArray(value: readonly unknown[]) {
+	const keys = Object.keys(value);
+	if (keys.length !== value.length || keys.some((key, i) => key !== String(i)))
+		throw TypeError("Expected a dense array without extra properties");
+}
+
+function check(value: unknown, seen?: WeakSet<object>): asserts value is Value {
 	if (
 		value === null ||
 		typeof value === "boolean" ||
@@ -96,12 +102,19 @@ function check(value: unknown): asserts value is Value {
 	)
 		return;
 	if (typeof value !== "object") throw TypeError("Expected finite data");
+	seen ??= new WeakSet();
+	if (seen.has(value)) {
+		if (!Object.isFrozen(value)) throw TypeError("Cyclic state");
+		return;
+	}
+	seen.add(value);
 	if (Array.isArray(value)) {
-		for (const v of value) check(v);
+		checkArray(value);
+		for (const v of value) check(v, seen);
 	} else {
 		if (Object.getPrototypeOf(value) !== Object.prototype)
 			throw TypeError("Expected a data record");
-		for (const v of Object.values(value)) check(v);
+		for (const v of Object.values(value)) check(v, seen);
 	}
 	Object.freeze(value);
 }
@@ -129,6 +142,7 @@ function capture(
 		return known;
 	}
 	if (Array.isArray(value)) {
+		checkArray(value);
 		const result: Value[] = [];
 		seen.set(value, result);
 		const before = Array.isArray(prior) ? prior : undefined;

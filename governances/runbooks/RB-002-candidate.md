@@ -11,6 +11,10 @@ The thermal candidate remains private. Engineering checks do not authorize publi
 | F18 | PERF-1–3 | PhysZ 497af6a. [Candidate report](../../benchmarks/results/sdk-pair-v2-497af6a.json) and [reference](../../benchmarks/results/sdk-pair-v2-f8bcf31.json). The 100-pair p95 includes input and snapshot copies. Gzip refers to the five loaded ESM files. Report memory separately. No absolute memory ceiling has been approved. |
 | F19 | REL-1–4 | Same revision. Clean locked build, 34 tests, SDK lifecycle checks, 7,200 parity comparisons, notice generation, two offline installations and removals passed. The reference is provisional and requires review before release. |
 
+## Framework release check
+
+For a framework release including World radiation, run `bun run release:check` after the locked install. This runs the offline candidate checks and then enforces the registered field thresholds. A nonzero exit blocks acceptance. Preserve the `surfrad-closure-v1` JSON line with the tested commit even on failure. Require all seven distinct site and day combinations, adequate coverage and `accepted: true`. A missing report leaves the review incomplete. Complete the remaining manual reviews and RB-003 before publishing.
+
 ## Reproduce
 
 1. In an isolated, clean checkout follow [RB-001](RB-001-check.md). Run `bun install --frozen-lockfile` then `bun run candidate`. Save the final JSON outside the checkout. Reject incomplete reports, p95 at or above the configured 100-pair limit or compressed growth over the configured threshold. Review changes to the file list, workload and machine before accepting comparisons.

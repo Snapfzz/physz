@@ -597,3 +597,12 @@ candidate regression check passed after recording all three absolute
 bias baselines rounded upward to 0.001 W/m² as drift ceilings. These
 ceilings replace the previous two-site exception list for regression only.
 No solver changes or fitted offsets. Retain the 20 W/m² acceptance limit.
+
+## 2026-12-21 · F84 / REL-1 · Release decision
+
+At 624fb2b on gumpbox-dev, `bun run release:check` completed candidate
+regression checks and exited 1 on strict solar acceptance. Both passes
+emitted the same [station report](../../benchmarks/results/surfrad-closure-v1-624fb2b.json).
+Defer cross-site acceptance. The three summer failures persist. No model
+change, independent sign-off or release approval. Radiation maintainers
+review by 2027 Q1 or earlier on revised NOAA observations.

@@ -101,7 +101,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 
 ### REL · F19 and all release candidates
 
-- REL-1. Run the [locked validation workflow](../runbooks/RB-001-check.md) from a clean checkout. Ship only after all mandatory feature tests pass, artifacts match version metadata and rollback to the previous approved build has been rehearsed. Block a first release until removal and clean reinstall have been tested.
+- REL-1. Run the [locked validation workflow](../runbooks/RB-001-check.md) from a clean checkout. Ship only after all mandatory feature tests pass, artifacts match version metadata and rollback to the previous approved build has been rehearsed. Block a first release until removal and clean reinstall have been tested. For releases including World radiation, require a successful `bun run release:check` and retain the versioned station report even when acceptance fails.
 - REL-2. Keep the runtime offline and telemetry-free. Validate external configuration, bounded buffer sizes and IDs. Do not store secrets, user identifiers or private traces in shared reports. Handle security disclosures privately under [governance](../README.md).
 - REL-3. Retain Apache-2.0 notices and review transitive licenses per target. Version presets independently. Document migration and deprecation before breaking public contracts. Require explicit owner approval to publish.
 - REL-4. Each new model requires validity limits, units, independent reference, edge cases, tolerance and benchmark workload. Each change shall cite the FDD row, requirement IDs and acceptance evidence. Track unresolved failures and superseding decisions in the engineering record.

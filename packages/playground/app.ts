@@ -39,44 +39,50 @@ const flames = shapes(
 );
 const steam = shapes("steam", 3, () => "<path/>");
 const bubbles = shapes("bubbles", 10, () => '<circle r="3"/>');
-const models=["water@1","water@2"] as const;
-const selector=$("profile") as HTMLSelectElement;
-let samples: {kg:number;c:number;trace:number[]}[];
-let elapsed:number;
+const models = ["water@1", "water@2"] as const;
+const selector = $("profile") as HTMLSelectElement;
+let samples: { kg: number; c: number; trace: number[] }[];
+let elapsed: number;
 let running = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let last = performance.now();
-function reset(){
-samples=models.map(()=>({kg:number("amount"),c:20,trace:[20]}));
-elapsed=0;
-fraction=0;
-last=performance.now();
-draw();
+function reset() {
+	samples = models.map(() => ({ kg: number("amount"), c: 20, trace: [20] }));
+	elapsed = 0;
+	fraction = 0;
+	last = performance.now();
+	draw();
 }
-function dry(){return samples.every(s=>!s.kg);}
-function tick(seconds:number){
-const power=number("power"),air=number("air");
-while(seconds>0&&!dry()){
-const dt=Math.min(seconds,1);
-for(const [i,state] of samples.entries()){
-if(!state.kg)continue;
-const next=advance(state,power,air,dt,models[i]);
-state.c=next.c;
-state.kg=next.kg;
-state.trace.push(state.c);
-if(state.trace.length>301)state.trace.shift();
+function dry() {
+	return samples.every((s) => !s.kg);
 }
-elapsed+=dt;
-seconds-=dt;
+function tick(seconds: number) {
+	const power = number("power"),
+		air = number("air");
+	while (seconds > 0 && !dry()) {
+		const dt = Math.min(seconds, 1);
+		for (const [i, state] of samples.entries()) {
+			if (!state.kg) continue;
+			const next = advance(state, power, air, dt, models[i]);
+			state.c = next.c;
+			state.kg = next.kg;
+			state.trace.push(state.c);
+			if (state.trace.length > 301) state.trace.shift();
+		}
+		elapsed += dt;
+		seconds -= dt;
+	}
+	if (dry()) running = false;
+	draw();
 }
-if(dry())running=false;
-draw();
-}
-selector.onchange=draw;
+selector.onchange = draw;
 function draw() {
-	for(const [i,s] of samples.entries()){
-text("reading"+i,s.kg?`${s.c.toFixed(3)} °C · ${(s.kg*1000).toFixed(2)} g`:"Dry");
-}
-const { kg, c,trace } = samples[selector.selectedIndex],
+	for (const [i, s] of samples.entries()) {
+		text(
+			"reading" + i,
+			s.kg ? `${s.c.toFixed(3)} °C · ${(s.kg * 1000).toFixed(2)} g` : "Dry",
+		);
+	}
+	const { kg, c, trace } = samples[selector.selectedIndex],
 		power = number("power"),
 		air = number("air");
 	const net = power - loss * (c - air);
@@ -84,7 +90,9 @@ const { kg, c,trace } = samples[selector.selectedIndex],
 	text(
 		"status",
 		!kg
-			? (dry()?"Dry · reset":"Dry")
+			? dry()
+				? "Dry · reset"
+				: "Dry"
 			: boiling
 				? "Boiling"
 				: Math.abs(net) < 0.5

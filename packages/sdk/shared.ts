@@ -40,6 +40,7 @@ import {
 	observed_transition,
 	ParcelLedger,
 	pressure,
+	pressure_budget,
 	profile_gravity,
 	rain_spectrum,
 	registry_edit,
@@ -431,6 +432,9 @@ export const runoffStep: (input: Float64Array) => Float64Array = runoff;
 
 export const erosionStep: (input: Float64Array) => Float64Array = erosion;
 export const wavesStep: (input: Float64Array) => Float64Array = waves;
+/** Per mode: height, speed, initial and final energy, work, signed remainder (J/m²). */
+export const pressureWaveBudget: (input: Float64Array) => Float64Array =
+	pressure_budget;
 export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;
 export const rainSpectrum: (input: Float64Array) => Float64Array =
 	rain_spectrum;

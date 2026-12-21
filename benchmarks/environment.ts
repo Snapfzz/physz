@@ -4,6 +4,7 @@ import {
 	erosionStep,
 	fieldSpectrum,
 	fieldStep,
+	pressureWaveBudget,
 	pressureWaveStep,
 	rainArrivals,
 	rippleProfile,
@@ -1337,6 +1338,7 @@ for (const nu of [0, 1e-6]) {
 		half.set(modes.subarray(2), 2);
 		const mid = pressureWaveStep(half);
 		const end = pressureWaveStep(modes);
+		const budget = pressureWaveBudget(modes);
 		for (const j of [0, 1]) {
 			const i = 2 + 4 * j;
 			const a = modes[i + 3];
@@ -1345,9 +1347,18 @@ for (const nu of [0, 1e-6]) {
 			const input = (-modes[i + 1] * dt * (a + 4 * b + c)) / 12;
 			supplied ||= input > 0;
 			returned ||= input < 0;
+			const offset = 6 * j;
+			assert.equal(budget[offset], end[2 * j]);
+			assert.equal(budget[offset + 1], c);
+			assert(Math.abs(budget[offset + 2] - energy(i)) < 1e-12);
+			assert(Math.abs(budget[offset + 4] - input) < 1e-12);
 			work[j] += input;
-			loss[j] += (1000 * nu * modes[i] * dt * (a * a + 4 * b * b + c * c)) / 3;
+			const dissipated =
+				(1000 * nu * modes[i] * dt * (a * a + 4 * b * b + c * c)) / 3;
+			assert(Math.abs(budget[offset + 5] - dissipated) < 1e-12);
+			loss[j] += dissipated;
 			modes.set(end.subarray(2 * j, 2 * j + 2), i + 2);
+			assert(Math.abs(budget[offset + 3] - energy(i)) < 1e-12);
 			const residual = initial[j] + work[j] - loss[j] - energy(i);
 			assert(Math.abs(residual) < 1e-12);
 		}

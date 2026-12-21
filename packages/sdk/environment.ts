@@ -637,6 +637,7 @@ export {
 	fieldSpectrum,
 	fieldStep,
 	guidedBedStep,
+	pressureWaveBudget,
 	pressureWaveStep,
 	rainArrivals,
 	rippleProfile,

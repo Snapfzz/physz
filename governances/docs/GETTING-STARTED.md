@@ -400,3 +400,18 @@ The example accepts next-step inputs only. Camera, display history and UI
 controls are outside this checkpoint. Motion revision 2 saves the full SDK shot result, including velocity,
 spin, first contact and sand depth. Earlier Valley recordings have a
 different application identity and require their original build.
+
+### Pressure wave budget
+
+Use `pressureWaveBudget` from `@snapfzz/physz/bindings.js` in place of
+`pressureWaveStep` when the caller needs energy diagnostics. Pass a
+Float64Array starting with seconds and kinematic viscosity (m²/s),
+followed by one or more groups of wavenumber (rad/m), constant pressure
+(Pa), height (m) and vertical speed (m/s).
+
+Each six-value result contains updated height and speed, initial and
+final stored energy, pressure work and work minus the change in storage.
+The last four entries are in J/m² averaged over a full cosine wavelength.
+The signed remainder includes numerical error. Sum only orthogonal modes
+over a common domain and multiply by its area for joules. The C equivalent
+is `physz_v1_pressure_budget` with capacity in doubles.

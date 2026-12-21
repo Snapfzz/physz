@@ -151,8 +151,32 @@ pub fn pressure(input: &[f64]) -> Option<Vec<f64>> {
     Some(out)
 }
 
+/// Pressure step with per-mode mean energy over a full wavelength (J/m²).
+/// The signed remainder includes numerical error as well as physical loss.
+pub fn pressure_budget(input: &[f64]) -> Option<Vec<f64>> {
+    let next = pressure(input)?;
+    let mut out = Vec::with_capacity(next.len() * 3);
+    for (mode, state) in input[2..]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(next.chunks_exact(2))
+    {
+        let [k, p, h, v] = *mode;
+        let energy = |z: f64, u: f64| 250. / k * (u * u + restoring(k) * z * z);
+        let initial = energy(h, v);
+        let final_energy = energy(state[0], state[1]);
+        let work = -0.5 * p * (state[0] - h);
+        let remainder = work - (final_energy - initial);
+        out.extend([state[0], state[1], initial, final_energy, work, remainder]);
+    }
+    out.iter().all(|x| x.is_finite()).then_some(out)
+}
+
 #[test]
 fn pressure_control() {
+    assert!(pressure_budget(&[0., 0., 1., 0., 1e160, 0.]).is_none());
+    assert!(pressure_budget(&[]).is_none());
     let v: Vec<f64> = include_str!("../../../benchmarks/fixtures/pressure-v1.txt")
         .split_whitespace()
         .map(|v| v.parse().unwrap())

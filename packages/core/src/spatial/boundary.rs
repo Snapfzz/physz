@@ -189,11 +189,25 @@ pub struct SpherePage {
 }
 
 // Local consistency check only. Never persist or authenticate with this hash.
-fn record_row(hash: &mut DefaultHasher, id: u32, sphere: &Sphere) {
+fn record_row(hash: &mut DefaultHasher, id: u32, sphere: &[f64]) {
     hash.write_u32(id);
     for v in sphere {
         hash.write_u64(v.to_bits());
     }
+}
+
+fn fingerprint<const N: usize>(generations: &[u32], rows: &[[f64; N]]) -> Option<u64> {
+    if generations.len() != rows.len()
+        || generations.first().copied().unwrap_or(0) == 0
+        || generations.windows(2).any(|p| p[0] >= p[1])
+    {
+        return None;
+    }
+    let mut hash = DefaultHasher::new();
+    for (&id, sphere) in generations.iter().zip(rows) {
+        record_row(&mut hash, id, sphere);
+    }
+    Some(hash.finish())
 }
 
 fn required_radius(sphere: &Sphere, bound: Sphere) -> f64 {
@@ -244,17 +258,7 @@ impl SpherePage {
     /// Bind this in-process summary to the ordered generation and geometry rows.
     pub fn committed(tick: u64, key: u32, generations: &[u32], spheres: &[Sphere]) -> Option<Self> {
         let mut page = Self::new(tick, key, spheres)?;
-        if generations.len() != spheres.len()
-            || generations[0] == 0
-            || generations.windows(2).any(|p| p[0] >= p[1])
-        {
-            return None;
-        }
-        let mut hash = DefaultHasher::new();
-        for (&id, sphere) in generations.iter().zip(spheres) {
-            record_row(&mut hash, id, sphere);
-        }
-        page.fingerprint = Some(hash.finish());
+        page.fingerprint = Some(fingerprint(generations, spheres)?);
         Some(page)
     }
 
@@ -382,19 +386,33 @@ fn page_directory_against_integer_grid() {
 #[derive(Clone, Copy)]
 pub struct MotionPage {
     summary: SpherePage,
+    motion_fingerprint: Option<u64>,
     hz: u32,
 }
 
 impl MotionPage {
     pub fn new(tick: u64, key: u32, hz: u32, rows: &[[f64; 8]]) -> Option<Self> {
         Some(Self {
+            motion_fingerprint: None,
             summary: SpherePage::new(tick, key, &super::motion_bounds(rows, hz)?)?,
             hz,
         })
     }
 
+    /// Bind the full input rows, including direction lost in the swept bounds.
+    pub fn committed(tick: u64, key: u32, hz: u32, ids: &[u32], rows: &[[f64; 8]]) -> Option<Self> {
+        let mut page = Self::new(tick, key, hz, rows)?;
+        page.motion_fingerprint = Some(fingerprint(ids, rows)?);
+        Some(page)
+    }
+
     pub fn candidates(tick: u64, hz: u32, pages: &[Self], limit: u32) -> Option<Vec<[u32; 2]>> {
-        if hz == 0 || pages.iter().any(|p| p.hz != hz) {
+        if hz == 0
+            || pages.iter().any(|p| {
+                p.hz != hz
+                    || p.motion_fingerprint.is_some() != pages[0].motion_fingerprint.is_some()
+            })
+        {
             return None;
         }
         let summaries: Vec<_> = pages.iter().map(|p| p.summary).collect();
@@ -410,6 +428,12 @@ impl MotionPage {
         limit: u32,
     ) -> Option<Vec<[u32; 2]>> {
         if self.hz != neighbor.hz || remote.0.len() != remote.1.len() {
+            return None;
+        }
+        if (self.motion_fingerprint.is_some() || neighbor.motion_fingerprint.is_some())
+            && (self.motion_fingerprint? != fingerprint(local.0, local.1)?
+                || neighbor.motion_fingerprint? != fingerprint(remote.0, remote.1)?)
+        {
             return None;
         }
         let rows = super::motion_bounds(local.1, self.hz)?;
@@ -468,6 +492,23 @@ fn motion_pages_refine_mixed_rows() {
     assert_eq!(MotionPage::candidates(5, 1, &[a, b], 1).unwrap(), [[0, 1]]);
     assert_eq!(query(&b, 1).unwrap(), [[2, 4]]);
     assert!(query(&b, 0).is_none());
+    let left = MotionPage::committed(5, 0, 1, &ids, &local).unwrap();
+    let right = MotionPage::committed(5, 1, 1, &other, &remote).unwrap();
+    assert!(MotionPage::candidates(5, 1, &[left, b], 1).is_none());
+    assert!(query(&right, 1).is_none());
+    let check = |r: &[[f64; 8]]| left.dependencies((&ids, &local), &right, (&other, r), 1);
+    let reversed = [row(2., 4.), remote[1]];
+    assert_eq!(
+        super::motion_bounds(&remote, 1),
+        super::motion_bounds(&reversed, 1)
+    );
+    assert!(check(&reversed).is_none());
+    assert!(
+        left.dependencies((&[1, 5], &local), &right, (&other, &remote), 1)
+            .is_none()
+    );
+    assert!(MotionPage::committed(5, 0, 1, &[1, 1], &local).is_none());
+    assert_eq!(check(&remote).unwrap(), [[2, 4]]);
     let wrong = MotionPage::new(5, 1, 2, &remote).unwrap();
     assert!(query(&wrong, 1).is_none());
     assert!(MotionPage::candidates(5, 1, &[a, wrong], 1).is_none());

@@ -536,6 +536,13 @@ on the lower key. IDs are ascending nonzero generations within each page
 and disjoint across pages. Keep the rows immutable through refinement.
 Rebuild summaries after a tick, edit or frequency change.
 
+Use `MotionPage::committed(tick, key, hz, ids, rows)` on every page to
+check the ordered IDs and all eight input fields in the same process.
+The directory rejects mixed modes. Refinement checks both inputs before
+returning dependencies. Reversing velocity can leave a swept bound unchanged.
+The 64-bit fingerprint has the same collision and persistence limitations
+as the [sphere summary](#streamed-sphere-boundaries).
+
 The output lists possible dependencies by generation. Separating bodies
 may appear. The result supplies neither a time of impact nor a contact
 normal. Never use these pairs alone to apply impulses.

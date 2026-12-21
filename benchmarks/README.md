@@ -185,6 +185,8 @@ The [Boston winter fixture](fixtures/boston-winter-tmax.json) uses the same stat
 
 ### Matched visual captures
 
+[Shoreline and flame comparison](results/visual-v2-631caa4-a041adf.json) compares 631caa4 with a041adf on the same virtual Metal device. At both viewport widths the candidate stills show a continuous dark forest reflection and visible bark at the flame base. The earlier mobile crop showed a bright horizontal seam. The flame still has distinct curled contours and the bark mask approximates depth. These are observations of the initial frames only. Independent review in motion, real-world scale and physical GPU timings remain open.
+
 For fire and water, the runner samples the center crop every 15 simulated seconds through 120 s at both viewport widths. Each sample must change from the previous one, match its default replay and differ under maximum motion while the physical trace stays identical. The optional `motionFrames` field records PNG SHA-256 digests in time order for runs 0 (default), 1 (replay) and 2 (maximum motion). Digests are checked within a run of the suite only so visual changes across commits remain reviewable. Sampling cannot rule out stalls between checkpoints or establish photorealism.
 
 For visual-v2, copy the first report and all six PNGs together outside dist, then set `VISUAL_BASELINE` to its absolute path for the second `bun run visual`. The command rejects mismatched browser, platform, renderer, viewport, scene, settings, tick or motion traces. Checkbox state is boolean. Historical v1 reports lack this evidence. A same-commit check tests repeatability only. After matching inputs, inspect decoded RGBA counts in `dist/visual/comparison.json`. Compare timing separately.

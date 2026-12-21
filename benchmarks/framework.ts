@@ -876,3 +876,34 @@ guarded.dispose();
 		world.dispose();
 	}
 }
+
+// A getter runs synchronously while structuredClone reads the outer event.
+for (const elapsed of [false, true]) {
+	const app = createApplication(60, [{
+		...probe("burst"),
+		create: () => ({
+			initial: null,
+			update({ tick, emit }) {
+				for (let i = 0; i < 65535; i++) emit(i);
+				if (tick === 1) emit(65535);
+				else emit({
+					get value() {
+						emit(65536);
+						return 65535;
+					},
+				});
+				return tick;
+			},
+		}),
+	}]);
+	const committed: number[] = [];
+	app.onCommit((frame) => committed.push(frame.tick));
+	if (!elapsed) app.step();
+	assert.throws(() => elapsed ? app.advance(2 / 60) : app.step(), /burst at tick 2/);
+	assert.deepEqual(committed, [1]);
+	assert.equal(app.readState().events.length, 65536);
+	assert.equal(app.readState().events.at(-1)?.event, 65535);
+	assert.equal(app.metrics().events, 65536);
+	assert.equal(app.metrics().faultContext?.stage, "update");
+	app.dispose();
+}

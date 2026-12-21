@@ -496,6 +496,33 @@ queued.reset();
 for (let i = 0; i < 7; i++) assert.deepEqual(queued.step().state.q, []);
 queued.dispose();
 
+const fanout = () =>
+	createApplication(
+		60,
+		Array.from({ length: 256 }, (_, index): Plugin => ({
+			...probe(String(index)),
+			create: () => ({
+				initial: 0,
+				update({ commands }) {
+					assert.equal(commands.length, 256);
+					for (let i = 0; i < commands.length; i++)
+						assert.equal(commands[i], i * 256 + index);
+					return commands.length;
+				},
+			}),
+		})),
+	);
+const full = fanout();
+for (let i = 0; i < 65536; i++)
+	full.enqueue({ tick: 1, target: String(i % 256), value: i });
+assert.throws(() => full.enqueue({ tick: 1, target: "0", value: 65536 }));
+const started = performance.now();
+const published = full.step();
+console.log("fanout-v1 single step ms", performance.now() - started);
+assert.equal(full.metrics().commands, 65536);
+assert.deepEqual(replay(fanout, full.recording()), published);
+full.dispose();
+
 for (const line of readFileSync(
 	"benchmarks/fixtures/replay-driver-v1.txt",
 	"utf8",

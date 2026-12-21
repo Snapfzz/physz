@@ -308,10 +308,8 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 			path + ".evidence",
 		);
 		for (const id of e.evidence) label(id, path + ".evidence");
-		requireAt(
-			e.massKg === undefined && e.shape === undefined,
-			path + ".massKg",
-		);
+		requireAt(e.massKg === undefined, path + ".massKg");
+		requireAt(e.shape === undefined, path + ".shape");
 	} else requireAt(e.evidence === undefined, path + ".evidence");
 	let volumeM3: number | null = null;
 	const shape = e.shape;
@@ -497,9 +495,18 @@ function evaluateClaim(claim: Claim) {
 		throw new WorldInputError("claim", { cause });
 	}
 }
+function snapshotClaim(claim: Claim) {
+	try {
+		return structuredClone(claim);
+	} catch (cause) {
+		throw new WorldInputError("claim", { cause });
+	}
+}
 export function assessWorld(input: Assessment) {
-	const w = structuredClone(input);
-	header(w, "assessment");
+	const fields = { ...input };
+	header(fields, "assessment");
+	const { claim, ...rest } = fields;
+	const w = { ...structuredClone(rest), claim: snapshotClaim(claim) };
 	keys(w, "$", "schemaVersion id mode profile entities claim");
 	const result = evaluateClaim(w.claim);
 	const refs = new Set(
@@ -511,10 +518,10 @@ export function assessWorld(input: Assessment) {
 	const ids = new Set<string>();
 	for (const [i, e] of w.entities.entries()) {
 		entity(e, "entities[" + i + "]", new Set());
+		requireAt(e.role === "evidence", "entities[" + i + "].role");
+		requireAt(!ids.has(e.id), "entities[" + i + "].id");
 		requireAt(
-			e.role === "evidence" &&
-				!ids.has(e.id) &&
-				e.evidence!.every((id) => refs.has(id)),
+			e.evidence!.every((id) => refs.has(id)),
 			"entities[" + i + "].evidence",
 		);
 		ids.add(e.id);
@@ -1921,7 +1928,7 @@ export function createWorld(input: Simulation) {
 		recording: () => freeze(app.recording()),
 		dispose: app.dispose,
 		assess(claim: Claim) {
-			const evidence = structuredClone(claim);
+			const evidence = snapshotClaim(claim);
 			const frame = app.readState();
 			return freeze({
 				evidence,

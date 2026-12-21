@@ -1958,3 +1958,12 @@ Run `cargo test --locked -p physz-core --lib`. Require both final states to equa
 At e5da2cf the 5 Hz dry test rejected radii 0.5 m at 4 and 6 m falling together at 12 m/s. For constant acceleration the ordered vertical gap is g₀ + Δv t + Δa t²/2. For nonnegative upper-minus-lower velocity and acceleration differences, initial distance is minimal. Expect gaps of 2 and 2.4 m after 0.2 s for upper velocities −12 and −10 m/s. Both pairs matched isolated Rust states exactly. Direct and tree tests preserve initial tangency and conservative rejection when free flight is disabled. Any bed clamp disables the shortcut for the batch. Closing paths may still be over-rejected.
 
 NYU archive search “continuous collision detection trajectory minimum separation Brochu Wang benchmark corrections CCD” revisited [Wang et al., ACM TOG 2021, pp. 3–4](https://cims.nyu.edu/gcl/papers/2021-CCD.pdf#page=3). Their linear trajectory limitation precludes direct use for unequal accelerations. The gap proof is local. No external code or data imported. Independent curved-path validation and performance remain open for the core team in Q1 2027. Revert this exclusion on missed contact.
+
+### 2026-12-21 · F41 · Native interval energy
+
+At 7a5119a the SDK exercised the interval protocol through WASM. The native
+thermal suite lacked the same full-interval control. On gumpbox-dev the
+direct Rust water@2 run passed all 26 directed intervals with unchanged
+fixtures and LAB-1 tolerances. This checks another execution path of the
+same solver. It adds no independent physical measurements. The water@1
+80–100 °C failure remains a release blocker.

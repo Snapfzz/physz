@@ -333,6 +333,11 @@ signed relative errors in ascending temperature order. The legacy failure
 at 80–100 °C is a regression expectation. The strict water:check still
 requires all intervals to pass in Rust and the TypeScript reference.
 
+Run `cargo test --locked -p physz-thermal --test schedules variable_water_enthalpy_intervals`
+for the native water@2 control. The [interval protocol](../governances/docs/RESEARCH.md#2026-12-21--f41--sdk-interval-energy)
+checks both heating and cooling across 13 intervals. This control also runs
+under `water:check` alongside the historical model.
+
 In dist/playground.html both versions share a one-second input timeline.
 Displayed model selects the scene, chart and summary. The Conditions
 panel retains both readings. Reset preserves settings and restarts both.

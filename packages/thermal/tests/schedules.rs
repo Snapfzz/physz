@@ -176,3 +176,65 @@ fn water_boiling_boundaries() {
         }
     }
 }
+
+#[test]
+fn variable_water_enthalpy_intervals() {
+    use physz_thermal::Water;
+
+    for (table, count) in [
+        (
+            include_str!("../../../benchmarks/fixtures/water-1atm-v2.txt"),
+            10,
+        ),
+        (
+            include_str!("../../../benchmarks/fixtures/water-nist5078-v1.txt"),
+            5,
+        ),
+    ] {
+        let mut rows: Vec<_> = table
+            .lines()
+            .map(|line| {
+                let mut values = line.split_whitespace().map(|v| v.parse::<f64>().unwrap());
+                (values.next().unwrap(), values.next().unwrap())
+            })
+            .collect();
+        assert_eq!(rows.len(), count);
+        for watts in [1000., 0.] {
+            for interval in rows.windows(2) {
+                let (celsius, start) = interval[0];
+                let (target, end) = interval[1];
+                let at = |t| Water { kg: 1., celsius }.advance_v2(watts, 0., t).unwrap();
+                // Stay on the liquid side of the first arrival, including at boiling.
+                let (mut low, mut high) = (0., 2400.);
+                for _ in 0..48 {
+                    let mid = (low + high) / 2.;
+                    if (at(mid).celsius - target) * (target - celsius) < 0. {
+                        low = mid;
+                    } else {
+                        high = mid;
+                    }
+                }
+                assert!((at(low).celsius - target).abs() < 1e-9);
+                let integrate = |n: u32| {
+                    let dt = low / f64::from(n);
+                    let mut sum = 0.;
+                    for k in 0..=n {
+                        let sample = at(dt * f64::from(k));
+                        assert_eq!(sample.kg, 1.);
+                        let weight = if k == 0 || k == n { 0.5 } else { 1. };
+                        sum += weight * sample.net_watts(watts, 0.).unwrap();
+                    }
+                    sum * dt
+                };
+                let energy = integrate(512);
+                let refinement = (integrate(256) / energy - 1.).abs();
+                let error = (energy / (1000. * (end - start)) - 1.).abs();
+                assert!(
+                    refinement < 1e-5 && error <= 0.005,
+                    "{celsius} to {target} C: error {error}, refinement {refinement}"
+                );
+            }
+            rows.reverse();
+        }
+    }
+}

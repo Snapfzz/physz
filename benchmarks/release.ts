@@ -56,7 +56,9 @@ ${stdout}${stderr}
 	);
 	let passed = result.status === 0;
 	if (name === "water-rust") {
-		passed &&= /^test saturated_water_reference \.\.\. ok$/m.test(stdout);
+		passed &&=
+			/^test saturated_water_reference \.\.\. ok$/m.test(stdout) &&
+			/^test variable_water_enthalpy_intervals \.\.\. ok$/m.test(stdout);
 	} else if (name === "water-reference") {
 		passed &&=
 			/^ok \d+ - NISTIR 5078 saturated liquid intervals and vaporization$/m.test(

@@ -42,6 +42,11 @@ fn interval_balance_visibility_and_coverage() {
         let grid = Terrain::new(if dir[0] == 0.0 { 1 } else { 3 }, 6.0, &[0.0, 5.0, 0.0]).unwrap();
         assert_eq!(grid.budget(cell, request, rotated, surface).unwrap(), shade);
     }
+    rotated.toward_sun = [0.5, 0.5, 0.5_f64.sqrt()];
+    let corners = Terrain::new(2, 1.0, &[0.0, 10.0, 10.0, 0.0]).unwrap();
+    assert!(corners.budget([0, 0], request, rotated, surface).unwrap().direct_j > 0.0);
+    let diagonal = Terrain::new(2, 1.0, &[0.0, 0.0, 0.0, 10.0]).unwrap();
+    assert_eq!(diagonal.budget([0, 0], request, rotated, surface).unwrap(), shade);
     assert_eq!(flat.direct_j, 8000.0);
     assert_eq!(flat.diffuse_j, 2000.0);
     assert_eq!(flat.incident_j, 10000.0);

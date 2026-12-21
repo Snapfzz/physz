@@ -156,7 +156,8 @@ impl<'a> Terrain<'a> {
             if !top.is_finite() || !ray.is_finite() || component == 0.0 {
                 return None;
             }
-            if top >= ray {
+            // Treat grazing contact within one floating-point step as blocked.
+            if top.next_up() >= ray {
                 facet.beam_visibility = 0.0;
                 return budget(request, source, facet);
             }

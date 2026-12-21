@@ -41,7 +41,29 @@ public static class PlayerCheck
                 try { world.Step(); Require(false); }
                 catch (ObjectDisposedException) {}
             }
-            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps");
+            foreach (int side in new[] { -1, 1 })
+            {
+                var bag = new SuspendedBag(35, 900, 46);
+                using (bag)
+                {
+                    bag.Strike(36, 1.2, side * 0.04);
+                    try { bag.Advance(241); Require(false); }
+                    catch (InvalidOperationException) {}
+                    var hit = bag.Advance(1);
+                    double expected = 3.6 * (1 - 46.0 / 240) / 240;
+                    Require(hit.AngleRad > 0 && hit.TwistRad * side > 0);
+                    Require(Math.Abs(hit.DentM - expected) < 1e-12);
+                    Require(hit.HeightM == 1.2 && hit.OffsetM == side * 0.04);
+                    Require(Math.Abs(bag.Displacement(-0.18, -1.2, hit.OffsetM) - expected) < 1e-12);
+                    for (int j = 0; j < 20; ++j) bag.Advance(240);
+                    var settled = bag.Advance(0);
+                    Require(Math.Abs(settled.AngleRad) < 0.01 && Math.Abs(settled.DentM) < 0.0001);
+                }
+                bag.Dispose();
+                try { bag.Advance(0); Require(false); }
+                catch (ObjectDisposedException) {}
+            }
+            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags");
             Application.Quit(0);
         }
         catch (Exception error)

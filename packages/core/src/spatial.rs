@@ -307,3 +307,49 @@ fn all_four_region_graphs() {
         }
     }
 }
+
+/// Candidate pairs over one unedited free-flight tick. Each XYZR row
+/// also supplies velocity XYZ and signed vertical acceleration (SI).
+/// A start-centred sphere covers the path by the triangle inequality.
+/// Outward rounding protects the displacement bound at each operation.
+pub fn motion_pairs(data: &[f64], hz: u32, limit: u32) -> Option<Vec<u32>> {
+    let (rows, tail) = data.as_chunks::<8>();
+    if hz == 0 || !tail.is_empty() {
+        return None;
+    }
+    let dt = (1. / f64::from(hz)).next_up();
+    let mut envelopes = Vec::with_capacity(rows.len() * 4);
+    for &[x, y, z, r, vx, vy, vz, g] in rows {
+        if r <= 0. || ![r, vx, vy, vz, g].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let mut reach = r;
+        for speed in [vx, vy, vz] {
+            if speed != 0. {
+                reach = (reach + (speed.abs() * dt).next_up()).next_up();
+            }
+        }
+        if g != 0. {
+            let dv = (g.abs() * dt).next_up();
+            reach = (reach + ((dv * 0.5).next_up() * dt).next_up()).next_up();
+        }
+        envelopes.extend([x, y, z, reach]);
+    }
+    overlaps(&envelopes, limit)
+}
+
+#[test]
+fn motion_wake_v1() {
+    for row in include_str!("../../../benchmarks/fixtures/motion-wake-v1.txt").lines() {
+        let v: Vec<f64> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let (input, output) = v[5..].split_at(v[2] as usize * 8);
+        let expected: Vec<_> = output.iter().map(|&x| x as u32).collect();
+        assert_eq!(expected.len(), v[3] as usize * 2);
+        assert_eq!(
+            motion_pairs(input, v[0] as u32, v[1] as u32),
+            (v[4] == 1.).then_some(expected)
+        );
+    }
+    assert!(motion_pairs(&[0.; 7], 1, 0).is_none());
+    assert!(motion_pairs(&[f64::MAX; 8], 1, 0).is_none());
+}

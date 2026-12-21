@@ -5,6 +5,7 @@ import {
 	createParcelLedger,
 	entityProviders,
 	flightBatch,
+	motionPairs,
 	registryEdit,
 	spherePairs,
 	thermalPair,
@@ -787,6 +788,40 @@ for (const row of readFileSync("benchmarks/fixtures/wake-v1.txt", "utf8")
 	if (valid) assert.deepEqual([...query()], v.slice(length));
 	else assert.throws(query);
 }
+for (const row of readFileSync("benchmarks/fixtures/motion-wake-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [hz, limit, count, n, valid, ...v] = row.split(" ").map(Number);
+	const data = new Float64Array(v.slice(0, 8 * count));
+	const query = () => motionPairs(data, hz, limit);
+	assert.equal(v.length, 8 * count + n * 2);
+	if (valid) assert.deepEqual([...query()], v.slice(8 * count));
+	else assert.throws(query);
+}
+const crossingWorld = createWorld({
+	...input,
+	profile: "zero-gravity@1",
+	clock: { hz: 1, dispatch: "fixed" },
+	entities: [-2, 2].map((x, i): Entity => ({
+		...sphere,
+		id: String(i),
+		positionM: [x, 0, 0],
+		motion: { linearMps: [-2*x, 0, 0], angularRadps: [0,0,0] },
+	})),
+});
+const crossingOwners = new Map([["0",0],["1",1]]);
+const startFrame = crossingWorld.readState();
+assert.deepEqual(crossingWorld.sphereOverlaps(0), []);
+assert.throws(() => crossingWorld.sphereMotionPlan(crossingOwners, [true,false],0));
+assert.deepEqual(crossingWorld.sphereMotionPlan(crossingOwners,[true,false],1), {
+	candidates: [["0","1"]],
+	active:[true,true],
+});
+assert.equal(crossingWorld.readState(), startFrame);
+crossingWorld.step();
+assert.deepEqual(crossingWorld.sphereOverlaps(0), []);
+assert.equal(crossingWorld.read(crossingWorld.handle("0")).positionM![0],2);
+crossingWorld.dispose();
 const seam = createWorld({
 	...input,
 	entities: [0, 2, 4, 10].map(

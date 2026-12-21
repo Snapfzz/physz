@@ -13,6 +13,7 @@ import {
 	initSync,
 	MotionBuffer,
 	mass_properties,
+	motion_pairs,
 	observed_elevation,
 	observed_transition,
 	ParcelLedger,
@@ -119,6 +120,12 @@ export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
 
 export const flightBatch: (data: Float64Array, hz: number) => void =
 	flight_batch;
+
+export function motionPairs(data: Float64Array, hz: number, limit: number): Uint32Array {
+	if (!Number.isInteger(limit) || limit < 0 || limit > 0x7fffffff)
+		throw RangeError("Invalid pair budget");
+	return motion_pairs(data, hz, limit);
+}
 
 export const wakeRegions: (words: Uint32Array) => Uint32Array = wake_regions;
 

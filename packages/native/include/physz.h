@@ -131,6 +131,10 @@ PhysZStatus physz_v1_flight_batch(double *data, uint32_t length, uint32_t hz);
    or pair budget overflow without publishing any result. */
 PhysZStatus physz_v1_sphere_pairs(const double *data, uint32_t length, uint32_t limit,
     uint32_t *out, uint32_t capacity, uint32_t *written);
+/* One free-flight tick. XYZR, velocity XYZ and vertical acceleration, SI.
+   Same buffer contract as sphere_pairs. Candidates may be false positives. */
+PhysZStatus physz_v1_motion_pairs(const double *data, uint32_t length, uint32_t hz,
+    uint32_t limit, uint32_t *out, uint32_t capacity, uint32_t *written);
 /* Region count, binary seeds, then zero-based undirected region pairs.
    Output one binary flag per region in index order. Failure preserves output. */
 PhysZStatus physz_v1_wake_regions(const uint32_t *data, uint32_t length,

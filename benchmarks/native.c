@@ -520,6 +520,34 @@ int main(void) {
     }
     assert(feof(rows) && count>=11);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/motion-wake-v1.txt", "r");
+    assert(rows);
+    {
+        unsigned hz,limit,n,expected,ok;
+        unsigned cases=0;
+        while(fscanf(rows,"%u%u%u%u%u",&hz,&limit,&n,&expected,&ok)==5){
+            double input[16];
+            uint32_t out[2]={99,99}, written=99;
+            assert(n<=2 && expected<=1);
+            for(unsigned i=0;i<n*8;i++) assert(fscanf(rows,"%lf",&input[i])==1);
+            if(expected) {
+                assert(physz_v1_motion_pairs(input,n*8,hz,limit,out,1,&written)==PHYSZ_SHORT_BUFFER);
+                assert(written==2 && out[0]==99);
+            }
+            int status=physz_v1_motion_pairs(input,n*8,hz,limit,out,2,&written);
+            if(!ok) assert(status==PHYSZ_STEP && written==99 && out[0]==99);
+            else {
+                assert(status==PHYSZ_OK && written==expected*2);
+                for(unsigned i=0;i<written;i++){
+                    uint32_t index;
+                    assert(fscanf(rows,"%" SCNu32,&index)==1 && out[i]==index);
+                }
+            }
+            cases++;
+        }
+        assert(feof(rows) && cases>=9);
+    }
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/wake-v1.txt", "r");
     assert(rows);
     unsigned wake_length, wake_valid;

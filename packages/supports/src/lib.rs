@@ -107,6 +107,12 @@ pub fn wake_regions(words: &[u32]) -> Result<Vec<u32>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn motion_pairs(data: &[f64], hz: f64, limit: u32) -> Result<Vec<u32>, String> {
+    physz_core::spatial::motion_pairs(data, motion_rate(hz), limit)
+        .ok_or_else(|| "Invalid motion envelope or pair budget exceeded".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn sphere_pairs(data: &[f64], limit: u32) -> Result<Vec<u32>, String> {
     physz_core::spatial::overlaps(data, limit)
         .ok_or_else(|| "Invalid sphere geometry or pair budget exceeded".into())

@@ -869,6 +869,33 @@ mod ffi {
         capacity: u32,
         written: *mut u32,
     ) -> i32 {
+        // SAFETY: both entry points have the same buffer contract.
+        unsafe { pair_query(data, length, limit, out, capacity, written, None) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_pairs(
+        data: *const f64,
+        length: u32,
+        hz: u32,
+        limit: u32,
+        out: *mut u32,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        // SAFETY: both entry points have the same buffer contract.
+        unsafe { pair_query(data, length, limit, out, capacity, written, Some(hz)) }
+    }
+
+    unsafe fn pair_query(
+        data: *const f64,
+        length: u32,
+        limit: u32,
+        out: *mut u32,
+        capacity: u32,
+        written: *mut u32,
+        rate: Option<u32>,
+    ) -> i32 {
         boundary(|| {
             check(written)?;
             if length as usize > isize::MAX as usize / 8 {
@@ -881,7 +908,11 @@ mod ffi {
                 // SAFETY: caller supplies length readable doubles.
                 unsafe { std::slice::from_raw_parts(data, length as usize) }
             };
-            let pairs = physz_core::spatial::overlaps(rows, limit).ok_or(Error::Step)?;
+            let pairs = match rate {
+                Some(hz) => physz_core::spatial::motion_pairs(rows, hz, limit),
+                None => physz_core::spatial::overlaps(rows, limit),
+            }
+            .ok_or(Error::Step)?;
             // SAFETY: caller supplies one separate writable count.
             unsafe { written.write(pairs.len() as u32) };
             if (capacity as usize) < pairs.len() {

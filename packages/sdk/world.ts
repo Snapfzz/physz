@@ -16,6 +16,7 @@ import {
 	createParcelLedger,
 	entityProviders,
 	massProperties,
+	motionPairs,
 	profileGravity,
 	registryEdit,
 	slopeBalance,
@@ -1647,7 +1648,7 @@ export function createWorld(input: Simulation) {
 		requireAt(handles.has(handle) && b, "stale handle");
 		return b;
 	}
-	function sphereOverlaps(maxPairs: number) {
+	function querySpheres(maxPairs: number, predict: boolean) {
 		requireAt(
 			Number.isInteger(maxPairs) && maxPairs >= 0 && maxPairs <= 0x7fffffff,
 			"maxPairs",
@@ -1655,16 +1656,25 @@ export function createWorld(input: Simulation) {
 		const bodies = state().bodies.filter(
 			(b) => b.positionM && b.source.shape?.kind === "sphere",
 		);
-		const data = new Float64Array(4 * bodies.length);
+		const stride = predict ? 8 : 4;
+		const data = new Float64Array(stride * bodies.length);
 		for (const [i, b] of bodies.entries()) {
 			const shape = b.source.shape;
 			if (shape?.kind === "sphere") {
-				data.set(b.positionM!, 4 * i);
-				data[4 * i + 3] = shape.radiusM;
+				const offset = stride * i;
+				data.set(b.positionM!, offset);
+				data[offset + 3] = shape.radiusM;
+				if (predict && b.source.role !== "static") {
+					data.set(b.velocityMps, offset + 4);
+					if (b.source.role === "dynamic")
+						data[offset + 7] = config.gravityMps2[1];
+				}
 			}
 		}
 		try {
-			const pairs = spherePairs(data, maxPairs);
+			const pairs = predict
+				? motionPairs(data, config.definition.clock.hz, maxPairs)
+				: spherePairs(data, maxPairs);
 			return Array.from(
 				{ length: pairs.length / 2 },
 				(_, i) =>
@@ -1675,43 +1685,58 @@ export function createWorld(input: Simulation) {
 			throw RangeError(error);
 		}
 	}
+	function plan(
+		regions: ReadonlyMap<string, number>,
+		seeds: readonly boolean[],
+		maxPairs: number,
+		predict: boolean,
+	) {
+		requireAt(Array.isArray(seeds), "region.seeds");
+		const flags = Array.from(seeds);
+		requireAt(
+			flags.every((v) => typeof v === "boolean"),
+			"region.seed",
+		);
+		const assignments = new Map(regions);
+		for (const b of state().bodies) {
+			if (!b.positionM || b.source.shape?.kind !== "sphere") continue;
+			const index = assignments.get(b.id);
+			requireAt(
+				typeof index === "number" &&
+					Number.isInteger(index) &&
+					index >= 0 &&
+					index < flags.length,
+				"region.index",
+			);
+		}
+		const contacts = querySpheres(maxPairs, predict);
+		const words = new Uint32Array(1 + flags.length + 2 * contacts.length);
+		words[0] = flags.length;
+		words.set(flags.map(Number), 1);
+		let offset = 1 + flags.length;
+		for (const [a, b] of contacts) {
+			words[offset++] = assignments.get(a)!;
+			words[offset++] = assignments.get(b)!;
+		}
+		return { contacts, active: Array.from(wakeRegions(words), Boolean) };
+	}
 	return {
 		config,
-		/** Snapshot only. Includes touching spheres, excludes other shapes. */
-		sphereOverlaps,
+		sphereOverlaps: (maxPairs: number) => querySpheres(maxPairs, false),
 		sphereWakePlan(
 			regions: ReadonlyMap<string, number>,
 			seeds: readonly boolean[],
 			maxPairs: number,
 		) {
-			requireAt(Array.isArray(seeds), "region.seeds");
-			const flags = Array.from(seeds);
-			requireAt(
-				flags.every((v) => typeof v === "boolean"),
-				"region.seed",
-			);
-			const assignments = new Map(regions);
-			for (const b of state().bodies) {
-				if (!b.positionM || b.source.shape?.kind !== "sphere") continue;
-				const index = assignments.get(b.id);
-				requireAt(
-					typeof index === "number" &&
-						Number.isInteger(index) &&
-						index >= 0 &&
-						index < flags.length,
-					"region.index",
-				);
-			}
-			const contacts = sphereOverlaps(maxPairs);
-			const words = new Uint32Array(1 + flags.length + 2 * contacts.length);
-			words[0] = flags.length;
-			words.set(flags.map(Number), 1);
-			let offset = 1 + flags.length;
-			for (const [a, b] of contacts) {
-				words[offset++] = assignments.get(a)!;
-				words[offset++] = assignments.get(b)!;
-			}
-			return { contacts, active: Array.from(wakeRegions(words), Boolean) };
+			return plan(regions, seeds, maxPairs, false);
+		},
+		sphereMotionPlan(
+			regions: ReadonlyMap<string, number>,
+			seeds: readonly boolean[],
+			maxPairs: number,
+		) {
+			const { contacts: candidates, active } = plan(regions, seeds, maxPairs, true);
+			return { candidates, active };
 		},
 		handle(id: string) {
 			const b = state().bodies.find((b) => b.id === id);

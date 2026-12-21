@@ -1889,7 +1889,9 @@ const misses: string[] = [];
 for (const [site, source, ordinal, start, stride] of [
 	["tbl", 23, 173, 840, 10],
 	["dra", 24, 173, 960, 5],
-	["dra", 24, 356, 960, 5],
+	["dra",24,180,960,5],
+["gwn",25,180,960,5],
+["dra", 24, 356, 960, 5],
 	["gwn", 25, 173, 960, 5],
 	["gwn", 25, 356, 960, 5],
 ] as const) {
@@ -1909,7 +1911,9 @@ for (const [site, source, ordinal, start, stride] of [
 					.split("\n")
 					.map(Number)
 			: undefined;
-	let maxDelta = 0;
+	const net=site!=="tbl"&&ordinal!==356?readFileSync(`benchmarks/fixtures/${site}23${ordinal}-net.txt`,"utf8").trim().split("\n"):undefined;
+const differences:number[]=[];
+let maxDelta = 0;
 	for (const [index, line] of readings.entries()) {
 		const row = line.split(" ").map(Number);
 		assert.equal(row.length, 8);
@@ -1954,6 +1958,12 @@ for (const [site, source, ordinal, start, stride] of [
 		try {
 			const { incidentJ } = app.step().events[0].event as { incidentJ: number };
 			residuals.push(incidentJ - global);
+if(net){
+const [h,m,up,qu,shortwave,qs]=net[index].split(" ").map(Number);
+assert.equal(h,hour);
+assert.equal(m,minute);
+if(qu===0&&qs===0)differences.push(Math.abs(incidentJ-up-shortwave));
+}
 			if (zenith)
 				maxDelta = Math.max(
 					maxDelta,
@@ -1973,7 +1983,11 @@ for (const [site, source, ordinal, start, stride] of [
 	const bias = mean(residuals);
 	const mae = mean(residuals.map(Math.abs));
 	console.log("SURFRAD", site, ordinal, residuals.length, bias, mae);
-	assert(mae <= 35);
+	if(net){
+console.log("NOAA net",differences.length,Math.max(...differences));
+assert(differences.length>=40&&Math.max(...differences)<=1);
+}
+assert(mae <= 35);
 	if (zenith) {
 		console.log("NOAA zenith max delta", maxDelta);
 		assert(maxDelta < 1);

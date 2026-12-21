@@ -35,6 +35,7 @@ import {
 	replay_frames,
 	route_regions,
 	schedule,
+	shifted_contact_planes,
 	slope_balance,
 	solar_tick,
 	sphere_pairs,
@@ -184,6 +185,8 @@ export const clothExposure: (row: Float64Array) => Float64Array =
 export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
 export const clothProject: (row: Float64Array) => Float64Array = cloth_project;
+export const shiftedContactPlanes: (input: Float64Array) => Float64Array =
+	shifted_contact_planes;
 export const contactPlanes: (input: Float64Array) => Float64Array =
 	contact_planes;
 export const translatingTriangle: (row: Float64Array) => Float64Array =

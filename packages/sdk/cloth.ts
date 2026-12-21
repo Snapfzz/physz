@@ -6,7 +6,7 @@ import {
 	clothMoisture,
 	clothProject,
 	contactFriction,
-	contactPlanes,
+	shiftedContactPlanes,
 	surfaceDepth,
 	sweepRadius,
 	sweepSphere,
@@ -317,7 +317,7 @@ export function fabricSystem(input: Pattern): Plugin {
 		phase: "deformation",
 		revision:
 			spec.sweepPinnedFaces === "rounded"
-				? "20"
+				? "21"
 				: spec.sweepPinnedFaces
 					? "17"
 					: spec.measureSelfSurface
@@ -373,31 +373,45 @@ export function fabricSystem(input: Pattern): Plugin {
 				for (let i = 0; i < count; i++) {
 					if (!inverse[i]) continue;
 					const contacts: number[] = [];
-					for (const { tri, a, ab, ac, low, high } of obstacles) {
-						if (tri.some((j) => adjacent[i].has(j))) continue;
-						const start = sub(before[i], before[a]),
-							end = sub(positions[i], positions[a]);
-						if (
-							start.some(
-								(v, k) =>
-									Math.min(v, end[k]) > high[k] || Math.max(v, end[k]) < low[k],
+					const predicted = positions[i];
+					let candidate = predicted;
+					for (let pass = 0; ; pass++) {
+						const oldCount = contacts.length;
+						for (const { tri, a, ab, ac, low, high } of obstacles) {
+							if (tri.some((j) => adjacent[i].has(j))) continue;
+							const start = sub(before[i], before[a]),
+								end = sub(candidate, positions[a]);
+							if (
+								start.some(
+									(v, k) =>
+										Math.min(v, end[k]) > high[k] ||
+										Math.max(v, end[k]) < low[k],
+								)
 							)
-						)
-							continue;
-						const correction = projectPinned(
-							new Float64Array([size, ...start, ...end, ...ab, ...ac]),
-						);
-						if (spec.sweepPinnedFaces === "rounded") {
-							if (correction.some((x) => x !== 0)) contacts.push(...correction);
-						} else for (let k = 0; k < 3; k++) positions[i][k] += correction[k];
-					}
-					if (contacts.length) {
+								continue;
+							const correction = projectPinned(
+								new Float64Array([size, ...start, ...end, ...ab, ...ac]),
+							);
+							if (spec.sweepPinnedFaces === "rounded") {
+								if (Math.hypot(...correction) > 1e-11)
+									contacts.push(...correction, ...sub(candidate, predicted));
+							} else
+								for (let k = 0; k < 3; k++) positions[i][k] += correction[k];
+						}
+						if (contacts.length === oldCount) break;
+						if (pass >= 16) throw RangeError("Unresolved pinned face contacts");
 						const delta =
-							contacts.length === 3
+							contacts.length === 6
 								? contacts
-								: contactPlanes(new Float64Array(contacts));
-						for (let k = 0; k < 3; k++) positions[i][k] += delta[k];
+								: shiftedContactPlanes(new Float64Array(contacts));
+						candidate = [
+							predicted[0] + delta[0],
+							predicted[1] + delta[1],
+							predicted[2] + delta[2],
+						];
+						if (obstacles.length === 1) break;
 					}
+					positions[i] = candidate;
 				}
 			}
 			function selfSurfaceDepth() {

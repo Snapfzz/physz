@@ -246,7 +246,11 @@ Revision 19 introduced initial boundary correction. Use 012b2ed to replay revisi
 
 ### Paired contact planes
 
-Rounded sweeps select revision 20. Use 4d2bc16 for revision 19 recordings. Run `cargo test -p physz-core --lib contact_planes` and `node benchmarks/cloth.ts` after building the SDK. Two pinned triangles have inward normals (1, 0, 0) and (−0.6, 0.8, 0). In their final local frame the predicted tip at (10, 20, 0) mm needs 20 mm clearance on each side. Require (20, 40, 0) mm after projection. Exchange the triangles and repeat with both moving by (125, 250, 0) mm over one tick. Rust also checks a redundant constraint, three axes and an incompatible pair.
+Revision 20 introduced the joint projection. Use 4d2bc16 for revision 19 recordings. Run `cargo test -p physz-core --lib contact_planes` and `node benchmarks/cloth.ts` after building the SDK. Two pinned triangles have inward normals (1, 0, 0) and (−0.6, 0.8, 0). In their final local frame the predicted tip at (10, 20, 0) mm needs 20 mm clearance on each side. Require (20, 40, 0) mm after projection. Exchange the triangles and repeat with both moving by (125, 250, 0) mm over one tick. Rust also checks a redundant constraint, three axes and an incompatible pair.
+
+### Secondary pinned contacts
+
+Rounded sweeps select revision 21. Use 1e03f65 for revision 20 recordings. Repeat the paired-plane controls with the tip initially at (10, 35, 0) mm in the final local frame. The second clearance starts at 22 mm. A 10 mm correction along X reduces it to 16 mm. Require a final local position of (20, 40, 0) mm and zero pin error under both orders and translations. Run `cargo test -p physz-core --lib contact_planes` and `node benchmarks/cloth.ts` after building the SDK.
 
 ### Gravity-only panel regression
 

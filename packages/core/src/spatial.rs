@@ -1095,7 +1095,6 @@ pub fn contact_planes(input: &[f64]) -> Option<[f64; 3]> {
     if rows.is_empty() || !tail.is_empty() || rows.len() > 8192 {
         return None;
     }
-    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let mut planes = Vec::with_capacity(rows.len());
     for &c in rows {
         let d = c[0].hypot(c[1]).hypot(c[2]);
@@ -1104,6 +1103,34 @@ pub fn contact_planes(input: &[f64]) -> Option<[f64; 3]> {
         }
         planes.push((c.map(|v| v / d), d, 0.));
     }
+    solve_planes(planes)
+}
+
+/// Each record stores a correction and the displacement at which it was
+/// discovered. Express all inequalities relative to the original prediction.
+pub fn shifted_contact_planes(input: &[f64]) -> Option<[f64; 3]> {
+    let (rows, tail) = input.as_chunks::<6>();
+    if rows.is_empty() || !tail.is_empty() || rows.len() > 8192 {
+        return None;
+    }
+    let mut planes = Vec::with_capacity(rows.len());
+    for &[x, y, z, dx, dy, dz] in rows {
+        let length = x.hypot(y).hypot(z);
+        if !length.is_finite() || length == 0. {
+            return None;
+        }
+        let n = [x / length, y / length, z / length];
+        let d = length + n[0] * dx + n[1] * dy + n[2] * dz;
+        if !d.is_finite() {
+            return None;
+        }
+        planes.push((n, d, 0.));
+    }
+    solve_planes(planes)
+}
+
+fn solve_planes(mut planes: Vec<([f64; 3], f64, f64)>) -> Option<[f64; 3]> {
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let mut x = [0.; 3];
     // Coordinate ascent on nonnegative multipliers. A previously active
     // plane can release its correction when a stronger plane supersedes it.
@@ -1143,4 +1170,14 @@ fn contact_planes_controls() {
     assert!(contact_planes(&[0.; 3]).is_none());
     assert!(contact_planes(&[1., 2.]).is_none());
     assert!(contact_planes(&[f64::NAN, 1., 0.]).is_none());
+}
+
+#[test]
+fn shifted_contact_planes_controls() {
+    let row = [0.01, 0., 0., 0., 0., 0., -0.0024, 0.0032, 0., 0.01, 0., 0.];
+    let [x, y, z] = shifted_contact_planes(&row).unwrap();
+    assert!((x - 0.01).abs() < 1e-10 && (y - 0.005).abs() < 1e-10 && z == 0.);
+    assert_eq!(shifted_contact_planes(&row[6..]), Some([0.; 3]));
+    assert!(shifted_contact_planes(&[1., 0., 0., 0., 0., 0., -1., 0., 0., 0., 0., 0.]).is_none());
+    assert!(shifted_contact_planes(&[1., 0., 0., f64::NAN, 0., 0.]).is_none());
 }

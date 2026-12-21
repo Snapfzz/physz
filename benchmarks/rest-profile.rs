@@ -6,7 +6,7 @@ use std::time::Instant;
 fn main() {
     let stride: usize = std::env::args().nth(1).unwrap().parse().unwrap();
     let mut rows = vec![0.; 14 * 65536];
-    for (i, row) in rows.chunks_exact_mut(14).enumerate() {
+    for (i, row) in rows.as_chunks_mut::<14>().0.enumerate() {
         row[0] = i as f64;
         row[9] = 1.;
         if stride != 0 && i % stride == 0 {
@@ -29,7 +29,7 @@ fn main() {
     }
     let result = m.stage(None, 60).unwrap();
     assert_eq!(result.len(), rows.len());
-    for (row, actual) in rows.chunks_exact(14).zip(result.chunks_exact(14)) {
+    for (row, actual) in rows.as_chunks::<14>().0.iter().zip(result.as_chunks::<14>().0) {
         let mut expected = row[..13].try_into().unwrap();
         for _ in 0..37 {
             expected = step(expected, row[13], 60).unwrap();

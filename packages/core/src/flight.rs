@@ -269,7 +269,7 @@ fn rest_v1() {
             .map(|x| x.parse().unwrap())
             .collect();
         let mut rows = [0.; 56];
-        for row in rows.chunks_exact_mut(14) {
+        for row in rows.as_chunks_mut::<14>().0 {
             row[9] = 1.;
         }
         rows[45] = v[0];

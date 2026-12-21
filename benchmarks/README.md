@@ -230,6 +230,12 @@ The SDK sorts vertices by X and filters against triangle bounds expanded by twic
 
 For two pinned triangles with 10 mm thickness each and no close vertex pairs, use signed plane gaps of 10, 15, 20, 30 and −10 mm. Expect residuals of 10, 5, 0, 0 and 10 mm and durations of 1, 2, 0, 0 and 1 ticks at 60 Hz. An outside vertex offset 10 mm laterally and 10 mm normally from the edge yields 20 − √200 mm. Sewing corresponding vertices excludes this pair of faces.
 
+### Translating pinned faces
+
+Set `sweepPinnedFaces: true` on a cloth pattern to enable revision 17 and its surface diagnostics. Only triangles with all three corners pinned participate as obstacles. Their edge vectors must stay fixed. A partially pinned pattern may have no qualifying faces. This option scans each eligible face against free vertices and is off by default.
+
+Run `cargo test -p physz-core --lib translating_face` and, after building the SDK, `node benchmarks/cloth.ts`. The pinned triangle moves from z = 0 to ±0.20 m in one tick. A free patch starts at ±0.10 m. Both endpoint distances would exceed the 0.02 m clearance without response. Require the patch to finish at ±0.22 m, preserve the pins and replay all positions. Repeat with four substeps and reject a subsequent pose that tilts the obstacle.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

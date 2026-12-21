@@ -1878,3 +1878,11 @@ Measured axial momentum drift was zero. All final snapshots matched.
 The 120 Hz step budget failed. Each rate has one sample process.
 The groups are collinear and independent, so these results cannot
 establish performance for piles, oblique impacts or rendering.
+
+## 2026-12-21 · F50 · Translating pinned faces
+
+The [Bridson et al. cloth collision study](https://graphics.stanford.edu/papers/cloth-sig02/) motivates testing contacts between discrete samples. At e45c1fa the endpoint diagnostic cannot distinguish a complete passage from a clear miss when both final distances exceed the clearance. The following restricted derivation uses no imported code.
+
+Subtract the translating anchor from both vertex samples. For a fixed unit normal, signed distance varies linearly. Orient the normal toward the starting side. With initial distance d0 at least the clearance r and final oriented distance d1 below r, the clearance plane is reached at (d0 − r)/(d0 − d1). Check barycentric inclusion there. Add (r − d1) along the oriented normal to the predicted endpoint, leaving tangential motion intact. For initial overlap use endpoint inclusion. At zero starting distance choose the outgoing side. Skip degenerate faces.
+
+The correction is a unilateral projection without a friction or restitution model. It does not cover edge cylinders, rotating or deforming obstacles, moving free faces or global resolution of simultaneous contacts. Keep the option disabled by default. Recheck the two-sided crossing, clear miss, invalid pose and replay controls after contact ordering changes. Disable the option on any regression pending review.

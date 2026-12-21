@@ -43,6 +43,7 @@ import {
 	sweep_sphere,
 	thermal_pair,
 	thermal_properties,
+	translating_face,
 	valid_padding,
 	valid_sand,
 	wake_regions,
@@ -181,6 +182,8 @@ export const clothExposure: (row: Float64Array) => Float64Array =
 export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
 export const clothProject: (row: Float64Array) => Float64Array = cloth_project;
+export const translatingFace: (row: Float64Array) => Float64Array =
+	translating_face;
 export const surfaceDepth: (row: Float64Array) => number = surface_depth;
 export const clothFaceBatch: (input: Float64Array) => Float64Array =
 	cloth_face_batch;

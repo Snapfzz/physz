@@ -899,3 +899,70 @@ fn cloth_project_v1() {
     }
     assert!(cloth_project(&[f64::NAN; 13]).is_none());
 }
+
+/// Interior contact with a translating triangle. The two vertex samples
+/// are relative to corner A at their respective times. AB and AC are fixed.
+/// Return the world-space correction on the free vertex, preserving slip.
+pub fn translating_face(input: [f64; 13]) -> Option<[f64; 3]> {
+    let radius = input[0];
+    if radius <= 0. || !input.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let [start, end, ab, ac]: [[f64; 3]; 4] = input[1..].as_chunks::<3>().0.try_into().ok()?;
+    let cross =
+        |[x, y, z]: [f64; 3], [a, b, c]: [f64; 3]| [y * c - z * b, z * a - x * c, x * b - y * a];
+    let n = cross(ab, ac);
+    let norm = n[0].hypot(n[1]).hypot(n[2]);
+    if !norm.is_finite() {
+        return None;
+    }
+    if norm == 0. {
+        return Some([0.; 3]);
+    }
+    let unit = n.map(|v| v / norm);
+    let dot = |v: [f64; 3]| v[0] * unit[0] + v[1] * unit[1] + v[2] * unit[2];
+    let h0 = dot(start);
+    let h1 = dot(end);
+    if !h0.is_finite() || !h1.is_finite() {
+        return None;
+    }
+    let side = if h0 == 0. { h1.signum() } else { h0.signum() };
+    let gap = radius - side * h1;
+    if gap <= 0. {
+        return Some([0.; 3]);
+    }
+    // For initial overlap evaluate the endpoint instead of extrapolating.
+    let t = if h0.abs() < radius {
+        1.
+    } else {
+        let travel = h0.abs() - side * h1;
+        if !travel.is_finite() || travel <= 0. {
+            return None;
+        }
+        (h0.abs() - radius) / travel
+    };
+    let p = std::array::from_fn(|k| start[k] * (1. - t) + end[k] * t);
+    let b = dot(cross(p, ac)) / norm;
+    let c = dot(cross(ab, p)) / norm;
+    if !b.is_finite() || !c.is_finite() || !gap.is_finite() {
+        return None;
+    }
+    if b < 0. || c < 0. || b + c > 1. {
+        return Some([0.; 3]);
+    }
+    Some(unit.map(|x| x * side * gap))
+}
+
+#[test]
+fn translating_face_crossing() {
+    let mut row = [
+        0.02, 0.25, 0.25, 0.1, 0.5, 0.25, -0.1, 1., 0., 0., 0., 1., 0.,
+    ];
+    let correction = translating_face(row).unwrap();
+    assert_eq!(&correction[..2], &[0., 0.]);
+    assert!((correction[2] - 0.12).abs() < 1e-12);
+    row[1] = 2.;
+    assert_eq!(translating_face(row), Some([0.; 3]));
+    row[0] = 0.;
+    assert_eq!(translating_face(row), None);
+}

@@ -412,6 +412,37 @@ assert.equal(
 	false,
 );
 legacy.dispose();
+for (const direction of [-1, 1])
+	for (const substeps of [1, 4]) {
+		const moving = structuredClone(layers);
+		moving.sweepPinnedFaces = true;
+		moving.pins = [0, 1, 2];
+		moving.substeps = substeps;
+		for (const point of moving.positions.slice(3)) point[2] = 0.1 * direction;
+		const factory = () => createApplication(60, [fabricSystem(moving)]);
+		const app = factory();
+		const pins = structuredClone(moving.positions.slice(0, 3));
+		for (const p of pins) p[2] = 0.2 * direction;
+		app.enqueue({
+			tick: 1,
+			target: "cloth",
+			value: fabricPose({ pins, sphere: null, windMps: null }),
+		});
+		const frame = app.step();
+		const sample = state(frame);
+		assert.equal(sample.pinErrorM, 0);
+		for (const p of sample.positions.slice(3))
+			assert.ok(Math.abs(p[2] - 0.22 * direction) < 1e-10, String(p));
+		verifyReplay(factory, app.recording(), [frame]);
+		pins[1][2] += 0.01;
+		app.enqueue({
+			tick: 2,
+			target: "cloth",
+			value: fabricPose({ pins, sphere: null, windMps: null }),
+		});
+		assert.throws(() => app.step());
+		app.dispose();
+	}
 
 const sheet = {
 	...panel(3, 3, "cotton", 0.2),

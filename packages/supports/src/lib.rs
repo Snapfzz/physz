@@ -599,3 +599,11 @@ pub fn cloth_face_batch(input: &[f64]) -> Result<Vec<f64>, String> {
     }
     Ok(out)
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn translating_face(row: &[f64]) -> Result<Vec<f64>, String> {
+    let input = row.try_into().map_err(|_| "Invalid translating face row")?;
+    Ok(physz_core::spatial::translating_face(input)
+        .ok_or("Invalid translating face")?
+        .to_vec())
+}

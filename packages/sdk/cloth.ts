@@ -9,6 +9,7 @@ import {
 	surfaceDepth,
 	sweepRadius,
 	sweepSphere,
+	translatingFace,
 } from "./shared.js";
 
 type Vec = [number, number, number];
@@ -93,6 +94,8 @@ export function fireExposure(
 export interface Pattern {
 	/** Measure nonadjacent vertex-to-surface residuals at committed ticks. */
 	measureSelfSurface?: boolean;
+	/** Project free vertices against translating, fully pinned triangles. */
+	sweepPinnedFaces?: boolean;
 	positions: Vec[];
 	triangles: Vec[];
 	pins: number[];
@@ -188,6 +191,11 @@ export function cape(fabric: Fabric): Pattern {
 }
 export function fabricSystem(input: Pattern): Plugin {
 	const spec = structuredClone(input);
+	valid(
+		spec.sweepPinnedFaces === undefined ||
+			typeof spec.sweepPinnedFaces === "boolean",
+	);
+	if (spec.sweepPinnedFaces) spec.measureSelfSurface = true;
 	const {
 		positions: rest,
 		triangles,
@@ -304,7 +312,11 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: spec.measureSelfSurface ? "16" : "15",
+		revision: spec.sweepPinnedFaces
+			? "17"
+			: spec.measureSelfSurface
+				? "16"
+				: "15",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -334,6 +346,36 @@ export function fabricSystem(input: Pattern): Plugin {
 			const surface = new Float64Array(1 + 9 * triangles.length);
 			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
 
+			const fixedFaces = spec.sweepPinnedFaces
+				? triangles.filter((face) => face.every((i) => pinned.has(i)))
+				: [];
+			const pinIndex = new Map(pins.map((i, j) => [i, j]));
+			function sweepPinned(before: Vec[]) {
+				const size = 2 * thicknessM;
+				for (const tri of fixedFaces) {
+					const [a, b, c] = tri;
+					const ab = sub(before[b], before[a]),
+						ac = sub(before[c], before[a]);
+					const low = ab.map((v, k) => Math.min(0, v, ac[k]) - size);
+					const high = ab.map((v, k) => Math.max(0, v, ac[k]) + size);
+					for (let i = 0; i < count; i++) {
+						if (!inverse[i] || tri.some((j) => adjacent[i].has(j))) continue;
+						const start = sub(before[i], before[a]),
+							end = sub(positions[i], positions[a]);
+						if (
+							start.some(
+								(v, k) =>
+									Math.min(v, end[k]) > high[k] || Math.max(v, end[k]) < low[k],
+							)
+						)
+							continue;
+						const correction = translatingFace(
+							new Float64Array([size, ...start, ...end, ...ab, ...ac]),
+						);
+						for (let k = 0; k < 3; k++) positions[i][k] += correction[k];
+					}
+				}
+			}
 			function selfSurfaceDepth() {
 				const order = positions
 					.map((_, i) => i)
@@ -518,6 +560,17 @@ export function fabricSystem(input: Pattern): Plugin {
 						const next = c as unknown as Pose;
 						valid(next.pins.length === pins.length);
 						next.pins.forEach(vec);
+						for (const [a, b, c] of fixedFaces) {
+							const origin = next.pins[pinIndex.get(a)!];
+							for (const j of [b, c]) {
+								const edge = sub(rest[j], rest[a]);
+								const current = sub(next.pins[pinIndex.get(j)!], origin);
+								valid(
+									length(sub(current, edge)) <=
+										1e-12 * Math.max(1, length(edge)),
+								);
+							}
+						}
 						if (next.windMps !== null) vec(next.windMps);
 						if (next.sphere !== null) {
 							vec(next.sphere.center);
@@ -667,6 +720,7 @@ export function fabricSystem(input: Pattern): Plugin {
 										}
 									}
 						}
+						if (fixedFaces.length) sweepPinned(before);
 						previousSphere = sphere;
 						for (let i = 0; i < positions.length; i++) {
 							const scale = Math.exp(-damping * h) / h;

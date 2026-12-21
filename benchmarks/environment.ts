@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
 	erosionStep,
+	fieldStep,
 	pressureWaveStep,
 	rippleProfile,
 	runoffStep,
@@ -900,3 +901,31 @@ for (const [age, observedMm] of [
 	});
 	console.log(JSON.stringify({ age, observedMm, troughs }));
 }
+
+const fieldCase = readFileSync("benchmarks/fixtures/field-v1.txt", "utf8")
+	.trim()
+	.split(" ")
+	.map(Number);
+const fieldInput = new Float64Array(fieldCase.slice(0, 16));
+const fieldResult = fieldStep(fieldInput);
+assert.equal(fieldResult.length, 4);
+for (let i = 0; i < 4; i++)
+	assert.ok(Math.abs(fieldResult[i] - fieldCase[16 + i]) < 1e-12);
+assert.throws(() => fieldStep(fieldInput.slice(0, 15)));
+const checkpoint = JSON.stringify(Array.from(fieldInput));
+fieldInput.set([1, 0, 0, 0], 12);
+assert.deepEqual(
+	fieldStep(fieldInput),
+	new Float64Array([
+		fieldResult[0],
+		fieldResult[1],
+		fieldResult[3],
+		fieldResult[2],
+	]),
+);
+assert.deepEqual(
+	fieldStep(new Float64Array(JSON.parse(checkpoint))),
+	fieldResult,
+);
+fieldInput[9] = 0;
+assert.deepEqual(Array.from(fieldStep(fieldInput).slice(2)), [2, 2]);

@@ -1368,6 +1368,20 @@ int main(void) {
         }
     }
     fclose(rows);
+    rows=fopen("benchmarks/fixtures/field-v1.txt","r");
+    assert(rows);
+    {
+        double input[16],out[4]={999},expected;
+        for(int i=0;i<16;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_field(input,16,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_field(input,15,out,4)==PHYSZ_STEP && out[0]==999);
+        assert(physz_v1_field(input,16,out,4)==PHYSZ_OK);
+        for(int i=0;i<4;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-13);
+        }
+    }
+    fclose(rows);
     rows=fopen("benchmarks/fixtures/waves-v1.txt","r");
     assert(rows);
     {

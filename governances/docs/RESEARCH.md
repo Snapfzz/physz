@@ -2396,3 +2396,21 @@ along a reference path. Two bodies of 2 J/K at 300 K and 500 K reach
 400 K in the equilibrium limit. Expected production is 2 ln(16/15) J/K.
 The signed diagnostic also detects reversal. Defer phase change, mass
 exchange and cross-provider certification pending boundary data.
+
+### 2026-12-21 · F98 and F101 single-component control
+
+At 034cf69 the viewer initializes phases once. Test a time-dependent
+alternative separately. Use [Gillespie's exact OU transition](https://doi.org/10.1103/PhysRevE.54.2084)
+for independent sine and cosine coefficients. The resulting spatial
+covariance follows the [Fourier representation, §2.3.1](https://jmlr.csail.mit.edu/papers/volume18/16-579/16-579.pdf).
+A single frequency gives a periodic covariance with no spatial decay.
+The benchmark is a deterministic regression sample, not a confidence
+interval or proof of independence.
+
+Version field-v1 keys the Gaussian pair by seed, stream, tick and substep.
+Keep a distinct stream per independent component. A query returns the
+updated coefficients and point samples without mutating the prior pair.
+Rust moment controls, the cross-runtime vector and WASM input restoration
+pass. Defer integration until the environment owner verifies a broadband
+spectrum, confidence limits, retries and checkpoint continuity. The viewer
+still uses its original forcing.

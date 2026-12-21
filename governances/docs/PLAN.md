@@ -226,12 +226,17 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 
 ### Shared physical processes
 
+Track [open work and verified controls](FOUNDATIONS.md). PhysZ owns shared
+state transitions. Each engine adapter submits inputs and reads committed
+state. A renderer may filter subpixel detail but cannot write forces back.
+Qualify field statistics, mechanical work and thermal entropy independently.
+
 | ID | Feature | Dependencies | Requirements | Evidence |
 | --- | --- | --- | --- | --- |
-| F98 | Sample correlated forcing in physical space and time | F65,F61 | PROCESS-1 | Planned. Verify covariance and convergence with independent ensembles before using it for lake pressure. |
+| F98 | Sample correlated forcing in physical space and time | F65,F61 | PROCESS-1 | Single Fourier component in [Rust](../../packages/core/src/field.rs) and [shared fixture](../../benchmarks/fixtures/field-v1.txt). Multi-band covariance, convergence and lake pressure calibration open. |
 | F99 | Balance supplied work, stored energy and dissipation | F62,F93 | PROCESS-2 | Single-mode pressure control in [Rust](../../packages/core/src/waves.rs). Cross-provider accounting remains open. |
 | F100 | Audit entropy for supported thermal processes | F02,F03,F99 | PROCESS-3 | Isolated pair control in [thermal](../../packages/thermal/src/lib.rs). Open-system fluxes and phase changes remain open. |
-| F101 | Replay stochastic fields across adapters | F98,F61 | PROCESS-4 | Planned. Test retry, reorder, checkpoint and 30/60/120 Hz presentation. |
+| F101 | Replay stochastic fields across adapters | F98,F61 | PROCESS-4 | Point reordering and serialized input restoration pass in WASM. Application retry, eviction and 30/60/120 Hz replay remain open. |
 
 ### Alpine Valley verification
 

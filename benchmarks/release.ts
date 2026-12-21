@@ -63,7 +63,7 @@ ${stdout}${stderr}
 	);
 	for (const line of stdout.split("\n")) {
 		if (
-			/^\{"protocol":"(sdk-water-v1|sdk-boiling-v1|sdk-interval-v1|solar-timing-v1|surfrad-closure-v1|model-review-v1)"/.test(
+			/^\{"protocol":"(sdk-water-v1|sdk-boiling-v1|sdk-interval-v1|solar-timing-v2|surfrad-closure-v1|model-review-v1)"/.test(
 				line,
 			)
 		)

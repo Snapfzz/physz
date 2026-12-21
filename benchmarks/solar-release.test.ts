@@ -25,12 +25,14 @@ test("SURFRAD release checks numbers and matching timing evidence independently 
 			return {
 				minutesUTC: rows.map(([h, m]) => h * 60 + m),
 				fluxWm2: rows.map((row) => row[2] + biasWm2),
-				protocol: "solar-timing-v1",
+				protocol: "solar-timing-v2",
+				minusFluxWm2: rows.map((row) => row[2]),
+				plusFluxWm2: rows.map((row) => row[2]),
 				id,
 				samples,
 				excludedMinutesUTC,
 				offsetSeconds: [-60, 0, 60],
-				biasWm2: [19, biasWm2, 21],
+				biasWm2: [0, biasWm2, 0],
 			};
 		},
 	);
@@ -38,6 +40,15 @@ test("SURFRAD release checks numbers and matching timing evidence independently 
 	check();
 	const row = report.results[0];
 	const first = timing[0];
+	first.protocol = "solar-timing-v1";
+	expect(check).toThrow(/Incomplete timing/);
+	first.protocol = "solar-timing-v2";
+	first.minusFluxWm2[0]++;
+	expect(check).toThrow(/bias/);
+	first.minusFluxWm2[0]--;
+	first.biasWm2[2]++;
+	expect(check).toThrow(/bias/);
+	first.biasWm2[2]--;
 	row.biasWm2 = first.biasWm2[1] = 20.001;
 	expect(check).toThrow(/bias/);
 	row.biasWm2 = first.biasWm2[1] = 20;

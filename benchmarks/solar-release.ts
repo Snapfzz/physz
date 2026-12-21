@@ -6,7 +6,9 @@ type RecordRow = Record<string, unknown>;
 
 export function verifySolarRelease(records: RecordRow[]) {
 	const closure = records.filter((r) => r.protocol === "surfrad-closure-v1");
-	const timing = records.filter((r) => r.protocol === "solar-timing-v1");
+	const timing = records.filter(
+		(r) => r.protocol === "solar-timing-v1" || r.protocol === "solar-timing-v2",
+	);
 	const expected = new Set([
 		"tbl173",
 		"dra173",
@@ -58,9 +60,13 @@ export function verifySolarRelease(records: RecordRow[]) {
 			.map((line) => line.split(" ").map(Number));
 		assert.deepEqual(coords, [row.latitudeDeg, row.longitudeDeg]);
 		assert.equal(observations.length, 49);
-		assert(Array.isArray(pair.fluxWm2) && pair.fluxWm2.length === row.samples);
+
 		const minutes: number[] = [];
-		let sum = 0;
+		const offsets =
+			pair.protocol === "solar-timing-v2"
+				? [pair.minusFluxWm2, pair.fluxWm2, pair.plusFluxWm2]
+				: [pair.fluxWm2];
+		const sums = offsets.map(() => 0);
 		let absolute = 0;
 		for (const [i, fields] of observations.entries()) {
 			assert(fields.length === 8 && fields.every(Number.isFinite));
@@ -68,15 +74,23 @@ export function verifySolarRelease(records: RecordRow[]) {
 			const minute = h * 60 + m;
 			assert.equal(minute, row.startMinuteUTC + i * row.strideMinutes);
 			if (qg || qd || qf || Math.min(global, direct, diffuse) < 0) continue;
-			const flux: number = pair.fluxWm2[minutes.length];
-			assert(Number.isFinite(flux) && flux >= 0);
+			for (const [j, series] of offsets.entries()) {
+				assert(Array.isArray(series) && series.length === row.samples);
+				const flux = series[minutes.length];
+				assert(Number.isFinite(flux) && flux >= 0);
+				sums[j] += flux - global;
+				if (j === Math.floor(offsets.length / 2))
+					absolute += Math.abs(flux - global);
+			}
 			minutes.push(minute);
-			sum += flux - global;
-			absolute += Math.abs(flux - global);
 		}
 		assert.deepEqual(pair.minutesUTC, minutes);
 		assert.equal(minutes.length, row.samples);
-		assert.equal(row.biasWm2, sum / minutes.length, row.id + " bias");
+		assert.deepEqual(
+			sums.map((sum) => sum / minutes.length),
+			offsets.length === 1 ? [row.biasWm2] : pair.biasWm2,
+			row.id + " bias",
+		);
 		assert.equal(row.maeWm2, absolute / minutes.length, row.id + " MAE");
 		if (
 			Math.abs(row.biasWm2) > 20 ||
@@ -86,5 +100,9 @@ export function verifySolarRelease(records: RecordRow[]) {
 			failures.push(row.id);
 	}
 	assert.deepEqual(failures, [], "Failed solar cases: " + failures.join(", "));
+	assert(
+		timing.every((pair) => pair.protocol === "solar-timing-v2"),
+		"Incomplete timing evidence",
+	);
 	assert.equal(report.accepted, true);
 }

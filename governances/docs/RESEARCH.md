@@ -2661,3 +2661,16 @@ switch internal conduction. The SDK control compares the two-body result
 with 100 ln(Ta Tb / (350 × 250)) to 1e-12 J/K. Read committed temperatures
 on demand to avoid accumulating per-step rounding errors. Revisit this
 boundary before adding external heat, mass exchange or variable capacities.
+
+### F80 · Independent timing score replay · 2026-12-22
+
+Rechecked [NOAA calibration guidance](https://www.gml.noaa.gov/grad/surfrad/overview.html)
+for 2023 Desert Rock and Goodwin Creek pyranometer corrections. Network
+accuracy guidance does not establish a correction for these instruments.
+Keep the physical model and acceptance limits unchanged.
+
+On gumpbox-dev, `node benchmarks/world.ts --solar-timing` emitted seven
+solar-timing-v2 series. The release verifier recomputed 21 signed means
+from 342 station measurements and 1,026 modeled fluxes. All three failing
+rows reproduced the bd94c1b timing table to 0.001 W/m². This checks score
+arithmetic only. The same simulation supplies all three modeled series.

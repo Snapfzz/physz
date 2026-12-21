@@ -3454,8 +3454,7 @@ for (const [site, source, ordinal, start, stride] of [
 			extra.push(flux - global);
 			continue;
 		}
-		if (timing)
-			timingRows.push([meanFlux(-60) - global, meanFlux(60) - global, flux]);
+		if (timing) timingRows.push([meanFlux(-60), meanFlux(60), flux, global]);
 		residuals.push(flux - global);
 		minutes.push(hour * 60 + minute);
 		const fields = net[index].trim().split(/\s+/).map(Number);
@@ -3515,17 +3514,19 @@ for (const [site, source, ordinal, start, stride] of [
 		assert.ok(timingRows.length > 0);
 		console.log(
 			JSON.stringify({
-				protocol: "solar-timing-v1",
+				protocol: "solar-timing-v2",
 				id,
 				samples: timingRows.length,
 				minutesUTC: minutes,
+				minusFluxWm2: timingRows.map((row) => row[0]),
+				plusFluxWm2: timingRows.map((row) => row[1]),
 				fluxWm2: timingRows.map((row) => row[2]),
 				excludedMinutesUTC: excluded,
 				offsetSeconds: [-60, 0, 60],
 				biasWm2: [
-					mean(timingRows.map((row) => row[0])),
+					mean(timingRows.map((row) => row[0] - row[3])),
 					bias,
-					mean(timingRows.map((row) => row[1])),
+					mean(timingRows.map((row) => row[1] - row[3])),
 				],
 			}),
 		);

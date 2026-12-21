@@ -52,9 +52,63 @@ public:
     ~PhysZThermal() override { close(); }
 };
 
+class PhysZBag : public RefCounted {
+    GDCLASS(PhysZBag, RefCounted)
+    PhysZHandle handle = 0;
+
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_method(D_METHOD("open", "mass_kg", "spring", "damping"), &PhysZBag::open);
+        ClassDB::bind_method(D_METHOD("strike", "impulse_ns", "height_m", "offset_m"), &PhysZBag::strike);
+        ClassDB::bind_method(D_METHOD("advance", "ticks"), &PhysZBag::advance);
+        ClassDB::bind_method(D_METHOD("displacement", "x", "y", "z"), &PhysZBag::displacement);
+        ClassDB::bind_method(D_METHOD("close"), &PhysZBag::close);
+    }
+
+public:
+    int open(double mass, double spring, double damping) {
+        if (handle) return PHYSZ_LIMIT;
+        uint32_t abi = 0;
+        if (physz_negotiate(1, 1, &abi) || abi != 1) return PHYSZ_VERSION;
+        return physz_v1_bag_create(mass, spring, damping, &handle);
+    }
+    int strike(double impulse, double height, double offset) {
+        return physz_v1_bag_strike(handle, impulse, height, offset);
+    }
+    Dictionary advance(int64_t ticks) {
+        Dictionary result;
+        double state[8];
+        int status = ticks < 0 || ticks > 240 ? PHYSZ_LIMIT :
+            physz_v1_bag_advance(handle, static_cast<uint32_t>(ticks), state);
+        result["status"] = status;
+        if (!status) {
+            const char *keys[] = {"angle", "twist", "dent", "peak", "x", "y", "height", "offset"};
+            for (int i = 0; i < 8; ++i) result[keys[i]] = state[i];
+        }
+        return result;
+    }
+    Dictionary displacement(double x, double y, double z) {
+        Dictionary result;
+        double dx;
+        int status = physz_v1_bag_displacement(handle, x, y, z, &dx);
+        result["status"] = status;
+        if (!status) result["dx"] = dx;
+        return result;
+    }
+    int close() {
+        if (!handle) return PHYSZ_OK;
+        int status = physz_v1_bag_destroy(handle);
+        if (!status) handle = 0;
+        return status;
+    }
+    ~PhysZBag() override { close(); }
+};
+
 static void start(ModuleInitializationLevel level) {
-    if (level == MODULE_INITIALIZATION_LEVEL_SCENE)
+    if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(PhysZThermal);
+        GDREGISTER_CLASS(PhysZBag);
+    }
 }
 static void stop(ModuleInitializationLevel) {}
 

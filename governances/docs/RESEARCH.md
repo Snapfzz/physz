@@ -757,3 +757,13 @@ and compacted generated glue with Bun. Final growth was 14.443%.
 Keep v2 opt-in pending independent review and apparatus calibration.
 Select v1 for historical traces. Its strict upper-interval failure remains.
 The Playground still defaults to v1. Revisit before default adoption.
+
+## 2026-12-21 · F26 / MECH-2 · Support reachability
+
+At 294feb8 the iterative search scans every link per visited node.
+Compare adjacency indexing with this baseline. Keep thresholds unchanged.
+Before measuring, require exact equality to Boolean transitive closure
+on all 64 undirected four-node graphs, single events at threshold, and
+a 10000-link chain with a broken midpoint and a new sparse anchor.
+Time five release queries excluding setup on gumpbox-dev. Require a lower
+median. No runtime threshold in CI. This is graph traversal only.

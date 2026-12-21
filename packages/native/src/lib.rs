@@ -946,10 +946,7 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn physz_v1_friction(
-        input: *const [f64; 7],
-        out: *mut [f64; 3],
-    ) -> i32 {
+    pub unsafe extern "C" fn physz_v1_friction(input: *const [f64; 7], out: *mut [f64; 3]) -> i32 {
         boundary(|| {
             check(input)?;
             check(out)?;

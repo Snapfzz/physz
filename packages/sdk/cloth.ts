@@ -487,13 +487,16 @@ export function fabricSystem(input: Pattern): Plugin {
 								const r = length(delta);
 								if (r > reach[i]) add(positions[i], delta, (r - reach[i]) / r);
 							}
-const motion: Vec = sphere && previousSphere ? sub(sphere.center, previousSphere.center) : [0,0,0];
+							const motion: Vec =
+								sphere && previousSphere
+									? sub(sphere.center, previousSphere.center)
+									: [0, 0, 0];
 							for (const [a, b, d, k] of constraints) project(a, b, d, k);
 							if (iteration === 3) selfContact();
 							if (sphere)
 								for (let i = 0; i < positions.length; i++)
 									if (inverse[i]) {
-const prior: Vec = [...positions[i]];
+										const prior: Vec = [...positions[i]];
 										let n = sub(positions[i], sphere.center);
 										if (previousSphere) {
 											sweep(
@@ -514,17 +517,20 @@ const prior: Vec = [...positions[i]];
 												(sphere.radiusM + thicknessM - r) / (r || 1),
 											);
 										}
-const projection = sub(positions[i], prior);
-if (projection.some((x) => x !== 0)) {
-const slip = sub(sub(prior, before[i]), motion);
-const drag = contactFriction(new Float64Array([...slip, ...projection, friction]));
-for (let axis = 0; axis < 3; axis++) positions[i][axis] += drag[axis];
-}
+										const projection = sub(positions[i], prior);
+										if (projection.some((x) => x !== 0)) {
+											const slip = sub(sub(prior, before[i]), motion);
+											const drag = contactFriction(
+												new Float64Array([...slip, ...projection, friction]),
+											);
+											for (let axis = 0; axis < 3; axis++)
+												positions[i][axis] += drag[axis];
+										}
 									}
 						}
 						previousSphere = sphere;
 						for (let i = 0; i < positions.length; i++) {
-const scale = Math.exp(-damping * h) / h;
+							const scale = Math.exp(-damping * h) / h;
 							velocity[i] = sub(positions[i], before[i]).map(
 								(x) => x * scale,
 							) as Vec;

@@ -5,7 +5,11 @@ import {
 	type Frame,
 	verifyReplay,
 } from "../dist/sdk/application.js";
-import { contactFriction, sweepRadius, sweepSphere } from "../dist/sdk/bindings.js";
+import {
+	contactFriction,
+	sweepRadius,
+	sweepSphere,
+} from "../dist/sdk/bindings.js";
 import {
 	cape,
 	fabricPose,
@@ -295,10 +299,7 @@ for (const row of readFileSync(
 	}
 }
 assert.throws(() => contactFriction(new Float64Array(6)));
-for (const row of readFileSync(
-	"benchmarks/fixtures/friction-v1.txt",
-	"utf8",
-)
+for (const row of readFileSync("benchmarks/fixtures/friction-v1.txt", "utf8")
 	.trim()
 	.split("\n")) {
 	const data = new Float64Array(row.split(" ").map(Number));
@@ -313,16 +314,26 @@ for (const row of readFileSync(
 }
 
 for (const direction of [-1, 1]) {
- const app = createApplication(60,[fabricSystem({...sheet,substeps:1})]);
- const [x,y] = sheet.positions[4];
- for (const tick of [1,2]) {
- app.enqueue({tick,target:"cloth",value:fabricPose({pins:[],windMps:null,sphere:{
- center:tick===1?[x,y,-0.13]:[x+direction*0.002,y,-0.12],radiusM:0.12
- }})});
- app.step();
- }
- const moved=state(app.readState()).positions[4];
- assert((moved[0]-x)*direction>0);
- assert(moved[2]>0);
- app.dispose();
+	const app = createApplication(60, [fabricSystem({ ...sheet, substeps: 1 })]);
+	const [x, y] = sheet.positions[4];
+	for (const tick of [1, 2]) {
+		app.enqueue({
+			tick,
+			target: "cloth",
+			value: fabricPose({
+				pins: [],
+				windMps: null,
+				sphere: {
+					center:
+						tick === 1 ? [x, y, -0.13] : [x + direction * 0.002, y, -0.12],
+					radiusM: 0.12,
+				},
+			}),
+		});
+		app.step();
+	}
+	const moved = state(app.readState()).positions[4];
+	assert((moved[0] - x) * direction > 0);
+	assert(moved[2] > 0);
+	app.dispose();
 }

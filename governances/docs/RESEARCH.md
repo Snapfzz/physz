@@ -1370,3 +1370,24 @@ with the baseline checkout. Keep revision 7 experimental pending
 independent review and timing by fabric maintainers in 2027 Q1.
 Initial overlap remains discrete. No triangle, curved-path or friction
 validation follows from these controls.
+
+## 2026-12-21 · F50 · Relative friction
+
+At e9a75ef cloth revision 7 multiplied all contact velocity components
+by 1 − μ. That attenuates normal motion and cannot transport a resting
+vertex with a moving surface. For revision 8 use the relative position
+projection approach in [Macklin et al., Unified Particle Physics for
+Real-Time Applications](https://mmacklin.com/uppfrta_preprint.pdf#page=7).
+Use one illustrative coefficient for sticking and sliding. No code imported.
+
+In each contact projection subtract prescribed sphere translation from
+free vertex displacement, project the result into the tangent plane and
+oppose slip up to μ times the normal correction magnitude. For a newly
+introduced sphere assume zero translation. Fabric damping remains separate.
+The [eight controls](../../benchmarks/fixtures/friction-v1.txt) use metres,
+including a 3–4–5 tangential slide limited to one metre. Require 1e-12 m
+absolute agreement through Rust, WASM and C. At d43109b these checks and
+both directions of SDK transport passed. Replay old scenes at e9a75ef.
+Keep experimental pending independent review by fabric maintainers in
+2027 Q1. No rotating collider, reciprocal sphere impulse, measured fabric
+coefficients or iteration-independent friction claim.

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -27,6 +28,7 @@ const dir = "dist/visual";
 mkdirSync(dir, { recursive: true });
 const results = [];
 const motionChecks = [];
+const motionFrames = [];
 try {
 	for (const width of [375, 1280]) {
 		const viewport = { width, height: width === 375 ? 812 : 800 };
@@ -174,11 +176,13 @@ try {
 					},
 				});
 			const initial = await capture();
-			let prior: Buffer | undefined;
+			const defaults: string[] = [];
 			let reference: unknown[] | undefined;
 			for (let run = 0; run < 3; run++) {
 				if (run === 2) await motion.locator("#motion").fill("100");
 				const trace: unknown[] = [];
+				const hashes: string[] = [];
+				let previous: Buffer = initial;
 				await motion.evaluate(() => {
 					document.getElementById("reset")!.click();
 					document.getElementById("play")!.click();
@@ -198,6 +202,19 @@ try {
 						assert.ok(Math.abs(state.kg - expected.kg) < 1e-9);
 					}
 					trace.push(state);
+					const current: Buffer = await capture();
+					const label = scene + " " + width + "px at " + state.seconds + "s";
+					assert.ok(!previous.equals(current), label + " stalled");
+					const hash = createHash("sha256").update(current).digest("hex");
+					if (run === 0) defaults.push(hash);
+					else
+						assert.equal(
+							hash === defaults[frame],
+							run === 1,
+							label + " replay or appearance mismatch",
+						);
+					hashes.push(hash);
+					previous = current;
 				}
 				if (reference) assert.deepEqual(trace, reference);
 				else reference = trace;
@@ -211,15 +228,8 @@ try {
 						Number.parseFloat(reading) < 1000 && Number.parseFloat(reading) > 0,
 					);
 				}
-				const evolved = await capture();
-				assert.ok(!initial.equals(evolved), scene + " stayed static");
-				if (prior)
-					assert.equal(
-						prior.equals(evolved),
-						run === 1,
-						scene + " replay or appearance mismatch",
-					);
-				prior = evolved;
+				assert.ok(!initial.equals(previous), scene + " stayed static");
+				motionFrames.push({ scene, width, run, pngSha256: hashes });
 				if (run === 0)
 					motionChecks.push({ scene, width, reading, seconds: 120, trace });
 			}
@@ -252,6 +262,7 @@ try {
 		device: process.platform + "-" + process.arch,
 		results,
 		motionChecks,
+		motionFrames,
 	};
 	writeFileSync(dir + "/report.json", JSON.stringify(report, null, 2));
 	if (baseline !== undefined) {

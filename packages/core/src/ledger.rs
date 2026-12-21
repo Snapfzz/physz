@@ -41,6 +41,7 @@ pub struct Record {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Change {
     pub parcel: u64,
+    pub from_owner: u64,
     pub next: Record,
     pub flux: Inventory,
 }
@@ -50,6 +51,7 @@ pub enum Fault {
     Interval,
     Duplicate(u64),
     Missing(u64),
+    WrongOwner(u64),
     Invalid(u64),
     Budget(u64),
 }
@@ -131,11 +133,12 @@ impl Ledger {
         let mut seen = BTreeSet::new();
         let mut receipts = Vec::with_capacity(changes.len());
         for &change in changes {
-            let Change { parcel, next, flux } = change;
+            let Change { parcel, from_owner, next, flux } = change;
             let previous = self.read(parcel).ok_or(Fault::Missing(parcel))?;
             if !seen.insert(parcel) {
                 return Err(Fault::Duplicate(parcel));
             }
+            if from_owner != previous.owner { return Err(Fault::WrongOwner(parcel)); }
             self.validate(parcel, next)?;
             let before = previous.inventory.components();
             let after = next.inventory.components();

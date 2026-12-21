@@ -65,6 +65,7 @@ export function createValley(
 		if (Number(stone)) values.push(0.5, 2.5, 0.5, 0.2, 80, 0);
 	}
 
+	let imprint: (x: number, z: number) => number;
 	let body: ReturnType<typeof physz.suspendedBag>;
 	const create = () =>
 		createApplication(hz, [
@@ -189,6 +190,7 @@ export function createValley(
 					const pendulum = physz.suspendedBag(35);
 					body = pendulum;
 					let shot: ReturnType<typeof physz.launchOnSand> | undefined;
+					imprint = (x, z) => shot?.imprint(x, z) ?? 0;
 					return {
 						initial: null,
 						dispose() {
@@ -226,6 +228,7 @@ export function createValley(
 		const before = app.readState();
 		const log = app.recording();
 		const priorBody = body;
+		const priorImprint = imprint;
 		let restored: typeof app;
 		try {
 			// This viewer discards the rejected tick so users can correct its inputs.
@@ -236,6 +239,7 @@ export function createValley(
 			);
 		} catch (error) {
 			body = priorBody;
+			imprint = priorImprint;
 			throw error;
 		}
 		const failed = app;
@@ -302,6 +306,7 @@ export function createValley(
 		readState: () => app.readState(),
 		checkpoint: () => ({ log: app.recording(), frame: app.readState() }),
 		dispose: () => app.dispose(),
+		imprint: (x: number, z: number) => imprint(x, z),
 		displacement: (x: number, y: number, z: number) =>
 			body.displacement(x, y, z),
 	};

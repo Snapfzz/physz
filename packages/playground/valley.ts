@@ -240,14 +240,16 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 			);
 		};
 	}
-	const inPlot = (x: number, z: number) =>
-		Math.abs(x - 7.5) < 2.5 && Math.abs(z - 1) < 5.5;
+	const reserved = (x: number, z: number) =>
+		(Math.abs(x - 7.5) < 2.5 && Math.abs(z - 1) < 5.5) ||
+		(Math.abs(x) < 5.15 && Math.abs(z - 2) < 0.85);
 	const rock = scatter(part("rock"), 2700);
 	for (let i = 0; i < 2600; i++) {
 		const x = rand() * 22 - 11,
 			z = rand() * 13 - 5;
 		const r = 0.018 + rand() ** 5 * (z < -2.6 ? 0.58 : 0.078);
-		if (!inPlot(x, z)) rock(x, height(x, z), z, r, r * 0.7, r * 0.75, 0x776e60);
+		if (!reserved(x, z))
+			rock(x, height(x, z), z, r, r * 0.7, r * 0.75, 0x776e60);
 	}
 	if (tree) {
 		const trunk = tree.children[0];
@@ -298,7 +300,7 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 				: Math.round(r * Math.cos(a));
 		const z = i < 22 ? rand() * 10 - 3 : Math.round(r * Math.sin(a));
 		const y = height(x, z);
-		if (inPlot(x, z) || y < -0.05 || y > 8) continue;
+		if (reserved(x, z) || y < -0.05 || y > 8) continue;
 		const h = 2 + rand() * 4.3,
 			w = h * (0.64 + 0.5 * rand()),
 			yaw = rand() * 6.28;
@@ -325,7 +327,7 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	for (let i = 0; i < 18500; i++) {
 		const x = rand() * 18 - 9,
 			z = rand() * 12 - 4;
-		if (inPlot(x, z)) continue;
+		if (reserved(x, z)) continue;
 		if (Math.abs(x) < 3.9 && z < 3 && z > -2.1) continue;
 		const h = 0.06 + 0.29 * rand();
 		grass(
@@ -372,12 +374,20 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	beam(-2.1, 1.8, 0, 1.78, 0.09);
 	beam(3, 1.17, 0, 0.11, 2.34);
 	beam(2.47, 2.31, 0, 1.2, 0.12);
-	const sand = object(part("track"), 0xceab77, 0, 0.004, 2);
+	const trackBody = part("track").scale(1.25, 2, 1);
+	const sand = object(trackBody, 0xceab77, 0, 0, 2);
+	const strip = sandSurface(trackBody);
+	sand.position.y = strip.origin.y - strip.height;
 	const track = soil.clone();
 	track.repeat.set(4, 1);
 	sand.material.map = track;
 	sand.material.bumpMap = track;
 	sand.material.bumpScale = 0.008;
+	const top = new T.Mesh(strip.geometry, sand.material.clone());
+	top.material.vertexColors = true;
+	top.position.y = strip.height;
+	top.receiveShadow = true;
+	sand.add(top);
 	for (let i = 0; i < 16; i++) beam(-3.75 + 0.5 * i, 0.021, 2.56, 0.034, 0.01);
 	for (let i = 0; i < 15; i++) {
 		const a = (i * 2 * Math.PI) / 15;
@@ -547,7 +557,7 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 			}
 			marks.setDrawRange(0, count);
 		},
-		sand,
+		strip,
 		sky,
 		animate(t: number, watts: number, wind: number) {
 			light.intensity = watts * 0.003;
@@ -598,4 +608,39 @@ export function rainGlints() {
 		mesh.instanceMatrix.needsUpdate = true;
 	}
 	return { mesh, update };
+}
+
+export function sandSurface(base: T.BufferGeometry) {
+	base.computeBoundingBox();
+	const bounds = base.boundingBox!;
+	const { x, z } = bounds.getSize(new T.Vector3());
+	const height = bounds.max.y;
+	const index = base.getIndex()!;
+	const sides = [];
+	for (let i = 0; i < index.count; i += 3) {
+		const face = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+		if (face.some((v) => base.attributes.position.getY(v) < height))
+			sides.push(...face);
+	}
+	base.setIndex(sides);
+	const geometry = new T.PlaneGeometry(x, z, 400, 52).rotateX(-Math.PI / 2);
+	const vertices = geometry.attributes.position;
+	const tint = new T.BufferAttribute(
+		new Float32Array(vertices.count * 3).fill(1),
+		3,
+	);
+	geometry.setAttribute("color", tint);
+	const origin = new T.Vector3(-3.6, height + 0.03, 2);
+	function stamp(imprint?: (x: number, z: number) => number) {
+		for (let i = 0; i < vertices.count; i++) {
+			const y = imprint?.(vertices.getX(i) - origin.x, vertices.getZ(i)) ?? 0;
+			vertices.setY(i, y);
+			const shade = 1 + Math.min(0, y) * 14;
+			tint.setXYZ(i, shade, shade, shade);
+		}
+		tint.needsUpdate = vertices.needsUpdate = true;
+		geometry.computeVertexNormals();
+		geometry.computeBoundingSphere();
+	}
+	return { geometry, height, origin, stamp };
 }

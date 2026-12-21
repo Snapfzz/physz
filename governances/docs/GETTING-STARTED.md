@@ -254,6 +254,8 @@ Retain the original if the starting conditions cannot be recovered.
 
 ### Alpine Valley preview
 
+Select **Sand impact** and run a throw through first contact. The track samples `shot.imprint()` every 25 mm. The dent persists until reset or the next throw. Sand grains and subsequent impacts are unresolved.
+
 Open `dist/world.html` after `bun run playground`. Orbit with the pointer,
 choose a camera and switch the view while paused. The rain input feeds a
 100 m² lake budget and a separate 1 m² cloth exposure. The nine guided

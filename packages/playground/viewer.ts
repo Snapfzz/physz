@@ -49,6 +49,7 @@ const land = valley(scene, part, tree);
 const focus = document.querySelector<HTMLSelectElement>("#focus")!;
 focus.add(new Option("Runoff plot"));
 if (tree) focus.add(new Option("Birch · Tripo3D"));
+focus.add(new Option("Sand impact"));
 const cameras = [
 	[0, 2.05, 6.7, 0, 1.55, 0],
 	[0, 1.05, -3.3, 0, 0.05, -7.3],
@@ -57,7 +58,8 @@ const cameras = [
 	[2.4, 1.52, 3.25, 2, 1.1, 0],
 	[0, 3, 9, 0, 1.4, 2],
 	[7.5, 4, 7.5, 7.5, 0, 0],
-	[0, 3, 4, -4.65, 2.9, -2.5],
+	...(tree ? [[0, 3, 4, -4.65, 2.9, -2.5]] : []),
+	[3.5, 0.98, 3.52, 3.5, 0.06, 2],
 ];
 function aim(index: number) {
 	focus.selectedIndex = index;
@@ -149,7 +151,8 @@ const skin = (bag.getObjectByName("bag") as T.Mesh).geometry.attributes
 const base = skin.clone();
 scene.add(stone);
 const path = trail(scene);
-path.line.position.set(-3.6, 0.02, 2);
+path.line.position.copy(land.strip.origin);
+let stamped = false;
 const cells = stones.map((stoneHere, i) => {
 	const group = new T.Group();
 	group.position.set(i - 4.5, -2.25, -5.5);
@@ -263,6 +266,8 @@ function reset(again = false) {
 	for (const cell of cells) cell.group.visible = false;
 	stone.visible = false;
 	path.reset();
+	if (stamped) land.strip.stamp();
+	stamped = false;
 	collider.position.x = -2.1;
 	debt = 0;
 	skin.array.set(base.array);
@@ -307,6 +312,8 @@ function advance() {
 	if (input.actions.includes("throw")) {
 		stone.visible = true;
 		path.reset();
+		if (stamped) land.strip.stamp();
+		stamped = false;
 	}
 	collider.position.x = -2.1 + dx;
 	const p = frame.state.motion as Motion;
@@ -325,7 +332,11 @@ function advance() {
 	if (p.point) {
 		const point = p.point;
 		range = point.x;
-		stone.position.set(range - 3.6, point.y + 0.02, 2);
+		if (!stamped && point.firstContact !== null) {
+			land.strip.stamp(app.imprint);
+			stamped = true;
+		}
+		stone.position.set(range, point.y, 0).add(land.strip.origin);
 		stone.rotation.z = point.rotationZ;
 		if (!point.resting) path.add(range, point.y);
 	}

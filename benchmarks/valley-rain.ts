@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { rainGlints } from "../packages/playground/valley.ts";
+import { BoxGeometry } from "three";
+import { rainGlints, sandSurface } from "../packages/playground/valley.ts";
 import { createValley, hz, type Motion } from "../packages/playground/world.ts";
 
 type Basin = {
@@ -137,6 +138,8 @@ const storm = { wind: 1, rain: 60, heat: 3200, actions: [] };
 const continuous = createValley(true);
 try {
 	continuous.step({ ...storm, actions: ["gust", "drop", "hit", "throw"] });
+	const strip = sandSurface(new BoxGeometry(10, 0.06, 1.3));
+	assert.equal(continuous.imprint(6, 0), 0);
 	const saved = JSON.parse(JSON.stringify(continuous.checkpoint()));
 	assert.throws(() => createValley(false, saved));
 	const pending = structuredClone(saved);
@@ -170,10 +173,25 @@ try {
 				assert.throws(() => createValley(true, altered), /Recovery diverged/);
 				resumed.dispose();
 				resumed = createValley(true, impact);
+				assert.equal(resumed.imprint(point.firstContact, 0), -point.depth);
+				strip.stamp(resumed.imprint);
+				const vertices = strip.geometry.attributes.position;
+				let lowest = 0;
+				for (let i = 0; i < vertices.count; i++) {
+					const x = vertices.getX(i) - strip.origin.x;
+					const y = continuous.imprint(x, vertices.getZ(i));
+					assert.equal(vertices.getY(i), Math.fround(y));
+					lowest = Math.min(lowest, y);
+				}
+				assert(Math.abs(lowest + point.depth) < 0.0002);
+				strip.stamp();
+				for (let i = 0; i < vertices.count; i++)
+					assert.equal(vertices.getY(i), 0);
 			}
 			if (point.impacts && point.vy === 0 && point.vx > 0 && point.spin > 0)
 				rolled = true;
 			if (point.resting && tick >= 91) {
+				assert(point.x + strip.origin.x + 0.06 < 5);
 				stopped = true;
 				console.log("Valley shot resting at tick", tick);
 				break;

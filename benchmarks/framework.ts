@@ -275,16 +275,29 @@ const make = () =>
 	]);
 {
 	const net = createApplication(60, [
-		supports(1, [2, 4], [[1, 2, 5], [1, 3, 5], [3, 4, 6]]),
+		supports(
+			1,
+			[2, 4],
+			[
+				[1, 2, 5],
+				[1, 3, 5],
+				[3, 4, 6],
+			],
+		),
 	]);
-	const rows = readFileSync("benchmarks/fixtures/supports-v1.txt", "utf8").trim().split("\n");
+	const rows = readFileSync("benchmarks/fixtures/supports-v1.txt", "utf8")
+		.trim()
+		.split("\n");
 	assert.equal(rows.length, 6);
 	for (const [i, line] of rows.entries()) {
 		const [id, x, y, z, broken, connected] = line.split(" ").map(Number);
-		net.enqueue({target:"supports", tick:i+1, value:[id,x,y,z]});
+		net.enqueue({ target: "supports", tick: i + 1, value: [id, x, y, z] });
 		const frame = net.step();
 		assert.equal(frame.state.supports, Boolean(connected));
-		assert.deepEqual(frame.events,broken ? [{source:"supports", event:{kind:"break",id}}] : []);
+		assert.deepEqual(
+			frame.events,
+			broken ? [{ source: "supports", event: { kind: "break", id } }] : [],
+		);
 	}
 	net.dispose();
 }

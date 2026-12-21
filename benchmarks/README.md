@@ -167,7 +167,14 @@ Protocol `cloth-refinement-v2` retains the v1 measurements. Each gauge follows 1
 | Recovery 17→33 | 23.14 | 1.49 | 0.81 |
 | Recovery 33→65 | 21.60 | 4.16 | 1.78 |
 
-The larger grid pair disagrees more on chord strain in both zones even as the position discrepancy decreases. The effect persists with wind switched off after reversal. Keep convergence open. Isolate folding from stretch by comparing paths along the underlying edges against the endpoint chords before changing solver settings.
+The larger grid pair disagrees more on chord strain in both zones even as the position discrepancy decreases. The effect persists with wind switched off after reversal. Keep convergence open. The [v2 run](results/cloth-refinement-v2-a028194.jsonl) reproduced every shared metric in all 24 v1 rows. With proportional refinement during reversal, RMS differences in percentage points were
+
+| Grid sides | Corner path | Corner shortening | Other path | Other shortening |
+|---|---:|---:|---:|---:|
+| 17→33 | 0.819 | 1.653 | 0.313 | 0.643 |
+| 33→65 | 1.019 | 4.473 | 0.313 | 1.604 |
+
+Shortening differences grow in both zones while the path discrepancy also grows near the pins. The coarsest gauge has only one edge and cannot resolve internal curvature. Compare equal segment counts across grids before attributing the increase to the bending solver. These are numerical discrepancies between meshes, with no measured fabric reference.
 
 ### Gravity-only panel regression
 

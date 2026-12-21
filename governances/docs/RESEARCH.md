@@ -1133,3 +1133,14 @@ passed first contact, sustained support and release controls. Retain the
 opt-in projection as experimental. Use guided to reject contact instead.
 Hydrostatics maintainers revisit in 2027 Q1 pending independent review,
 measured trajectories, timestep sensitivity and correction screening.
+
+## 2026-12-21 · F78 SCALE-5 · Guided channel profile v1
+
+At 912c1a2 freeze five consecutive guided bed steps without warmup,
+then reconstruct and replay all five. Radius 0.2 m, wet depth 2 m,
+column length 1 m, width 1 m per sphere, 4 m rim. Moving rows enter
+at -1 m/s from 3 mm above water. Others rest on the bed. Require
+unique mass tags and fixed guide coordinates in order, matching replay
+checksums, volume error <= 1e-10 m³ and vertical balance error <= 1e-9 N·s
+per resident sphere on aggregate. Time calls only, including allocation,
+excluding verification. Measure whole-process peak RSS including replay.

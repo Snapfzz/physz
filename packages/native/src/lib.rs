@@ -1251,22 +1251,16 @@ mod ffi {
         out: *mut f64,
         capacity: u32,
     ) -> i32 {
-        boundary(|| {
-            check(input)?;
-            check(out)?;
-            if length < 9 || length as usize > isize::MAX as usize / 8 {
-                return Err(Error::Preset);
-            }
-            // SAFETY: caller provides length initialized doubles.
-            let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
-            let result = physz_core::spatial::cloth_project(data).ok_or(Error::Step)?;
-            if result.len() > capacity as usize {
-                return Err(Error::Short);
-            }
-            // SAFETY: capacity covers every output double.
-            unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
-            Ok(())
-        })
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            cloth_buffer(
+                input,
+                length,
+                out,
+                capacity,
+                physz_core::spatial::cloth_project,
+            )
+        }
     }
 
     #[unsafe(no_mangle)]
@@ -1276,6 +1270,55 @@ mod ffi {
         out: *mut f64,
         capacity: u32,
     ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { cloth_buffer(input, length, out, capacity, physz_core::mass::cloth_mass) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_face_batch(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            cloth_buffer(
+                input,
+                length,
+                out,
+                capacity,
+                physz_core::spatial::cloth_face_batch,
+            )
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_endpoint_batch(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            cloth_buffer(
+                input,
+                length,
+                out,
+                capacity,
+                physz_core::spatial::cloth_endpoint_batch,
+            )
+        }
+    }
+
+    unsafe fn cloth_buffer(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+        solve: fn(&[f64]) -> Option<Vec<f64>>,
+    ) -> i32 {
         boundary(|| {
             check(input)?;
             check(out)?;
@@ -1284,7 +1327,7 @@ mod ffi {
             }
             // SAFETY: caller provides length initialized doubles.
             let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
-            let result = physz_core::mass::cloth_mass(data).ok_or(Error::Step)?;
+            let result = solve(data).ok_or(Error::Step)?;
             if result.len() > capacity as usize {
                 return Err(Error::Short);
             }

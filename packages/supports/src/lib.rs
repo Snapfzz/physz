@@ -555,69 +555,13 @@ pub fn cloth_exposure(input: &[f64]) -> Result<Vec<f64>, String> {
 /// and triangle index triples. Only publish world positions after all sweeps.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_face_batch(input: &[f64]) -> Result<Vec<f64>, String> {
-    face_batch(input, false)
+    physz_core::spatial::cloth_face_batch(input).ok_or_else(|| "Invalid cloth face batch".into())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_endpoint_batch(input: &[f64]) -> Result<Vec<f64>, String> {
-    face_batch(input, true)
-}
-
-fn face_batch(input: &[f64], endpoint: bool) -> Result<Vec<f64>, String> {
-    let invalid = "Invalid cloth face batch";
-    if input.len() < 6 || !input.iter().all(|v| v.is_finite()) {
-        return Err(invalid.into());
-    }
-    let n = input[0] as usize;
-    if n < 3 || n > (input.len() - 6) / 7 || n as f64 != input[0] {
-        return Err(invalid.into());
-    }
-    let (inverse, rest) = input[6..].split_at(n);
-    let (before, rest) = rest.split_at(3 * n);
-    let (current, faces) = rest.split_at(3 * n);
-    if inverse.iter().any(|&v| v < 0.) || faces.is_empty() || !faces.len().is_multiple_of(3) {
-        return Err(invalid.into());
-    }
-    let mut out = current.to_vec();
-    let mut row = [0.; 23];
-    row[..2].copy_from_slice(&input[1..3]);
-    for _ in 0..if endpoint { 8 } else { 1 } {
-        let mut changed = false;
-        for face in faces.as_chunks::<3>().0 {
-            let mut indices = [0; 3];
-            for (j, &value) in face.iter().enumerate() {
-                let i = value as usize;
-                if i >= n || i as f64 != value || indices[..j].contains(&i) {
-                    return Err(invalid.into());
-                }
-                indices[j] = i;
-                row[2 + j] = inverse[i];
-                for k in 0..3 {
-                    row[5 + 3 * j + k] = before[3 * i + k];
-                    row[14 + 3 * j + k] = out[3 * i + k] - input[3 + k];
-                }
-            }
-            let correction = if endpoint {
-                physz_core::spatial::face_endpoint(row)
-            } else {
-                physz_core::spatial::face_sweep(row)
-            }
-            .ok_or(invalid)?;
-            changed |= correction.iter().any(|x| x.abs() > 1e-9);
-            for (j, i) in indices.into_iter().enumerate() {
-                for k in 0..3 {
-                    out[3 * i + k] += correction[3 * j + k];
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    if !out.iter().all(|x| x.is_finite()) {
-        return Err(invalid.into());
-    }
-    Ok(out)
+    physz_core::spatial::cloth_endpoint_batch(input)
+        .ok_or_else(|| "Invalid cloth face batch".into())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]

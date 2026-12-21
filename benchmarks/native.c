@@ -1167,6 +1167,16 @@ int main(void) {
     }
     assert(feof(rows) && count==7);
     fclose(rows);
+    {
+        double mesh[33]={3,1,1,0,0,0,1,1,1,-1,.5,0,1,.5,0,0,2,0,-1,.5,0,1,.5,0,0,2,0,0,1,2,0,1,3};
+        double xyz[9]={99};
+        assert(physz_v1_cloth_endpoint_batch(mesh,33,xyz,9)==PHYSZ_STEP && xyz[0]==99);
+        assert(physz_v1_cloth_endpoint_batch(mesh,30,xyz,8)==PHYSZ_SHORT_BUFFER && xyz[0]==99);
+        assert(physz_v1_cloth_face_batch(mesh,30,xyz,9)==PHYSZ_OK);
+        assert(xyz[1]==.5 && xyz[4]==.5);
+        assert(physz_v1_cloth_endpoint_batch(mesh,30,xyz,9)==PHYSZ_OK);
+        assert(xyz[1]==1 && xyz[4]==1 && xyz[7]==2);
+    }
     rows = fopen("benchmarks/fixtures/face-sweep-v1.txt","r");
     assert(rows);
     count=0;

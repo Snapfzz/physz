@@ -247,6 +247,12 @@ assert.deepEqual(
 	replay(() => sports.bag(35).app, bag.app.recording()),
 	bag.app.readState(),
 );
+bag.app.reset();
+assert.equal(bag.advance(0).dent, 0);
+bag.strike(36, 1.2, -0.04);
+const mirrored = bag.advance(1 / 240);
+assert.equal(mirrored.twist, -response.twist);
+assert.equal(mirrored.angle, response.angle);
 bag.dispose();
 custom.dispose();
 for (const key of ["loose@1", "packed@1"]) {

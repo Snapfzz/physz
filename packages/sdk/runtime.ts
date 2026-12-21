@@ -1,4 +1,5 @@
 // Compiled alongside the generated wasm-bindgen declarations by build.ts.
+import { SuspendedBag } from "./bindings.js";
 import {
 	body_force,
 	initSync,
@@ -329,81 +330,38 @@ function launchOnSand(
 
 // Physical pendulum about the swivel, axial torsion and a damped local compression mode.
 function suspendedBag(massKg: number, spring = 900, damping = 46) {
-	if (
-		!Number.isFinite(spring) ||
-		spring <= 0 ||
-		spring > 10000 ||
-		!Number.isFinite(damping) ||
-		damping <= 0 ||
-		damping > 200
-	)
-		throw RangeError("Invalid compression coefficients");
-	if (!Number.isFinite(massKg) || massKg < 15 || massKg > 100)
-		throw RangeError("Invalid bag mass");
-	let angle = 0,
-		omega = 0,
-		twist = 0,
-		spin = 0,
-		dent = 0,
-		peak = 0,
-		rate = 0,
-		remaining = 0,
-		offset = 0,
-		height = 1.2;
+	let raw: SuspendedBag;
+	try {
+		raw = SuspendedBag.create(massKg, spring, damping);
+	} catch (error) {
+		throw RangeError(String(error));
+	}
+	let remaining = 0;
+	let disposed = false;
 	return {
 		strike(impulseNs: number, belowPivotM: number, offsetM: number) {
-			if (
-				![impulseNs, belowPivotM, offsetM].every(Number.isFinite) ||
-				impulseNs <= 0 ||
-				impulseNs > 60 ||
-				belowPivotM < 0.92 ||
-				belowPivotM > 1.48 ||
-				Math.abs(offsetM) > 0.09
-			)
-				throw RangeError("Invalid strike");
-			height = belowPivotM;
-			peak = 0;
-			offset = offsetM;
-			omega += (impulseNs * height) / (massKg * 1.5681);
-			spin += (offset * impulseNs) / (massKg * 0.0162);
-			rate += impulseNs / 10;
+			try {
+				raw.strike(impulseNs, belowPivotM, offsetM);
+			} catch (error) {
+				throw RangeError(String(error));
+			}
 		},
 		displacement(x: number, y: number, z: number) {
-			return x < 0
-				? dent *
-						Math.exp(-((y + height) ** 2 + (z - offset) ** 2) / 0.012) *
-						(-x / 0.18)
-				: 0;
+			return raw.displacement(x, y, z);
 		},
 		advance(dt: number) {
 			if (!Number.isFinite(dt) || dt < 0 || dt > 1)
 				throw RangeError("Invalid duration");
-			remaining += dt * 240;
-			while (remaining >= 1) {
-				remaining--;
-				omega -=
-					(((9.81 * 1.2) / 1.5681) * Math.sin(angle) + 0.58 * omega) / 240;
-				angle += omega / 240;
-				spin -= (12 * twist + 3 * spin) / 240;
-				twist += spin / 240;
-				rate -= (spring * dent + damping * rate) / 240;
-				dent += rate / 240;
-				peak = Math.max(peak, Math.min(0.078, dent));
-				if (dent > 0.078) {
-					dent = 0.078;
-					rate = 0;
-				}
-			}
-			return {
-				angle,
-				twist,
-				dent,
-				peak,
-				x: 1.2 * Math.sin(angle),
-				y: -1.2 * Math.cos(angle),
-				height,
-				offset,
-			};
+			const ticks = remaining + dt * 240;
+			const [angle, twist, dent, peak, x, y, height, offset] = raw.advance(
+				Math.floor(ticks),
+			);
+			remaining = ticks - Math.floor(ticks);
+			return { angle, twist, dent, peak, x, y, height, offset };
+		},
+		dispose() {
+			if (!disposed) raw.free();
+			disposed = true;
 		},
 	};
 }

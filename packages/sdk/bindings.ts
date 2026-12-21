@@ -96,3 +96,5 @@ export const createMotion: () => {
 	commit(): boolean;
 	free(): void;
 } = () => MotionBuffer.empty();
+
+export { SuspendedBag } from "./links.js";

@@ -194,6 +194,7 @@ export function mechanics(sdk: SDK, resolve = materials()) {
 						padding.dampingPerS,
 					);
 					return {
+						dispose: model.dispose,
 						initial: model.advance(0),
 						update({ commands, dt, emit }) {
 							for (const c of commands) {

@@ -228,6 +228,10 @@ assert.ok(
 	Math.abs(bag.advance(0).angle) < 0.01 && bag.advance(0).dent < 0.0001,
 );
 
+bag.dispose();
+bag.dispose();
+assert.throws(() => bag.advance(0));
+
 const singleSource = readFileSync(
 	"benchmarks/fixtures/single-body.json",
 	"utf8",

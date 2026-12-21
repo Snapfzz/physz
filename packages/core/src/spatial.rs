@@ -279,3 +279,31 @@ fn wake_v1() {
     }
     assert_eq!(wake_regions(&chain).unwrap(), vec![1; n]);
 }
+
+#[test]
+fn all_four_region_graphs() {
+    let edges = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+    for graph in 0..64 {
+        for seeds in 0u32..16 {
+            let mut words = vec![4];
+            words.extend((0..4).map(|i| (seeds >> i) & 1u32));
+            let mut expected = words[1..].to_vec();
+            for (i, &(a, b)) in edges.iter().enumerate() {
+                if graph & (1 << i) != 0 {
+                    words.extend([a as u32, b as u32]);
+                }
+            }
+            // Independent synchronous propagation. A simple path has at most three edges.
+            for _ in 0..3 {
+                let prior = expected.clone();
+                for (i, &(a, b)) in edges.iter().enumerate() {
+                    if graph & (1 << i) != 0 {
+                        expected[a] |= prior[b];
+                        expected[b] |= prior[a];
+                    }
+                }
+            }
+            assert_eq!(wake_regions(&words).unwrap(), expected);
+        }
+    }
+}

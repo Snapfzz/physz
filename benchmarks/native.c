@@ -522,18 +522,18 @@ int main(void) {
     fclose(rows);
     rows = fopen("benchmarks/fixtures/wake-v1.txt", "r");
     assert(rows);
-    unsigned length, valid;
-    while (fscanf(rows,"%u%u",&length,&valid)==2) {
+    unsigned wake_length, wake_valid;
+    while (fscanf(rows,"%u%u",&wake_length,&wake_valid)==2) {
         uint32_t input[32], output[16]={99};
-        assert(length>0 && length<=32);
-        for(unsigned i=0;i<length;i++) assert(fscanf(rows,"%" SCNu32,&input[i])==1);
+        assert(wake_length>0 && wake_length<=32);
+        for(unsigned i=0;i<wake_length;i++) assert(fscanf(rows,"%" SCNu32,&input[i])==1);
         assert(input[0]<=16);
-        if(valid && input[0]) {
-            assert(physz_v1_wake_regions(input,length,output,input[0]-1)==PHYSZ_SHORT_BUFFER);
+        if(wake_valid && input[0]) {
+            assert(physz_v1_wake_regions(input,wake_length,output,input[0]-1)==PHYSZ_SHORT_BUFFER);
             assert(output[0]==99);
         }
-        int result=physz_v1_wake_regions(input,length,output,16);
-        if(!valid) assert(result==PHYSZ_STEP && output[0]==99);
+        int result=physz_v1_wake_regions(input,wake_length,output,16);
+        if(!wake_valid) assert(result==PHYSZ_STEP && output[0]==99);
         else {
             assert(result==PHYSZ_OK);
             for(unsigned i=0;i<input[0];i++){

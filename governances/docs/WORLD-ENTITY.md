@@ -308,6 +308,16 @@ per region. Errors leave the output untouched.
 
 ### Streamed sphere boundaries
 
+Before pruning either sphere or motion pages, call
+`physz_core::spatial::validate_ownership(live_ids, &page_ids)` on the
+same immutable tick. Supply the authoritative ascending live generation
+iterator and one sorted nonempty ID slice per page. Exclude ghost copies.
+Stop on None. The merge needs one cursor per page and reads no geometry.
+For N IDs across P pages it takes O(N log(P + 1)) time and O(P) additional
+space beyond the supplied slices. The host still owns the assignment to
+specific pages. A permutation preserving the ID union requires separate
+routing checks. Candidate queries alone cannot check inventory coverage.
+
 At commit, retain a `SpherePage::new(tick, key, spheres)` summary per
 nonempty page. Pass the complete directory in increasing key order to
 `SpherePage::candidates(tick, pages, limit)`. Load each returned pair once.

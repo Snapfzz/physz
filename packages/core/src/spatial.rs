@@ -92,7 +92,7 @@ fn invalid_sphere(s: &Sphere) -> bool {
 
 mod boundary;
 mod exchange;
-pub use boundary::{BoundaryScan, MotionPage, SpherePage};
+pub use boundary::{BoundaryScan, MotionPage, SpherePage, validate_ownership};
 pub use exchange::IslandBudget;
 pub use exchange::{ContactExchange, Inbox, SphereState};
 

@@ -155,6 +155,56 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_regional(
+        id: u64,
+        config: *const i64,
+        length: u32,
+        samples: *const i64,
+        count: u32,
+        out: *mut i64,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(config)?;
+            check(written)?;
+            if length > 2 + 6 * 65536 || count > 15 * 65536 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: caller provides the bounded number of readable words.
+            let config = unsafe { std::slice::from_raw_parts(config, length as usize) };
+            let samples = if samples.is_null() && count == 0 {
+                None
+            } else {
+                check(samples)?;
+                // SAFETY: caller provides count readable words.
+                Some(unsafe { std::slice::from_raw_parts(samples, count as usize) })
+            };
+            LEDGERS.with_borrow(|all| {
+                let rows = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .regional(config, samples)
+                    .ok_or(Error::Step)?;
+                let required = u32::try_from(rows.len()).map_err(|_| Error::Limit)?;
+                if capacity < required {
+                    // SAFETY: caller provides a writable size even for queries.
+                    unsafe { written.write(required) };
+                    return Err(Error::Short);
+                }
+                if required > 0 {
+                    check(out)?;
+                    // SAFETY: capacity covers every word and Rust owns the source.
+                    unsafe { out.copy_from_nonoverlapping(rows.as_ptr(), rows.len()) };
+                }
+                // SAFETY: caller provides one writable size.
+                unsafe { written.write(required) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_commit(
         id: u64,
         words: *const i64,

@@ -34,6 +34,15 @@ PhysZStatus physz_v1_ledger_basin(PhysZHandle id, int64_t parcel, int64_t owner,
    Commit both returned rows together. Receiver may contain stationary water. */
 PhysZStatus physz_v1_ledger_route(PhysZHandle id, const int64_t ids[4],
     const double *input, uint32_t length, int64_t out[44]);
+/* Read-only. Config = world Hz, subticks per tick, then provider rows
+   (id, revision, source, destination, stride, stability limit).
+   NULL samples with count zero requests stamps (subtick Hz, provider row,
+   absolute start, end). Otherwise pass each stamp followed by convergence
+   flag 1 and integrated inventory[5] to propose commit rows without tick prefix.
+   All lengths including count are words. On OK or SHORT_BUFFER, written gives
+   required words. Query with NULL out and capacity zero. */
+PhysZStatus physz_v1_ledger_regional(PhysZHandle id, const int64_t *config, uint32_t length,
+    const int64_t *samples, uint32_t count, int64_t *out, uint32_t capacity, uint32_t *written);
 PhysZStatus physz_v1_ledger_commit(PhysZHandle id, const int64_t *words, uint32_t length,
     int64_t *out, uint32_t capacity);
 PhysZStatus physz_v1_ledger_destroy(PhysZHandle id);

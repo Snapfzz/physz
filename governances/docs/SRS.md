@@ -59,7 +59,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 ### HEAT · F02, F03, F11
 
 - HEAT-1. For a closed pair at constant capacities, conserve E = C₁T₁ + C₂T₂ and decay the temperature difference by exp(−Gh(1/C₁ + 1/C₂)) per tick. Equilibrium is E/(C₁+C₂). No external heat, phase transition or internal gradient is modeled.
-- HEAT-2. Zero G, separation or equal temperatures shall cause zero transfer. A contact change at tick 120 applies after 119 conducting ticks. Reconnection shall resume from current state. Never invert hot and cold ordering through passive exchange.
+- HEAT-2. Zero G, separation or equal temperatures shall cause zero transfer. A contact change at tick 120 applies after 119 conducting ticks. Reconnection shall resume from current state. Never invert hot and cold ordering through passive exchange. Verify both input orders for strongly unequal capacities and preserve rejection of nonfinite rate intermediates even at equilibrium.
 - HEAT-3. For capacities 100 J/K each, temperatures 350 and 250 K and G = 10 W/K at 60 Hz, tick 300 shall be within 0.01 K of 318.394 and 281.606 K. Relative energy drift shall stay ≤ 1e-5 of positive initial energy. At zero initial energy require zero final energy. Also test unequal capacities, nonfinite values, zero capacity and negative conductance. Use the [reference cases](../../benchmarks/README.md).
 
 ### STATE · F12, F13

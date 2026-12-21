@@ -75,7 +75,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
 | F01 | Convert a nonzero clock rate to seconds | — | CLK-1 | Done · [core](../../packages/core/src/lib.rs) |
-| F02 | Advance one isolated thermal pair in Rust | F01 | HEAT-1 | Done · [thermal](../../packages/thermal/src/lib.rs) |
+| F02 | Advance one isolated thermal pair in Rust | F01 | HEAT-1 | Done · [thermal](../../packages/thermal/src/lib.rs) · [Unequal capacities](RESEARCH.md#2026-12-21--f02--isolated-pair-relaxation) |
 | F03 | Check analytical temperature and energy | F02 | HEAT-3 | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.ts) run separately |
 | F04 | Describe a thermal link in TypeScript | — | DATA-1, DATA-2 | Done · [types only](../../packages/sdk/index.ts) |
 | F05 | Identify each reference measurement by revision | F03 | PERF-1 | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |

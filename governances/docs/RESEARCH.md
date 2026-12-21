@@ -686,3 +686,16 @@ G=100 W/K, 1 Hz, 1000 K against 0 K. Check 1e-17 K equilibrium within
 1e-30 K. For capacities 1 and 3 J/K choose G=0.75 ln(2) W/K and check
 ten successive half-lives at 1, 30, 60 and 240 Hz. Require temperature
 error below 1e-9 K and absolute energy drift below 1e-8 J.
+
+At b9ef31d the hot node fell below the cold one. For decay exponents
+below −1 the candidate advances the higher-capacity node first and
+reconstructs its partner using the signed residual temperature difference.
+Shallow steps retain expm1. The preliminary equal-temperature shortcut
+bypassed the rate overflow check in replay at tick 120 and was removed.
+
+At 494bf46 on gumpbox-dev, bun run candidate passed the 3310 Rust ticks
+and the large-ratio checks through Rust, WASM and C. This synthetic limit
+tests floating-point arithmetic only. No material behavior near absolute
+zero is claimed. Pending independent review. Thermal maintainers retain
+the 2026 Q4 deadline for water and presets. Reverting to fd160a8 restores
+the known inversion. Recheck extreme ratios before accepting a revision.

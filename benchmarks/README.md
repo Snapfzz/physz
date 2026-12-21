@@ -185,7 +185,7 @@ The [Boston winter fixture](fixtures/boston-winter-tmax.json) uses the same stat
 
 ### Matched visual captures
 
-For visual-v2, save the first report outside dist, then set `VISUAL_BASELINE` to its absolute path for the second `bun run visual`. The command rejects mismatched browser, platform, renderer, viewport, scene, settings, tick or motion traces. Checkbox state is boolean. Historical v1 reports lack this evidence. A same-commit check tests repeatability only. Compare pixels and timing separately after matching inputs.
+For visual-v2, copy the first report and all six PNGs together outside dist, then set `VISUAL_BASELINE` to its absolute path for the second `bun run visual`. The command rejects mismatched browser, platform, renderer, viewport, scene, settings, tick or motion traces. Checkbox state is boolean. Historical v1 reports lack this evidence. A same-commit check tests repeatability only. After matching inputs, inspect decoded RGBA counts in `dist/visual/comparison.json`. Compare timing separately.
 
 The [comparison](results/visual-v1-062a9d6-2f4a6b0.json) covers 062a9d6 and 2f4a6b0 on the same paravirtual Metal device. Run `bun run playground` and `bun run visual` with the same Playwright host on each revision. Require matching browser, device, renderer, viewport, settings and tick, then compare decoded RGBA values at identical coordinates across each article. Count a pixel once if any channel differs. Each replay also matched its own first capture byte for byte.
 

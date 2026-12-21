@@ -10,6 +10,8 @@ import { advance } from "./water-reference.ts";
 const baseline = process.env.VISUAL_BASELINE
 	? JSON.parse(readFileSync(process.env.VISUAL_BASELINE, "utf8"))
 	: undefined;
+if (process.env.VISUAL_BASELINE)
+	assert.notEqual(dirname(resolve(process.env.VISUAL_BASELINE)), resolve("dist/visual"));
 const host = process.env.PLAYWRIGHT_HOST;
 if (!host) throw Error("Set PLAYWRIGHT_HOST to an installed Playwright host");
 const require = createRequire(resolve(host, "package.json"));
@@ -287,12 +289,19 @@ try {
 					const image = new Image();
 					image.src = "data:image/png;base64," + png;
 					await image.decode();
-					if (data.length && (image.width !== canvas.width || image.height !== canvas.height))
+					if (
+						data.length &&
+						(image.width !== canvas.width || image.height !== canvas.height)
+					)
 						throw Error("Capture dimensions differ");
 					canvas.width = image.width;
 					canvas.height = image.height;
 					ctx.drawImage(image, 0, 0);
-					data.push(new Uint32Array(ctx.getImageData(0, 0, image.width, image.height).data.buffer));
+					data.push(
+						new Uint32Array(
+							ctx.getImageData(0, 0, image.width, image.height).data.buffer,
+						),
+					);
 				}
 				let changed = 0;
 				for (let i = 0; i < data[0].length; i++)
@@ -302,10 +311,22 @@ try {
 			differences.push({ file, ...counts });
 		}
 		await decoder.close();
-		writeFileSync(dir + "/comparison.json", JSON.stringify({
-			protocol: report.protocol, baseline: baseline.commit, candidate: report.commit,
-			browser: report.browser, device: report.device, renderer: results[0].renderer, differences
-		}, null, 2) + "\n");
+		writeFileSync(
+			dir + "/comparison.json",
+			JSON.stringify(
+				{
+					protocol: report.protocol,
+					baseline: baseline.commit,
+					candidate: report.commit,
+					browser: report.browser,
+					device: report.device,
+					renderer: results[0].renderer,
+					differences,
+				},
+				null,
+				2,
+			) + "\n",
+		);
 		console.log("Matched visual inputs", baseline.commit, report.commit);
 	}
 	console.log("Repeat captures passed", results.length);

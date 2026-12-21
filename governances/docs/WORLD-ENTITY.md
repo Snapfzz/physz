@@ -330,6 +330,23 @@ cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.
 
+### Worker contact exchange
+
+Call `BoundaryScan::exchange([local_worker, remote_worker])` instead of
+`finish()` after receiving a complete snapshot seam. Schedule each seam
+once. For each entry from `assignments()`, the worker holding the lower
+generation returns the solver impulse on that generation in world-space
+N·s via `submit(tick, worker, pair, impulse)`. Send an explicit zero when
+there is no response. The coordinator must authenticate worker identity.
+
+`commit()` consumes a complete exchange and returns two next-tick inboxes.
+Merge contributions by generation with any other loads before integration.
+Use this path only for contributions the solver has not already applied.
+A failed commit returns the batch. Fill missing entries and retry, or
+discard and rebuild if a sum overflows. This protocol handles linear
+impulses for a single seam. It does not compute contact forces, transport
+torques, solve coupled islands or guarantee delivery after worker failure.
+
 ### One-tick motion pages
 
 For constant vertical acceleration, use Rust

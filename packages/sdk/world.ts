@@ -194,8 +194,17 @@ export type Edit =
 	| { replace: Handle; with: Entity }
 	| { connect: Link }
 	| { disconnect: string };
+export class WorldInputError extends TypeError {
+	readonly code = "INVALID_WORLD_INPUT";
+	readonly path: string;
+
+	constructor(path: string, options?: ErrorOptions) {
+		super("Invalid world input at " + path, options);
+		this.path = path;
+	}
+}
 function requireAt(condition: unknown, path: string): asserts condition {
-	if (!condition) throw TypeError("Invalid world input at " + path);
+	if (!condition) throw new WorldInputError(path);
 }
 function keys(o: unknown, path: string, allowed: string) {
 	requireAt(
@@ -346,7 +355,7 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 			if (spin) inertiaKgM2 = [x, y, z];
 		} catch (error) {
 			if (typeof error !== "string") throw error;
-			throw TypeError("Invalid world input at " + path + "." + error);
+			throw new WorldInputError(path + "." + error);
 		}
 	}
 	let temperatureK: number | null = null,
@@ -392,7 +401,7 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 			);
 		} catch (error) {
 			if (typeof error !== "string") throw error;
-			throw TypeError("Invalid world input at " + path + ".thermal." + error);
+			throw new WorldInputError(path + ".thermal." + error);
 		}
 	} else requireAt(e.thermal === undefined, path + ".thermal");
 	return {
@@ -458,9 +467,10 @@ function ledgerWords(values: string[]) {
 		return n;
 	});
 }
-function header(w: Header) {
+function header(w: Simulation | Assessment, mode: Simulation["mode"] | Assessment["mode"]) {
 	requireAt(w?.schemaVersion === 2, "schemaVersion");
 	label(w.id, "id");
+	requireAt(w.mode === mode, "mode");
 	requireAt(
 		w.profile === "earth-vacuum@1" || w.profile === "zero-gravity@1",
 		"profile",
@@ -476,9 +486,9 @@ function freeze<T>(v: T): T {
 }
 export function assessWorld(input: Assessment) {
 	const w = structuredClone(input);
-	header(w);
+	header(w, "assessment");
 	keys(w, "$", "schemaVersion id mode profile entities claim");
-	requireAt(w.mode === "assessment", "mode");
+	requireAt(w.claim && typeof w.claim === "object" && !Array.isArray(w.claim), "claim");
 	const result = assessClaim(w.claim);
 	const refs = new Set(
 		("evidence" in w.claim
@@ -579,13 +589,12 @@ function integrate(
 
 function prepare(input: Simulation) {
 	const w = structuredClone(input);
-	header(w);
+	header(w, "simulation");
 	keys(
 		w,
 		"$",
 		"schemaVersion id profile mode entities modules clock links parcelLedger region solar stands terrain",
 	);
-	requireAt(w.mode === "simulation", "mode");
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
 	const { hz, dispatch, maxCatchUp = hz } = w.clock;
 	requireAt(Number.isInteger(hz) && hz >= 1 && hz <= 3600, "clock.hz");
@@ -725,7 +734,7 @@ function prepare(input: Simulation) {
 				ledger.free();
 			}
 		} catch (cause) {
-			throw TypeError("Invalid world input at parcelLedger", { cause });
+			throw new WorldInputError("parcelLedger", { cause });
 		}
 		initial.parcels = {};
 		for (let i = 5; i < packed.length; i += 16)
@@ -1138,7 +1147,7 @@ function prepare(input: Simulation) {
 			result = registryEdit(previous.serial, new Uint32Array(words));
 		} catch (error) {
 			if (typeof error !== "string") throw error;
-			throw TypeError("Invalid world input at registry", { cause: error });
+			throw new WorldInputError("registry", { cause: error });
 		}
 		const next: Snapshot = { serial: result[0], bodies: [], links: [] };
 		for (let i = 1; i < result.length; i += 2) {

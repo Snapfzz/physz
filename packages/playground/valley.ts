@@ -426,24 +426,6 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	const pot = object(part("kettle"), 0x333b40, 0, 0.84, 0);
 	for (const id of ["handle", "spout"]) object(part(id), 0x34332f, 0, 0.84, 0);
 	pot.material.metalness = 0.55;
-	const rainGeo = new T.BufferGeometry();
-	const streaks = [];
-	for (let i = 0; i < 2000; i++) {
-		const x = rand() * 20 - 10,
-			y = rand() * 10,
-			z = rand() * 20 - 10;
-		streaks.push(x, y, z, x, y + 0.145, z);
-	}
-	rainGeo.setAttribute("position", new T.Float32BufferAttribute(streaks, 3));
-	const rain = new T.LineSegments(
-		rainGeo,
-		new T.LineBasicMaterial({
-			color: 0xe1f2ff,
-			transparent: true,
-			opacity: 0.28,
-		}),
-	);
-	scene.add(rain);
 	const marks = new T.BufferGeometry();
 	const positions = new T.BufferAttribute(new Float32Array(64 * 3), 3);
 	marks.setAttribute("position", positions);
@@ -461,6 +443,8 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	receipts.frustumCulled = false;
 	receipts.renderOrder = 2;
 	scene.add(receipts);
+	const glints = rainGlints();
+	scene.add(glints.mesh);
 	const plot = new T.PlaneGeometry(4.5, 10.5, 9, 21).rotateX(-Math.PI / 2);
 	const tint = new T.BufferAttribute(
 		new Float32Array(plot.attributes.position.count * 3),
@@ -500,17 +484,6 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	const damp = new T.Color(0x53412e);
 	const color = new T.Color();
 	return {
-		rainReceipts(rows?: number[]) {
-			const count = rows?.[1] ?? 0;
-			if (rows) {
-				for (let i = 0; i < count; i++) {
-					const offset = 6 + i * 8;
-					positions.setXYZ(i, rows[offset], rows[offset + 1], rows[offset + 2]);
-				}
-				positions.needsUpdate = true;
-			}
-			marks.setDrawRange(0, count);
-		},
 		waterSlopes(field: Float64Array) {
 			for (let i = 0; i < field.length / 3; i++) {
 				for (let j = 0; j < 2; j++)
@@ -562,9 +535,21 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 		},
 		lake,
 		receipts,
+		glints,
+		rainReceipts(rows?: number[]) {
+			const count = rows?.[1] ?? 0;
+			if (rows) {
+				for (let i = 0; i < count; i++) {
+					const offset = 6 + i * 8;
+					positions.setXYZ(i, rows[offset], rows[offset + 1], rows[offset + 2]);
+				}
+				positions.needsUpdate = true;
+			}
+			marks.setDrawRange(0, count);
+		},
 		sand,
 		sky,
-		animate(t: number, watts: number, mm: number, wind: number) {
+		animate(t: number, watts: number, wind: number) {
 			light.intensity = watts * 0.003;
 			fire.visible = watts > 0;
 			for (const [i, f] of fire.children.entries()) {
@@ -575,9 +560,42 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 				f.position.y = 0.26 + 0.075 * f.scale.y;
 				f.rotation.x = wind * 0.1 + Math.sin(t * 9 + i) * 0.16;
 			}
-			rainGeo.setDrawRange(0, 2 * Math.floor(mm * 20));
-			rain.position.y = -((t * 7) % 4);
-			rain.rotation.x = wind * 0.045;
 		},
 	};
+}
+
+// Two committed ticks of exposure keep both sets of contacts visible at 30 Hz.
+export function rainGlints() {
+	const mesh = new T.InstancedMesh(
+		new T.CircleGeometry(0.045, 8).rotateX(-Math.PI / 2),
+		new T.MeshBasicMaterial({
+			color: 0xb9ddee,
+			transparent: true,
+			blending: T.AdditiveBlending,
+			opacity: 0.55,
+			depthWrite: false,
+			polygonOffset: true,
+			polygonOffsetFactor: -1,
+		}),
+		128,
+	);
+	mesh.count = 0;
+	mesh.frustumCulled = false;
+	mesh.renderOrder = 2;
+	const transform = new T.Matrix4();
+	function update(current: number[], previous: number[], hz: number) {
+		mesh.count = 0;
+		for (const rows of [current, previous]) {
+			for (let i = 2; i < rows.length; i += 8) {
+				const age = (rows === current ? 1 : 2) - hz * rows[i + 3];
+				// Projected area encodes sample volume and age, never drop diameter.
+				const scale = Math.sqrt(Math.min(1, rows[i + 7] * 1e6) * (1 - age / 2));
+				transform.makeScale(scale, 1, scale);
+				transform.setPosition(rows[i + 4], rows[i + 5], rows[i + 6]);
+				mesh.setMatrixAt(mesh.count++, transform);
+			}
+		}
+		mesh.instanceMatrix.needsUpdate = true;
+	}
+	return { mesh, update };
 }

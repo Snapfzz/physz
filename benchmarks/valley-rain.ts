@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { rainGlints } from "../packages/playground/valley.ts";
 import { createValley, hz } from "../packages/playground/world.ts";
 
 type Basin = {
@@ -101,6 +102,26 @@ function run(wind: number, fail: boolean) {
 	}
 }
 const reference = run(0, false);
+const glints = rainGlints();
+let prior: number[] = [];
+for (const { basin } of reference.history) {
+	const rows = basin.arrivals;
+	glints.update(rows, prior, hz);
+	const { count, instanceMatrix } = glints.mesh;
+	assert.equal(count, rows[1] + (prior[1] ?? 0));
+	const data = instanceMatrix.array;
+	for (let i = 0; i < count; i++) {
+		const source = i < rows[1] ? rows : prior;
+		const j = 6 + 8 * (i % 64);
+		assert.deepEqual(
+			Array.from(data.slice(i * 16 + 12, i * 16 + 15)),
+			source.slice(j, j + 3).map(Math.fround),
+		);
+		assert(data[i * 16] > 0 && data[i * 16] <= 1);
+		if (i % 64) assert(data[i * 16] > data[(i - 1) * 16]);
+	}
+	prior = rows;
+}
 assert.deepEqual(run(0, true), reference);
 const windy = run(2, false);
 assert.notDeepEqual(

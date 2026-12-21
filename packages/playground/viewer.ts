@@ -191,16 +191,18 @@ function readouts(v: Input) {
 }
 for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
+let previousRain: number[] = [];
 function present() {
 	const { state } = app.readState();
 	const soil = state.lake as {
-		arrivals?: number[];
+		arrivals: number[];
 		cells: number[];
 		outletM3: number;
 		saturation: number;
 		filmM3: number;
 	};
 	land.rainReceipts(soil.arrivals);
+	land.glints.update(soil.arrivals, previousRain, hz);
 	land.wetGround(soil.cells);
 	land.waterSlopes(slopes(state.waves as number[]));
 	text(
@@ -267,7 +269,8 @@ function reset(again = false) {
 	skin.needsUpdate = true;
 	swing.rotation.z = bag.rotation.y = 0;
 	land.lake.position.y = -0.25;
-	land.animate(0, inputs().heat, 0, 0);
+	previousRain = [];
+	land.animate(0, inputs().heat, 0);
 	if (!again) record.length = 0;
 	replay = playing = again;
 	status();
@@ -278,7 +281,9 @@ function advance() {
 	if (!input) return;
 	let result: ReturnType<typeof app.step>;
 	try {
+		const lake = app.readState().state.lake as { arrivals: number[] };
 		result = app.step(input);
+		previousRain = lake.arrivals;
 	} catch (error) {
 		playing = false;
 		debt = 0;
@@ -325,7 +330,7 @@ function advance() {
 		if (!point.resting) path.add(range, point.y);
 	}
 
-	land.animate(tick / hz, input.heat, input.rain, wind);
+	land.animate(tick / hz, input.heat, wind);
 	readouts({ ...input, wind });
 	if ((replay && tick === record.length) || tick === 3600) {
 		playing = replay = false;
@@ -373,6 +378,7 @@ function view() {
 	scene.overrideMaterial =
 		mode === "Wireframe" ? wire : mode === "Normals" ? normals : null;
 	land.sky.visible = !scene.overrideMaterial;
+	land.glints.mesh.visible = mode === "Cinematic";
 	land.receipts.visible = collider.visible = seams.visible = mode === "Contact";
 	cloth.material.wireframe = collider.visible;
 	if (collider.visible && focus.selectedIndex !== 1) aim(3);

@@ -257,8 +257,10 @@ Retain the original if the starting conditions cannot be recovered.
 Open `dist/world.html` after `bun run playground`. Orbit with the pointer,
 choose a camera and switch the view while paused. The rain input feeds a
 100 m² lake budget and a separate 1 m² cloth exposure. The nine guided
-columns constrain rock entry independently of the lake budget. Fire,
-rain streaks and water reflections are visual effects. Trees are static.
+columns constrain rock entry independently of the lake budget. Cinematic draws glints at the last two ticks of lake samples. Their area
+encodes age and represented volume. Contact shows only the latest tick.
+Airborne drops and rain-driven ripples remain unresolved. Fire and water
+reflections are visual effects. Trees are static.
 The counter reports renderer work including repeated instances.
 
 Export `models/alpine.pipe` from the playground directory with Bob

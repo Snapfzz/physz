@@ -532,3 +532,153 @@ fn committed_rows_reject_substitution_before_publication() {
     scan.push(7, &[(4, rows[1]), (6, rows[2])]).unwrap();
     assert_eq!(scan.finish().unwrap(), [[1, 2], [3, 4], [5, 6]]);
 }
+
+impl SpherePage {
+    /// Stream complete connected groups of conservative page bounds. The host
+    /// supplies immutable tick rows and stages results privately until Some.
+    /// Discard all staged rows on None. The cap counts distinct input bodies
+    /// per group, excluding directory metadata and solver scratch buffers.
+    pub fn stage_groups(
+        tick: u64,
+        hz: u32,
+        pages: &[Self],
+        directory: &std::collections::BTreeMap<u32, u32>,
+        limits: (u32, u32, super::IslandBudget),
+        mut load: impl FnMut(u32) -> Option<Vec<(u32, super::SphereState)>>,
+        mut stage: impl FnMut(u32, super::SphereState) -> Option<()>,
+    ) -> Option<()> {
+        use std::collections::BTreeMap;
+        let (page_pair_limit, body_limit, budget) = limits;
+        if hz == 0 || tick == u64::MAX || pages.iter().any(|p| p.fingerprint.is_none()) {
+            return None;
+        }
+        let mut edges = Self::candidates(tick, pages, page_pair_limit)?;
+        for pair in &mut edges {
+            for key in pair {
+                *key = u32::try_from(pages.binary_search_by_key(key, |p| p.key).ok()?).ok()?;
+            }
+        }
+        let labels = super::components(u32::try_from(pages.len()).ok()?, &edges)?;
+        let mut groups = BTreeMap::new();
+        let mut total = 0usize;
+        for (page, label) in pages.iter().zip(labels) {
+            let (count, group) = groups.entry(label).or_insert((0u32, Vec::new()));
+            *count = count.checked_add(page.rows)?;
+            if *count > body_limit {
+                return None;
+            }
+            total = total.checked_add(page.rows as usize)?;
+            group.push(page);
+        }
+        if total != directory.len() {
+            return None;
+        }
+        for (_, group) in groups.into_values() {
+            let mut bodies = BTreeMap::new();
+            let mut owners = BTreeMap::new();
+            for page in group {
+                let rows = load(page.key)?;
+                if rows.len() != page.rows as usize {
+                    return None;
+                }
+                let mut hash = DefaultHasher::new();
+                let mut last = 0;
+                for (id, body) in rows {
+                    if id <= last || directory.get(&id) != Some(&page.key) {
+                        return None;
+                    }
+                    last = id;
+                    record_row(&mut hash, id, &body.sphere);
+                    bodies.insert(id, body);
+                    owners.insert(id, page.key);
+                }
+                if Some(hash.finish()) != page.fingerprint {
+                    return None;
+                }
+            }
+            for (id, body) in
+                super::ContactExchange::step_islands(tick, hz, &bodies, &owners, budget)?
+            {
+                stage(id, body)?;
+            }
+        }
+        Some(())
+    }
+}
+
+#[test]
+fn streamed_contact_groups() {
+    use super::{ContactExchange, IslandBudget, SphereState};
+    use std::collections::BTreeMap;
+    let budget = IslandBudget {
+        max_pairs: 128,
+        max_sweeps: 8,
+        tolerance_mps: 1e-12,
+        max_threads: 1,
+    };
+    let body = |id: u32| SphereState {
+        sphere: [10. * f64::from(id / 2) + 2. * f64::from(id % 2), 0., 0., 1.],
+        mass_kg: 1.,
+        velocity_mps: [if id % 2 == 0 { 4. } else { 0. }, 0., 0.],
+    };
+    let directory: BTreeMap<_, _> = (2..258).map(|id| (id, id + 1000)).collect();
+    let pages: Vec<_> = directory
+        .iter()
+        .map(|(&id, &key)| SpherePage::committed(4, key, &[id], &[body(id).sphere]).unwrap())
+        .collect();
+    let load = |key: u32| Some(vec![(key - 1000, body(key - 1000))]);
+    let mut actual = BTreeMap::new();
+    SpherePage::stage_groups(
+        4,
+        60,
+        &pages,
+        &directory,
+        (128, 2, budget),
+        load,
+        |id, b| {
+            assert!(actual.insert(id, b).is_none());
+            Some(())
+        },
+    )
+    .unwrap();
+    let all = directory.keys().map(|&id| (id, body(id))).collect();
+    assert_eq!(
+        actual,
+        ContactExchange::step_islands(4, 60, &all, &directory, budget).unwrap()
+    );
+    assert!(
+        SpherePage::stage_groups(
+            4,
+            60,
+            &pages,
+            &directory,
+            (128, 1, budget),
+            |_| panic!("over budget"),
+            |_, _| Some(())
+        )
+        .is_none()
+    );
+    let mut staged = 0;
+    assert!(
+        SpherePage::stage_groups(
+            4,
+            60,
+            &pages,
+            &directory,
+            (128, 2, budget),
+            |key| {
+                let mut rows = load(key)?;
+                if key == 1257 {
+                    rows[0].1.sphere[0] += 1.;
+                }
+                Some(rows)
+            },
+            |_, _| {
+                staged += 1;
+                Some(())
+            }
+        )
+        .is_none()
+    );
+    assert_eq!(staged, 254);
+}

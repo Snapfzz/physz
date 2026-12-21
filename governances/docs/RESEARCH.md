@@ -2433,3 +2433,16 @@ the first one-second step ends at 1 and 3 m on the same worker. The next
 step ends at 3 and 5 m. Failed routing preserves the source snapshot.
 This Rust control requires all bodies in memory and an independent owner
 directory. It does not test streaming, continuous collision or engine hosts.
+
+### F76 · Connected page staging
+
+Against fe2649c compare identical initial states, generation IDs and tick
+with the same contact solver. Only the loading order and partition change.
+The [Rust test](../../packages/core/src/spatial/boundary.rs) generates
+128 independent touching pairs on demand. All 256 outputs match resident
+stepping with at most two distinct input bodies per group. A one-body
+limit rejects before loading. Corrupting the last geometry leaves 254 rows
+in private staging that the host must discard. The geometry fingerprint
+does not validate mass or velocity. The host must supply an immutable
+snapshot. Page metadata, candidate edges and ownership remain resident.
+One connected world can still exceed the cap. No disk throughput claim.

@@ -49,6 +49,15 @@ PhysZStatus physz_v1_ledger_regional(PhysZHandle id, const int64_t *config, uint
 PhysZStatus physz_v1_ledger_commit(PhysZHandle id, const int64_t *words, uint32_t length,
     int64_t *out, uint32_t capacity);
 PhysZStatus physz_v1_ledger_destroy(PhysZHandle id);
+/* Sphere on a horizontal plane, 120 Hz. Input in SI units: gravity magnitude,
+   restitution, friction, rolling, mass, radius, initial bottom clearance,
+   unit direction x/y, impulse magnitude. Advance 0..120 ticks per call.
+   Output: x, bottom clearance, rotation about Z (rad), vx, vy, forward spin
+   (rad/s), first contact x (-1 before impact), impact count, theoretical
+   range, launch speed, resting flag. Zero ticks reads the current snapshot. */
+PhysZStatus physz_v1_shot_create(const double input[10], PhysZHandle *out);
+PhysZStatus physz_v1_shot_advance(PhysZHandle id, uint32_t ticks, double out[11]);
+PhysZStatus physz_v1_shot_destroy(PhysZHandle id);
 /* Suspended bag. Mass 15..100 kg, spring (0,10000] /s^2, damping (0,200] /s.
    Strike impulse (0,60] N s, height 0.92..1.48 m below pivot, offset +/-0.09 m.
    Advance 0..240 ticks at 240 Hz, zero reads state. Output swing and twist (rad),

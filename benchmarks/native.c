@@ -193,7 +193,47 @@ static void check_supports(void) {
     assert(physz_v1_support_destroy(graph) == PHYSZ_INVALID_HANDLE);
 }
 
+static void *foreign_shot(void *handle) {
+    double pose[11];
+    assert(physz_v1_shot_advance(*(PhysZHandle *)handle,1,pose)==PHYSZ_INVALID_HANDLE);
+    return NULL;
+}
+
+static void check_shot(void) {
+    FILE *rows = fopen("benchmarks/fixtures/shot-v1.txt","r");
+    assert(rows);
+    double input[10]={8,0,0,0.125,2,0.5,1,1,0,14}, pose[11], expected;
+    PhysZHandle id=0;
+    assert(physz_v1_shot_create(input,&id)==PHYSZ_PRESET && id==0);
+    unsigned ticks, count=0;
+    while(fscanf(rows,"%lf%lf%u",&input[1],&input[2],&ticks)==3) {
+        assert(physz_v1_shot_create(input,&id)==PHYSZ_OK);
+        pthread_t thread;
+        assert(pthread_create(&thread,NULL,foreign_shot,&id)==0);
+        assert(pthread_join(thread,NULL)==0);
+        pose[0]=-1;
+        assert(physz_v1_shot_advance(id,121,pose)==PHYSZ_LIMIT && pose[0]==-1);
+        assert(physz_v1_shot_advance(id,1,NULL)==PHYSZ_POINTER);
+        assert(physz_v1_shot_advance(id,0,pose)==PHYSZ_OK && pose[0]==0);
+        while(ticks>120) {
+            assert(physz_v1_shot_advance(id,120,pose)==PHYSZ_OK);
+            ticks-=120;
+        }
+        assert(physz_v1_shot_advance(id,ticks,pose)==PHYSZ_OK);
+        for(int i=0;i<11;i++) {
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(pose[i]-expected)<1e-9);
+        }
+        assert(physz_v1_shot_destroy(id)==PHYSZ_OK);
+        assert(physz_v1_shot_advance(id,1,pose)==PHYSZ_INVALID_HANDLE);
+        count++;
+    }
+    assert(feof(rows) && count==6);
+    fclose(rows);
+}
+
 int main(void) {
+    check_shot();
     check_supports();
     check_ledger();
     check_basin_transfer();

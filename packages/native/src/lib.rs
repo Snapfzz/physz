@@ -20,6 +20,7 @@ enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 thread_local! {
+    static SHOTS: RefCell<HashMap<u64, physz_replay::SphereFlight>> = RefCell::new(HashMap::new());
     static SUPPORTS: RefCell<HashMap<u64, physz_core::mechanics::Supports>> = RefCell::new(HashMap::new());
     static LEDGERS: RefCell<HashMap<u64, physz_core::ledger::PackedLedger>> = RefCell::new(HashMap::new());
     static BAGS: RefCell<HashMap<u64, physz_core::bag::Bag>> = RefCell::new(HashMap::new());
@@ -271,6 +272,41 @@ mod ffi {
     #[unsafe(no_mangle)]
     pub extern "C" fn physz_v1_ledger_destroy(id: u64) -> i32 {
         boundary(|| LEDGERS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_shot_create(input: *const [f64; 10], out: *mut u64) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller supplies ten readable doubles.
+            let shot = physz_replay::SphereFlight::launch(unsafe { &*input }).map_err(|_| Error::Preset)?;
+            let id = NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+                .map_err(|_| Error::Limit)?;
+            SHOTS.with_borrow_mut(|all| all.insert(id, shot));
+            // SAFETY: caller supplies a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_shot_advance(id: u64, ticks: u32, out: *mut [f64; 11]) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let pose = SHOTS.with_borrow_mut(|all| {
+                all.get_mut(&id).ok_or(Error::Handle)?.advance(ticks).map_err(|_| Error::Limit)
+            })?;
+            // SAFETY: caller supplies eleven writable doubles.
+            unsafe { out.write(pose.try_into().map_err(|_| Error::Internal)?) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_shot_destroy(id: u64) -> i32 {
+        boundary(|| SHOTS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
     }
 
     #[unsafe(no_mangle)]

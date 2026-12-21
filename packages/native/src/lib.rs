@@ -841,7 +841,15 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: both queries use the same word buffer contract.
-        unsafe { region_query(data, length, out, capacity, physz_core::spatial::wake_regions) }
+        unsafe {
+            region_query(
+                data,
+                length,
+                out,
+                capacity,
+                physz_core::spatial::wake_regions,
+            )
+        }
     }
 
     #[unsafe(no_mangle)]
@@ -852,7 +860,15 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: both queries use the same word buffer contract.
-        unsafe { region_query(data, length, out, capacity, physz_core::spatial::route_regions) }
+        unsafe {
+            region_query(
+                data,
+                length,
+                out,
+                capacity,
+                physz_core::spatial::route_regions,
+            )
+        }
     }
 
     unsafe fn region_query(

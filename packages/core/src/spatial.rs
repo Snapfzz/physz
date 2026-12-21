@@ -427,8 +427,14 @@ pub fn route_regions(words: &[u32]) -> Option<Vec<u32>> {
 #[test]
 fn handoff_v1() {
     for line in include_str!("../../../benchmarks/fixtures/handoff-v1.txt").lines() {
-        let v: Vec<u32> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let v: Vec<u32> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
         let (words, expected) = v[2..].split_at(v[0] as usize);
-        assert_eq!(route_regions(words).as_deref(), (v[1] == 1).then_some(expected));
+        assert_eq!(
+            route_regions(words).as_deref(),
+            (v[1] == 1).then_some(expected)
+        );
     }
 }

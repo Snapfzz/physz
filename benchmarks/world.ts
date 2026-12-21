@@ -1915,7 +1915,10 @@ for (const [site, source, ordinal, start, stride] of [
 	const excluded: number[] = [];
 	const zenith =
 		site !== "tbl" && ordinal !== 356
-			? readFileSync(`benchmarks/fixtures/${site}23${ordinal}-zenith.txt`, "utf8")
+			? readFileSync(
+					`benchmarks/fixtures/${site}23${ordinal}-zenith.txt`,
+					"utf8",
+				)
 					.trim()
 					.split("\n")
 					.map(Number)

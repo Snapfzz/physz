@@ -1,0 +1,32 @@
+[
+  {
+    "protocol": "world-v2-step-v2",
+    "sha": "d71bfac69d079ad7077f922aa5711d53b49d8c6b",
+    "node": "v26.14.0",
+    "mode": "flight",
+    "count": 4096,
+    "hz": 60,
+    "warmup": 3,
+    "samples": 30,
+    "createMs": 115.72066700000002,
+    "medianMs": 4.904145500000013,
+    "p95Ms": 7.656541000000004,
+    "processPeakKiB": 245264,
+    "verifiedBodies": 4096
+  },
+  {
+    "protocol": "world-v2-step-v2",
+    "sha": "d71bfac69d079ad7077f922aa5711d53b49d8c6b",
+    "node": "v26.14.0",
+    "mode": "thermal",
+    "count": 4096,
+    "hz": 60,
+    "warmup": 3,
+    "samples": 30,
+    "createMs": 75.88525,
+    "medianMs": 2.874437499999999,
+    "p95Ms": 3.887292000000002,
+    "processPeakKiB": 183680,
+    "verifiedBodies": 4096
+  }
+]

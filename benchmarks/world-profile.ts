@@ -94,7 +94,9 @@ for (const [i, body] of bodies.entries()) {
 	assert.equal(actual.length, 13);
 	for (const [k, value] of actual.entries())
 		assert.ok(Math.abs(value - scalar[k]) < 1e-12);
-	assert.ok(Math.abs(actual[1] - (100 + seconds - 4.905 * seconds ** 2)) < 1e-9);
+	assert.ok(
+		Math.abs(actual[1] - (100 + seconds - 4.905 * seconds ** 2)) < 1e-9,
+	);
 }
 app.dispose();
 ms.sort((a, b) => a - b);

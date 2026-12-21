@@ -245,3 +245,17 @@ model caps depth at 0.049 m. Check zero displacement before impact, the
 depression at (3.5, 0) and the raised rim at (3.8, 0.3) through rest.
 The rim check reproduces the shape function at q = 10. These synthetic
 checks establish interface agreement without experimental calibration.
+
+### F74 · World step v2
+
+After building, run `node benchmarks/world-profile.ts flight 4096` and
+`node benchmarks/world-profile.ts thermal 4096` in separate processes.
+[Recorded on gumpbox-dev](results/world-v2-step-v2-d71bfac.json) at 60 Hz
+with three warmup steps and 30 measured steps per process. Times cover
+the SDK world step, including frame publication. Sample process peak RSS
+before verification. Version 1 checked only the last body. Version 2 checks
+all final IDs and generations, all 13 flight components against scalar
+stepping, vertical position against constant acceleration, and both ends
+of every thermal pair against analytic relaxation. These checks run outside
+the timing window. Neither run measures collisions, rendering or a frame
+budget for a combined scene.

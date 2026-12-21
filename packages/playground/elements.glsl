@@ -33,7 +33,8 @@ vec3 lake(vec2 p,float x){
   float glint=exp(-abs(x+slope.x-.728)*48.-abs(d+slope.y-.11)*7.);
   vec3 surface=mix(sky,vec3(.025,.105,.14),clamp(d*1.35-a*.3,.04,.86));
   float mist=fbm(p*6.-vec2(t*.18,t*.32));
-  return surface+vec3(1.,.65,.29)*glint*max(0.,a*7.)+heat*heat*mist*.22;
+  vec3 reflected=surface+vec3(1.,.65,.29)*glint*max(0.,a*7.)+heat*heat*mist*.22;
+  return mix(sky,reflected,smoothstep(0.,.018,d));
 }
 
 vec3 hearth(vec2 p,float x){

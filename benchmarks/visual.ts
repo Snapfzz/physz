@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { advance } from "./water-reference.ts";
@@ -272,6 +272,40 @@ try {
 					row.scene + " " + key,
 				);
 		}
+		const decoder = await browser.newPage();
+		const differences = [];
+		for (const { scene, viewport } of results) {
+			const file = scene + "-" + viewport.width + ".png";
+			const images = [dirname(process.env.VISUAL_BASELINE!), dir].map(
+				(folder) => readFileSync(resolve(folder, file)).toString("base64"),
+			);
+			const counts = await decoder.evaluate(async (pngs: string[]) => {
+				const canvas = document.createElement("canvas");
+				const ctx = canvas.getContext("2d")!;
+				const data = [];
+				for (const png of pngs) {
+					const image = new Image();
+					image.src = "data:image/png;base64," + png;
+					await image.decode();
+					if (data.length && (image.width !== canvas.width || image.height !== canvas.height))
+						throw Error("Capture dimensions differ");
+					canvas.width = image.width;
+					canvas.height = image.height;
+					ctx.drawImage(image, 0, 0);
+					data.push(new Uint32Array(ctx.getImageData(0, 0, image.width, image.height).data.buffer));
+				}
+				let changed = 0;
+				for (let i = 0; i < data[0].length; i++)
+					if (data[0][i] !== data[1][i]) changed++;
+				return { changed, pixels: data[0].length };
+			}, images);
+			differences.push({ file, ...counts });
+		}
+		await decoder.close();
+		writeFileSync(dir + "/comparison.json", JSON.stringify({
+			protocol: report.protocol, baseline: baseline.commit, candidate: report.commit,
+			browser: report.browser, device: report.device, renderer: results[0].renderer, differences
+		}, null, 2) + "\n");
 		console.log("Matched visual inputs", baseline.commit, report.commit);
 	}
 	console.log("Repeat captures passed", results.length);

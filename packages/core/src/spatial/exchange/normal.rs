@@ -8,6 +8,15 @@ pub struct SphereState {
     pub velocity_mps: Vector,
 }
 
+impl SphereState {
+    fn valid(&self) -> bool {
+        !invalid_sphere(&self.sphere)
+            && self.mass_kg.is_normal()
+            && self.mass_kg > 0.0
+            && self.velocity_mps.iter().all(|v| v.is_finite())
+    }
+}
+
 struct Constraint {
     normal: Vector,
     lambda: f64,
@@ -19,6 +28,44 @@ fn speed(a: Vector, b: Vector, n: Vector) -> f64 {
 }
 
 impl ContactExchange {
+    /// Solve a complete resident snapshot, including contacts on the same worker.
+    /// The single pair budget covers both local and cross-worker contacts.
+    pub fn solve_resident(
+        tick: u64,
+        bodies: &BTreeMap<u32, SphereState>,
+        owners: &BTreeMap<u32, u32>,
+        limit: u32,
+        sweeps: u32,
+        tolerance_mps: f64,
+    ) -> Option<Vec<Inbox>> {
+        if bodies.contains_key(&0) || !bodies.keys().eq(owners.keys()) {
+            return None;
+        }
+        let mut ids = Vec::with_capacity(bodies.len());
+        let mut geometry = Vec::with_capacity(bodies.len());
+        for (&id, body) in bodies {
+            if !body.valid() {
+                return None;
+            }
+            ids.push(id);
+            geometry.push(body.sphere);
+        }
+        let pairs = crate::spatial::overlaps(geometry.as_flattened(), limit)?;
+        let mut batches = BTreeMap::new();
+        for &[i, j] in pairs.as_chunks::<2>().0 {
+            let pair = [ids[i as usize], ids[j as usize]];
+            let workers = pair.map(|id| owners[&id]);
+            let batch = batches.entry(workers).or_insert_with(|| Self {
+                tick,
+                workers,
+                pending: BTreeMap::new(),
+            });
+            batch.pending.insert(pair, (0, None));
+        }
+        let mut slots: Vec<_> = batches.into_values().map(Some).collect();
+        Self::solve_normals(tick, &mut slots, bodies, sweeps, tolerance_mps)
+    }
+
     /// Experimental frictionless, perfectly inelastic projection. Input velocities
     /// include external loads. Only fresh solver-owned seams may participate.
     pub fn solve_normals(
@@ -44,11 +91,7 @@ impl ContactExchange {
                 }
                 for id in pair {
                     let body = bodies.get(&id)?;
-                    if invalid_sphere(&body.sphere)
-                        || !body.mass_kg.is_normal()
-                        || body.mass_kg <= 0.0
-                        || !body.velocity_mps.iter().all(|v| v.is_finite())
-                    {
+                    if !body.valid() {
                         return None;
                     }
                     velocities.insert(id, body.velocity_mps);
@@ -181,4 +224,42 @@ fn normal_projection() {
     bodies.get_mut(&1).unwrap().velocity_mps[0] = -4.;
     let apart = solve(4, &mut [seam(1, 2)], &bodies, 1, 1e-12).unwrap();
     assert_eq!(apart[0].impulses, [(1, [0.; 3])]);
+}
+
+#[test]
+fn resident_partition_invariance() {
+    let mut bodies = BTreeMap::new();
+    for (id, x, vx) in [(7, 0., 3.), (2, 2., 0.), (8, 4., 0.)] {
+        bodies.insert(
+            id,
+            SphereState {
+                sphere: [x, 0., 0., 1.],
+                mass_kg: 1.,
+                velocity_mps: [vx, 0., 0.],
+            },
+        );
+    }
+    let solve = ContactExchange::solve_resident;
+    let mut reference = None;
+    for assignment in 0..27 {
+        let owners = BTreeMap::from([
+            (7, assignment % 3),
+            (2, assignment / 3 % 3),
+            (8, assignment / 9),
+        ]);
+        assert!(solve(5, &bodies, &owners, 1, 64, 1e-12).is_none());
+        let result = solve(5, &bodies, &owners, 2, 64, 1e-12).unwrap();
+        let mut observed = BTreeMap::new();
+        for inbox in result {
+            assert_eq!(inbox.tick, 6);
+            for (id, impulse) in inbox.impulses {
+                assert_eq!(inbox.worker, owners[&id]);
+                assert!((bodies[&id].velocity_mps[0] + impulse[0] - 1.).abs() < 1e-10);
+                assert!(observed.insert(id, impulse.map(f64::to_bits)).is_none());
+            }
+        }
+        assert_eq!(observed.len(), 3);
+        assert_eq!(reference.get_or_insert_with(|| observed.clone()), &observed);
+    }
+    assert!(solve(5, &bodies, &BTreeMap::new(), 2, 64, 1e-12).is_none());
 }

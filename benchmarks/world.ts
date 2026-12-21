@@ -1097,13 +1097,45 @@ try {
 	refined.dispose();
 }
 
-const stems=["7","9"].map(id=>({id,heightM:2,diameterM:0.1,youngPa:1e9,strengthPa:10000,evidence:"synthetic-control"}));
-const loaded={...wooded,stands:[{...stand,stems}]};
-const standWorld=createWorld(loaded);
-try{
-const frame=standWorld.step([{canopy}]);
-const loads=frame.events.map(e=>e.event as {kind:string;tree:string;momentNm:number;overloaded:boolean}).filter(e=>e.kind==="stemLoad");
-assert.deepEqual(loads.map(e=>[e.tree,e.momentNm,e.overloaded]),[["7",0.5,false],["9",1.5,true]]);
-verifyWorldReplay(loaded,standWorld.recording(),[frame]);
-}finally{standWorld.dispose();}
-assert.throws(()=>createWorld({...loaded,stands:[{...stand,stems:stems.map(s=>({...s,evidence:""}))}]}),/evidence/);
+const stems = ["7", "9"].map((id) => ({
+	id,
+	heightM: 2,
+	diameterM: 0.1,
+	youngPa: 1e9,
+	strengthPa: 10000,
+	evidence: "synthetic-control",
+}));
+const loaded = { ...wooded, stands: [{ ...stand, stems }] };
+const standWorld = createWorld(loaded);
+try {
+	const frame = standWorld.step([{ canopy }]);
+	const loads = frame.events
+		.map(
+			(e) =>
+				e.event as {
+					kind: string;
+					tree: string;
+					momentNm: number;
+					overloaded: boolean;
+				},
+		)
+		.filter((e) => e.kind === "stemLoad");
+	assert.deepEqual(
+		loads.map((e) => [e.tree, e.momentNm, e.overloaded]),
+		[
+			["7", 0.5, false],
+			["9", 1.5, true],
+		],
+	);
+	verifyWorldReplay(loaded, standWorld.recording(), [frame]);
+} finally {
+	standWorld.dispose();
+}
+assert.throws(
+	() =>
+		createWorld({
+			...loaded,
+			stands: [{ ...stand, stems: stems.map((s) => ({ ...s, evidence: "" })) }],
+		}),
+	/evidence/,
+);

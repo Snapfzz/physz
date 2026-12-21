@@ -377,6 +377,12 @@ pub fn canopy_shares(trees: &[i64], totals: &[i64]) -> Result<Vec<i64>, String> 
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn canopy_stem(material:&[f64], impulse:&[i64], hz:u32)->Result<Vec<f64>,String>{
-    physz_core::canopy::stem(material,impulse,std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?).map(Vec::from).ok_or_else(||"Unresolved stem load".into())
+pub fn canopy_stem(material: &[f64], impulse: &[i64], hz: u32) -> Result<Vec<f64>, String> {
+    physz_core::canopy::stem(
+        material,
+        impulse,
+        std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?,
+    )
+    .map(Vec::from)
+    .ok_or_else(|| "Unresolved stem load".into())
 }

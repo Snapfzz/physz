@@ -10,7 +10,7 @@ import {
 import {
 	applyEnergy,
 	canopyShares,
- canopyStem,
+	canopyStem,
 	createMotion,
 	createParcelLedger,
 	massProperties,
@@ -85,7 +85,18 @@ export type Simulation = Header & {
 	links?: Link[];
 	parcelLedger?: string[];
 	region?: string[];
-	stands?: { anchor: string; trees: string[]; stems?:{id:string;heightM:number;diameterM:number;youngPa:number;strengthPa:number;evidence:string}[] }[];
+	stands?: {
+		anchor: string;
+		trees: string[];
+		stems?: {
+			id: string;
+			heightM: number;
+			diameterM: number;
+			youngPa: number;
+			strengthPa: number;
+			evidence: string;
+		}[];
+	}[];
 	solar?: SolarInterval | SolarInterval[];
 };
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
@@ -640,8 +651,8 @@ function prepare(input: Simulation) {
 				String,
 			);
 	}
-	const stems=new Map<bigint,{material:Float64Array;evidence:string}>();
- const stands = new Map<string, BigInt64Array>();
+	const stems = new Map<bigint, { material: Float64Array; evidence: string }>();
+	const stands = new Map<string, BigInt64Array>();
 	if (w.stands !== undefined) {
 		requireAt(
 			Array.isArray(w.stands) && w.stands.length > 0 && dispatch === "fixed",
@@ -663,20 +674,35 @@ function prepare(input: Simulation) {
 				requireAt(!ids.has(trees[i]), "stand.id");
 				ids.add(trees[i]);
 			}
-			if(stand.stems!==undefined){
-requireAt(Array.isArray(stand.stems)&&stand.stems.length===trees.length/3,"stand.stems");
-for(const [i,stem] of stand.stems.entries()){
-keys(stem,"stem","id heightM diameterM youngPa strengthPa evidence");
-label(stem.evidence,"stem.evidence");
-const id=trees[3*i];
-const params=[stem.heightM,stem.diameterM,stem.youngPa,stem.strengthPa];
-requireAt(stem.id===String(id)&&params.every(Number.isFinite),"stem.material");
-const material=new Float64Array(params);
-canopyStem(material,new BigInt64Array(3),hz);
-stems.set(id,{material,evidence:stem.evidence});
-}
-}
-stands.set(stand.anchor, trees);
+			if (stand.stems !== undefined) {
+				requireAt(
+					Array.isArray(stand.stems) && stand.stems.length === trees.length / 3,
+					"stand.stems",
+				);
+				for (const [i, stem] of stand.stems.entries()) {
+					keys(
+						stem,
+						"stem",
+						"id heightM diameterM youngPa strengthPa evidence",
+					);
+					label(stem.evidence, "stem.evidence");
+					const id = trees[3 * i];
+					const params = [
+						stem.heightM,
+						stem.diameterM,
+						stem.youngPa,
+						stem.strengthPa,
+					];
+					requireAt(
+						stem.id === String(id) && params.every(Number.isFinite),
+						"stem.material",
+					);
+					const material = new Float64Array(params);
+					canopyStem(material, new BigInt64Array(3), hz);
+					stems.set(id, { material, evidence: stem.evidence });
+				}
+			}
+			stands.set(stand.anchor, trees);
 		}
 	}
 	const gravity = w.profile === "earth-vacuum@1" ? -9.81 : 0;
@@ -856,17 +882,19 @@ stands.set(stand.anchor, trees);
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: stems.size?"10":stands.size
-				? "9"
-				: Array.isArray(solar)
-					? "8"
-					: solar
-						? "7"
-						: schedule
-							? "6"
-							: packed
-								? "5"
-								: "4",
+			revision: stems.size
+				? "10"
+				: stands.size
+					? "9"
+					: Array.isArray(solar)
+						? "8"
+						: solar
+							? "7"
+							: schedule
+								? "6"
+								: packed
+									? "5"
+									: "4",
 			phase: "integration",
 			config,
 			create() {
@@ -962,21 +990,37 @@ stands.set(stand.anchor, trees);
 										retainedMg,
 										impulseMicroNs,
 									});
-									if (a.refine || stems.has(stands.get(a.parcels[10])?.[0]??0n)) {
+									if (
+										a.refine ||
+										stems.has(stands.get(a.parcels[10])?.[0] ?? 0n)
+									) {
 										const trees = stands.get(a.parcels[10])!;
 										const shares = canopyShares(trees, net.subarray(4, 8));
-for(let i=0;i<shares.length;i+=5){
-const stem=stems.get(shares[i]);
-if(!stem)continue;
-const [momentNm,limitNm,dxM,dzM,over]=canopyStem(stem.material,shares.subarray(i+2,i+5),hz);
-emit({kind:"stemLoad",tree:String(shares[i]),evidence:stem.evidence,momentNm,limitNm,dxM,dzM,overloaded:over===1});
-}
-if(a.refine)
-										emit({
-											kind: "canopyShares",
-											anchor: a.parcels[10],
-											rows: Array.from(shares, String),
-										});
+										for (let i = 0; i < shares.length; i += 5) {
+											const stem = stems.get(shares[i]);
+											if (!stem) continue;
+											const [momentNm, limitNm, dxM, dzM, over] = canopyStem(
+												stem.material,
+												shares.subarray(i + 2, i + 5),
+												hz,
+											);
+											emit({
+												kind: "stemLoad",
+												tree: String(shares[i]),
+												evidence: stem.evidence,
+												momentNm,
+												limitNm,
+												dxM,
+												dzM,
+												overloaded: over === 1,
+											});
+										}
+										if (a.refine)
+											emit({
+												kind: "canopyShares",
+												anchor: a.parcels[10],
+												rows: Array.from(shares, String),
+											});
 									}
 									return Array.from({ length: (net.length - 8) / 22 }, (_, i) =>
 										Array.from(net.subarray(8 + 22 * i, 30 + 22 * i), String),

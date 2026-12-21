@@ -272,16 +272,20 @@ impl PackedLedger {
             return None;
         }
         let water = mass as f64 / 1e6 / density;
-        if mass > 0 && water <= 0. { return None; }
+        if mass > 0 && water <= 0. {
+            return None;
+        }
         let mut tank = vec![width, depth, rim, water, density, gravity];
         tank.extend_from_slice(spheres);
         let solved = crate::hydrostatic::solve(&tank)?;
         let mut next = r;
         if solved[3] > 0. {
             let retained = solved[4] * 1e6;
-            if !(0.0..=mass as f64).contains(&retained) { return None; }
+            if !(0.0..=mass as f64).contains(&retained) {
+                return None;
+            }
             next.inventory.mass = retained.round() as i64;
-            if retained.fract() != 0. {
+            if next.inventory.mass != mass && retained.fract() != 0. {
                 next.uncertainty.mass = next.uncertainty.mass.checked_add(1)?;
             }
         }

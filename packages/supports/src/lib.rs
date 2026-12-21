@@ -233,7 +233,10 @@ impl ParcelLedger {
             .ok_or_else(|| "Unknown parcel".into())
     }
     pub fn basin(&self, parcel: i64, owner: i64, input: &[f64]) -> Result<Vec<i64>, String> {
-        self.0.basin(parcel, owner, input).map(Vec::from).ok_or_else(|| "Unresolved basin transfer".into())
+        self.0
+            .basin(parcel, owner, input)
+            .map(Vec::from)
+            .ok_or_else(|| "Unresolved basin transfer".into())
     }
 
     pub fn commit(&mut self, words: &[i64]) -> Result<Vec<i64>, String> {

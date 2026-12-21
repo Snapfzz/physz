@@ -150,11 +150,17 @@ export function suspendedBag(massKg: number, spring = 900, damping = 46) {
 
 export function createParcelLedger(initial: BigInt64Array) {
 	const ledger = ParcelLedger.create(initial);
+	function id(value: bigint) {
+		if (typeof value !== "bigint" || value <= 0n || value > 0x7fffffffffffffffn)
+			throw RangeError("Invalid parcel ID");
+		return value;
+	}
 	return {
 		read(parcel: bigint): BigInt64Array {
-			if (parcel <= 0n || parcel > 0x7fffffffffffffffn)
-				throw RangeError("Invalid parcel ID");
-			return ledger.read(parcel);
+			return ledger.read(id(parcel));
+		},
+		basin(parcel: bigint, owner: bigint, geometry: Float64Array): BigInt64Array {
+			return ledger.basin(id(parcel), id(owner), geometry);
 		},
 		commit: (words: BigInt64Array): BigInt64Array => ledger.commit(words),
 		free: () => ledger.free(),

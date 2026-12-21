@@ -62,6 +62,7 @@ export type Simulation = Header & {
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
+	| { basin: { parcel: string; owner: string; geometry: number[] } }
 	| { convert: string[] }
 	| { insert: Entity }
 	| { remove: Handle }
@@ -526,7 +527,15 @@ function prepare(input: Simulation) {
 		for (const b of previous.bodies) addBody(0, b, b.generation);
 		for (const l of previous.links) addLink(1, l);
 		for (const [index, c] of changes.entries()) {
-			keys(c, "edit", "insert connect disconnect remove replace with convert");
+			keys(c, "edit", "insert connect disconnect remove replace with convert basin");
+			if ("basin" in c) {
+				keys(c, "edit", "basin");
+				keys(c.basin, "edit.basin", "parcel owner geometry");
+				const { parcel, owner, geometry } = c.basin;
+				requireAt(packed && gravity < 0 && ledgerWords([parcel, owner]).every((v) => v > 0n), "edit.basin");
+				requireAt(Array.isArray(geometry) && geometry.length >= 4 && geometry.length % 4 === 0 && Array.from(geometry).every(Number.isFinite), "edit.basin.geometry");
+				continue;
+			}
 			if ("convert" in c) {
 				keys(c, "edit", "convert");
 				requireAt(
@@ -625,9 +634,16 @@ function prepare(input: Simulation) {
 								};
 						integrate(s, gravity, hz, motion, tick === 1 || changes.length > 0);
 						if (ledger) {
-							const rows = (changes as Edit[]).flatMap((edit) =>
-								"convert" in edit ? [edit.convert] : [],
-							);
+							const rows = (changes as Edit[]).flatMap((edit) => {
+								if ("convert" in edit) return [edit.convert];
+								if (!("basin" in edit)) return [];
+								const { parcel, owner, geometry } = edit.basin;
+								const data = new Float64Array(geometry.length + 1);
+								data.set(geometry.slice(0, 4));
+								data[4] = -gravity;
+								data.set(geometry.slice(4), 5);
+								return [Array.from(ledger.basin(BigInt(parcel), BigInt(owner), data), String)];
+							});
 							const words = ledgerWords([
 								String(tick - 1),
 								String(tick),

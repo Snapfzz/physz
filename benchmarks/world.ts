@@ -782,47 +782,64 @@ try {
 
 const regionalInput: Simulation = {
 	...connected,
-	clock: {hz:30, dispatch:"fixed"},
-	region:"4 1 1 9 10 1 1 2 1 10 9 4 4".split(" "),
+	clock: { hz: 30, dispatch: "fixed" },
+	region: "4 1 1 9 10 1 1 2 1 10 9 4 4".split(" "),
 };
 const regionalWorld = createWorld(regionalInput);
 try {
 	const batch = () => {
-		const entities = regionalWorld.readState().state.entities as {regionPlan: string[]};
+		const entities = regionalWorld.readState().state.entities as {
+			regionPlan: string[];
+		};
 		const words = entities.regionPlan;
-		assert.equal(words.length,45);
+		assert.equal(words.length, 45);
 		const samples: string[] = [];
-		for (let i=0;i<words.length;i+=9) {
-			const stamp=words.slice(i,i+9);
-			assert.equal(stamp[0],"120");
-			samples.push(...stamp,"1",stamp[1]==="1"?"3":"2","0","0","0","0");
+		for (let i = 0; i < words.length; i += 9) {
+			const stamp = words.slice(i, i + 9);
+			assert.equal(stamp[0], "120");
+			samples.push(
+				...stamp,
+				"1",
+				stamp[1] === "1" ? "3" : "2",
+				"0",
+				"0",
+				"0",
+				"0",
+			);
 		}
 		return samples;
 	};
 	const initial = regionalWorld.readState();
 	const first = batch();
 	const frames = [];
-	for(let i=0;i<30;i++) {
-		const frame=regionalWorld.step([{exchanges:batch()}]);
-		const {parcels}=frame.state.entities as {parcels:Record<string,string[]>};
-		assert.equal(BigInt(parcels["9"][5]),48000000000n-10n*BigInt(i+1));
-		assert.equal(BigInt(parcels["10"][5]),100000000n+10n*BigInt(i+1));
-		assert.equal(frame.events.length,2);
+	for (let i = 0; i < 30; i++) {
+		const frame = regionalWorld.step([{ exchanges: batch() }]);
+		const { parcels } = frame.state.entities as {
+			parcels: Record<string, string[]>;
+		};
+		assert.equal(BigInt(parcels["9"][5]), 48000000000n - 10n * BigInt(i + 1));
+		assert.equal(BigInt(parcels["10"][5]), 100000000n + 10n * BigInt(i + 1));
+		assert.equal(frame.events.length, 2);
 		frames.push(frame);
 	}
-	verifyWorldReplay(regionalInput,regionalWorld.recording(),frames);
-	const last=regionalWorld.readState();
-	assert.throws(()=>regionalWorld.step([{exchanges:first}]), /Fault/);
-	assert.deepEqual(regionalWorld.readState(),last);
-	const failed=first.slice();
-	failed[69]="0";
-	for(const commands of [[],[{exchanges:failed}],[{exchanges:first.slice(15)}],[{exchanges:first},{exchanges:first}]]) {
+	verifyWorldReplay(regionalInput, regionalWorld.recording(), frames);
+	const last = regionalWorld.readState();
+	assert.throws(() => regionalWorld.step([{ exchanges: first }]), /Fault/);
+	assert.deepEqual(regionalWorld.readState(), last);
+	const failed = first.slice();
+	failed[69] = "0";
+	for (const commands of [
+		[],
+		[{ exchanges: failed }],
+		[{ exchanges: first.slice(15) }],
+		[{ exchanges: first }, { exchanges: first }],
+	]) {
 		regionalWorld.reset();
-		assert.throws(()=>regionalWorld.step(commands),/Fault/);
-		assert.deepEqual(regionalWorld.readState(),initial);
+		assert.throws(() => regionalWorld.step(commands), /Fault/);
+		assert.deepEqual(regionalWorld.readState(), initial);
 	}
 	regionalWorld.reset();
-	assert.deepEqual(regionalWorld.step([{exchanges:first}]),frames[0]);
+	assert.deepEqual(regionalWorld.step([{ exchanges: first }]), frames[0]);
 } finally {
 	regionalWorld.dispose();
 }

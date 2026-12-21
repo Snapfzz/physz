@@ -491,7 +491,8 @@ function prepare(input: Simulation) {
 		try {
 			const ledger = createParcelLedger(packed);
 			try {
-				if (schedule) initial.regionPlan = Array.from(ledger.regional(schedule), String);
+				if (schedule)
+					initial.regionPlan = Array.from(ledger.regional(schedule), String);
 			} finally {
 				ledger.free();
 			}
@@ -552,7 +553,10 @@ function prepare(input: Simulation) {
 			);
 			if ("exchanges" in c) {
 				keys(c, "edit", "exchanges");
-				requireAt(schedule && ledgerWords(c.exchanges).length > 0, "edit.exchanges");
+				requireAt(
+					schedule && ledgerWords(c.exchanges).length > 0,
+					"edit.exchanges",
+				);
 				continue;
 			}
 			if ("basin" in c) {
@@ -728,7 +732,8 @@ function prepare(input: Simulation) {
 								...rows.flat(),
 							]);
 							const result = ledger.commit(words);
-							if (schedule) s.regionPlan = Array.from(ledger.regional(schedule), String);
+							if (schedule)
+								s.regionPlan = Array.from(ledger.regional(schedule), String);
 							const parcels = prior.parcels!;
 							s.parcels = rows.length ? { ...parcels } : parcels;
 							for (const [i, row] of rows.entries()) {

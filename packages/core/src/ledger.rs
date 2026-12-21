@@ -323,18 +323,29 @@ impl PackedLedger {
     /// source, destination, period and stability limit in subticks.
     pub fn regional(&self, config: &[i64], samples: Option<&[i64]>) -> Option<Vec<i64>> {
         use crate::region::{Exchange, Provider, Region};
-        let &[hz, period, ref data @ ..] = config else { return None; };
+        let &[hz, period, ref data @ ..] = config else {
+            return None;
+        };
         let period = u32::try_from(period).ok()?;
-        let hz = u32::try_from(hz).ok()?.checked_mul(period)?.try_into().ok()?;
+        let hz = u32::try_from(hz)
+            .ok()?
+            .checked_mul(period)?
+            .try_into()
+            .ok()?;
         let (rows, tail) = data.as_chunks::<6>();
-        if !tail.is_empty() || rows.len() > 65536 { return None; }
+        if !tail.is_empty() || rows.len() > 65536 {
+            return None;
+        }
         let mut providers = Vec::with_capacity(rows.len());
         let mut parcels = BTreeMap::new();
         for &[id, revision, from, to, stride, limit] in rows {
             let provider = Provider {
-                id: id.try_into().ok()?, revision: revision.try_into().ok()?,
-                from: from.try_into().ok()?, to: to.try_into().ok()?,
-                period: stride.try_into().ok()?, stability_limit: limit.try_into().ok()?,
+                id: id.try_into().ok()?,
+                revision: revision.try_into().ok()?,
+                from: from.try_into().ok()?,
+                to: to.try_into().ok()?,
+                period: stride.try_into().ok()?,
+                stability_limit: limit.try_into().ok()?,
             };
             for parcel in [provider.from, provider.to] {
                 parcels.insert(parcel, self.0.read(parcel)?);
@@ -342,20 +353,41 @@ impl PackedLedger {
             providers.push(provider);
         }
         let tick = self.0.tick.checked_mul(u64::from(period))?;
-        let subset = Ledger { tick, budget: self.0.budget, parcels };
-        let mut region = Region::new(hz,period,subset,&providers,65536).ok()?;
+        let subset = Ledger {
+            tick,
+            budget: self.0.budget,
+            parcels,
+        };
+        let mut region = Region::new(hz, period, subset, &providers, 65536).ok()?;
         let plan = region.plan().ok()?;
-        if samples.is_some_and(|s| s.len() != 15 * plan.len()) { return None; }
+        if samples.is_some_and(|s| s.len() != 15 * plan.len()) {
+            return None;
+        }
         let mut result = Vec::new();
         let mut exchanges = Vec::new();
         for (i, window) in plan.into_iter().enumerate() {
             let p = window.provider;
-            let stamp = [i64::from(hz.get()), p.id as i64, p.revision as i64, p.from as i64, p.to as i64,
-                i64::from(p.period), i64::from(p.stability_limit), window.start.try_into().ok()?, window.end.try_into().ok()?];
+            let stamp = [
+                i64::from(hz.get()),
+                p.id as i64,
+                p.revision as i64,
+                p.from as i64,
+                p.to as i64,
+                i64::from(p.period),
+                i64::from(p.stability_limit),
+                window.start.try_into().ok()?,
+                window.end.try_into().ok()?,
+            ];
             if let Some(data) = samples {
-                let row = &data[i*15..(i+1)*15];
-                if row[..9] != stamp || row[9] != 1 { return None; }
-                exchanges.push(Exchange { window, converged: true, amount: inventory(&row[10..]) });
+                let row = &data[i * 15..(i + 1) * 15];
+                if row[..9] != stamp || row[9] != 1 {
+                    return None;
+                }
+                exchanges.push(Exchange {
+                    window,
+                    converged: true,
+                    amount: inventory(&row[10..]),
+                });
             } else {
                 result.extend(stamp);
             }

@@ -2081,4 +2081,16 @@ It adds no calibration data or independent model.
 
 ## 2026-12-21 · F19, F41, F80, F87 · Release replay
 
-On gumpbox-dev, a clean checkout of bd94c1b with a frozen Bun install passed the candidate stage of `bun run release:check`. The command exited 1. The [unique machine-readable records](../../benchmarks/results/gates-bd94c1b.jsonl) retain the four SDK water traces, station scores, model inventory and final verdict. The 80–100 °C constant-capacity discrepancy persisted across three paths. The variable profile passed. Solar bias still failed dra173, dra180 and gwn173. The inventory covered 49 sources with 15 review groups open and none overdue. This rerun adds no independent observations or scientific approvals. Retain the existing release blocks and repeat after the next model or evidence change.
+On gumpbox-dev, a clean checkout of bd94c1b with a frozen Bun install passed the candidate stage of `bun run release:check`. The command exited 1. The [unique machine-readable records](../../benchmarks/results/gates-bd94c1b.jsonl) retain the four SDK water traces, station scores, seven timing records, model inventory and final verdict. The 80–100 °C constant-capacity discrepancy persisted across three paths. The variable profile passed. Solar bias still failed dra173, dra180 and gwn173. The inventory covered 49 sources with 15 review groups open and none overdue. This rerun adds no independent observations or scientific approvals. Retain the existing release blocks and repeat after the next model or evidence change.
+
+### F80 · Timing sensitivity in the bd94c1b replay
+
+The first committed extract omitted timing rows. Recovering them from the original release log restored the seven UTC series. The automatic archive reproduced all 14 records after sorting lines. The [score test](../../benchmarks/solar-release.test.ts) independently recomputed zero-offset bias and MAE from 342 observations for both archived builds. The ±60 s columns below are producer diagnostics, in W/m².
+
+| Site-day | −60 s | Original | +60 s |
+|---|---:|---:|---:|
+| dra173 | −23.674 | −22.710 | −21.757 |
+| dra180 | −22.836 | −21.593 | −20.361 |
+| gwn173 | −20.323 | −20.353 | −20.388 |
+
+No tested offset brings any of the three failures within ±20 W/m². This does not identify the source of bias. Keep the original timestamps and quality mask. Radiation maintainers should obtain independent instrument evidence before attributing the discrepancy or applying any correction.

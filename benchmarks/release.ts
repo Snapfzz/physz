@@ -34,7 +34,9 @@ const commit = execFileSync("git", ["rev-parse", "HEAD"], {
 	encoding: "utf8",
 }).trim();
 mkdirSync("benchmarks/reports", { recursive: true });
-const log = mkdtempSync(`benchmarks/reports/${commit}-`) + "/release.log";
+const directory = mkdtempSync(`benchmarks/reports/${commit}-`);
+const log = directory + "/release.log";
+const archive = directory + "/gates.jsonl";
 console.error("Release log", log);
 const failed: string[] = [];
 const water: Record<string, Record<string, boolean>> = {};
@@ -57,6 +59,14 @@ for (const [name, [command, ...args]] of Object.entries(checks)) {
 ${stdout}${stderr}
 `,
 	);
+	for (const line of stdout.split("\n")) {
+		if (
+			/^\{"protocol":"(sdk-water-v1|solar-timing-v1|surfrad-closure-v1|model-review-v1)"/.test(
+				line,
+			)
+		)
+			appendFileSync(archive, line + "\n");
+	}
 	let passed = result.status === 0;
 	if (name === "water-sdk") {
 		const properties = {
@@ -129,4 +139,5 @@ const summary = JSON.stringify({
 });
 console.log(summary);
 appendFileSync(log, summary + "\n");
+appendFileSync(archive, summary + "\n");
 if (failed.length) process.exitCode = 1;

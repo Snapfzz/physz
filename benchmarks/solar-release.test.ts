@@ -61,15 +61,14 @@ test("SURFRAD release checks numbers and matching timing evidence independently 
 	expect(check).toThrow();
 });
 
-test("replay all 342 measured comparisons before reporting failed cases", () => {
-	const records = readFileSync(
-		"benchmarks/results/solar-release-3867abe.jsonl",
-		"utf8",
-	)
-		.trim()
-		.split("\n")
-		.map((line) => JSON.parse(line));
-	expect(() => verifySolarRelease(records)).toThrow(
-		/Failed solar cases: dra173, dra180, gwn173/,
-	);
-});
+for (const file of ["solar-release-3867abe", "gates-bd94c1b"]) {
+	test(`replay all 342 measured comparisons in ${file} before reporting failed cases`, () => {
+		const records = readFileSync(`benchmarks/results/${file}.jsonl`, "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		expect(() => verifySolarRelease(records)).toThrow(
+			/Failed solar cases: dra173, dra180, gwn173/,
+		);
+	});
+}

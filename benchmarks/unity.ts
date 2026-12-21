@@ -65,6 +65,8 @@ execFileSync(player, ["-batchmode", "-nographics", "-logFile", log], {
 });
 const result = readFileSync(log, "utf8")
 	.split("\n")
-	.find((line) => line.includes("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags"));
+	.find((line) =>
+		line.includes("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags"),
+	);
 if (!result) throw Error("Player did not confirm completion");
 console.log(result);

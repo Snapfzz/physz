@@ -2446,7 +2446,7 @@ for (const [index, spacingM] of [1, 0.5, 0.25, 0.125].entries()) {
 }
 
 const strictClosure = process.argv.includes("--require-solar-closure");
-const timing = process.argv.includes("--solar-timing");
+const timing = strictClosure || process.argv.includes("--solar-timing");
 const results = [];
 const limits = { minimumSamples: 40, absoluteBiasWm2: 20, maeWm2: 35 };
 const baselineBias = new Map<string, number>([
@@ -2523,7 +2523,7 @@ for (const [site, source, ordinal, start, stride] of [
 			albedo: 0,
 			outgoingWm2: 0,
 		};
-		const incident = (offset: number) => {
+		const meanFlux = (offset: number) => {
 			const app = createWorld({
 				...irradiated,
 				clock: { hz: 1, dispatch: "fixed" },
@@ -2534,31 +2534,37 @@ for (const [site, source, ordinal, start, stride] of [
 				},
 			});
 			try {
-				const { incidentJ } = app.step().events[0].event as {
-					incidentJ: number;
-				};
-				assert.ok(Number.isFinite(incidentJ));
-				return incidentJ;
+				let totalJ = 0;
+				const seconds = solar.endUnixS - solar.startUnixS;
+				for (let tick = 0; tick < seconds; tick++) {
+					const { events } = app.step();
+					assert.equal(events.length, 1);
+					const { directJ, diffuseJ, incidentJ, storedDeltaJ } = events[0]
+						.event as Record<string, number>;
+					assert(Math.abs(directJ + diffuseJ - incidentJ) < 1e-9);
+					assert(Math.abs(storedDeltaJ - incidentJ) < 1e-9);
+					totalJ += incidentJ;
+				}
+				return totalJ / (seconds * solar.areaM2);
 			} finally {
 				app.dispose();
 			}
 		};
-		const incidentJ = incident(0);
+		const flux = meanFlux(0);
 		if (timing)
-			timingRows.push([incident(-60) - global, incident(60) - global]);
-		residuals.push(incidentJ - global);
+			timingRows.push([meanFlux(-60) - global, meanFlux(60) - global]);
+		residuals.push(flux - global);
 		const [h, m, up, qu, shortwave, qs] = net[index].split(" ").map(Number);
 		assert.equal(h, hour);
 		assert.equal(m, minute);
-		if (qu === 0 && qs === 0)
-			differences.push(Math.abs(incidentJ - up - shortwave));
+		if (qu === 0 && qs === 0) differences.push(Math.abs(flux - up - shortwave));
 		const angle = zenith[index];
 		assert(angle >= 0 && angle <= 90);
 		const projected =
 			directNormalWm2 * Math.cos((angle * Math.PI) / 180) +
 			diffuseHorizontalWm2;
 		stationResiduals.push(projected - global);
-		maxDelta = Math.max(maxDelta, Math.abs(incidentJ - projected));
+		maxDelta = Math.max(maxDelta, Math.abs(flux - projected));
 	}
 	assert.equal(residuals.length + excluded.length, 49);
 	const mean = (values: number[]) =>

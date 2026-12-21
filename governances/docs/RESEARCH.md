@@ -1803,3 +1803,10 @@ and vy on successful rows and unchanged input on failure. Compare two
 World ticks at 2 Hz against zero gravity shifted by -4.905 t² m and
 -9.81 t m/s within 1e-12, retaining the same horizontal motion and replay.
 No ground, drag, differing accelerations or continuous impacts.
+
+At 06c511f on gumpbox-dev, `bun run candidate` passed all nine shared
+rows in both modes on Rust, C and WASM, plus the World two-tick control
+and replay in Node. The first build flagged a test-only Clippy violation,
+corrected before the full run. Retain as experimental pending independent
+review. Select zero-gravity@1 to restore revision 15. Revisit before
+nonuniform loads or terrain coupling, or in 2027 Q1.

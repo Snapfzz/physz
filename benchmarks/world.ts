@@ -1898,6 +1898,44 @@ try {
 	controlWind.dispose();
 }
 
+function windTrace(hz: number, refine: boolean) {
+	const app = createWorld({ ...reacting, clock: { hz, dispatch: "fixed" } });
+	const samples: number[][] = [];
+	try {
+		for (let tick = 1; tick <= 10 * hz; tick++) {
+			const frame = app.step([{ canopy: { ...canopy, rainMg: "0", refine } }]);
+			const { parcels, sway } = frame.state.entities as {
+				parcels: Record<string, string[]>;
+				sway: Record<string, number[]>;
+			};
+			const air = Number(parcels[5][7]);
+			assert.equal(air + Number(parcels[6][7]), 2000000);
+			const x = sway[7][0],
+				other = sway[9][0];
+			assert(Math.max(Math.abs(x), Math.abs(other)) <= 0.2);
+			if (tick % (hz / 60) === 0) samples.push([x, other, air]);
+		}
+		return samples;
+	} finally {
+		app.dispose();
+	}
+}
+{
+	const runs = [60, 120, 240].map((hz) => windTrace(hz, false));
+	assert.deepEqual(windTrace(60, true), runs[0]);
+	const errors = runs.slice(1).map((run, i) => {
+		assert.equal(run.length, 600);
+		const max = [0, 0, 0];
+		for (const [j, row] of run.entries())
+			for (const [k, value] of row.entries())
+				max[k] = Math.max(max[k], Math.abs(value - runs[i][j][k]));
+		return [Math.max(max[0], max[1]), max[2]];
+	});
+	console.log("Wind refinement", JSON.stringify(errors));
+	for (const [i, limit] of [0.0001, 10000].entries())
+		assert(errors[1][i] < errors[0][i] && errors[1][i] < limit);
+}
+
 const drainageWorld: Simulation = {
 	...canopyWorld,
 	parcelLedger: [

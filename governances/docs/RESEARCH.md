@@ -1622,3 +1622,24 @@ measured maximum absolute errors of 77.031341, 50.642184, 32.296168,
 640,000,000,000 mg. Only 80 cells passed the volume threshold among
 tested grids. Retain the solver and rerun after changes to discharge,
 rounding or reach scheduling. A measured hydrograph remains required.
+
+## 2026-12-21 · F81 · Coupled wind refinement
+
+Baseline af8868e. Extend the two-tick stand velocity control to ten
+one-second periods with no additional rain. Keep the same two 2 m stems,
+1 Hz mode, damping ratio 0.08 and initial 2 m/s wind. Sample both X
+deflections and air momentum at 60 Hz from 60, 120 and 240 Hz fixed runs.
+Require exact total X momentum 2,000,000 µN·s every tick, finite deflections
+within the existing 10% height domain and identical trajectories with tree
+reporting toggled at 60 Hz. Require decreasing adjacent-grid maximum absolute
+differences for both displacement and air momentum, with the finer pair
+below 0.1 mm and 10,000 µN·s respectively. These numerical thresholds
+resolve 0.005% of height and 0.5% of initial momentum. No material fitting.
+
+On gumpbox-dev, maximum displacement differences were 8.636e-8 m
+(60/120 Hz) and 7.013e-8 m (120/240 Hz). Air momentum differences
+were 20 and 10 µN·s. All 4,800 updates preserved the signed total.
+The 600 matched samples at 60 Hz agreed exactly with and without detailed
+reporting. Retain the model for this synthetic domain. A ten-cycle test
+does not establish asymptotic convergence, gust response or field accuracy.
+Repeat after changes to the drag law, sway integration or ledger resolution.

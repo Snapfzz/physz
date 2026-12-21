@@ -96,6 +96,7 @@ function run(m: Pattern, wind: number, move: boolean) {
 	const factory = () => createApplication(60, [fabricSystem(m)]);
 	const app = factory();
 	const frames: Frame[] = [];
+	const stepMs: number[] = [];
 	const start = performance.now();
 	for (let tick = 1; tick <= 60; tick++) {
 		const t = move ? Math.max(0, tick - 15) / 45 : 0;
@@ -112,7 +113,9 @@ function run(m: Pattern, wind: number, move: boolean) {
 			sphere: move ? { center: [t * 0.1, 1.15, -0.16], radiusM: 0.19 } : null,
 		};
 		app.enqueue({ tick, target: "cloth", value: fabricPose(pose) });
+		const before = performance.now();
 		frames.push(app.step());
+		stepMs.push(performance.now() - before);
 	}
 	const elapsedMs = performance.now() - start;
 	const last = state(app.readState());
@@ -124,7 +127,24 @@ function run(m: Pattern, wind: number, move: boolean) {
 	assert.ok(last.maxStrain < 1);
 	if (move) {
 		assert.ok(last.seamGapM < 0.01);
-		console.log("Cape 60 ticks", elapsedMs, "ms; seam gap m", last.seamGapM);
+		const peak = (
+			key: "seamGapM" | "pinErrorM" | "penetrationM" | "maxStrain",
+		) => Math.max(...frames.map((f) => state(f)[key]));
+		const peakGap = peak("seamGapM");
+		assert.ok(Number.isFinite(peakGap) && Number.isFinite(peak("maxStrain")));
+		console.log(
+			JSON.stringify({
+				protocol: "cape-cost-v1",
+				substeps: m.substeps,
+				elapsedMs,
+				peakGap,
+				peakStrain: peak("maxStrain"),
+				pinErrorM: peak("pinErrorM"),
+				penetrationM: peak("penetrationM"),
+				p95StepMs: [...stepMs].sort((a, b) => a - b)[56],
+				stepMs,
+			}),
+		);
 	}
 	verifyReplay(factory, app.recording(), frames);
 	const triangles = m.triangles
@@ -144,6 +164,9 @@ assert.equal(run(mesh, 0, false), 0);
 assert.ok(run(mesh, 2, false) > 0);
 assert.ok(run(mesh, -2, false) < 0);
 run(cape("denim"), 1, true);
+if (process.argv.includes("--cape-cost")) {
+	for (const substeps of [6, 12]) run({ ...cape("denim"), substeps }, 1, true);
+}
 assert.deepEqual(
 	[...clothMoisture(new Float64Array([0.5, 1, 0.25, 20, 1, 835360]))],
 	[0.25, 0.25, 0.25, 0.75, 100, 0],

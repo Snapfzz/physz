@@ -650,45 +650,101 @@ fn surface_depth_v1() {
 /// Sweep the material point beneath the initial sphere center, then distribute
 /// its normal correction with inverse-mass weighted barycentric gradients.
 pub fn face_sweep(row: [f64; 23]) -> Option<[f64; 9]> {
-    let [r0,r1,wa,wb,wc,..] = row;
-    if !row.iter().all(|x| x.is_finite()) || r0<=0. || r1<=0. || wa.min(wb).min(wc)<0. {
+    let [r0, r1, wa, wb, wc, ..] = row;
+    if !row.iter().all(|x| x.is_finite()) || r0 <= 0. || r1 <= 0. || wa.min(wb).min(wc) < 0. {
         return None;
     }
-    let w = [wa,wb,wc];
-    let points = row[5..].as_chunks::<3>().0;
-    let cross = |a: [f64;3], b:[f64;3]| [
-        a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]
-    ];
-    let mut weights = [0.;3];
-    let edge = |j:usize| std::array::from_fn(|k| points[j][k]-points[0][k]);
-    let n = cross(edge(1),edge(2));
-    let dot = |v:[f64;3]| v[0]*n[0]+v[1]*n[1]+v[2]*n[2];
-    let area = dot(n);
-    if !area.is_finite(){return None;}
-    if area==0. {return Some([0.;9]);}
-    for (i,x) in weights.iter_mut().enumerate(){
-        *x=dot(cross(points[(i+1)%3],points[(i+2)%3]))/area;
-        if !x.is_finite(){return None;}
-        if *x<=0. {return Some([0.;9]);}
+    let mut current = row;
+    let mut total = face_projection(&row, false)?;
+    for _ in 0..4 {
+        for i in 0..9 {
+            current[14+i]=row[14+i]+total[i];
+        }
+        let correction=face_projection(&current,true)?;
+        if correction == [0.;9] {break;}
+        for i in 0..9 { total[i]+=correction[i]; }
     }
-    let denom:f64=weights.iter().zip(w).map(|(b,m)|b*b*m).sum();
-    if denom==0. {return Some([0.;9]);}
-    if !denom.is_finite(){return None;}
-    let sample=|j:usize,k:usize| (0..3).map(|i| weights[i]*points[j+i][k]).sum::<f64>();
-    let delta=sweep_radius([sample(0,0),sample(0,1),sample(0,2),sample(3,0),sample(3,1),sample(3,2),r0,r1])?;
-    let result:[f64;9]=std::array::from_fn(|i| delta[i%3]*weights[i/3]*w[i/3]/denom);
-    result.iter().all(|x|x.is_finite()).then_some(result)
+    total.iter().all(|x|x.is_finite()).then_some(total)
+}
+
+fn face_projection(row: &[f64;23], endpoint: bool) -> Option<[f64;9]> {
+    let [r0,r1,wa,wb,wc,..]=*row;
+    let w = [wa, wb, wc];
+    let points = row[5..].as_chunks::<3>().0;
+let face=if endpoint {&points[3..]} else {&points[..3]};
+    let cross = |a: [f64; 3], b: [f64; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let mut weights = [0.; 3];
+    let edge = |j: usize| std::array::from_fn(|k| face[j][k] - face[0][k]);
+    let n = cross(edge(1), edge(2));
+    let dot = |v: [f64; 3]| v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
+    let area = dot(n);
+    if !area.is_finite() {
+        return None;
+    }
+    if area == 0. {
+        return Some([0.; 9]);
+    }
+    for (i, x) in weights.iter_mut().enumerate() {
+        *x = dot(cross(face[(i + 1) % 3], face[(i + 2) % 3])) / area;
+        if !x.is_finite() {
+            return None;
+        }
+        if *x <= 0. {
+            return Some([0.; 9]);
+        }
+    }
+    let denom: f64 = weights.iter().zip(w).map(|(b, m)| b * b * m).sum();
+    if denom == 0. {
+        return Some([0.; 9]);
+    }
+    if !denom.is_finite() {
+        return None;
+    }
+    let sample = |j: usize, k: usize| (0..3).map(|i| weights[i] * points[j + i][k]).sum::<f64>();
+let delta=if endpoint {let height=dot(face[0])/area.sqrt();let depth=r1-height.abs();if depth<=0.{return Some([0.;9]);}n.map(|x|x*height.signum()*depth/area.sqrt())}else {
+    sweep_radius([
+        sample(0, 0),
+        sample(0, 1),
+        sample(0, 2),
+        sample(3, 0),
+        sample(3, 1),
+        sample(3, 2),
+        r0,
+        r1,
+    ])?};
+    let result: [f64; 9] =
+        std::array::from_fn(|i| delta[i % 3] * weights[i / 3] * w[i / 3] / denom);
+    result.iter().all(|x| x.is_finite()).then_some(result)
 }
 
 #[test]
-fn face_sweep_v1(){
-    for line in include_str!("../../../benchmarks/fixtures/face-sweep-v1.txt").lines(){
-        let v:Vec<f64>=line.split_whitespace().map(|s|s.parse().unwrap()).collect();
-        assert_eq!(v.len(),33);
-        let result=face_sweep(v[..23].try_into().unwrap());
-        assert_eq!(result.is_some(),v[23]==1.);
-        if let Some(out)=result{
-            for (a,b) in out.iter().zip(&v[24..]){assert!((a-b).abs()<1e-12);}
+fn face_sweep_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/face-sweep-v1.txt").lines() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        assert_eq!(v.len(), 33);
+        let result = face_sweep(v[..23].try_into().unwrap());
+        assert_eq!(result.is_some(), v[23] == 1.);
+        if let Some(out) = result {
+            for (a, b) in out.iter().zip(&v[24..]) {
+                assert!((a - b).abs() < 1e-12);
+            }
         }
     }
+}
+
+#[test]
+fn face_pin(){
+let row=[1.,1.,0.,1.,1.,-3.,-3.,2.,3.,-3.,2.,0.,6.,2.,-3.,-3.,-2.,3.,-3.,-2.,0.,6.,-2.];
+let delta=face_sweep(row).unwrap();
+assert_eq!(&delta[..3], &[0.;3]);
+assert!(delta[5]>=4.5 && delta[8]>=4.5);
 }

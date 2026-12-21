@@ -1838,3 +1838,21 @@ Compare ordered worker outputs against solve_resident for mixed masses,
 oblique velocities and separating contacts. Retain rejection of degenerate
 normals. Repeat the staggered contact protocol against 20385e3 at all
 three rates with unchanged trajectory and replay requirements.
+
+[Five candidate runs](../../benchmarks/results/world-v2-contact-88033ea.json)
+at 88033ea on gumpbox-dev with Node 26.14.0, using the same 4096 spheres
+and serial WASM as the [baseline](#2026-12-21--f78--staggered-contacts).
+The first three runs used 30, 60 and 120 Hz in that order. Two further
+60 Hz runs checked sensitivity near the threshold.
+
+| Hz | Baseline p95 ms | Candidate p95 ms | Overruns per run |
+| ---: | ---: | ---: | --- |
+| 30 | 18.54 | 16.33 | 0 / 300 |
+| 60 | 18.94 | 16.44, 15.70, 16.30 | 25, 9, 20 of 600 |
+| 120 | 17.03 | 16.61 | 1171 / 1200 |
+
+All replay and analytical controls passed. The isolated pair test matched
+the general solve. The candidate meets 60 Hz p95 here but missed 54 of
+1800 individual deadlines. Retain the allocation change for the experimental
+provider. These results do not establish performance for connected piles,
+rendering or a paced host. Recheck before changing contact equations.

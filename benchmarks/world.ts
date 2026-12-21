@@ -1582,7 +1582,7 @@ try {
 			],
 		});
 		try {
-			edge.step([{ catchment: recharge }]);
+			edge.step([{ catchment: { ...recharge, outletMm: "-4503599627370496" } }]);
 			const previous = edge.readState();
 			assert.throws(() => edge.step([{ slope: slopeEdit }]), /terrain.range/);
 			assert.equal(edge.readState(), previous);

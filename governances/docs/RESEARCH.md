@@ -1734,3 +1734,24 @@ Repeat island profile v1 at width 12 with four lanes and strides 0, 1,
 and exact inbox equality with one lane on mixed chains. Report the
 all-active and quiet controls alongside both skewed cases. Reject any
 partial publication on solver failure.
+
+[Raw times and process RSS](../../benchmarks/results/island-dispatch-v1-54039ef.json)
+on gumpbox-dev, Darwin arm64, 8 virtual CPUs, rustc 1.99.1 release.
+Use the island profile v1 command with one warmup and seven measurements
+per process. Round one ran all baseline cases before the candidate.
+Round two ran the candidate first immediately before each baseline.
+
+| Activation stride | Baseline median µs (rounds 1 / 2) | Candidate median µs (rounds 1 / 2) |
+| --- | ---: | ---: |
+| 0 (quiet) | 11302 / 5748 | 5351 / 5564 |
+| 1 (all) | 21655 / 17509 | 17755 / 17272 |
+| 4 | 17716 / 16672 | 8164 / 8313 |
+| 16 | 8125 / 8269 | 5779 / 6194 |
+
+At 54039ef the stride-four median roughly halved in both rounds.
+The quiet baseline varied substantially. Avoid inferring a uniform
+speedup. Maximum speed error stayed below 4.26e-9 m/s. The separate
+independent_islands test compares all ordered impulses on 64 chains
+against the central solve at thread limits 1, 2, 4 and usize::MAX.
+This measures native projection of an existing snapshot. It excludes
+integration, the browser runtime, rendering and network exchange.

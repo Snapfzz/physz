@@ -216,6 +216,12 @@ The [21fea59 run](results/cape-cost-v2-21fea59.jsonl) repeats the balanced proto
 
 All 12 serialized state digests matched the archived numeric-bin run. These were separate VM runs. At 12 substeps the p95 leaves less than 0.3 ms in a 60 Hz frame before rendering. This workload does not establish general continuous collision coverage or target-device throughput.
 
+### Browser cape cadence
+
+After `bun run playground`, set PLAYWRIGHT_HOST as for visual captures and run `node benchmarks/cape-browser.ts`. Chrome runs the Three.js denim cape at the default three substeps. After 60 warmup callbacks and one starting timestamp, record 240 consecutive requestAnimationFrame intervals. Sample columns are elapsed milliseconds, completed tick count and tick-label updates. An advancing callback must update the label exactly once. A separate paused-clock test replays four and six manually stepped ticks in one 100 ms callback. Require one update, automatic pause and identical canvas screenshots for each pair.
+
+The [VM run](results/cape-browser-v1-d871a1a.jsonl) advanced in 240 of 240 callbacks at each width, averaging 60.00 simulation ticks/s. Callback interval p95 was 16.8 ms at 375×900 and 16.7 ms at 1280×900. The scene was rendering during measurement. Callback cadence does not measure GPU completion, physical display presentation or performance on a phone.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

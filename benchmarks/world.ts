@@ -1586,7 +1586,12 @@ try {
 				{ catchment: { ...recharge, outletMm: "-4503599627370496" } },
 			]);
 			const previous = edge.readState();
-			assert.throws(() => edge.step([{ slope: slopeEdit }]), (e: Error) => e.cause instanceof TypeError && e.cause.message.endsWith("terrain.range"));
+			assert.throws(
+				() => edge.step([{ slope: slopeEdit }]),
+				(e: Error) =>
+					e.cause instanceof TypeError &&
+					e.cause.message.endsWith("terrain.range"),
+			);
 			assert.equal(edge.readState(), previous);
 		} finally {
 			edge.dispose();

@@ -103,6 +103,36 @@ assert.throws(() =>
 	]),
 );
 assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
+{
+	let duringReset = () => {};
+	const base = probe("owner");
+	const rebuild = createApplication(60, [
+		base,
+		{
+			...probe("dependent", ["owner"]),
+			create(hz) {
+				duringReset();
+				return probe("dependent").create(hz);
+			},
+		},
+	]);
+	rebuild.step();
+	duringReset = () => {
+		assert.throws(() => rebuild.step(), /Reentrant/);
+		assert.throws(() => rebuild.dispose(), /Reentrant/);
+		assert.throws(() => rebuild.reset(), /Reentrant/);
+		assert.throws(() => rebuild.readState(), /Reentrant/);
+	};
+	rebuild.reset();
+	assert.equal(rebuild.readState().tick, 0);
+	assert.equal(rebuild.step().tick, 1);
+	trace.length = 0;
+	duringReset = () => rebuild.dispose();
+	assert.throws(() => rebuild.reset(), /Reentrant/);
+	assert.throws(() => rebuild.step(), /Disposed/);
+	rebuild.dispose();
+	assert.deepEqual(trace, ["-dependent", "-owner", "owner", "-owner"]);
+}
 const fault = createApplication(
 	60,
 	[

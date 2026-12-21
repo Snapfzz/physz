@@ -355,6 +355,11 @@ assert.deepEqual(
 	replay(() => sports.bag(35).app, bag.app.recording()),
 	bag.app.readState(),
 );
+const altered = mechanics(sdk, materials([{ ...leather, dampingPerS: 39 }]));
+assert.throws(
+	() => replay(() => altered.bag(35, "test@1").app, custom.app.recording()),
+	/Configuration mismatch/,
+);
 bag.app.reset();
 assert.equal(bag.advance(0).dent, 0);
 bag.strike(36, 1.2, -0.04);

@@ -610,3 +610,10 @@ descent therefore remains supported through tick end for zero restitution.
 Rust retains horizontal velocity and spin. Lowering takes effect next tick.
 The plane extends indefinitely. No friction, rebound, buoyancy, lateral
 cell transitions or collision between spheres is included in this binding.
+
+### Observing World commits
+
+Pass a World directly to `observe(world, rule, notify)` from systems.
+Call the returned function to unsubscribe. For raw frames use
+`world.onCommit((current, previous) => …)`. Listeners run after publication.
+Reset retains subscriptions. Replays accept their own frame callback.

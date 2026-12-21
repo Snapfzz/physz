@@ -470,3 +470,10 @@ gives 300 + min(t,86400−t)/4096 K. Require exact binary agreement at every
 tick at 1 and 2 Hz with and without observers, including replay. The 305 K
 threshold enters at 20480 s and exits one tick after 65920 s. This synthetic
 forcing isolates clock and observer behavior. No weather prediction is tested.
+
+At 01775ae on gumpbox-dev, bun run candidate passed. All 259200 sampled
+temperatures with observation matched the analytic balance exactly. After
+unsubscribe and reset, every unobserved frame matched replay of the recorded
+run and the same temperature reference. Both transition windows passed.
+This establishes thermal trace agreement only. No measured site data,
+spatial refinement or concurrent cross-partition loads were evaluated.

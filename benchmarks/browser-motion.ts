@@ -52,6 +52,15 @@ try {
 				return (await import(path)).guidedTrace();
 			});
 			assert.deepEqual(trace, expected);
+			if (engine === "chromium") {
+				const samples: number[][] = await page.evaluate(async () => {
+					const path = "/guided.js";
+					return (await import(path)).guidedPixels();
+				});
+				console.log("Water and sphere tops in pixels", samples);
+				assert.ok(samples.some(([y]) => y > samples[0][0]));
+				assert.ok(samples[3][1] < samples[0][1]);
+			}
 			console.log(engine, browser.version(), "240 guided frames matched");
 			const count = await page.evaluate(async () => {
 				const path = "/dist/sdk/bindings.js";

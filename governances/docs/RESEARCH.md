@@ -1574,3 +1574,19 @@ Include the initial sample in the new maximum. This changes the reported
 observable and bag replay revision only. The integrator, calibration
 and trajectories are unchanged. The model has one indentation coordinate
 and cannot resolve simultaneous dents at distinct locations.
+
+## 2026-12-21 · F82 and F83 · Simultaneous routing and detachment
+
+REGION-4 and REGION-5 use a synthetic rectangular reach with 800 m³ of
+fresh water, 100 m length, 4 m width and Manning n of 0.05. At 1 Hz,
+lower one endpoint by 1 m during the first flow step. Run both command
+orders. A prescribed grade control and a separate 50-digit decimal
+calculation give the same integer outlet masses. For remaining mass M
+in mg, use A = M / 10¹¹, R = A / (4 + A/2) and transfer
+round(M R^(2/3) sqrt(drop / 100) / 5) mg. Subtract the rounded transfer
+before recomputing the next section. A 2 m drop transfers 22,627,416,998 mg.
+Lowering the inlet gives a 1 m drop and another 15,398,408,381 mg.
+Lowering the outlet gives a 3 m drop and another 26,670,825,672 mg.
+Require exact conservation, cumulative outlet mass and replay in all four
+runs. This checks coupling order under prescribed geometry. Field
+validation of channel hydraulics and slope failure remains open.

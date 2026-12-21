@@ -2231,6 +2231,59 @@ try {
 				app.dispose();
 			}
 		}
+		// Both endpoints start 2 m apart. Only the following tick sees the new grade.
+		for (const downstream of [false, true]) {
+			const mapped = {
+				...blockInput,
+				terrain: [
+					{
+						...site,
+						reach: downstream ? "10" : "9",
+						elevationMm: downstream ? "0" : "2000",
+					},
+				],
+			};
+			const change = { slope: slopeEdit };
+			const flow = {
+				catchment: {
+					...route,
+					reachMm: downstream ? "2000" : "9000",
+					outletMm: downstream ? "-9000" : "0",
+				},
+			};
+			for (const batch of [
+				[flow, change],
+				[change, flow],
+			]) {
+				const app = createWorld(mapped);
+				try {
+					const charge = {
+						catchment: { ...recharge, reachMm: "2000", flowMg: "0" },
+					};
+					const frames = [
+						app.step([charge]),
+						app.step(batch),
+						app.step([flow]),
+					];
+					const outlet = frames.map((frame) => {
+						const { parcels } = frame.state.entities as {
+							parcels: Record<string, string[]>;
+						};
+						const mass = BigInt(parcels["10"][5]);
+						assert.equal(BigInt(parcels["9"][5]) + mass, 800000000000n);
+						return mass;
+					});
+					assert.deepEqual(outlet, [
+						0n,
+						22627416998n,
+						downstream ? 49298242670n : 38025825379n,
+					]);
+					verifyWorldReplay(mapped, app.recording(), frames);
+				} finally {
+					app.dispose();
+				}
+			}
+		}
 		const bad = createWorld({ ...def, terrain: [{ ...site, areaM2: 2 }] });
 		try {
 			bad.step([{ catchment: recharge }]);

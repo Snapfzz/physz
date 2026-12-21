@@ -1856,3 +1856,25 @@ the general solve. The candidate meets 60 Hz p95 here but missed 54 of
 1800 individual deadlines. Retain the allocation change for the experimental
 provider. These results do not establish performance for connected piles,
 rendering or a paced host. Recheck before changing contact equations.
+
+## 2026-12-21 · F78 · Four-sphere chains
+
+[Recorded runs](../../benchmarks/results/world-v2-chain-f5d1b00.json)
+at f5d1b00 on gumpbox-dev, Node 26.14.0 with serial WASM. Follow the
+[chain protocol](../../benchmarks/README.md#f74--world-step-v3) with
+4096 bodies for ten simulated seconds per rate. Each of the 1024
+chains starts with zero axial momentum. Three adjacent contacts form
+simultaneously in each chain. The groups arrive at staggered times.
+
+| Hz | Median ms | p95 ms | Worst ms | Over budget |
+| ---: | ---: | ---: | ---: | ---: |
+| 30 | 12.11 | 15.64 | 17.22 | 0 / 300 |
+| 60 | 12.04 | 15.39 | 17.14 | 4 / 600 |
+| 120 | 11.88 | 15.51 | 26.16 | 1152 / 1200 |
+
+Across 2109 replay ticks including warmups, the largest measured axial
+position and speed errors were below 3.64e-11 m and 5.46e-10 m/s.
+Measured axial momentum drift was zero. All final snapshots matched.
+The 120 Hz step budget failed. Each rate has one sample process.
+The groups are collinear and independent, so these results cannot
+establish performance for piles, oblique impacts or rendering.

@@ -240,9 +240,10 @@ for (const tick of [1, 2, 3]) {
 }
 // Move two pinned layers across a negative cell boundary.
 for (const [index, gap] of [0.015, 0.02, 0.025, 0.01].entries()) {
-	const pins = overlap.positions.map(([x, y], i) => [
-		x, y, -0.02 + (i < 3 ? -1 : 1) * gap / 2,
-	] as [number, number, number]);
+	const pins = overlap.positions.map(
+		([x, y], i) =>
+			[x, y, -0.02 + ((i < 3 ? -1 : 1) * gap) / 2] as [number, number, number],
+	);
 	fixed.enqueue({
 		tick: 4 + index,
 		target: "cloth",
@@ -250,7 +251,8 @@ for (const [index, gap] of [0.015, 0.02, 0.025, 0.01].entries()) {
 	});
 	const frame = fixed.step();
 	assert.ok(Math.abs(depth(frame) - Math.max(0, 0.02 - gap)) < 1e-12);
-	const duration = (frame.state.cloth as { selfOverlapSeconds: number }).selfOverlapSeconds;
+	const duration = (frame.state.cloth as { selfOverlapSeconds: number })
+		.selfOverlapSeconds;
 	assert.equal(duration, [4, 0, 0, 1][index] / 60);
 }
 fixed.dispose();
@@ -262,15 +264,21 @@ const sheet = {
 	substeps: 4,
 };
 // A free planar sheet stays flat, so its normal motion reduces to one scalar.
-const gustFactory = () => createApplication(60, [fabricSystem({ ...sheet, substeps: 1 })]);
+const gustFactory = () =>
+	createApplication(60, [fabricSystem({ ...sheet, substeps: 1 })]);
 const gust = gustFactory();
 const gustFrames: Frame[] = [];
 let z = 0;
 let speed = 0;
 for (const [i, wind] of [2, null, 0, -2, 1].entries()) {
 	gust.enqueue({
-		tick: i + 1, target: "cloth",
-		value: fabricPose({ pins: [], sphere: null, windMps: wind === null ? null : [3, 0, wind] }),
+		tick: i + 1,
+		target: "cloth",
+		value: fabricPose({
+			pins: [],
+			sphere: null,
+			windMps: wind === null ? null : [3, 0, wind],
+		}),
 	});
 	if (wind !== null) {
 		const relative = wind - speed;

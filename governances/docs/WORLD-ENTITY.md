@@ -227,3 +227,15 @@ const result = hydrostaticBasin({
 ```
 
 The two submerged spheres displace π/3 m³ together. The same volume spills. Each receives 5000π/3 N upward. The signed vertical reaction on water is −10000π/3 N. The result excludes bed loads, impact, waves and fluid motion. The query never advances World time or applies forces to bodies.
+
+## Representation ownership in Rust
+
+The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable parcel of physical inventory independently of its discretization. A parcel has one owner and one representation at a time. The owner and model revision are nonzero registry keys supplied by the caller. Resolution is expressed in micrometers. A conversion can change the owner, representation, sample count and resolution together.
+
+1. Call `Ledger::new(budget, initial)` with unique positive parcel IDs and a fixed component-wise absolute budget. The first boundary is tick zero.
+2. Submit one `Change` per affected parcel to `commit(start, end, changes)`. Start must equal the last committed end. End must be later. Unchanged parcels carry forward. The supplied source owner must match the record.
+3. Inspect signed residuals in returned receipts and retain them with the replay. Read committed records by parcel ID. Counts are grouped by representation, so replacing one million droplets by 64 cells removes the droplet count for that parcel.
+
+Mass, energy and XYZ momentum use signed 64-bit integers in millionths of kg, J and kg·m/s. All providers must agree on energy reference and coordinate frame. Reject out-of-range values before quantizing. Include rounding in the declared uncertainty. Each uncertainty and each absolute residual must independently fit the budget. Residuals use signed 128-bit arithmetic for new inventory minus old inventory minus external input. Exports have negative sign. Failure leaves the clock and all records unchanged.
+
+The [executable example](../../packages/core/tests/ledger.rs) supplies aggregate records. It does not sample droplets, validate the truth of provider fluxes, pair internal exchanges across regions or run a fluid solver. This API is currently Rust-only and separate from World v2.

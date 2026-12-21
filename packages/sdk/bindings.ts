@@ -22,6 +22,7 @@ import {
 	slope_balance,
 	solar_tick,
 	sphere_pairs,
+	storage_balance,
 	sweep_sphere,
 	thermal_pair,
 	thermal_properties,
@@ -129,6 +130,14 @@ export const sweepSphere: (
 	r: number,
 ) => Float64Array = sweep_sphere;
 
+export function storageBalance(input: Float64Array): Float64Array {
+	try {
+		return storage_balance(input);
+	} catch (error) {
+		if (typeof error !== "string") throw error;
+		throw RangeError(error);
+	}
+}
 export const solveBasin: (input: Float64Array) => Float64Array = hydrostatic;
 
 export const createTimeline: () => {

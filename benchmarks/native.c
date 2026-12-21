@@ -542,6 +542,20 @@ int main(void) {
     }
     assert(feof(rows) && count>=6);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/storage-v1.txt","r");
+    assert(rows);
+    count = 0;
+    while(fgets(line,sizeof line,rows)){
+        double v[10], out[2]={999,888};
+        assert(sscanf(line,"%lf%lf%lf%lf%lf%lf%lf%lf%lf%lf",
+            v,v+1,v+2,v+3,v+4,v+5,v+6,v+7,v+8,v+9)==10);
+        int status=physz_v1_storage_balance(v,out);
+        if(v[7]==0) assert(status==PHYSZ_STEP && out[0]==999 && out[1]==888);
+        else assert(status==PHYSZ_OK && fabs(out[0]-v[8])<1e-12 && fabs(out[1]-v[9])<1e-12);
+        count++;
+    }
+    assert(feof(rows) && count>=10);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/hydrostatic-v1.txt","r");
     assert(rows);
     count = 0;

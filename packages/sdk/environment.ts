@@ -1,5 +1,5 @@
 import type { ObservationRule, Plugin } from "./application.js";
-import { solveBasin } from "./bindings.js";
+import { solveBasin, storageBalance } from "./bindings.js";
 import { assessScene } from "./scene.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
@@ -49,11 +49,17 @@ export function waterBalance(b: Budget) {
 	}
 	if (missing.length)
 		return { missing, finalM3: null, residualM3: null, changeM3: null };
-	const rainM3 = (b.areaM2 * b.rainMm!) / 1000;
-	const changeM3 =
-		rainM3 + b.upstreamM3! - b.runoffM3! - b.infiltrationM3! - b.evaporationM3!;
-	const finalM3 = b.initialM3 + changeM3;
-	positive(finalM3);
+	const [finalM3, changeM3] = storageBalance(
+		new Float64Array([
+			b.areaM2,
+			b.initialM3,
+			b.rainMm!,
+			b.upstreamM3!,
+			b.runoffM3!,
+			b.infiltrationM3!,
+			b.evaporationM3!,
+		]),
+	);
 	return {
 		missing,
 		finalM3,

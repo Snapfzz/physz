@@ -20,6 +20,7 @@ pub mod registry;
 pub mod slope;
 pub mod solar;
 pub mod spatial;
+pub mod storage;
 pub mod timeline;
 
 /// Exact World v2 profile revision to signed Y acceleration in SI units.

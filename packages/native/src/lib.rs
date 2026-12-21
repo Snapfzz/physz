@@ -748,6 +748,23 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_storage_balance(
+        input: *const [f64; 7],
+        out: *mut [f64; 2],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller provides seven initialized doubles and two writable doubles.
+            let data = unsafe { input.read() };
+            let result = physz_core::storage::balance(data).ok_or(Error::Step)?;
+            // SAFETY: only write after validation and a successful step.
+            unsafe { out.write(result) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_hydrostatic(
         input: *const f64,
         length: u32,

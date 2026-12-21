@@ -131,6 +131,9 @@ PhysZStatus physz_v1_sphere_pairs(const double *data, uint32_t length, uint32_t 
 /* Relative start XYZ, end XYZ, constant effective radius in metres.
    Output is the entry-plane correction XYZ. Resolve initial overlap separately. */
 PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
+/* Area (m2), initial volume (m3), rain (mm), upstream, runoff, infiltration,
+   evaporation (m3). Output final volume and signed change (m3), unchanged on failure. */
+PhysZStatus physz_v1_storage_balance(const double input[7], double out[2]);
 /* Static open tank, SI. Input width, depth, rim height, water volume,
    density, gravity magnitude, then N XYZR rows. Origin at lower corner, Y up.
    Output level, displaced, retained, spilled, retained mass, vertical reaction

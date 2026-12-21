@@ -7,3 +7,17 @@ A passing browser demo, replay and large parity count led us to overstate framew
 For each claim, trace one input from the public call to the exact Rust symbol and back to a measured observable. Check which fixtures actually invoke that symbol. A passing test on an unrelated thermal pair says nothing about cloth. Record the missing boundary explicitly when the trace stops.
 
 [Ownership decision](../adrs/ADR-005-rust-ownership.md) · [Evidence register](../docs/FOUNDATIONS.md#cross-domain-evidence)
+
+## 2026-12-21 · Check who advances the world
+
+Commits b0d2739 through 4af5516 improved thermal evidence while the Three.js
+host still advanced the lake, pot, bag and shot separately from the cloth
+application. We treated more evidence about one domain as progress on shared
+runtime ownership. Keep those measurements, then trace each system from its
+input through APP-4 to the frame displayed by LAB-7.
+
+Before claiming a unified world, inject a downstream failure. Check that no
+earlier result, event or scene update escapes the failed tick. Verify replay
+at different render rates and trace the same operation through Rust, WASM
+and native hosts. A single SDK step alone proves neither native parity nor
+physical coupling between independent systems.

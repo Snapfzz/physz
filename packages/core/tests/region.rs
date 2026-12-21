@@ -244,3 +244,73 @@ fn checkpoint_resumes_in_fresh_process() {
     assert!(status.success());
     assert_eq!(actual.unwrap(), save(&uninterrupted, &rates));
 }
+
+#[test]
+fn worker_handoff_preserves_every_boundary() {
+    use physz_core::region::{ResidentRegion, Window};
+    use std::sync::mpsc::sync_channel;
+
+    fn compute(window: Window, rate: &i64) -> Option<(Inventory, i64)> {
+        let dt = (window.end - window.start) as i64;
+        Some((Inventory::from([rate * dt, dt, -dt, 2 * dt, 0]), rate % 7 + 1))
+    }
+    fn decode(_: Provider, _: u64, bytes: &[u8]) -> Option<i64> {
+        let rate = i64::from_le_bytes(bytes.try_into().ok()?);
+        (1..=7).contains(&rate).then_some(rate)
+    }
+    let initial = BTreeMap::from([(1, 1_i64), (2, 3)]);
+    assert!(ResidentRegion::new(region(4), BTreeMap::<u64, i64>::new()).is_err());
+    let mut source = ResidentRegion::new(region(4), initial.clone()).unwrap();
+    let mut reference = region(4);
+    let mut rates = initial;
+    let mut expected = Vec::new();
+    for _ in 0..24 {
+        let mut batch = transfers(&reference);
+        for sample in &mut batch {
+            let rate = rates.get_mut(&sample.window.provider.id).unwrap();
+            (sample.amount, *rate) = compute(sample.window, rate).unwrap();
+        }
+        let receipts = reference.commit(&batch).unwrap();
+        expected.push((receipts, save(&reference, &rates)));
+    }
+    for (i, (receipts, bytes)) in expected.iter().take(8).enumerate() {
+        assert_eq!(&source.advance(4 * i as u64, compute).unwrap(), receipts);
+        assert_eq!(&save(source.region(), source.states()), bytes);
+    }
+    let (_, source) = source.park(|_, _, _| None).err().unwrap();
+    assert_eq!(save(source.region(), source.states()), expected[7].1);
+    let bundle = source
+        .park(|_, _, rate| Some(rate.to_le_bytes().to_vec()))
+        .unwrap_or_else(|_| panic!("encode"));
+    let (sender, receiver) = sync_channel(0);
+    let worker = std::thread::spawn(move || {
+        let bundle: physz_core::region::RegionTransfer = receiver.recv().unwrap();
+        let (error, bundle) = bundle.resume(&region(4), 36, decode).err().unwrap();
+        assert_eq!(error, RegionError::Interval);
+        let (_, bundle) = bundle.resume(&region(1), 32, decode).err().unwrap();
+        let (_, bundle) = bundle
+            .resume(&region(4), 32, |p, tick, data| {
+                if p.id == 2 { None } else { decode(p, tick, data) }
+            })
+            .err()
+            .unwrap();
+        let mut live = bundle.resume(&region(4), 32, decode).unwrap_or_else(|_| panic!("resume"));
+        assert_eq!(live.advance(28, compute), Err(RegionError::Interval));
+        assert_eq!(live.advance(36, compute), Err(RegionError::Interval));
+        assert!(live.advance(32, |w, r| {
+            if w.provider.id == 2 { None } else { compute(w, r) }
+        }).is_err());
+        assert!(live.advance(32, |w, r| {
+            let (mut amount, state) = compute(w, r)?;
+            if w.provider.id == 2 { amount.mass = i64::MAX; }
+            Some((amount, state))
+        }).is_err());
+        assert_eq!(save(live.region(), live.states()), expected[7].1);
+        for (i, (receipts, bytes)) in expected.iter().enumerate().skip(8) {
+            assert_eq!(&live.advance(4 * i as u64, compute).unwrap(), receipts);
+            assert_eq!(&save(live.region(), live.states()), bytes);
+        }
+    });
+    sender.send(bundle).unwrap();
+    worker.join().unwrap();
+}

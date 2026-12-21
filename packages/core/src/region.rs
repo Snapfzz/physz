@@ -280,3 +280,104 @@ impl Region {
             .map_err(RegionError::Ledger)
     }
 }
+
+/// One owner for a regional ledger and its provider states. Move the owner
+/// between threads or consume it to release the live state during transfer.
+pub struct ResidentRegion<T> {
+    region: Box<Region>,
+    states: BTreeMap<u64, T>,
+}
+
+/// A move-only PHYSZPS1 bundle. Contains no solver objects or thread handles.
+#[must_use]
+pub struct RegionTransfer {
+    tick: u64,
+    bytes: Vec<u8>,
+}
+
+impl<T> ResidentRegion<T> {
+    pub fn new(region: Region, states: BTreeMap<u64, T>) -> Result<Self, RegionError> {
+        if region.providers.keys().ne(states.keys()) {
+            return Err(RegionError::Missing);
+        }
+        Ok(Self {
+            region: Box::new(region),
+            states,
+        })
+    }
+
+    pub fn region(&self) -> &Region {
+        &self.region
+    }
+
+    pub fn states(&self) -> &BTreeMap<u64, T> {
+        &self.states
+    }
+
+    /// Compute detached successor states in schedule order. A provider returns
+    /// None for missing forcing or nonconvergence. Callbacks must be pure.
+    pub fn advance(
+        &mut self,
+        expected_tick: u64,
+        mut evaluate: impl FnMut(Window, &T) -> Option<(Inventory, T)>,
+    ) -> Result<Vec<Receipt>, RegionError> {
+        if expected_tick != self.region.ledger.tick() {
+            return Err(RegionError::Interval);
+        }
+        let mut next = BTreeMap::new();
+        let mut batch = Vec::with_capacity(self.region.steps);
+        for window in self.region.plan()? {
+            let id = window.provider.id;
+            let prior = next.get(&id).unwrap_or(&self.states[&id]);
+            let (amount, state) = evaluate(window, prior).ok_or(RegionError::Unresolved(window))?;
+            next.insert(id, state);
+            batch.push(Exchange {
+                window,
+                amount,
+                converged: true,
+            });
+        }
+        let receipts = self.region.commit(&batch)?;
+        self.states = next;
+        Ok(receipts)
+    }
+
+    /// Return the still-live owner if any provider cannot be encoded.
+    pub fn park(
+        self,
+        encode: impl Fn(Provider, u64, &T) -> Option<Vec<u8>>,
+    ) -> Result<RegionTransfer, (RegionError, Self)> {
+        let bytes = self
+            .region
+            .checkpoint_with(|p, tick| encode(p, tick, &self.states[&p.id]));
+        match bytes {
+            Ok(bytes) => Ok(RegionTransfer {
+                tick: self.region.ledger.tick(),
+                bytes,
+            }),
+            Err(error) => Err((error, self)),
+        }
+    }
+}
+
+impl RegionTransfer {
+    /// Supply the expected committed tick independently. On rejection the
+    /// original bundle remains available for retry on a compatible worker.
+    pub fn resume<T>(
+        self,
+        template: &Region,
+        expected_tick: u64,
+        decode: impl Fn(Provider, u64, &[u8]) -> Option<T>,
+    ) -> Result<ResidentRegion<T>, (RegionError, Self)> {
+        if self.tick != expected_tick {
+            return Err((RegionError::Interval, self));
+        }
+        match template.restore_with(expected_tick, &self.bytes, decode) {
+            Ok((region, states)) => Ok(ResidentRegion {
+                region: Box::new(region),
+                states,
+            }),
+            Err(error) => Err((error, self)),
+        }
+    }
+}

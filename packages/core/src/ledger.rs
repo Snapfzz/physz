@@ -285,7 +285,10 @@ impl PackedLedger {
                 return None;
             }
             next.inventory.mass = retained.round() as i64;
-            if next.inventory.mass != mass && retained.fract() != 0. {
+            if next.inventory.mass == mass {
+                // A sub-unit spill remains unresolved. Repeating this observation adds no new loss.
+                next.uncertainty.mass = next.uncertainty.mass.max(1);
+            } else if retained.fract() != 0. {
                 next.uncertainty.mass = next.uncertainty.mass.checked_add(1)?;
             }
         }

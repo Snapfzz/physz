@@ -152,8 +152,13 @@ fn static_basin_checks_inventory_before_proposing_overflow() {
     let input = [4., 4., 3., 1000., 9.81, 1., 1., 2., 0.5, 3., 1., 2., 0.5];
     let strict = PackedLedger::new(&initial).unwrap();
     assert!(strict.basin(9, 7, &input).is_none());
+    let tiny = [4., 4., 3. - 1e-11, 1000., 9.81];
+    assert!(strict.basin(9, 7, &tiny).is_none());
     initial[0] = 1;
     let ledger = PackedLedger::new(&initial).unwrap();
+    let unresolved = ledger.basin(9, 7, &tiny).unwrap();
+    assert_eq!(unresolved[17], 0);
+    assert_eq!(unresolved[12], 1);
     assert_eq!(ledger.basin(9, 7, &input).unwrap()[17], -1047197551);
     assert_eq!(ledger.read(9).unwrap()[6], 48000000000);
     for i in 12..16 {

@@ -158,7 +158,7 @@ Further models need separate physical evidence. Spatial routing requires terrain
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
 | F74 | Batch motion and index thermal endpoints | F68,F69 | SCALE-1 | [World profile](../../benchmarks/world-profile.ts), scalar agreement and late rejection |
-| F75 | Separate bodies, particles, mesh elements and field cells | F74 | SCALE-2 | [Rust parcel conversions](WORLD-ENTITY.md#representation-ownership-in-rust) tested. [Shared conversion fixture](../../benchmarks/fixtures/ledger-v1.txt) passes Rust, WASM and C. [World v2](WORLD-ENTITY.md#world-v2-conversion-transaction) publishes fixed-step transfers with entity edits. Solver-derived transfers remain open. |
+| F75 | Separate bodies, particles, mesh elements and field cells | F74 | SCALE-2 | [Rust parcel conversions](WORLD-ENTITY.md#representation-ownership-in-rust) tested. [Shared conversion fixture](../../benchmarks/fixtures/ledger-v1.txt) passes Rust, WASM and C. [World v2](WORLD-ENTITY.md#world-v2-conversion-transaction) publishes fixed-step transfers with entity edits. The static basin solver proposes overflow exports. Dynamic exchanges remain open. |
 | F76 | Partition active regions recursively and exchange boundary data | F75 | SCALE-3 | Brute-force pair oracle, seam crossing, coincident bodies and wake-up tests |
 | F77 | Couple rigid bodies, fluid and bed | F76,F71 | SCALE-4 | [Static displacement and reactions](../../benchmarks/fixtures/hydrostatic-v1.txt) under review. Dynamic impulse balance, settling and measured free-surface response remain open. |
 | F78 | Verify execution across resource limits | F77 | SCALE-5 | Repeatable workload sweep with backend and accuracy reports |

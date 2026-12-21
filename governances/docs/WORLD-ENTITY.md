@@ -255,7 +255,7 @@ try {
 }
 ```
 
-Each fixed step accepts zero or more conversions alongside entity edits. Published records live in `state.entities.parcels` keyed by decimal parcel ID. Each conversion event contains the input row, previous record and signed residuals for the interval ending at the frame tick. An empty step carries records forward without repeating events. The Rust ledger is private. A fault during the tick suspends the world at the previous published frame. Reset reconstructs the ledger and motion from the definition. Ledger-enabled recordings use entity plugin revision 5. Existing worlds retain revision 4. The elapsed API carries balances forward and accepts no edits. Solver-derived transfers remain open.
+Each fixed step accepts zero or more conversions alongside entity edits. Published records live in `state.entities.parcels` keyed by decimal parcel ID. Each conversion event contains the input row, previous record and signed residuals for the interval ending at the frame tick. An empty step carries records forward without repeating events. The Rust ledger is private. A fault during the tick suspends the world at the previous published frame. Reset reconstructs the ledger and motion from the definition. Ledger-enabled recordings use entity plugin revision 5. Existing worlds retain revision 4. The elapsed API carries balances forward and accepts no edits. The static basin solver proposes overflow exports. Dynamic exchanges remain open.
 
 ### Packed ledger v1
 
@@ -267,3 +267,16 @@ Rust `PackedLedger`, WASM `createParcelLedger` from `@snapfzz/physz/bindings.js`
 - Read by ID to obtain the committed tick and current record. Release the WASM handle with `free()` or the native handle with `physz_v1_ledger_destroy` on its creating thread.
 
 A record consists of owner, revision, representation (0 body, 1 droplet, 2 particle, 3 mesh element, 4 cell), count, resolution, five inventory words and five uncertainty words. Each group of five uses mass, energy and XYZ momentum in that order. The fixture exercises ID 9007199254740993, a signed residual of −1 and rejection of stale input and extreme flux. Native checks also cover short and null output buffers before commit.
+
+### Static basin export
+
+A fixed step can ask Rust to derive a transfer from the current cell inventory. In the [World example](../../benchmarks/world.ts), parcel 9 belongs to owner 7 and contains 48000 kg. Its mass uncertainty budget is one milligram. The command supplies width, depth and rim height in meters, density in kg/m³, then prescribed sphere centers and radii in meters. Gravity comes from the world profile. The lower-level C and WASM calls take positive gravity magnitude immediately after density.
+
+```ts
+world.step([{ basin: {
+  parcel: "9", owner: "7",
+  geometry: [4, 4, 3, 1000, 1, 1, 2, 0.5, 3, 1, 2, 0.5],
+} }])
+```
+
+This operation requires a stationary cell at its reference temperature with zero momentum and zero relative sensible heat. Mass in millionths of a kilogram must fit within the exact integer range of f64 (at most 2^53−1). The outgoing mass is the difference between the committed and rounded retained masses. An unresolved sub-unit spill requires at least one unit of uncertainty. The owner and representation stay unchanged. The export leaves the modeled domain. No receiving basin, momentum transport, gravitational energy balance or transient flow is inferred.

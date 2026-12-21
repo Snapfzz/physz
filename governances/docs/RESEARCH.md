@@ -107,3 +107,7 @@ Each player exercised both signs of a 0.04 m strike offset with the preceding C 
 ## 2026-12-21 · F25/F64 · Unreal C++ adapter
 
 At 8bdaeb2, `bun run unreal:adapter` on gumpbox-dev built the standalone C++17 [fixture](../../benchmarks/PhysZPlayerCheck.h) against the Rust static library. Both strikes at ±4 cm along host X and 120 cm below the pivot passed. Host Y carries the surface displacement, swing rotates about X and local twist about Z. The check uses 1e-10 cm for displacement and 1e-12 rad for twist. It also rejects oversized signed tick counts before narrowing. No Unreal Editor was found on this VM. The packaged Development player, plugin loading and rendered mesh remain unverified.
+
+## 2026-12-21 · F75/F77 · Static mass export
+
+The existing hydrostatic reference v1 supplies retained mass without changing the immersion law. At a45c201 the [Rust](../../packages/core/tests/ledger.rs), [WASM World](../../benchmarks/world.ts) and [native C](../../benchmarks/native.c) checks used two separated spheres of radius 0.5 m in a full 4 × 4 × 3 m basin. The analytic displaced mass is 1000π/3 kg. The signed external flux is −1047197551 mg and the retained inventory is 46952802449 mg. The binding tests repeated the geometry and exported zero additional mass. Replay and wrong-owner rejection were checked in World. This checks accounting at fixed resolution only. Dynamic coupling, measured overflow traces and independent review remain pending.

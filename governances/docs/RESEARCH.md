@@ -399,3 +399,17 @@ and stale requests failed without changing published state. The Rust check
 also preserved signed momentum and energy and kept equality attached.
 This tests the ledger transition under the existing infinite-slope criterion.
 Failure volume estimation, motion and terrain feedback remain open.
+
+## 2026-12-21 · F83 · Planar sliding block
+
+Searched “landslide sliding block Coulomb friction USGS Newmark Jibson
+corrigendum”. The [USGS discussion](https://pubs.usgs.gov/sim/3077/downloads/3077_pamphlet_508.pdf#page=7)
+describes the rigid friction block and limits of seismic displacement indices.
+PhysZ integrates gravity and Coulomb friction on a straight plane without
+seismic forcing. No correction surfaced in this screen. Recheck 2027 Q1.
+
+At bc0a3d8 on gumpbox-dev the Rust control used 1 kg and gravity 10 m/s².
+A 3:4 grade and friction 0.25 gave 4 m/s after one second. Friction 1.75
+stopped the block half a second later after one additional metre. Kinetic
+energy rose to 8 J then returned to zero. The World test replayed recharge,
+handoff and two motion steps at 9.81 m/s². No field runout data were used.

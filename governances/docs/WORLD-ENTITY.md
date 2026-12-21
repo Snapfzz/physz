@@ -562,5 +562,20 @@ Below unity the World transaction changes that cell to one body record,
 increments its revision and transfers ownership. The detachment and conversion
 events describe the same transfer. Inventory is preserved without an impulse.
 A repeated request, conflicting write, unresolved cell or invalid owner faults
-the step. This handoff records ownership only. The receiver still needs a
+the step. This handoff records ownership only. The receiver must select a
 motion solver and the host must update terrain before using changed geometry.
+
+### Planar block motion
+
+After handoff, submit a slide edit each fixed tick with the body parcel,
+owner, revision, riseM, runM, friction coefficient and evidence reference.
+See the [World fixture](../../benchmarks/world.ts). The plane descends
+toward +X with Y up. Initial momentum must be zero or aligned downslope.
+A change of direction requires a separate contact model.
+
+Read signed dxUm and dyUm increments from the slide event. The ledger stores
+updated momentum and energy with a constant internal offset. Gravity and bed
+contact are external. Their combined impulse and work appear in conversion
+flux. Integration ends at rest within a tick. The host owns absolute position
+and plane extent. This model excludes rotation, entrainment, terrain carving
+and collisions. It is an experimental simulation control only.

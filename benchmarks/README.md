@@ -348,3 +348,10 @@ it. Require rejection of a mismatched thermal artifact, a successful retry
 with embedded bytes, one disconnect event, no heat transfer while
 disconnected, reset and first-step parity. Fail on any subsequent request.
 This covers a loaded document, not cold navigation or WebGL.
+
+Both browser load protocols also exercise the full initializer with a
+35 kg bag at 240 Hz. Compare the first response to a 36 N·s strike
+1.2 m below the pivot and 0.04 m off center against the equations in
+check_bag in native.c. Apply 1 N·s after 12 ticks and check the peak
+at zero and one further tick. The impact field is null for thermal-only
+runs. These are numerical checks without a renderer or material calibration.

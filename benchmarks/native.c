@@ -542,6 +542,20 @@ int main(void) {
     }
     assert(feof(rows) && count>=6);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/observation-v1.txt","r");
+    assert(rows);
+    count = 0;
+    while(fgets(line,sizeof line,rows)){
+        double a,b,level,tolerance;
+        int before,after,edge;
+        assert(sscanf(line,"%lf%lf%lf%lf%d%d%d",&a,&b,&level,&tolerance,&before,&after,&edge)==7);
+        assert(physz_v1_observed_elevation(a,level,tolerance)==before);
+        assert(physz_v1_observed_elevation(b,level,tolerance)==after);
+        assert(physz_v1_observed_transition(before,after)==edge);
+        count++;
+    }
+    assert(feof(rows) && count>=11);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/storage-v1.txt","r");
     assert(rows);
     count = 0;

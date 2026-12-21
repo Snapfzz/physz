@@ -13,6 +13,8 @@ import {
 	initSync,
 	MotionBuffer,
 	mass_properties,
+	observed_elevation,
+	observed_transition,
 	ParcelLedger,
 	profile_gravity,
 	registry_edit,
@@ -130,6 +132,17 @@ export const sweepSphere: (
 	r: number,
 ) => Float64Array = sweep_sphere;
 
+export function observedElevation(surface: number, level: number, tolerance: number) {
+	const code = observed_elevation(surface, level, tolerance);
+	return code < 0 ? null : code === 1;
+}
+export function observedTransition(before: boolean | null, after: boolean | null) {
+	const edge = observed_transition(
+		before === null ? -1 : Number(before),
+		after === null ? -1 : Number(after),
+	);
+	return edge === 0 ? null : edge === 1 ? "enter" : "exit";
+}
 export function storageBalance(input: Float64Array): Float64Array {
 	try {
 		return storage_balance(input);

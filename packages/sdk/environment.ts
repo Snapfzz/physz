@@ -1,5 +1,5 @@
 import type { ObservationRule, Plugin } from "./application.js";
-import { solveBasin, storageBalance } from "./bindings.js";
+import { observedElevation, solveBasin, storageBalance } from "./bindings.js";
 import { assessScene } from "./scene.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
@@ -559,9 +559,7 @@ export function aboveElevation(
 				typeof sample.surfaceM !== "number"
 			)
 				return null;
-			if (sample.surfaceM > elevationM + toleranceM) return true;
-			if (sample.surfaceM <= elevationM - toleranceM) return false;
-			return null;
+			return observedElevation(sample.surfaceM, elevationM, toleranceM);
 		},
 	};
 }

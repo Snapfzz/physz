@@ -748,6 +748,16 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_observed_elevation(surface: f64, level: f64, tolerance: f64) -> i32 {
+        physz_core::observation::elevation(surface, level, tolerance)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_observed_transition(before: i32, after: i32) -> i32 {
+        physz_core::observation::transition(before, after)
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_storage_balance(
         input: *const [f64; 7],
         out: *mut [f64; 2],

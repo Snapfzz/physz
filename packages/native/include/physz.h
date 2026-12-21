@@ -131,6 +131,10 @@ PhysZStatus physz_v1_sphere_pairs(const double *data, uint32_t length, uint32_t 
 /* Relative start XYZ, end XYZ, constant effective radius in metres.
    Output is the entry-plane correction XYZ. Resolve initial overlap separately. */
 PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
+/* Same datum, metres. Returns 1 above, 0 at/below, -1 unknown or invalid. */
+int32_t physz_v1_observed_elevation(double surface, double level, double tolerance);
+/* Adjacent endpoint codes. Returns 1 enter, -1 exit, 0 otherwise. */
+int32_t physz_v1_observed_transition(int32_t before, int32_t after);
 /* Area (m2), initial volume (m3), rain (mm), upstream, runoff, infiltration,
    evaporation (m3). Output final volume and signed change (m3), unchanged on failure. */
 PhysZStatus physz_v1_storage_balance(const double input[7], double out[2]);

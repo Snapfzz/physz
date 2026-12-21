@@ -115,6 +115,16 @@ pub fn sweep_sphere(
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn observed_elevation(surface: f64, level: f64, tolerance: f64) -> i32 {
+    physz_core::observation::elevation(surface, level, tolerance)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn observed_transition(before: i32, after: i32) -> i32 {
+    physz_core::observation::transition(before, after)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn storage_balance(input: &[f64]) -> Result<Vec<f64>, String> {
     input
         .try_into()

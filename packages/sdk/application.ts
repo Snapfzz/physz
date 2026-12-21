@@ -1,6 +1,7 @@
 import {
 	createTimeline,
 	dispatchPlan,
+	observedTransition,
 	providerOrder,
 	replayFrames,
 } from "./bindings.js";
@@ -457,16 +458,16 @@ export function createApplication(
 				throw RangeError("Invalid command or full recording");
 			let origin: Transition | undefined;
 			if (cause !== undefined) {
+				if (!cause) throw RangeError("Invalid intervention cause");
+				const { id, revision, scope, tick: at, kind } = cause;
 				if (
-					!cause ||
-					!validRule(cause) ||
-					!Number.isSafeInteger(cause.tick) ||
-					cause.tick < 1 ||
-					cause.tick >= tick ||
-					(cause.kind !== "enter" && cause.kind !== "exit")
+					!validRule({ id, revision, scope }) ||
+					!Number.isSafeInteger(at) ||
+					at < 1 ||
+					at >= tick ||
+					(kind !== "enter" && kind !== "exit")
 				)
 					throw RangeError("Invalid intervention cause");
-				const { id, revision, scope, tick: at, kind } = cause;
 				origin = Object.freeze({ id, revision, scope, tick: at, kind });
 			}
 			const entry = Object.freeze({
@@ -616,7 +617,7 @@ export function observe(
 ) {
 	const { id, revision, scope, test } = rule;
 	if (
-		!validRule(rule) ||
+		!validRule({ id, revision, scope }) ||
 		typeof test !== "function" ||
 		typeof notify !== "function"
 	)
@@ -629,14 +630,15 @@ export function observe(
 			(after !== null && typeof after !== "boolean")
 		)
 			throw TypeError("Expected a boolean or unknown");
-		if (before === null || after === null || before === after) return;
+		const kind = observedTransition(before, after);
+		if (!kind) return;
 		notify(
 			Object.freeze({
 				id,
 				revision,
 				scope,
 				tick: current.tick,
-				kind: after ? "enter" : "exit",
+				kind,
 			}),
 		);
 	});

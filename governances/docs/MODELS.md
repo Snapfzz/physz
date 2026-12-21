@@ -28,7 +28,7 @@ current index. Keep previous evidence in the register and Git history.
 | Fabric | sdk/cloth.ts | gap | 2026-Q4 | Measured stretch, drape and contact |
 | Environment | core/src/storage.rs sdk/environment.ts | gap | 2026-Q4 | Audit weather and material assumptions |
 | Evidence | sdk/evidence.ts sdk/scene.ts | gap | 2026-Q4 | Independent labels for crossing and sound judgments |
-| Runtime | core/src/lib.rs core/src/clock.rs core/src/modules.rs core/src/registry.rs core/src/timeline.rs | infrastructure | 2027-Q1 | Check timing and execution order when models change |
+| Runtime | core/src/observation.rs core/src/lib.rs core/src/clock.rs core/src/modules.rs core/src/registry.rs core/src/timeline.rs | infrastructure | 2027-Q1 | Check timing and execution order when models change |
 | Bindings | native/src/lib.rs supports/src/lib.rs replay/src/input.rs replay/src/lib.rs replay/src/main.rs replay/src/world.rs | infrastructure | 2027-Q1 | Trace each conversion to its model and check parity |
 | SDK | sdk/application.ts sdk/bindings.ts sdk/build.ts sdk/index.ts sdk/notices.ts sdk/runtime.ts sdk/supports.ts sdk/systems.ts sdk/world.ts | infrastructure | 2027-Q1 | Audit orchestration and units with the relevant model |
 

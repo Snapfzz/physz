@@ -286,10 +286,11 @@ pub fn schedule(count: usize, graph: &[u8]) -> Option<Vec<u32>> {
 #[test]
 fn schedule_v1() {
     for row in include_str!("../../../benchmarks/fixtures/schedule-v1.txt").lines() {
-        let v: Vec<u8> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let v: Vec<u16> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
         let n = v[0] as usize;
         let (graph, expected) = v[1..].split_at(n * (n + 1));
-        let result = schedule(n, graph);
+        let flags: Vec<_> = graph.iter().map(|&x| u8::try_from(x).unwrap()).collect();
+        let result = schedule(n, &flags);
         if expected == [255] {
             assert!(result.is_none());
         } else {
@@ -299,4 +300,18 @@ fn schedule_v1() {
             );
         }
     }
+}
+
+#[test]
+fn full_provider_chain() {
+    let mut graph = vec![0; 256 * 257];
+    for i in 0..255 {
+        graph[i * 257 + i + 2] = 1;
+    }
+    assert_eq!(
+        schedule(256, &graph).unwrap(),
+        (0..256).rev().collect::<Vec<_>>()
+    );
+    graph[255 * 257 + 1] = 1;
+    assert!(schedule(256, &graph).is_none());
 }

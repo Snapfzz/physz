@@ -62,8 +62,16 @@ export const dispatchPlan: (
 	fraction: number,
 	seconds: number,
 ) => Float64Array = dispatch;
-export const providerOrder: (count: number, graph: Uint8Array) => Uint32Array =
-	schedule;
+export function providerOrder(count: number, graph: Uint8Array): Uint32Array {
+	if (
+		!Number.isInteger(count) ||
+		count < 1 ||
+		count > 256 ||
+		graph.length !== count * (count + 1)
+	)
+		throw RangeError("Invalid provider graph dimensions");
+	return schedule(count, graph);
+}
 
 export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
 	registry_edit;

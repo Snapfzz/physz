@@ -70,7 +70,10 @@ for (const row of readFileSync("benchmarks/fixtures/schedule-v1.txt", "utf8")
 {
 	const graph = new Uint8Array(256 * 257);
 	for (let i = 0; i < 255; i++) graph[i * 257 + i + 2] = 1;
-	assert.deepEqual([...providerOrder(256, graph)], Array.from({ length: 256 }, (_, i) => 255 - i));
+	assert.deepEqual(
+		[...providerOrder(256, graph)],
+		Array.from({ length: 256 }, (_, i) => 255 - i),
+	);
 	graph[255 * 257 + 1] = 1;
 	assert.throws(() => providerOrder(256, graph));
 	for (const count of [1.5, 2 ** 32 + 1, -4294967295])

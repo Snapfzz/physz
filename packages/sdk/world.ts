@@ -717,7 +717,8 @@ function prepare(input: Simulation) {
 							...mode,
 							hz,
 						);
-						(initial.sway ??= {})[stem.id] = Array.from(state);
+						initial.sway ??= {};
+						initial.sway[stem.id] = Array.from(state);
 						modes.set(stem.id, mode);
 					}
 					stems.set(id, { material, evidence: stem.evidence });

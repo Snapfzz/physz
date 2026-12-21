@@ -1914,6 +1914,70 @@ try {
 	controlWind.dispose();
 }
 
+{
+	const mirror = reacting.parcelLedger!.slice(5);
+	for (let i = 0; i < mirror.length; i += 16) {
+		mirror[i] = String(Number(mirror[i]) + 10);
+		mirror[i + 1] = "8";
+		mirror[i + 8] = String(-BigInt(mirror[i + 8]));
+	}
+	const twin = {
+		...reacting,
+		parcelLedger: [...reacting.parcelLedger!, ...mirror],
+		stands: [
+			...reacting.stands,
+			{
+				...reacting.stands[0],
+				anchor: "16",
+				trees: "17 1 1 19 3 3".split(" "),
+				stems: reacting.stands[0].stems.map((stem) => ({
+					...stem,
+					id: String(Number(stem.id) + 10),
+				})),
+			},
+		],
+	};
+	const dry = { ...canopy, rainMg: "0" };
+	const east = { canopy: dry };
+	const west = {
+		canopy: { ...dry, parcels: "11 8 12 8 13 8 14 8 15 8 16 8".split(" ") },
+	};
+	const forward = createWorld(twin);
+	const reverse = createWorld(twin);
+	try {
+		const initial = forward.readState();
+		invalidAt("stand.windFeedback", () => forward.step([east]));
+		invalidAt("stand.windFeedback", () => forward.step([east, east, west]));
+		assert.equal(forward.readState(), initial);
+		assert.equal(forward.recording().commands.length, 0);
+		const a = [],
+			b = [];
+		for (let tick = 0; tick < 60; tick++) {
+			const frame = forward.step([east, west]);
+			const other = reverse.step([west, east]);
+			assert.deepEqual(frame.state, other.state);
+			const { parcels, sway } = frame.state.entities as {
+				parcels: Record<string, string[]>;
+				sway: Record<string, number[]>;
+			};
+			assert.equal(BigInt(parcels[5][7]) + BigInt(parcels[6][7]), 2000000n);
+			assert.equal(BigInt(parcels[15][7]) + BigInt(parcels[16][7]), -2000000n);
+			for (const id of [7, 9]) {
+				if (tick === 0) assert(sway[id][0] > 0);
+				for (const axis of [0, 2])
+					assert(Math.abs(sway[id][axis] + sway[id + 10][axis]) <= 1e-12);
+			}
+			a.push(frame);
+			b.push(other);
+		}
+		verifyWorldReplay(twin, forward.recording(), a);
+		verifyWorldReplay(twin, reverse.recording(), b);
+	} finally {
+		forward.dispose();
+		reverse.dispose();
+	}
+}
+
 function windTrace(hz: number, refine: boolean) {
 	const app = createWorld({ ...reacting, clock: { hz, dispatch: "fixed" } });
 	const samples: number[][] = [];

@@ -1643,3 +1643,20 @@ The 600 matched samples at 60 Hz agreed exactly with and without detailed
 reporting. Retain the model for this synthetic domain. A ten-cycle test
 does not establish asymptotic convergence, gust response or field accuracy.
 Repeat after changes to the drag law, sway integration or ledger resolution.
+
+## 2026-12-21 · F84 · Opposing stands
+
+At dc62182 prescribe two isolated copies of the F81 two-tree stand with
+initial air velocities +2 and −2 m/s along X. Use disjoint parcels and
+owners, a 60 Hz clock, zero rain and one 1 Hz sway period. Before running,
+require exact state agreement at each tick under reversed submission,
+equal and opposite X displacement and velocity within 1e-12 SI, nonzero
+first response and separate signed momentum totals of ±2,000,000 µN·s.
+Reject a missing second stand or duplicate first stand before publication.
+Replay each ordering separately. This symmetry check excludes transport
+between stands and does not estimate wake interactions.
+
+On gumpbox-dev, all 60 paired states agreed and both recordings replayed.
+Both invalid batches left the initial frame and recording intact. Retain
+the existing scheduling order and repeat when stand membership or
+per-anchor feedback changes.

@@ -46,6 +46,38 @@ const budget = {
 	evaporationM3: 0,
 	observedEndM3: 0.75,
 };
+for (const row of readFileSync("benchmarks/fixtures/storage-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [
+		areaM2,
+		initialM3,
+		rainMm,
+		upstreamM3,
+		runoffM3,
+		infiltrationM3,
+		evaporationM3,
+		valid,
+		end,
+		delta,
+	] = row.split(" ").map(Number);
+	const run = () =>
+		waterBalance({
+			areaM2,
+			initialM3,
+			rainMm,
+			upstreamM3,
+			runoffM3,
+			infiltrationM3,
+			evaporationM3,
+		});
+	if (!valid) assert.throws(run, RangeError);
+	else {
+		const result = run();
+		assert.ok(Math.abs(result.finalM3! - end) < 1e-12);
+		assert.ok(Math.abs(result.changeM3! - delta) < 1e-12);
+	}
+}
 const balance = waterBalance(budget);
 assert.equal(balance.finalM3, 0.75);
 assert.equal(balance.residualM3, 0);

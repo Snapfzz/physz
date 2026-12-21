@@ -946,6 +946,12 @@ int main(void) {
     assert(feof(rows) && count>=11);
     fclose(rows);
     {
+        double flux[]={1500,10,0,5,3000,10}, dose[3]={-1,-1,-1};
+        assert(physz_v1_cloth_exposure(flux,6,dose,2)==PHYSZ_SHORT_BUFFER && dose[0]==-1);
+        assert(physz_v1_cloth_exposure(flux,6,dose,3)==PHYSZ_OK);
+        assert(dose[0]==15000 && dose[1]==15000 && dose[2]==45000);
+        flux[5]=-1;
+        assert(physz_v1_cloth_exposure(flux,6,dose,3)==PHYSZ_STEP && dose[2]==45000);
         double load[]={0.5,1,0.25,20,1,835360}, out[6], expected[]={0.25,0.25,0.25,0.75,100,0};
         assert(physz_v1_cloth_moisture(load,out)==PHYSZ_OK);
         for(int i=0;i<6;i++) assert(out[i]==expected[i]);

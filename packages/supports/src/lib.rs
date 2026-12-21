@@ -652,3 +652,8 @@ pub fn cloth_moisture(input: &[f64]) -> Result<Vec<f64>, String> {
         .map(Vec::from)
         .ok_or_else(|| "Invalid cloth moisture".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_exposure(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_thermal::cloth_exposure(input).ok_or_else(|| "Invalid cloth exposure".into())
+}

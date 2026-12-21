@@ -604,3 +604,27 @@ fn cloth_interval() {
         assert!(cloth_moisture(invalid).is_none());
     }
 }
+
+/// Alternating incident flux (W/m²) and duration (s). Return cumulative J/m².
+pub fn cloth_exposure(input: &[f64]) -> Option<Vec<f64>> {
+    if input.is_empty() || !input.len().is_multiple_of(2) {
+        return None;
+    }
+    let mut total = 0.;
+    let mut trace = Vec::with_capacity(input.len() / 2);
+    for &[flux, seconds] in input.as_chunks::<2>().0 {
+        total += flux * seconds;
+        if flux < 0. || seconds < 0. || !total.is_finite() {
+            return None;
+        }
+        trace.push(total);
+    }
+    Some(trace)
+}
+
+#[test]
+fn incident_heat_trace() {
+    assert_eq!(cloth_exposure(&[1500., 10., 0., 5., 3000., 10.]), Some(vec![15000., 15000., 45000.]));
+    assert_eq!(cloth_exposure(&[f64::MAX, 1., f64::MAX, 1.]), None);
+    assert_eq!(cloth_exposure(&[1., 1., -1., 0.]), None);
+}

@@ -153,6 +153,8 @@ PhysZStatus physz_v1_sweep_radius(const double input[8], double out[3]);
 PhysZStatus physz_v1_friction(const double input[7], double out[3]);
 /* N, XYZ metres, inverse kg, then (i,j,rest metres,stiffness). Output 3N doubles. */
 PhysZStatus physz_v1_cloth_project(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Alternating W/m² and seconds. One cumulative J/m² per pair. Length and capacity count doubles. */
+PhysZStatus physz_v1_cloth_exposure(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* kg/m2, vertex count N, XYZ metres, face IDs. Total kg, N masses, sorted face triples. */
 PhysZStatus physz_v1_cloth_mass(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Vertex count then oriented triples. Output has length - 1 words. */

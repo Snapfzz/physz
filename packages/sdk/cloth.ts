@@ -1,5 +1,6 @@
 import type { Plugin, Value } from "./application.js";
 import {
+	clothExposure,
 	clothMass,
 	clothMoisture,
 	clothProject,
@@ -81,14 +82,10 @@ export function fireExposure(
 	fluxWPerM2: number,
 	seconds: number,
 ) {
-	valid(
-		[fluxWPerM2, seconds, fluxWPerM2 * seconds].every(Number.isFinite) &&
-			fluxWPerM2 >= 0 &&
-			seconds >= 0,
-	);
+	valid(Number.isFinite(fluxWPerM2) && Number.isFinite(seconds));
 	return {
 		profile: fabricProfile(fabric),
-		exposureJPerM2: fluxWPerM2 * seconds,
+		exposureJPerM2: clothExposure(new Float64Array([fluxWPerM2, seconds]))[0],
 		ignition: "unsupported",
 		damage: "unsupported",
 	} as const;

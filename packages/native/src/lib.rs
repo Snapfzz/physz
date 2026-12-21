@@ -889,6 +889,31 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_exposure(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            if length < 2 || length as usize > isize::MAX as usize / 8 {
+                return Err(Error::Preset);
+            }
+            // SAFETY: caller provides length initialized doubles.
+            let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
+            let result = physz_thermal::cloth_exposure(data).ok_or(Error::Step)?;
+            if result.len() > capacity as usize {
+                return Err(Error::Short);
+            }
+            // SAFETY: capacity covers every output double.
+            unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_cloth_project(
         input: *const f64,
         length: u32,

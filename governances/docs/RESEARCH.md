@@ -631,3 +631,19 @@ Rust, WASM and C for a 1 m radius axial crossing from 1e9 m and a
 3-4-5 offset chord. Tangent and short segments must stay uncorrected.
 Compare median-tree results to exhaustive integer squared distances in
 small, repeated-coordinate scenes, including one-below-budget rejection.
+
+At d0f6145 the original discriminant failed sweep_v1. At 12d5617 the
+chord repair passed but integer enumeration exposed a second failure
+in nested distance rounding. Compare squared lengths for normal squared
+radii and retain hypot for extreme scales. At e584cbe on gumpbox-dev,
+bun run candidate passed shared Rust, WASM and C sweeps, including
+the fractional correction (−6.4, 4.8, 0) m. The WASM comparison now
+uses the same 1e-12 m absolute tolerance as Rust and C. All 65 scene
+sizes from 0 to 64 matched exhaustive integer pairs and budget checks.
+
+Keep pending independent review and performance measurements. The
+fixtures check endpoint correction, not a reported time of impact.
+Near-grazing oblique paths with two very distant endpoints still risk
+cancellation. Spatial maintainers revisit in 2027 Q1 or on a new
+counterexample. Revert the spatial changes to recover 05000f6 behavior
+only with the known distant and tangency failures disclosed.

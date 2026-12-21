@@ -18,7 +18,7 @@ current index. Keep previous evidence in the register and Git history.
 | Motion | core/src/flight.rs core/src/mass.rs | pending | 2027-Q1 | Flight and ENTITY-3 controls, F83 support, independent pose and inertia checks |
 | Mechanics | core/src/mechanics.rs | gap | 2026-Q4 | Solved load paths and failure thresholds |
 | Impact | core/src/projectile.rs core/src/bag.rs | pending | 2027-Q1 | F64, measured spin, restitution and suspended bag response |
-| Spatial | core/src/spatial.rs | gap | 2026-Q4 | Exhaustive pair and swept contact comparisons |
+| Spatial | core/src/spatial.rs | pending | 2027-Q1 | F50 distant crossings and integer pairs, independent review pending |
 | Hydrostatics | core/src/hydrostatic.rs | pending | 2027-Q1 | F77, independent immersion and overflow data |
 | Regional | core/src/ledger.rs core/src/region.rs | pending | 2027-Q1 | F75, F79, F82 and F83, transfer conservation and catchment calibration |
 | Vegetation | core/src/canopy.rs | pending | 2027-Q1 | F81 stem response and canopy water storage |

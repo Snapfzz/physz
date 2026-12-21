@@ -1144,3 +1144,23 @@ unique mass tags and fixed guide coordinates in order, matching replay
 checksums, volume error <= 1e-10 m³ and vertical balance error <= 1e-9 N·s
 per resident sphere on aggregate. Time calls only, including allocation,
 excluding verification. Measure whole-process peak RSS including replay.
+
+[Raw guided runs](../../benchmarks/results/channel-profile-v1-053e9c6.json)
+at 053e9c6 passed the six cases on one native CPU thread. Build with
+`cargo build --release --locked -p physz-core --example channel-profile`.
+Run `/usr/bin/time -l target/release/examples/channel-profile rust-cpu N COLUMNS STRIDE HZ`.
+All resident spheres are active in the solver. Moving counts exclude
+resting spheres. Each column contains N/COLUMNS spheres. Every STRIDE-th
+sphere starts in motion. Each mass serves as a unique input tag verified
+at the original output slot. Five replay checksums matched per case.
+The five samples include the first step. Nearest-rank p95 is the maximum.
+The harness rejected 1200001 spheres before scene allocation.
+
+At 120 Hz simulated time the all-moving million case took 673720 µs
+median, with 163151872 bytes peak process RSS. The all-moving 1.2M
+case took 818227 µs median with 196476928 bytes peak. Identical columns
+in these cases generate no lateral gradient. The 1.2M stride-3 case
+exercises nonuniform displacement. These are guided entries in separate
+columns, without body collisions, visible geometry or device transfers.
+Five ticks do not establish sustained rates or settling. No real-time,
+GPU or distributed speedup claim. Revisit on backend or coupling changes.

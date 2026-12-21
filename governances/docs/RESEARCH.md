@@ -1462,3 +1462,27 @@ the 0.0506 mm difference. Sequential constraints remain order dependent.
 This control does not cover exterior approaches, changing closest points
 or near-degenerate geometry. Replay revision 10 at a541da9. Fabric
 maintainers revisit order sensitivity and timing in 2027 Q1.
+
+## 2026-12-21 · F47 · Canonical face order
+
+At a8ffe4e reversing the triangle list changed shared edge travel by
+0.0506 mm. Sequential constraint updates can depend on traversal order
+(see [Bender et al., position based dynamics survey](https://mmacklin.com/2017-EG-CourseNotes.pdf)).
+Freeze one traversal before assembling masses, constraints and adjacency.
+Rotate each oriented triangle to its lowest vertex ID and sort triples
+lexicographically. Keep winding and caller arrays intact. No imported code.
+
+At 6cd1064 [seven rows](../../benchmarks/fixtures/cloth-faces-v1.txt)
+passed Rust, native C and SDK WASM. Input words are vertex count then
+oriented index triples. Output omits the count. C checks short buffers
+and unchanged output on rejection. SDK revision 12 uses the result in
+recording identity. Reversing the list and cyclically rotating every
+triangle reproduced four complete 60-tick traces with wind, still air
+and a moving cape. Edge travel matched exactly under reversal in each
+direction. Run `node benchmarks/cloth.ts` after SDK build and `bun run native`.
+
+This fixes input order for a sequential solver. Reindexing vertices,
+reversing winding and reordering seams are outside the equivalence.
+SDK mass and constraint assembly remain migration work. Replay revision
+11 with a8ffe4e. Fabric maintainers revisit cost and independent mesh
+checks in 2027 Q1.

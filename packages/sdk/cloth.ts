@@ -219,9 +219,13 @@ export function fabricSystem(input: Pattern): Plugin {
 	valid(pins.every(index) && new Set(pins).size === pins.length);
 	const pinned = new Set(pins);
 	// Normalize the copied mesh before mass accumulation, constraints and replay.
-	for (const tri of triangles) valid(tri.length === 3 && index(tri[0]) && index(tri[1]) && index(tri[2]));
-	const ordered = clothFaces(new Uint32Array([rest.length, ...triangles.flat()]));
-	for(let i=0;i<triangles.length;i++)triangles[i]=[ordered[3*i],ordered[3*i+1],ordered[3*i+2]];
+	for (const tri of triangles)
+		valid(tri.length === 3 && index(tri[0]) && index(tri[1]) && index(tri[2]));
+	const ordered = clothFaces(
+		new Uint32Array([rest.length, ...triangles.flat()]),
+	);
+	for (let i = 0; i < triangles.length; i++)
+		triangles[i] = [ordered[3 * i], ordered[3 * i + 1], ordered[3 * i + 2]];
 	const mass = rest.map(() => 0);
 	const constraints: [number, number, number, number][] = [];
 	const adjacent = rest.map(() => new Set<number>());

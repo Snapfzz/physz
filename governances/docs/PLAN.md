@@ -213,7 +213,7 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
-| F47 | Validate mesh and fabric presets | F07 | CLOTH-1 | [Illustrative profiles](../../benchmarks/cloth.ts) |
+| F47 | Validate mesh and fabric presets | F07 | CLOTH-1 | [Illustrative profiles](../../benchmarks/cloth.ts) · [Canonical face order](RESEARCH.md#2026-12-21--f47--canonical-face-order) |
 | F48 | Simulate gravity, stretch, shear, bending and folds | F47,F09 | CLOTH-2 | [Particle constraints](../../benchmarks/cloth.ts) · [Resolution study](../../benchmarks/results/cloth-panel-v1-70e5106.json) shows excessive strain. [Gravity-only regression](../../benchmarks/cloth-gravity.ts) improved in revision 4. [Joint time and mesh refinement](../../benchmarks/README.md#gravity-only-panel-regression) reduces peak strain. Convergence remains open. |
 | F49 | Apply steady wind and gusts | F48,F10 | CLOTH-3 | [Uniform free-sheet displacement](../../benchmarks/cloth.ts) and [pinned workload](../../benchmarks/results/cloth-panel-v1-062a9d6.json) |
 | F50 | Resolve body contact and self-contact | F48 | CLOTH-4 | [Rust sphere sweep and separate self-contact durations](../../benchmarks/cloth.ts) and [distant crossings](RESEARCH.md#2026-12-21--f50--cloth-4--distant-sphere-crossings) and [linear radius changes](RESEARCH.md#2026-12-21--f50--linear-radius-changes) · [Relative friction](RESEARCH.md#2026-12-21--f50--relative-friction) · [Surface depth](RESEARCH.md#2026-12-21--f50--surface-depth) · [Interior sweep](RESEARCH.md#2026-12-21--f50--interior-sweep) · [Shared edge](RESEARCH.md#2026-12-21--f50--shared-edge) |

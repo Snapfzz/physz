@@ -26,6 +26,43 @@ static void *foreign_bag(void *handle) {
     return NULL;
 }
 
+static void check_confluence(void) {
+    FILE *file = fopen("benchmarks/fixtures/confluence-v1.txt", "r");
+    assert(file);
+    int64_t data[70], initial[213] = {0}, plan[298] = {-1}, state[16], receipts[260];
+    for (int i=0; i<70; i++) assert(fscanf(file, "%" SCNd64, &data[i]) == 1);
+    fclose(file);
+    for (int i=1; i<=13; i++) {
+        int64_t row[] = {i,(i+3)/4,1,4,1,1000,i==4 ? 90 : i==8 ? 60 : 0};
+        memcpy(initial+5+16*(i-1),row,sizeof row);
+    }
+    PhysZHandle id;
+    uint32_t size = 0;
+    assert(physz_v1_ledger_create(initial,213,&id) == PHYSZ_OK);
+    assert(physz_v1_ledger_catchment(id,data,54,NULL,0,&size) == PHYSZ_SHORT_BUFFER && size==298);
+    assert(physz_v1_ledger_catchment(id,data,54,plan,297,&size) == PHYSZ_SHORT_BUFFER && plan[0]==-1);
+    assert(physz_v1_ledger_catchment(id,data,53,plan,298,&size) == PHYSZ_PRESET);
+    assert(physz_v1_ledger_catchment(id,data,54,NULL,298,&size) == PHYSZ_POINTER);
+    int64_t duplicate[36];
+    memcpy(duplicate,data,18*sizeof *data);
+    memcpy(duplicate+18,data,18*sizeof *data);
+    assert(physz_v1_ledger_catchment(id,duplicate,36,plan,298,&size) == PHYSZ_STEP && plan[0]==-1);
+    const int cells[] = {4,8,12,13};
+    for (int t=0; t<4; t++) {
+        assert(physz_v1_ledger_catchment(id,data,54,plan,298,&size) == PHYSZ_OK && size==298);
+        assert(physz_v1_ledger_read(id,4,state) == PHYSZ_OK && state[0]==t);
+        int64_t request[288] = {t,t+1};
+        memcpy(request+2,plan+12,286*sizeof *plan);
+        assert(physz_v1_ledger_commit(id,request,288,receipts,260) == PHYSZ_OK);
+        assert(physz_v1_ledger_commit(id,request,288,receipts,260) == PHYSZ_STEP);
+        for (int i=0; i<4; i++) {
+            assert(physz_v1_ledger_read(id,cells[i],state) == PHYSZ_OK);
+            assert(state[0]==t+1 && state[6]==data[54+t*4+i]);
+        }
+    }
+    assert(physz_v1_ledger_destroy(id) == PHYSZ_OK);
+}
+
 static void check_manning(void) {
     FILE *rows = fopen("benchmarks/fixtures/manning-v1.txt", "r");
     assert(rows);
@@ -445,6 +482,7 @@ int main(void) {
     check_basin_route();
     check_bag();
     check_manning();
+    check_confluence();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);
     double v[12], out[5];

@@ -229,6 +229,60 @@ mod ffi {
         })
     }
 
+    unsafe fn write_plan(
+        rows: &[i64],
+        out: *mut i64,
+        capacity: u32,
+        written: *mut u32,
+    ) -> Result<()> {
+        let required = u32::try_from(rows.len()).map_err(|_| Error::Limit)?;
+        if capacity < required {
+            // SAFETY: caller provides a writable size even for queries.
+            unsafe { written.write(required) };
+            return Err(Error::Short);
+        }
+        if required > 0 {
+            check(out)?;
+            // SAFETY: capacity covers every word and Rust owns the source.
+            unsafe { out.copy_from_nonoverlapping(rows.as_ptr(), rows.len()) };
+        }
+        // SAFETY: caller provides one writable size.
+        unsafe { written.write(required) };
+        Ok(())
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_catchment(
+        id: u64,
+        words: *const i64,
+        length: u32,
+        out: *mut i64,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(words)?;
+            check(written)?;
+            if length > 18 * 65536 {
+                return Err(Error::Limit);
+            }
+            if length == 0 || !length.is_multiple_of(18) {
+                return Err(Error::Preset);
+            }
+            // SAFETY: caller supplies length readable words.
+            let input = unsafe { std::slice::from_raw_parts(words, length as usize) };
+            LEDGERS.with_borrow(|all| {
+                let rows = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .catchment(input)
+                    .ok_or(Error::Step)?;
+                // SAFETY: written was checked and caller supplies capacity words.
+                unsafe { write_plan(&rows, out, capacity, written) }
+            })
+        })
+    }
+
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_regional(
         id: u64,
@@ -261,20 +315,8 @@ mod ffi {
                     .ok_or(Error::Handle)?
                     .regional(config, samples)
                     .ok_or(Error::Step)?;
-                let required = u32::try_from(rows.len()).map_err(|_| Error::Limit)?;
-                if capacity < required {
-                    // SAFETY: caller provides a writable size even for queries.
-                    unsafe { written.write(required) };
-                    return Err(Error::Short);
-                }
-                if required > 0 {
-                    check(out)?;
-                    // SAFETY: capacity covers every word and Rust owns the source.
-                    unsafe { out.copy_from_nonoverlapping(rows.as_ptr(), rows.len()) };
-                }
-                // SAFETY: caller provides one writable size.
-                unsafe { written.write(required) };
-                Ok(())
+                // SAFETY: written was checked and caller supplies capacity words.
+                unsafe { write_plan(&rows, out, capacity, written) }
             })
         })
     }

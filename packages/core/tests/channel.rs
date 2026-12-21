@@ -91,3 +91,48 @@ fn channel_recession_converges() {
     }
     assert!(previous < 0.03 * 640.);
 }
+
+#[test]
+fn confluence() {
+    let mut words = vec![0; 5];
+    for id in 1..=13 {
+        let mass = match id {
+            4 => 90,
+            8 => 60,
+            _ => 0,
+        };
+        words.extend([
+            id,
+            (id + 3) / 4,
+            1,
+            4,
+            1,
+            1000,
+            mass,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        ]);
+    }
+    let mut ledger = PackedLedger::new(&words).unwrap();
+    let data: Vec<i64> = include_str!("../../../benchmarks/fixtures/confluence-v1.txt")
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    assert_eq!(data.len(), 70);
+    let (routes, expected) = data.split_at(54);
+    assert!(ledger.catchment(&routes[..18].repeat(2)).is_none());
+    for (tick, masses) in expected.chunks_exact(4).enumerate() {
+        let plan = ledger.catchment(routes).unwrap();
+        let mut request = vec![tick as i64, tick as i64 + 1];
+        request.extend_from_slice(&plan[12..]);
+        ledger.commit(&request).unwrap();
+        assert_eq!([4, 8, 12, 13].map(|id| ledger.read(id).unwrap()[6]), masses);
+    }
+}

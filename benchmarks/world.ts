@@ -1851,29 +1851,42 @@ const riverInput: Simulation = {
 		}).flat(),
 	],
 };
-const branches = [
-	"1 1 2 1 3 1 4 1 12 3",
-	"5 2 6 2 7 2 8 2 12 3",
-	"9 3 10 3 11 3 12 3 13 4",
-].map((ids, i) => ({
-	catchment: {
-		...catchment,
-		parcels: ids.split(" "),
-		reachMm: i === 2 ? "100" : "200",
-		outletMm: i === 2 ? "0" : "100",
-		flowMg: i === 2 ? "50" : "60",
-	},
-}));
+const confluence = readFileSync("benchmarks/fixtures/confluence-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(confluence.length, 7);
+const branches = confluence.slice(0, 3).map((line) => {
+	const words = line.split(" ");
+	const [
+		capacityMg,
+		fieldMg,
+		intakeMg,
+		percolationMg,
+		aquiferCapacityMg,
+		flowMg,
+		reachMm,
+		outletMm,
+	] = words.slice(10);
+	return {
+		catchment: {
+			parcels: words.slice(0, 10),
+			capacityMg,
+			fieldMg,
+			intakeMg,
+			percolationMg,
+			aquiferCapacityMg,
+			flowMg,
+			reachMm,
+			outletMm,
+		},
+	};
+});
 const river = createWorld(riverInput);
 const reversedRiver = createWorld(riverInput);
 try {
 	const frames = [];
-	for (const expected of [
-		[30, 0, 120, 0],
-		[0, 0, 100, 50],
-		[0, 0, 50, 100],
-		[0, 0, 0, 150],
-	]) {
+	for (const line of confluence.slice(3)) {
+		const expected = line.split(" ").map(Number);
 		const frame = river.step(branches);
 		const reversed = reversedRiver.step([...branches].reverse());
 		assert.deepEqual(frame.state, reversed.state);

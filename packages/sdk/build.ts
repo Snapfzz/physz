@@ -7,6 +7,8 @@ const run = (name: string, ...args: string[]) =>
 const out = "dist/sdk";
 mkdirSync(out, { recursive: true });
 run(
+	"env",
+	"CARGO_PROFILE_RELEASE_LTO=fat",
 	"cargo",
 	"build",
 	"--locked",

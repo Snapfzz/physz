@@ -304,10 +304,16 @@ fn reject_transient_overflow_and_crossing() {
     other.sphere[0] = 3.;
     assert!(heave(dry, &[b, other], 5).is_none());
     other.sphere[0] = 3.25;
-    let clear = heave(dry, &[b, other], 5).unwrap();
-    for (i, body) in [b, other].into_iter().enumerate() {
-        let single = heave(dry, &[body], 5).unwrap();
-        assert_eq!(clear.bodies[i].sphere, single.bodies[0].sphere);
-        assert_eq!(clear.bodies[i].velocity_mps, single.bodies[0].velocity_mps);
+    let mut high = b;
+    high.sphere[1] = 12.;
+    high.velocity_mps = 0.;
+    let bodies = [b, other, high];
+    for group in [&bodies[..2], &bodies[..]] {
+        let clear = heave(dry, group, 5).unwrap();
+        for (i, &body) in group.iter().enumerate() {
+            let single = heave(dry, &[body], 5).unwrap();
+            assert_eq!(clear.bodies[i].sphere, single.bodies[0].sphere);
+            assert_eq!(clear.bodies[i].velocity_mps, single.bodies[0].velocity_mps);
+        }
     }
 }

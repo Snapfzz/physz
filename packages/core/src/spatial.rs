@@ -32,6 +32,7 @@ fn touching(a: Sphere, b: Sphere) -> bool {
 }
 
 struct Query<'a> {
+    vertical: Option<&'a [[f64; 8]]>,
     spheres: &'a [Sphere],
     limit: usize,
     pairs: Vec<[u32; 2]>,
@@ -51,7 +52,10 @@ impl Query<'_> {
         let mid = ids.len() / 2;
         let j = ids[mid];
         let b = self.spheres[j as usize];
-        if (CROSS || i < j) && touching(a, b) {
+        if (CROSS || i < j)
+            && touching(a, b)
+            && same_footprint(self.vertical, i as usize, j as usize)
+        {
             if self.pairs.len() >= self.limit {
                 return None;
             }
@@ -80,11 +84,29 @@ pub use boundary::{BoundaryScan, MotionPage, SpherePage};
 pub use exchange::IslandBudget;
 pub use exchange::{ContactExchange, Inbox, SphereState};
 
+fn same_footprint(vertical: Option<&[[f64; 8]]>, i: usize, j: usize) -> bool {
+    let Some(rows) = vertical else {
+        return true;
+    };
+    let disk = |r: &[f64; 8]| [r[0], 0., r[2], r[3]];
+    touching(disk(&rows[i]), disk(&rows[j]))
+}
+
 /// XYZR in metres. Reject invalid geometry and pair-budget overflow atomically.
 pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
     let (spheres, tail) = data.as_chunks::<4>();
-    if !tail.is_empty()
-        || spheres.len() > u32::MAX as usize
+    if !tail.is_empty() {
+        return None;
+    }
+    overlap_pairs(spheres, limit, None)
+}
+
+fn overlap_pairs(
+    spheres: &[Sphere],
+    limit: u32,
+    vertical: Option<&[[f64; 8]]>,
+) -> Option<Vec<u32>> {
+    if spheres.len() > u32::MAX as usize
         || limit > u32::MAX / 2
         || spheres.iter().any(invalid_sphere)
     {
@@ -93,7 +115,11 @@ pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
     // Small column checks need only a witness, not a search tree or a pair list.
     if limit == 0 && spheres.len() <= 16 {
         for (i, &a) in spheres.iter().enumerate() {
-            if spheres[..i].iter().any(|&b| touching(a, b)) {
+            if spheres[..i]
+                .iter()
+                .enumerate()
+                .any(|(j, &b)| touching(a, b) && same_footprint(vertical, i, j))
+            {
                 return None;
             }
         }
@@ -103,6 +129,7 @@ pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
     let mut bounds = vec![0.0; ids.len()];
     build(&mut ids, &mut bounds, spheres, 0);
     let mut query = Query {
+        vertical,
         spheres,
         limit: limit as usize,
         pairs: Vec::new(),
@@ -371,18 +398,21 @@ pub(crate) fn vertical_clear(data: &[f64], hz: u32) -> Option<()> {
     if !tail.is_empty() || rows.iter().any(|r| r[4] != 0. || r[6] != 0.) {
         return None;
     }
-    let mut bounds = motion_bounds(rows, hz)?;
-    if overlaps(bounds.as_flattened(), 0).is_none() {
-        if bounds.iter().any(invalid_sphere) {
-            return None;
-        }
-        for (sphere, row) in bounds.iter_mut().zip(rows) {
-            sphere[1] = 0.;
-            sphere[3] = row[3];
-        }
-        overlaps(bounds.as_flattened(), 0)?;
-    }
+    overlap_pairs(&motion_bounds(rows, hz)?, 0, Some(rows))?;
     Some(())
+}
+
+#[test]
+fn vertical_clear_requires_the_same_pair() {
+    for n in [3, 16, 17, 64] {
+        let mut rows: Vec<_> = (0..n)
+            .map(|i| [0., 10. * i as f64, 0., 0.5, 0., 0., 0., 0.])
+            .collect();
+        rows[1] = [1.25, 2., 0., 0.5, 0., -4., 0., 0.];
+        assert!(vertical_clear(rows.as_flattened(), 1).is_some());
+        rows[1][0] = 1.;
+        assert!(vertical_clear(rows.as_flattened(), 1).is_none());
+    }
 }
 
 #[test]

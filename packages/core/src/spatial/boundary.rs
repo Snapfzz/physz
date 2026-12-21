@@ -39,6 +39,7 @@ impl<'a> BoundaryScan<'a> {
             ids,
             bounds,
             query: Query {
+                vertical: None,
                 spheres: local,
                 limit: limit as usize,
                 pairs: Vec::new(),

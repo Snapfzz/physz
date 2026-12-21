@@ -159,7 +159,11 @@ export function createParcelLedger(initial: BigInt64Array) {
 		read(parcel: bigint): BigInt64Array {
 			return ledger.read(id(parcel));
 		},
-		basin(parcel: bigint, owner: bigint, geometry: Float64Array): BigInt64Array {
+		basin(
+			parcel: bigint,
+			owner: bigint,
+			geometry: Float64Array,
+		): BigInt64Array {
 			return ledger.basin(id(parcel), id(owner), geometry);
 		},
 		commit: (words: BigInt64Array): BigInt64Array => ledger.commit(words),

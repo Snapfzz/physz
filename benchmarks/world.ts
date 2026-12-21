@@ -707,13 +707,22 @@ try {
 
 const basinWorld = {
 	...input,
-	parcelLedger: "1 0 0 0 0 9 7 1 4 1 1000 48000000000 0 0 0 0 0 0 0 0 0".split(" "),
+	parcelLedger: "1 0 0 0 0 9 7 1 4 1 1000 48000000000 0 0 0 0 0 0 0 0 0".split(
+		" ",
+	),
 };
-const basin = { parcel: "9", owner: "7", geometry: [4, 4, 3, 1000, 1, 1, 2, 0.5, 3, 1, 2, 0.5] };
+const basin = {
+	parcel: "9",
+	owner: "7",
+	geometry: [4, 4, 3, 1000, 1, 1, 2, 0.5, 3, 1, 2, 0.5],
+};
 const wet = createWorld(basinWorld);
 try {
 	const spill = wet.step([{ basin }]);
-	const event = spill.events[0].event as { change: string[]; residual: string[] };
+	const event = spill.events[0].event as {
+		change: string[];
+		residual: string[];
+	};
 	assert.equal(event.change[7], "46952802449");
 	assert.equal(event.change[17], "-1047197551");
 	assert.deepEqual(event.residual, ["0", "0", "0", "0", "0"]);

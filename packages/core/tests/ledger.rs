@@ -126,17 +126,44 @@ fn binding_v1() {
 #[test]
 fn static_basin_checks_inventory_before_proposing_overflow() {
     use physz_core::ledger::PackedLedger;
-    let mut initial = [0,0,0,0,0,9,7,1,4,1,1000,48000000000,0,0,0,0,0,0,0,0,0];
-    let input = [4.,4.,3.,1000.,9.81,1.,1.,2.,0.5,3.,1.,2.,0.5];
+    let mut initial = [
+        0,
+        0,
+        0,
+        0,
+        0,
+        9,
+        7,
+        1,
+        4,
+        1,
+        1000,
+        48000000000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ];
+    let input = [4., 4., 3., 1000., 9.81, 1., 1., 2., 0.5, 3., 1., 2., 0.5];
     let strict = PackedLedger::new(&initial).unwrap();
-    assert!(strict.basin(9,7,&input).is_none());
+    assert!(strict.basin(9, 7, &input).is_none());
     initial[0] = 1;
     let ledger = PackedLedger::new(&initial).unwrap();
-    assert_eq!(ledger.basin(9,7,&input).unwrap()[17], -1047197551);
+    assert_eq!(ledger.basin(9, 7, &input).unwrap()[17], -1047197551);
     assert_eq!(ledger.read(9).unwrap()[6], 48000000000);
     for i in 12..16 {
         initial[i] = 1;
-        assert!(PackedLedger::new(&initial).unwrap().basin(9,7,&input).is_none());
+        assert!(
+            PackedLedger::new(&initial)
+                .unwrap()
+                .basin(9, 7, &input)
+                .is_none()
+        );
         initial[i] = 0;
     }
 }

@@ -113,7 +113,11 @@ impl<'a> Terrain<'a> {
         {
             return None;
         }
-        Some(Self { width, spacing_m, heights_m })
+        Some(Self {
+            width,
+            spacing_m,
+            heights_m,
+        })
     }
 
     /// Trace a point sun from the cell center. Ignore corner-only touches.
@@ -149,7 +153,11 @@ impl<'a> Terrain<'a> {
             if x >= self.width || y >= rows || (east == 0.0 && north == 0.0) {
                 return Some(clear);
             }
-            let (distance, component) = if a <= b { (dx, east.abs()) } else { (dy, north.abs()) };
+            let (distance, component) = if a <= b {
+                (dx, east.abs())
+            } else {
+                (dy, north.abs())
+            };
             let rise = self.heights_m[y * self.width + x] - origin;
             let top = rise * component;
             let ray = distance * self.spacing_m * up;
@@ -161,8 +169,12 @@ impl<'a> Terrain<'a> {
                 facet.beam_visibility = 0.0;
                 return budget(request, source, facet);
             }
-            if a <= b { dx += 1.0; }
-            if b <= a { dy += 1.0; }
+            if a <= b {
+                dx += 1.0;
+            }
+            if b <= a {
+                dy += 1.0;
+            }
         }
     }
 }

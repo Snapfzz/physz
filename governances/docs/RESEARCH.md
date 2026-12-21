@@ -160,3 +160,21 @@ gumpbox-dev. A 2 m² horizontal surface over 10 s receives 10,000 J, reflects
 2,500 J and loses 1,000 J, leaving 6,500 J. Beam obstruction leaves 500 J
 net. The host supplies direction, visibility, albedo and losses, constant over
 the requested interval. Split at horizon crossings. No temperature is inferred.
+
+## 2026-12-21 · F80 · Direct beam terrain shadows
+
+Searched “terrain horizon shadow solar radiation Dozier Frew correction” and
+“Amanatides Woo fast voxel traversal erratum”. No correction appeared in the
+results reviewed. Revisit 2027 Q1. [Dozier and Frew, 1990](https://ntrs.nasa.gov/citations/19910030222)
+describe terrain horizons and sky view factors. The [Eurographics traversal
+paper](https://doi.org/10.2312/egtp.19871000) motivates stepping across grid
+boundaries. PhysZ compares projected heights at column entry for a rising ray.
+Validation against measured terrain remains open.
+
+The local grid ends at an open boundary. Each receiver samples a point sun
+from its cell center. Cells touched only at a corner contribute no obstruction.
+A 4 m rise at 3 m horizontal distance initially leaked 8000 J through a tangent
+due to rounding. The comparison now includes one representable step above the
+projected column height. A 3.99 m rise remains clear. The host still supplies
+diffuse sky visibility and partial beam transmission. This model excludes
+penumbra, Earth curvature and subcell geometry.

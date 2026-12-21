@@ -37,16 +37,29 @@ fn interval_balance_visibility_and_coverage() {
     assert_eq!(low.budget([0, 0], request, sun, surface).unwrap(), flat);
     assert_eq!(ridge.budget([2, 0], request, sun, surface).unwrap(), flat);
     let mut rotated = sun;
-    for (cell, dir) in [([2, 0], [-0.6, 0.0, 0.8]), ([0, 0], [0.0, 0.6, 0.8]), ([0, 2], [0.0, -0.6, 0.8])] {
+    for (cell, dir) in [
+        ([2, 0], [-0.6, 0.0, 0.8]),
+        ([0, 0], [0.0, 0.6, 0.8]),
+        ([0, 2], [0.0, -0.6, 0.8]),
+    ] {
         rotated.toward_sun = dir;
         let grid = Terrain::new(if dir[0] == 0.0 { 1 } else { 3 }, 6.0, &[0.0, 5.0, 0.0]).unwrap();
         assert_eq!(grid.budget(cell, request, rotated, surface).unwrap(), shade);
     }
     rotated.toward_sun = [0.5, 0.5, 0.5_f64.sqrt()];
     let corners = Terrain::new(2, 1.0, &[0.0, 10.0, 10.0, 0.0]).unwrap();
-    assert!(corners.budget([0, 0], request, rotated, surface).unwrap().direct_j > 0.0);
+    assert!(
+        corners
+            .budget([0, 0], request, rotated, surface)
+            .unwrap()
+            .direct_j
+            > 0.0
+    );
     let diagonal = Terrain::new(2, 1.0, &[0.0, 0.0, 0.0, 10.0]).unwrap();
-    assert_eq!(diagonal.budget([0, 0], request, rotated, surface).unwrap(), shade);
+    assert_eq!(
+        diagonal.budget([0, 0], request, rotated, surface).unwrap(),
+        shade
+    );
     assert_eq!(flat.direct_j, 8000.0);
     assert_eq!(flat.diffuse_j, 2000.0);
     assert_eq!(flat.incident_j, 10000.0);

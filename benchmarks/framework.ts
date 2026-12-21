@@ -738,3 +738,50 @@ assert.ok(Object.hasOwn(guardedFrame.state.guard as object, "__proto__"));
 assert.throws(() => guarded.step(), /Fault in guard/);
 assert.equal(guarded.readState(), guardedFrame);
 guarded.dispose();
+
+{
+	let nestedDispose = () => {};
+	const owner = probe("nested");
+	const app = createApplication(60, [{
+		...owner,
+		create(hz) {
+			return { ...owner.create(hz), dispose: () => nestedDispose() };
+		},
+	}]);
+	nestedDispose = () => app.dispose();
+	const ticks: number[] = [];
+	const unsubscribe = app.onCommit((frame) => ticks.push(frame.tick));
+	app.step();
+	app.reset();
+	app.step();
+	unsubscribe();
+	app.step();
+	app.dispose();
+	app.dispose();
+	assert.deepEqual(ticks, [1, 1]);
+}
+{
+	const calls: string[] = [];
+	const failing = (id: string, requires: string[] = []): Plugin => {
+		const base = probe(id, requires);
+		return {
+			...base,
+			create(hz) {
+				return {
+					...base.create(hz),
+					dispose() {
+						calls.push(id);
+						throw Error(id);
+					},
+				};
+			},
+		};
+	};
+	const app = createApplication(60, [failing("child", ["parent"]), failing("parent")]);
+	assert.throws(() => app.reset(), (e) =>
+		e instanceof AggregateError && e.errors.map((x) => x.message).join() === "child,parent",
+	);
+	assert.throws(() => app.step(), /Disposed/);
+	app.dispose();
+	assert.deepEqual(calls, ["child", "parent"]);
+}

@@ -42,8 +42,8 @@ try {
 		{ timeout: 12000 },
 	);
 	await page.screenshot({ path: "dist/overview.png" });
-	if ((await page.locator("#focus option").count()) === 7) {
-		await page.selectOption("#focus", { index: 6 });
+	if ((await page.locator("#focus option").count()) === 8) {
+		await page.selectOption("#focus", { index: 7 });
 		await page.waitForTimeout(350);
 		await page.screenshot({ path: "dist/birch.png" });
 		await page.mouse.move(440, 330);
@@ -115,11 +115,20 @@ try {
 	await page.waitForSelector(".view-lines .view-line");
 	await page.screenshot({ path: "dist/audit.png" });
 	await page.click("#source button");
-	for (const index of [1, 2, 3, 4, 0]) {
+	for (const index of [1, 2, 3, 4, 6, 0]) {
 		await page.selectOption("#focus", { index });
 		await page.waitForTimeout(320);
 		await page.screenshot({ path: "dist/cam" + index + ".png" });
 	}
+	await page.selectOption("#focus", { index: 6 });
+	await page.evaluate(() => {
+		(document.getElementById("rain") as HTMLInputElement).value = "90";
+		for (let i = 0; i < 600; i++) document.getElementById("step")!.click();
+	});
+	assert.match(await page.innerText("#soilOut"), /12% · 0\.147 mm film/);
+	await page.screenshot({ path: "dist/runoff.png" });
+	await page.click("#reset");
+	await page.selectOption("#focus", { index: 0 });
 	await page.evaluate(() => {
 		const click = (id: string) => document.getElementById(id)!.click();
 		const rain = document.getElementById("rain") as HTMLInputElement;

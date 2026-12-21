@@ -46,6 +46,7 @@ controls.minDistance = 0.8;
 controls.enablePan = false;
 const land = valley(scene, part, tree);
 const focus = document.querySelector<HTMLSelectElement>("#focus")!;
+focus.add(new Option("Runoff plot"));
 if (tree) focus.add(new Option("Birch · Tripo3D"));
 const cameras = [
 	[0, 2.05, 6.7, 0, 1.55, 0],
@@ -54,6 +55,7 @@ const cameras = [
 	[-1.46, 1.4, 2.4, -2.1, 0.91, 0],
 	[2.4, 1.52, 3.25, 2, 1.1, 0],
 	[0, 3, 9, 0, 1.4, 2],
+	[7.5, 4, 7.5, 7.5, 0, 0],
 	[0, 3, 4, -4.65, 2.9, -2.5],
 ];
 function aim(index: number) {
@@ -191,11 +193,12 @@ for (const id of ["wind", "rain", "heat"])
 function present() {
 	const { state } = app.readState();
 	const soil = state.lake as {
+		cells: number[];
 		outletM3: number;
 		saturation: number;
 		filmM3: number;
 	};
-	land.wetGround(soil.saturation, soil.filmM3);
+	land.wetGround(soil.cells);
 	text(
 		"soilOut",
 		Math.round(100 * soil.saturation) +

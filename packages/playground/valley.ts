@@ -220,12 +220,14 @@ export function valley(
 			);
 		};
 	}
+	const inPlot = (x: number, z: number) =>
+		Math.abs(x - 7.5) < 2.5 && Math.abs(z - 1) < 5.5;
 	const rock = scatter(part("rock"), 2700);
 	for (let i = 0; i < 2600; i++) {
 		const x = rand() * 22 - 11,
 			z = rand() * 13 - 5;
 		const r = 0.018 + rand() ** 5 * (z < -2.6 ? 0.58 : 0.078);
-		rock(x, height(x, z), z, r, r * 0.7, r * 0.75, 0x776e60);
+		if (!inPlot(x, z)) rock(x, height(x, z), z, r, r * 0.7, r * 0.75, 0x776e60);
 	}
 	if (tree) {
 		const trunk = tree.children[0];
@@ -252,7 +254,7 @@ export function valley(
 		for (let i = 0; i < 6; i++) {
 			const x = i < 2 ? 4.65 : 6 + ((i * 13) % 9) * 0.6;
 			dummy.position.set(
-				i % 2 ? x : -x,
+				i % 2 ? (i === 1 ? x : 11) : -x,
 				-0.06,
 				i < 2 ? -2.5 : ((i * 7) % 11) - 3,
 			);
@@ -276,7 +278,7 @@ export function valley(
 				: Math.round(r * Math.cos(a));
 		const z = i < 22 ? rand() * 10 - 3 : Math.round(r * Math.sin(a));
 		const y = height(x, z);
-		if (y < -0.05 || y > 8) continue;
+		if (inPlot(x, z) || y < -0.05 || y > 8) continue;
 		const h = 2 + rand() * 4.3,
 			w = h * (0.64 + 0.5 * rand()),
 			yaw = rand() * 6.28;
@@ -303,6 +305,7 @@ export function valley(
 	for (let i = 0; i < 18500; i++) {
 		const x = rand() * 18 - 9,
 			z = rand() * 12 - 4;
+		if (inPlot(x, z)) continue;
 		if (Math.abs(x) < 3.9 && z < 3 && z > -2.1) continue;
 		const h = 0.06 + 0.29 * rand();
 		grass(
@@ -421,14 +424,82 @@ export function valley(
 		}),
 	);
 	scene.add(rain);
-	const drySand = sand.material.color.clone();
+	const plot = new T.PlaneGeometry(4.5, 10.5, 9, 21).rotateX(-Math.PI / 2);
+	const tint = new T.BufferAttribute(
+		new Float32Array(plot.attributes.position.count * 3),
+		3,
+	);
+	const uvPlot = plot.attributes.uv;
+	for (let i = 0; i < uvPlot.count; i++) {
+		uvPlot.setXY(
+			i,
+			(plot.attributes.position.getX(i) + 7.5) / 320,
+			(plot.attributes.position.getZ(i) + 1) / 320,
+		);
+	}
+	const sheet = plot.clone();
+	const opacity = new T.BufferAttribute(new Float32Array(tint.count * 4), 4);
+	sheet.setAttribute("color", opacity);
+	const filmMesh = new T.Mesh(
+		sheet,
+		new T.MeshStandardMaterial({
+			transparent: true,
+			vertexColors: true,
+			depthWrite: false,
+			roughness: 0.15,
+			polygonOffset: true,
+			polygonOffsetFactor: -1,
+			polygonOffsetUnits: -1,
+		}),
+	);
+	filmMesh.receiveShadow = true;
+	plot.setAttribute("color", tint);
+	const patch = new T.Mesh(plot, ground.material.clone());
+	patch.position.set(7.5, 0, 1);
+	patch.receiveShadow = true;
+	patch.add(filmMesh);
+	scene.add(patch);
+	const dry = new T.Color(0x99805b);
+	const damp = new T.Color(0x53412e);
+	const color = new T.Color();
 	return {
-		wetGround(saturation: number, filmM3: number) {
-			const wet = Math.min(1, Math.sqrt(saturation) + filmM3 / 0.004);
-			ground.material.color.setScalar(1 - 0.45 * wet);
-			sand.material.color.copy(drySand).multiplyScalar(1 - 0.55 * wet);
-			ground.material.roughness = 1 - 0.68 * wet;
-			sand.material.roughness = 0.9 - 0.65 * wet;
+		wetGround(cells: number[]) {
+			const pos = plot.attributes.position;
+			filmMesh.visible = false;
+			for (let i = 0; i < pos.count; i++) {
+				const row = Math.floor(i / 10),
+					col = i % 10;
+				// Outer ring joins the half-cell margins to the surrounding terrain.
+				const edge = row === 0 || row === 21 || col === 0 || col === 9;
+				const k =
+					3 *
+					((20 - T.MathUtils.clamp(row, 1, 20)) * 8 +
+						T.MathUtils.clamp(col, 1, 8) -
+						1);
+				const film = cells[k + 1] / 0.25;
+				const saturation = cells[k + 2] / (0.25 * 0.002 * 0.4);
+				pos.setY(i, edge ? -0.003 : cells[k]);
+				sheet.attributes.position.setY(i, edge ? -0.003 : cells[k] + film);
+				if (!edge && film > 0) filmMesh.visible = true;
+				opacity.setXYZW(
+					i,
+					0.14,
+					0.19,
+					0.19,
+					edge ? 0 : 0.46 * Math.min(1, film / 0.001),
+				);
+				color.copy(dry).lerp(damp, Math.min(1, Math.sqrt(saturation)));
+				color.multiplyScalar(1 - 0.45 * Math.min(1, film / 0.001));
+				tint.setXYZ(i, color.r, color.g, color.b);
+			}
+			pos.needsUpdate = tint.needsUpdate = true;
+			plot.computeVertexNormals();
+			plot.computeBoundingSphere();
+			if (filmMesh.visible) {
+				sheet.attributes.position.needsUpdate = opacity.needsUpdate = true;
+				sheet.computeVertexNormals();
+				sheet.computeBoundingSphere();
+			}
 		},
 		lake,
 		sand,

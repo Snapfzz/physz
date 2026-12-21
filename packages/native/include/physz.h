@@ -116,6 +116,15 @@ PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
    Length and capacity count doubles. Failure preserves output. */
 PhysZStatus physz_v1_hydrostatic(const double *input, uint32_t length,
     double *out, uint32_t capacity);
+/* Undirected connectivity only. Thresholds and impulses are in N s.
+   Link indices start at zero. Hit returns 1 on the first break only.
+   Query accepts up to 65536 anchor IDs, NULL only for an empty set.
+   Invalid requests leave graph and outputs unchanged. */
+PhysZStatus physz_v1_support_create(PhysZHandle *out);
+PhysZStatus physz_v1_support_connect(PhysZHandle id, uint32_t a, uint32_t b, double threshold, uint64_t *link);
+PhysZStatus physz_v1_support_hit(PhysZHandle id, uint64_t link, double x, double y, double z, uint32_t *broken);
+PhysZStatus physz_v1_support_query(PhysZHandle id, uint32_t body, const uint32_t *anchors, uint32_t count, uint32_t *supported);
+PhysZStatus physz_v1_support_destroy(PhysZHandle id);
 /* Timeline handles own scheduling. Hosts store command payloads in successful
    submission order (maximum 65536). due returns zero-based indices for the
    next tick without consuming them. Only commit after successful execution.

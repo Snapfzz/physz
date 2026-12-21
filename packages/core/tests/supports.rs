@@ -90,3 +90,19 @@ fn chain_query() {
     graph.connect(5000, u32::MAX, 1.).unwrap();
     assert!(graph.supported(0, &[10000, u32::MAX]));
 }
+
+#[test]
+fn support_bridge_v1() {
+    let mut graph = Supports::default();
+    graph.connect(1, 2, 5.).unwrap();
+    graph.connect(1, 3, 5.).unwrap();
+    graph.connect(3, 4, 6.).unwrap();
+    for line in include_str!("../../../benchmarks/fixtures/supports-v1.txt").lines() {
+        let mut row = line.split_whitespace();
+        let id = row.next().unwrap().parse().unwrap();
+        let impulse = std::array::from_fn(|_| row.next().unwrap().parse().unwrap());
+        let event = graph.apply_impulse(id, impulse).unwrap();
+        assert_eq!(event.map(|e| e.id), (row.next() == Some("1")).then_some(id));
+        assert_eq!(graph.supported(1, &[2, 4]), row.next() == Some("1"));
+    }
+}

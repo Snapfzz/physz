@@ -20,6 +20,7 @@ enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 thread_local! {
+    static SUPPORTS: RefCell<HashMap<u64, physz_core::mechanics::Supports>> = RefCell::new(HashMap::new());
     static LEDGERS: RefCell<HashMap<u64, physz_core::ledger::PackedLedger>> = RefCell::new(HashMap::new());
     static BAGS: RefCell<HashMap<u64, physz_core::bag::Bag>> = RefCell::new(HashMap::new());
     static MOTION:RefCell<HashMap<u64,physz_thermal::WorldState>>=RefCell::new(HashMap::new());
@@ -495,6 +496,79 @@ mod ffi {
             unsafe { first.write(result) };
             Ok(())
         })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_support_create(out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let id = NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+                .map_err(|_| Error::Limit)?;
+            SUPPORTS.with_borrow_mut(|all| all.insert(id, Default::default()));
+            // SAFETY: caller supplies a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_support_connect(
+        id: u64, a: u32, b: u32, threshold: f64, out: *mut u64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let link = SUPPORTS.with_borrow_mut(|all| {
+                all.get_mut(&id).ok_or(Error::Handle)?.connect(a, b, threshold).map_err(|_| Error::Preset)
+            })?;
+            // SAFETY: caller supplies a writable link index.
+            unsafe { out.write(link as u64) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_support_hit(
+        id: u64, link: u64, x: f64, y: f64, z: f64, out: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let index = usize::try_from(link).map_err(|_| Error::Step)?;
+            let event = SUPPORTS.with_borrow_mut(|all| {
+                all.get_mut(&id).ok_or(Error::Handle)?.apply_impulse(index, [x,y,z]).map_err(|_| Error::Step)
+            })?;
+            // SAFETY: caller supplies a writable flag.
+            unsafe { out.write(u32::from(event.is_some())) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_support_query(
+        id: u64, body: u32, anchors: *const u32, count: u32, out: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let anchors = if count == 0 {
+                &[]
+            } else {
+                if count > 65536 { return Err(Error::Limit); }
+                check(anchors)?;
+                // SAFETY: caller supplies count readable anchor IDs.
+                unsafe { std::slice::from_raw_parts(anchors, count as usize) }
+            };
+            let found = SUPPORTS.with_borrow(|all| {
+                all.get(&id).ok_or(Error::Handle).map(|g| g.supported(body, anchors))
+            })?;
+            // SAFETY: caller supplies a writable flag.
+            unsafe { out.write(u32::from(found)) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_support_destroy(id: u64) -> i32 {
+        boundary(|| SUPPORTS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
     }
 
     #[unsafe(no_mangle)]

@@ -45,7 +45,7 @@ Owner: PhysZ maintainers. Implementation bdd6a13 and lifecycle checks d77e36a. S
 | F60 | Run without graphics | F59 | APP-6 | [Headless and interactive equivalence](../../benchmarks/framework.ts) at 30, 60 and 120 fps |
 | F61 | Replay inputs across domains | F58 | APP-7 | [Bounded replay](../../benchmarks/fixtures/replay-driver-v1.txt), first divergent tick and [cleanup failures](../../benchmarks/framework.ts) |
 | F62 | Observe state and failures | F61 | APP-8 | Energy, [ordered listener and provider failures](../../benchmarks/framework.ts), tick timing, committed command and event counts |
-| F63 | Connect breakable supports to the SDK | F26,F59 | APP-9 | Alternate anchors and duplicate hits through the Rust bridge |
+| F63 | Connect breakable supports to the SDK | F26,F59 | APP-9 | [Alternate paths and repeated hits](../../benchmarks/fixtures/supports-v1.txt) through Rust, WASM and [native C](../../benchmarks/native.c) |
 | F64 | Verify material and mechanics responses | F57,F62 | APP-10 | Shot and bag fixtures, independent checks and timing. Verify [impact, rebound, sliding and rolling](../../packages/core/tests/projectile.rs) before material calibration. |
 
 The clock-free model track uses F28 and F29 independently of the simulation tick. F30 consumes annotated references. F31 measures decisions separately from solver performance. F25 remains an independent host gate.

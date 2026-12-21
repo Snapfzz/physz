@@ -156,7 +156,40 @@ static void check_ledger(void) {
     assert(physz_v1_ledger_read(id, data[5], state) == PHYSZ_INVALID_HANDLE);
 }
 
+static void check_supports(void) {
+    PhysZHandle graph;
+    uint64_t link = 99;
+    uint32_t anchors[] = {2,4}, flag = 99;
+    assert(physz_v1_support_create(&graph) == PHYSZ_OK);
+    assert(physz_v1_support_connect(graph,1,1,5,&link) == PHYSZ_PRESET && link == 99);
+    assert(physz_v1_support_connect(graph,1,2,5,NULL) == PHYSZ_POINTER);
+    assert(physz_v1_support_connect(graph,1,2,5,&link) == PHYSZ_OK && link == 0);
+    assert(physz_v1_support_connect(graph,1,3,5,&link) == PHYSZ_OK && link == 1);
+    assert(physz_v1_support_connect(graph,3,4,6,&link) == PHYSZ_OK && link == 2);
+    assert(physz_v1_support_hit(graph,0,9,0,0,NULL) == PHYSZ_POINTER);
+    assert(physz_v1_support_hit(graph,0,NAN,0,0,&flag) == PHYSZ_STEP && flag == 99);
+    assert(physz_v1_support_hit(graph,3,9,0,0,&flag) == PHYSZ_STEP && flag == 99);
+    assert(physz_v1_support_query(graph,1,NULL,1,&flag) == PHYSZ_POINTER && flag == 99);
+    assert(physz_v1_support_query(graph,1,NULL,65537,&flag) == PHYSZ_LIMIT && flag == 99);
+    assert(physz_v1_support_query(graph,1,NULL,0,&flag) == PHYSZ_OK && flag == 0);
+    FILE *rows = fopen("benchmarks/fixtures/supports-v1.txt","r");
+    assert(rows);
+    unsigned id, broken, supported, count = 0;
+    double x,y,z;
+    while (fscanf(rows,"%u%lf%lf%lf%u%u",&id,&x,&y,&z,&broken,&supported) == 6) {
+        assert(physz_v1_support_hit(graph,id,x,y,z,&flag) == PHYSZ_OK && flag == broken);
+        assert(physz_v1_support_query(graph,1,anchors,2,&flag) == PHYSZ_OK && flag == supported);
+        count++;
+    }
+    assert(feof(rows) && count == 6);
+    fclose(rows);
+    assert(physz_v1_support_destroy(graph) == PHYSZ_OK);
+    assert(physz_v1_support_query(graph,1,anchors,2,&flag) == PHYSZ_INVALID_HANDLE);
+    assert(physz_v1_support_destroy(graph) == PHYSZ_INVALID_HANDLE);
+}
+
 int main(void) {
+    check_supports();
     check_ledger();
     check_basin_transfer();
     check_region();

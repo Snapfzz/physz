@@ -1702,3 +1702,24 @@ Median of the five process p95 values fell from 10.54 ms at be4bbc4
 replays matched with zero measured vertical residual. One candidate
 run exceeded 8.33 ms. Thirty measured steps per process cannot establish
 sustained 120 Hz. This excludes rendering, contacts and native hosts.
+
+## 2026-12-21 · F78 · Ten-second World profiles
+
+[Measurements](../../benchmarks/results/world-v2-step-v3-1f288f5.json)
+at 1f288f5 on gumpbox-dev, Node 26.14.0. Run the [World step profile](../../benchmarks/README.md#f74--world-step-v3)
+with 4096 bodies and `--sustained`. One fresh process per row, in order.
+
+| Mode | Hz | Steps | p95 ms | p99 ms | Worst ms | Over budget |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flight | 120 | 1200 | 7.22 | 10.29 | 17.82 | 25 |
+| Flight | 60 | 600 | 6.74 | 10.20 | 12.20 | 0 |
+| Flight | 30 | 300 | 8.23 | 9.04 | 13.49 | 0 |
+| Thermal | 120 | 1200 | 3.44 | 3.92 | 6.17 | 0 |
+| Thermal | 60 | 600 | 4.11 | 5.04 | 7.65 | 0 |
+| Thermal | 30 | 300 | 4.13 | 4.74 | 5.74 | 0 |
+
+All final replays matched. Maximum final residuals were below 2.22e-12 m
+and 8.53e-13 K. The 120 Hz flight run passed p95 but exceeded the step
+budget in 2.08% of samples. These isolated back-to-back steps exclude
+rendering, scheduling delays between steps and interaction between bodies
+in flight. Overruns do not count dropped presentation frames.

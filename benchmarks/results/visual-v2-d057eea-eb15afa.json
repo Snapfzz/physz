@@ -1,0 +1,40 @@
+{
+  "protocol": "visual-v2",
+  "baseline": "d057eeab2028d3f44f7145eee92abbffdd57e427",
+  "candidate": "eb15afad0466ef82d96f71af646d86a26c581ddd",
+  "browser": "159.0.8154.110",
+  "device": "darwin-arm64",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)",
+  "differences": [
+    {
+      "file": "fire-375.png",
+      "changed": 0,
+      "pixels": 165321
+    },
+    {
+      "file": "water-375.png",
+      "changed": 1909,
+      "pixels": 165321
+    },
+    {
+      "file": "cloth-375.png",
+      "changed": 0,
+      "pixels": 165321
+    },
+    {
+      "file": "fire-1280.png",
+      "changed": 0,
+      "pixels": 510912
+    },
+    {
+      "file": "water-1280.png",
+      "changed": 5366,
+      "pixels": 520669
+    },
+    {
+      "file": "cloth-1280.png",
+      "changed": 0,
+      "pixels": 553488
+    }
+  ]
+}

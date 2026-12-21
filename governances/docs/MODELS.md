@@ -1,0 +1,40 @@
+# Quarterly model inventory
+
+Scope audit at fbbd7f6, 2026-12-21. The date records a scope audit.
+Only entries marked reviewed have completed scientific review. A gap
+requires work this quarter. A pending entry has partial evidence in the
+[register](RESEARCH.md) and still needs an independent verdict. A failed
+entry requires investigation before adoption. The next column names the
+quarter in which the next check must finish. Earlier evidence changes
+reopen a review immediately. Follow [RB-003](../runbooks/RB-003-scientific-review.md).
+
+Paths are relative to packages. Each source belongs to one review group.
+Review all operations in a group separately before closing the group.
+Append dated decisions and revisions to the register before updating this
+current index. Keep previous evidence in the register and Git history.
+
+| Owner | Sources | Status | Next | Evidence or outstanding check |
+| --- | --- | --- | --- | --- |
+| Motion | core/src/flight.rs core/src/mass.rs | pending | 2027-Q1 | Cloth rest mass, flight and ENTITY-3 controls, F83 support, independent pose and inertia checks |
+| Mechanics | core/src/mechanics.rs | gap | 2026-Q4 | F26 connectivity checked. Solved load paths and failure thresholds |
+| Impact | core/src/projectile.rs core/src/bag.rs | pending | 2027-Q1 | F64, measured spin, restitution and suspended bag response |
+| Normal projection | core/src/spatial/exchange/normal.rs | pending | 2027-Q1 | F76 normal impulse projection v1, independent review pending |
+| Contact transport | core/src/spatial/exchange.rs | infrastructure | 2027-Q1 | Solver-owned impulse routing only |
+| Spatial | core/src/spatial.rs core/src/spatial/boundary.rs core/src/spatial/ownership.rs | pending | 2027-Q1 | F50 distant crossings and integer pairs, independent review pending |
+| Channel | core/src/channel.rs | pending | 2027-Q1 | F77 entry depth discrepancy, cavity alternative remains experimental |
+| Hydrostatics | core/src/hydrostatic.rs | pending | 2027-Q1 | F77, independent immersion and overflow data |
+| Regional | core/src/ledger.rs core/src/region.rs | pending | 2027-Q1 | F75, F79, F82 and F83, transfer conservation and catchment calibration |
+| Vegetation | core/src/canopy.rs | pending | 2027-Q1 | F81 stem response and canopy water storage |
+| Terrain | core/src/slope.rs | pending | 2027-Q1 | F83 measured slope response |
+| Radiation | core/src/solar.rs | failed | 2027-Q1 | F84 summer field bias remains outside limits |
+| Thermal | thermal/src/lib.rs thermal/src/preset.rs sdk/preset.ts | failed | 2026-Q4 | F02 relaxation checked, F41 v1 upper interval failed, v2 property checks passed, preset calibration still due |
+| Fabric | sdk/cloth.ts | gap | 2026-Q4 | Measured stretch, drape and contact |
+| Environment | core/src/storage.rs sdk/environment.ts | gap | 2026-Q4 | Audit weather and material assumptions |
+| Evidence | sdk/evidence.ts sdk/scene.ts | gap | 2026-Q4 | Independent labels for crossing and sound judgments |
+| Runtime | core/src/observation.rs core/src/lib.rs core/src/clock.rs core/src/modules.rs core/src/registry.rs core/src/timeline.rs | infrastructure | 2027-Q1 | Check timing and execution order when models change |
+| Bindings | bag/src/lib.rs native/src/lib.rs supports/src/lib.rs replay/src/input.rs replay/src/lib.rs replay/src/main.rs replay/src/world.rs | infrastructure | 2027-Q1 | Trace each conversion to its model and check parity |
+| SDK | sdk/application.ts sdk/bag.ts sdk/shared.ts sdk/bindings.ts sdk/build.ts sdk/index.ts sdk/notices.ts sdk/runtime.ts sdk/supports.ts sdk/systems.ts sdk/world.ts | infrastructure | 2027-Q1 | Audit orchestration and units with the relevant model |
+
+The index covers Rust package source trees and SDK TypeScript. Review
+engine adapters, fixtures and external providers with their owning model.
+File coverage cannot establish physical validity or reviewer independence.

@@ -2,7 +2,17 @@
 
 [Physical world models](docs/WORLD-MODELS.md) · [Feature plan](docs/PLAN.md) · [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Documentation layout](adrs/ADR-002-docs.md)
 
-Snapfzz maintainers review technical changes. The owner approves license selection, public API breaks, publication and release. Business records stay in Solo Engineer HQ. Do not include customer data, secrets or commercial service code here.
+Snapfzz maintainers review technical changes. The owner approves license selection, public API breaks, publication and release. Do not include customer data, secrets or commercial service code here.
+
+## Decisions and project memory
+
+- [ADR-006 · Continuous scientific review](adrs/ADR-006-scientific-review.md) · [Procedure](runbooks/RB-003-scientific-review.md) · [Research register](docs/RESEARCH.md)
+- [ADR-005 · Rust ownership and binding acceptance](adrs/ADR-005-rust-ownership.md)
+- [Review lesson · SDK demos and incomplete core coverage](memory/physics-ownership.md)
+
+## Physical model review
+
+Follow [ADR-004](adrs/ADR-004-observed-phenomena.md). For each new mechanism, identify the conserved or exchanged quantities, initial and boundary conditions, state owner, units, assumptions and validity limits. Name the measurements that support each reported phenomenon. Check that removing a passive observer leaves the physical trace unchanged. Treat external interventions as recorded inputs.
 
 ## Contributions
 

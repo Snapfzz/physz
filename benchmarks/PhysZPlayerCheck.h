@@ -1,0 +1,80 @@
+#pragma once
+#include "PhysZBag.h"
+#include "PhysZSchedule.h"
+#include "PhysZFixture.h"
+#include <cmath>
+
+
+#define PHYSZ_REQUIRE(expr) do { if (!(expr)) return __LINE__; } while (false)
+inline int PhysZPlayerCheck()
+{
+    using namespace PhysZ;
+    ScheduleDiagnostic diag;
+    PHYSZ_REQUIRE(DiagnoseSchedule({"view","wind","cloth"},
+        {2,0,1,0, 1,0,0,1, 1,0,1,0}, diag) == PHYSZ_OK);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_CYCLE);
+    PHYSZ_REQUIRE(diag.Path == std::vector<std::string>({"wind","cloth","wind"}));
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load","hit"}, {0,0,1, 1,0,0}, diag) == PHYSZ_OK);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_PHASE);
+    PHYSZ_REQUIRE(diag.Path == std::vector<std::string>({"load","hit"}));
+    PHYSZ_REQUIRE(DiagnoseSchedule({"x","x"}, {0,0,0, 0,0,0}, diag) == PHYSZ_PRESET);
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load"}, {0,2}, diag) == PHYSZ_PRESET);
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load"}, {0}, diag) == PHYSZ_PRESET);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_PHASE);
+    PHYSZ_REQUIRE(diag.Path == std::vector<std::string>({"load","hit"}));
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load"}, {0,0}, diag) == PHYSZ_OK);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_VALID && diag.Path.empty());
+    const Vector p{1,2,3};
+    const auto cm = Centimeters(p);
+    PHYSZ_REQUIRE(cm.x == -300 && cm.y == 100 && cm.z == 200);
+    const auto m = Meters(cm);
+    PHYSZ_REQUIRE(m.x == p.x && m.y == p.y && m.z == p.z);
+    PHYSZ_REQUIRE(AngularToHost({0,1,0}).z == -1);
+    const auto spin = AngularToCore(AngularToHost(p));
+    PHYSZ_REQUIRE(spin.x == p.x && spin.y == p.y && spin.z == p.z);
+    for (int i=0; i<100; i++) {
+        World world;
+        PHYSZ_REQUIRE(world.Open(PhysZFixture, sizeof(PhysZFixture)) == PHYSZ_OK);
+        for (int t=0; t<300; t++) PHYSZ_REQUIRE(world.Step() == PHYSZ_OK);
+        double values[2];
+        uint32_t count;
+        uint64_t tick;
+        PHYSZ_REQUIRE(world.Read(values,1,count,tick) == PHYSZ_SHORT_BUFFER && count == 2);
+        PHYSZ_REQUIRE(world.Read(values,2,count,tick) == PHYSZ_OK && tick == 300);
+        PHYSZ_REQUIRE(std::abs(values[0]-318.394)<.001 && std::abs(values[1]-281.606)<.001);
+        if (i%2 == 0) {
+            PHYSZ_REQUIRE(world.Close() == PHYSZ_OK && world.Close() == PHYSZ_OK);
+            PHYSZ_REQUIRE(world.Step() == PHYSZ_INVALID_HANDLE);
+        }
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        SuspendedBag bag;
+        BagState hit{};
+        PHYSZ_REQUIRE(bag.Open(0, 900, 46) == PHYSZ_PRESET);
+        PHYSZ_REQUIRE(bag.Open(35, 900, 46) == PHYSZ_OK);
+        PHYSZ_REQUIRE(bag.Open(35, 900, 46) == PHYSZ_LIMIT);
+        PHYSZ_REQUIRE(bag.Strike(36, 120, 4*side) == PHYSZ_OK);
+        PHYSZ_REQUIRE(bag.Advance(-1, hit) == PHYSZ_LIMIT);
+        PHYSZ_REQUIRE(bag.Advance(4294967297LL, hit) == PHYSZ_LIMIT);
+        PHYSZ_REQUIRE(bag.Advance(1, hit) == PHYSZ_OK);
+        const double dentCm = 100*3.6*(1-46.0/240)/240;
+        const double twist = 36*0.04/(35*0.0162)*(1-3.0/240)/240;
+        PHYSZ_REQUIRE(std::abs(hit.twistZRad - side*twist) < 1e-12);
+        PHYSZ_REQUIRE(hit.swingXRad > 0 && hit.centerCm.x == 0);
+        PHYSZ_REQUIRE(std::abs(hit.centerCm.y - 120*std::sin(hit.swingXRad)) < 1e-10);
+        PHYSZ_REQUIRE(std::abs(hit.centerCm.z + 120*std::cos(hit.swingXRad)) < 1e-10);
+        PHYSZ_REQUIRE(hit.heightBelowPivotCm == 120 && hit.offsetXCm == 4*side);
+        PHYSZ_REQUIRE(std::abs(hit.dentCm - dentCm) < 1e-10 && hit.peakCm == hit.dentCm);
+        Vector delta{};
+        PHYSZ_REQUIRE(bag.Displacement({4.0*side,-18,-120}, delta) == PHYSZ_OK);
+        PHYSZ_REQUIRE(delta.x == 0 && delta.z == 0 && std::abs(delta.y - dentCm) < 1e-10);
+        for (int j=0; j<20; ++j) PHYSZ_REQUIRE(bag.Advance(240, hit) == PHYSZ_OK);
+        PHYSZ_REQUIRE(std::abs(hit.swingXRad) < 0.01 && std::abs(hit.dentCm) < 0.01);
+        if (side > 0) {
+            PHYSZ_REQUIRE(bag.Close() == PHYSZ_OK && bag.Close() == PHYSZ_OK);
+            PHYSZ_REQUIRE(bag.Advance(0, hit) == PHYSZ_INVALID_HANDLE);
+        }
+    }
+    return 0;
+}
+#undef PHYSZ_REQUIRE

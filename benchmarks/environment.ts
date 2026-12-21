@@ -1,0 +1,619 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+	climate,
+	climateRange,
+	flood,
+	guidedBedStep,
+	hydrostaticBasin,
+	phaseChange,
+	rainfall,
+	visible,
+	waterBalance,
+	weather,
+} from "../dist/sdk/environment.js";
+import { advanceGuidedBed } from "../packages/playground/guided-bed.ts";
+import { guidedScene } from "./guided-scene.ts";
+
+const period = { location: "crossing", heightM: 2, startS: 0, endS: 7200 };
+const rate = {
+	...period,
+	source: "station",
+	kind: "rateMmPerHour" as const,
+	value: 5,
+};
+const rain = rainfall(period, [rate]);
+assert.equal(rain.mm, 10);
+assert.equal(
+	rainfall(period, [
+		{ ...rate, endS: 3600 },
+		{ ...rate, startS: 3600 },
+	]).mm,
+	10,
+);
+assert.equal(rainfall(period, [{ ...rate, endS: 3600 }]).mm, null);
+assert.throws(() => rainfall(period, [rate, { ...rate, kind: "totalMm" }]));
+assert.equal(rainfall(period, [{ ...rate, value: 0 }]).mm, 0);
+assert.equal(rainfall(period, [{ ...rate, value: 0, startS: 1 }]).mm, null);
+assert.throws(
+	() => rainfall(period, [{ ...rate, kind: "totalMm", startS: -1 }]),
+	/partial/,
+);
+const budget = {
+	areaM2: 100,
+	initialM3: 0,
+	rainMm: rain.mm,
+	upstreamM3: 0,
+	runoffM3: 0.25,
+	infiltrationM3: 0,
+	evaporationM3: 0,
+	observedEndM3: 0.75,
+};
+for (const row of readFileSync("benchmarks/fixtures/storage-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [
+		areaM2,
+		initialM3,
+		rainMm,
+		upstreamM3,
+		runoffM3,
+		infiltrationM3,
+		evaporationM3,
+		valid,
+		end,
+		delta,
+	] = row.split(" ").map(Number);
+	const run = () =>
+		waterBalance({
+			areaM2,
+			initialM3,
+			rainMm,
+			upstreamM3,
+			runoffM3,
+			infiltrationM3,
+			evaporationM3,
+		});
+	if (!valid) assert.throws(run, RangeError);
+	else {
+		const result = run();
+		assert.ok(Math.abs(result.finalM3! - end) < 1e-12);
+		assert.ok(Math.abs(result.changeM3! - delta) < 1e-12);
+	}
+}
+const balance = waterBalance(budget);
+assert.equal(balance.finalM3, 0.75);
+assert.equal(balance.residualM3, 0);
+assert.equal(waterBalance({ ...budget, runoffM3: null }).finalM3, null);
+assert.equal(waterBalance({ ...budget, observedEndM3: 0.5 }).residualM3, 0.25);
+assert.throws(() => waterBalance({ ...budget, areaM2: -1 }));
+const bed = { datum: "river", elevationM: 0 },
+	bank = { ...bed, elevationM: 3 };
+const river = { ...budget, observedEndM3: undefined, upstreamM3: 320 };
+assert.equal(
+	flood("id", "bank", "dusk", river, bed, bank, 0).assessment.verdict,
+	"plausible",
+);
+assert.equal(
+	flood("id", "bank", "dusk", river, { ...bed, datum: "other" }, bank, 0)
+		.assessment.verdict,
+	"insufficient_evidence",
+);
+const start = { waterKg: 2, snowKg: 1, iceKg: 2 };
+const melt = phaseChange(start, 501000, 334000)!;
+assert.deepEqual(melt, { waterKg: 3.5, snowKg: 0, iceKg: 1.5, remainingJ: 0 });
+const freeze = phaseChange(melt, -4 * 334000, 334000)!;
+assert.equal(freeze.iceKg, 5);
+assert.equal(freeze.remainingJ, -167000);
+assert.equal(phaseChange(start, null, 334000), null);
+const fog = {
+	...period,
+	windMps: 0,
+	windFromDeg: null,
+	temperatureC: -2,
+	humidityPct: 95,
+	visibilityM: 80,
+	source: "station",
+};
+const obs = weather(period, [fog]);
+assert.equal(obs.windMps.value, 0);
+assert.equal(visible(81, obs.visibilityM.value), false);
+assert.equal(visible(81, weather(period, []).visibilityM.value), null);
+assert.equal(
+	weather(period, [fog, { ...fog, windMps: 2 }]).windMps.conflict,
+	true,
+);
+const early = { ...fog, endS: 3600, windMps: 2, windFromDeg: 360 };
+const late = {
+	...early,
+	startS: 3600,
+	endS: 8000,
+	windFromDeg: 0,
+	visibilityM: null,
+};
+const joined = weather(period, [late, early]);
+assert.equal(joined.windMps.value, 2);
+assert.equal(joined.windFromDeg.value, 0);
+assert.equal(joined.visibilityM.value, null);
+assert.deepEqual(joined.visibilityM.gaps, [{ startS: 3600, endS: 7200 }]);
+const varying = weather(period, [early, { ...late, windMps: 3 }]).windMps;
+assert.equal(varying.value, null);
+assert.equal(varying.conflict, false);
+assert.deepEqual(varying.gaps, []);
+const partial = weather(period, [fog, { ...early, startS: 1 }]).windMps;
+assert.equal(partial.conflict, true);
+assert.equal(partial.value, null);
+assert.equal(weather(period, [fog, { ...early, heightM: 5 }]).windMps.value, 0);
+const base = {
+	region: "valley",
+	elevationM: 12,
+	season: "winter",
+	period: "1991–2020",
+	calendar: "gregorian",
+	revision: 1,
+	kind: "historical" as const,
+	lowerC: 0,
+	upperC: 15,
+	source: "fixture",
+};
+const alternative = { ...base, source: "alternative", lowerC: -5 };
+const { source: _, ...unscoped } = base;
+assert.equal(climate(unscoped, [base, alternative], -2).anomaly, null);
+assert.equal(climate(base, [base, alternative], -2).anomaly, true);
+assert.equal(climate(alternative, [base, alternative], -2).anomaly, false);
+assert.throws(() => climate({ ...base, source: " " }, [base], -2));
+assert.equal(
+	climate(unscoped, [base, alternative], -2).reason,
+	"ambiguous_profile",
+);
+assert.equal(climate(base, [alternative], -2).reason, "missing_profile");
+assert.equal(climate(base, [base], null).reason, "missing_observation");
+assert.equal(climate(base, [base], 0).reason, "compared");
+const readings = Object.freeze([20, null, 0, 10, 30]);
+const range = climateRange(base, readings, 0.25, 0.75);
+assert.deepEqual(range.missing, [1]);
+assert.equal(range.coverage, 0.8);
+assert.ok(range.profile);
+assert.equal(range.profile.lowerC, 7.5);
+assert.equal(range.profile.upperC, 22.5);
+assert.equal(climate(base, [range.profile], 7.5).anomaly, false);
+assert.equal(climate(base, [range.profile], 23).anomaly, true);
+assert.equal(climateRange(base, [null], 0, 1).profile, null);
+assert.equal(climateRange(base, [0], 0, 1).profile?.upperC, 0);
+assert.throws(() => climateRange(base, [], 0, 1));
+assert.throws(() => climateRange(base, [NaN], 0, 1));
+assert.throws(() => climateRange(base, [1], 0.8, 0.2));
+assert.throws(() => climateRange(base, new Array(2), 0, 1));
+const authored = { ...base, kind: "authored" as const, lowerC: -5 };
+assert.equal(climate(base, [base, authored], -2).anomaly, true);
+assert.equal(climate(authored, [base, authored], -2).anomaly, false);
+assert.equal(climate({ ...base, revision: 2 }, [base], -2).anomaly, null);
+console.log(
+	"Environmental fixture: 1 catchment, 2 hours, residual",
+	balance.residualM3,
+	"m³",
+);
+
+import {
+	createApplication,
+	type Frame,
+	observe,
+	type Transition,
+	verifyReplay,
+} from "../dist/sdk/application.js";
+import { aboveElevation, storage } from "../dist/sdk/environment.js";
+
+const site = {
+	id: "reach",
+	datum: "river",
+	bedM: 0,
+	areaM2: 100,
+	initialM3: 99,
+};
+const create = () => createApplication(2, [storage(site)]);
+const low = aboveElevation("bank", "reach", "river", 1);
+const high = aboveElevation("door", "reach", "river", 1.02);
+function interval(upstreamM3: number, runoffM3 = 0) {
+	return {
+		source: "gauge",
+		rainMm: 0,
+		upstreamM3,
+		runoffM3,
+		infiltrationM3: 0,
+		evaporationM3: 0,
+	};
+}
+const gauge = { location: period.location, heightM: 2, startS: 10 };
+const measured = () =>
+	createApplication(2, [storage({ ...site, rainGauge: gauge })]);
+const measuredApp = measured();
+const crossings: Transition[] = [];
+observe(measuredApp, aboveElevation("bank", "reach", "river", 0.9900015), (e) =>
+	crossings.push(e),
+);
+const { rainMm: ignoredRain, ...fluxes } = interval(0);
+const sample = { ...rate, startS: 10, endS: 11, value: 7.2 };
+const forcing = { ...fluxes, rain: [sample] };
+const rainTrace = [1, 2].map((tick) => {
+	measuredApp.enqueue({ target: "reach", tick, value: forcing });
+	return measuredApp.step();
+});
+assert.deepEqual(
+	crossings.map((e) => [e.kind, e.tick]),
+	[["enter", 2]],
+);
+assert.ok(
+	Math.abs(
+		(rainTrace[1].state.reach as { volumeM3: number }).volumeM3 - 99.0002,
+	) < 1e-10,
+);
+verifyReplay(measured, measuredApp.recording(), rainTrace);
+measuredApp.dispose();
+for (const bad of [
+	{ ...forcing, rainMm: 0 },
+	{ ...forcing, rain: [{ ...sample, heightM: 3 }] },
+	{ ...forcing, rain: [{ ...sample, kind: "totalMm" }] },
+	{ ...forcing, rain: [sample, sample] },
+	interval(0),
+]) {
+	const invalid = measured();
+	invalid.enqueue({ target: "reach", tick: 1, value: bad });
+	assert.throws(() => invalid.step(), /Fault in reach/);
+	assert.equal(invalid.readState().tick, 0);
+	invalid.dispose();
+}
+// A late gap, duplicate or partial total cannot publish a partially updated reach.
+for (const rain of [
+	[{ ...sample, startS: 10.75, value: 0 }],
+	[sample, sample],
+	[{ ...sample, kind: "totalMm" }],
+]) {
+	const late = measured();
+	late.enqueue({ target: "reach", tick: 1, value: forcing });
+	const committed = late.step();
+	late.enqueue({ target: "reach", tick: 2, value: { ...forcing, rain } });
+	assert.throws(() => late.step(), /Fault in reach/);
+	assert.equal(late.readState(), committed);
+	late.dispose();
+}
+const series = [
+	interval(2),
+	interval(2),
+	interval(0),
+	interval(0, 3),
+	interval(1),
+	interval(0, 1),
+];
+function simulate(rules: (typeof low)[]) {
+	const app = create();
+	const trace: Frame[] = [],
+		events: Transition[] = [];
+	app.onCommit((f) => trace.push(f));
+	for (const rule of rules) observe(app, rule, (e) => events.push(e));
+	for (const [i, value] of series.entries())
+		app.enqueue({ tick: i + 1, target: "reach", value });
+	for (let i = 0; i < 3; i++) app.advance(1);
+	const record = app.recording();
+	app.dispose();
+	return { trace, events, record };
+}
+const none = simulate([]),
+	one = simulate([low]),
+	both = simulate([low, high]);
+for (const run of [one, both, simulate([high, low])]) {
+	assert.deepEqual(run.trace, none.trace);
+	assert.deepEqual(run.record, none.record);
+}
+verifyReplay(create, both.record, none.trace);
+assert.deepEqual(
+	both.events.map((e) => [e.id, e.tick, e.kind]),
+	[
+		["bank", 1, "enter"],
+		["door", 2, "enter"],
+		["bank", 4, "exit"],
+		["door", 4, "exit"],
+		["bank", 5, "enter"],
+		["bank", 6, "exit"],
+	],
+);
+assert.deepEqual(
+	simulate([aboveElevation("other", "reach", "sea", 1)]).events,
+	[],
+);
+assert.deepEqual(
+	simulate([aboveElevation("gap", "reach", "river", 1, 0.015)]).events,
+	[],
+);
+for (const row of readFileSync("benchmarks/fixtures/observation-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [a, b, level, tolerance, before, after, edge] = row
+		.split(" ")
+		.map(Number);
+	const rule = aboveElevation("bank", "reach", "river", level, tolerance);
+	const frame = (surfaceM: number, tick: number) => ({
+		tick,
+		state: { reach: { datum: "river", surfaceM } },
+		events: [],
+	});
+	const previous = frame(a, 0);
+	const current = frame(b, 1);
+	assert.equal(rule.test(previous), before < 0 ? null : before === 1);
+	assert.equal(rule.test(current), after < 0 ? null : after === 1);
+	const events: string[] = [];
+	observe(
+		{
+			onCommit(listener) {
+				listener(current, previous);
+				return () => {};
+			},
+		},
+		rule,
+		(event) => events.push(event.kind),
+	);
+	assert.deepEqual(events, edge ? [edge === 1 ? "enter" : "exit"] : []);
+}
+const attributed = create();
+let idReads = 0;
+attributed.enqueue({
+	target: "reach",
+	tick: 2,
+	value: interval(0),
+	cause: {
+		...both.events[0],
+		get id() {
+			return ++idReads === 1 ? "bank" : "";
+		},
+	},
+});
+assert.equal(attributed.recording().commands[0].cause?.id, "bank");
+assert.equal(idReads, 1);
+attributed.dispose();
+const controlled = create();
+observe(controlled, low, (cause) => {
+	if (cause.kind === "enter")
+		controlled.enqueue({
+			tick: cause.tick + 1,
+			target: "reach",
+			value: interval(0, 2),
+			cause,
+		});
+});
+const initial = controlled.readState().state;
+controlled.enqueue({ tick: 1, target: "reach", value: interval(2) });
+const physical = [controlled.step(), controlled.step()];
+const record = controlled.recording();
+assert.deepEqual(record.commands[1].cause, both.events[0]);
+assert.ok(Object.isFrozen(record.commands[1].cause));
+assert.deepEqual(physical[1].state.reach, initial.reach);
+verifyReplay(create, JSON.parse(JSON.stringify(record)), physical);
+for (const cause of [
+	{ ...both.events[0], tick: 2 },
+	{ ...both.events[0], revision: 0 },
+]) {
+	assert.throws(
+		() =>
+			verifyReplay(
+				create,
+				{
+					...record,
+					commands: [record.commands[0], { ...record.commands[1], cause }],
+				},
+				physical,
+			),
+		/Invalid intervention cause/,
+	);
+}
+controlled.dispose();
+
+const monitored = create();
+const notices: Transition[] = [];
+const stop = observe(monitored, low, (e) => notices.push(e));
+const detach = observe(monitored, low, () => {
+	throw Error("observer");
+});
+const addWater = () =>
+	monitored.enqueue({ tick: 1, target: "reach", value: interval(2) });
+addWater();
+assert.throws(() => monitored.step(), AggregateError);
+assert.deepEqual(monitored.readState(), none.trace[0]);
+detach();
+monitored.reset();
+addWater();
+monitored.step();
+assert.equal(notices.length, 2);
+stop();
+monitored.reset();
+addWater();
+monitored.step();
+assert.equal(notices.length, 2);
+monitored.dispose();
+for (const invalid of [
+	[],
+	[interval(1), interval(2)],
+	[{ ...interval(1), rainMm: null }],
+	[{ ...interval(1), flood: true }],
+	[interval(0, 100)],
+]) {
+	const app = create();
+	for (const value of invalid) app.enqueue({ tick: 1, target: "reach", value });
+	assert.throws(() => app.step(), /Fault in reach/);
+	assert.equal(app.readState().tick, 0);
+	app.dispose();
+}
+console.log("Observer independence passed across six intervals");
+
+// NOAA GHCN-Daily USW00014739, January 2024 TMAX. See benchmarks/README.md.
+const station = {
+	...base,
+	region: "Boston",
+	elevationM: 3.4,
+	period: "2024-01",
+	source: "GHCN-Daily/USW00014739/TMAX",
+};
+const january = climateRange(
+	station,
+	[
+		33, 50, 61, 72, 11, 28, 28, 22, 67, 133, 72, 83, 156, 50, 0, 17, -27, -16,
+		-16, -60, -21, 33, 44, 39, 111, 50, 39, 28, 22, 6, 17,
+	].map((v) => v / 10),
+	0.25,
+	0.75,
+);
+assert.equal(january.observed, 31);
+assert.equal(january.coverage, 1);
+assert.ok(january.profile);
+assert.ok(Math.abs(january.profile.lowerC - 1.4) < 1e-12);
+assert.ok(Math.abs(january.profile.upperC - 5.55) < 1e-12);
+assert.equal(climate(station, [january.profile], 3.3).anomaly, false);
+assert.equal(
+	climate({ ...station, period: "2024-02" }, [january.profile], 3.3).anomaly,
+	null,
+);
+
+const winters: Record<string, number[]> = JSON.parse(
+	readFileSync("benchmarks/fixtures/boston-winter-tmax.json", "utf8"),
+);
+const daily: number[] = [];
+assert.equal(Object.keys(winters).length, 90);
+for (let year = 1991; year <= 2020; year++) {
+	for (const [y, m] of [
+		[year - 1, 12],
+		[year, 1],
+		[year, 2],
+	]) {
+		const days = winters[String(y * 100 + m)];
+		assert.equal(days.length, new Date(Date.UTC(y, m, 0)).getUTCDate());
+		for (const value of days) {
+			assert.ok(Number.isInteger(value) && value !== -9999);
+			daily.push(value / 10);
+		}
+	}
+}
+const scope = { ...station, period: "DJF 1991–2020" };
+const winterRange = climateRange(scope, daily, 0.25, 0.75);
+assert.equal(winterRange.observed, 2708);
+assert.equal(winterRange.coverage, 1);
+assert.ok(winterRange.profile);
+assert.equal(winterRange.profile.lowerC, 0.6);
+assert.equal(winterRange.profile.upperC, 7.8);
+assert.equal(climate(scope, [winterRange.profile], 3.9).anomaly, false);
+const masked = daily.slice() as (number | null)[];
+masked[0] = null;
+assert.equal(climateRange(scope, masked, 0.25, 0.75).coverage, 2707 / 2708);
+const alternate = { ...scope, kind: "authored" as const };
+const profiles = [winterRange.profile, { ...alternate, lowerC: 4, upperC: 10 }];
+assert.equal(climate(alternate, profiles, 3.9).anomaly, true);
+assert.equal(
+	climate({ ...alternate, revision: 2 }, profiles, 3.9).anomaly,
+	null,
+);
+assert.equal(climate(scope, profiles, 3.9).anomaly, false);
+
+for (const line of readFileSync(
+	"benchmarks/fixtures/hydrostatic-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [size, ...row] = line.split(" ").map(Number);
+	const [widthM, depthM, rimM, waterM3, densityKgM3, gravityMps2, ...data] =
+		row.slice(0, size);
+	const spheres = Array.from({ length: data.length / 4 }, (_, i) => ({
+		centerM: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] as const,
+		radiusM: data[i * 4 + 3],
+	}));
+	const solve = () =>
+		hydrostaticBasin({
+			widthM,
+			depthM,
+			rimM,
+			waterM3,
+			densityKgM3,
+			gravityMps2,
+			spheres,
+		});
+	if (row.length === size) {
+		assert.throws(solve, RangeError);
+		continue;
+	}
+	const b = solve();
+	const actual = [
+		b.levelM,
+		b.displacedM3,
+		b.retainedM3,
+		b.spilledM3,
+		b.retainedKg,
+		b.reactionYN,
+		...b.spheres.flatMap((s) => [s.displacedM3, s.buoyancyN]),
+	];
+	assert.equal(actual.length, row.length - size);
+	for (const [i, x] of actual.entries())
+		assert.ok(
+			Math.abs(x - row[size + i]) <
+				(i === 4 ? 1e-8 : i >= 5 && i % 2 ? 1e-7 : 1e-10),
+		);
+	assert.ok(
+		Math.abs(b.levelM * widthM * depthM - b.displacedM3 - b.retainedM3) < 1e-10,
+	);
+	assert.ok(
+		Math.abs(
+			b.reactionYN + b.spheres.reduce((sum, s) => sum + s.buoyancyN, 0),
+		) < 1e-7,
+	);
+}
+
+for (const line of readFileSync("benchmarks/fixtures/guided-bed-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [n, ...values] = line.split(" ").map(Number);
+	const input = new Float64Array(values.slice(0, n));
+	const expected = values.slice(n);
+	if (!expected.length) {
+		assert.throws(() => guidedBedStep(input));
+	} else {
+		const actual = guidedBedStep(input);
+		assert.equal(actual.length, expected.length);
+		for (const [i, x] of actual.entries())
+			assert.ok(Math.abs(x - expected[i]) < 1e-9);
+	}
+	assert.deepEqual([...input], values.slice(0, n));
+}
+
+const { packed, columns, bedState } = guidedScene();
+assert.throws(
+	() => advanceGuidedBed(bedState, columns.slice(0, 8)),
+	RangeError,
+);
+assert.deepEqual([...bedState], packed);
+let supported = false;
+for (let tick = 0; tick < 240; tick++) {
+	const frame = advanceGuidedBed(bedState, columns);
+	supported ||= frame[3] < 0;
+	let volume = 0;
+	let offset = 4;
+	for (const [index, cell] of columns.entries()) {
+		volume += frame[offset];
+		assert.equal(bedState[offset + 2], frame[offset]);
+		assert.equal(bedState[offset + 3], frame[offset + 1]);
+		assert.equal(cell.surface.position.y, frame[offset + 2]);
+		assert.ok(
+			Math.abs(
+				cell.surface.position.y - columns[8 - index].surface.position.y,
+			) < 1e-9,
+		);
+		offset += 3;
+		for (const sphere of cell.spheres) {
+			assert.equal(bedState[offset + 7], frame[offset + 5]);
+			assert.deepEqual(sphere.position.toArray(), [
+				0.5,
+				frame[offset + 1],
+				0.5,
+			]);
+			offset += 6;
+		}
+	}
+	assert.ok(Math.abs(volume - 18) < 1e-9);
+}
+assert.ok(supported);
+assert.ok(Math.abs(columns[2].spheres[0].position.y - 0.2) < 1e-9);

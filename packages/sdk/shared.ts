@@ -1,0 +1,407 @@
+import { bytes } from "./linkbytes.js";
+import {
+	apply_energy,
+	bed_floor,
+	CommandTimeline,
+	canopy_shares,
+	canopy_stem,
+	canopy_sway,
+	cloth_endpoint_batch,
+	cloth_exposure,
+	cloth_face_batch,
+	cloth_faces,
+	cloth_mass,
+	cloth_moisture,
+	cloth_project,
+	contact_planes,
+	contact_step,
+	contact_step_accelerated,
+	dispatch,
+	entity_providers,
+	face_sweep,
+	flight_batch,
+	flight_step,
+	friction,
+	guided_bed,
+	hydrostatic,
+	initSync,
+	MotionBuffer,
+	mass_properties,
+	motion_pairs,
+	observed_elevation,
+	observed_transition,
+	ParcelLedger,
+	profile_gravity,
+	registry_edit,
+	replay_frames,
+	route_regions,
+	schedule,
+	shifted_contact_planes,
+	slope_balance,
+	solar_tick,
+	sphere_pairs,
+	storage_balance,
+	surface_depth,
+	sweep_radius,
+	sweep_sphere,
+	thermal_pair,
+	thermal_properties,
+	translating_face,
+	translating_triangle,
+	valid_padding,
+	valid_sand,
+	wake_regions,
+} from "./links.js";
+
+initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
+// Keep generated WASM declarations out of the ES2022 consumer API.
+export const entityProviders: (
+	role: number,
+	capabilities: number,
+) => number | undefined = entity_providers;
+export const bedFloor: (mm: number, radius: number) => number | undefined =
+	bed_floor;
+export const profileGravity: (profile: Uint8Array) => number | undefined =
+	profile_gravity;
+export const flightStep: (
+	state: Float64Array,
+	acceleration: number,
+	hz: number,
+) => void = flight_step;
+function propertyCode(code: number) {
+	if (!Number.isInteger(code) || code < 0 || code > 0xffffffff)
+		throw RangeError("Expected unsigned property code");
+	return code;
+}
+export function massProperties(
+	shape: number,
+	x: number,
+	y: number,
+	z: number,
+	source: number,
+	value: number,
+	spin: boolean,
+): Float64Array {
+	if (typeof spin !== "boolean" || ![x, y, z, value].every(Number.isFinite))
+		throw RangeError("Invalid solid properties");
+	return mass_properties(
+		propertyCode(shape),
+		x,
+		y,
+		z,
+		propertyCode(source),
+		value,
+		spin,
+	);
+}
+export function thermalProperties(
+	unit: number,
+	t: number,
+	source: number,
+	value: number,
+	mass: number,
+): Float64Array {
+	if (![t, value, mass].every(Number.isFinite))
+		throw RangeError("Invalid thermal properties");
+	return thermal_properties(
+		propertyCode(unit),
+		t,
+		propertyCode(source),
+		value,
+		mass,
+	);
+}
+export const thermalPair: (
+	a: number,
+	b: number,
+	ca: number,
+	cb: number,
+	g: number,
+	hz: number,
+) => Float64Array = thermal_pair;
+export const dispatchPlan: (
+	hz: number,
+	limit: number,
+	fraction: number,
+	seconds: number,
+) => Float64Array = dispatch;
+export function providerOrder(count: number, graph: Uint8Array): Uint32Array {
+	if (
+		!Number.isInteger(count) ||
+		count < 1 ||
+		count > 256 ||
+		graph.length !== count * (count + 1)
+	)
+		throw RangeError("Invalid provider graph dimensions");
+	return schedule(count, graph);
+}
+
+export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
+	registry_edit;
+
+export const contactStep: (
+	data: Float64Array,
+	hz: number,
+	maxPairs: number,
+	accelerationY?: number,
+) => void = (data, hz, maxPairs, accelerationY = 0) =>
+	accelerationY === 0
+		? contact_step(data, hz, maxPairs)
+		: contact_step_accelerated(data, hz, maxPairs, accelerationY);
+export const flightBatch: (data: Float64Array, hz: number) => void =
+	flight_batch;
+
+export function motionPairs(
+	data: Float64Array,
+	hz: number,
+	limit: number,
+): Uint32Array {
+	if (!Number.isInteger(limit) || limit < 0 || limit > 0x7fffffff)
+		throw RangeError("Invalid pair budget");
+	return motion_pairs(data, hz, limit);
+}
+
+export const routeRegions: (words: Uint32Array) => Uint32Array = route_regions;
+
+export const wakeRegions: (words: Uint32Array) => Uint32Array = wake_regions;
+
+export const spherePairs: (data: Float64Array, limit: number) => Uint32Array =
+	sphere_pairs;
+
+export const sweepSphere: (
+	x: number,
+	y: number,
+	z: number,
+	u: number,
+	v: number,
+	w: number,
+	r: number,
+) => Float64Array = sweep_sphere;
+export const sweepRadius: (row: Float64Array) => Float64Array = sweep_radius;
+export const contactFriction: (row: Float64Array) => Float64Array = friction;
+export const clothFaces: (row: Uint32Array) => Uint32Array = cloth_faces;
+export const clothMass: (row: Float64Array) => Float64Array = cloth_mass;
+export const clothExposure: (row: Float64Array) => Float64Array =
+	cloth_exposure;
+export const clothMoisture: (row: Float64Array) => Float64Array =
+	cloth_moisture;
+export const clothProject: (row: Float64Array) => Float64Array = cloth_project;
+export const shiftedContactPlanes: (input: Float64Array) => Float64Array =
+	shifted_contact_planes;
+export const contactPlanes: (input: Float64Array) => Float64Array =
+	contact_planes;
+export const translatingTriangle: (row: Float64Array) => Float64Array =
+	translating_triangle;
+export const translatingFace: (row: Float64Array) => Float64Array =
+	translating_face;
+export const surfaceDepth: (row: Float64Array) => number = surface_depth;
+export const clothEndpointBatch: (input: Float64Array) => Float64Array =
+	cloth_endpoint_batch;
+export const clothFaceBatch: (input: Float64Array) => Float64Array =
+	cloth_face_batch;
+export const faceSweep: (row: Float64Array) => Float64Array = face_sweep;
+
+export function observedElevation(
+	surface: number,
+	level: number,
+	tolerance: number,
+) {
+	const code = observed_elevation(surface, level, tolerance);
+	return code < 0 ? null : code === 1;
+}
+export function observedTransition(
+	before: boolean | null,
+	after: boolean | null,
+) {
+	const edge = observed_transition(
+		before === null ? -1 : Number(before),
+		after === null ? -1 : Number(after),
+	);
+	return edge === 0 ? null : edge === 1 ? "enter" : "exit";
+}
+export function storageBalance(input: Float64Array): Float64Array {
+	try {
+		return storage_balance(input);
+	} catch (error) {
+		if (typeof error !== "string") throw error;
+		throw RangeError(error);
+	}
+}
+export const solveBasin: (input: Float64Array) => Float64Array = hydrostatic;
+
+export const createTimeline: () => {
+	enqueue(tick: number): boolean;
+	due(): Uint32Array;
+	commit(tick: number, count: number): boolean;
+	free(): void;
+} = () => CommandTimeline.empty();
+
+export function replayFrames(
+	ticks: number,
+	host: { frame(tick: number): boolean },
+): number {
+	if (!Number.isInteger(ticks) || ticks < 0 || ticks > 0xffffffff)
+		throw RangeError("Invalid tick count");
+	return replay_frames(ticks, host);
+}
+
+export interface MotionState {
+	checkpoint(tick: number): Float64Array;
+	split(tick: number, words: Uint32Array): MotionState;
+	pairs(rows: Float64Array | undefined): Float64Array;
+	stage_beds(
+		rows: Float64Array | undefined,
+		hz: number,
+		beds: Float64Array,
+	): Float64Array;
+	stage(rows: Float64Array | undefined, hz: number): Float64Array;
+	commit(): boolean;
+	free(): void;
+}
+export const createMotion: () => MotionState = () => MotionBuffer.empty();
+
+/** Transfer a committed buffer. A synchronous posting error leaves the sender live. */
+export function sendMotion(
+	buffer: MotionState,
+	tick: number,
+	port: { postMessage(value: ArrayBuffer, transfer: ArrayBuffer[]): void },
+) {
+	const data = buffer.checkpoint(tick).buffer as ArrayBuffer;
+	port.postMessage(data, [data]);
+	if (data.byteLength !== 0) throw Error("Motion buffer was not transferred");
+	buffer.free();
+}
+
+/** Accept a dedicated transfer once. A rejected packet remains available for retry. */
+export function receiveMotion(data: ArrayBuffer, tick: number): MotionState {
+	if (
+		!(data instanceof ArrayBuffer) ||
+		data.byteLength < 32 ||
+		data.byteLength % 8
+	)
+		throw RangeError("Invalid motion packet");
+	const result = MotionBuffer.restore(tick, new Float64Array(data));
+	try {
+		structuredClone(data, { transfer: [data] });
+		return result;
+	} catch (error) {
+		result.free();
+		throw error;
+	}
+}
+
+export function createParcelLedger(initial: BigInt64Array) {
+	const ledger = ParcelLedger.create(initial);
+	function id(value: bigint) {
+		if (typeof value !== "bigint" || value <= 0n || value > 0x7fffffffffffffffn)
+			throw RangeError("Invalid parcel ID");
+		return value;
+	}
+	return {
+		counts() {
+			const words = ledger.counts();
+			const total = (i: number) => words[i] | (words[i + 1] << 64n);
+			return Object.freeze({
+				bodies: total(0),
+				droplets: total(2),
+				particles: total(4),
+				meshElements: total(6),
+				cells: total(8),
+			});
+		},
+		read(parcel: bigint): BigInt64Array {
+			return ledger.read(id(parcel));
+		},
+		slide(ids: BigInt64Array, plane: Float64Array, hz: number): BigInt64Array {
+			return ledger.slide(ids, plane, hz);
+		},
+		detach(ids: BigInt64Array, factor: number): BigInt64Array {
+			return ledger.detach(ids, factor);
+		},
+		loweredBed(
+			parcel: bigint,
+			bed: bigint,
+			area: number,
+			density: number,
+			depth: number,
+		) {
+			if (typeof bed !== "bigint" || BigInt.asIntN(64, bed) !== bed)
+				throw RangeError("Invalid bed elevation");
+			return ledger.lowered_bed(id(parcel), bed, area, density, depth);
+		},
+		porePressure(ids: BigInt64Array, params: Float64Array): number {
+			return ledger.pore_pressure(ids, params);
+		},
+		manning(ids: BigInt64Array, geometry: Float64Array, hz: number): bigint {
+			return ledger.manning(ids, geometry, hz);
+		},
+		catchment(words: BigInt64Array): BigInt64Array {
+			return ledger.catchment(words);
+		},
+		canopy(
+			words: BigInt64Array,
+			hz: number,
+			density: number,
+			area: number,
+			crowns = new Float64Array(0),
+		): BigInt64Array {
+			return ledger.canopy(words, hz, density, area, crowns);
+		},
+		regional(config: BigInt64Array, samples?: BigInt64Array): BigInt64Array {
+			return ledger.regional(config, samples);
+		},
+		route(ids: BigInt64Array, geometry: Float64Array): BigInt64Array {
+			return ledger.route(ids, geometry);
+		},
+		basin(
+			parcel: bigint,
+			owner: bigint,
+			geometry: Float64Array,
+		): BigInt64Array {
+			return ledger.basin(id(parcel), id(owner), geometry);
+		},
+		commit: (words: BigInt64Array): BigInt64Array => ledger.commit(words),
+		free: () => ledger.free(),
+	};
+}
+export const solarTick: (
+	input: Float64Array,
+	heights: Float64Array,
+	hz: number,
+	automatic: boolean,
+) => Float64Array = solar_tick;
+export const applyEnergy: (
+	k: number,
+	capacity: number,
+	joules: number,
+) => number = apply_energy;
+export const canopyShares: (
+	trees: BigInt64Array,
+	totals: BigInt64Array,
+) => BigInt64Array = canopy_shares;
+export const canopyStem: (
+	material: Float64Array,
+	impulse: BigInt64Array,
+	hz: number,
+) => Float64Array = canopy_stem;
+export const canopySway: (
+	state: Float64Array,
+	target: Float64Array,
+	height: number,
+	frequency: number,
+	damping: number,
+	hz: number,
+) => Float64Array = canopy_sway;
+export const slopeBalance: (values: Float64Array) => Float64Array =
+	slope_balance;
+
+export const validSand: (
+	r: number,
+	f: number,
+	rolling: number,
+	stopping: number,
+) => boolean = valid_sand;
+export const validPadding: (spring: number, damping: number) => boolean =
+	valid_padding;
+
+export const guidedBedStep: (input: Float64Array) => Float64Array = guided_bed;

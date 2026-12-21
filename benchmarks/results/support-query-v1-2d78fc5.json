@@ -1,0 +1,10 @@
+{
+	"protocol": "support-query-v1",
+	"host": "gumpbox-dev Darwin arm64 Apple M3 Max Virtual",
+	"profile": "release",
+	"links": 10000,
+	"baseline": "493e9db",
+	"candidate": "2d78fc5",
+	"baselineUs": [54505, 54326, 54169, 54193, 54187],
+	"candidateUs": [838, 841, 811, 807, 857]
+}

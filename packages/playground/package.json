@@ -1,0 +1,9 @@
+{
+  "name": "physz-three-playground",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@snapfzz/physz": "0.0.1",
+    "three": "0.180.0"
+  }
+}

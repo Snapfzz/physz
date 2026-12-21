@@ -5,6 +5,7 @@ import {
 	SphereFlight,
 	ThermalWorld,
 	thermal_sample,
+	water_net_watts,
 } from "./bridge.js";
 import { bytes } from "./embedded.js";
 import { decodeWorldPreset } from "./preset.js";
@@ -17,6 +18,16 @@ type Command = { tick: number; link: string } & (
 );
 type Event = { tick: number; link: string; kind: Command["kind"] };
 export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
+	const thermal = await initializeThermal(signal, artifact);
+	const { suspendedBag } = await import("./bag.js");
+	signal?.throwIfAborted();
+	return { ...thermal, submitLoads, launchSphere, suspendedBag, launchOnSand };
+}
+
+export async function initializeThermal(
+	signal?: AbortSignal,
+	artifact?: Uint8Array,
+) {
 	signal?.throwIfAborted();
 	const embedded = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
 	if (
@@ -28,14 +39,17 @@ export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
 	const module = await WebAssembly.compile(embedded);
 	signal?.throwIfAborted();
 	initSync({ module });
-	return {
-		create,
-		sample,
-		submitLoads,
-		launchSphere,
-		suspendedBag,
-		launchOnSand,
-	};
+	return { create, sample, waterNetWatts };
+}
+
+function waterNetWatts(
+	state: { kg: number; c: number },
+	watts: number,
+	air: number,
+) {
+	const net = water_net_watts(state.kg, state.c, watts, air);
+	if (net === undefined) throw RangeError("Invalid or dry water sample");
+	return net;
 }
 
 function sample(
@@ -43,8 +57,18 @@ function sample(
 	watts: number,
 	air: number,
 	dt: number,
+	model: "water@1" | "water@2" = "water@1",
 ) {
-	const result = thermal_sample(state.kg, state.c, watts, air, dt);
+	if (model !== "water@1" && model !== "water@2")
+		throw RangeError("Unknown water model");
+	const result = thermal_sample(
+		state.kg,
+		state.c,
+		watts,
+		air,
+		dt,
+		model === "water@2",
+	);
 	if (!result) throw RangeError("Invalid thermal sample");
 	return { kg: result[0], c: result[1], joules: result[2] };
 }
@@ -243,6 +267,9 @@ function launchSphere({
 	const raw = SphereFlight.launch(new Float64Array(params));
 	let remainder = 0;
 	return {
+		sandDepth: (stopping: number) => raw.sand_depth(stopping),
+		sandOffset: (depth: number, x: number, z: number) =>
+			raw.sand_offset(depth, x, z),
 		advance(seconds: number) {
 			if (!Number.isFinite(seconds) || seconds < 0 || seconds > 1)
 				throw RangeError("Expected 0–1 seconds");
@@ -282,7 +309,20 @@ function launchSphere({
 }
 
 // Reduced-order material response. Coefficients are illustrative, not calibrated.
-function launchOnSand(angleDegrees: number, impulseNs: number, loose: boolean) {
+function launchOnSand(
+	angleDegrees: number,
+	impulseNs: number,
+	loose: boolean,
+	material?: {
+		restitution: number;
+		friction: number;
+		rolling: number;
+		stoppingMps2: number;
+	},
+) {
+	const stopping = material?.stoppingMps2 ?? (loose ? 1400 : 3900);
+	if (!Number.isFinite(stopping) || stopping <= 0)
+		throw RangeError("Invalid stopping acceleration");
 	if (typeof loose !== "boolean") throw TypeError("Expected sand setting");
 	const shot = launchSphere({
 		angleDegrees,
@@ -291,103 +331,21 @@ function launchOnSand(angleDegrees: number, impulseNs: number, loose: boolean) {
 		radiusM: 0.06,
 		heightM: 1.9,
 		gravity: 9.81,
-		restitution: loose ? 0.09 : 0.28,
-		friction: loose ? 0.84 : 0.58,
-		rolling: loose ? 1.15 : 0.56,
+		restitution: material?.restitution ?? (loose ? 0.09 : 0.28),
+		friction: material?.friction ?? (loose ? 0.84 : 0.58),
+		rolling: material?.rolling ?? (loose ? 1.15 : 0.56),
 	});
-	const vertical = shot.advance(0).vy;
-	const depth = Math.min(
-		0.049,
-		(vertical * vertical + 2 * 9.81 * 1.9) / (2 * (loose ? 1400 : 3900)),
-	);
-	let first: number | null = null;
-	function imprint(x: number, z: number) {
-		if (first === null) return 0;
-		const q = ((x - first) ** 2 + z * z) / 0.018;
-		return depth * (0.16 * q - 1) * Math.exp(-q * 0.65);
-	}
+	const depth = shot.sandDepth(stopping);
+	const imprint = (x: number, z: number) => shot.sandOffset(depth, x, z);
 	return {
 		dispose: shot.dispose,
 		imprint,
 		advance(dt: number) {
 			const p = shot.advance(dt);
-			first = p.firstContact;
 			return {
 				...p,
 				y: p.y + imprint(p.x, 0),
-				depth: first === null ? 0 : depth,
-			};
-		},
-	};
-}
-
-// Physical pendulum about the swivel, axial torsion and a damped local compression mode.
-function suspendedBag(massKg: number) {
-	if (!Number.isFinite(massKg) || massKg < 15 || massKg > 100)
-		throw RangeError("Invalid bag mass");
-	let angle = 0,
-		omega = 0,
-		twist = 0,
-		spin = 0,
-		dent = 0,
-		peak = 0,
-		rate = 0,
-		remaining = 0,
-		offset = 0,
-		height = 1.2;
-	return {
-		strike(impulseNs: number, belowPivotM: number, offsetM: number) {
-			if (
-				![impulseNs, belowPivotM, offsetM].every(Number.isFinite) ||
-				impulseNs <= 0 ||
-				impulseNs > 60 ||
-				belowPivotM < 0.92 ||
-				belowPivotM > 1.48 ||
-				Math.abs(offsetM) > 0.09
-			)
-				throw RangeError("Invalid strike");
-			height = belowPivotM;
-			peak = 0;
-			offset = offsetM;
-			omega += (impulseNs * height) / (massKg * 1.5681);
-			spin += (offset * impulseNs) / (massKg * 0.0162);
-			rate += impulseNs / 10;
-		},
-		displacement(x: number, y: number, z: number) {
-			return x < 0
-				? dent *
-						Math.exp(-((y + height) ** 2 + (z - offset) ** 2) / 0.012) *
-						(-x / 0.18)
-				: 0;
-		},
-		advance(dt: number) {
-			if (!Number.isFinite(dt) || dt < 0 || dt > 1)
-				throw RangeError("Invalid duration");
-			remaining += dt * 240;
-			while (remaining >= 1) {
-				remaining--;
-				omega -=
-					(((9.81 * 1.2) / 1.5681) * Math.sin(angle) + 0.58 * omega) / 240;
-				angle += omega / 240;
-				spin -= (12 * twist + 3 * spin) / 240;
-				twist += spin / 240;
-				rate -= (900 * dent + 46 * rate) / 240;
-				dent += rate / 240;
-				peak = Math.max(peak, Math.min(0.078, dent));
-				if (dent > 0.078) {
-					dent = 0.078;
-					rate = 0;
-				}
-			}
-			return {
-				angle,
-				twist,
-				dent,
-				peak,
-				x: 1.2 * Math.sin(angle),
-				y: -1.2 * Math.cos(angle),
-				height,
-				offset,
+				depth: p.firstContact === null ? 0 : depth,
 			};
 		},
 	};

@@ -26,12 +26,55 @@ func check_worlds() -> bool:
         world = null
     return true
 
+func check_bags() -> bool:
+    for side in [-1.0, 1.0]:
+        var bag = ClassDB.instantiate("PhysZBag")
+        if bag.open(0, 900, 46) != 5 or bag.open(35, 900, 46) != 0:
+            return false
+        if bag.strike(36, 1.2, side * 0.04) or bag.advance(-1).status != 8 or bag.advance(4294967297).status != 8:
+            return false
+        var hit = bag.advance(1)
+        var expected := 3.6 * (1.0 - 46.0 / 240) / 240
+        if hit.status or hit.angle <= 0 or hit.twist * side <= 0 or abs(hit.dent - expected) > 1e-12:
+            return false
+        var point = bag.displacement(-0.18, -1.2, side * 0.04)
+        if point.status or abs(point.dx - expected) > 1e-12:
+            return false
+        for tick in 20:
+            if bag.advance(240).status:
+                return false
+        var settled = bag.advance(0)
+        if settled.status or abs(settled.angle) >= 0.01 or abs(settled.dent) >= 0.0001:
+            return false
+        if side > 0 and (bag.close() or bag.close() or bag.advance(0).status != 2):
+            return false
+        bag = null
+    print("PHYSZ_BAG_PASS mirrored strikes and recovery")
+    return true
+
+func check_schedule() -> bool:
+    var schedule = ClassDB.instantiate("PhysZSchedule")
+    var cycle = schedule.diagnose(["view","wind","cloth"], PackedByteArray([2,0,1,0, 1,0,0,1, 1,0,1,0]))
+    if cycle.status or cycle.kind != 2 or "/".join(cycle.path) != "wind/cloth/wind":
+        return false
+    var phase = schedule.diagnose(["load","hit"], PackedByteArray([0,0,1, 1,0,0]))
+    if phase.status or phase.kind != 1 or "/".join(phase.path) != "load/hit":
+        return false
+    if schedule.diagnose(["load"], PackedByteArray([0,0])).kind != 0:
+        return false
+    if schedule.diagnose(["load"], PackedByteArray([0,2])).status != 5:
+        return false
+    if schedule.diagnose(["x","x"], PackedByteArray([0,0,0, 0,0,0])).status != 5:
+        return false
+    print("PHYSZ_SCHEDULE_PASS")
+    return true
+
 func _ready():
-    if not check_worlds():
+    if not check_worlds() or not check_bags() or not check_schedule():
         get_tree().quit(1)
         return
     var result := GDExtensionManager.unload_extension("res://physz.gdextension")
-    if result != GDExtensionManager.LOAD_STATUS_OK or ClassDB.class_exists("PhysZThermal"):
+    if result != GDExtensionManager.LOAD_STATUS_OK or ClassDB.class_exists("PhysZThermal") or ClassDB.class_exists("PhysZBag") or ClassDB.class_exists("PhysZSchedule"):
         push_error("Unload failed: " + str(result))
         get_tree().quit(2)
         return

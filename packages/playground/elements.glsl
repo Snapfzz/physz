@@ -19,87 +19,70 @@ float fbm(vec2 p){
   for(int i=0;i<5;i++){ f+=noise(p)*w; p=rot*p*2.12+11.5; w*=.5; }
   return f;
 }
-vec3 flame(vec2 p){
-  float e=sqrt(power);
-  vec3 col=vec3(.024,.028,.039);
-  if(power<=0.) return col;
-  float y=p.y-.18;
-  vec2 q=vec2(p.x,y/(.22+e*.67));
-  float glow=exp(-4.8*length(vec2(q.x,q.y*.68)));
-  col+=vec3(.58,.104,.012)*glow*e;
-  float flick=t*(.65+motion*.6);
-  for(int i=0;i<3;i++){
-    float k=float(i);
-    vec2 v=q;
-    v.x+=.11*(k-1.)+.06*sin(t*2.+k*3.)*q.y;
-    v.y*=1.+.55*abs(k-1.);
-    vec2 flow=v*vec2(7.,3.)-vec2(k*7.,flick*2.7);
-    float warp=fbm(flow*.78)-.5;
-    v.x+=warp*(.12+motion*.58)*(.3+v.y);
-    float n=fbm(flow+vec2(warp*3.,-warp*1.6)+v*vec2(5.,1.));
-    float d=1.-length(vec2(v.x*(4.8+1.7*v.y),v.y*1.46))+(n-.52)*1.65;
-    d*=smoothstep(-.045,.06,y+warp*.06);
-    float rim=smoothstep(.0,.09,d);
-    vec3 f=mix(vec3(.91,.105,.006),vec3(1.,.64,.034),smoothstep(.01,.44,d));
-    f=mix(f,vec3(1.,.99,.74),smoothstep(.34,.88,d));
-    col+=f*rim*vec3(.91,.68,.45)*(.7+.3*n);
-  }
-  for(int i=0;i<3;i++){
-    vec2 z=vec2(p.x+.04*sin(y*9.-t+float(i)),y-t*(.13+.05*float(i)))*vec2(24.,12.)+float(i)*8.;
-    vec2 cell=floor(z);
-    float seed=hash(cell);
-    vec2 offset=vec2(hash(cell+19.),hash(cell+7.))*.64+.18;
-    vec2 r=fract(z)-offset;
-    r.x+=r.y*.26*sin(17.*seed);
-    float spark=1.-smoothstep(0.,.032+.053*seed,length(r*vec2(1.,.56)));
-    float fade=exp(-8.*abs(p.x-.055*sin(6.*y-t)))*(1.-smoothstep(.1,.76,y));
-    col+=vec3(2.4,1.25,.28)*spark*step(.68,seed)*smoothstep(.0,.15,y)*fade*e;
-  }
-  vec2 rock=vec2(p.x,y)*vec2(16.,36.);
-  float n=fbm(rock*1.2);
-  float bed=1.-smoothstep(-.03,.02,y+.05+abs(p.x)*.15-.12*n);
-  float ember=pow(n,3.)*9.*exp(-9.*abs(y)-3.2*abs(p.x))*e;
-  return mix(col,vec3(.045,.031,.028)+vec3(1.7,.25,.014)*ember,bed);
+uniform sampler2D alpine, embers;
+uniform bool camp;
+
+vec3 lake(vec2 p,float x){
+  float d=.46+.12*fill-p.y;
+  // Sample the same forest edge on both sides of the reflection plane.
+  vec2 bank=vec2(x,.055+1.65*abs(d));
+  vec3 horizon=texture2D(alpine,bank).rgb;
+  if(d<=0.) return horizon;
+  vec2 q=vec2(p.x*7.,17.)/(d+.08);
+  float a=fbm(q+vec2(t*.8,t*2.))-.5;
+  float b=noise(q*2.7-t)-.5;
+  vec2 slope=vec2(b*.08,a*.65+b*.09)*(.08+motion)*smoothstep(0.,.15,d);
+  vec3 sky=texture2D(alpine,bank+slope).rgb;
+  float glint=exp(-abs(x+slope.x-.728)*48.-abs(d+slope.y-.11)*7.);
+  vec3 surface=mix(sky,vec3(.025,.105,.14),clamp(d*1.35-a*.3,.04,.86));
+  float mist=fbm(p*6.-vec2(t*.18,t*.32));
+  vec3 reflected=surface+vec3(1.,.65,.29)*glint*max(0.,a*7.)+heat*heat*mist*.22;
+  return mix(horizon,reflected,smoothstep(0.,.018,d));
 }
 
-float waves(vec2 p){
-  float a=.48, h=0.;
-  for(int i=0;i<5;i++){
-    vec2 z=p+noise(p)*.82;
-    h+=a*(sin(z.x+t*1.1)+.57*sin(z.y*1.47-t*1.4));
-    p=rot*p*2.07;
-    a*=.43;
+vec3 hearth(vec2 p,float x){
+  vec3 col=texture2D(embers,vec2(x,p.y)).rgb;
+  vec2 q=p-vec2(0.,.155);
+  float h=q.y/(.17+.64*sqrt(power));
+  float glow=power*exp(-5.*length(q));
+  col*=.68+.46*power;
+  col+=vec3(.55,.17,.025)*glow;
+  if(power>0. && h>0. && h<1.3 && abs(q.x)<.75){
+    vec2 uv=vec2(q.x*6.,h*2.8-t*2.6);
+    float bend=(fbm(uv*.78)-.5)*(.24+motion)*h;
+    float density=0.;
+    for(int i=0;i<5;i++){
+      float z=float(i)*.25-.5;
+      vec2 v=uv+vec2(bend*6.+z*9.,z*23.);
+      vec2 ribbon=v*vec2(1.85,.85)+noise(v*2.);
+      float n=fbm(ribbon);
+      float edge=length(vec3((q.x+bend)*2.55,h,z));
+      density+=smoothstep(-.06,.32,n*1.55-.21-edge)*(.4+n);
+    }
+    density*=(1.-smoothstep(.42,.7,abs(q.x)))*sqrt(power)*smoothstep(.01,.22,h+.15*(noise(p*26.)-.5)+.09*col.r)*(1.-smoothstep(.72,1.3,h));
+    // Dark foreground bark occludes the roots of the flame.
+    density*=smoothstep(.0,.13,q.y+.065*col.r);
+    vec3 light=vec3(1.)-exp(-vec3(3.1,.92,.23)*density);
+    col=1.-(1.-col)*(1.-light);
   }
-  return h;
-}
-vec3 sea(vec2 p){
-  float horizon=.42+fill*.28;
-  vec3 ray=normalize(vec3(p.x,p.y-horizon,-1.15));
-  vec3 sun=normalize(vec3(.29,.14,-1.));
-  float s=max(0.,dot(ray,sun));
-  vec3 sky=mix(vec3(.99,.79,.58),vec3(.17,.40,.61),smoothstep(-.03,.38,ray.y));
-  sky+=vec3(.88,.62,.34)*(pow(s,90.)*.6+pow(s,2400.)*2.);
-  float cloud=fbm(p*vec2(3.,13.)+t*.015);
-  sky=mix(sky,vec3(.98,.83,.72),smoothstep(.56,.8,cloud)*.55);
-  if(ray.y>=0.)return sky;
-  vec2 uv=ray.xz/(-ray.y+.003);
-  float delta=.012+min(.4,.001*length(uv));
-  float h=waves(uv);
-  vec2 slope=vec2(waves(uv+vec2(delta,0)),waves(uv+vec2(0,delta)))-h;
-  slope*=(.007+.115*motion+.025*heat)/delta;
-  vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
-  vec3 ref=reflect(ray,normal);
-  float fresnel=pow(1.-clamp(dot(-ray,normal),0.,1.),3.);
-  vec3 deep=mix(vec3(.008,.084,.136),vec3(.038,.46,.52),clamp(.49+h*.45+slope.y*.8,0.,1.));
-  vec3 reflected=mix(vec3(.83,.83,.77),vec3(.17,.43,.63),smoothstep(0.,.65,ref.y));
-  float shine=max(0.,dot(ref,sun));
-  vec3 col=mix(deep,reflected,.18+fresnel*.78);
-  col+=vec3(1.,.76,.46)*(pow(shine,100.)*.41+pow(shine,1600.)*2.6);
-  return mix(col,sky,exp(ray.y*55.)*.84);
+  if(camp){
+    float u=p.x/.235, y=p.y-.665;
+    float rim=length(vec2(u,y/.059));
+    if(abs(u)<1. && y<0. && y>-.253-.051*sqrt(1.-u*u)){
+      float metal=.07+.42*pow(abs(u),8.)+.34*exp(-80.*(u+.52)*(u+.52))+.05*hash(p);
+      col=vec3(.75,.85,1.)*metal+power*vec3(1.,.31,.045)*exp(-14.*abs(y+.29));
+    }
+    if(rim<1.) col=vec3(.045)+vec3(.14,.23,.31)*smoothstep(.0,.025,fill)*smoothstep(.0,.06,y+.057+fill*.07)*(.65+noise(p*90.+t)*heat);
+    col=mix(col,vec3(.84,.8,.72),1.-smoothstep(.018,.055,abs(rim-1.)));
+    if(y>0. && fill>0.) col+=smoothstep(.48,.83,fbm(p*9.-vec2(0.,t)))*heat*.55*exp(-u*u*2.-y*5.);
+  }
+  return col;
 }
 void main(){
   vec2 p=gl_FragCoord.xy/resolution;
-  p.x=(p.x-.5)*resolution.x/resolution.y;
-  vec3 color=water?sea(p):flame(p);
-  gl_FragColor=vec4(color,1.);
+  float aspect=resolution.x/resolution.y;
+  p.x=(p.x-.5)*aspect;
+  float x=p.x/max(1.7778,aspect)+.5;
+  vec3 rgb=water?lake(p,x+.21*max(0.,1.-aspect/1.7778)):hearth(p,x);
+  gl_FragColor=vec4(rgb,1.);
 }

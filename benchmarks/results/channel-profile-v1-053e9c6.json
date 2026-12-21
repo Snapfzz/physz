@@ -1,0 +1,186 @@
+{
+	"protocol": "channel-profile-v1",
+	"revision": "053e9c6",
+	"guest": "Darwin arm64 Apple M3 Max (Virtual), 8 vCPU, 16 GiB",
+	"build": "rustc 1.99.1 release",
+	"backend": "rust-cpu",
+	"threads": 1,
+	"warmups": 0,
+	"processPeakIncludesReplay": true,
+	"cases": [
+		{
+			"total": 12000,
+			"resident": 12000,
+			"active": 12000,
+			"moving": 4000,
+			"visible": 0,
+			"columns": 1500,
+			"stride": 3,
+			"hz": 120,
+			"maxVolumeErrorM3": 6.252776074688882e-13,
+			"maxImpulseErrorNs": 1.1641532182693481e-10,
+			"samplesUs": [
+				8224,
+				8140,
+				7753,
+				7908,
+				7905
+			],
+			"medianUs": 7908,
+			"p95Us": 8224,
+			"peakRssBytes": 3915776,
+			"replayChecksums": [
+				"13009758207029844206",
+				"14219237658423880901",
+				"3835383051170180487",
+				"16276712746145495927",
+				"13780992957823289453"
+			]
+		},
+		{
+			"total": 12000,
+			"resident": 12000,
+			"active": 12000,
+			"moving": 12000,
+			"visible": 0,
+			"columns": 3000,
+			"stride": 1,
+			"hz": 60,
+			"maxVolumeErrorM3": 0,
+			"maxImpulseErrorNs": 4.729372449219227e-11,
+			"samplesUs": [
+				11721,
+				11089,
+				10674,
+				10650,
+				10688
+			],
+			"medianUs": 10688,
+			"p95Us": 11721,
+			"peakRssBytes": 4128768,
+			"replayChecksums": [
+				"10278237988036558194",
+				"8980143868787125160",
+				"10485741522611343211",
+				"5532373777822399542",
+				"18407597853906095479"
+			]
+		},
+		{
+			"total": 100000,
+			"resident": 100000,
+			"active": 100000,
+			"moving": 100000,
+			"visible": 0,
+			"columns": 12500,
+			"stride": 1,
+			"hz": 120,
+			"maxVolumeErrorM3": 0,
+			"maxImpulseErrorNs": 1.6086687537608668e-11,
+			"samplesUs": [
+				68318,
+				66865,
+				66431,
+				66405,
+				66917
+			],
+			"medianUs": 66865,
+			"p95Us": 68318,
+			"peakRssBytes": 18153472,
+			"replayChecksums": [
+				"3178885081661908813",
+				"11137010335670974634",
+				"10979897200470757629",
+				"7674412819058471193",
+				"13371366144538757243"
+			]
+		},
+		{
+			"total": 1000000,
+			"resident": 1000000,
+			"active": 1000000,
+			"moving": 1000000,
+			"visible": 0,
+			"columns": 125000,
+			"stride": 1,
+			"hz": 120,
+			"maxVolumeErrorM3": 0,
+			"maxImpulseErrorNs": 1.3242015484138392e-8,
+			"samplesUs": [
+				668608,
+				670300,
+				673720,
+				701796,
+				678500
+			],
+			"medianUs": 673720,
+			"p95Us": 701796,
+			"peakRssBytes": 163151872,
+			"replayChecksums": [
+				"1685993558006484255",
+				"9905500302668873258",
+				"3591116124348527826",
+				"15554606109468676322",
+				"4526708834362210748"
+			]
+		},
+		{
+			"total": 1200000,
+			"resident": 1200000,
+			"active": 1200000,
+			"moving": 1200000,
+			"visible": 0,
+			"columns": 150000,
+			"stride": 1,
+			"hz": 120,
+			"maxVolumeErrorM3": 0,
+			"maxImpulseErrorNs": 1.8926357370219193e-8,
+			"samplesUs": [
+				818227,
+				822178,
+				818716,
+				809713,
+				810602
+			],
+			"medianUs": 818227,
+			"p95Us": 822178,
+			"peakRssBytes": 196476928,
+			"replayChecksums": [
+				"16937037652440120471",
+				"14058560363149301740",
+				"14423784635244872762",
+				"13878245681721362384",
+				"11827645649769637641"
+			]
+		},
+		{
+			"total": 1200000,
+			"resident": 1200000,
+			"active": 1200000,
+			"moving": 400000,
+			"visible": 0,
+			"columns": 150000,
+			"stride": 3,
+			"hz": 120,
+			"maxVolumeErrorM3": 5.435651928564766e-13,
+			"maxImpulseErrorNs": 4.889443516731262e-7,
+			"samplesUs": [
+				824921,
+				820207,
+				814970,
+				801765,
+				817316
+			],
+			"medianUs": 817316,
+			"p95Us": 824921,
+			"peakRssBytes": 196378624,
+			"replayChecksums": [
+				"4982129399787764209",
+				"16824291113571368389",
+				"9778739291778323523",
+				"4721393924058913649",
+				"3765699023385099086"
+			]
+		}
+	]
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initSync } from "../dist/sdk/bridge.js";
-import { initialize } from "../dist/sdk/runtime.js";
+import { initialize, initializeThermal } from "../dist/sdk/runtime.js";
 import { pairStep } from "./thermal.ts";
 
 const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
@@ -10,7 +10,21 @@ const loading = initialize(controller.signal);
 controller.abort();
 await assert.rejects(loading);
 await assert.rejects(initialize(undefined, new Uint8Array()));
+await assert.rejects(initializeThermal(controller.signal));
+await assert.rejects(initializeThermal(undefined, new Uint8Array()));
+const heat = await initializeThermal();
 const sdk = await initialize();
+const pair = [heat.create(json), sdk.create(json)];
+try {
+	for (const w of pair)
+		w.enqueue({ tick: 120, link: "ab", kind: "contact", value: false });
+	for (let tick = 1; tick <= 300; tick++) {
+		for (const w of pair) w.step();
+		assert.deepEqual(pair[0].readState(), pair[1].readState());
+	}
+} finally {
+	for (const w of pair) w.dispose();
+}
 const world = sdk.create(json);
 const initial = world.readState();
 initial.temperaturesK.fill(0);
@@ -105,7 +119,7 @@ assert.deepEqual(commits, [1]);
 assert.equal(broken.readState().tick, 1);
 broken.dispose();
 
-import { advance } from "../packages/playground/model.ts";
+import { advance } from "./water-reference.ts";
 
 let water = { kg: 1, c: 20, joules: 0 },
 	reference: { kg: number; c: number } = water;
@@ -223,7 +237,124 @@ assert.ok(hit.dent > 0 && hit.angle > 0 && hit.twist > 0);
 assert.ok(
 	bag.displacement(-0.18, -1.2, 0.04) > bag.displacement(-0.18, -1, 0.04),
 );
+assert.ok(hit.peak > hit.dent);
+bag.strike(1, 1.2, 0.04);
+assert.equal(bag.advance(0).peak, hit.dent);
+assert.equal(bag.advance(1 / 240).peak, hit.dent);
 for (let i = 0; i < 20; i++) bag.advance(1);
 assert.ok(
 	Math.abs(bag.advance(0).angle) < 0.01 && bag.advance(0).dent < 0.0001,
 );
+
+bag.dispose();
+bag.dispose();
+assert.throws(() => bag.advance(0));
+
+const singleSource = readFileSync(
+	"benchmarks/fixtures/single-body.json",
+	"utf8",
+);
+const single = sdk.create(singleSource);
+try {
+	for (let tick = 0; tick < 300; tick++) single.step();
+	assert.equal(single.readState().tick, 300);
+	assert.deepEqual([...single.readState().temperaturesK], [293.15]);
+} finally {
+	single.dispose();
+}
+for (const key of ["schemaVersion", "hz", "upAxis", "modules"]) {
+	const invalid = JSON.parse(singleSource);
+	delete invalid[key];
+	assert.throws(() => sdk.create(JSON.stringify(invalid)));
+}
+for (const key of ["id", "temperatureK", "heatCapacityJPerK"]) {
+	const invalid = JSON.parse(singleSource);
+	delete invalid.modules[0].bodies[0][key];
+	assert.throws(() => sdk.create(JSON.stringify(invalid)));
+}
+
+for (const [c, watts, seconds] of [
+	[0, 2400, 200],
+	[100, 0, 2400],
+	[10, 100, 600],
+]) {
+	const initial = { kg: 1, c };
+	const expected = heat.sample(initial, watts, 0, seconds, "water@2");
+	let state = initial;
+	for (let i = 0; i < seconds; i++)
+		state = heat.sample(state, watts, 0, 1, "water@2");
+	assert(
+		Math.abs(state.c - expected.c) < 1e-9 &&
+			Math.abs(state.kg - expected.kg) < 1e-12,
+	);
+	const legacy = heat.sample(initial, watts, 0, seconds);
+	assert(state.kg !== legacy.kg || state.c !== legacy.c);
+}
+await import("./sdk-water.ts");
+const powers = readFileSync("benchmarks/fixtures/water-power-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(powers.length, 12);
+for (const row of powers) {
+	const [kg, c, watts, air, expected] = row.split(" ").map(Number);
+	const read = () => heat.waterNetWatts({ kg, c }, watts, air);
+	if (expected === -9999) assert.throws(read, RangeError);
+	else assert.equal(read(), expected);
+}
+
+const shots = readFileSync("benchmarks/fixtures/shot-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(shots.length, 6);
+for (const row of shots) {
+	const [restitution, friction, ticks, ...expected] = row
+		.split(" ")
+		.map(Number);
+	const shot = sdk.launchSphere({
+		gravity: 8,
+		restitution,
+		friction,
+		rolling: 0.125,
+		massKg: 2,
+		radiusM: 0.5,
+		heightM: 1,
+		angleDegrees: 0,
+		impulseNs: 14,
+	});
+	try {
+		const depth = shot.sandDepth(200);
+		assert.equal(depth, 0.04);
+		assert.equal(shot.sandDepth(100), 0.049);
+		assert.equal(shot.sandOffset(depth, 3.5, 0), 0);
+		let remaining = ticks;
+		while (remaining > 120) {
+			shot.advance(1);
+			remaining -= 120;
+		}
+		const p = shot.advance(remaining / 120);
+		if (p.firstContact !== null) {
+			assert.throws(() => shot.sandDepth(200));
+			assert(Math.abs(shot.sandOffset(depth, 3.5, 0) + depth) < 1e-9);
+			const rim = shot.sandOffset(depth, 3.8, 0.3);
+			assert(Math.abs(rim - 0.024 * Math.exp(-6.5)) < 1e-9);
+		}
+		const pose = [
+			p.x,
+			p.y - 0.5,
+			p.rotationZ,
+			p.vx,
+			p.vy,
+			p.spin,
+			p.firstContact ?? -1,
+			p.impacts,
+			p.theory,
+			p.speed,
+			Number(p.resting),
+		];
+		assert.equal(pose.length, expected.length);
+		for (const [i, value] of pose.entries())
+			assert(Math.abs(value - expected[i]) < 1e-9, row);
+	} finally {
+		shot.dispose();
+	}
+}

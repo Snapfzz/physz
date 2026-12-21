@@ -3,34 +3,43 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "license": "Apache-2.0",
   "packageManager": "bun@1.4.5",
   "workspaces": ["packages/*"],
   "scripts": {
     "build": "cargo build --workspace --locked && tsc --target es2022 --moduleResolution bundler --module esnext --strict --noEmit --skipLibCheck packages/sdk/index.ts",
-    "test": "cargo test --workspace --locked && bun test ./benchmarks/preset.test.ts",
+    "test": "cargo test --workspace --locked && bun test ./benchmarks/water-release.test.ts ./benchmarks/birch.test.ts ./benchmarks/preset.test.ts ./benchmarks/solar-release.test.ts",
     "eval": "node --test benchmarks/thermal.test.ts benchmarks/campfire.test.ts",
     "parity": "node benchmarks/parity.ts",
     "parity:solvers": "node benchmarks/solver-parity.ts",
     "native": "bun benchmarks/native.ts",
     "unity": "bun benchmarks/unity.ts",
     "godot": "bash benchmarks/godot/run.sh",
-    "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/budget.ts",
+    "unreal:adapter": "bash benchmarks/unreal.sh",
+    "visual": "node benchmarks/visual.ts",
+    "water:check": "bun run sdk && node benchmarks/release.ts --water-only",
+    "release:check": "bun run candidate && node benchmarks/release.ts",
+    "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/sdk-load.ts && node benchmarks/budget.ts",
     "sdk": "bun packages/sdk/build.ts",
     "playground": "bun run sdk && bun packages/playground/build.ts",
     "benchmark": "bun run eval && node benchmarks/run.ts",
+    "benchmark:water": "bun run eval && bun run sdk && node benchmarks/run.ts --water-sdk",
+    "benchmark:cloth": "node benchmarks/cloth-profile.ts",
     "format": "cargo fmt --all && biome format --write packages/sdk packages/playground/*.ts benchmarks/*.ts",
     "lint": "bun benchmarks/sources.ts && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk packages/playground/*.ts benchmarks/*.ts",
-    "check": "bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts"
+    "check": "node benchmarks/requirements.ts && bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts && node benchmarks/scene.ts && node benchmarks/framework.ts && node benchmarks/evidence.ts && node benchmarks/environment.ts && node benchmarks/cloth.ts && node benchmarks/world.ts"
   },
   "devDependencies": {
-    "cannon-es": "0.20.0",
+    "@biomejs/biome": "2.3.8",
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@types/bun": "1.4.5",
     "@types/three": "0.180.0",
-    "@dimforge/rapier3d-compat": "0.21.0",
+    "cannon-es": "0.20.0",
+    "monaco-editor": "0.52.2",
     "three": "0.180.0",
-    "@biomejs/biome": "2.3.8",
     "typescript": "5.9.3"
   }
 }

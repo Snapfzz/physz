@@ -26,6 +26,18 @@ pub struct Projectile {
     pub speed: f64,
 }
 
+fn positive(value: f64) -> bool {
+    value.is_finite() && value > 0.
+}
+
+fn valid_contact(restitution: f64, friction: f64, rolling: f64) -> bool {
+    (0.0..1.).contains(&restitution) && positive(friction) && positive(rolling)
+}
+
+pub fn valid_sand(restitution: f64, friction: f64, rolling: f64, stopping: f64) -> bool {
+    valid_contact(restitution, friction, rolling) && positive(stopping)
+}
+
 impl Projectile {
     pub fn launch(
         hz: NonZeroU32,
@@ -36,19 +48,10 @@ impl Projectile {
         direction: [f64; 2],
         impulse: f64,
     ) -> Option<Self> {
-        if ![
-            surface.gravity,
-            mass,
-            radius,
-            height,
-            impulse,
-            surface.friction,
-            surface.rolling,
-        ]
-        .iter()
-        .all(|v| v.is_finite() && *v > 0.)
-            || !(0.0..=1.).contains(&surface.restitution)
-            || surface.restitution == 1.
+        if ![surface.gravity, mass, radius, height, impulse]
+            .into_iter()
+            .all(positive)
+            || !valid_contact(surface.restitution, surface.friction, surface.rolling)
             || !direction.iter().all(|v| (0.0..=1.).contains(v))
             || (direction[0] * direction[0] + direction[1] * direction[1] - 1.).abs() > 1e-10
         {
@@ -77,6 +80,29 @@ impl Projectile {
             speed,
         })
     }
+    /// Illustrative shot-put profile, evaluated from the launch state only.
+    pub fn sand_depth(&self, stopping: f64) -> Option<f64> {
+        if !positive(stopping) || self.first_contact.is_some() {
+            return None;
+        }
+        let speed2 = self.vy * self.vy + 2. * self.surface.gravity * self.clearance;
+        Some((speed2 / (2. * stopping)).min(0.049))
+    }
+
+    pub fn sand_offset(&self, depth: f64, x: f64, z: f64) -> Option<f64> {
+        if !(0.0..=0.049).contains(&depth) || !x.is_finite() || !z.is_finite() {
+            return None;
+        }
+        let Some(first) = self.first_contact else {
+            return Some(0.);
+        };
+        let q = ((x - first).powi(2) + z * z) / 0.018;
+        if !q.is_finite() {
+            return Some(0.);
+        }
+        Some(depth * (0.16 * q - 1.) * (-0.65 * q).exp())
+    }
+
     pub fn resting(&self) -> bool {
         self.clearance == 0. && self.vy == 0. && self.vx == 0. && self.spin == 0.
     }

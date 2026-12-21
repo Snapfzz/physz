@@ -26,3 +26,5 @@ echo "custom_template/debug=\"$GODOT_TEMPLATE\"" >> "$project/export_presets.cfg
 "$GODOT_EDITOR" --headless --path "$project" --export-release macOS "$out/PhysZCheck.app"
 "$out/PhysZCheck.app/Contents/MacOS/PhysZCheck" --headless --quit-after 60 2>&1 | tee "$out/player.log"
 grep -Fxq 'PHYSZ_GODOT_PASS 100 worlds 30000 steps unloaded' "$out/player.log"
+grep -Fxq 'PHYSZ_BAG_PASS mirrored strikes and recovery' "$out/player.log"
+grep -Fxq 'PHYSZ_SCHEDULE_PASS' "$out/player.log"

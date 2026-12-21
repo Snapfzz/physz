@@ -1,0 +1,7 @@
+{"protocol":"solar-timing-v1","id":"tbl173","samples":48,"offsetSeconds":[-60,0,60],"biasWm2":[-7.9285875979945315,-6.9899163627754675,-6.055698983308737]}
+{"protocol":"solar-timing-v1","id":"dra173","samples":49,"offsetSeconds":[-60,0,60],"biasWm2":[-23.67438841935423,-22.710251921194516,-21.75665933046031]}
+{"protocol":"solar-timing-v1","id":"dra180","samples":49,"offsetSeconds":[-60,0,60],"biasWm2":[-22.835802867245953,-21.592748675233377,-20.36058041926967]}
+{"protocol":"solar-timing-v1","id":"gwn180","samples":49,"offsetSeconds":[-60,0,60],"biasWm2":[-16.688252149388774,-16.638575254972338,-16.59641392239743]}
+{"protocol":"solar-timing-v1","id":"dra356","samples":49,"offsetSeconds":[-60,0,60],"biasWm2":[1.12755554036051,1.1328271853668737,1.138060511733408]}
+{"protocol":"solar-timing-v1","id":"gwn173","samples":49,"offsetSeconds":[-60,0,60],"biasWm2":[-20.323249120690036,-20.352630332041787,-20.388451130846143]}
+{"protocol":"solar-timing-v1","id":"gwn356","samples":49,"offsetSeconds":[-60,0,60],"biasWm2":[3.808531831665761,3.6967565332743213,3.578632859391453]}

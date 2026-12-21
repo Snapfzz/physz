@@ -11,6 +11,10 @@ The thermal candidate remains private. Engineering checks do not authorize publi
 | F18 | PERF-1–3 | PhysZ 497af6a. [Candidate report](../../benchmarks/results/sdk-pair-v2-497af6a.json) and [reference](../../benchmarks/results/sdk-pair-v2-f8bcf31.json). The 100-pair p95 includes input and snapshot copies. Gzip refers to the five loaded ESM files. Report memory separately. No absolute memory ceiling has been approved. |
 | F19 | REL-1–4 | Same revision. Clean locked build, 34 tests, SDK lifecycle checks, 7,200 parity comparisons, notice generation, two offline installations and removals passed. The reference is provisional and requires review before release. |
 
+## Framework release check
+
+For a framework release including World radiation, run `bun run release:check` after the locked install. After the offline candidate passes, run all four gates in sequence even if one fails. Each run writes gate output and the release-checks-v1 summary to a fresh ignored `benchmarks/reports/<commit>-<suffix>/release.log`. Archive it outside the checkout before cleanup. Require water-rust, water-reference, water-sdk, solar and review with an empty failed list. The water-only command covers just the first three gates. A nonzero exit blocks acceptance. Preserve the `surfrad-closure-v1` JSON line with the tested commit even on failure. Require all seven distinct site and day combinations, adequate coverage and `accepted: true`. The 2023 fixtures contain 49 timestamps per case. Table Mountain starts at minute 840 UTC with ten-minute spacing and excludes minute 1270. All other cases start at minute 960 with five-minute spacing and no exclusions. Archive all seven solar-timing-v1 records alongside closure, including minutesUTC and fluxWm2 for independent scoring. A missing report leaves the review incomplete. Complete the remaining manual reviews and RB-003 before publishing.
+
 ## Reproduce
 
 1. In an isolated, clean checkout follow [RB-001](RB-001-check.md). Run `bun install --frozen-lockfile` then `bun run candidate`. Save the final JSON outside the checkout. Reject incomplete reports, p95 at or above the configured 100-pair limit or compressed growth over the configured threshold. Review changes to the file list, workload and machine before accepting comparisons.
@@ -23,3 +27,96 @@ The thermal candidate remains private. Engineering checks do not authorize publi
 Schema 1 and the public command format remain unchanged. No preset migration is required. A future incompatible change needs a new schema identifier, a tested conversion, a deprecation window and owner approval. Retain the original input for rollback.
 
 Presets are limited to 4 MiB and elapsed catch-up to 3,600 ticks. The runtime caps pending commands plus undrained events at 65,536. The SDK caps recorded commands at one million per reset. Export the recording before resetting. These are initial safety limits for local testing. They do not establish production capacity. Never publish private recordings.
+
+## Distribution review at e060f77
+
+The [0.0.1 inventory](../../benchmarks/results/sdk-distribution-v1-e060f77.json) covers 37 files on macOS arm64. The sum of individually compressed sizes is 234,491 bytes. The candidate installed, compiled, executed and removed the package twice. The consumer exercised thermal contact, an empty World v2 tick and a 10 mm rain budget over 100 m² yielding 1 m³.
+
+For a new candidate, retain the JSON line with protocol `sdk-distribution-v1` from `bun run candidate`. Verify a clean tree, exact revision, matching package version and successful second installation. Compare the sorted file list before comparing bytes. Review added or removed files and changes in compression runtime separately. Keep the thermal comparison under `sdk-pair-v2`. Record approval and the absolute limit separately before enabling a distribution gate. This sample remains unapproved.
+
+## First-step delivery review at b3759a9
+
+After the build, run `node benchmarks/sdk-load.ts` on the clean checkout. The candidate script includes this check. Each fresh Node process records SDK module loads through its first successful step and disposal. Inspect [per-module results](../../benchmarks/results/sdk-load-v1-b3759a9.json) alongside the [distribution inventory](../../benchmarks/results/sdk-distribution-v1-b3759a9.json). Both sum files compressed individually. They use different runtimes and scopes.
+
+| Node 26.14.0 workload | Modules | Gzip bytes |
+| --- | ---: | ---: |
+| Thermal pair through runtime | 8 | 194655 |
+| Suspended bag through runtime | 8 | 194655 |
+| Empty World v2 through world entry | 7 | 110033 |
+
+The original five-file thermal comparison covers 97383 bytes here. The shared bag dependency imports bindings.js, links.js and linkbytes.js even for thermal-only consumers, adding 97272 bytes. Keep the historical gate for comparable files. Flag first-step size for review before release and investigate splitting optional features while preserving synchronous callers. The 15% historical comparison cannot certify first-step delivery.
+
+The Bun inventory covers 39 files totaling 376483 individually compressed bytes. Its file set differs from e060f77. Neither inventory is an approved baseline. These figures exclude HTTP overhead, bundler transformations and caching. External file reads outside Node module loading require separate instrumentation if WASM stops being embedded.
+
+## Thermal initialization at 115a63c
+
+The [first-step inventory](../../benchmarks/results/sdk-load-v1-115a63c.json) compares the same fixture in fresh Node processes. The full initializer loads eight modules totaling 194814 individually gzipped bytes. The thermal-only initializer loads five totaling 97125 bytes. The 97689 byte saving applies to that entry path. Boxing uses the full path and the empty World v2 workload loads 110450 bytes. The [package inventory](../../benchmarks/results/sdk-distribution-v1-115a63c.json) totals 376695 bytes, up 212 bytes from b3759a9. Both baselines await review. The candidate rejects thermal-only loads of bindings.js, links.js or linkbytes.js. Browser bundling and network transfer require independent measurement.
+
+## Browser verification at 472f117
+
+[Six browser cases](../../benchmarks/results/sdk-browser-load-v1-472f117.json) using the [HTTP protocol](../../benchmarks/README.md#browser-delivery-through-the-first-thermal-step) on macOS arm64 reproduced the Node module totals. Chromium, Firefox and WebKit each requested 194814 gzip body bytes across eight modules with `initialize()` and 97125 across five modules with `initializeThermal()`. Both paths produced identical first-step temperatures in each engine. This headless loopback check covers the unbundled SDK. It leaves production network and mobile device evidence open.
+
+For water property review run `bun run water:check`. The Rust
+default, standalone TypeScript reference and rebuilt SDK must meet the property limits.
+In the release summary, `water.water-rust` reports liquid intervals by
+profile and `bothVaporization` requires both latent heat checks.
+`water.water-reference` combines liquid and vaporization checks per profile.
+A false value means the required passing test was absent or failed.
+`water.water-sdk` requires both pulse directions and latent heat per profile.
+Its `fullIntervals` field covers 26 directed water@2 energy intervals.
+The candidate also checks that the legacy miss stays confined to 80–100 °C.
+Passing the experimental profile does not waive the default profile failure.
+
+### Browser recheck at 781c2f6
+
+The [HTTP run](../../benchmarks/results/sdk-browser-load-v1-781c2f6.json)
+and [offline retry](../../benchmarks/results/sdk-browser-offline-v1-781c2f6.json)
+passed Chromium, Firefox and WebKit on Darwin arm64. Follow the
+[offline protocol](../../benchmarks/README.md#browser-offline-initialization).
+The first harness selected a fixed clock for elapsed calls and returned
+MixedMode. The corrected harness uses a one-tick elapsed cap throughout.
+No offline requests occurred after preload. This checks recovery from
+incompatible thermal bytes, not missing ESM modules or graphics support.
+
+Against the [historical sample](../../benchmarks/results/sdk-browser-load-v1-472f117.json),
+the identical full module set grew from 194814 to 323922 gzip bytes
+(+66.3%). Thermal-only grew from 97125 to 97304 (+0.18%). Subtracting
+the thermal path attributes 128929 of 129108 additional bytes to
+bindings.js, links.js and linkbytes.js together. The [file inventory](../../benchmarks/results/sdk-load-v1-781c2f6.json)
+measures linkbytes.js alone at 219213 gzip bytes in the new build.
+Keep distribution review open. The historical sample is unapproved.
+The five-file budget cannot certify this eight-file path. Evaluate
+separating mechanics bindings by consumer before setting ceilings.
+
+### Bag WASM at 7616be1
+
+The SDK now loads the suspended bag adapter separately from the World
+bindings. Keep using initialize() for the synchronous suspendedBag factory.
+The typed bindings.js entry still exports both groups. Direct consumers
+of the generated links.js glue must switch to bagbridge.js for SuspendedBag
+and initialize it with its matching bytes. Prefer the SDK factory.
+
+[Previous startup](../../benchmarks/results/sdk-load-v1-781c2f6.json)
+and [new startup](../../benchmarks/results/sdk-load-v1-7616be1.json)
+use sdk-load-v1 on Darwin arm64, Node 26.14.0. Each row measures the
+sum of individually gzipped modules through the first step.
+
+| Workload | Previous bytes | New bytes |
+| --- | ---: | ---: |
+| Full thermal | 323922 | 116727 |
+| Thermal only | 97304 | 97301 |
+| Bag | 323922 | 116727 |
+| Empty World | 248690 | 246267 |
+
+[HTTP measurements](../../benchmarks/results/sdk-browser-load-v1-7616be1.json)
+match the thermal rows on Chromium, Firefox and WebKit. All six
+[offline checks](../../benchmarks/results/sdk-browser-offline-v1-7616be1.json)
+passed after preloading the respective graphs. Browser tests exercise
+thermal initialization. The bag strike runs in Node.
+
+The entire [distribution before](../../benchmarks/results/sdk-distribution-v1-902f125.json)
+and [after](../../benchmarks/results/sdk-distribution-v1-7616be1.json)
+grew from 609900 to 639765 individually gzipped bytes (+4.9%).
+The split adds another generated bridge and WASM artifact. Use the
+complete inventory for vendoring decisions, including embedded and raw
+artifacts. Both samples remain unapproved pending consumer review.

@@ -34,13 +34,17 @@ pub fn replay(scenario: &str, inputs: &[f64]) -> Option<Vec<f64>> {
                 trace.extend(world.temperatures());
             }
         }
-        "campfire-v1" => {
+        "campfire-v1" | "campfire-v2" => {
             let mut water = Water {
                 kg: 1.0,
                 celsius: 20.0,
             };
             for &watts in inputs {
-                water = water.advance(watts, 20.0, 1.0)?;
+                water = if scenario == "campfire-v2" {
+                    water.advance_v2(watts, 20.0, 1.0)?
+                } else {
+                    water.advance(watts, 20.0, 1.0)?
+                };
                 trace.extend([water.celsius, water.kg]);
             }
         }
@@ -63,8 +67,29 @@ mod input;
 pub mod world;
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn water_net_watts(kg: f64, celsius: f64, watts: f64, air: f64) -> Option<f64> {
+    Water { kg, celsius }.net_watts(watts, air)
+}
+
 pub fn thermal_sample(kg: f64, celsius: f64, watts: f64, air: f64, dt: f64) -> Option<Vec<f64>> {
-    let water = Water { kg, celsius }.advance(watts, air, dt)?;
+    thermal_sample_model(kg, celsius, watts, air, dt, false)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(js_name=thermal_sample))]
+pub fn thermal_sample_model(
+    kg: f64,
+    celsius: f64,
+    watts: f64,
+    air: f64,
+    dt: f64,
+    variable: bool,
+) -> Option<Vec<f64>> {
+    let initial = Water { kg, celsius };
+    let water = if variable {
+        initial.advance_v2(watts, air, dt)
+    } else {
+        initial.advance(watts, air, dt)
+    }?;
     Some(vec![water.kg, water.celsius, watts * dt])
 }
 
@@ -132,6 +157,16 @@ impl SphereFlight {
         .map(Self)
         .ok_or_else(|| "Invalid launch".into())
     }
+    pub fn sand_depth(&self, stopping: f64) -> Result<f64, String> {
+        self.0
+            .sand_depth(stopping)
+            .ok_or_else(|| "Invalid sand depth".into())
+    }
+    pub fn sand_offset(&self, depth: f64, x: f64, z: f64) -> Result<f64, String> {
+        self.0
+            .sand_offset(depth, x, z)
+            .ok_or_else(|| "Invalid sand offset".into())
+    }
     pub fn advance(&mut self, ticks: u32) -> Result<Vec<f64>, String> {
         if ticks > 120 {
             return Err("Tick limit".into());
@@ -153,5 +188,40 @@ impl SphereFlight {
             s.speed,
             if s.resting() { 1. } else { 0. },
         ])
+    }
+}
+
+#[test]
+fn shot_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/shot-v1.txt").lines() {
+        let row: Vec<f64> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let mut shot =
+            SphereFlight::launch(&[8., row[0], row[1], 0.125, 2., 0.5, 1., 1., 0., 14.]).unwrap();
+        let depth = shot.sand_depth(200.).unwrap();
+        assert_eq!(depth, 0.04);
+        assert_eq!(shot.sand_depth(100.).unwrap(), 0.049);
+        assert_eq!(shot.sand_offset(depth, 3.5, 0.).unwrap(), 0.);
+        let mut ticks = row[2] as u32;
+        while ticks > 120 {
+            shot.advance(120).unwrap();
+            ticks -= 120;
+        }
+        let pose = shot.advance(ticks).unwrap();
+        if pose[6] >= 0. {
+            assert!(shot.sand_depth(200.).is_err());
+            assert!((shot.sand_offset(depth, 3.5, 0.).unwrap() + depth).abs() < 1e-9);
+            let rim = shot.sand_offset(depth, 3.8, 0.3).unwrap();
+            assert!((rim - 0.024 * (-6.5_f64).exp()).abs() < 1e-9);
+        }
+        assert_eq!(pose.len(), row.len() - 3);
+        for (actual, expected) in pose.iter().zip(&row[3..]) {
+            assert!(
+                (actual - expected).abs() < 1e-9,
+                "{line}: {actual} vs {expected}"
+            );
+        }
     }
 }

@@ -1,0 +1,210 @@
+[
+  {
+    "protocol": "sdk-load-v1",
+    "schema": 1,
+    "workload": "thermal",
+    "version": "0.0.1",
+    "sha": "781c2f68fe90bb1019f326e0213bd95fc2b0e15a",
+    "dirty": false,
+    "timestamp": "2026-12-21T11:08:23.938Z",
+    "runtime": "v26.14.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 1,
+    "files": [
+      {
+        "file": "bindings.js",
+        "bytes": 8689,
+        "gzipBytes": 2740
+      },
+      {
+        "file": "bridge.js",
+        "bytes": 10869,
+        "gzipBytes": 2823
+      },
+      {
+        "file": "embedded.js",
+        "bytes": 218941,
+        "gzipBytes": 90255
+      },
+      {
+        "file": "index.js",
+        "bytes": 62,
+        "gzipBytes": 74
+      },
+      {
+        "file": "linkbytes.js",
+        "bytes": 586265,
+        "gzipBytes": 219213
+      },
+      {
+        "file": "links.js",
+        "bytes": 31506,
+        "gzipBytes": 4665
+      },
+      {
+        "file": "preset.js",
+        "bytes": 4659,
+        "gzipBytes": 1389
+      },
+      {
+        "file": "runtime.js",
+        "bytes": 9014,
+        "gzipBytes": 2763
+      }
+    ],
+    "individualGzipBytes": 323922,
+    "baseline": "unreviewed"
+  },
+  {
+    "protocol": "sdk-load-v1",
+    "schema": 1,
+    "workload": "thermal-only",
+    "version": "0.0.1",
+    "sha": "781c2f68fe90bb1019f326e0213bd95fc2b0e15a",
+    "dirty": false,
+    "timestamp": "2026-12-21T11:08:24.040Z",
+    "runtime": "v26.14.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 1,
+    "files": [
+      {
+        "file": "bridge.js",
+        "bytes": 10869,
+        "gzipBytes": 2823
+      },
+      {
+        "file": "embedded.js",
+        "bytes": 218941,
+        "gzipBytes": 90255
+      },
+      {
+        "file": "index.js",
+        "bytes": 62,
+        "gzipBytes": 74
+      },
+      {
+        "file": "preset.js",
+        "bytes": 4659,
+        "gzipBytes": 1389
+      },
+      {
+        "file": "runtime.js",
+        "bytes": 9014,
+        "gzipBytes": 2763
+      }
+    ],
+    "individualGzipBytes": 97304,
+    "baseline": "unreviewed"
+  },
+  {
+    "protocol": "sdk-load-v1",
+    "schema": 1,
+    "workload": "bag",
+    "version": "0.0.1",
+    "sha": "781c2f68fe90bb1019f326e0213bd95fc2b0e15a",
+    "dirty": false,
+    "timestamp": "2026-12-21T11:08:24.169Z",
+    "runtime": "v26.14.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 1,
+    "files": [
+      {
+        "file": "bindings.js",
+        "bytes": 8689,
+        "gzipBytes": 2740
+      },
+      {
+        "file": "bridge.js",
+        "bytes": 10869,
+        "gzipBytes": 2823
+      },
+      {
+        "file": "embedded.js",
+        "bytes": 218941,
+        "gzipBytes": 90255
+      },
+      {
+        "file": "index.js",
+        "bytes": 62,
+        "gzipBytes": 74
+      },
+      {
+        "file": "linkbytes.js",
+        "bytes": 586265,
+        "gzipBytes": 219213
+      },
+      {
+        "file": "links.js",
+        "bytes": 31506,
+        "gzipBytes": 4665
+      },
+      {
+        "file": "preset.js",
+        "bytes": 4659,
+        "gzipBytes": 1389
+      },
+      {
+        "file": "runtime.js",
+        "bytes": 9014,
+        "gzipBytes": 2763
+      }
+    ],
+    "individualGzipBytes": 323922,
+    "baseline": "unreviewed"
+  },
+  {
+    "protocol": "sdk-load-v1",
+    "schema": 1,
+    "workload": "world",
+    "version": "0.0.1",
+    "sha": "781c2f68fe90bb1019f326e0213bd95fc2b0e15a",
+    "dirty": false,
+    "timestamp": "2026-12-21T11:08:24.314Z",
+    "runtime": "v26.14.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "samples": 1,
+    "files": [
+      {
+        "file": "application.js",
+        "bytes": 18466,
+        "gzipBytes": 4662
+      },
+      {
+        "file": "bindings.js",
+        "bytes": 8689,
+        "gzipBytes": 2740
+      },
+      {
+        "file": "evidence.js",
+        "bytes": 5667,
+        "gzipBytes": 1796
+      },
+      {
+        "file": "linkbytes.js",
+        "bytes": 586265,
+        "gzipBytes": 219213
+      },
+      {
+        "file": "links.js",
+        "bytes": 31506,
+        "gzipBytes": 4665
+      },
+      {
+        "file": "scene.js",
+        "bytes": 3922,
+        "gzipBytes": 1377
+      },
+      {
+        "file": "world.js",
+        "bytes": 67279,
+        "gzipBytes": 14237
+      }
+    ],
+    "individualGzipBytes": 248690,
+    "baseline": "unreviewed"
+  }
+]

@@ -90,3 +90,34 @@ impl Clock {
         Ok((next, (ticks.floor() - run) / hz))
     }
 }
+
+/// Bounded application dispatch. Output: ticks to run, fractional tick, skipped seconds.
+pub fn plan(hz: u32, limit: u32, fraction: f64, seconds: f64) -> Option<[f64; 3]> {
+    if !(1..=3600).contains(&hz)
+        || !(1..=3600).contains(&limit)
+        || !(0.0..1.0).contains(&fraction)
+        || !(0.0..=1.0).contains(&seconds)
+    {
+        return None;
+    }
+    let mut clock = Clock::new(hz, Mode::Elapsed(NonZeroU32::new(limit)?)).ok()?;
+    clock.fraction = fraction;
+    let (next, skipped) = clock.advance(seconds).ok()?;
+    Some([next.tick as f64, next.fraction, skipped])
+}
+
+#[test]
+fn dispatch_v1() {
+    for row in include_str!("../../../benchmarks/fixtures/dispatch-v1.txt").lines() {
+        let v: Vec<f64> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        assert_eq!(v.len(), 7);
+        let actual = plan(v[0] as u32, v[1] as u32, v[2], v[3]);
+        if v[4] < 0.0 {
+            assert!(actual.is_none());
+            continue;
+        }
+        for (a, b) in actual.unwrap().iter().zip(&v[4..]) {
+            assert!((a - b).abs() < 1e-13);
+        }
+    }
+}

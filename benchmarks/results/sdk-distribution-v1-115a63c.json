@@ -1,0 +1,211 @@
+{
+  "protocol": "sdk-distribution-v1",
+  "version": "0.0.1",
+  "sha": "115a63c54f6609218e0c3cd8ec453b1952589883",
+  "schema": 1,
+  "timestamp": "2026-12-21T00:21:58.538Z",
+  "dirty": false,
+  "samples": 1,
+  "runtime": "1.4.5",
+  "platform": "darwin",
+  "arch": "arm64",
+  "files": [
+    {
+      "file": "LICENSE",
+      "bytes": 11358,
+      "gzipBytes": 3956
+    },
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "bytes": 19931,
+      "gzipBytes": 1989
+    },
+    {
+      "file": "application.d.ts",
+      "bytes": 2645,
+      "gzipBytes": 963
+    },
+    {
+      "file": "application.js",
+      "bytes": 15614,
+      "gzipBytes": 4135
+    },
+    {
+      "file": "bindings.d.ts",
+      "bytes": 2378,
+      "gzipBytes": 668
+    },
+    {
+      "file": "bindings.js",
+      "bytes": 2345,
+      "gzipBytes": 912
+    },
+    {
+      "file": "bridge.d.ts",
+      "bytes": 4336,
+      "gzipBytes": 1171
+    },
+    {
+      "file": "bridge.js",
+      "bytes": 15897,
+      "gzipBytes": 3519
+    },
+    {
+      "file": "bridge_bg.wasm",
+      "bytes": 163039,
+      "gzipBytes": 66583
+    },
+    {
+      "file": "bridge_bg.wasm.d.ts",
+      "bytes": 2035,
+      "gzipBytes": 382
+    },
+    {
+      "file": "cloth.d.ts",
+      "bytes": 2227,
+      "gzipBytes": 749
+    },
+    {
+      "file": "cloth.js",
+      "bytes": 18984,
+      "gzipBytes": 4688
+    },
+    {
+      "file": "embedded.d.ts",
+      "bytes": 36,
+      "gzipBytes": 56
+    },
+    {
+      "file": "embedded.js",
+      "bytes": 217413,
+      "gzipBytes": 90867
+    },
+    {
+      "file": "environment.d.ts",
+      "bytes": 7603,
+      "gzipBytes": 1774
+    },
+    {
+      "file": "environment.js",
+      "bytes": 15320,
+      "gzipBytes": 4378
+    },
+    {
+      "file": "evidence.d.ts",
+      "bytes": 5753,
+      "gzipBytes": 1086
+    },
+    {
+      "file": "evidence.js",
+      "bytes": 5667,
+      "gzipBytes": 1811
+    },
+    {
+      "file": "index.d.ts",
+      "bytes": 641,
+      "gzipBytes": 347
+    },
+    {
+      "file": "index.js",
+      "bytes": 62,
+      "gzipBytes": 74
+    },
+    {
+      "file": "linkbytes.d.ts",
+      "bytes": 36,
+      "gzipBytes": 56
+    },
+    {
+      "file": "linkbytes.js",
+      "bytes": 236517,
+      "gzipBytes": 94266
+    },
+    {
+      "file": "links.d.ts",
+      "bytes": 6912,
+      "gzipBytes": 1455
+    },
+    {
+      "file": "links.js",
+      "bytes": 21825,
+      "gzipBytes": 3917
+    },
+    {
+      "file": "links_bg.wasm",
+      "bytes": 177369,
+      "gzipBytes": 68214
+    },
+    {
+      "file": "links_bg.wasm.d.ts",
+      "bytes": 3430,
+      "gzipBytes": 539
+    },
+    {
+      "file": "package.json",
+      "bytes": 211,
+      "gzipBytes": 179
+    },
+    {
+      "file": "preset.d.ts",
+      "bytes": 350,
+      "gzipBytes": 231
+    },
+    {
+      "file": "preset.js",
+      "bytes": 4659,
+      "gzipBytes": 1399
+    },
+    {
+      "file": "runtime.d.ts",
+      "bytes": 3477,
+      "gzipBytes": 1045
+    },
+    {
+      "file": "runtime.js",
+      "bytes": 8631,
+      "gzipBytes": 2690
+    },
+    {
+      "file": "scene.d.ts",
+      "bytes": 1485,
+      "gzipBytes": 596
+    },
+    {
+      "file": "scene.js",
+      "bytes": 3922,
+      "gzipBytes": 1374
+    },
+    {
+      "file": "supports.d.ts",
+      "bytes": 304,
+      "gzipBytes": 196
+    },
+    {
+      "file": "supports.js",
+      "bytes": 1758,
+      "gzipBytes": 670
+    },
+    {
+      "file": "systems.d.ts",
+      "bytes": 2023,
+      "gzipBytes": 677
+    },
+    {
+      "file": "systems.js",
+      "bytes": 7213,
+      "gzipBytes": 1793
+    },
+    {
+      "file": "world.d.ts",
+      "bytes": 6749,
+      "gzipBytes": 1801
+    },
+    {
+      "file": "world.js",
+      "bytes": 21510,
+      "gzipBytes": 5489
+    }
+  ],
+  "individualGzipBytes": 376695,
+  "baseline": "unreviewed"
+}

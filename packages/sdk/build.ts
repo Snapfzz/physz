@@ -13,30 +13,60 @@ run(
 	"--release",
 	"-p",
 	"physz-replay",
+	"-p",
+	"physz-supports",
+	"-p",
+	"physz-bag",
 	"--lib",
 	"--target",
 	"wasm32-unknown-unknown",
 );
-run(
-	"wasm-bindgen",
-	"--remove-name-section",
-	(process.env.CARGO_TARGET_DIR || "target") +
-		"/wasm32-unknown-unknown/release/physz_replay.wasm",
-	"--target",
-	"web",
-	"--out-name",
-	"bridge",
-	"--out-dir",
-	out,
-);
-for (const file of ["index", "preset", "runtime"])
+for (const [crate, name, entry] of [
+	["replay", "bridge", "embedded"],
+	["supports", "links", "linkbytes"],
+	["bag", "bagbridge", "bagbytes"],
+]) {
+	run(
+		"wasm-bindgen",
+		"--remove-name-section",
+		(process.env.CARGO_TARGET_DIR || "target") +
+			"/wasm32-unknown-unknown/release/physz_" +
+			crate +
+			".wasm",
+		"--target",
+		"web",
+		"--out-name",
+		name,
+		"--out-dir",
+		out,
+	);
+	const bridge = out + "/" + name + ".js";
+	const compact = new Bun.Transpiler({ loader: "js", minifyWhitespace: true });
+	writeFileSync(bridge, compact.transformSync(readFileSync(bridge, "utf8")));
+	writeFileSync(
+		out + "/" + entry + ".ts",
+		'export const bytes:string="' +
+			readFileSync(out + "/" + name + "_bg.wasm", "base64") +
+			'";',
+	);
+}
+for (const file of [
+	"index",
+	"preset",
+	"runtime",
+	"scene",
+	"application",
+	"bindings",
+	"bag",
+	"shared",
+	"world",
+	"evidence",
+	"environment",
+	"cloth",
+	"systems",
+	"supports",
+])
 	copyFileSync("packages/sdk/" + file + ".ts", out + "/" + file + ".ts");
-writeFileSync(
-	out + "/embedded.ts",
-	'export const bytes:string="' +
-		readFileSync(out + "/bridge_bg.wasm", "base64") +
-		'";',
-);
 writeFileSync(
 	out + "/package.json",
 	JSON.stringify({
@@ -64,6 +94,14 @@ run(
 	"--skipLibCheck",
 	"--declaration",
 	out + "/runtime.ts",
+	out + "/bindings.ts",
+	out + "/scene.ts",
+	out + "/world.ts",
+	out + "/evidence.ts",
+	out + "/environment.ts",
+	out + "/cloth.ts",
+	out + "/systems.ts",
+	out + "/supports.ts",
 );
 
 writeFileSync(out + "/THIRD_PARTY_NOTICES", notices());

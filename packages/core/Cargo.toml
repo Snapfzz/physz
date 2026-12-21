@@ -7,3 +7,23 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[[example]]
+name = "spatial-profile"
+path = "../../benchmarks/spatial-profile.rs"
+
+[[example]]
+name = "rest-profile"
+path = "../../benchmarks/rest-profile.rs"
+
+[[example]]
+name = "island-profile"
+path = "../../benchmarks/island-profile.rs"
+
+[[example]]
+name = "channel-profile"
+path = "../../benchmarks/channel-profile.rs"
+
+[[example]]
+name = "routing-profile"
+path = "../../benchmarks/routing-profile.rs"

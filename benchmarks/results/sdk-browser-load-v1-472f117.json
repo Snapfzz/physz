@@ -1,0 +1,132 @@
+{
+  "protocol": "sdk-browser-load-v1",
+  "schema": 1,
+  "version": "0.0.1",
+  "sha": "472f117e3ebd2e94165caccbbb69b66256f94d0c",
+  "dirty": false,
+  "timestamp": "2026-12-21T00:24:23.714Z",
+  "runtime": "v26.14.0",
+  "playwright": "1.66.1",
+  "platform": "darwin",
+  "arch": "arm64",
+  "samples": 1,
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "161.0.8219.4",
+      "entry": "initialize",
+      "files": [
+        "/bindings.js",
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/linkbytes.js",
+        "/links.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 194814,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "161.0.8219.4",
+      "entry": "initializeThermal",
+      "files": [
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 97125,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "entry": "initialize",
+      "files": [
+        "/bindings.js",
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/linkbytes.js",
+        "/links.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 194814,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "entry": "initializeThermal",
+      "files": [
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 97125,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "entry": "initialize",
+      "files": [
+        "/bindings.js",
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/linkbytes.js",
+        "/links.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 194814,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "entry": "initializeThermal",
+      "files": [
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 97125,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    }
+  ]
+}

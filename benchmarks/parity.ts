@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { advance } from "../packages/playground/model.ts";
 import { pairStep } from "./thermal.ts";
+import { advance, campfireV2 } from "./water-reference.ts";
 
 type Scenario = { id: string; units: string[]; inputs: number[] };
 const scenarios: Scenario[] = [
@@ -30,6 +30,7 @@ const scenarios: Scenario[] = [
 	},
 ];
 
+scenarios.push({ ...scenarios[3], id: "campfire-v2" });
 function reference({ id, inputs }: Scenario) {
 	const pair = new Float64Array([350, 250]);
 	let water = { kg: 1, c: 20 };
@@ -38,7 +39,10 @@ function reference({ id, inputs }: Scenario) {
 			pairStep(100, 100, value, 1 / 60)(pair);
 			return [...pair];
 		}
-		water = advance(water, value, 20, 1);
+		water =
+			id === "campfire-v2"
+				? campfireV2(water, value)
+				: advance(water, value, 20, 1);
 		return [water.c, water.kg];
 	});
 }
@@ -159,7 +163,9 @@ try {
 			}
 		}
 	}
-	const first = report.rows.find((row) => row.verdict === "fail");
+	const first = report.rows
+		.filter((row) => row.verdict === "fail")
+		.sort((a, b) => Number(a.tick) - Number(b.tick))[0];
 	report.verdict = first ? "fail" : "pass";
 	if (first) console.error("First mismatch", first);
 } catch (error) {

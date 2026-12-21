@@ -1,0 +1,2107 @@
+# Simulation research register
+
+Append decisions by date and feature. Follow [RB-003](../runbooks/RB-003-scientific-review.md). A literature entry is a lead until the local evidence is recorded.
+
+## 2026-12-20 · F77 · Rigid bodies and water
+
+**Scope.** [SCALE-4](SRS.md#scale--f74f78), [coupling plan](PLAN.md#scale-and-coupled-domains). Baseline 3ff0092 has sphere queries and basin storage. A dynamic rigid-fluid solver, calibration and independent experimental trace are absent.
+
+**Discovery.** Searched University of Freiburg and RWTH Aachen publication archives for “versatile rigid fluid coupling”, “volume maps SPH” and “consistent SPH boundary handling”. These are conference papers hosted by research groups. This initial screen has no independent replication or correction audit yet.
+
+| Primary work | Question to test locally |
+|---|---|
+| Akinci, Ihmsen, Akinci, Solenthaler and Teschner, [Versatile Rigid-Fluid Coupling for Incompressible SPH](https://cg.informatik.uni-freiburg.de/publications/2012_SIGGRAPH_rigidFluidCoupling.pdf), SIGGRAPH 2012, boundary sampling | How sensitive is the reaction impulse to boundary particle spacing at fixed fluid resolution? |
+| Bender, Kugelstadt, Weiler and Koschier, [Volume Maps](https://doi.org/10.1145/3359566.3360077), MIG 2019, implicit boundary representation | Does a precomputed volume map reduce boundary cost at matched displacement error? Include preprocessing and memory. |
+| Bender, Westhofen and Jeske, [Consistent SPH Rigid-Fluid Coupling](https://animation.rwth-aachen.de/media/papers/84/2023-VMV-SPH_ConsistentBoundaryHandling.pdf), VMV 2023, sections 3.4.2–3.5 | How do static and moving boundaries affect density error, stability and impulse balance at matched step size? |
+
+**Decision.** Defer solver selection. No published timing or accuracy is claimed for PhysZ. First compare dry, half and full sphere immersion against analytic displacement, then measure interface impulse residuals, water loss and step refinement during simultaneous entry. Before tuning, register independent data, numerical thresholds and a matched resource budget. Keep a separate held-out entry case. No third-party implementation or dataset was imported.
+
+**Next review.** The F77 implementer refreshes sources and checks corrections before selecting a dynamic boundary method. Revisit at release or on contradictory measurements. No runtime change to roll back.
+
+## 2026-12-20 · F77 · Hydrostatic reference v1
+
+Baseline 85cc8aa has no coupled immersion solution. Candidate owner is physz_core::hydrostatic. Queries on arXiv and MathWorld covered Archimedes bottom contact, errata and spherical cap volume. F. M. S. Lima, [arXiv manuscript (2011), sections 2.2 and 3](https://arxiv.org/pdf/1110.5264), motivates excluding sealed contact and treating the surrounding medium explicitly. Eric Weisstein, [Spherical Cap, equation 6](https://mathworld.wolfram.com/SphericalCap.html), supplies the analytic geometry. No imported code or calibration. Independent experimental validation and a publisher correction audit remain open.
+
+Predeclared checks for a rectangular tank under uniform gravity with negligible air density and surface tension. Compare dry, hemisphere and full sphere against 0, 2πr³/3 and 4πr³/3. Hold out two separated spheres and overflow. Compare absolute height and volume within 1e-10 m and m³, loads within 1e-7 N and mass within 1e-8 kg across Rust, WASM and C. Require opposite interface forces and volume closure. Reject invalid dimensions, contact, overlap and unresolved balance. Use f64 and at most 96 bisections. This static reference has no time step, mesh, random seed or fitted constants. No latency or scale claim until a matched benchmark is available. Defer production adoption pending independent review. Revisit before dynamic entry and on inconsistent measurements. Rollback removes the experimental entry point.
+
+## 2026-12-20 · F85–F87 · Quarterly coverage inventory
+
+Source revision c671427. The register contains two F77 entries. Missing means no algorithm review is recorded here, even if the implementation has tests or citations elsewhere. The responsible agent is the maintainer of the listed source area. Independent reviewers remain unassigned. Missing reviews are due in 2026 Q4 or before the next release, whichever comes first. Recheck every row in 2027 Q1 and on the triggers in SCI-3.
+
+| Source area under packages | Starting evidence under benchmarks | Review status and next independent check |
+| --- | --- | --- |
+| core/src/flight.rs and mass.rs | fixtures/flight-v1.txt and mass-v1.txt | Missing. Compare long-run pose and inertia with analytic rotations and asymmetric mass distributions. |
+| core/src/mechanics.rs | fixtures/mechanics.json | Missing. Check force balance and alternate load paths against solved structures. |
+| core/src/projectile.rs | No independent trace identified | Missing. Separate first-impact range from bounce and rolling distance. Require measured restitution and spin traces for each claimed surface. |
+| core/src/spatial.rs | fixtures/spatial-v1.txt and sweep-v1.txt | Missing. Compare candidate pairs and contact times against exhaustive small scenes including grazing contact. |
+| thermal/src/lib.rs and preset.rs | thermal.test.ts and fixtures/thermal-entity-v1.txt | Missing. Check isolated-pair relaxation separately from measured water properties and preset calibration. |
+| core/src/hydrostatic.rs | fixtures/hydrostatic-v1.txt | F77 static reference above awaits independent review. Repeat volume and load checks before coupling to motion. |
+| Rigid body entry into water | F77 literature entry above | Deferred. Obtain independent transient force and free-surface traces before claiming dynamic entry. |
+| sdk/environment.ts | environment.ts | Missing. Review storage, runoff, phase changes, weather and climate aggregation separately. Test inundation as an observed outcome against held-out water levels. |
+| sdk/cloth.ts | cloth-gravity.ts and cloth.ts | Missing. Compare drape, contact, moisture and heat responses with independent fabric measurements. |
+| sdk/evidence.ts and scene.ts | evidence.ts and scene.ts | Missing. Validate crossing and sound judgments on independently labeled cases including insufficient evidence. |
+
+SDK rows identify the orchestration or model under review. Verify Rust ownership per operation before extending any result to native engines. Record each completed review separately with its exact revision and evidence. Grouped rows remain open while any listed operation lacks a verdict.
+
+## 2026-12-20 · Flight · Analytic regression baseline
+
+At bc80b16 run `cargo test -p physz-core --test flight -- --nocapture` on gumpbox-dev. The [test](../../packages/core/tests/flight.rs) compares every tick against elapsed-time kinematics and an independently rotated local Y axis for 60 simulated seconds. The four columns below report peak Euclidean position error (m), vertical velocity error (m/s), unit-vector distance and absolute squared quaternion norm error.
+
+| Hz | Position | Velocity | Direction | Norm |
+| --- | --- | --- | --- | --- |
+| 30 | 8.844e-11 | 2.956e-12 | 4.140e-14 | 4.441e-16 |
+| 60 | 8.767e-11 | 3.070e-12 | 4.322e-14 | 4.441e-16 |
+| 120 | 8.376e-11 | 4.457e-11 | 6.609e-14 | 4.441e-16 |
+| 240 | 3.640e-9 | 2.225e-10 | 8.087e-14 | 4.441e-16 |
+
+Retain the regression thresholds of 1e-7 m, 1e-8 m/s, 1e-10 and 1e-12 respectively. More ticks increased peak position error at 240 Hz in this run. This Rust f64 case covers constant vertical acceleration and prescribed angular velocity without drag or contact. A single tracked axis cannot detect twist around itself. Literature review, full attitude validation, inertia and cross-binding long-run checks remain open under the quarterly inventory.
+
+## 2026-12-21 · Flight · Two-axis validation across bindings
+
+Revision 627efba extends the preceding case to local X and Y. Two nonparallel unit axes determine a proper rotation, including twist about either axis. The reference uses Rodrigues rotation about (3,4,0)/5 applied to the initial world directions (1,0,0) and (0,0,1). This checks attitude independently of quaternion sign.
+
+On gumpbox-dev, `bun run candidate` passed the [Rust test](../../packages/core/tests/flight.rs), [WASM SDK](../../benchmarks/world.ts) and [C ABI](../../benchmarks/native.c) at 30, 60, 120 and 240 Hz. Each path checked 27,000 ticks against the preceding thresholds with the direction limit applied separately to both axes. This validates the prescribed-spin case only. Keep variable angular velocity, inertia, contact, literature review and engine-specific adapters open.
+
+## 2026-12-21 · ENTITY-3 · Centroidal moments of uniform solids
+
+Search query `Mirtich fast accurate computation polyhedral mass properties paper volume integrals Berkeley pdf`. The [1996 journal abstract](https://doi.org/10.1080/10867651.1996.10487458) and [author's Berkeley implementation history](https://people.eecs.berkeley.edu/~jfc/mirtich/massProps.html) informed coverage. The author records fixes for non-unit density and translated products of inertia. Only the first issue applies to these centered primitives. The publication covers polyhedra. The disk reference below is independently derived. Full text and publication withdrawal status remain unverified.
+
+At a83e1f0, [Rust quadrature](../../packages/core/tests/mass.rs) integrates squared distance from each centroidal axis at eight Gauss points for a uniform rectangular solid. Three disk slices with Gauss weights integrate a sphere's quartic axial moment. On gumpbox-dev, `bun run candidate` passed all twelve combinations of geometry and mass authority at relative error below 1e-12 for volume, mass and moments. [Shared fixtures](../../benchmarks/fixtures/mass-v1.txt) additionally permute three unequal box dimensions across Rust, WASM World and C at absolute tolerance 1e-12 in SI units.
+
+Retain the analytic implementation. Reopen before adding off-center, composite or nonuniform bodies. Independent review remains pending. World reports body-frame moments. Its prescribed angular velocity does not model torque-driven evolution.
+
+## 2026-12-21 · F64 · APP-10 · Projectile contact baseline
+
+At b4a162d, [two Rust tests](../../packages/core/tests/projectile.rs) passed on gumpbox-dev at 29, 60, 119 and 240 Hz under `bun run candidate`. A 2 kg uniform sphere of radius 0.5 m travels horizontally at 7 m/s from 1 m clearance under 8 m/s² gravity. The first strike occurs at 0.5 s and 3.5 m, with downward speed 4 m/s. Odd rates force a split tick.
+
+- At zero restitution and friction coefficient 0.25 the impact removes 1 m/s horizontally. Sliding ends at 1 s with speed 5 m/s at 6.25 m. Rolling deceleration of 1 m/s² adds 12.5 m. The final position is 18.75 m while the scored range remains 3.5 m.
+- At restitution 0.5 and friction coefficient 0.5 the first rebound starts at 2 m/s vertically. The no-slip impulse leaves 5 m/s horizontally and 10 rad/s spin. Compare the trajectory until just before the second impact.
+
+Retain as equation-level regression evidence. The synthetic coefficients do not calibrate sand. Revisit with measured spin and surface response before claiming material accuracy. The sub-tick rebound cutoff, other bindings and independent review remain open.
+
+## 2026-12-21 · F57/F64 · Sand imprint ownership
+
+Compared e7ecc58 and dbc59b3. The illustrative stopping-distance and radial surface profile now run in Rust through SphereFlight. No fitted constants changed. [Framework checks](../../benchmarks/framework.ts) on gumpbox-dev passed for loose and packed settings at 120 Hz, 42 degrees and 98 N·s. First contact agrees with ballistic range within 1e-9 m and remains behind the final position. The sampled profile agrees with the prior expression within 1e-12 m. Invalid coordinates now fail explicitly. The offset affects displayed height only. There is no feedback into the planar contact solver.
+
+Literature check for “depth” in [Katsuragi and Durian, arXiv manuscript, Eq. 1, Fig. 3 and Methods](https://arxiv.org/pdf/cond-mat/0703072). Vertical impacts into prepared glass beads show speed and depth dependence. Their geometry and medium differ from the oblique shot and sand here. Defer transferring coefficients or claiming calibrated penetration. Reopen with held-out trajectories and crater profiles for both sand states. Publication corrections and independent review remain unchecked. Revert dbc59b3 to restore SDK ownership if needed.
+
+## 2026-12-21 · F64 · Suspended bag ownership
+
+The [Rust owner](../../packages/core/src/bag.rs) preserves the 68c3151 SDK equations, 240 Hz velocity-first update, local Gaussian dent and 0.078 m compression ceiling. The host passes elapsed ticks and strike inputs. [Core checks](../../packages/core/tests/bag.rs) cover first-step angular response, zero centered torsion, fixed swivel radius, displacement and rejected inputs. SDK checks cover mirrored strikes, reset, replay, custom padding, decay and disposal. Direct SDK users should call bag.dispose() after use. The application releases its own instance.
+
+Retain the illustrative model pending measured swing, torsion and indentation traces. No material calibration, native C bag binding or visual acceptance is claimed. The thermal package size gate measures its historical file set and excludes the separate supports WASM artifact. Compare full package sizes before release.
+
+## 2026-12-21 · F64 · APP-10 · Native bag verification
+
+At f7fbc32, `bun run candidate` on gumpbox-dev exercised the [C ABI](../../packages/native/include/physz.h) through [check_bag](../../benchmarks/native.c). Create with 35 kg, 900 s⁻² and 46 s⁻¹. Apply 36 N·s at 1.2 m below the pivot and 0.04 m off center. After one 240 Hz tick, all eight outputs and local displacement at the strike agree with the discrete reference within 1e-12 in SI units. After another 20 s, swing magnitude is below 0.01 rad and dent magnitude below 0.0001 m. Separate instances remain isolated. Tests reject invalid arguments, cross-thread access and repeated destruction.
+
+The C entry points extend the existing Rust and WASM evidence. Unity, Godot and Unreal integration, measured calibration and visual review remain open.
+
+## 2026-12-21 · F64 · Packaged players
+
+- Godot 4.4.1, e302fbc, `bash benchmarks/godot/run.sh` with GODOT_EDITOR, GODOT_CPP and GODOT_TEMPLATE. The exported macOS arm64 player reported `PHYSZ_BAG_PASS mirrored strikes and recovery` and `PHYSZ_GODOT_PASS 100 worlds 30000 steps unloaded`. Both classes unloaded. The GDExtension rejects negative and oversized tick counts before conversion to uint32.
+- Unity 6000.3.29f1, 9d3c55a, `bun benchmarks/unity.ts` with UNITY_EDITOR. The macOS arm64 player reported `PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags`. The C# adapter checked out-of-range advancement and disposal.
+
+Each player exercised both signs of a 0.04 m strike offset with the preceding C fixture. Swing stayed positive and twist followed the offset at tick one. Dent and displacement at the strike matched the first-step reference within 1e-12 m. Each bag met the preceding decay thresholds after 20 additional simulated seconds. Inputs and results use PhysZ local axes. These headless checks on gumpbox-dev leave visual deformation, host mesh conversion, Unreal and calibration open.
+
+## 2026-12-21 · F25/F64 · Unreal C++ adapter
+
+At 8bdaeb2, `bun run unreal:adapter` on gumpbox-dev built the standalone C++17 [fixture](../../benchmarks/PhysZPlayerCheck.h) against the Rust static library. Both strikes at ±4 cm along host X and 120 cm below the pivot passed. Host Y carries the surface displacement, swing rotates about X and local twist about Z. The check uses 1e-10 cm for displacement and 1e-12 rad for twist. It also rejects oversized signed tick counts before narrowing. No Unreal Editor was found on this VM. The packaged Development player, plugin loading and rendered mesh remain unverified.
+
+## 2026-12-21 · F75/F77 · Static mass export
+
+The existing hydrostatic reference v1 supplies retained mass without changing the immersion law. At a45c201 the [Rust](../../packages/core/tests/ledger.rs), [WASM World](../../benchmarks/world.ts) and [native C](../../benchmarks/native.c) checks used two separated spheres of radius 0.5 m in a full 4 × 4 × 3 m basin. The analytic displaced mass is 1000π/3 kg. The signed external flux is −1047197551 mg and the retained inventory is 46952802449 mg. The binding tests repeated the geometry and exported zero additional mass. Replay and wrong-owner rejection were checked in World. This checks accounting at fixed resolution only. Dynamic coupling, measured overflow traces and independent review remain pending.
+
+## 2026-12-21 · F75/F82 · Paired storage accounting
+
+At 6a105ab on gumpbox-dev, the existing hydrostatic solver supplied the static outflow and checked receiver capacity. The source held 48000 kg and the unobstructed 2 m³ receiver held 100 kg at 1000 kg/m³. [Rust](../../packages/core/tests/ledger.rs), [C](../../benchmarks/native.c) and [World via WASM](../../benchmarks/world.ts) checked equal opposite transfers of 1047197551 mg and zero repeat flux. Total inventory remained 48100000000 mg. Reducing capacity to 1 m³ rejected the proposal. World retained its previous frame and replayed the successful pair after reset. This is an accounting check under the F77 static assumptions. Downstream travel and measured hydrographs remain unverified.
+
+## 2026-12-21 · F79 · Regional exchange clock
+
+At 99b2feb, `cargo test -p physz-core --test region` passed on gumpbox-dev. The prescribed transfer case compared two 120 Hz links against 120 Hz and 30 Hz links over 300 synchronization intervals of four base ticks. Five exchange windows replaced eight per interval. All three parcel inventories and receipts matched exactly at each boundary, including restart from the previous in-memory clone. A separate case rejected temporary mass deficits despite sufficient later inflow. This test establishes accounting equivalence for constant rates. It provides no convergence evidence for state-dependent solvers.
+
+## 2026-12-21 · F79 · Regional restart
+
+At cea0eea on gumpbox-dev, `cargo test -p physz-core --test region` passed six tests. The [restart fixture](../../packages/core/tests/region.rs) restored serialized state at all 300 boundaries and compared receipts to the fine-grid run. A separate process read a file at tick 600 and produced byte-identical checkpoint output at tick 1200 relative to uninterrupted execution. Rejection tests covered every truncated prefix, toggling the low bit at each byte position, trailing data, changed period and wrong tick. Evidence covers the prescribed exchange model on macOS arm64. External solver state and cross-platform portability remain open.
+
+## 2026-12-21 · F79 · World integration
+
+At 382bbca on gumpbox-dev, `bun run candidate` passed the
+[World fixture](../../benchmarks/world.ts). Across 30 ticks and 150 windows,
+four prescribed 3 mg transfers forward and one 2 mg transfer back per tick
+moved 300 mg net. Both parcel balances matched at every tick. Replay matched
+all frames. Stale, absent, incomplete, duplicate and unconverged batches left
+the published state unchanged. This tests scheduling and accounting only.
+State-dependent fluid fluxes and external solver recovery remain unverified.
+
+## 2026-12-21 · F79 · Provider restart
+
+At d35bab9 on gumpbox-dev all seven regional tests and the candidate suite passed.
+The [restart test](../../packages/core/tests/region.rs) uses two synthetic cyclic
+rates. A child process resumed both at tick 600 and produced the same bytes at
+tick 1200 as uninterrupted execution. Every truncated prefix failed. Invalid
+provider IDs, lengths and out-of-range rates also failed. Production solver
+payload validation and numerical convergence remain open.
+
+## 2026-12-21 · F80 · Facet radiation
+
+Searched Sandia for “isotropic sky diffuse tilted beam irradiance cosine”
+and “Lave evaluation GHI plane array 2015 correction retraction”. No notice
+surfaced in this search. Independent replication remains open. Review 2027 Q1.
+
+[Sandia PVPMC](https://pvpmc.sandia.gov/modeling-guide/1-weather-design-inputs/plane-of-array-poa-irradiance/calculating-poa-irradiance/poa-sky-diffuse/simple-sandia-sky-diffuse-model/)
+identifies the isotropic sky term used here. [Lave et al. (2015), journal study](https://www.sandia.gov/research/publications/details/evaluation-of-global-horizontal-irradiance-to-plane-of-array-irradiance-mod-2015-03-01/)
+found lower bias with Hay/Davies in many GHI-only comparisons. This baseline
+requires separate direct normal and diffuse horizontal inputs. Anisotropy,
+ground reflection and measured site validation remain open.
+
+At 1d27c54 the [Rust test](../../packages/core/tests/solar.rs) passed on
+gumpbox-dev. A 2 m² horizontal surface over 10 s receives 10,000 J, reflects
+2,500 J and loses 1,000 J, leaving 6,500 J. Beam obstruction leaves 500 J
+net. The host supplies direction, visibility, albedo and losses, constant over
+the requested interval. Split at horizon crossings. No temperature is inferred.
+
+## 2026-12-21 · F80 · Direct beam terrain shadows
+
+Searched “terrain horizon shadow solar radiation Dozier Frew correction” and
+“Amanatides Woo fast voxel traversal erratum”. No correction appeared in the
+results reviewed. Revisit 2027 Q1. [Dozier and Frew, 1990](https://ntrs.nasa.gov/citations/19910030222)
+describe terrain horizons and sky view factors. The [Eurographics traversal
+paper](https://doi.org/10.2312/egtp.19871000) motivates stepping across grid
+boundaries. PhysZ compares projected heights at column entry for a rising ray.
+Validation against measured terrain remains open.
+
+The local grid ends at an open boundary. Each receiver samples a point sun
+from its cell center. Cells touched only at a corner contribute no obstruction.
+A 4 m rise at 3 m horizontal distance initially leaked 8000 J through a tangent
+due to rounding. The comparison now includes one representable step above the
+projected column height. A 3.99 m rise remains clear. The host still supplies
+diffuse sky visibility and partial beam transmission. This model excludes
+penumbra, Earth curvature and subcell geometry.
+
+## 2026-12-21 · F80 · Diffuse sky obstruction
+
+Searched “sky view factor inclined terrain horizon integral HORAYZON corrigendum”.
+No correction surfaced in results reviewed. Revisit 2027 Q1.
+[Steger et al., 2022, section 3.3](https://gmd.copernicus.org/articles/15/6817/2022/)
+and [MeteoSwiss HelioMont, section 9.5](https://www.meteosvizzera.admin.ch/dam/jcr%3A1285aa41-b298-4ba7-bd00-c4300560042e/heliomont_scientific_report.pdf#page=57)
+inform the tilted horizon calculation. Integrate the positive cosine projection
+over elevation analytically above both terrain and facet horizons. Approximate
+azimuth by midpoint sectors and normalize by the open tilted sky integral.
+
+At 7668b9e on gumpbox-dev the horizontal receiver centered one metre below
+a two-metre square opening matched 4 atan(1/√2)/(π√2) within 1e-5 at 512
+sectors and improved over 64. Narrow ridges can fall between sampled directions.
+This bound applies only to that geometry. Independent measured validation,
+anisotropic radiance and ground bounce remain open.
+
+## 2026-12-21 · F80 · World heat input
+
+Searched “EnergyPlus exterior surface heat balance absorbed solar radiation”.
+The [EnergyPlus Engineering Reference](https://energyplus.net/assets/nrel_custom/pdfs/pdfs_v25.1.0/EngineeringReference.pdf#page=389)
+separates absorbed radiation and other surface terms. Here the host prescribes
+outgoing losses. The constant-capacity energy balance applies a uniform input
+after pair conduction. Coupled timestep convergence, independent field data
+and review of errata remain open for 2027 Q1.
+
+At 5556376 on gumpbox-dev the World test applied 400 J per half second to
+100 J/K, reaching 366 K from 350 K after four steps. Replay matched all four
+frames. A fifth step faulted and preserved the last frame. This isolated
+test exercises the Rust to WASM path with fixed source geometry.
+
+## 2026-12-21 · F80 · Geometric sun
+
+Reviewed [USNO approximate solar coordinates](https://aa.usno.navy.mil/faq/sun_approx)
+and searched “Reda Andreas solar position algorithm Table A5 corrigendum”.
+Used the [revised NREL report, Appendix A](https://www.redrok.com/solar_position_algorithm.pdf#page=37)
+as a separate reference calculation. Recheck corrections in 2027 Q1.
+At 8fe37b1 the Rust example at 2003-10-17 19:30:30 UTC matched the report
+within 0.03 degrees azimuth and 0.05 degrees zenith. The report includes
+refraction. PhysZ omits refraction, parallax and UT1 corrections. This
+single comparison provides no global error bound. The 60-second cap is a
+sampling choice. Horizon crossings still require shorter intervals.
+
+## 2026-12-21 · F81 · Fixed canopy
+
+Searched “canopy interception bucket rainfall Rutter correction” and “canopy
+drag leaf area density forest wind tunnel LES corrigendum”. No correction
+surfaced in this screen. Recheck 2027 Q1. The [1983 interception study](https://www.sciencedirect.com/science/article/pii/0002157183900316)
+supports a running water balance and reports limitations of drainage laws.
+Immediate overflow is a simplified capacity control. It cannot predict drip
+timing. The [KIT wind tunnel study](https://publikationen.bibliothek.kit.edu/1000127876)
+uses a vegetation momentum sink. Here a stationary obstacle with constant
+drag area acts on a well-mixed air mass. Integrating quadratic drag gives
+a transferred fraction r/(1+r), with r = density × drag area × initial speed
+× duration / (2 × air mass). Coefficients require separate calibration.
+
+At c547c17 on gumpbox-dev the [controls](../../packages/core/tests/canopy.rs)
+closed water mass across four wet and dry intervals. A 1 kg air parcel at
+2 m/s transferred 1 N·s for a 1 m² drag area, 1 kg/m³ density and 1 s duration.
+Tripling area transferred 1.5 N·s. Reversed flow reversed impulse. Zero area
+and calm air transferred none. Field validation and stand refinement remain open.
+
+## 2026-12-21 · F81 · World integration
+
+At dcf7861 on gumpbox-dev the candidate suite passed. The [World fixture](../../benchmarks/world.ts)
+applied two 150 mg rain inputs. The resulting 90 mg on foliage, 190 mg on
+the ground and 20 mg of vapor sum to 300 mg. Air retained 666667 of the
+initial 2000000 micro N·s and the support received the balance. Replay
+matched both frames. A third demand exceeded supply and a duplicate edit
+after reset failed without advancing the clock. This verifies accounting
+for a fixed canopy under synthetic forcing.
+
+## 2026-12-21 · F81 · Tree reporting
+
+Searched “tree drag force frontal area sheltering forest stands wind tunnel
+individual trees corrigendum”. The [2021 tree drag study](https://doi.org/10.1016/j.agrformet.2021.108603)
+discusses empirical drag calibration. No correction surfaced in this screen.
+Review in 2027 Q1. Relative effective drag weights assume common exposure.
+Sheltering and species-specific calibration remain open.
+
+At 30f146d on gumpbox-dev, three Rust canopy tests and the candidate suite
+passed. The [World test](../../benchmarks/world.ts) compared two fixed trees
+with reporting on, off and on. IDs persisted, the shares summed exactly,
+state matched the coarse run each tick and replay matched all frames.
+This verifies allocation only. Individual tree measurements remain open.
+
+## 2026-12-21 · F81 · Static stem bending
+
+Searched “tree stem breakage bending moment ForestGALES corrigendum” and
+“static pulling tests cantilever tree deflection”. Reviewed the
+[ForestGALES appendix](https://cdn.forestresearch.gov.uk/2022/02/forestgales_2.5_user_manual.pdf#page=59),
+[Gardiner et al. model comparison](https://uef.cris.fi/en/publications/UEF-40858)
+and [pulling test review](https://www.mdpi.com/1999-4907/9/8/467).
+No correction surfaced in this screen. Revisit 2027 Q1. Static loads can
+differ from wind-induced loads. Use effective strength including defects.
+For diameter d and height L, the limit is strength × πd³/32. Linear tip
+compliance is L³/(3EI) with I = πd⁴/64. The 10% cutoff is an engineering
+guard pending calibration.
+
+At 7014318 on gumpbox-dev four canopy tests and the candidate suite passed.
+The synthetic World case yielded 0.5 and 1.5 N·m against a shared 0.982 N·m
+limit. Only the second exceeded it. Replay matched. The Rust controls cover
+direction, equal forces across two tick rates and invalid stiffness.
+Species calibration and measured dynamic failure remain open.
+
+## 2026-12-21 · F81 · First-mode sway
+
+Searched “tree sway damped harmonic oscillator Jackson correction”.
+[Jackson et al. (2019)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6597771/)
+describe dominant frequencies in slender trees and the influence of crown
+architecture and foliage. No correction surfaced in the search. Review in
+2027 Q1. A single measured mode cannot capture complex branch interactions.
+For each horizontal axis solve the linear damped oscillator about the held
+equilibrium by its closed form, including the critical damping limit.
+
+At 2c98ccc on gumpbox-dev the [Rust checks](../../packages/core/tests/canopy.rs)
+matched quarter-period and critically damped responses. The synthetic
+60 and 240 Hz runs agreed within 1e-13 after 0.25 s. The World fixture
+applied one gust then 120 unforced ticks. Motion continued, changed sign,
+decayed, replayed and reset. Field calibration and feedback remain open.
+
+## 2026-12-21 · F81 · Stand velocity feedback
+
+Searched “Dupont modelling waving crops turbulent wind canopies two way
+coupling corrigendum”. [Dupont et al.](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/modelling-waving-crops-using-largeeddy-simulation-comparison-with-experiments-and-a-linear-stability-analysis/5362233D71E2866819F611F9C14607CE)
+study vegetation motion coupled through drag. This crop study motivates
+the interaction. It does not validate a forest represented by one mean
+velocity. No correction surfaced in this screen. Recheck 2027 Q1.
+
+At 32de2df on gumpbox-dev the 2 m/s air control transferred zero impulse
+at equal speed and reversed at 4 m/s crown speed. The two World runs
+agreed at rest. With feedback the air retained more momentum on tick two.
+Air and support totals stayed at 2000000 micro N·s and replay matched.
+Individual wake effects, long-run stability and field data remain open.
+
+## 2026-12-21 · F82 · Discrete catchment storage
+
+Searched “Horton infiltration hydrologic cycle 1933 corrigendum” and
+“HEC soil moisture accounting tension storage percolation”. [Horton (1933)](https://doi.org/10.1029/TR014i001p00446)
+motivates separating infiltration from surface excess. The [HEC-HMS manual](https://www.hec.usace.army.mil/confluence/hmsdocs/hmstrm/canopy-surface-infiltration-and-runoff-volume/infiltration/soil-moisture-accounting-loss-model)
+describes multiple storage layers. PhysZ uses supplied interval caps and a
+single aquifer. No correction surfaced in this screen. Recheck 2027 Q1.
+
+At 0373c1a on gumpbox-dev the synthetic World test conserved 300 mg over
+two canopy updates and four routing steps. Soil retained 50 mg, aquifer
+30 mg, canopy 90 mg and vapor 20 mg. The outlet gained 0, 60, 50 and 0 mg.
+Replay matched. Invalid owner, repeated ID, inverted slope and excess field
+storage preserved the previous frame. No observed hydrograph was used.
+Calibration, seam timing and physical travel times remain unresolved.
+
+## 2026-12-21 · F82 · Connected reaches
+
+Searched “HEC HMS junction routing inflow sum lag channel reach”.
+The [HEC-HMS manual, Table 9](https://www.hec.usace.army.mil/SOFTWARE/hec-hms/documentation/HEC-HMS_Users_Manual_4.2.pdf#page=54)
+describes multiple upstream inputs. This change composes the existing
+storage rule using one ledger. Review routing assumptions in 2027 Q1.
+
+At e848e4b on gumpbox-dev, two tributaries with 90 and 60 mg fed a common
+reach. The outlet held 0, 50, 100 and 150 mg over four ticks. The total
+remained 150 mg. Reversing commands preserved each state. Replay matched.
+Duplicate export and inconsistent bed elevations rejected the batch.
+These are synthetic single-World owner boundaries. Independent process
+transport and comparison with observed discharge remain unverified.
+
+## 2026-12-21 · F82 · Rectangular channel
+
+Searched “Lighthill Whitham kinematic waves flood long rivers corrigendum”
+and “HEC Manning hydraulic radius kinematic wave routing”.
+[Lighthill and Whitham](https://courses.physics.ucsd.edu/2018/Fall/physics218a/Whitham_Lighthill_Kinematic%20Waves%201.pdf)
+develop the kinematic approximation. The [HEC-1 manual §3.4.1](https://www.hec.usace.army.mil/publications/ComputerProgramDocumentation/HEC-1_UsersManual_%28CPD-1a%29.pdf#page=41)
+describes its slope assumption. Use the SI form. No correction surfaced
+in this screen. Revisit 2027 Q1.
+
+At 47902ff on gumpbox-dev the [analytic check](../../packages/core/tests/channel.rs)
+used a 4 m wide, 100 m long, 2 m deep reach with n = 0.05. Initial flow
+was 16 m³/s at 1% slope and 8 m³/s at 0.25%. In World the accumulated
+outlet crossed 40 m³ after 3 and 6 one-second steps respectively. Replay,
+mass balance and rejection of an unstable step passed. These synthetic
+checks leave independent hydrograph validation and mesh convergence open.
+
+## 2026-12-21 · F83 · Infinite slope
+
+Searched “TRIGRS infinite slope pressure head cohesion depth corrections”
+and “Iverson 2000 landslide triggering rain infiltration corrigendum”.
+[Iverson (2000)](https://pubs.usgs.gov/publication/70022499) distinguishes
+transient pressure transmission from rainfall. [USGS TRIGRS v2](https://pubs.usgs.gov/of/2008/1159/downloads/pdf/OF08-1159.pdf)
+describes cell-scale stability. No correction surfaced in this screen.
+Revisit 2027 Q1. PhysZ takes pressure directly. Root reinforcement is an
+additive prescribed strength. No species or site calibration is claimed.
+
+At 31cee55 on gumpbox-dev the [Rust control](../../packages/core/tests/slope.rs)
+used gravity 10 m/s², rise/run 3/4, vertical depth 1 m, density 2000 kg/m³
+and friction angle 45°. Dry, 8 kPa pore pressure and 8 kPa with 6 kPa root
+cohesion yielded factors 4/3, 0.5 and 1.125. World used its 9.81 m/s² profile
+and matched the three threshold classifications. Replay and rejection of
+lost contact passed. No observed failure data or predictive validation yet.
+
+## 2026-12-21 · F83 · Groundwater storage
+
+Searched “USGS water table fluctuation specific yield” and “Healy Cook 2002
+groundwater recharge correction”. [USGS](https://water.usgs.gov/ogw/gwrp/methods/wtf/)
+and [Healy and Cook (2002)](https://pubs.usgs.gov/publication/70025073)
+describe the specific-yield relation and uncertainty. PhysZ inverts the
+storage relation for a uniform unconfined column at hydrostatic equilibrium.
+No correction surfaced in this screen. Recheck 2027 Q1.
+
+At 99749d6 on gumpbox-dev the World fixture transferred 150 kg to a 1 m²
+aquifer with yield 0.2. At a 1 m slip depth the pressure increased from
+zero to 7357.5 Pa on the next tick. The reinforced wet control remained
+above unity. Replay, invalid owner rollback and uncertain storage rejection
+passed. No site validation or transient pressure measurements were used.
+
+## 2026-12-21 · F83 · Whole-cell handoff
+
+At 05a810d on gumpbox-dev the [World test](../../benchmarks/world.ts) kept
+one synthetic 2000 kg cell attached in the dry and reinforced wet cases.
+The unreinforced wet case emitted one transfer. Replay matched, and duplicate
+and stale requests failed without changing published state. The Rust check
+also preserved signed momentum and energy and kept equality attached.
+This tests the ledger transition under the existing infinite-slope criterion.
+Failure volume estimation, motion and terrain feedback remain open.
+
+## 2026-12-21 · F83 · Planar sliding block
+
+Searched “landslide sliding block Coulomb friction USGS Newmark Jibson
+corrigendum”. The [USGS discussion](https://pubs.usgs.gov/sim/3077/downloads/3077_pamphlet_508.pdf#page=7)
+describes the rigid friction block and limits of seismic displacement indices.
+PhysZ integrates gravity and Coulomb friction on a straight plane without
+seismic forcing. No correction surfaced in this screen. Recheck 2027 Q1.
+
+At bc0a3d8 on gumpbox-dev the Rust control used 1 kg and gravity 10 m/s².
+A 3:4 grade and friction 0.25 gave 4 m/s after one second. Friction 1.75
+stopped the block half a second later after one additional metre. Kinetic
+energy rose to 8 J then returned to zero. The World test replayed recharge,
+handoff and two motion steps at 9.81 m/s². No field runout data were used.
+
+## 2026-12-21 · F83 / REGION-5 · Source elevation and routing
+
+Baseline 70d4b01 leaves channel grades external after handoff. Searched
+Copernicus for landslide source volume, DEM differences and repeat lidar,
+then screened the paper title for corrections and retractions. None surfaced.
+Bernard, Lague and Steer (2021), [Earth Surface Dynamics, introduction](https://doi.org/10.5194/esurf-9-1013-2021),
+discuss errors from vertical differencing on steep surfaces. Their 3D
+measurements motivate limiting this calculation to known vertical prisms.
+No survey reconstruction, code or field data are imported.
+
+Candidate 4323b38, World revision 13. In benchmarks/world.ts a 2,000 kg
+cell at 2,000 kg/m³ over 1 m² removes 1 m. With 800 m³ stored, a 100 m
+rectangular reach of width 4 m has hydraulic radius 1 m. At Manning n=0.05
+the one-second exports must equal 16√2 and 16 m³ at grades 2% and 1%,
+respectively, rounded to the nearest mg at 1,000 kg/m³. Both matched on
+gumpbox-dev with replay. An inconsistent footprint left state unchanged.
+The first error assertion checked the outer message and was corrected to
+check the wrapped cause. Rust slope tests also cover signed underflow.
+
+Keep opt-in pending independent measurements, refinement, latency and memory
+evidence. Terrain maintainers revisit in 2027 Q1 or before contact coupling.
+Omitting the mapping restores the external grade contract.
+
+## 2026-12-21 · F83 / REGION-5 · Horizontal support after removal
+
+Baseline 1c91063 changes flow while spheres remain in free flight. Searched
+Lehigh for Stewart Trinkle implicit stepping inelastic collisions and
+corrigenda. Text extraction of the 1996 paper failed. Reviewed the
+[Stewart and Trinkle ICRA 2000 paper](https://www.cse.lehigh.edu/~trink/Papers/STicra00.pdf),
+abstract and introduction, for impulse stepping as an alternative.
+No correction was identified in this limited search. Revision 14 instead
+uses the analytic endpoint for one fixed frictionless support with zero
+restitution under constant downward acceleration. Multiple constraints
+and moving boundaries would invalidate this reduction.
+
+Candidate bca1cc9 on gumpbox-dev passed cargo test -p physz-core --lib
+bed_contact and bun run candidate. At 4 Hz and 10 m/s² downward the first
+quarter second after removal gives 0.3125 m of fall and 2.5 m/s downward.
+The next tick ends at rest vertically after 1 m total fall. Horizontal
+speed stays 2 m/s. Exact binary fixture checks include rejected penetration.
+World replay at 1 Hz gives centre heights 2.06, 2.06, 1.06 and 1.06 m.
+The precision control initially specified an uphill outlet and then checked
+the outer error. With a downhill outlet the nested range failure leaves the
+previous state intact. Omit contactSpheres to restore free flight.
+Keep experimental pending independent review, measured contacts and cost
+at scale. Terrain maintainers revisit before finite beds or in 2027 Q1.
+
+## 2026-12-21 · F84 / REGION-6 · Prescribed day control
+
+Before evaluation, fix one flat 1 m² cell at 300 K with capacity 409600 J/K.
+Use direct normal incidence 200 W/m² for 43200 s then darkness for 43200 s,
+constant loss 100 W/m² and zero reflection. The independent energy balance
+gives 300 + min(t,86400−t)/4096 K. Require exact binary agreement at every
+tick at 1 and 2 Hz with and without observers, including replay. The 305 K
+threshold enters at 20480 s and exits one tick after 65920 s. This synthetic
+forcing isolates clock and observer behavior. No weather prediction is tested.
+
+At 01775ae on gumpbox-dev, bun run candidate passed. All 259200 sampled
+temperatures with observation matched the analytic balance exactly. After
+unsubscribe and reset, every unobserved frame matched replay of the recorded
+run and the same temperature reference. Both transition windows passed.
+This establishes thermal trace agreement only. No measured site data,
+spatial refinement or concurrent cross-partition loads were evaluated.
+
+## 2026-12-21 · F84 / REGION-6 · Concurrent inventory control
+
+At f8dced3 preregister 1, 16 and 128 equal tree weights crossed with
+1, 16 and 128 freely falling spheres spaced 1 m apart. For six 30 Hz
+commits require identical frames with and without spatial queries, exact
+50 mg rain withdrawals and 10 mg net transfer per tick between owners 7
+and 8 (four 3 mg forward samples and one 2 mg reverse sample). Require
+zero overlaps and vertical position within 1e-12 m of vacuum flight.
+This tests prescribed transfers alongside canopy and motion, without
+inferring hydrodynamic forces or a distributed execution topology.
+
+On gumpbox-dev at 1d9e3e4, bun run candidate passed all nine combinations
+in benchmarks/world.ts. The 54 paired frames matched, including events,
+and replay passed for each configuration. Each owner pair transferred 60 mg
+net over six ticks. Visibility here means issuing sphere overlap queries.
+Tree counts represent canopy shares. No renderer, distributed worker,
+million-body throughput or field calibration claim follows.
+
+## 2026-12-21 · F84 / REGION-6 · Ridge refinement
+
+Baseline 91f542f. Before running, fix an eastward transect with a 3 m
+step at 4 m, a horizontal 1 m² receiver at zero and direct irradiance
+500 W/m². At 1 Hz sweep 33 prescribed slopes from 80/128 to 112/128
+inclusive in steps of 1/128. The continuous ridge blocks through 96/128.
+Centre sampling moves the first high cell face half a spacing west.
+At 1, 0.5, 0.25 and 0.125 m spacing the analytic raster cutoff is
+3/(4 − spacing/2). Require first light on ticks 31, 24, 21 and 19
+respectively versus continuous tick 18. Require direct energy within
+1e-10 J of the raster reference and strictly decreasing classification
+error. Exclude diffuse light, atmosphere and finite solar disk effects.
+
+At b759238 on gumpbox-dev, bun run candidate passed all 132 direct
+energy checks and four replays. False shadows fell from 13 to 6 to 3
+to 1 out of 33 directions. The finest grid still delayed first light
+by one prescribed sample. This is a geometry test, not a measured
+sunrise prediction. The sweep does not establish convergence for other
+ridge orientations, grid offsets or coupled catchments.
+
+## 2026-12-21 · F84 / REGION-2, REGION-6 · Table Mountain holdout
+
+Baseline 4cc7276. After inspecting June 21 only, reserve June 22 2023,
+14:00–22:00 UTC, Table Mountain, Colorado (40.125, −105.237 per the June 22 file header). Sample every
+tenth minute including endpoints. From NOAA GML [SURFRAD](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/2023/tbl23173.dat)
+retain UTC hour and minute, global, direct normal and diffuse irradiances
+with flags (columns 5,6,9,10,13–16). Follow the [station guide](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/README_SURFRAD.txt).
+Use only zero flags and nonnegative readings. Require at least 40 of 49
+samples. Predict global on an unobstructed horizontal 1 m² surface from
+the two components at 1 Hz with USNO midpoint geometry for the preceding
+minute. Hold out global pyranometer readings. Before scoring set engineering
+limits of 35 W/m² mean absolute error and 20 W/m² absolute bias. No tuning.
+This measures component closure including instrument differences, without
+validating atmospheric forecasts or independent sites.
+
+At 7430f5e on gumpbox-dev, bun run candidate passed. The
+[fixture](../../benchmarks/fixtures/surfrad-tbl23173.txt) preserves all 49
+rows. The 21:10 reading had direct normal irradiance −0.4 W/m² and was
+excluded under the input rule despite its zero flag. Over 48 valid samples
+the predicted minus measured bias was −6.990 W/m² and MAE was 10.907 W/m².
+The one-second incident energy per square metre is numerically equal to
+the modelled mean flux because interval forcing is constant. These limits
+are project checks and do not express NOAA instrument uncertainty.
+
+## 2026-12-21 · F84 · Cross-site radiation
+
+Before fetching, extend the Table Mountain protocol to NOAA SURFRAD
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/)
+on 2023 days 173 and 356. Use station header coordinates and sample every
+five minutes from 16:00 through 20:00 UTC to cover daylight in both
+seasons. Keep all four strata separate. Require the same flags, at least
+40 of 49 usable samples, MAE ≤35 W/m² and absolute bias ≤20 W/m² per
+stratum. Mark insufficient coverage explicitly. No pooling or retuning.
+
+At f094998 all four new strata retained 49 samples each. Bias and MAE in W/m² follow.
+
+| Station | Day | Bias | MAE | Acceptance |
+|---|---:|---:|---:|---|
+| Desert Rock | 173 | −22.710 | 22.710 | Failed |
+| Desert Rock | 356 | 1.133 | 1.215 | Passed |
+| Goodwin Creek | 173 | −20.353 | 20.379 | Failed |
+| Goodwin Creek | 356 | 3.697 | 3.949 | Passed |
+
+The initial evaluation stopped at Desert Rock. Repeating both June projections
+with NOAA's computed zenith (column 8, same rows) changed individual predictions
+by at most 0.173 and 0.089 W/m² respectively. Geometry alone cannot explain
+the bias. Do not fit offsets. Review sensor calibration histories and additional
+held-out dates before changing the projection. The first line of each station
+fixture now contains latitude and longitude.
+
+Run `node benchmarks/world.ts --require-solar-closure` after building for
+acceptance. The regression suite reports both misses and rejects additional
+failed strata. It retains the MAE check and checks projection agreement to
+within 1 W/m² for both affected dates. Cross-site acceptance remains failed.
+
+## 2026-12-21 · F84 · Summer replication and data lineage
+
+Baseline 5d6fd0c. Reserve 2023 day 180 (one week later) at dra and gwn,
+same 16:00–20:00 UTC five-minute protocol and thresholds as day 173.
+Compare both dates against NOAA net shortwave plus measured upwelling
+(columns 33 and 11 with zero flags). Require at least 40 pairs and
+maximum absolute discrepancy ≤1 W/m² for this processing diagnostic.
+The [NOAA format notes](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/README_SURFRAD.txt)
+describe forming net shortwave from the component sum where available.
+That diagnostic shares inputs and must never replace global measurements.
+NOAA station descriptions and the format guide did not establish dated
+sensor calibration coefficients for these records.
+
+At 436253b, day 180 yielded 49 valid observations per site. Desert Rock
+bias was −21.593 W/m² (MAE 21.593), repeating the failure. Goodwin Creek
+bias was −16.639 W/m² (MAE 17.120), within limits. The first extraction
+mistakenly read net infrared column 35. Correcting to column 33 gave a
+maximum absolute discrepancy below 0.249 W/m² across 196 paired records.
+The discrepancy against the separate global instrument remains unexplained.
+
+On gumpbox-dev the strict run failed dra173, dra180 and gwn173. The
+candidate regression check passed after recording all three absolute
+bias baselines rounded upward to 0.001 W/m² as drift ceilings. These
+ceilings replace the previous two-site exception list for regression only.
+No solver changes or fitted offsets. Retain the 20 W/m² acceptance limit.
+
+## 2026-12-21 · F84 / REL-1 · Release decision
+
+At 624fb2b on gumpbox-dev, `bun run release:check` completed candidate
+regression checks and exited 1 on strict solar acceptance. Both passes
+emitted the same [station report](../../benchmarks/results/surfrad-closure-v1-624fb2b.json).
+Defer cross-site acceptance. The three summer failures persist. No model
+change, independent sign-off or release approval. Radiation maintainers
+review by 2027 Q1 or earlier on revised NOAA observations.
+
+## 2026-12-21 · F87 · Inventory refresh
+
+At 9d852e8 the [source inventory](MODELS.md) supersedes the December 20
+coverage snapshot. The check at c5bfc74 found 39 sources, 13 unresolved
+model groups and no past-due quarter. Six groups lack a dedicated review
+and are due this quarter. Seven have partial or failed evidence. No
+independent adoption verdict is inferred. Reopen at each source change
+and audit infrastructure classifications before release.
+
+## 2026-12-21 · F50 / CLOTH-4 · Distant sphere crossings
+
+At 05000f6 searched for ray sphere intersection precision, k-d trees and
+corrections. Haines, Günther and Akenine-Möller, [Ray Tracing Gems,
+chapter 7](https://doi.org/10.1007/978-1-4842-4427-2_7), discriminant
+discussion, motivate computing closest approach before subtracting
+squared distances. No independent correction audit yet. Use the nearer
+endpoint to recover the entry normal for a straight relative segment.
+No imported code. This does not apply to curved or changing-radius paths.
+
+Before changes require absolute correction error below 1e-12 m across
+Rust, WASM and C for a 1 m radius axial crossing from 1e9 m and a
+3-4-5 offset chord. Tangent and short segments must stay uncorrected.
+Compare median-tree results to exhaustive integer squared distances in
+small, repeated-coordinate scenes, including one-below-budget rejection.
+
+At d0f6145 the original discriminant failed sweep_v1. At 12d5617 the
+chord repair passed but integer enumeration exposed a second failure
+in nested distance rounding. Compare squared lengths for normal squared
+radii and retain hypot for extreme scales. At e584cbe on gumpbox-dev,
+bun run candidate passed shared Rust, WASM and C sweeps, including
+the fractional correction (−6.4, 4.8, 0) m. The WASM comparison now
+uses the same 1e-12 m absolute tolerance as Rust and C. All 65 scene
+sizes from 0 to 64 matched exhaustive integer pairs and budget checks.
+
+Keep pending independent review and performance measurements. The
+fixtures check endpoint correction, not a reported time of impact.
+Near-grazing oblique paths with two very distant endpoints still risk
+cancellation. Spatial maintainers revisit in 2027 Q1 or on a new
+counterexample. Revert the spatial changes to recover 05000f6 behavior
+only with the known distant and tangency failures disclosed.
+
+## 2026-12-21 · F76 / F78 · Spatial profile
+
+Before measurement at a616106, fix a 4 m cubic lattice of paired spheres
+(radius 0.5 m) spaced 1 m within touching pairs and 2 m otherwise.
+Expect precisely the consecutive IDs from 0 to twice the pair count
+exclusive in sorted order, with atomic rejection one pair below capacity.
+Use 100000, 1000000 and 1200000 resident active bodies, no rendering.
+Compare empty and half-a-million-pair output at one million. One warmup
+and five timed rebuilds per case. Include indexing, traversal and sorting.
+Exclude scene construction and result verification. Report raw samples
+and process peak RSS. No timestep, fluids or acceleration claim.
+
+At 5350dbb, [raw measurements](../../benchmarks/results/spatial-profile-v1-5350dbb.json)
+include peak RSS for the whole process from Darwin time -l. Reproduce
+with `cargo build --locked -p physz-core --release --example spatial-profile`
+then `/usr/bin/time -l target/release/examples/spatial-profile 1000000 500000 5`
+substituting total, pair count and sample count per case. All exact
+checks passed. Five samples make nearest-rank p95 the maximum, inadequate
+for a tail guarantee. The 273.258 ms median for one million spheres with
+500000 contacts exceeds a 60 Hz frame even before response or integration.
+This is a regular lattice with bounded neighbors. No dense swarm, water
+entry, streaming or cross-backend performance claim follows.
+
+## 2026-12-21 · F02 · Isolated pair relaxation
+
+Baseline fd160a8. Searched for finite heat capacity relaxation and transient
+contact of two dissimilar bodies. The [Michigan-hosted QJMAM paper](https://websites.umich.edu/~jbarber/QJMAM91.pdf)
+on short-time transient conduction (1991, summary and introduction)
+resolves local gradients near partial contact. Its half-space regime cannot
+validate uniform finite nodes. Correction history and independent laboratory
+data remain open. Use the HEAT-1 invariant and a prescribed half-life as
+analytic references. No material calibration.
+
+Require no passive inversion in either order at a 1:1e20 capacity ratio,
+G=100 W/K, 1 Hz, 1000 K against 0 K. Check 1e-17 K equilibrium within
+1e-30 K. For capacities 1 and 3 J/K choose G=0.75 ln(2) W/K and check
+ten successive half-lives at 1, 30, 60 and 240 Hz. Require temperature
+error below 1e-9 K and absolute energy drift below 1e-8 J.
+
+At b9ef31d the hot node fell below the cold one. For decay exponents
+below −1 the candidate advances the higher-capacity node first and
+reconstructs its partner using the signed residual temperature difference.
+Shallow steps retain expm1. The preliminary equal-temperature shortcut
+bypassed the rate overflow check in replay at tick 120 and was removed.
+
+At 494bf46 on gumpbox-dev, bun run candidate passed the 3310 Rust ticks
+and the large-ratio checks through Rust, WASM and C. This synthetic limit
+tests floating-point arithmetic only. No material behavior near absolute
+zero is claimed. Pending independent review. Thermal maintainers retain
+the 2026 Q4 deadline for water and presets. Reverting to fd160a8 restores
+the known inversion. Recheck extreme ratios before accepting a revision.
+
+## 2026-12-21 · F41 / LAB-1 · Water property check
+
+At d62cd80 searched NISTIR 5078 saturation tables for water enthalpy
+and vaporization. [Harvey, NISTIR 5078, Table 1](https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5078.pdf#page=10)
+tabulates IAPWS-95. The fixture columns are Celsius, saturated liquid
+enthalpy and vaporization enthalpy in kJ/kg. Saturation pressure varies
+with temperature (0.10142 MPa at 100 °C). This is a property approximation
+check, not a constant-pressure experiment or independent flame measurement.
+
+Before scoring require ≤0.5% relative discrepancy in effective specific heat
+over each adjacent 20 K interval from 20 to 100 °C. Infer it from the
+temperature after 100 s of zero-power cooling into 0 °C air at 1 kg
+and the prescribed 5 W/K conductance. For vaporization require ≤0.05%
+relative discrepancy at 100 °C from 400 W surplus for 564 s. Run both
+Rust and TypeScript paths. No changes to constants or fitted parameters.
+
+At fde8e7f the regression run reproduced 4184 J/(kg·K). Compared with
+the four tabulated secant values, relative discrepancies from low to high
+temperature were +0.0718%, +0.0359%, −0.1789% and −0.5703%. The last
+interval implies 4208 J/(kg·K). Both strict paths failed that interval.
+Latent heat passed at −0.0177%. Retain the historical reference only.
+Thermal maintainers should evaluate a separate temperature-dependent
+enthalpy model against fixed-pressure held-out data this quarter.
+The 100 s probe infers a constant coefficient and does not measure
+cooling across a complete interval. A variable-property candidate needs
+a full enthalpy difference check. Independent review remains open.
+
+## 2026-12-21 · F41 · Water with temperature bands
+
+Baseline 372e4ed. NIST Chemistry WebBook, water isobaric fluid properties,
+1 bar, 5 through 95 °C by 10 K, Cp column, seven digits. Use midpoint
+values in ten 10 K bands. Unlike the Shomate fit starting at 298 K,
+this covers cold liquid. Exact constant-band Newton cooling with the
+existing 5 W/K loss crosses at most ten bands. Keep the 100 °C phase
+boundary and 2256000 J/kg latent approximation. No pressure solver.
+
+Reserve [1.01325 bar enthalpy increments](https://webbook.nist.gov/cgi/fluid.cgi?Action=Data&Wide=on&ID=C7732185&Type=IsoBar&Digits=7&P=1.01325&THigh=92&TLow=2&TInc=10&RefState=DEF&TUnit=C&PUnit=bar&DUnit=kg%2Fm3&HUnit=kJ%2Fkg&WUnit=m%2Fs&VisUnit=uPa*s&STUnit=N%2Fm)
+at 2 through 92 °C by 10 K. Require ≤0.5% error in every increment,
+the four existing saturation intervals and ≤0.05% latent error.
+Require full heating and cooling across all bands to compose within
+1e-9 K and 1e-12 kg. The NIST tables share thermodynamic foundations,
+so this holdout checks interpolation, not independent laboratory evidence.
+
+At 6058e14 on gumpbox-dev, the candidate passed 10800 comparisons
+including the 900-step campfire-v2 trace. SDK one-second composition
+matched longer steps on heating, cooling and approach to a band boundary.
+At 4afc6ef the four saturation errors in percent were −0.0170, −0.0227,
+−0.0295 and −0.0603. The nine fixed-pressure absolute errors were at most
+0.0107%. The SDK latent check passed. Source Cp values come from the
+[NIST isobar query](https://webbook.nist.gov/cgi/fluid.cgi?Action=Data&Wide=on&ID=C7732185&Type=IsoBar&Digits=7&P=1&TLow=5&THigh=95&TInc=10&RefState=DEF&TUnit=C&PUnit=bar&DUnit=kg%2Fm3&HUnit=kJ%2Fkg).
+
+Initial SDK growth exceeded 15%. Separate size profiles and LTO did
+not resolve it. Restored normal release flags, shared the sample bridge
+and compacted generated glue with Bun. Final growth was 14.443%.
+Keep v2 opt-in pending independent review and apparatus calibration.
+Select v1 for historical traces. Its strict upper-interval failure remains.
+The Playground still defaults to v1. Revisit before default adoption.
+
+## 2026-12-21 · F26 / MECH-2 · Support reachability
+
+At 294feb8 the iterative search scans every link per visited node.
+Compare adjacency indexing with this baseline. Keep thresholds unchanged.
+Before measuring, require exact equality to Boolean transitive closure
+on all 64 undirected four-node graphs, single events at threshold, and
+a 10000-link chain with a broken midpoint and a new sparse anchor.
+Time five release queries excluding setup on gumpbox-dev. Require a lower
+median. No runtime threshold in CI. This is graph traversal only.
+
+At 493e9db and 2d78fc5 run
+`cargo test --release -p physz-core --test supports -- --nocapture`.
+[Raw timings](../../benchmarks/results/support-query-v1-2d78fc5.json)
+show median 54193 versus 838 µs on this chain. Both passed all 1024
+ordered queries, post-break checks and insertion after failure. The
+candidate also passed bun run candidate. Each endpoint stores a link
+index, including broken links. Expected traversal work scales with
+visited vertices, incident edges and supplied anchors. Peak memory and
+construction costs remain unmeasured. No generalized speedup claim.
+
+Searched CMU for Shun, Dhulipala and Blelloch on parallel connectivity.
+The paper was inaccessible. The implementation retains sequential search.
+Keep the mechanics review open for force allocation and physical break
+criteria. No structural failure prediction follows from this graph.
+
+## 2026-12-21 · F84 · Station zenith substitution
+
+At 34855e3 on gumpbox-dev, repeat the day 173 projection diagnostic
+on day 180. Extract column 8 in degrees from NOAA
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/dra23180.dat)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/gwn23180.dat)
+at five-minute intervals from 16:00 through 20:00 UTC. Columns 5, 6, 9,
+10 and 13–16 matched all 98 stored rows before substitution.
+
+Hold direct normal, diffuse horizontal and global irradiance fixed. Replace
+only the projection with the cosine of the station angle. In the
+[paired report](../../benchmarks/results/surfrad-closure-v1-34855e3.json),
+the largest pointwise change was 0.244 W/m². The station-angle mean biases
+were −22.662 (dra173), −21.524 (dra180), −20.340 (gwn173) and −16.624
+(gwn180) W/m². The same three cases exceed 20 W/m². Replacing the angle
+alone cannot resolve these failures. These shared-input comparisons cannot
+identify instrument error. Keep the measured global reference and original
+thresholds pending independent calibration and timing evidence.
+
+## 2026-12-21 · F71 · Interval balance ownership
+
+Retain the existing constant-area arithmetic and operation order from d0784b6.
+This migration changes the implementation owner only. No calibration or new
+physical model was introduced. The [ten reference rows](../../benchmarks/fixtures/storage-v1.txt)
+passed the TypeScript baseline at 662ca2e and the shared Rust implementation
+at 3ad17e0 via Rust, WASM and C on gumpbox-dev. Compare final and signed
+change in m³ within 1e-12. Rejections cover overdraw, negative rain, zero
+area and intermediate or final overflow. Reproduce with `bun run candidate`.
+These are arithmetic checks. Field validation, gauge representativeness and
+independent scientific review remain open under Environment in [MODELS](MODELS.md).
+
+## 2026-12-21 · F76 · Resident contact connectivity
+
+At 4040f62, overlap pairs were available without a region activation query.
+Reviewed the Box2D engineering article [Simulation Islands](https://box2d.org/posts/2023/10/simulation-islands/)
+(2023, “What are islands?”). Its body and constraint graph excludes static
+bodies. Here the vertices are resident regions, and all sphere contacts
+including static ones connect regions. This conservative choice may overactivate.
+No solver is skipped. No external code or data was imported.
+
+At 90f812a the iterative union-by-size implementation with path compression
+matched three synchronous propagation rounds for every four-region graph
+and seed mask (1,024 exact comparisons). A 65,536-region chain reached
+every vertex. The [fixture](../../benchmarks/fixtures/wake-v1.txt) checks
+Rust, WASM and C. Reproduce with `bun run candidate`. These are connectivity
+checks only. Defer automatic sleep until independent review, dynamic boundary
+and migration tests, noncontact dependencies and timing evidence. Spatial
+maintainers revisit in 2027 Q1 or on a missed dependency.
+
+## 2026-12-21 · F76 · Experimental one-tick motion bounds
+
+At f9b294c a pair exchanging positions during one tick could be absent
+from both endpoint snapshots. Searched for continuous collision detection,
+conservative broad phase and curved motion bounds. Reviewed Tang et al.,
+[Local Advancement](https://gamma-web.iacs.umd.edu/papers/documents/articles/2010/tang10.pdf),
+2010, motion formulation and approach. Their interpolated feature tests
+address a different trajectory. A straight chord misses the apex of a
+ballistic arc. No external code or data imported. Independent replication
+and correction review remain open.
+
+For constant vertical acceleration, the triangle inequality bounds travel
+in metres by the sum of absolute velocity components times dt plus half
+the absolute acceleration times dt squared. Expand both radii, rounding
+positive terms outward. Reuse the existing overlap index. Require zero
+misses on the [fixture](../../benchmarks/fixtures/motion-wake-v1.txt)
+including position exchange and an interior apex. Include a deliberate
+false positive for separating spheres. Compare against integer samples
+at 17 times for each of 2,079 trajectories in spatial::motion_sample_oracle.
+Run bun run candidate. Sample checks cannot establish continuous numerical
+robustness. Keep experimental pending independent review, large-coordinate
+tests, pair inflation and memory measurements. Spatial maintainers revisit
+in 2027 Q1. Use the full active simulation regardless of query results.
+
+## 2026-12-21 · F76 · Exact rest in persistent flight buffers
+
+Retain the scalar flight law. Unlike the connected-component scheduling
+discussed in the resident contact review above, this optimization reuses
+only a fixed point of the unforced translation and rotation step. Every
+nonzero velocity, spin or acceleration stays active. No contact sleep
+threshold or new physical approximation is introduced. The 25% dispatch
+cutoff is a provisional performance choice, not a physical parameter.
+
+[Protocol](../../benchmarks/rest-profile.rs) at b9772d4, candidate 565c52d,
+[raw samples](../../benchmarks/results/rest-v1-565c52d.json) on gumpbox-dev.
+Build with `cargo build --locked -p physz-core --release --example rest-profile`.
+Run `/usr/bin/time -l target/release/examples/rest-profile 16`, also with
+0 (all resting) and 1 (all active). Use 65,536 rows, 60 Hz, one initialization,
+five warmups and 30 stage/commit samples. Check all final components bitwise
+against 37 scalar steps outside timing. Peak RSS includes verification.
+The mixed median fell from 792729 to 196520.5 ns. The fully active median
+was 1407041.5 then 1397646 ns. Fully resting samples hit clock resolution,
+so no speedup ratio is supported. Excludes WASM copies, frame construction,
+bed contacts and rendering. Single-process runs do not establish a general
+latency guarantee. The [shared rows](../../benchmarks/fixtures/rest-v1.txt)
+check Rust, WASM and C. Revisit with independent review in 2027 Q1 or before
+adding any new motion input. Revert to full stepping if parity fails.
+
+## 2026-12-21 · F76 · Streamed sphere boundaries
+
+The Rust scan reuses the resident median tree, bounds and touching predicate.
+Only the input schedule and cross-set pair selection change. Compare every
+opposite-parity pair on a 7 by 7 by 7 integer lattice with radii 1 through 3
+against squared integer distances, with pages of 1, 17 and 171 rows.
+Require identical sorted output at exact capacity. Reproduce with
+`cargo test -p physz-core streamed_`. Spatial maintainers retain pending
+review for floating-point extremes, independent replication and host parity.
+
+## 2026-12-21 · F76 · Experimental sphere page discovery
+
+At 72c4935 hosts selected neighboring pages manually. Reviewed Hubbard,
+[Approximating Polyhedra with Spheres for Time-Critical Collision Detection](https://fab.cba.mit.edu/classes/865.18/design/optimization/spheres.pdf),
+1996, for hierarchical bounding spheres. Here one enclosing sphere per
+page filters I/O. Always refine candidates with the original geometry.
+No code or data imported. The midpoint of the center ranges anchors a
+bound in metres. Add each radius to the L1 center offset, rounding nonzero
+terms outward. Reject unrepresentable bounds. Long or sparse pages can
+overfetch. This bound covers only the committed instant.
+
+Run `cargo test -p physz-core page_directory`. Require exact cross-page
+contacts against squared integer distances on 432 spheres in 216 pages,
+including tangent pairs, and reject stale ticks and budget overflow.
+Spatial maintainers retain pending review for numerical extremes,
+corrections, independent replication and host parity in 2027 Q1.
+
+## 2026-12-21 · F76 · One-tick motion pages
+
+At 599367e page selection covered only the committed instant. Compose
+the existing experimental one-tick bounds with the same sphere directory
+and boundary scan. No change to trajectory or contact laws. Run
+`cargo test -p physz-core motion_`. Reuse motion-wake-v1 and require each
+integer-sampled hit in motion_sample_oracle to survive both filters.
+A mixed four-body case must retain only the crossing pair. Full page
+loading, possible false positives, independent review and native ABI
+and WASM coverage remain limitations. Spatial maintainers revisit in 2027 Q1.
+
+## 2026-12-21 · F76 SCALE-3 · Experimental normal impulse projection v1
+
+Baseline 3de5ee7 routes prescribed responses only. Before tuning require
+three touching 1 kg spheres at 3, 0, 0 m/s to reach 1 m/s each within
+1e-10 m/s and conserve momentum within 1e-10 kg m/s. One sweep must fail
+without publication. Retry with 64 sweeps and residual at most 1e-12 m/s.
+Hold out a 1 kg and 3 kg pair moving at 4 and 0 m/s, tangent velocity
+and separating motion. Test no kinetic energy gain.
+
+[Catto, Solver2D, Box2D 2024](https://box2d.org/posts/2024/02/solver2d/)
+describes accumulated projection. [Poulsen, Niebe and Erleben, 2010](https://dspace.zcu.cz/items/651086ff-5db4-4189-bf80-4b1750f6d08b)
+investigate convergence heuristics for frictional contact. Use sorted
+generation order and check the residual explicitly. A single independent
+pair pass misses coupling. No friction, warm starting, bias, restitution
+or time-of-impact model. No external code imported. Independent replication,
+correction screening, timing, memory and binding parity remain pending.
+
+At 7d78dc1 the Rust analytic cases passed on gumpbox-dev. One sweep
+failed the chain as expected. Reproduce with
+`cargo test -p physz-core normal_projection`. Retain as experimental
+until independent review by mechanics maintainers in 2027 Q1 or earlier
+on a conservation failure. Revert to explicit solver submissions if needed.
+
+At 56c8ea9 the resident coordinator retained the same normal projection
+and expanded the constraint set to include local contacts. All 27 worker
+assignments of the analytic chain produced identical per-generation
+impulse bits. Reproduce with `cargo test -p physz-core resident_partition`.
+This checks routing invariance under fixed generation IDs, without
+establishing permutation invariance or parallel solver performance.
+
+## 2026-12-21 · F76 SCALE-3 · Independent contact groups
+
+Revisited [Catto, Simulation Islands, Box2D 2023](https://box2d.org/posts/2023/10/simulation-islands/).
+Relative to e53b412, reuse resident union-find on dynamic sphere contacts
+and the existing projection per connected component. Include all touching
+pairs, even at rest. No cached connectivity, sleep policy or new force law.
+At 1e47672, `cargo test -p physz-core independent_islands` matched the
+central output for four three-body chains with one quiet chain and
+three identical impacts at limits 1, 2, 4 and usize::MAX. One sweep
+rejected the frame. Unequal convergence rates can change rounding relative
+to global projection. Retain as experimental pending independent review,
+latency and memory measurements by spatial maintainers in 2027 Q1.
+Use solve_resident to disable parallel scheduling.
+
+## 2026-12-21 · F76 · Island profile v1
+
+Before timing at fca838c, fix 12,288 dynamic 1 kg spheres in identical
+chains of 3 or 12, four worker IDs, radius 1 m, tangent along X, 4 m
+between chains. The first body moves at the chain length in m/s.
+Require 1 m/s within 1e-8 m/s for every output and exact zero transverse
+impulses. Limit to 512 sweeps at 1e-9 m/s residual. Compare central,
+one-lane and four-lane projection. One warmup and seven measured calls
+per process including indexing, scheduling and inbox assembly. Exclude
+scene setup and validation. Report median, nearest-rank p95 and peak RSS.
+
+[Raw results](../../benchmarks/results/island-profile-v1-f074f2f.json)
+compare 6fceafc with f074f2f. Build each revision using
+`cargo build --locked --release -p physz-core --example island-profile`.
+Run `/usr/bin/time -l target/release/examples/island-profile WIDTH LANES`
+for widths 3 and 12, lanes 0 (central), 1 and 4. RSS covers the entire
+process. Seven samples make nearest-rank p95 the observed maximum.
+
+| Chain | Central median ms | One lane median ms | Four lanes median ms |
+| --- | --- | --- | --- |
+| 3 before | 60.300 | 27.049 | 13.264 |
+| 3 indexed | 14.656 | 14.203 | 9.713 |
+| 12 before | 1086.757 | 343.063 | 93.754 |
+| 12 indexed | 65.248 | 50.433 | 17.500 |
+
+Resolve indices and reciprocal mass sums before the sweep loop. The largest
+velocity error remained below 4.26e-9 m/s. Peak RSS for the four-lane
+12-body case rose from 6258688 to 6684672 bytes. Retain as experimental.
+These synthetic independent chains exclude integration, rendering and
+transport. Even the optimized 12-body case exceeds 16.67 ms. No claim
+about a single large pile, release acceptance or hardware outside this VM.
+
+## 2026-12-21 · F76 · Exact zero contact profile v1
+
+Baseline 8b44c6a. Repeat island profile v1 for chains of 12 on four
+lanes with all quiet, every sixteenth chain active and all active.
+Require exactly zero impulse for every quiet row, unchanged routing and
+the existing error bound on active rows. Include indexing and reporting
+in both revisions. Reject degenerate normals even at rest. Review
+all-active cost before enabling any shortcut by default.
+
+[Raw measurements](../../benchmarks/results/island-zero-v1-719710f.json)
+use the island profile build above and `island-profile 12 4 STRIDE`
+under Darwin time -l. Compare 83a3adf against 719710f. Median microseconds
+fell from 6187 to 4927 at stride 0 (quiet), 8997 to 7679 at 16 and
+16855 to 16443 at 1 (all active). Treat small differences as noise.
+The current zero-bias, zero-restitution normal equation has an exact
+zero solution at zero velocity. Recheck geometry and all velocities
+on every call. This experimental shortcut never suspends integration.
+Revisit before adding bias, cached impulses, moving surfaces or other
+constraints. Keep persistent sleep deferred pending independent review.
+
+## 2026-12-21 · F77 SCALE-4 · Experimental vertical buoyancy v1
+
+At 715fd1e only prescribed geometry produced hydrostatic reactions.
+Compare a velocity Verlet step using the same basin at both endpoints
+against constant acceleration in dry and fully submerged cases. Require
+1e-10 m and m/s agreement, 1e-8 N·s impulse closure and unchanged water
+mass within 1e-8 kg. Hold out partially submerged motion at 30, 60 and
+120 Hz against a 960 Hz numerical reference over 0.5 s. Require decreasing
+position error. Reject spill, possible sphere collisions and bed crossings.
+
+[Kramer et al., Energies 14 (2021), 269](https://doi.org/10.3390/en14010269)
+provide free-decay experiments and numerical comparisons. The horizontal
+equilibrium surface excludes wave radiation, added mass and drag.
+Use this only for internal force accounting. Physical decay validation
+and independent review remain open. No external code or data imported.
+
+At 3e83872 position errors were 0.00024316835, 0.00006035956 and
+0.00001487962 m respectively. Dry acceleration, neutral buoyancy and
+two-body impulse closure passed. Run `cargo test -p physz-core hydrostatic
+--lib -- --nocapture`. Keep experimental. Revisit with the hydrostatics
+maintainers in 2027 Q1 before claiming dynamic water response. Use the
+static solve alone for prescribed positions.
+
+## 2026-12-21 · F77 SCALE-4 · Closed channel v1
+
+At 468ed75 vertical heave assumes a horizontal surface. Compare a separate
+fully wet, flat channel against the linear standing mode of length 16 m,
+depth 1 m, amplitude 1e-5 m and gravity 4 m/s². With speed 2 m/s the
+surface must invert at 8 s. Require decreasing maximum depth error on
+32, 64 and 128 cells at one quarter nominal Courant number and final
+error below 4e-7 m. Require exact lake rest, volume error below 1e-10 m³
+and horizontal impulse residual below 1e-8 N·s. Hold out asymmetric loads.
+
+[Delestre et al., FullSWOF, 2014](https://arxiv.org/pdf/1401.4125)
+compare finite volume methods for shallow flows. Use first-order local
+Lax-Friedrichs flux for simplicity, accepting greater numerical diffusion
+than higher-order reconstruction. Check characteristic speeds against
+[Ketcheson, LeVeque and del Razo](https://www.clawpack.org/riemann_book/html/Shallow_water.html).
+No external source code imported. Defer wetting fronts, bed slopes,
+vertical momentum and impact waves. Independent review, corrections and
+laboratory comparison remain open.
+
+At ca17d15, maximum errors were 1.09103e-6, 5.61744e-7 and 2.84991e-7 m
+respectively. The finest error is 2.85% of initial amplitude. Run
+`cargo test -p physz-core channel:: --lib -- --nocapture`. Still water,
+volume and impulse checks passed. Retain as experimental until independent
+review by the channel maintainer in 2027 Q1. Disable the optional channel
+if the conservation checks regress.
+
+## 2026-12-21 · F77 SCALE-4 · Horizontal linear drag v1
+
+At ad1bca7 channel loads were prescribed. Test simultaneous backward
+Euler exchange before the channel flux. For water mass 2 kg initially
+at rest, particles of 1 and 2 kg at 4 and -1 m/s, drag 10 and 20 kg/s
+and dt 0.1 s, require post-drag water speed 2/7 m/s within 1e-12 m/s.
+Check reversed input order, zero drag, equal velocities, wall impulse
+closure to 1e-8 N·s, no kinetic gain and rejection of invalid steps.
+Hold out refinement of equal-mass relative velocity versus exponential
+decay. Compare 10, 20 and 40 Hz.
+
+[Benítez-Llambay et al., 2019](https://pbllambay.github.io/papers/multifluid-drag-2019/index.html)
+and [Krapp and Benítez-Llambay, RNAAS 2020](https://doi.org/10.3847/2515-5172/abc7be)
+describe implicit momentum exchange in astrophysical mixtures. Only the
+linear star system transfers here. Independently eliminate particle
+velocities to weight each slip by m k dt / (m + k dt). Explicit updates
+can overshoot at high drag. No code or calibration data imported.
+Neither reference validates coefficients for rocks in water.
+
+At 2d907d5 the energy check exposed a sign error in the particle kinetic
+correction. At 24a5ef3 energy and momentum checks passed. Isolated slip
+errors after one second were 0.0261703, 0.0133083 and 0.0067104 m/s.
+Run `cargo test -p physz-core channel:: --lib -- --nocapture`.
+Keep experimental pending independent review and physical validation
+in 2027 Q1 by channel maintainers. Revert to prescribed loads on failure.
+
+## 2026-12-21 · F77 SCALE-4 · Vertical channel coupling v1
+
+At 75d6e23 the heave and channel solvers evolve independently.
+[Chentanez and Müller, SCA 2010](https://matthias-research.github.io/pages/publications/hfFluid.pdf)
+use shallow water with separate solid and detail stages. Here test a
+simpler one-dimensional operator split. Use local hydrostatic heave,
+transport over displaced levels and restore actual water inventory by
+applying only flux increments. Recompute the final level by volume closure.
+No code or calibration data imported. This approximation ignores lateral
+blockage, slamming, drag and jets. It cannot predict impact wave heights.
+
+Require 1e-10 m³ volume closure, 1e-8 N·s vertical impulse balance and
+symmetric neighboring elevation during centered immersion over 60 ticks.
+Compare one cell with isolated heave and the empty channel with advance.
+Reject contact, overtopping and unstable steps before publication.
+
+At 7adc08b the nine-column fixture retained 18 m³ over 60 ticks at
+120 Hz. The computed neighboring rise was 0.01204337 m and summed
+vertical reaction was -199.52266 N·s. These are regression observations,
+not measured data. Reproduce via `cargo test -p physz-core guided_
+--lib -- --nocapture`. Keep experimental. Channel maintainers revisit
+in 2027 Q1 after independent review and physical data comparison.
+Use the separate heave and channel solvers to disable coupling.
+
+## 2026-12-21 · F77 SCALE-4 · Guided inelastic bed v1
+
+Baseline 905af33 rejects bed contact. Stewart and Trinkle (1996),
+[International Journal for Numerical Methods in Engineering](https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291097-0207%2819960815%2939%3A15%3C2673%3A%3AAID-NME972%3E3.0.CO%3B2-I),
+address general nonpenetration with inelastic contact. Here restrict to a
+single vertical unilateral constraint per sphere. Project a descending
+endpoint to the bed and cancel closing velocity after buoyancy and gravity.
+Reject unresolved interior turnarounds. No friction, bounce, exact impact
+time or deforming bed. No external code imported.
+
+Require a fully submerged body of twice displaced mass to stay supported
+for 120 ticks with zero motion and support equal to weight minus buoyancy
+within 1e-8 N·s per tick. Check first contact momentum, release with rising
+water and unchanged rejection through the original API.
+
+At f195520 `cargo test -p physz-core guided_bed_support --lib`
+passed first contact, sustained support and release controls. Retain the
+opt-in projection as experimental. Use guided to reject contact instead.
+Hydrostatics maintainers revisit in 2027 Q1 pending independent review,
+measured trajectories, timestep sensitivity and correction screening.
+
+## 2026-12-21 · F78 SCALE-5 · Guided channel profile v1
+
+At 912c1a2 freeze five consecutive guided bed steps without warmup,
+then reconstruct and replay all five. Radius 0.2 m, wet depth 2 m,
+column length 1 m, width 1 m per sphere, 4 m rim. Moving rows enter
+at -1 m/s from 3 mm above water. Others rest on the bed. Require
+unique mass tags and fixed guide coordinates in order, matching replay
+checksums, volume error <= 1e-10 m³ and vertical balance error <= 1e-9 N·s
+per resident sphere on aggregate. Time calls only, including allocation,
+excluding verification. Measure whole-process peak RSS including replay.
+
+[Raw guided runs](../../benchmarks/results/channel-profile-v1-053e9c6.json)
+at 053e9c6 passed the six cases on one native CPU thread. Build with
+`cargo build --release --locked -p physz-core --example channel-profile`.
+Run `/usr/bin/time -l target/release/examples/channel-profile rust-cpu N COLUMNS STRIDE HZ`.
+All resident spheres are active in the solver. Moving counts exclude
+resting spheres. Each column contains N/COLUMNS spheres. Every STRIDE-th
+sphere starts in motion. Each mass serves as a unique input tag verified
+at the original output slot. Five replay checksums matched per case.
+The five samples include the first step. Nearest-rank p95 is the maximum.
+The harness rejected 1200001 spheres before scene allocation.
+
+At 120 Hz simulated time the all-moving million case took 673720 µs
+median, with 163151872 bytes peak process RSS. The all-moving 1.2M
+case took 818227 µs median with 196476928 bytes peak. Identical columns
+in these cases generate no lateral gradient. The 1.2M stride-3 case
+exercises nonuniform displacement. These are guided entries in separate
+columns, without body collisions, visible geometry or device transfers.
+Five ticks do not establish sustained rates or settling. No real-time,
+GPU or distributed speedup claim. Revisit on backend or coupling changes.
+
+## 2026-12-21 · F78 SCALE-5 · Parallel guided channel
+
+[Matched traces](../../benchmarks/results/channel-profile-v1-03d7678.json)
+use the channel-profile-v1 command with a final thread limit of 1, 4 or 8.
+At 03d7678 all 60 tick checksums matched the corresponding serial cases
+at 053e9c6 and fresh replay. Per-column vertical motion and volume closure
+run in independent contiguous chunks. Reaction sums and lateral transport
+retain their original order. No change to the physical model.
+
+| Total | Moving | Median µs at 1 | At 4 | At 8 |
+| --- | --- | --- | --- | --- |
+| 12000 | 4000 | 8736 | 3750 | 3461 |
+| 1000000 | 1000000 | 702959 | 203833 | 111007 |
+| 1200000 | 400000 | 867794 | 240637 | 131043 |
+| 1200000 | 1200000 | 878017 | 249899 | 131045 |
+
+The new serial path also stages column outputs and its million-body
+median exceeds the prior 673720 µs. Compare thread counts within the
+same build. Whole-process RSS varies between runs. Five samples cannot
+establish sustained throughput. Retain opt-in pending wider replication.
+
+## 2026-12-21 · F77 SCALE-4 · Hydrostatic entry work
+
+Run `cargo test -p physz-core guided_entry_energy --lib -- --nocapture`.
+A closed 1 m² column starts with 2 m water depth. An 80 kg sphere of
+radius 0.2 m falls from rest at center height 2.5 m. At 0.5 s it is
+fully submerged and clear of the bed. For volume V, area A, initial
+depth H and final center y, integrate the water first moment over the
+raised prism and subtract the submerged sphere. The potential gain is
+ρgV(H + V/(2A) − y). Compare that gain plus sphere kinetic energy
+with lost sphere potential, without using solver impulses or levels.
+
+At cf51981 the absolute residuals at 30, 60, 120 and 240 Hz were
+0.382976, 0.070448, 0.013957 and 0.003807 J respectively. The 0.1%
+relative limit is a numerical regression budget for this case. The
+reference assumes instantaneous hydrostatic adjustment and omits water
+kinetic energy, impact and drag. Physical entry validation remains open.
+
+## 2026-12-21 · F77 SCALE-4 · Sphere entry discrepancy
+
+[Aristoff et al., Physics of Fluids 22, 032102 (2010), Figs. 3–4](https://thales.mit.edu/bush/wp-content/uploads/2012/04/Aristoff-PoF.pdf#page=4)
+report mean center trajectories for cavity-forming spheres. Read the
+markers near 60 ms against the axes, ignoring fitted lines. These are
+approximate manual readings, without raw samples or uncertainty bounds.
+No figures or source code are redistributed.
+
+Run `cargo test -p physz-core guided_aristoff --lib -- --nocapture`.
+Start at first touch with radius 12.7 mm and speed 2.17 m/s. Interpolate
+both the center crossing of the undisturbed surface and the observation
+60 ms later. Assume 0.4 m fill in a 0.3 × 0.5 m closed column, water
+density 1000 kg/m³ and gravity 9.81 m/s². Fill is a modeling assumption.
+
+| Density ratio | Approximate depth (cm) | Guided v1 at 2 kHz (cm) |
+| --- | --- | --- |
+| 0.86 | 7.3 | 13.07 |
+| 1.14 | 8.4 | 13.57 |
+| 2.30 | 10.8 | 14.36 |
+| 7.86 | 14.2 | 14.90 |
+
+At 1f2883 doubling 1 kHz changed each depth by less than 0.00002 cm.
+All central estimates overshoot. The regression guard permits 0.01 cm
+rounding margin on baseline absolute errors. This is numerical bookkeeping,
+not experimental precision. Hydrostatics omit fluid inertia, drag and
+cavitation or air entrainment. This comparison cannot isolate their effects.
+Keep physical acceptance open. Channel maintainers should compare added
+mass and drag models on independent trajectories before promotion in the
+next review (2027 Q1). No solver change.
+
+## 2026-12-21 · F77 SCALE-4 · Cavity pressure comparison
+
+At 97e6127 rerun the preceding Rust test. Following
+[Aristoff et al., equations 2–4 and Fig. 4](https://thales.mit.edu/bush/wp-content/uploads/2012/04/Aristoff-PoF.pdf#page=5),
+assume an air cavity attached at the equator and constant coefficients
+during descent. Integrate the depth-dependent pressure and signed
+quadratic resistance by explicit midpoint. Use the paper's plotted
+coefficients as switches. This comparison uses an alternative initial
+condition at center crossing, conserving downward momentum when a
+stationary fluid mass is picked up instantly, v = 2.17 D/(D + Cm).
+That assumption differs from their equation 8. The added-mass switch
+changes both crossing speed and subsequent inertia. The comparison
+does not identify those effects separately. The early force sensitivity
+reported in [The water entry of a sphere in a jet](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/water-entry-of-a-sphere-in-a-jet/B0B55BB4F28679B93BDB2952188B741C)
+motivates testing entry conditions separately. Its jet configuration
+provides no validation for these coefficients in still water.
+
+Depth in cm at 60 ms, 2 kHz. All four alternatives include cavity pressure.
+The 1 kHz and 2 kHz estimates differ by less than 0.01 cm per case.
+
+| D | Approx. measured | Guided | Pressure only | + Cm 0.25 | + Cd 0.07 | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.86 | 7.3 | 13.07 | 8.961 | 7.701 | 7.939 | 7.125 |
+| 1.14 | 8.4 | 13.57 | 10.247 | 8.918 | 9.303 | 8.330 |
+| 2.30 | 10.8 | 14.36 | 12.420 | 11.371 | 11.772 | 10.878 |
+| 7.86 | 14.2 | 14.90 | 14.069 | 13.653 | 13.829 | 13.434 |
+
+Keep test-only. Both terms reduce absolute error for three central
+estimates and increase it for steel by about 0.07 cm relative to guided.
+Plot resolution limits this comparison. The source trajectories informed
+the coefficients. No independent validation, cavity closure, reaction
+transfer or post-pinch model. No imported code. Channel maintainers
+revisit in 2027 Q1 with independent crossing velocities and trajectories.
+
+## 2026-12-21 · F77 SCALE-4 · Independent small sphere check
+
+[Billa, Tropea and Mahapatra, arXiv:2509.03928v1, Table I and Fig. 15(f)](https://arxiv.org/pdf/2509.03928v1#page=29)
+show repeated superhydrophobic sphere entries. Read approximate downward
+depths near three early marker clusters from the plot. No raw coordinates,
+figure assets or code imported. With diameter D = 10 mm, density ratio
+1.12, Re = 31500 and kinematic viscosity 0.89 mm²/s, infer impact speed
+U = 2.8035 m/s. Keep Cm = 0.25 and Cd = 0.07 from the prior comparison.
+Run the same guided_aristoff_entry test at 57f064b. Time units are D/U,
+depth units are D. Assume the plot origin coincides with center crossing
+and perturb elapsed time by half a unit either way as a sensitivity check.
+
+| Time | Approx. plot | Earlier | Nominal | Later |
+| --- | --- | --- | --- | --- |
+| 3 | 2.7 | 1.957 | 2.321 | 2.674 |
+| 6 | 3.8 | 3.953 | 4.236 | 4.503 |
+| 9 | 4.9 | 5.402 | 5.581 | 5.742 |
+
+The early underestimate becomes an overestimate. Even the earlier sample
+at time 9 overshoots by about half a diameter. Doubling midpoint steps
+from 120 to 240 changes each depth by less than 0.001 D. The 0.7 D
+regression ceiling rounds up the largest nominal discrepancy. It is not
+a physical tolerance. The offset sweep is not a confidence interval.
+Pinch-off timing for each repeat and measurement errors remain unresolved.
+Keep test-only pending raw trajectory and cavity timing review by channel
+maintainers in 2027 Q1.
+
+## 2026-12-21 · F86 · Matched entry traces
+
+[Raw test output and guest build](../../benchmarks/results/entry-v1-d441b2d.txt)
+at d441b2d. Reproduce with `cargo test -p physz-core guided_aristoff_entry --lib -- --nocapture`.
+The versioned Rust test fixes both datasets described above. For Billa
+the guided solver uses the same assumed basin as the Aristoff run.
+It starts at first touch and interpolates center crossing. The alternative
+starts at that crossing with the assumed impulse. Both use the same
+incident speed, radius, density ratio, elapsed times and coordinate sign.
+Guided depth changes by less than 0.001 D between 2 and 4 kHz.
+
+| Time | Plot estimate | Guided at 4 kHz | Cavity at 240 steps | Smaller nominal absolute error |
+| --- | --- | --- | --- | --- |
+| 3 | 2.7 | 3.025 | 2.321 | Guided |
+| 6 | 3.8 | 6.061 | 4.236 | Cavity |
+| 9 | 4.9 | 9.110 | 5.581 | Cavity |
+
+All depths use sphere diameters. The first ranking differs by only
+0.054 D in absolute error and is sensitive to plot reading and timing.
+Keep the existing runtime. Uncertainty, independent review, coupled
+reaction accounting and matched resource measurements remain open.
+
+## 2026-12-21 · F41 · SDK interval energy
+
+[Raw relative errors](../../benchmarks/results/sdk-water-intervals-v1-38e5697.txt)
+at 38e5697 on gumpbox-dev. Run `node benchmarks/sdk.ts` after the SDK
+build. The log labels give heater watts then whether the table is the
+1.01325 bar holdout. False denotes the NIST saturation fixture. Traverse
+in cooling order at zero watts and heating order at 1000 W with 1 kg
+liquid and 0 °C air. Locate first arrival by bisection from the liquid
+side. Integrate reported net power by trapezoids over the complete
+interval and compare with tabulated enthalpy differences. Refining
+256 to 512 panels changes each integral by less than 0.001%.
+Maximum absolute discrepancies were 0.01074% for nine fixed-pressure
+intervals and 0.06035% for four saturation intervals across both directions.
+These are property checks. Apparatus validation and independent review
+remain open. The default water@1 strict release failure remains in force.
+
+## 2026-12-21 · F84 · Complete station diagnostics
+
+At 55fad36 run `node benchmarks/world.ts --require-solar-closure`.
+Extend the previous paired protocol to NOAA SURFRAD
+[Table Mountain](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/2023/tbl23173.dat),
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/dra23356.dat)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/gwn23356.dat).
+Match columns 5, 6, 9, 10 and 13–16 against all 147 existing rows,
+then retain column 8 and columns 5, 6, 11, 12, 33 and 34 separately.
+The [seven-case report](../../benchmarks/results/surfrad-closure-v1-55fad36.json)
+bounds angle substitution below 0.452 W/m² and net reconstruction error
+below 0.461 W/m². The June bias failures persist with station angles.
+No calibration correction is justified from these shared inputs.
+
+## 2026-12-21 · F50 · Linear radius changes
+
+Baseline 5eee14c skips the sweep on radius changes. A sphere moving
+from −0.2 to +0.2 m across a stationary free vertex while growing from
+0.08 to 0.12 m misses both endpoints even with 0.01 m thickness.
+[Bridson et al. (2002)](https://graphics.stanford.edu/papers/cloth-sig02/)
+motivate continuous cloth collision checks. The following reduction
+is derived here for a single point. No external code was imported.
+
+For positive linear radius r(t) and linear relative position p(t),
+scale the path by r(1)/r(t). This maps contact to a fixed sphere of
+radius r(1). The transformed segment starts at p(0)r(1)/r(0) and ends
+at p(1). Its parameter t r(1)/r(t) increases strictly. Entry normals
+and the final tangent-plane correction are preserved. Keep the original
+fixed-radius call for equal radii. Reject unrepresentable scale factors.
+
+At 8fcb84e Rust, C and WASM ran the [nine cases](../../benchmarks/fixtures/sweep-radius-v1.txt)
+with 1e-12 m absolute tolerance and rejection controls. The oblique case
+has entry normal (−0.8, 0.6, 0) and final normal deficit 4.48 m.
+The SDK exercises both directions in one substep. Replay revision 6
+with the baseline checkout. Keep revision 7 experimental pending
+independent review and timing by fabric maintainers in 2027 Q1.
+Initial overlap remains discrete. No triangle, curved-path or friction
+validation follows from these controls.
+
+## 2026-12-21 · F50 · Relative friction
+
+At e9a75ef cloth revision 7 multiplied all contact velocity components
+by 1 − μ. That attenuates normal motion and cannot transport a resting
+vertex with a moving surface. For revision 8 use the relative position
+projection approach in [Macklin et al., Unified Particle Physics for
+Real-Time Applications](https://mmacklin.com/uppfrta_preprint.pdf#page=7).
+Use one illustrative coefficient for sticking and sliding. No code imported.
+
+In each contact projection subtract prescribed sphere translation from
+free vertex displacement, project the result into the tangent plane and
+oppose slip up to μ times the normal correction magnitude. For a newly
+introduced sphere assume zero translation. Fabric damping remains separate.
+The [eight controls](../../benchmarks/fixtures/friction-v1.txt) use metres,
+including a 3–4–5 tangential slide limited to one metre. Require 1e-12 m
+absolute agreement through Rust, WASM and C. At d43109b these checks and
+both directions of SDK transport passed. Replay old scenes at e9a75ef.
+Keep experimental pending independent review by fabric maintainers in
+2027 Q1. No rotating collider, reciprocal sphere impulse, measured fabric
+coefficients or iteration-independent friction claim.
+
+## 2026-12-21 · F50 · Surface depth
+
+Revision 8 at 6b0ee2d reports only vertex depth. Revision 9 adds
+`surfacePenetrationM` and `surfaceOverlapSeconds`. The Playground
+uses surface depth. The aggregate overlap clock includes both metrics.
+For each triangle relative to the sphere, test the projected origin
+against all three oriented half-planes and minimize over its three
+closed segments. Include plane distance only for an interior projection
+on a nondegenerate face. Clamp effective radius minus minimum distance
+at zero. Compare the [point-triangle distance problem](https://github.com/davideberly/GeometricTools/blob/master/GTE/Mathematics/DistPointTriangle.h).
+Independent implementation, no third-party code imported.
+
+At 56d70f0 the [eight geometry controls](../../benchmarks/fixtures/surface-depth-v1.txt)
+passed Rust, C and WASM within 1e-12 m for valid rows. A pinned
+0.6 m grid with effective radius 0.06 m and center offset 0.04 m
+registers 0.02 m for two ticks while vertex depth stays zero. Removing
+the sphere clears the clock. This measures endpoint penetration only.
+No change to response, swept face detection or self-contact. Revisit
+cost and independent geometry checks with fabric maintainers in 2027 Q1.
+
+## 2026-12-21 · F50 · Interior sweep
+
+Revision 9 (73ed81b) only observes endpoint depth. A 0.06 m effective
+sphere crossing a free 0.6 m grid from −0.1 m to +0.1 m through a face
+centroid misses all vertices and both endpoints. Revision 10 tracks the
+initial interior projection using fixed barycentric weights b. Distribute
+its swept correction by inverse mass w using wᵢbᵢ / Σ(wⱼbⱼ²), following
+the constraint gradient approach in [Müller et al., Position Based Dynamics](https://www.sciencedirect.com/science/article/pii/S1047320307000065).
+No code imported. The sphere remains prescribed.
+
+At d8220a6 the deformed plane left 0.00119 m penetration. Recompute
+endpoint projection up to four times after a nonzero sweep. Unconditional
+refinement at 31218ac broke the vertex crossing control. Restricting
+it to active interior sweeps at 64252bb restored the suite. Check the
+[five rows](../../benchmarks/fixtures/face-sweep-v1.txt) across Rust, C and
+WASM to 1e-12 m, plus SDK travel in both directions. Inputs are radii,
+three inverse masses and two sphere-relative XYZ vertex triples in metres.
+Keep experimental. An initially exterior projection, edge crossing or
+a changing nearest point can still miss. No claim of complete continuous
+collision detection. Replay revision 9 at 73ed81b. Fabric maintainers
+revisit mesh refinement, timing and independent validation in 2027 Q1.
+
+The stricter surface test at 1cda7d7 exposed 3.3143e-6 m remaining
+after the tracked material point cleared the sphere. At 15cf19b retain
+endpoint contact when both projections are interior even if that point
+has separated. Both free patch directions now meet the 1e-6 m bound.
+Rust also checks one fixed vertex and a 0.2 m lateral component during
+a 4 m normal crossing. General oblique sliding across faces remains open.
+
+## 2026-12-21 · F50 · Shared edge
+
+Baseline a541da9 rejected every nonpositive barycentric weight, so
+both faces could discard a shared edge. Following the contact coverage
+concern in [Bridson et al.](https://visionsystems.stanford.edu/papers/cloth-sig02/),
+extend the preceding material-point control to the common diagonal.
+Snap dimensionless weights within 32 machine epsilons of zero and
+renormalize. Leave a single positive weight to the vertex sweep.
+The second triangle sees the first correction in its endpoint positions.
+No external code imported.
+
+At d0835f0 the [expanded geometry rows](../../benchmarks/fixtures/face-sweep-v1.txt)
+passed Rust, C and WASM. Run `node benchmarks/cloth.ts` after SDK build.
+On the 0.6 m patch with 0.06 m effective radius, signed midpoint travel
+was 0.16435553575439676 m in both directions and 0.16440614063315145 m
+with reversed triangle order. All four endpoint residuals were zero.
+The 0.1 mm spread limit is a regression ceiling selected after observing
+the 0.0506 mm difference. Sequential constraints remain order dependent.
+This control does not cover exterior approaches, changing closest points
+or near-degenerate geometry. Replay revision 10 at a541da9. Fabric
+maintainers revisit order sensitivity and timing in 2027 Q1.
+
+## 2026-12-21 · F47 · Canonical face order
+
+At a8ffe4e reversing the triangle list changed shared edge travel by
+0.0506 mm. Sequential constraint updates can depend on traversal order
+(see [Bender et al., position based dynamics survey](https://mmacklin.com/2017-EG-CourseNotes.pdf)).
+Freeze one traversal before assembling masses, constraints and adjacency.
+Rotate each oriented triangle to its lowest vertex ID and sort triples
+lexicographically. Keep winding and caller arrays intact. No imported code.
+
+At 6cd1064 [seven rows](../../benchmarks/fixtures/cloth-faces-v1.txt)
+passed Rust, native C and SDK WASM. Input words are vertex count then
+oriented index triples. Output omits the count. C checks short buffers
+and unchanged output on rejection. SDK revision 12 uses the result in
+recording identity. Reversing the list and cyclically rotating every
+triangle reproduced four complete 60-tick traces with wind, still air
+and a moving cape. Edge travel matched exactly under reversal in each
+direction. Run `node benchmarks/cloth.ts` after SDK build and `bun run native`.
+
+This fixes input order for a sequential solver. Reindexing vertices,
+reversing winding and reordering seams are outside the equivalence.
+SDK mass and constraint assembly remain migration work. Replay revision
+11 with a8ffe4e. Fabric maintainers revisit cost and independent mesh
+checks in 2027 Q1.
+
+## 2026-12-21 · F47 · Shared sheet mass
+
+At 7d30b43 only the SDK accumulated triangle masses. Revision 13 retains
+the area-density law and equal vertex shares described by
+[Baraff and Witkin, Large Steps in Cloth Simulation](https://viterbi-web.usc.edu/~jbarbic/cs599-s10/cloth/baraff-witkin98.pdf#page=3).
+Rust now owns assembly and rejection. No code imported. The Rust norm
+may round differently from Math.hypot. Replay revision 12 at 7d30b43.
+
+At 2b23c12 [eight controls](../../benchmarks/fixtures/cloth-mass-v1.txt)
+passed Rust, native C and SDK WASM. The unit square at 6 kg/m²
+assigns 1, 2, 2 and 1 kg. The translated vertical triangle at 1 kg/m²
+has area 6 m² and assigns 2 kg per vertex. The native short-buffer
+control preserves caller output. Run the candidate suite. These checks
+do not establish measured material properties. Fabric maintainers revisit
+calibration, timing and constraint assembly in 2027 Q1.
+
+## 2026-12-21 · F48 · Rust distance pass
+
+Revision 14 (1f7b91c) moves the ordered projection from SDK revision 13
+(8732d49) into Rust. The method follows [Müller et al., Position Based
+Dynamics](https://www.sciencedirect.com/science/article/pii/S1047320307000065).
+The coincident-point +Z fallback is a local convention. The SDK still
+assembles constraints, searches for contacts and advances the simulation.
+
+Ten [shared cases](../../benchmarks/fixtures/cloth-project-v1.txt) require
+exact outputs or rejection, including unequal masses, pins, seams and
+an invalid second row. Rust and Math.hypot can round differently on
+general trajectories. These checks establish neither convergence nor
+fabric calibration. Fabric maintainers should revisit mesh refinement
+in Q1 2027. For a regression, restore the matching SDK and core at 8732d49.
+
+## 2026-12-21 · F80 · Solar timing sensitivity
+
+Run `node benchmarks/world.ts --solar-timing` after the SDK build.
+At 737f1e8 on gumpbox-dev, the [paired results](../../benchmarks/results/solar-timing-v1-737f1e8.jsonl)
+cover 342 accepted samples across seven site-days. Shift only the solar
+geometry window by −60 or +60 seconds. Preserve its duration, the station
+components, measured global irradiance and quality mask. Each 1 m² surface
+receives a one-second step, so incident joules are numerically equal to
+mean W/m². Bias is predicted minus measured global irradiance.
+
+Even the smaller absolute bias among the two shifts and the original
+exceeds 20 W/m² for dra173 (21.757), dra180 (20.361) and gwn173 (20.323).
+Retain the original window and failed verdict. The test cannot identify
+sensor synchronization or calibration errors. Reopen with independently
+documented instrument timing and calibration before changing the model.
+
+## 2026-12-21 · F53 · Shared thermal balance
+
+At 3a76519 the thermal crate takes over the existing SDK equations
+from 8a65b88. Keep the same arithmetic and replay revision. With 1 kg
+dry fabric, 0.25 kg retained at 20 °C, capacity 0.5 kg/kg and 1 kg rain,
+0.25 kg enters and 0.75 kg runs off. Of 835360 J, heating consumes
+271360 J and evaporation consumes 564000 J. Expect 0.25 kg retained
+at 100 °C and no unused energy. Check this exact case in Rust, native C
+and WASM. Retain illustrative coefficients pending material measurements.
+This control supplies no ignition or damage evidence. Revisit at the
+next fabric review and restore the previous SDK with its bindings if
+replay changes.
+
+## 2026-12-21 · F54 · Incident exposure
+
+Search of NIST publications for cotton fabric cone calorimetry, ignition
+delay and areal density located [Figure 28 and Table 5](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=100978#page=41).
+The tested cotton was 0.41 kg/m². The report distinguishes rear heat
+loss conditions and piloted ignition. The illustrative SDK cotton is
+0.18 kg/m². Defer transferring ignition parameters. Require matched
+construction, conditioning, backing, pilot and exposure history plus
+independent validation before adopting a transition. Damage needs its
+own observable and evidence. Revisit when matching measurements arrive.
+
+At 17fb4e3 the Rust integral replaces the single product in d3bceff.
+The control applies 1500 W/m² for 10 s, zero for 5 s and 3000 W/m² for
+10 s. Require cumulative 15000, 15000 and 45000 J/m². Constant 1500 W/m²
+for 30 s gives the same final exposure with different timing. Neither
+case determines absorbed energy or ignition. Preserve the input pairs
+for replay. Revert bindings and core together if scalar results change.
+
+## 2026-12-21 · F64 · Peak at repeated impact
+
+At 70087f0 a second impulse of 1 N·s after 12 ticks of recovery from
+36 N·s reported a peak of zero despite 0.038906520242109104 m residual
+compression. Both strikes use the same location on the 35 kg bag.
+Include the initial sample in the new maximum. This changes the reported
+observable and bag replay revision only. The integrator, calibration
+and trajectories are unchanged. The model has one indentation coordinate
+and cannot resolve simultaneous dents at distinct locations.
+
+## 2026-12-21 · F82 and F83 · Simultaneous routing and detachment
+
+REGION-4 and REGION-5 use a synthetic rectangular reach with 800 m³ of
+fresh water, 100 m length, 4 m width and Manning n of 0.05. At 1 Hz,
+lower one endpoint by 1 m during the first flow step. Run both command
+orders. A prescribed grade control and a separate 50-digit decimal
+calculation give the same integer outlet masses. For remaining mass M
+in mg, use A = M / 10¹¹, R = A / (4 + A/2) and transfer
+round(M R^(2/3) sqrt(drop / 100) / 5) mg. Subtract the rounded transfer
+before recomputing the next section. A 2 m drop transfers 22,627,416,998 mg.
+Lowering the inlet gives a 1 m drop and another 15,398,408,381 mg.
+Lowering the outlet gives a 3 m drop and another 26,670,825,672 mg.
+Require exact conservation, cumulative outlet mass and replay in all four
+runs. This checks coupling order under prescribed geometry. Field
+validation of channel hydraulics and slope failure remains open.
+
+## 2026-12-21 · F82 · Recession convergence
+
+Before running, prescribe a uniform 80 m reach, width 4 m, initial depth
+2 m, grade 0.01 and n = 0.05. Shut off inflow at t = 0. No lateral flux.
+Compare 5, 10, 20 and 40 cells at 1, 2, 4 and 8 Hz respectively.
+Require exact mg closure every tick, decreasing maximum absolute cumulative
+outflow error at 40, 50 and 60 s and under 3% of initial storage on the
+finest grid. This numerical criterion does not establish field accuracy.
+
+Use the [scalar rarefaction construction](https://www.clawpack.org/riemann_book/html/Nonconvex_scalar.html)
+with the rectangular discharge Q(A) above. The leading characteristic
+reaches the outlet at 80/Q'(8) = 30 s. Thereafter solve t Q'(A) = 80
+by bisection on [0,8]. Integrating the fan gives remaining storage
+80 A − t Q(A). A separate 40-digit decimal calculation gives cumulative
+outflows 560.196536491, 588.310863396 and 602.690648395 m³.
+The [compound flume](https://doi.org/10.57745/RMMZY7) includes floodplain
+exchange. The [Bari experiment](https://www.iahr.org/library/infor?pid=10828)
+describes discharge estimation from stage. Neither abstract establishes a
+matched pair of measured boundary fluxes for this case.
+
+The original four-grid run missed the 19.2 m³ limit at 40 cells
+(20.003811 m³). Keep that failure and extend to 80 cells at 16 Hz
+with the same bound and checkpoints. This is a follow-up resolution
+study, not a pass for the original 40-cell target.
+
+On gumpbox-dev the [Rust ledger test](../../packages/core/tests/channel.rs)
+measured maximum absolute errors of 77.031341, 50.642184, 32.296168,
+20.003811 and 12.061318 m³ respectively. All 1,860 ticks conserved
+640,000,000,000 mg. Only 80 cells passed the volume threshold among
+tested grids. Retain the solver and rerun after changes to discharge,
+rounding or reach scheduling. A measured hydrograph remains required.
+
+## 2026-12-21 · F81 · Coupled wind refinement
+
+Baseline af8868e. Extend the two-tick stand velocity control to ten
+one-second periods with no additional rain. Keep the same two 2 m stems,
+1 Hz mode, damping ratio 0.08 and initial 2 m/s wind. Sample both X
+deflections and air momentum at 60 Hz from 60, 120 and 240 Hz fixed runs.
+Require exact total X momentum 2,000,000 µN·s every tick, finite deflections
+within the existing 10% height domain and identical trajectories with tree
+reporting toggled at 60 Hz. Require decreasing adjacent-grid maximum absolute
+differences for both displacement and air momentum, with the finer pair
+below 0.1 mm and 10,000 µN·s respectively. These numerical thresholds
+resolve 0.005% of height and 0.5% of initial momentum. No material fitting.
+
+On gumpbox-dev, maximum displacement differences were 8.636e-8 m
+(60/120 Hz) and 7.013e-8 m (120/240 Hz). Air momentum differences
+were 20 and 10 µN·s. All 4,800 updates preserved the signed total.
+The 600 matched samples at 60 Hz agreed exactly with and without detailed
+reporting. Retain the model for this synthetic domain. A ten-cycle test
+does not establish asymptotic convergence, gust response or field accuracy.
+Repeat after changes to the drag law, sway integration or ledger resolution.
+
+## 2026-12-21 · F84 · Opposing stands
+
+At dc62182 prescribe two isolated copies of the F81 two-tree stand with
+initial air velocities +2 and −2 m/s along X. Use disjoint parcels and
+owners, a 60 Hz clock, zero rain and one 1 Hz sway period. Before running,
+require exact state agreement at each tick under reversed submission,
+equal and opposite X displacement and velocity within 1e-12 SI, nonzero
+first response and separate signed momentum totals of ±2,000,000 µN·s.
+Reject a missing second stand or duplicate first stand before publication.
+Replay each ordering separately. This symmetry check excludes transport
+between stands and does not estimate wake interactions.
+
+On gumpbox-dev, all 60 paired states agreed and both recordings replayed.
+Both invalid batches left the initial frame and recording intact. Retain
+the existing scheduling order and repeat when stand membership or
+per-anchor feedback changes.
+
+## 2026-12-21 · F84 · Regional scale
+
+At b02dce1 extend the concurrent inventory control with 4096 on each
+axis. Keep its six ticks, reference limits, owner transfers and replay.
+Cycle a host view through zero, ceil(rocks/2) and all spheres twice by
+clipping at x < count metres. Require exact counts, unchanged frames
+against an unread world and unchanged replay. Report six-step elapsed
+time for the unread world, separate overlap query time and cumulative
+process peak RSS. These single-run diagnostics exclude rendering and
+carry no throughput threshold.
+
+On gumpbox-dev with Node 26.14.0, run
+`node benchmarks/world.ts --regional-scale` after building the workspace.
+All 16 combinations passed 96 paired frames and replay. Regional rows
+give tree shares, spheres, step ms, query ms and peak KiB respectively.
+
+| Tree shares | Spheres | Six steps (ms) | Six queries (ms) | Peak (KiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 4096 | 66.04 | 61.16 | 381120 |
+| 4096 | 1 | 13.46 | 0.04 | 709904 |
+| 4096 | 4096 | 90.32 | 60.29 | 731552 |
+
+Peak includes prior cases and replay. The host filters already published
+positions. This does not measure renderer culling, tree rigid bodies,
+dense collisions, distributed processing or sustained real-time capacity.
+
+## 2026-12-21 · F78 · Frame capture
+
+[Five runs per revision](../../benchmarks/results/world-v2-step-v3-1533b7c.json)
+on gumpbox-dev with Node 26.14.0, baseline first. Run
+`node benchmarks/world-profile.ts flight 4096 120` in fresh processes.
+The CPU profile implicated frame capture. The SDK now preallocates the
+snapshot array and copies finite numbers directly. The Rust flight solver
+is unchanged. The framework regression checks later mutation, signed zero,
+nonfinite rejection, rollback and reset.
+
+Median of the five process p95 values fell from 10.54 ms at be4bbc4
+(range 9.81–10.83) to 7.47 ms at 1533b7c (6.81–8.55). All ten final
+replays matched with zero measured vertical residual. One candidate
+run exceeded 8.33 ms. Thirty measured steps per process cannot establish
+sustained 120 Hz. This excludes rendering, contacts and native hosts.
+
+## 2026-12-21 · F78 · Ten-second World profiles
+
+[Measurements](../../benchmarks/results/world-v2-step-v3-1f288f5.json)
+at 1f288f5 on gumpbox-dev, Node 26.14.0. Run the [World step profile](../../benchmarks/README.md#f74--world-step-v3)
+with 4096 bodies and `--sustained`. One fresh process per row, in order.
+
+| Mode | Hz | Steps | p95 ms | p99 ms | Worst ms | Over budget |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flight | 120 | 1200 | 7.22 | 10.29 | 17.82 | 25 |
+| Flight | 60 | 600 | 6.74 | 10.20 | 12.20 | 0 |
+| Flight | 30 | 300 | 8.23 | 9.04 | 13.49 | 0 |
+| Thermal | 120 | 1200 | 3.44 | 3.92 | 6.17 | 0 |
+| Thermal | 60 | 600 | 4.11 | 5.04 | 7.65 | 0 |
+| Thermal | 30 | 300 | 4.13 | 4.74 | 5.74 | 0 |
+
+All final replays matched. Maximum final residuals were below 2.22e-12 m
+and 8.53e-13 K. The 120 Hz flight run passed p95 but exceeded the step
+budget in 2.08% of samples. These isolated back-to-back steps exclude
+rendering, scheduling delays between steps and interaction between bodies
+in flight. Overruns do not count dropped presentation frames.
+
+## 2026-12-21 · F76 / F78 · Uneven island scheduling
+
+At 52f26ff static striping assigns every active chain to the same lane
+when the activation stride is a multiple of four. Compare dynamic dispatch
+with the same Rust normal equations, input ordering and output sort.
+Repeat island profile v1 at width 12 with four lanes and strides 0, 1,
+4 and 16. Require the original 1e-8 m/s bound, complete unique ownership,
+and exact inbox equality with one lane on mixed chains. Report the
+all-active and quiet controls alongside both skewed cases. Reject any
+partial publication on solver failure.
+
+[Raw times and process RSS](../../benchmarks/results/island-dispatch-v1-54039ef.json)
+on gumpbox-dev, Darwin arm64, 8 virtual CPUs, rustc 1.99.1 release.
+Use the island profile v1 command with one warmup and seven measurements
+per process. Round one ran all baseline cases before the candidate.
+Round two ran the candidate first immediately before each baseline.
+
+| Activation stride | Baseline median µs (rounds 1 / 2) | Candidate median µs (rounds 1 / 2) |
+| --- | ---: | ---: |
+| 0 (quiet) | 11302 / 5748 | 5351 / 5564 |
+| 1 (all) | 21655 / 17509 | 17755 / 17272 |
+| 4 | 17716 / 16672 | 8164 / 8313 |
+| 16 | 8125 / 8269 | 5779 / 6194 |
+
+At 54039ef the stride-four median roughly halved in both rounds.
+The quiet baseline varied substantially. Avoid inferring a uniform
+speedup. Maximum speed error stayed below 4.26e-9 m/s. The separate
+independent_islands test compares all ordered impulses on 64 chains
+against the central solve at thread limits 1, 2, 4 and usize::MAX.
+This measures native projection of an existing snapshot. It excludes
+integration, the browser runtime, rendering and network exchange.
+
+## 2026-12-21 · F76 · Resident contact step v1
+
+At 3b799ea the host consumes projected impulses. Rechecked the
+[Stewart and Trinkle ICRA paper](https://www.cse.lehigh.edu/~trink/Papers/STicra00.pdf)
+for impulse stepping. Its frictional formulation is broader than this
+experiment. Compose existing frictionless projection and force-free
+translation in Rust. No continuous detection, friction or overlap repair.
+Before running, require a 1 kg sphere moving at 4 m/s into a touching
+3 kg sphere to leave both moving at 1 m/s. At 2 Hz, a stationary 4 kg
+sphere initially 0.5 m beyond contact joins on tick two. Require 0.5 m/s
+within 1e-9 m/s for all three, conserved momentum within 1e-9 kg m/s,
+identical one- and four-thread snapshots and unchanged input on rejection.
+
+On gumpbox-dev, `cargo test --locked -p physz-core --lib resident_contact_step`
+passed the registered two-impact sequence and rejected zero frequency,
+pair overflow and a late out-of-range center. The thread limits agree
+on this single connected group. Keep experimental pending independent
+review. Use solve_islands alone to revert to host integration. Recheck
+before introducing swept contact or external loads, or in 2027 Q1.
+
+The [serial boundary fixture](../../benchmarks/fixtures/contact-step-v1.txt)
+uses hz, pair limit, success flag and input rows. Successful cases append
+an equal number of expected output rows. Rust, WASM and C exercise the
+same nine cases including unsorted generations and isolated translation.
+The JS boundary additionally rejects fractional, negative, overflowing
+and NaN limits. The physics and review status are unchanged.
+
+At e059e64 the serial step was separate from World. Revision 15 uses
+that same WASM call for translation. On gumpbox-dev the World test
+reproduced the two impacts within 1e-8 m/s with the serial 1e-9 m/s
+solver tolerance. It also checked independent rotation at 1 rad/s,
+thermal exchange, rollback, reset, removal replay and elapsed dispatch.
+The validation covers Node with WASM. Browser pacing, continuous collision
+detection and field calibration remain open.
+
+## 2026-12-21 · F76 · Common acceleration during contact
+
+At ede0c72 contact requires zero gravity. Rechecked [NASA Glenn ballistic
+flight equations](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ballistic-flight-equations/)
+for uniform vertical acceleration in vacuum. A shared acceleration cancels
+in relative motion. Project the existing beginning-of-tick contacts and
+use the existing flight step once per center. Repeat contact-step-v1 with
+a = -2 hz² m/s². Require exact differences of -1 m and -2 hz m/s in y
+and vy on successful rows and unchanged input on failure. Compare two
+World ticks at 2 Hz against zero gravity shifted by -4.905 t² m and
+-9.81 t m/s within 1e-12, retaining the same horizontal motion and replay.
+No ground, drag, differing accelerations or continuous impacts.
+
+At 06c511f on gumpbox-dev, `bun run candidate` passed all nine shared
+rows in both modes on Rust, C and WASM, plus the World two-tick control
+and replay in Node. The first build flagged a test-only Clippy violation,
+corrected before the full run. Retain as experimental pending independent
+review. Select zero-gravity@1 to restore revision 15. Revisit before
+nonuniform loads or terrain coupling, or in 2027 Q1.
+
+## 2026-12-21 · F78 · Staggered contacts
+
+[Measurements](../../benchmarks/results/world-v2-contact-20385e3.json)
+on gumpbox-dev at 20385e3. Follow the [contact workload](../../benchmarks/README.md#f74--world-step-v3)
+with 4096 spheres, 2048 independent impacts and ten simulated seconds per
+rate. Node 26.14.0 used serial WASM in one fresh process per row.
+
+| Hz | Median ms | p95 ms | p99 ms | Worst ms | Over budget |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 14.05 | 18.54 | 19.96 | 29.53 | 0 / 300 |
+| 60 | 13.94 | 18.94 | 21.32 | 29.72 | 119 / 600 |
+| 120 | 13.25 | 17.03 | 18.08 | 23.68 | 1196 / 1200 |
+
+All 2109 replay ticks including warmups matched the analytical axial
+trajectory. Final snapshots matched and the maximum vertical residual
+was below 2.22e-12 m. The 60 and 120 Hz p95 limits failed even before
+rendering. Avoid extrapolating to connected piles or between-tick hits.
+
+## 2026-12-21 · F78 · Isolated pair allocation
+
+At 5113187 each independent pair allocates the general seam and reduction
+maps. Test fixed storage for one constraint using the same projection and
+residual checks, with the general solver handling additional iterations.
+Compare ordered worker outputs against solve_resident for mixed masses,
+oblique velocities and separating contacts. Retain rejection of degenerate
+normals. Repeat the staggered contact protocol against 20385e3 at all
+three rates with unchanged trajectory and replay requirements.
+
+[Five candidate runs](../../benchmarks/results/world-v2-contact-88033ea.json)
+at 88033ea on gumpbox-dev with Node 26.14.0, using the same 4096 spheres
+and serial WASM as the [baseline](#2026-12-21--f78--staggered-contacts).
+The first three runs used 30, 60 and 120 Hz in that order. Two further
+60 Hz runs checked sensitivity near the threshold.
+
+| Hz | Baseline p95 ms | Candidate p95 ms | Overruns per run |
+| ---: | ---: | ---: | --- |
+| 30 | 18.54 | 16.33 | 0 / 300 |
+| 60 | 18.94 | 16.44, 15.70, 16.30 | 25, 9, 20 of 600 |
+| 120 | 17.03 | 16.61 | 1171 / 1200 |
+
+All replay and analytical controls passed. The isolated pair test matched
+the general solve. The candidate meets 60 Hz p95 here but missed 54 of
+1800 individual deadlines. Retain the allocation change for the experimental
+provider. These results do not establish performance for connected piles,
+rendering or a paced host. Recheck before changing contact equations.
+
+## 2026-12-21 · F78 · Four-sphere chains
+
+[Recorded runs](../../benchmarks/results/world-v2-chain-f5d1b00.json)
+at f5d1b00 on gumpbox-dev, Node 26.14.0 with serial WASM. Follow the
+[chain protocol](../../benchmarks/README.md#f74--world-step-v3) with
+4096 bodies for ten simulated seconds per rate. Each of the 1024
+chains starts with zero axial momentum. Three adjacent contacts form
+simultaneously in each chain. The groups arrive at staggered times.
+
+| Hz | Median ms | p95 ms | Worst ms | Over budget |
+| ---: | ---: | ---: | ---: | ---: |
+| 30 | 12.11 | 15.64 | 17.22 | 0 / 300 |
+| 60 | 12.04 | 15.39 | 17.14 | 4 / 600 |
+| 120 | 11.88 | 15.51 | 26.16 | 1152 / 1200 |
+
+Across 2109 replay ticks including warmups, the largest measured axial
+position and speed errors were below 3.64e-11 m and 5.46e-10 m/s.
+Measured axial momentum drift was zero. All final snapshots matched.
+The 120 Hz step budget failed. Each rate has one sample process.
+The groups are collinear and independent, so these results cannot
+establish performance for piles, oblique impacts or rendering.
+
+## 2026-12-21 · F50 · Translating pinned faces
+
+The [Bridson et al. cloth collision study](https://graphics.stanford.edu/papers/cloth-sig02/) motivates testing contacts between discrete samples. At e45c1fa the endpoint diagnostic cannot distinguish a complete passage from a clear miss when both final distances exceed the clearance. The following restricted derivation uses no imported code.
+
+Subtract the translating anchor from both vertex samples. For a fixed unit normal, signed distance varies linearly. Orient the normal toward the starting side. With initial distance d0 at least the clearance r and final oriented distance d1 below r, the clearance plane is reached at (d0 − r)/(d0 − d1). Check barycentric inclusion there. Add (r − d1) along the oriented normal to the predicted endpoint, leaving tangential motion intact. For initial overlap use endpoint inclusion. At zero starting distance choose the outgoing side. Skip degenerate faces.
+
+The correction is a unilateral projection without a friction or restitution model. It does not cover edge cylinders, rotating or deforming obstacles, moving free faces or global resolution of simultaneous contacts. Keep the option disabled by default. Recheck the two-sided crossing, clear miss, invalid pose and replay controls after contact ordering changes. Disable the option on any regression pending review.
+
+## 2026-12-21 · F50 · Finite translating boundaries
+
+The 6cbc627 face projection misses a vertex 30 mm outside the triangle at a 50 mm clearance. Extend the preceding relative-motion derivation for initially separated points. For each segment, remove the axial component of both endpoint samples. The existing Rust sphere chord calculation on the resulting radial vectors returns the entry fraction and normal projection. Accept that fraction only if the axial coordinate lies within the finite segment. Test the three endpoint balls separately and select the earliest entry among the face, cylinder and ball candidates. A tangent has no inward motion and needs no correction.
+
+The [boundary controls](../../benchmarks/README.md#rounded-pinned-faces) exercise analytical geometry. They do not establish physical material response. Initial boundary overlap, edge-edge sweeps, deforming obstacles and simultaneous contacts across faces remain open. Keep revision 17 for prior replays and disable rounded sweeps if the entry ordering or tangency checks regress.
+
+## 2026-12-21 · F50 · Initial boundary overlap
+
+At 012b2ed the new parallel edge control failed because the sphere sweep skips initial penetration. For a closest point Q on a closed segment and initial vertex P, the segment endpoints lie behind the plane through Q normal to P − Q. Test the opposite corner against that same plane. If it also lies behind, convexity makes Q a closest point on the entire triangle. For positive distance below clearance, project the predicted endpoint along the initial unit normal only as far as needed to reach the offset supporting plane.
+
+This conservative projection can restrict lateral escape around a corner. It does not infer a unique normal at zero separation. Keep the existing face fallback there. The [controls](../../benchmarks/README.md#initial-boundary-overlap) are geometric checks, with no claim of measured material behavior. Revisit after contact ordering changes and revert to 012b2ed for revision 18 replay.
+
+## 2026-12-21 · F50 · Shared contact endpoint
+
+At 4d2bc16, sequential projection left the stationary wedge tip at (10.4, 32.8, 0) mm. The second correction lost 9.6 mm of clearance on the first plane. For each nonzero correction c computed from the same endpoint, set d = ‖c‖ and n = c/d. Minimize half the squared displacement subject to n·x ≥ d for every collected plane. Following the dual coordinate approach of [Hildreth (1957)](https://doi.org/10.1002/nav.3800040113), update each multiplier to max(0, λ + d − n·x) and add its change times n to x. This implementation uses no imported code.
+
+Require maximum multiplier change and maximum violation at most 1e-12 m after a pass. Reject after 128 passes, including feasible but slowly converging systems. The [wedge controls](../../benchmarks/README.md#paired-contact-planes) cover one free vertex against translating pinned faces. A correction may create a contact outside the original set. This is not a global cloth solve. Revisit when adding deforming faces or changing ordering. Revert to 4d2bc16 for revision 19 replay.
+
+## 2026-12-21 · F50 · Secondary pinned contacts
+
+At 1e03f65 the [secondary control](../../benchmarks/README.md#secondary-pinned-contacts) stopped at (20, 35, 0) mm, leaving a 4 mm deficit. Extend the shared endpoint calculation above. For a correction of magnitude d along n detected after displacement s, impose n·x ≥ d + n·s relative to the original prediction. The right side may be negative. In the control it is −2 mm. Dropping that plane would reproduce the miss. Retain earlier planes and rescan the original start to the corrected endpoint.
+
+Allow 16 projection rounds and at most 8192 accumulated planes per vertex, with the existing 128-pass inner limit. These are computational guards. Failure to converge does not prove geometric infeasibility. Retaining tangent planes can overconstrain curved contacts. The controls cover translating pinned faces only. Revisit for deforming obstacles and roll back to 1e03f65 to reproduce revision 20.
+
+## F78 · Reuse validated column levels
+
+Vertical integration already solves the hydrostatic equilibrium at the final sphere positions and rejects overflow. When the subsequent channel step leaves stored depth exactly unchanged, all equilibrium inputs are identical. Reuse that level only in this case. The guided feedback test compares levels against fresh solves with both equal and unequal starting depths. Revert to 31cfb52 if checksums or mass and impulse residuals change.
+
+Run the release channel-profile example with arguments `rust-cpu 1000000 125000 1 120 T` for T = 1 and 8. The VM used an Apple M3 Max virtual CPU, 8 vCPUs, 16 GiB and rustc 1.99.1. Each process measured five steps without warmup and replayed all five. All one million guided spheres were resident, moving and active, with none rendered. Peak RSS from /usr/bin/time -l includes replay.
+
+| Build | Threads | Step samples (µs) | Median (µs) | Peak RSS (bytes) |
+|---|---:|---|---:|---:|
+| 31cfb52 | 1 | 719387, 700604, 709468, 710055, 709417 | 709468 | 169164800 |
+| Reuse | 1 | 543752, 533341, 517002, 516219, 517259 | 517259 | 169181184 |
+| 31cfb52 | 8 | 123786, 114665, 115906, 113583, 111532 | 114665 | 122077184 |
+| Reuse | 8 | 105238, 106490, 93705, 100709, 95075 | 100709 | 170852352 |
+
+All four runs reported zero volume drift and peak aggregate impulse residual 1.3242015484138392e-8 N·s. Ordered checksums were 1685993558006484255, 9905500302668873258, 3591116124348527826, 15554606109468676322 and 4526708834362210748. Eight-thread peak memory rose in this sample. Repeat before attributing that difference to the change. Every step exceeded 8.33 ms. This guided workload does not establish real-time or unconstrained impact performance.
+
+## F78 · Column allocation repeats
+
+Repeat the preceding million-sphere profile with eight threads, alternating separate release processes in ABBA ABBA order. Each row stores build, process peak RSS in bytes including replay, then five timed steps in microseconds. All 16 processes reproduced the five checksums and residuals above.
+
+The [first comparison](../../benchmarks/results/channel-reserve-rows.txt) reproduced the higher memory peak twice in four d211985 runs. All four 31cfb52 processes peaked near 122 MB. The [second comparison](../../benchmarks/results/channel-reserve-rows2.txt) pairs d211985 with reserved, which allocates the known lengths of the equilibrium output, basin input and motion paths up front. No physical operations changed.
+
+| Second comparison | Median step ms | p95 ms | Worst ms | Peak RSS range MB |
+|---|---:|---:|---:|---:|
+| d211985 | 77.608 | 87.873 | 88.205 | 121.90–171.00 |
+| Reserved | 69.722 | 81.468 | 95.117 | 170.12–170.30 |
+
+Each summary pools 20 steps without warmup. Median averages ranks 10 and 11, p95 uses rank 19. Retain preallocation for the observed median reduction. The slowest step regressed and the high RSS persists. Do not claim memory savings or 120 Hz. Recheck allocator behavior before changing storage ownership.
+
+## F78 · Small column overlap checks
+
+For a zero pair budget, one touching pair rejects the entire input. After validation, scan unordered pairs directly through 16 spheres (the channel profile density limit, at most 120 comparisons). Reuse the existing tangent predicate. Larger groups and requests returning pairs still use the tree. The Rust zero-budget control compares both paths for separated, tangent and intersecting cases across sizes 1–17.
+
+[Paired samples](../../benchmarks/results/channel-direct.txt) follow the preceding eight-thread allocation protocol. Reserved is 4f7560f. Direct uses the small column scan. Across 20 measured ticks each, median latency changed from 91.721 to 63.364 ms, p95 from 96.390 to 75.077 ms and worst from 100.884 to 79.976 ms. All runs matched the five million-sphere control checksums above. Peak process RSS ranged from 121.14 to 170.15 MB for reserved and 170.02 to 170.15 MB for direct. Retain for latency only. The 120 Hz deadline remains unmet.
+
+A separate parity run used 1,200,000 resident spheres in 75,000 columns with stride 7 (171,429 initially moving) at 120 Hz. Both builds matched at 1, 4 and 8 threads including fresh replay. Maximum volume error was 1.1511e-12 m³ and aggregate vertical impulse residual was 2.7987e-7 N·s. Recheck before increasing the cutoff and revert to 4f7560f if parity fails.
+
+## F77 · Offset vertical crossings
+
+At 80db803 two 0.5 m radius spheres at heights 4 and 2 m moving at −12 and +12 m/s in a dry basin at 5 Hz were rejected even at 1.25 m horizontal separation. Their start-centred bounds intersect. With fixed X and Z, squared centre distance equals constant horizontal distance squared plus nonnegative vertical separation squared. Disjoint horizontal disks therefore certify separation throughout the step.
+
+Run `cargo test --locked -p physz-core --lib`. Require both final states to equal isolated runs at 1.25 m and reject at 0 and 1 m. Reject lateral velocity and invalid motion envelopes before relying on the footprint test. The generic motion query is unchanged. At 622d99b a third stationary sphere at height 12 m above the first triggered a false rejection. Its footprint overlapped the first sphere while only the moving pair shared motion bounds. Apply both tests to the same pair in direct and tree queries. Require isolated trajectory agreement with and without the third sphere. The million-sphere profile at 1 and 8 threads retained the five reference checksums. Overlapping bounds for the same pair may still be conservative. Revisit before allowing lateral motion. Revert to 80db803 if a crossing is missed.
+
+### 2026-12-21 · F77 · Co-falling spheres
+
+At e5da2cf the 5 Hz dry test rejected radii 0.5 m at 4 and 6 m falling together at 12 m/s. For constant acceleration the ordered vertical gap is g₀ + Δv t + Δa t²/2. For nonnegative upper-minus-lower velocity and acceleration differences, initial distance is minimal. Expect gaps of 2 and 2.4 m after 0.2 s for upper velocities −12 and −10 m/s. Both pairs matched isolated Rust states exactly. Direct and tree tests preserve initial tangency and conservative rejection when free flight is disabled. Any bed clamp disables the shortcut for the batch. Closing paths may still be over-rejected.
+
+NYU archive search “continuous collision detection trajectory minimum separation Brochu Wang benchmark corrections CCD” revisited [Wang et al., ACM TOG 2021, pp. 3–4](https://cims.nyu.edu/gcl/papers/2021-CCD.pdf#page=3). Their linear trajectory limitation precludes direct use for unequal accelerations. The gap proof is local. No external code or data imported. Independent curved-path validation and performance remain open for the core team in Q1 2027. Revert this exclusion on missed contact.
+
+### 2026-12-21 · F41 · Native interval energy
+
+At 7a5119a the SDK exercised the interval protocol through WASM. The native
+thermal suite lacked the same full-interval control. On gumpbox-dev the
+direct Rust water@2 run passed all 26 directed intervals with unchanged
+fixtures and LAB-1 tolerances. This checks another execution path of the
+same solver. It adds no independent physical measurements. The water@1
+80–100 °C failure remains a release blocker.
+
+## 2026-12-21 · F80 · Paired solar bias
+
+Baseline 82a86aa. Search NOAA GML for “SURFRAD Desert Rock 2023 calibration global pyranometer component sum errors Goodwin Creek 2023 corrections”. The [network notices](https://gml.noaa.gov/grad/surfrad/) describe a 2017 Desert Rock correction. No applicable 2023 calibration was established. The [processing guide](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/README_SURFRAD.txt) explains net solar construction in lines 268–277. Net solar plus upwelling (R) can share direct and diffuse inputs with PhysZ (P). Retain measured global (G) as the acceptance reference.
+
+Run `node benchmarks/world.ts` after the SDK build. For the intersection of valid observations compare mean(P − G) with mean(P − R) plus mean(R − G) within 1e-9 W/m². The [paired results](../../benchmarks/results/surfrad-paired-82a86aa.json) cover all 342 retained observations. Signed means and the smallest absolute bias after omitting any one sample are in W/m².
+
+| Case | P − G | P − R | R − G | Minimum after one omission |
+|---|---:|---:|---:|---:|
+| dra173 | −22.710 | −0.053 | −22.657 | 22.441 |
+| dra180 | −21.593 | −0.058 | −21.535 | 21.431 |
+| gwn173 | −20.353 | −0.010 | −20.343 | 19.971 |
+
+Only gwn173 changes bias verdict on a single omission, at 17:55, 18:15, 18:20 or 19:35 UTC. Preserve all four readings. Check adjacent minutes and instrument records before attributing a cause. The shared inputs prevent treating P − R as independent validation. No correction or threshold change follows from this diagnostic.
+
+## 2026-12-21 · F80 · Sampling cadence
+
+At a915469 check whether the three June bias failures persist between
+fixture timestamps. Obtain NOAA GML daily files from the 2023 directories
+for [Table Mountain](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/2023/),
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/).
+Use tbl23173.dat and both dra and gwn prefixes with 23173.dat, 23180.dat
+and 23356.dat. Keep all seven in one directory. After the SDK build run
+`SURFRAD_DIR=/path/to/files node benchmarks/world.ts`. Compare the seven
+surfrad-minute-v1 records with the [recorded hashes and results](../../benchmarks/results/surfrad-minute-a915469.jsonl).
+Verify the surfrad-closure-v1 line still matches the [original report](../../benchmarks/results/surfrad-paired-82a86aa.json)
+byte for byte. No network access is required for the standard candidate.
+
+Require matching coordinates, day, timestamps and all 343 sampled input
+rows before interpreting the combined report. Apply the existing flags,
+nonnegative input rule and preceding-minute integration to the intervening
+records too. At 1 Hz on gumpbox-dev, 1,578 additional valid minutes and
+342 original minutes gave the following signed biases in W/m².
+
+| Case | Original | Additional only | All valid minutes |
+|---|---:|---:|---:|
+| dra173 | −22.710 | −23.453 | −23.302 |
+| dra180 | −21.593 | −21.732 | −21.703 |
+| gwn173 | −20.353 | −19.697 | −19.831 |
+
+Only gwn173 changes sides of the 20 W/m² threshold. Both Desert Rock
+failures persist between fixture timestamps. The additional observations
+share instruments and weather with the originals. This retrospective
+diagnostic cannot change acceptance or establish calibration error.
+
+## F84 · Regional recording size
+
+With schema 2 from 0607b85, run `node benchmarks/world.ts --regional-scale`
+after building the SDK. For each independent combination of 1, 16, 128
+and 4096 canopy entries and moving rocks, serialize the visible world's
+recording, parse it and verify six committed frames. All 16 cases passed
+on gumpbox-dev. Keep the matching world definition available to replay.
+
+| Trees | 1 rock | 16 rocks | 128 rocks | 4096 rocks |
+|---:|---:|---:|---:|---:|
+| 1 | 9077 | 33348 | 215688 | 6748460 |
+| 16 | 9377 | 33648 | 215988 | 6748760 |
+| 128 | 11617 | 35888 | 218228 | 6751000 |
+| 4096 | 94173 | 118444 | 300784 | 6833556 |
+
+Values are uncompressed UTF-8 bytes including configuration, initial
+public state and commands. They exclude expected frames and runtime
+memory. Trees use canopy shares, rocks have individual motion state.
+These measurements do not establish capacity for larger worlds.
+
+## F76 and F84 · Constant coordinates and compressed replay
+
+On 2026-12-21 a University of Maryland search for kd-tree splitting and
+degenerate data located [Mount, CMSC 754, lecture 14, p. 5](https://www.cs.umd.edu/class/fall2023/cmsc754/Lects/lect14-kd-tree.pdf#page=5).
+These lecture notes describe spread-based splitting. Here we only skip
+globally constant coordinates when cycling through median axes. All equal
+centres fall back to X. Every node retains the full 3D distance test.
+For local and boundary queries, build and traversal use the same axis
+sequence. Require exact agreement with brute force for all eight axis
+masks and sizes 0 through 64, including insufficient pair budgets.
+
+Run the SDK build then `node benchmarks/world.ts --regional-scale` on
+gumpbox-dev with Node 26.14.0. Compare the [9329410 solver with the expanded harness](../../benchmarks/results/regional-recording-v1-9329410.jsonl)
+and [axis change](../../benchmarks/results/regional-recording-v1-axes.jsonl).
+The 25 combinations matched in raw and gzip byte counts. Each run verified
+byte equality after decompression and all six replay frames. At 16,384
+trees and 16,384 aligned rocks, level 6 gzip reduced 27,437,612 bytes to
+673,704. Six overlap queries totaled 614.15 ms before and 53.07 ms after.
+The separate six simulation steps took 380.66 ms after the change.
+Peak RSS for the cumulative process rose from 1,365,712 to 1,417,120 KiB.
+Single runs on repetitive data cannot establish latency guarantees,
+memory improvements or gains for arbitrary 3D scenes. Revert the axis
+selection on a missed pair. Compression belongs to the benchmark host.
+
+## 2026-12-21 · F41 · Strict SDK water check
+
+At 837c418 on gumpbox-dev, `bun run water:check` exited 1.
+The [four SDK traces and release summary](../../benchmarks/results/water-strict-837c418.jsonl)
+show the same failing 80–100 °C interval in both SDK directions
+(−0.57034% against ±0.5%). Rust and the standalone TypeScript reference
+also rejected water@1. All three paths passed water@2, including the SDK
+full-interval control. The candidate passed with the legacy regression
+expectation. Rust and WASM share a solver, so these checks add integration
+coverage only. Default property acceptance remains open.
+
+## 2026-12-21 · F80 · Station score replay
+
+At 3867abe on gumpbox-dev, `bun run release:check` preserved the paired
+closure report byte for byte. The [archived minute fluxes](../../benchmarks/results/solar-release-3867abe.jsonl)
+cover all 342 retained station observations. Run
+`bun test ./benchmarks/solar-release.test.ts` to rescore them against
+the seven fixtures without a simulation. All seven bias and MAE values
+reproduced exactly. The three bias failures remain dra173, dra180 and
+gwn173. This checks scoring and alignment on the existing sample.
+It adds no calibration data or independent model.
+
+## 2026-12-21 · F19, F41, F80, F87 · Release replay
+
+On gumpbox-dev, a clean checkout of bd94c1b with a frozen Bun install passed the candidate stage of `bun run release:check`. The command exited 1. The [unique machine-readable records](../../benchmarks/results/gates-bd94c1b.jsonl) retain the four SDK water traces, station scores, seven timing records, model inventory and final verdict. The 80–100 °C constant-capacity discrepancy persisted across three paths. The variable profile passed. Solar bias still failed dra173, dra180 and gwn173. The inventory covered 49 sources with 15 review groups open and none overdue. This rerun adds no independent observations or scientific approvals. Retain the existing release blocks and repeat after the next model or evidence change.
+
+### F80 · Timing sensitivity in the bd94c1b replay
+
+The first committed extract omitted timing rows. Recovering them from the original release log restored the seven UTC series. The automatic archive reproduced all 14 records after sorting lines. The [score test](../../benchmarks/solar-release.test.ts) independently recomputed zero-offset bias and MAE from 342 observations for both archived builds. The ±60 s columns below are producer diagnostics, in W/m².
+
+| Site-day | −60 s | Original | +60 s |
+|---|---:|---:|---:|
+| dra173 | −23.674 | −22.710 | −21.757 |
+| dra180 | −22.836 | −21.593 | −20.361 |
+| gwn173 | −20.323 | −20.353 | −20.388 |
+
+No tested offset brings any of the three failures within ±20 W/m². This does not identify the source of bias. Keep the original timestamps and quality mask. Radiation maintainers should obtain independent instrument evidence before attributing the discrepancy or applying any correction.
+
+## 2026-12-21 · F19, F41, F80, F87 · Combined release replay
+
+The [de2e959 archive](../../benchmarks/results/gates-de2e959.jsonl) contains
+42 records from one clean release check. Run
+`bun test ./benchmarks/water-release.test.ts ./benchmarks/solar-release.test.ts`
+from the repository root to rescore the SDK and station measurements.
+Both boiling endpoints and all 26 directed energy intervals passed.
+Water@1 still failed the final liquid interval. Station bias still failed
+dra173, dra180 and gwn173. All 15 independent review groups remain open.
+Replaying the recorded outputs checks scoring consistency only.

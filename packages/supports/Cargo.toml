@@ -1,0 +1,22 @@
+[package]
+name = "physz-supports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+physz-core.workspace = true
+physz-thermal = { path = "../thermal" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+physz-bag = { path = "../bag" }
+
+[lints]
+workspace = true

@@ -1,0 +1,5 @@
+{"protocol":"sdk-water-v1","profile":"water@1","watts":0,"errors":[0.0007175316909509011,0.000358637178688781,-0.0017893355600937522,-0.005703422053264129],"failures":[100]}
+{"protocol":"sdk-water-v1","profile":"water@1","watts":1000,"errors":[0.0007175316909509011,0.00035863717878181767,-0.0017893355600937522,-0.005703422053264129],"failures":[100]}
+{"protocol":"sdk-water-v1","profile":"water@2","watts":0,"errors":[-0.00016969624499463265,-0.00022665869692639617,-0.0002945246332041185,-0.0006034933460334901],"failures":[]}
+{"protocol":"sdk-water-v1","profile":"water@2","watts":1000,"errors":[-0.00016969624499463265,-0.00022665869692639617,-0.0002945246332041185,-0.0006034933460334901],"failures":[]}
+{"protocol":"release-checks-v1","commit":"837c418ef076b6705ba5112053b9873fb17b6825","checks":["water-rust","water-reference","water-sdk"],"water":{"water-rust":{"water@1":false,"water@2":true,"bothVaporization":true},"water-reference":{"water@1":false,"water@2":true},"water-sdk":{"water@1":false,"water@2":true,"fullIntervals":true}},"failed":["water-rust","water-reference","water-sdk"]}

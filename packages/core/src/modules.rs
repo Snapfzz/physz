@@ -239,3 +239,131 @@ mod tests {
         );
     }
 }
+
+/// Each row holds a phase followed by one dependency flag per provider.
+/// Registration indices are stable across the phase sort.
+pub fn schedule(count: usize, graph: &[u8]) -> Option<Vec<u32>> {
+    inspect_schedule(count, graph).ok()
+}
+
+/// Report registration indices so hosts can substitute world-local IDs.
+pub fn try_schedule(count: usize, graph: &[u8]) -> Result<Vec<u32>, String> {
+    inspect_schedule(count, graph).map_err(|error| match error {
+        ScheduleError::Invalid => "Invalid provider graph".into(),
+        ScheduleError::Flag => "Invalid provider flag".into(),
+        ScheduleError::Phase([a, b]) => format!("Invalid phase dependency: #{a} -> #{b}"),
+        ScheduleError::Cycle(path) => format!(
+            "Provider cycle: #{}",
+            path.iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(" -> #")
+        ),
+    })
+}
+
+#[derive(Debug)]
+pub enum ScheduleError {
+    Invalid,
+    Flag,
+    Phase([u32; 2]),
+    Cycle(Vec<u32>),
+}
+
+pub fn inspect_schedule(count: usize, graph: &[u8]) -> Result<Vec<u32>, ScheduleError> {
+    use ScheduleError::*;
+    if !(1..=256).contains(&count) || graph.len() != count * (count + 1) {
+        return Err(Invalid);
+    }
+    let rows: Vec<_> = graph.chunks_exact(count + 1).collect();
+    if rows.iter().any(|row| row[0] >= 5) {
+        return Err(Invalid);
+    }
+    if rows.iter().any(|row| row[1..].iter().any(|&flag| flag > 1)) {
+        return Err(Flag);
+    }
+    let names: Vec<_> = (0..count).map(|i| i.to_string()).collect();
+    let ids: Vec<_> = names.iter().map(String::as_str).collect();
+    let mut deps = Vec::with_capacity(count);
+    for (index, row) in rows.iter().enumerate() {
+        let mut required = Vec::new();
+        for (i, &flag) in row[1..].iter().enumerate() {
+            if flag == 1 {
+                if rows[i][0] > row[0] {
+                    return Err(Phase([index as u32, i as u32]));
+                }
+                required.push(ids[i]);
+            }
+        }
+        deps.push(required);
+    }
+    let mut indices: Vec<_> = (0..count).collect();
+    indices.sort_by_key(|&i| rows[i][0]);
+    let modules: Vec<_> = indices
+        .iter()
+        .map(|&i| Module {
+            id: ids[i],
+            provides: &ids[i..=i],
+            requires: &deps[i],
+        })
+        .collect();
+    match resolve(&modules) {
+        Ok(order) => Ok(order.into_iter().map(|i| indices[i] as u32).collect()),
+        Err(ResolveError::Cycle(mut cycle)) => {
+            cycle.push(cycle[0]);
+            Err(Cycle(
+                cycle
+                    .into_iter()
+                    .map(|id| id.parse().expect("registration index"))
+                    .collect(),
+            ))
+        }
+        Err(_) => Err(Invalid),
+    }
+}
+
+#[test]
+fn schedule_identifies_original_indices() {
+    // The first consumer is blocked by the cycle but does not participate.
+    assert_eq!(
+        try_schedule(3, &[2, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0]).unwrap_err(),
+        "Provider cycle: #1 -> #2 -> #1"
+    );
+    assert_eq!(
+        try_schedule(2, &[0, 0, 1, 1, 0, 0]).unwrap_err(),
+        "Invalid phase dependency: #0 -> #1"
+    );
+}
+
+#[test]
+fn schedule_v1() {
+    for row in include_str!("../../../benchmarks/fixtures/schedule-v1.txt").lines() {
+        let v: Vec<u16> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let n = v[0] as usize;
+        let (graph, expected) = v[1..].split_at(n * (n + 1));
+        let flags: Vec<_> = graph.iter().map(|&x| u8::try_from(x).unwrap()).collect();
+        let result = schedule(n, &flags);
+        if expected == [255] {
+            assert!(result.is_none());
+        } else {
+            assert_eq!(
+                result.unwrap(),
+                expected.iter().copied().map(u32::from).collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+#[test]
+fn full_provider_chain() {
+    let mut graph = vec![0; 256 * 257];
+    for i in 0..255 {
+        graph[i * 257 + i + 2] = 1;
+    }
+    assert_eq!(
+        schedule(256, &graph).unwrap(),
+        (0..256).rev().collect::<Vec<_>>()
+    );
+    graph[255 * 257 + 1] = 1;
+    assert!(schedule(256, &graph).is_none());
+}

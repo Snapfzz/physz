@@ -68,6 +68,7 @@ impl Loads {
 #[derive(Default)]
 pub struct Supports {
     links: Vec<Link>,
+    incident: std::collections::HashMap<u32, Vec<usize>>,
 }
 
 struct Link {
@@ -104,6 +105,9 @@ impl Supports {
             threshold_ns,
             broken: false,
         });
+        for endpoint in [a, b] {
+            self.incident.entry(endpoint).or_default().push(id);
+        }
         Ok(id)
     }
 
@@ -129,17 +133,24 @@ impl Supports {
     }
 
     pub fn supported(&self, body: u32, anchors: &[u32]) -> bool {
+        if anchors.is_empty() {
+            return false;
+        }
+        let anchors: std::collections::HashSet<_> = anchors.iter().copied().collect();
         let mut seen = std::collections::HashSet::from([body]);
         let mut pending = vec![body];
         while let Some(node) = pending.pop() {
             if anchors.contains(&node) {
                 return true;
             }
-            for link in &self.links {
-                if !link.broken && link.ends.contains(&node) {
-                    for next in link.ends {
-                        if seen.insert(next) {
-                            pending.push(next)
+            if let Some(ids) = self.incident.get(&node) {
+                for &id in ids {
+                    let link = &self.links[id];
+                    if !link.broken {
+                        for next in link.ends {
+                            if seen.insert(next) {
+                                pending.push(next)
+                            }
                         }
                     }
                 }

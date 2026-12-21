@@ -8,13 +8,13 @@ Use a checkout of the repository and run commands from its root. The web build r
 
 Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/elements.html` locally in a WebGL 2 browser. Select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
 
-Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). The [Three.js shader](../../packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, embers, waves and reflections. The ocean view is a visual metaphor for a small sample. Surface motion runs on a separate presentation clock. These effects do not predict combustion or fluid dynamics.
+Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). The [Three.js shader](../../packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, waves and reflections over static AI-generated backgrounds (embers.png and alpine.png). The lake illustrates a small sample at an exaggerated scale. Motion follows simulation time. These effects do not predict combustion or fluid dynamics.
 
 ## Campfire playground
 
 Open `dist/playground.html` in a browser. The single file works offline. Start with 1 kg at 2,400 W. Advance six 30-second steps, watch the remaining mass fall, then set power to zero and step again. Try doubling the initial mass.
 
-The [TypeScript reference](../../packages/playground/model.ts) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](../../benchmarks/README.md#campfire-and-water).
+The [TypeScript reference](../../benchmarks/water-reference.ts) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](../../benchmarks/README.md#campfire-and-water).
 
 ## Run the thermal model
 
@@ -61,13 +61,13 @@ The model assumes constant heat capacities, constant conductance within a tick a
 
 ## Offline SDK
 
-Run `bun run sdk` after installing workspace dependencies. The generated package in `dist/sdk` contains ESM, declarations and matching embedded WASM. Use the local build in a consumer. The package is unpublished.
+Run `bun run sdk` after installing workspace dependencies. The generated package in `dist/sdk` contains ESM, declarations and matching embedded WASM. Use the local build in a consumer. The package is unpublished. Use `initializeThermal()` for `create` and `sample` alone. Use `initialize()` for the full SDK including mechanical loads, shots and boxing. Importing other modules such as World v2 can still load the shared mechanics WASM.
 
 ```ts
-import { initialize } from "./dist/sdk/runtime.js"
+import { initializeThermal } from "./dist/sdk/runtime.js"
 import { readFileSync } from "node:fs"
 
-const sdk = await initialize()
+const sdk = await initializeThermal()
 const world = sdk.create(readFileSync("benchmarks/fixtures/world.json", "utf8"))
 try {
   world.enqueue({ tick: 120, link: "ab", kind: "contact", value: false })
@@ -100,3 +100,191 @@ Open the standalone files after `bun run playground`. Bob 0.1.10 sources and sce
 - **Heavy Bag** in `dist/boxing.html` uses a 35 or 55 kg uniform cylinder suspended at a swivel. Adjust impulse, height and lateral offset, then press Space. The SDK integrates swing, torsion and localized damped compression at 240 Hz. The glove visualizes the prescribed strike. The suspension moves as a rigid assembly. Repeated strikes reuse one compression mode at the latest contact.
 
 Both demos support quarter speed. Material values are illustrative. These examples do not predict certified sports performance, individual sand grains, fabric failure or glove collisions.
+
+## Headless physics application
+
+After `bun run sdk`, run the following TypeScript from the repository root.
+
+```ts
+import { initialize } from "./dist/sdk/runtime.js";
+import { mechanics, replay } from "./dist/sdk/systems.js";
+
+const sports = mechanics(await initialize());
+const create = () => sports.bag(35);
+const bag = create();
+try {
+  bag.strike(36, 1.2, 0.04);
+  const pose = bag.advance(0.25);
+  const frame = replay(() => create().app, bag.app.recording());
+  console.log(pose.dent, frame.tick, bag.app.metrics());
+} finally {
+  bag.dispose();
+}
+```
+
+Use `sports.shot(42, 98, "loose@1")` for a 42 degree launch at 98 N·s. The two sand profiles and leather padding are illustrative. Supply your own versioned registry as the second argument to mechanics. The [framework checks](../../benchmarks/framework.ts) show a custom energy observer, thermal commands, alternate supports and deterministic replay.
+
+After a failed step, read `app.metrics().faultContext`. Its tick identifies
+the failed attempt. The top-level tick and counts describe committed work.
+The stage distinguishes command routing (`routing`), provider execution (`update`), snapshot validation (`snapshot`) and publication (`commit`). Routing and commit faults have null provider and phase.
+A listener error alone leaves the world runnable. If a later tick fails in
+the same advance, inspect `AggregateError.errors` in chronological order.
+
+## Observe an elevation crossing
+
+Use the same physical state for several questions. The storage provider consumes one interval total per tick. With no command or incomplete forcing it faults at the last valid tick. Use the clock-free assessment API for incomplete historical evidence.
+
+```ts
+import { createApplication, observe } from "./dist/sdk/application.js";
+import { storage, aboveElevation } from "./dist/sdk/environment.js";
+
+const basin = storage({
+  id: "reach", datum: "local", areaM2: 100, bedM: 0, initialM3: 99
+});
+const world = createApplication(1, [basin]);
+const detach = observe(world, aboveElevation("bank", "reach", "local", 1),
+  event => console.log(event.kind, event.tick));
+world.enqueue({
+  target: "reach", tick: 1,
+  value: { source: "gauge", upstreamM3: 2, runoffM3: 0, rainMm: 0,
+    infiltrationM3: 0, evaporationM3: 0 }
+});
+world.step();
+detach();
+world.dispose();
+```
+
+For native integration, check that both samples use the threshold’s vertical datum. Call `physz_v1_observed_elevation(surface, level, tolerance)` in metres for each compatible sample. Use −1 for a missing or incompatible sample. The result is 1 above the upper bound, 0 at or below the lower bound and −1 within the remaining uncertainty band. Pass adjacent committed results to `physz_v1_observed_transition(before, after)`. It returns 1 for entry, −1 for exit and 0 otherwise. Never skip an unknown sample to connect two known endpoints. After reset, start from the restored initial frame.
+
+The level rises from 0.99 m to 1.01 m. The observer reports one entry. A threshold of 1.02 m sees no crossing. The constant-area model has no spatial routing. An observer cannot remove water or determine the area inundated. Pass any measured outflow once via the next interval budget. If the host responds to a crossing, pass the transition as the optional `cause` on the future interval command. The recording preserves this attribution without passing it to the solver. It does not certify that an external observation was true. Replay the physical inputs and attach the same versioned rules to reproduce notifications.
+
+## Portable world and entity inputs
+
+Use the [v2 example and capability matrix](WORLD-ENTITY.md) to choose a provider, resolve initial properties and submit atomic edits.
+
+### Drive storage from a rain gauge
+
+Use the imports above. Configure one gauge whose liquid rainfall is representative of the whole basin. Supply the raw observations covering each tick in `rain`. Omit `rainMm`. The other water fluxes remain per-tick totals in cubic metres.
+
+```ts
+const gauge = { location: "crossing", heightM: 2, startS: 10 };
+const reach = storage({
+  id: "reach", datum: "local", areaM2: 100, bedM: 0, initialM3: 99,
+  rainGauge: gauge
+});
+const simulation = createApplication(2, [reach]);
+const reading = {
+  ...gauge, endS: 11, kind: "rateMmPerHour", value: 7.2, source: "station"
+};
+for (const tick of [1, 2]) {
+  simulation.enqueue({
+    target: "reach", tick,
+    value: { source: "budget", rain: [reading], upstreamM3: 0,
+      runoffM3: 0, infiltrationM3: 0, evaporationM3: 0 }
+  });
+  simulation.step();
+}
+console.log(simulation.readState().state.reach);
+simulation.dispose();
+```
+
+The SDK selects the station and integrates rainfall for each interval. Rust computes the final volume and signed change. Native callers can use `physz_v1_storage_balance` with seven doubles in order — area (m²), initial volume (m³), rain (mm), upstream inflow, runoff, infiltration and evaporation (all m³). Supply positive loss magnitudes. On success the two outputs are final volume and signed change in m³. A rejected interval leaves both outputs untouched.
+
+Each half-second uses only its share of the rate. The final volume is 99.0002 m³. A `totalMm` reading must fit wholly within one tick because its timing inside the accumulation period is unknown. For coarse historical totals use `rainfall` and `waterBalance` over the full measurement interval.
+
+### Compare a temperature with an empirical climate range
+
+Use one slot per expected observation from the same location, season, period and source. Mark gaps explicitly. The host selects equally spaced observations and checks their provenance.
+
+```ts
+import { climateRange, climate } from "./dist/sdk/environment.js";
+
+const scope = {
+  region: "valley", elevationM: 12, season: "winter", calendar: "gregorian",
+  period: "example", source: "synthetic", kind: "historical", revision: 1
+} as const;
+const range = climateRange(scope, [20, null, 0, 10, 30], 0.25, 0.75);
+if (range.profile) {
+  console.log(range.coverage, climate(scope, [range.profile], 23).anomaly);
+}
+```
+
+Four of five slots are observed. The middle half of this synthetic sample spans 7.5 to 22.5 °C by linear interpolation. A reading of 23 °C falls outside that range. This comparison alone cannot establish a physical contradiction. Retain the coverage report alongside the comparison.
+
+### Assess a winter scene without a simulation clock
+
+```ts
+import { assessWorld } from "./dist/sdk/world.js";
+
+const scene = assessWorld({
+  schemaVersion: 2, id: "book", profile: "earth-vacuum@1", mode: "assessment",
+  entities: [{ id: "grove", role: "evidence", capabilities: ["evidence"], evidence: ["wind"] }],
+  claim: {
+    claimId: "rustle", scope: "grove/chapter-2", season: "winter",
+    model: "excitation", version: 1,
+    evidence: [{ id: "wind", condition: "movingAir", value: true }]
+  }
+});
+console.log(scene.result.missing);
+```
+
+The host supplies local observations independently of the simulation profile. The source rule still needs loose leaves and agitation. Even when both are present, hearing requires separate evidence about the path and listener. TypeScript callers reading rule-specific fields should narrow the result by model or scope.
+
+### Application recordings
+
+Persist the complete result of `app.recording()` together with the matching
+build and provider configuration. Identity schema 2 includes the public
+tick-zero state. A reset captures a fresh initial state. The SDK retains
+the initial snapshot until the first recording, then caches the serialized
+identity. Allow storage for that snapshot in addition to the command log.
+
+Replay uses fresh factories and compares the initial JSON state before
+submitting commands. A mismatch reports `Divergence at tick 0`. Provide
+seeds and other hidden inputs through versioned provider configurations.
+Keep JSON key order stable. Private solver memory is outside the recording.
+
+Schema 1 recordings can still replay against an exact configuration match
+but lack tick-zero evidence. To migrate, use the original initial conditions
+and build to recover a reference trace. Recreate the world with the current
+SDK, compare initial state and subsequent frames, then save a new recording.
+Retain the original if the starting conditions cannot be recovered.
+
+### Alpine Valley preview
+
+Open `dist/world.html` after `bun run playground`. Orbit with the pointer,
+choose a camera and switch the view while paused. The rain input feeds a
+100 m² lake budget and a separate 1 m² cloth exposure. The nine guided
+columns constrain rock entry independently of the lake budget. Fire,
+rain streaks and water reflections are visual effects. Trees are static.
+The counter reports renderer work including repeated instances.
+
+Export `models/alpine.pipe` from the playground directory with Bob
+`fbf9854ed4dabd3878961c0d22536ad9e3d58404` using
+`bob eval --scene --out models/alpine.glb models/alpine.pipe`.
+Bob supplies the meshes. Three.js shapes the shoreline, instances the
+vegetation, textures the surfaces and binds both cloth sheets to PhysZ.
+Run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/valley.ts` after
+building to capture the cameras and compare displayed metrics on replay.
+
+For the [hosted experimental build](https://snapfzz.com/world), choose **PhysZ SDK · Three.js** to inspect the integration or **Models · GLB** to save individual source meshes. Extract the [offline ZIP](https://snapfzz.com/physz-playground.zip) in full and open `index.html`. Keep the `vs/` folder beside the page for Monaco. The SDK examples are for inspection. The bundled HTML runs without a compiler.
+
+The base checkout uses Bob vegetation. To reproduce the optional Tripo3D birch in 0.0.1, copy `models/birch.glb` from the archive into `dist/birch.glb` before building. Check its SHA-256 against `b585ace9c9527f8f7b1b0e74723058c6d026639c09e6ba53a64164e7b009b5d5`. The [leaf renderer](../../packages/playground/birch.ts) uses this asset's UVs and bark colors. The original GLB contains fused clusters. Only the running scene shows the separated blades, veins and matte undersides. No leaf contact or bending is simulated.
+
+For an offline regression test, set `PHYSZ_OFFLINE_DIR` to the extracted folder and rerun the browser command above from the same checkout with matching model inputs. The test disables networking and checks replay, model downloads, editor contents and SDK navigation targets.
+
+To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.1.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry. Water v1 and solar validation remain open.
+
+### Registry verification
+
+For the experimental release, pin the version with `npm install --save-exact @snapfzz/physz@0.0.1`. Both `latest` and `experimental` resolved to this version on 2026-12-21. A registry tag does not indicate scientific acceptance.
+
+The F92 check used a fresh directory on gumpbox-dev with an empty package manifest. Install with scripts disabled, run the following TypeScript module, uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-ZjvlbXrnIYn8d+5YAXiXNV2+hzfA81EREJ8J/ID3H1AHQT2wB3vui5gUdD8p8xgu9XL0inhFTMTrBd5vqUZzow==`.
+
+```ts
+import { initialize } from "@snapfzz/physz";
+import { createApplication } from "@snapfzz/physz/application.js";
+
+const physz = await initialize();
+const shot = physz.launchOnSand(36, 50, true);
+console.log(shot.advance(1 / 60).x, typeof createApplication);
+```

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "hz": 60,
+  "upAxis": "Y",
+  "modules": [{
+    "type": "thermal",
+    "bodies": [{ "id": "sample", "temperatureK": 293.15, "heatCapacityJPerK": 100 }],
+    "links": []
+  }]
+}

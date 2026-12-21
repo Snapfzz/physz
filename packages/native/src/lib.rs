@@ -73,7 +73,6 @@ mod ffi {
         }
     }
 
-
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_create(
         words: *const i64,

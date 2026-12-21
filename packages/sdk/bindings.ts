@@ -261,5 +261,11 @@ export const canopySway: (
 export const slopeBalance: (values: Float64Array) => Float64Array =
 	slope_balance;
 
-export const validSand: (r: number, f: number, rolling: number, stopping: number) => boolean = valid_sand;
-export const validPadding: (spring: number, damping: number) => boolean = valid_padding;
+export const validSand: (
+	r: number,
+	f: number,
+	rolling: number,
+	stopping: number,
+) => boolean = valid_sand;
+export const validPadding: (spring: number, damping: number) => boolean =
+	valid_padding;

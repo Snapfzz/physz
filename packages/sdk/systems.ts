@@ -47,9 +47,10 @@ export function materials(profiles: readonly Material[] = defaults) {
 	for (const profile of profiles) {
 		const p = Object.freeze({ ...profile });
 		const key = p.id + "@" + p.revision;
-		const coefficients = p.kind === "sand"
-			? [p.restitution, p.friction, p.rolling, p.stoppingMps2] as const
-			: [p.springPerS2, p.dampingPerS] as const;
+		const coefficients =
+			p.kind === "sand"
+				? ([p.restitution, p.friction, p.rolling, p.stoppingMps2] as const)
+				: ([p.springPerS2, p.dampingPerS] as const);
 		if (
 			typeof p.id !== "string" ||
 			!p.id.trim() ||

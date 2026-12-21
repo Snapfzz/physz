@@ -635,8 +635,11 @@ assert.deepEqual(queued.step().state.q, [20, 30]);
 assert.throws(() => queued.enqueue({ target: "q", tick: 1, value: 0 }));
 assert.deepEqual(queued.step().state.q, []);
 assert.deepEqual(queued.step().state.q, [10, 40]);
+assert.equal(queued.metrics().commands, 4);
+assert.equal(queued.metrics().recordedCommands, 5);
 assert.deepEqual(replay(makeQueue, queued.recording()), queued.readState());
 queued.reset();
+assert.equal(queued.metrics().recordedCommands, 0);
 for (let i = 0; i < 7; i++) assert.deepEqual(queued.step().state.q, []);
 queued.dispose();
 
@@ -1008,7 +1011,7 @@ for (const elapsed of [false, true]) {
 	app.dispose();
 }
 
-for (const operation of ["reset", "step"] as const) {
+for (const operation of ["reset", "step", "enqueue"] as const) {
 	for (const at of [1, recording.ticks]) {
 		const target = makeQueue();
 		let observed = 0;
@@ -1019,7 +1022,10 @@ for (const operation of ["reset", "step"] as const) {
 					recording,
 					(frame) => {
 						observed++;
-						if (frame.tick === at) target[operation]();
+						if (frame.tick !== at) return;
+						if (operation === "enqueue")
+							target.enqueue({ tick: at + 1, target: "q", value: 42 });
+						else target[operation]();
 					},
 				),
 			new RegExp("Divergence at tick " + at),
@@ -1027,6 +1033,18 @@ for (const operation of ["reset", "step"] as const) {
 		assert.equal(observed, at);
 		assert.throws(() => target.readState(), /Disposed/);
 	}
+}
+
+for (const at of [1, recording.ticks]) {
+	const target = makeQueue();
+	target.onCommit(({ tick }) => {
+		if (tick === at) target.enqueue({ tick: at + 1, target: "q", value: 42 });
+	});
+	assert.throws(
+		() => verifyReplay(() => target, recording, reference),
+		new RegExp("Divergence at tick " + at),
+	);
+	assert.throws(() => target.readState(), /Disposed/);
 }
 
 for (const method of ["due", "commit"] as const) {

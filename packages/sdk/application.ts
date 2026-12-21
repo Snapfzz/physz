@@ -78,6 +78,8 @@ export interface Application {
 	metrics(): {
 		tick: number;
 		commands: number;
+		/** All accepted inputs, including pending commands. */
+		recordedCommands?: number;
 		events: number;
 		lastMs: number;
 		skippedSeconds: number;
@@ -541,6 +543,7 @@ export function createApplication(
 			return {
 				tick: frame.tick,
 				commands,
+				recordedCommands: log.length,
 				events,
 				lastMs,
 				skippedSeconds,
@@ -597,16 +600,21 @@ function runReplay(
 		if (initial.ticks !== 0 || initial.commands.length !== 0)
 			throw Error("Expected fresh application");
 		for (const command of inputs) app.enqueue(command);
+		// The log is append-only until reset. Avoid copying it on every tick.
+		const unchanged = () =>
+			(app.metrics().recordedCommands ?? app.recording().commands.length) ===
+			inputs.length;
 		const first = replayFrames(ticks, {
 			frame(tick) {
 				const current = app.step();
 				if (
 					current.tick !== tick ||
+					!unchanged() ||
 					(reference && JSON.stringify(current) !== reference[tick - 1])
 				)
 					return false;
 				observe?.(current);
-				return !observe || app.readState() === current;
+				return !observe || (app.readState() === current && unchanged());
 			},
 		});
 		if (first) throw Error("Divergence at tick " + first);

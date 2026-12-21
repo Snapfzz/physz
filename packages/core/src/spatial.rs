@@ -37,15 +37,21 @@ struct Query<'a> {
     pairs: Vec<[u32; 2]>,
 }
 impl Query<'_> {
-    fn visit(&mut self, i: u32, ids: &[u32], bounds: &[f64], axis: usize) -> Option<()> {
+    fn visit<const CROSS: bool>(
+        &mut self,
+        i: u32,
+        a: Sphere,
+        ids: &[u32],
+        bounds: &[f64],
+        axis: usize,
+    ) -> Option<()> {
         if ids.is_empty() {
             return Some(());
         }
         let mid = ids.len() / 2;
         let j = ids[mid];
-        let a = self.spheres[i as usize];
         let b = self.spheres[j as usize];
-        if i < j && touching(a, b) {
+        if (CROSS || i < j) && touching(a, b) {
             if self.pairs.len() >= self.limit {
                 return None;
             }
@@ -55,14 +61,21 @@ impl Query<'_> {
         let reach = a[3] + bounds[mid];
         let next = (axis + 1) % 3;
         if delta <= reach {
-            self.visit(i, &ids[..mid], &bounds[..mid], next)?;
+            self.visit::<CROSS>(i, a, &ids[..mid], &bounds[..mid], next)?;
         }
         if delta >= -reach {
-            self.visit(i, &ids[mid + 1..], &bounds[mid + 1..], next)?;
+            self.visit::<CROSS>(i, a, &ids[mid + 1..], &bounds[mid + 1..], next)?;
         }
         Some(())
     }
 }
+
+fn invalid_sphere(s: &Sphere) -> bool {
+    s[3] <= 0.0 || s.iter().any(|v| !v.is_finite() || v.abs() > f64::MAX / 2.0)
+}
+
+mod boundary;
+pub use boundary::BoundaryScan;
 
 /// XYZR in metres. Reject invalid geometry and pair-budget overflow atomically.
 pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
@@ -70,9 +83,7 @@ pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
     if !tail.is_empty()
         || spheres.len() > u32::MAX as usize
         || limit > u32::MAX / 2
-        || spheres
-            .iter()
-            .any(|s| s[3] <= 0.0 || s.iter().any(|v| !v.is_finite() || v.abs() > f64::MAX / 2.0))
+        || spheres.iter().any(invalid_sphere)
     {
         return None;
     }
@@ -85,7 +96,7 @@ pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
         pairs: Vec::new(),
     };
     for i in 0..spheres.len() as u32 {
-        query.visit(i, &ids, &bounds, 0)?;
+        query.visit::<false>(i, spheres[i as usize], &ids, &bounds, 0)?;
     }
     query.pairs.sort_unstable();
     Some(query.pairs.into_flattened())

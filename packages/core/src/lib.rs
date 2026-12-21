@@ -10,6 +10,7 @@ pub mod canopy;
 pub mod clock;
 pub mod flight;
 pub mod hydrostatic;
+pub mod channel;
 pub mod ledger;
 pub mod mass;
 pub mod mechanics;

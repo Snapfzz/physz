@@ -1036,3 +1036,22 @@ two-body impulse closure passed. Run `cargo test -p physz-core hydrostatic
 --lib -- --nocapture`. Keep experimental. Revisit with the hydrostatics
 maintainers in 2027 Q1 before claiming dynamic water response. Use the
 static solve alone for prescribed positions.
+
+## 2026-12-21 · F77 SCALE-4 · Closed channel v1
+
+At 468ed75 vertical heave assumes a horizontal surface. Compare a separate
+fully wet, flat channel against the linear standing mode of length 16 m,
+depth 1 m, amplitude 1e-5 m and gravity 4 m/s². With speed 2 m/s the
+surface must invert at 8 s. Require decreasing maximum depth error on
+32, 64 and 128 cells at one quarter nominal Courant number and final
+error below 4e-7 m. Require exact lake rest, volume error below 1e-10 m³
+and horizontal impulse residual below 1e-8 N·s. Hold out asymmetric loads.
+
+[Delestre et al., FullSWOF, 2014](https://arxiv.org/pdf/1401.4125)
+compare finite volume methods for shallow flows. Use first-order local
+Lax-Friedrichs flux for simplicity, accepting greater numerical diffusion
+than higher-order reconstruction. Check characteristic speeds against
+[Ketcheson, LeVeque and del Razo](https://www.clawpack.org/riemann_book/html/Shallow_water.html).
+No external source code imported. Defer wetting fronts, bed slopes,
+vertical momentum and impact waves. Independent review, corrections and
+laboratory comparison remain open.

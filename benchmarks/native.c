@@ -68,6 +68,9 @@ static void check_region(void) {
     assert(physz_v1_ledger_create(initial, 37, &handle) == PHYSZ_OK);
     assert(physz_v1_ledger_regional(handle, config, 14, NULL, 0, NULL, 0, &n) == PHYSZ_SHORT_BUFFER);
     assert(n == 45);
+    assert(physz_v1_ledger_regional(handle, config, 14, NULL, 75, plan, 45, &n) == PHYSZ_POINTER);
+    assert(physz_v1_ledger_regional(handle, config, 14, NULL, 0, NULL, 45, &n) == PHYSZ_POINTER);
+    assert(physz_v1_ledger_regional(handle, config, 14, NULL, 0, plan, 45, NULL) == PHYSZ_POINTER);
     for (int tick = 0; tick < 30; tick++) {
         assert(physz_v1_ledger_regional(handle, config, 14, NULL, 0, plan, 45, &n) == PHYSZ_OK);
         assert(n == 45);
@@ -80,6 +83,10 @@ static void check_region(void) {
         request[0] = tick;
         request[1] = tick+1;
         request[2] = -1;
+        samples[69] = 0;
+        assert(physz_v1_ledger_regional(handle, config, 14, samples, 75, request+2, 44, &n) == PHYSZ_STEP);
+        assert(request[2] == -1 && n == 45);
+        samples[69] = 1;
         assert(physz_v1_ledger_regional(handle, config, 14, samples, 75, request+2, 43, &n) == PHYSZ_SHORT_BUFFER);
         assert(n == 44 && request[2] == -1);
         assert(physz_v1_ledger_regional(handle, config, 14, samples, 75, request+2, 44, &n) == PHYSZ_OK);

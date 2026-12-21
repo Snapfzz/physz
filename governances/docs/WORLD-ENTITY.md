@@ -331,3 +331,15 @@ nonnegative. Submit the array once with `world.step([{ exchanges }])`.
 Use the new plan after each successful step. A failed batch leaves the last
 published frame intact. See the [replay example](../../benchmarks/world.ts)
 for reset and fault handling. Providers supply the quantities externally.
+
+#### Native regional calls
+
+Prepend the World frequency in Hz to the region configuration. Call
+`physz_v1_ledger_regional` with NULL samples and zero sample words to obtain
+the stamps. Pass the completed samples to the same function for proposed
+ledger rows. Both operations are read-only. For either operation, a zero
+capacity query returns the required word count through `written` on
+`PHYSZ_SHORT_BUFFER`. Reserve two extra words before the proposed rows for
+the current ledger tick and the next tick. Publish once through
+`physz_v1_ledger_commit`. Discard proposals if the ledger advances.
+See the [C example](../../benchmarks/native.c) and [ABI](../../packages/native/include/physz.h).

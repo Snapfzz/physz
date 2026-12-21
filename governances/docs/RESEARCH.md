@@ -606,3 +606,12 @@ emitted the same [station report](../../benchmarks/results/surfrad-closure-v1-62
 Defer cross-site acceptance. The three summer failures persist. No model
 change, independent sign-off or release approval. Radiation maintainers
 review by 2027 Q1 or earlier on revised NOAA observations.
+
+## 2026-12-21 · F87 · Inventory refresh
+
+At 9d852e8 the [source inventory](MODELS.md) supersedes the December 20
+coverage snapshot. The check at c5bfc74 found 39 sources, 13 unresolved
+model groups and no past-due quarter. Six groups lack a dedicated review
+and are due this quarter. Seven have partial or failed evidence. No
+independent adoption verdict is inferred. Reopen at each source change
+and audit infrastructure classifications before release.

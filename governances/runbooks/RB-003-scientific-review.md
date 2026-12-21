@@ -10,3 +10,14 @@ Applies to physics laws, material parameters, discretization, integration, coupl
 6. **Decide and revisit.** Append a dated entry to the register, link the affected feature, SRS IDs, implementation and evidence, and state adopt, retain, reject or defer with reasons. Document residual risk, next trigger and rollback. Adopt only after reproducible improvement on a declared objective, mandatory gates passing and independent review. Update PLAN, SRS and affected API docs, version changed behavior and preserve historical evidence. If sources are unavailable, record what could not be verified and leave the claim open.
 
 At every applicable PR, cite the register entry and outstanding evidence. At release, record the reviewed model inventory, gaps and follow-up owners. Reopen any affected claim when a source is corrected or withdrawn.
+
+## Inventory check
+
+Update [MODELS.md](../docs/MODELS.md) when adding, moving or deleting
+model sources. Run `node benchmarks/requirements.ts` to reconcile paths
+and report open groups and overdue quarters (UTC). A due quarter remains
+current through its final day. Run `node benchmarks/requirements.ts --require-review`
+independently if a preceding release check fails. Preserve model-review-v1.
+An empty list still requires checking the register for dated revisions,
+evidence, independent verdicts and changes within existing files. Classify
+new physical laws as models even if implemented inside an adapter.

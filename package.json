@@ -18,7 +18,7 @@
     "godot": "bash benchmarks/godot/run.sh",
     "unreal:adapter": "bash benchmarks/unreal.sh",
     "visual": "node benchmarks/visual.ts",
-    "release:check": "bun run candidate && node benchmarks/world.ts --require-solar-closure",
+    "release:check": "bun run candidate && node benchmarks/world.ts --require-solar-closure && node benchmarks/requirements.ts --require-review",
     "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/sdk-load.ts && node benchmarks/budget.ts",
     "sdk": "bun packages/sdk/build.ts",
     "playground": "bun run sdk && bun packages/playground/build.ts",

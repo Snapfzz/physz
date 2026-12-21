@@ -190,7 +190,7 @@ These recurring tasks apply across all simulation features, including existing m
 |---|---|---|---|---|
 | F85 | Refresh primary research and identify model gaps | — | SCI-1 | Dated [research register](RESEARCH.md) entry with sources, applicability and conflicts |
 | F86 | Reproduce and compare candidate methods | F85 | SCI-2 | Independent references, matched baseline, raw results and failure cases |
-| F87 | Review adoption and reopen affected decisions | F86 | SCI-3 | Independent verdict, rollback, release inventory and next trigger per [RB-003](../runbooks/RB-003-scientific-review.md) |
+| F87 | Review adoption and reopen affected decisions | F86 | SCI-3 | [Quarterly inventory](MODELS.md), independent verdict, rollback, release inventory and next trigger per [RB-003](../runbooks/RB-003-scientific-review.md) |
 
 ## Playground · reference before runtime integration
 

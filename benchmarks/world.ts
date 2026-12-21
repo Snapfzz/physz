@@ -3298,7 +3298,7 @@ for (const [site, source, ordinal, start, stride] of [
 			continue;
 		}
 		if (timing)
-			timingRows.push([meanFlux(-60) - global, meanFlux(60) - global]);
+			timingRows.push([meanFlux(-60) - global, meanFlux(60) - global, flux]);
 		residuals.push(flux - global);
 		minutes.push(hour * 60 + minute);
 		const fields = net[index].trim().split(/\s+/).map(Number);
@@ -3361,6 +3361,8 @@ for (const [site, source, ordinal, start, stride] of [
 				protocol: "solar-timing-v1",
 				id,
 				samples: timingRows.length,
+				minutesUTC: minutes,
+				fluxWm2: timingRows.map((row) => row[2]),
 				excludedMinutesUTC: excluded,
 				offsetSeconds: [-60, 0, 60],
 				biasWm2: [

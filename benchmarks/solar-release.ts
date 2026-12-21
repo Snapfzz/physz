@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { readFileSync } from "node:fs";
+
 type RecordRow = Record<string, unknown>;
 
 export function verifySolarRelease(records: RecordRow[]) {
@@ -17,6 +19,8 @@ export function verifySolarRelease(records: RecordRow[]) {
 	assert.equal(closure.length, 1);
 	const [report] = closure;
 	assert.equal(report.year, 2023);
+	assert.equal(report.model, "usno@1");
+	const failures: string[] = [];
 	assert.deepEqual(report.limits, {
 		minimumSamples: 40,
 		absoluteBiasWm2: 20,
@@ -45,12 +49,42 @@ export function verifySolarRelease(records: RecordRow[]) {
 				pair.biasWm2.every(Number.isFinite),
 		);
 		assert.equal(pair.biasWm2[1], row.biasWm2);
-		assert(Math.abs(row.biasWm2) <= 20, row.id + " bias");
-		assert(
-			Number.isFinite(row.maeWm2) && row.maeWm2 >= 0 && row.maeWm2 <= 35,
-			row.id + " MAE",
-		);
-		assert.equal(row.status, "passed");
+		const [coords, ...observations] = readFileSync(
+			`benchmarks/fixtures/surfrad-${row.site}23${row.ordinal}.txt`,
+			"utf8",
+		)
+			.trim()
+			.split("\n")
+			.map((line) => line.split(" ").map(Number));
+		assert.deepEqual(coords, [row.latitudeDeg, row.longitudeDeg]);
+		assert.equal(observations.length, 49);
+		assert(Array.isArray(pair.fluxWm2) && pair.fluxWm2.length === row.samples);
+		const minutes: number[] = [];
+		let sum = 0;
+		let absolute = 0;
+		for (const [i, fields] of observations.entries()) {
+			assert(fields.length === 8 && fields.every(Number.isFinite));
+			const [h, m, global, qg, direct, qd, diffuse, qf] = fields;
+			const minute = h * 60 + m;
+			assert.equal(minute, row.startMinuteUTC + i * row.strideMinutes);
+			if (qg || qd || qf || Math.min(global, direct, diffuse) < 0) continue;
+			const flux: number = pair.fluxWm2[minutes.length];
+			assert(Number.isFinite(flux) && flux >= 0);
+			minutes.push(minute);
+			sum += flux - global;
+			absolute += Math.abs(flux - global);
+		}
+		assert.deepEqual(pair.minutesUTC, minutes);
+		assert.equal(minutes.length, row.samples);
+		assert.equal(row.biasWm2, sum / minutes.length, row.id + " bias");
+		assert.equal(row.maeWm2, absolute / minutes.length, row.id + " MAE");
+		if (
+			Math.abs(row.biasWm2) > 20 ||
+			row.maeWm2 > 35 ||
+			row.status !== "passed"
+		)
+			failures.push(row.id);
 	}
+	assert.deepEqual(failures, [], "Failed solar cases: " + failures.join(", "));
 	assert.equal(report.accepted, true);
 }

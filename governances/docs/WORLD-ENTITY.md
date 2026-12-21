@@ -152,6 +152,12 @@ A batch passed to step can insert, replace, remove, connect and disconnect. Repl
 
 ### Resolution and failure contract
 
+For v2 world validation, catch `WorldInputError` from `dist/sdk/world.js`.
+It extends `TypeError` and exposes `code` (`INVALID_WORLD_INPUT`) and
+`path` (for example `mode`, `clock.hz` or `entities[0].motion`). Claim
+validation errors use `claim` and retain the evaluator error in `cause`.
+An assessment with valid but incomplete evidence returns a verdict.
+
 1. Check schema, mode, IDs, field types, finite ranges and units. Reject unknown physical fields. Return a stable category and field path.
 2. Resolve exact revisions, required capabilities, endpoint references and single-writer ownership. Reject missing providers or same-tick cycles.
 3. Resolve inherited values and calculate derived quantities in SI. Reject overflow, mismatched dimensions and conflicting authorities. Keep a provenance record for each resolved quantity.

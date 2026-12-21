@@ -487,15 +487,19 @@ function freeze<T>(v: T): T {
 	}
 	return v;
 }
+function evaluateClaim(claim: Claim) {
+	try {
+		return assessClaim(claim);
+	} catch (cause) {
+		if (!(cause instanceof TypeError)) throw cause;
+		throw new WorldInputError("claim", { cause });
+	}
+}
 export function assessWorld(input: Assessment) {
 	const w = structuredClone(input);
 	header(w, "assessment");
 	keys(w, "$", "schemaVersion id mode profile entities claim");
-	requireAt(
-		w.claim && typeof w.claim === "object" && !Array.isArray(w.claim),
-		"claim",
-	);
-	const result = assessClaim(w.claim);
+	const result = evaluateClaim(w.claim);
 	const refs = new Set(
 		("evidence" in w.claim
 			? w.claim.evidence
@@ -1706,13 +1710,14 @@ export function createWorld(input: Simulation) {
 		recording: () => freeze(app.recording()),
 		dispose: app.dispose,
 		assess(claim: Claim) {
+			const evidence = structuredClone(claim);
 			const frame = app.readState();
 			return freeze({
-				evidence: structuredClone(claim),
+				evidence,
 				worldId: config.definition.id,
 				profile: config.definition.profile,
 				tick: frame.tick,
-				result: assessClaim(claim),
+				result: evaluateClaim(evidence),
 			});
 		},
 	};

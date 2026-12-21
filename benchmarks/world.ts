@@ -356,6 +356,17 @@ const claim = {
 	assumptions: [],
 };
 assert.equal(app.assess(claim).result.verdict, "insufficient_evidence");
+let reads = 0;
+const assessment = app.assess({
+	...claim,
+	get claimId() {
+		return ++reads === 1 ? "captured" : "";
+	},
+});
+assert.equal(reads, 1);
+assert.equal(assessment.evidence.claimId, "captured");
+assert(Object.isFrozen(assessment.evidence));
+invalidAt("claim", () => app.assess({ ...claim, claimId: "" }));
 assert.deepEqual(app.recording(), recorded);
 assert.equal(
 	assessWorld({
@@ -555,7 +566,7 @@ for (const key of [
 	);
 invalidAt("mode", () => resolveWorld(scenario as unknown as Simulation));
 invalidAt("mode", () => assessWorld(input as unknown as typeof scenario));
-for (const missing of [undefined, null, 0, []])
+for (const missing of [undefined, null, 0, [], {}])
 	invalidAt("claim", () =>
 		assessWorld({ ...scenario, claim: missing as unknown as typeof claim }),
 	);

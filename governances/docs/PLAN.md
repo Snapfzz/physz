@@ -57,7 +57,7 @@ The [input specification](WORLD-ENTITY.md) lists the supported v2 subset. The [T
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
 | F65 | Identify the smallest executable world and body | F07,F14 | WORLD-1 | Thermal v1 verified with [one body](../../benchmarks/fixtures/single-body.json), 300 ticks and seven missing-field rejections in [SDK checks](../../benchmarks/sdk.ts) |
-| F66 | Resolve the portable world description | F55,F65 | WORLD-2, WORLD-3 | Two immutable profiles and provider validation |
+| F66 | Resolve the portable world description | F55,F65 | WORLD-2, WORLD-3 | Two immutable profiles, provider validation and [required-field diagnostics](../../benchmarks/world.ts) |
 | F67 | Validate a capability-specific entity | F66 | ENTITY-1, ENTITY-2 | Static, constant-velocity kinematic, dynamic, thermal and evidence roles |
 | F68 | Derive mass, inertia and thermal properties | F57,F67 | ENTITY-3 | Uniform sphere and box, heat capacity and authority checks |
 | F69 | Commit entity lifecycle changes | F10,F12,F67 | ENTITY-4 | Fixed-step transaction, stale handles and reset |

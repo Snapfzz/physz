@@ -124,6 +124,12 @@ try {
 
 Use `sports.shot(42, 98, "loose@1")` for a 42 degree launch at 98 N·s. The two sand profiles and leather padding are illustrative. Supply your own versioned registry as the second argument to mechanics. The [framework checks](../../benchmarks/framework.ts) show a custom energy observer, thermal commands, alternate supports and deterministic replay.
 
+After a failed step, read `app.metrics().faultContext`. Its tick identifies
+the failed attempt. The top-level tick and counts describe committed work.
+The stage distinguishes provider execution, snapshot validation and commit.
+A listener error alone leaves the world runnable. If a later tick fails in
+the same advance, inspect `AggregateError.errors` in chronological order.
+
 ## Observe an elevation crossing
 
 Use the same physical state for several questions. The storage provider consumes one interval total per tick. With no command or incomplete forcing it faults at the last valid tick. Use the clock-free assessment API for incomplete historical evidence.

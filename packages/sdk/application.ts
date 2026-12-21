@@ -59,6 +59,12 @@ export interface Recording {
 	ticks: number;
 	commands: readonly Command[];
 }
+export type TickFault = Readonly<{
+	tick: number;
+	provider: string | null;
+	phase: Plugin["phase"] | null;
+	stage: "update" | "snapshot" | "commit";
+}>;
 export interface Application {
 	step(): Frame;
 	reset(): void;
@@ -75,6 +81,7 @@ export interface Application {
 		lastMs: number;
 		skippedSeconds: number;
 		fault: string | null;
+		faultContext: TickFault | null;
 	};
 	dispose(): void;
 }
@@ -230,6 +237,7 @@ export function createApplication(
 	let disposed = false,
 		running = false,
 		pausedBy: string | null = null,
+		faultContext: TickFault | null = null,
 		lastMs = 0,
 		events = 0,
 		commands = 0,
@@ -300,13 +308,13 @@ export function createApplication(
 			if (values) values.push(value);
 			else inputs.set(target, [value]);
 		}
-		let source = "";
+		let source: Plugin | undefined;
 		let active: Plugin | undefined;
 		running = true;
 		try {
 			for (const p of plan) {
-				source = p.id;
-				const s = systems.get(source)!;
+				source = p;
+				const s = systems.get(p.id)!;
 				active = p;
 				const value = s.update({
 					tick: next,
@@ -330,6 +338,7 @@ export function createApplication(
 					? capture(value, frame.state[p.id])
 					: copy(value);
 			}
+			source = undefined;
 			const candidate = Object.freeze({
 				tick: next,
 				state: Object.freeze(state),
@@ -340,8 +349,14 @@ export function createApplication(
 			commands += batch.length;
 			events += staged.length;
 		} catch (cause) {
+			faultContext = Object.freeze({
+				tick: next,
+				provider: source?.id ?? null,
+				phase: source?.phase ?? null,
+				stage: active ? "update" : source ? "snapshot" : "commit",
+			});
 			active = undefined;
-			pausedBy = source + " at tick " + next;
+			pausedBy = (source?.id ?? "commit") + " at tick " + next;
 			throw Error("Fault in " + pausedBy, { cause });
 		} finally {
 			running = false;
@@ -355,10 +370,16 @@ export function createApplication(
 		if (mode && mode !== kind) throw Error("Mixed clocks");
 		if (paused) return frame;
 		mode = kind;
-		const errors = [];
+		const errors: unknown[] = [];
 		for (let i = 0; i < count; i++) {
 			const previous = frame;
-			tick();
+			try {
+				tick();
+			} catch (fault) {
+				if (!errors.length) throw fault;
+				errors.push(fault);
+				throw new AggregateError(errors, "Listener and tick failures");
+			}
 			delivering = true;
 			try {
 				for (const listener of [...listeners])
@@ -389,6 +410,7 @@ export function createApplication(
 			disposed = false;
 			paused = false;
 			pausedBy = null;
+			faultContext = null;
 			mode = undefined;
 			skippedSeconds = commands = events = lastMs = fraction = 0;
 			construct();
@@ -471,6 +493,7 @@ export function createApplication(
 				lastMs,
 				skippedSeconds,
 				fault: pausedBy,
+				faultContext,
 			};
 		},
 		dispose,

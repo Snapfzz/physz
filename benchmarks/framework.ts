@@ -188,6 +188,7 @@ assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
 	assert.equal(isolated.readState(), committedFrame);
 	assert.equal(isolated.metrics().events, 1);
 	assert.equal(isolated.metrics().commands, 0);
+	assert.equal(isolated.metrics().faultContext?.stage, "update");
 	assert.equal(isolated.recording().commands.length, 2);
 	isolated.dispose();
 	checkExpired();
@@ -218,6 +219,7 @@ assert.throws(() => fault.advance(1), /broken at tick 2/);
 assert.equal(fault.readState().tick, 1);
 assert.equal(fault.metrics().skippedSeconds, 0);
 fault.reset();
+assert.equal(fault.metrics().faultContext, null);
 const observerError = Error("observer lost tick 1");
 fault.onCommit(() => {
 	throw observerError;
@@ -232,6 +234,15 @@ assert.throws(
 );
 assert.equal(fault.metrics().tick, 1);
 assert.equal(fault.metrics().events, 1);
+assert.deepEqual(fault.metrics().faultContext, {
+	tick: 2,
+	provider: "broken",
+	phase: "loads",
+	stage: "snapshot",
+});
+assert(Object.isFrozen(fault.metrics().faultContext));
+assert.equal(fault.metrics().fault, "broken at tick 2");
+assert(!("faultContext" in fault.recording()));
 fault.dispose();
 fault.dispose();
 assert.throws(() => fault.step());

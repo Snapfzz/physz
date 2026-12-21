@@ -1,6 +1,5 @@
 import { bytes } from "./linkbytes.js";
 import {
-	solar_tick,
 	apply_energy,
 	CommandTimeline,
 	dispatch,
@@ -15,6 +14,7 @@ import {
 	replay_frames,
 	SuspendedBag,
 	schedule,
+	solar_tick,
 	sphere_pairs,
 	sweep_sphere,
 	thermal_pair,

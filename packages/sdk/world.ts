@@ -8,12 +8,12 @@ import {
 	verifyReplay,
 } from "./application.js";
 import {
-	createMotion,
-	solarTick,
 	applyEnergy,
+	createMotion,
 	createParcelLedger,
 	massProperties,
 	registryEdit,
+	solarTick,
 	spherePairs,
 	thermalProperties,
 } from "./bindings.js";

@@ -143,7 +143,10 @@ assert.equal(run(mesh, 0, false), 0);
 assert.ok(run(mesh, 2, false) > 0);
 assert.ok(run(mesh, -2, false) < 0);
 run(cape("denim"), 1, true);
-assert.deepEqual([...clothMoisture(new Float64Array([0.5,1,0.25,20,1,835360]))], [0.25,0.25,0.25,0.75,100,0]);
+assert.deepEqual(
+	[...clothMoisture(new Float64Array([0.5, 1, 0.25, 20, 1, 835360]))],
+	[0.25, 0.25, 0.25, 0.75, 100, 0],
+);
 assert.throws(() => clothMoisture(new Float64Array(5)));
 const wet = moisture("cotton", 1, 0, 20, { rainKg: 1, heatJ: 0 });
 assert.equal(wet.runoffKg, 0.35);

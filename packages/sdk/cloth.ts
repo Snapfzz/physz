@@ -51,10 +51,30 @@ export function moisture(
 	temperatureC: number,
 	load: Exposure,
 ) {
-	valid([dryKg, retainedKg, temperatureC, load.rainKg, load.heatJ].every(Number.isFinite));
+	valid(
+		[dryKg, retainedKg, temperatureC, load.rainKg, load.heatJ].every(
+			Number.isFinite,
+		),
+	);
 	const [retained, absorbedKg, evaporatedKg, runoffKg, temperature, unusedJ] =
-		clothMoisture(new Float64Array([fabricProfile(fabric).capacityKgPerKg, dryKg, retainedKg, temperatureC, load.rainKg, load.heatJ]));
-	return { retainedKg: retained, absorbedKg, evaporatedKg, runoffKg, temperatureC: temperature, unusedJ };
+		clothMoisture(
+			new Float64Array([
+				fabricProfile(fabric).capacityKgPerKg,
+				dryKg,
+				retainedKg,
+				temperatureC,
+				load.rainKg,
+				load.heatJ,
+			]),
+		);
+	return {
+		retainedKg: retained,
+		absorbedKg,
+		evaporatedKg,
+		runoffKg,
+		temperatureC: temperature,
+		unusedJ,
+	};
 }
 export function fireExposure(
 	fabric: Fabric,

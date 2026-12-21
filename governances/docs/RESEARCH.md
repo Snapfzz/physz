@@ -1533,3 +1533,16 @@ exceeds 20 W/m² for dra173 (21.757), dra180 (20.361) and gwn173 (20.323).
 Retain the original window and failed verdict. The test cannot identify
 sensor synchronization or calibration errors. Reopen with independently
 documented instrument timing and calibration before changing the model.
+
+## 2026-12-21 · F53 · Shared thermal balance
+
+At 3a76519 the thermal crate takes over the existing SDK equations
+from 8a65b88. Keep the same arithmetic and replay revision. With 1 kg
+dry fabric, 0.25 kg retained at 20 °C, capacity 0.5 kg/kg and 1 kg rain,
+0.25 kg enters and 0.75 kg runs off. Of 835360 J, heating consumes
+271360 J and evaporation consumes 564000 J. Expect 0.25 kg retained
+at 100 °C and no unused energy. Check this exact case in Rust, native C
+and WASM. Retain illustrative coefficients pending material measurements.
+This control supplies no ignition or damage evidence. Revisit at the
+next fabric review and restore the previous SDK with its bindings if
+replay changes.

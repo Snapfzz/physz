@@ -2167,3 +2167,59 @@ cape digest and both pose records. One p95 observation was 4.81 ms versus
 claim. Fabric maintainers retain the independent review and textile data
 gates. Revisit when topology or contact ordering changes. Restore c46fdc3
 for recordings predating the correction identity.
+
+### 2026-12-21 · Alpine Valley rain and surface response
+
+**Decision before implementation.** Defer adoption. At aa8dbca, the lake receives
+direct precipitation over 100 m². The SDK records wet fabric separately.
+The renderer scrolls normals and draws streaks. Neither operation measures
+surface slope or exports runoff. The existing Rust catchment ledger bounds
+intake by available water and pore storage. It does not resolve a local wetting
+front or evolving topography. Discard the unshipped four-mode draft with fixed
+ring speed, amplitude and arbitrary decay. Its sampled impacts had no shared
+arrival time with rendered drops.
+
+**Lake.** [Craeye et al., IEEE Journal of Oceanic Engineering, 1999](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf),
+conclusions and slope reconstruction, measured individual impacts at three
+release heights on initially still surfaces. Displacements were of order
+0.1 mm at 0.8 s in those experiments. Small slopes alter reflections.
+Use measured slope profiles to test a single impact before superposition.
+This observation supplies neither a universal decay constant nor a conversion
+from rainfall rate to drop count. Preserve integrated rain volume when
+sampling fewer representative impacts. [MIT, progressive waves §3.2](https://web.mit.edu/fluids-modules/waves/www/material/chap-3.pdf)
+gives the dispersion reference. For linear modes use angular frequency
+squared equal to (g k + surface tension × k³ / density) × tanh(k depth).
+This predicts propagation for prescribed waves, not generation by wind.
+[Paquier, Moisy and Rabaud, 2015](https://arxiv.org/abs/1509.05467),
+author abstract only, describes wind response on a viscous liquid. Full text
+was inaccessible. Defer freshwater growth coefficients pending fetch,
+depth, wind height and independent freshwater observations.
+
+**Soil and flow.** [FullSWOF, §§II.2, III.1, IV.1](https://arxiv.org/pdf/1204.3210)
+describes a modified Green–Ampt wetting front, finite-volume routing and
+a 4 × 10 m sandy plot with 1% slopes. Compare the existing capacity bucket
+with a front model only for soils with measured conductivity, suction and
+moisture deficit. At dry start cap uptake by available water. Resolve
+ponding and wet/dry interfaces with positive depths and a well-balanced
+flux. A stationary free surface over uneven terrain must stay stationary.
+The Thiès experiment provides a target layout. Its raw gauge records have
+not been reproduced. [USDA WEPP chapter 5, equations 5.2.8–9](https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/chap5.pdf)
+separates soil evaporation and plant demand. Use prescribed interval demand
+until meteorological inputs exist. Never apply daily rates per render tick.
+
+**Sediment.** [USDA WEPP chapter 11, equations 11.2.2–4](https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/chap11.pdf)
+distinguishes interrill delivery from flow detachment and deposition.
+For positive capacity, compare detachment against erodibility times positive
+excess shear times the unsatisfied fraction of transport capacity. Handle
+zero flow and zero capacity separately. Limit removal by erodible inventory.
+The hillslope model uses effective steady conditions. A transient local
+adaptation requires independent validation against measured bed change.
+Do not manufacture channels to match a visual expectation.
+
+**Review record.** Searches covered raindrop ring waves, wind onset and fetch,
+FullSWOF infiltration, critical shear and transport capacity through Eindhoven,
+arXiv, MIT and USDA. No third-party code or data imported. No measured validation,
+freshwater calibration, independent reproduction or correction audit completed.
+Environment and terrain maintainers must revisit before implementation sign-off.
+Retain the current build until closed water and sediment budgets, refinement,
+binding parity, timing, memory and visual evidence are recorded separately.

@@ -314,6 +314,7 @@ try {
 	assert.equal(await page.textContent("#error"), "");
 	assert.match((await snapshot()).join(" "), /TICK 16 /);
 	const actions = ["throw", "drop", "hit", "gust"];
+	const rainRates = [0, 0, 60, 60, 90, 90, 0, 0, 30, 30, 0, 0];
 	const reference = createValley(true);
 	const expected: string[] = [];
 	try {
@@ -321,7 +322,7 @@ try {
 			expected.push(
 				JSON.stringify(
 					reference.step({
-						rain: 60,
+						rain: rainRates[i],
 						wind: 1.5,
 						heat: 3200,
 						actions: i === 0 ? actions : [],
@@ -350,7 +351,15 @@ try {
 	);
 	for (const rate of [30, 60, 120]) {
 		const frames: string[] = await page.evaluate(
-			({ rate, actions }: { rate: number; actions: string[] }) => {
+			({
+				rate,
+				actions,
+				rainRates,
+			}: {
+				rate: number;
+				actions: string[];
+				rainRates: number[];
+			}) => {
 				const drive = (
 					window as unknown as { driveFrame: (ms: number) => void }
 				).driveFrame;
@@ -358,7 +367,7 @@ try {
 				click("reset");
 				const start = rate * 1000;
 				drive(start);
-				(document.getElementById("rain") as HTMLInputElement).value = "60";
+				const rain = document.getElementById("rain") as HTMLInputElement;
 				const frames: string[] = [];
 				const freeze = Object.freeze;
 				try {
@@ -375,6 +384,7 @@ try {
 					});
 					for (const action of actions) click(action);
 					for (let i = 1; i <= rate / 5; i++) {
+						rain.value = String(rainRates[frames.length]);
 						drive(start + (i * 1000) / rate);
 						if (frames.length !== Math.floor((i * 60) / rate))
 							throw Error(
@@ -386,7 +396,7 @@ try {
 				}
 				return frames;
 			},
-			{ rate, actions },
+			{ rate, actions, rainRates },
 		);
 		assert.equal(frames.length, expected.length, "ticks at " + rate + " fps");
 		for (const [i, frame] of frames.entries())

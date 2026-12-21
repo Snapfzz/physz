@@ -532,7 +532,7 @@ The host supplies nonnegative stresses and verifies the evidence.
 
 The slopeBalance event reports effectiveNormalPa, drivingPa, resistancePa
 and factor. Below unity, demand exceeds resistance in this static model.
-The event leaves the slope intact. Pressure must be determined separately
+By default the assessment leaves the slope intact. Pressure must be determined separately
 from precipitation. No infiltration history, suction, finite slide geometry,
 terrain updates or runout are inferred. Use only for simulation experiments.
 
@@ -550,3 +550,17 @@ The slopeBalance event includes parcel and porePressurePa. A simultaneous
 catchment update becomes visible on the next tick. Reading consumes no water.
 The reference depth and yield require independent evidence. This model
 omits transient pressure propagation, suction and lateral groundwater flow.
+
+### Slope detachment
+
+Add `detach: { parcel: "11", owner: "7", revision: "1", bodyOwner: "12" }`
+to a slope assessment when the host has identified an entire potential
+failure cell and its receiving owner. Keep groundwater in a separate parcel.
+The caller establishes the geometry, material and mass correspondence.
+
+Below unity the World transaction changes that cell to one body record,
+increments its revision and transfers ownership. The detachment and conversion
+events describe the same transfer. Inventory is preserved without an impulse.
+A repeated request, conflicting write, unresolved cell or invalid owner faults
+the step. This handoff records ownership only. The receiver still needs a
+motion solver and the host must update terrain before using changed geometry.

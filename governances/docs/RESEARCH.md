@@ -389,3 +389,13 @@ aquifer with yield 0.2. At a 1 m slip depth the pressure increased from
 zero to 7357.5 Pa on the next tick. The reinforced wet control remained
 above unity. Replay, invalid owner rollback and uncertain storage rejection
 passed. No site validation or transient pressure measurements were used.
+
+## 2026-12-21 · F83 · Whole-cell handoff
+
+At 05a810d on gumpbox-dev the [World test](../../benchmarks/world.ts) kept
+one synthetic 2000 kg cell attached in the dry and reinforced wet cases.
+The unreinforced wet case emitted one transfer. Replay matched, and duplicate
+and stale requests failed without changing published state. The Rust check
+also preserved signed momentum and energy and kept equality attached.
+This tests the ledger transition under the existing infinite-slope criterion.
+Failure volume estimation, motion and terrain feedback remain open.

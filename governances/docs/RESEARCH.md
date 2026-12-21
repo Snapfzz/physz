@@ -1486,3 +1486,19 @@ reversing winding and reordering seams are outside the equivalence.
 SDK mass and constraint assembly remain migration work. Replay revision
 11 with a8ffe4e. Fabric maintainers revisit cost and independent mesh
 checks in 2027 Q1.
+
+## 2026-12-21 · F47 · Shared sheet mass
+
+At 7d30b43 only the SDK accumulated triangle masses. Revision 13 retains
+the area-density law and equal vertex shares described by
+[Baraff and Witkin, Large Steps in Cloth Simulation](https://viterbi-web.usc.edu/~jbarbic/cs599-s10/cloth/baraff-witkin98.pdf#page=3).
+Rust now owns assembly and rejection. No code imported. The Rust norm
+may round differently from Math.hypot. Replay revision 12 at 7d30b43.
+
+At 2b23c12 [eight controls](../../benchmarks/fixtures/cloth-mass-v1.txt)
+passed Rust, native C and SDK WASM. The unit square at 6 kg/m²
+assigns 1, 2, 2 and 1 kg. The translated vertical triangle at 1 kg/m²
+has area 6 m² and assigns 2 kg per vertex. The native short-buffer
+control preserves caller output. Run the candidate suite. These checks
+do not establish measured material properties. Fabric maintainers revisit
+calibration, timing and constraint assembly in 2027 Q1.

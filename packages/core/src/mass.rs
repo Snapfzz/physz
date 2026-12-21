@@ -1,4 +1,4 @@
-//! Uniform solids in SI units. Zero output denotes an unrequested property.
+//! Uniform solids and triangular sheets in SI units. Zero output denotes an unrequested property.
 use std::f64::consts::PI;
 
 fn positive(x: f64, field: &'static str) -> Result<f64, &'static str> {
@@ -75,43 +75,72 @@ fn entity_v1() {
 /// Areal density, vertex count, XYZ positions and oriented index triples.
 /// Returns total kg, kg per vertex and canonical face indices.
 pub fn cloth_mass(input: &[f64]) -> Option<Vec<f64>> {
-    let [density,count,data @ ..]=input else {return None};
-    if !(3.0..=4225.).contains(count) || count.fract()!=0. || *density<=0. || !density.is_finite(){return None;}
-    let n=*count as usize;
-    let (coords,ids)=data.split_at_checked(3*n)?;
-    if ids.len()>8192*3 || !coords.iter().all(|x|x.is_finite()) {return None;}
-    let mut words=Vec::with_capacity(ids.len()+1);
+    let [density, count, data @ ..] = input else {
+        return None;
+    };
+    if !(3.0..=4225.).contains(count)
+        || count.fract() != 0.
+        || *density <= 0.
+        || !density.is_finite()
+    {
+        return None;
+    }
+    let n = *count as usize;
+    let (coords, ids) = data.split_at_checked(3 * n)?;
+    if ids.len() > 8192 * 3 || !coords.iter().all(|x| x.is_finite()) {
+        return None;
+    }
+    let mut words = Vec::with_capacity(ids.len() + 1);
     words.push(n as u32);
     for &id in ids {
-        if id != f64::from(id as u32) {return None;}
+        if id != f64::from(id as u32) {
+            return None;
+        }
         words.push(id as u32);
     }
-    let faces=crate::spatial::cloth_faces(&words)?;
-    let points=coords.as_chunks::<3>().0;
-    let mut result=vec![0.;n+1];
-    for &[a,b,c] in faces.as_chunks::<3>().0 {
-        let edge=|i:u32| std::array::from_fn(|k|points[i as usize][k]-points[a as usize][k]);
-        let [x,y,z]=edge(b);
-        let [u,v,w]=edge(c);
-        let area=(y*w-z*v).hypot(z*u-x*w).hypot(x*v-y*u)*0.5;
-        if area<=1e-12 || !area.is_finite(){return None;}
-        for i in [a,b,c]{result[1+i as usize]+=density*area/3.;}
+    let faces = crate::spatial::cloth_faces(&words)?;
+    let points = coords.as_chunks::<3>().0;
+    let mut result = vec![0.; n + 1];
+    for &[a, b, c] in faces.as_chunks::<3>().0 {
+        let edge = |i: u32| std::array::from_fn(|k| points[i as usize][k] - points[a as usize][k]);
+        let [x, y, z] = edge(b);
+        let [u, v, w] = edge(c);
+        let area = (y * w - z * v).hypot(z * u - x * w).hypot(x * v - y * u) * 0.5;
+        if area <= 1e-12 || !area.is_finite() {
+            return None;
+        }
+        for i in [a, b, c] {
+            result[1 + i as usize] += density * area / 3.;
+        }
     }
-    if result[1..].iter().any(|m|*m<=0. || !m.recip().is_finite()){return None;}
-    result[0]=result[1..].iter().sum();
-    if !result[0].is_finite(){return None;}
+    if result[1..]
+        .iter()
+        .any(|m| *m <= 0. || !m.recip().is_finite())
+    {
+        return None;
+    }
+    result[0] = result[1..].iter().sum();
+    if !result[0].is_finite() {
+        return None;
+    }
     result.extend(faces.into_iter().map(f64::from));
     Some(result)
 }
 
 #[test]
-fn cloth_mass_v1(){
-    for line in include_str!("../../../benchmarks/fixtures/cloth-mass-v1.txt").lines(){
-        let v:Vec<f64>=line.split_whitespace().map(|s|s.parse().unwrap()).collect();
-        let (input,expected)=v[2..].split_at(v[0] as usize);
-        assert_eq!(expected.len(),v[1] as usize);
-        assert_eq!(cloth_mass(input).as_deref(),(!expected.is_empty()).then_some(expected));
+fn cloth_mass_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/cloth-mass-v1.txt").lines() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let (input, expected) = v[2..].split_at(v[0] as usize);
+        assert_eq!(expected.len(), v[1] as usize);
+        assert_eq!(
+            cloth_mass(input).as_deref(),
+            (!expected.is_empty()).then_some(expected)
+        );
     }
-    assert!(cloth_mass(&[1.,3.]).is_none());
-    assert!(cloth_mass(&[f64::NAN;14]).is_none());
+    assert!(cloth_mass(&[1., 3.]).is_none());
+    assert!(cloth_mass(&[f64::NAN; 14]).is_none());
 }

@@ -1076,3 +1076,13 @@ Pass a World directly to `observe(world, rule, notify)` from systems.
 Call the returned function to unsubscribe. For raw frames use
 `world.onCommit((current, previous) => …)`. Listeners run after publication.
 Reset retains subscriptions. Replays accept their own frame callback.
+
+### Rest sheet mass
+
+Use Rust `mass::cloth_mass`, C `physz_v1_cloth_mass` or the SDK
+`fabricSystem(pattern)`. The packed input uses doubles for areal density
+in kg/m², vertex count N, N rest XYZ triples in metres, then F oriented
+zero-based triangle triples. Supply 3–4225 vertices and 1–8192 faces.
+The output has 1 + N + 3F doubles for total dry kg, per-vertex kg in
+original order and canonical oriented faces. Pinning affects mobility
+only. Invalid sheets are rejected before a result is published.

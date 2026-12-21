@@ -7,7 +7,7 @@ import {
 } from "../dist/sdk/application.js";
 import {
 	clothFaces,
-clothMass,
+	clothMass,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -40,6 +40,7 @@ for (const key of ["cotton", "silk", "denim", "leather"] as const) {
 const mesh = panel(5, 6, "cotton");
 for (const bad of [
 	{ pins: [100] },
+	{ positions: [new Array(3), ...mesh.positions.slice(1)] },
 	{ seams: [[1, 1]] },
 	{ triangles: [[0, 0, 1]] },
 	{ thicknessM: 0 },
@@ -469,9 +470,11 @@ for (const line of readFileSync(
 	else assert.throws(order);
 }
 
-for (const line of readFileSync("benchmarks/fixtures/cloth-mass-v1.txt","utf8").trim().split("\n")){
-const [n,size,...words]=line.split(" ").map(Number);
-const run=()=>clothMass(new Float64Array(words.slice(0,n)));
-if(!size)assert.throws(run);
-else assert.deepEqual([...run()],words.slice(n));
+for (const line of readFileSync("benchmarks/fixtures/cloth-mass-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [n, size, ...words] = line.split(" ").map(Number);
+	const run = () => clothMass(new Float64Array(words.slice(0, n)));
+	if (!size) assert.throws(run);
+	else assert.deepEqual([...run()], words.slice(n));
 }

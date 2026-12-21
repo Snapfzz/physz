@@ -116,6 +116,7 @@ function valid(ok: boolean): asserts ok {
 }
 function vec(v: Vec) {
 	valid(Array.isArray(v) && v.length === 3 && v.every(Number.isFinite));
+	valid(0 in v && 1 in v && 2 in v);
 }
 function sub(a: Vec, b: Vec): Vec {
 	return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -215,17 +216,29 @@ export function fabricSystem(input: Pattern): Plugin {
 	);
 	const [density, stretch, shear, bend, damping, friction] = profiles[fabric];
 	const index = (i: number) => Number.isInteger(i) && i >= 0 && i < rest.length;
-	rest.forEach(vec);
+	for (const point of rest) vec(point);
 	valid(pins.every(index) && new Set(pins).size === pins.length);
 	const pinned = new Set(pins);
 	// Normalize the copied mesh before mass accumulation, constraints and replay.
 	for (const tri of triangles)
 		valid(tri.length === 3 && index(tri[0]) && index(tri[1]) && index(tri[2]));
-	let packed:Float64Array;
-	try {packed=clothMass(new Float64Array([density,rest.length,...rest.flat(),...triangles.flat()]));}catch(error){if(typeof error!=="string")throw error;throw RangeError("Invalid fabric input");}
-	const dryKg=packed[0];
-	const mass=packed.subarray(1,1+rest.length);
-	const ordered=packed.subarray(1+rest.length);
+	let packed: Float64Array;
+	try {
+		packed = clothMass(
+			new Float64Array([
+				density,
+				rest.length,
+				...rest.flat(),
+				...triangles.flat(),
+			]),
+		);
+	} catch (error) {
+		if (typeof error !== "string") throw error;
+		throw RangeError("Invalid fabric input");
+	}
+	const dryKg = packed[0];
+	const mass = packed.subarray(1, 1 + rest.length);
+	const ordered = packed.subarray(1 + rest.length);
 	for (let i = 0; i < triangles.length; i++)
 		triangles[i] = [ordered[3 * i], ordered[3 * i + 1], ordered[3 * i + 2]];
 	const constraints: [number, number, number, number][] = [];

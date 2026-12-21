@@ -13,7 +13,7 @@ pub fn step_pair(t: [f64; 2], c: [f64; 2], g: f64, hz: NonZeroU32) -> Option<[f6
     {
         return None;
     }
-    if g == 0.0 || t[0] == t[1] {
+    if g == 0.0 {
         return Some(t);
     }
     let inv = c[0].recip() + c[1].recip();

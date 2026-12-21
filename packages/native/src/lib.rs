@@ -946,6 +946,23 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_sweep_radius(
+        input: *const [f64; 8],
+        out: *mut [f64; 3],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller provides eight initialized input doubles.
+            let row = unsafe { input.read() };
+            let correction = physz_core::spatial::sweep_radius(row).ok_or(Error::Step)?;
+            // SAFETY: caller provides three writable doubles.
+            unsafe { out.write(correction) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_wake_regions(
         data: *const u32,
         length: u32,

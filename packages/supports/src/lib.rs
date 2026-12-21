@@ -601,3 +601,10 @@ pub fn entity_providers(role: u32, capabilities: u32) -> Option<u32> {
 pub fn guided_bed(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::channel::guided_bed_v1(input).ok_or_else(|| "Invalid guided channel".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn sweep_radius(row: &[f64]) -> Result<Vec<f64>, String> {
+    Ok(physz_core::spatial::sweep_radius(row.try_into().map_err(|_| "Invalid sweep row")?)
+        .ok_or("Invalid sweep")?
+        .to_vec())
+}

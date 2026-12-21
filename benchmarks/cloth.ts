@@ -5,7 +5,7 @@ import {
 	type Frame,
 	verifyReplay,
 } from "../dist/sdk/application.js";
-import { sweepSphere } from "../dist/sdk/bindings.js";
+import { sweepRadius, sweepSphere } from "../dist/sdk/bindings.js";
 import {
 	cape,
 	fabricPose,
@@ -226,7 +226,9 @@ const sheet = {
 	gravityMps2: 0,
 	substeps: 4,
 };
-for (const [substeps, direction, offset] of [
+for (const [substeps, direction, offset, growth = 0] of [
+	[1, 1, 0, 0.04],
+	[1, -1, 0, -0.04],
 	[1, 1, 0],
 	[4, 1, 0],
 	[1, -1, 0],
@@ -243,7 +245,7 @@ for (const [substeps, direction, offset] of [
 				windMps: null,
 				sphere: {
 					center: [x + offset, y, direction * (tick === 1 ? -0.2 : 0.2)],
-					radiusM: 0.12,
+					radiusM: 0.12 + (tick - 2) * growth,
 				},
 			}),
 		});
@@ -272,5 +274,20 @@ for (const row of readFileSync("benchmarks/fixtures/sweep-v1.txt", "utf8")
 		assert.equal(correction.length, expected.length);
 		for (const [i, value] of expected.entries())
 			assert(Math.abs(correction[i] - value) < 1e-12);
+	}
+}
+
+assert.throws(() => sweepRadius(new Float64Array(7)));
+for (const row of readFileSync("benchmarks/fixtures/sweep-radius-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const data = new Float64Array(row.split(" ").map(Number));
+	const run = () => sweepRadius(data.subarray(0, 8));
+	if (!data[8]) assert.throws(run);
+	else {
+		const correction = run();
+		assert.equal(correction.length, 3);
+		for (const [i, value] of correction.entries())
+			assert(Math.abs(data[9 + i] - value) < 1e-12);
 	}
 }

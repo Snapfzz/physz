@@ -1,5 +1,5 @@
 import type { Plugin, Value } from "./application.js";
-import { sweepSphere } from "./bindings.js";
+import { sweepRadius, sweepSphere } from "./bindings.js";
 
 type Vec = [number, number, number];
 export type Fabric = "cotton" | "silk" | "denim" | "leather";
@@ -119,8 +119,11 @@ function length(v: Vec) {
 function add(a: Vec, v: Vec, t: number) {
 	for (let k = 0; k < 3; k++) a[k] += v[k] * t;
 }
-function sweep(start: Vec, end: Vec, radius: number, position: Vec) {
-	const correction = sweepSphere(...start, ...end, radius);
+function sweep(start: Vec, end: Vec, r0: number, r1: number, position: Vec) {
+	const correction =
+		r0 === r1
+			? sweepSphere(...start, ...end, r1)
+			: sweepRadius(new Float64Array([...start, ...end, r0, r1]));
 	for (let i = 0; i < 3; i++) position[i] += correction[i];
 }
 function normal(a: Vec, b: Vec, c: Vec): Vec {
@@ -283,7 +286,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "6",
+		revision: "7",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -490,10 +493,11 @@ export function fabricSystem(input: Pattern): Plugin {
 								for (let i = 0; i < positions.length; i++)
 									if (inverse[i]) {
 										let n = sub(positions[i], sphere.center);
-										if (previousSphere?.radiusM === sphere.radiusM) {
+										if (previousSphere) {
 											sweep(
 												sub(before[i], previousSphere.center),
 												n,
+												previousSphere.radiusM + thicknessM,
 												sphere.radiusM + thicknessM,
 												positions[i],
 											);

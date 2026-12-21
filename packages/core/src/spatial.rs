@@ -518,3 +518,33 @@ fn exhaustive_three_body_handoff() {
         }
     }
 }
+
+/// Relative linear trajectory with a positive, linearly interpolated radius.
+pub fn sweep_radius(input: [f64; 8]) -> Option<[f64; 3]> {
+    let [x, y, z, u, v, w, r0, r1] = input;
+    if !r0.is_normal() || r0 <= 0. || !r1.is_normal() || r1 <= 0. {
+        return None;
+    }
+    // Scaling p(t) by r1/r(t) traces the same segment in a new parameter
+    // s = t*r1/r(t). The endpoint and correction remain in metres.
+    let scale = r1 / r0;
+    if !scale.is_normal() {
+        return None;
+    }
+    sweep([x * scale, y * scale, z * scale], [u, v, w], r1)
+}
+
+#[test]
+fn sweep_radius_v1() {
+    for row in include_str!("../../../benchmarks/fixtures/sweep-radius-v1.txt").lines() {
+        let v: Vec<f64> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        assert_eq!(v.len(), 12);
+        let result = sweep_radius(v[..8].try_into().unwrap());
+        assert_eq!(result.is_some(), v[8] == 1.);
+        if let Some(actual) = result {
+            for (a, b) in actual.iter().zip(&v[9..]) {
+                assert!((a - b).abs() < 1e-12);
+            }
+        }
+    }
+}

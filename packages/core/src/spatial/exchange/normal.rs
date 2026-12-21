@@ -464,3 +464,31 @@ fn independent_islands() {
         assert_eq!(solve(threads, 64).unwrap(), baseline);
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn exact_rest_rechecks_motion_and_ownership() {
+    let mut bodies = BTreeMap::new();
+    let mut owners = BTreeMap::from([(1, 7), (2, 7)]);
+    for id in 1..=2 {
+        bodies.insert(
+            id,
+            SphereState {
+                sphere: [2. * f64::from(id), 0., 0., 1.],
+                mass_kg: 1.,
+                velocity_mps: [0.; 3],
+            },
+        );
+    }
+    for (tick, vx) in [0., 1e-15, 0., 4.].into_iter().enumerate() {
+        owners.insert(2, 8 + tick as u32);
+        bodies.get_mut(&1).unwrap().velocity_mps[0] = vx;
+        let solve = ContactExchange::solve_islands;
+        let result = solve(tick as u64, &bodies, &owners, 1, 8, 1e-12, 2).unwrap();
+        assert_eq!(result[1].worker, owners[&2]);
+        assert_eq!(result[1].impulses, [(2, [vx / 2., 0., 0.])]);
+    }
+    bodies.get_mut(&1).unwrap().velocity_mps = [0.; 3];
+    bodies.get_mut(&1).unwrap().sphere = bodies[&2].sphere;
+    assert!(ContactExchange::solve_islands(5, &bodies, &owners, 1, 8, 1e-12, 2).is_none());
+}

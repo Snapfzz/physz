@@ -1002,3 +1002,14 @@ Require exactly zero impulse for every quiet row, unchanged routing and
 the existing error bound on active rows. Include indexing and reporting
 in both revisions. Reject degenerate normals even at rest. Review
 all-active cost before enabling any shortcut by default.
+
+[Raw measurements](../../benchmarks/results/island-zero-v1-719710f.json)
+use the island profile build above and `island-profile 12 4 STRIDE`
+under Darwin time -l. Compare 83a3adf against 719710f. Median microseconds
+fell from 6187 to 4927 at stride 0 (quiet), 8997 to 7679 at 16 and
+16855 to 16443 at 1 (all active). Treat small differences as noise.
+The current zero-bias, zero-restitution normal equation has an exact
+zero solution at zero velocity. Recheck geometry and all velocities
+on every call. This experimental shortcut never suspends integration.
+Revisit before adding bias, cached impulses, moving surfaces or other
+constraints. Keep persistent sleep deferred pending independent review.

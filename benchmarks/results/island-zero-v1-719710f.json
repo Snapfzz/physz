@@ -1,0 +1,113 @@
+{
+	"protocol": "island-zero-v1",
+	"guest": "Darwin arm64 Apple M3 Max (Virtual), 8 vCPU, 16 GiB",
+	"build": "rustc 1.99.1 release",
+	"total": 12288,
+	"width": 12,
+	"lanes": 4,
+	"warmups": 1,
+	"cases": [
+		{
+			"revision": "83a3adf",
+			"stride": 0,
+			"maxErrorMps": 0,
+			"samplesUs": [
+				6187,
+				6164,
+				6113,
+				6191,
+				6109,
+				6204,
+				7330
+			],
+			"medianUs": 6187,
+			"p95Us": 7330,
+			"peakRssBytes": 6717440
+		},
+		{
+			"revision": "83a3adf",
+			"stride": 1,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				17713,
+				17086,
+				16846,
+				16834,
+				16843,
+				16856,
+				16855
+			],
+			"medianUs": 16855,
+			"p95Us": 17713,
+			"peakRssBytes": 6684672
+		},
+		{
+			"revision": "83a3adf",
+			"stride": 16,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				9139,
+				8522,
+				8997,
+				8525,
+				8979,
+				9007,
+				9035
+			],
+			"medianUs": 8997,
+			"p95Us": 9139,
+			"peakRssBytes": 7127040
+		},
+		{
+			"revision": "719710f",
+			"stride": 0,
+			"maxErrorMps": 0,
+			"samplesUs": [
+				5090,
+				4884,
+				4881,
+				4939,
+				4971,
+				4812,
+				4927
+			],
+			"medianUs": 4927,
+			"p95Us": 5090,
+			"peakRssBytes": 6111232
+		},
+		{
+			"revision": "719710f",
+			"stride": 1,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				16345,
+				16443,
+				16393,
+				16451,
+				16444,
+				16485,
+				16388
+			],
+			"medianUs": 16443,
+			"p95Us": 16485,
+			"peakRssBytes": 6356992
+		},
+		{
+			"revision": "719710f",
+			"stride": 16,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				7828,
+				7706,
+				7681,
+				7632,
+				7679,
+				7625,
+				7599
+			],
+			"medianUs": 7679,
+			"p95Us": 7828,
+			"peakRssBytes": 6373376
+		}
+	]
+}

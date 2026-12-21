@@ -374,7 +374,11 @@ at the requested residual. This can change the final rounding compared
 with a single global convergence check. Worker IDs only route results.
 The coordinator returns no inboxes if any group fails. This opt-in path
 creates scoped threads per call. A connected pile stays on a single lane.
-No automatic sleeping or performance guarantee is implied.
+When every velocity in a group is exactly zero, geometry and ownership
+are still checked and the solver emits explicit zero impulses without
+iterations. This applies only to the current frictionless normal solve.
+No state persists across calls. Keep applying loads and updating thermal
+and other dependencies every tick.
 
 For explicitly scheduled seams, experimental Rust callers can use
 `ContactExchange::solve_normals(tick, &mut slots, &bodies, sweeps, tolerance_mps)`

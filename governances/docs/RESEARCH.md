@@ -239,3 +239,13 @@ closed water mass across four wet and dry intervals. A 1 kg air parcel at
 2 m/s transferred 1 N·s for a 1 m² drag area, 1 kg/m³ density and 1 s duration.
 Tripling area transferred 1.5 N·s. Reversed flow reversed impulse. Zero area
 and calm air transferred none. Field validation and stand refinement remain open.
+
+## 2026-12-21 · F81 · World integration
+
+At dcf7861 on gumpbox-dev the candidate suite passed. The [World fixture](../../benchmarks/world.ts)
+applied two 150 mg rain inputs. The resulting 90 mg on foliage, 190 mg on
+the ground and 20 mg of vapor sum to 300 mg. Air retained 666667 of the
+initial 2000000 micro N·s and the support received the balance. Replay
+matched both frames. A third demand exceeded supply and a duplicate edit
+after reset failed without advancing the clock. This verifies accounting
+for a fixed canopy under synthetic forcing.

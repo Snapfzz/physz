@@ -393,3 +393,23 @@ air-to-support window per synchronization and no competing forces on that air
 parcel. Commit the returned exchange through Region. Momentum rounds once to
 millionths of N·s. The support records the reaction. This model excludes tree
 motion, turbulence, dissipated heat, latent heat and fracture.
+
+### World canopy exchanges
+
+In a ledger-enabled simulation submit `world.step([{ canopy }])` for each
+forced tick. The [fixture](../../benchmarks/world.ts) passes six distinct
+parcel ID and owner pairs as a flat array of decimal strings in this order.
+
+1. Rain supply
+2. Water already on foliage
+3. Ground water input before infiltration
+4. Evaporated water
+5. Moving air
+6. Stationary support
+
+Use decimal strings for rainMg, capacityMg, coverPpm and demandMg. Supply
+densityKgM3 and dragAreaM2 as numbers. Wind velocity comes from the air
+inventory. The canopy event reports water in mg and support impulse in
+millionths of N·s. Conversion events record changes to the same parcels.
+Do not apply the event amounts again. Omit the command to leave the group
+idle. Use zero rain for a dry interval with ongoing wind or evaporation.

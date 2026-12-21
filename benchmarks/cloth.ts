@@ -410,7 +410,9 @@ for (const direction of [1, -1]) {
 		moving.step();
 	}
 	const positions = state(moving.readState()).positions;
-	const surface = moving.readState().state.cloth as { surfacePenetrationM: number };
+	const surface = moving.readState().state.cloth as {
+		surfacePenetrationM: number;
+	};
 	assert(surface.surfacePenetrationM < 1e-6);
 	assert(
 		(direction * (positions[0][2] + positions[1][2] + positions[2][2])) / 3 >=

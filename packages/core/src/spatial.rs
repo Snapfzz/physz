@@ -733,6 +733,9 @@ fn face_projection(row: &[f64; 23], endpoint: bool) -> Option<[f64; 9]> {
             r1,
         ])?
     };
+    if !endpoint && delta == [0.; 3] {
+        return face_projection(row, true);
+    }
     let result: [f64; 9] =
         std::array::from_fn(|i| delta[i % 3] * weights[i / 3] * w[i / 3] / denom);
     result.iter().all(|x| x.is_finite()).then_some(result)

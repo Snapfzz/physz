@@ -62,14 +62,25 @@ fn replay_is_isolated() {
 mod input;
 pub mod world;
 
-pub fn thermal_sample(kg:f64,celsius:f64,watts:f64,air:f64,dt:f64)->Option<Vec<f64>>{
-thermal_sample_model(kg,celsius,watts,air,dt,false)
+pub fn thermal_sample(kg: f64, celsius: f64, watts: f64, air: f64, dt: f64) -> Option<Vec<f64>> {
+    thermal_sample_model(kg, celsius, watts, air, dt, false)
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(js_name=thermal_sample))]
-pub fn thermal_sample_model(kg:f64,celsius:f64,watts:f64,air:f64,dt:f64,variable:bool)->Option<Vec<f64>>{
-    let initial=Water{kg,celsius};
-    let water=if variable{initial.advance_v2(watts,air,dt)}else{initial.advance(watts,air,dt)}?;
+pub fn thermal_sample_model(
+    kg: f64,
+    celsius: f64,
+    watts: f64,
+    air: f64,
+    dt: f64,
+    variable: bool,
+) -> Option<Vec<f64>> {
+    let initial = Water { kg, celsius };
+    let water = if variable {
+        initial.advance_v2(watts, air, dt)
+    } else {
+        initial.advance(watts, air, dt)
+    }?;
     Some(vec![water.kg, water.celsius, watts * dt])
 }
 

@@ -56,7 +56,7 @@ function sample(
 		watts,
 		air,
 		dt,
-		model==="water@2",
+		model === "water@2",
 	);
 	if (!result) throw RangeError("Invalid thermal sample");
 	return { kg: result[0], c: result[1], joules: result[2] };

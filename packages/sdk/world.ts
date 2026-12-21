@@ -55,27 +55,27 @@ type Header = {
 	entities: Entity[];
 };
 export type SolarInterval = {
-		target: string;
-		source: number;
-		revision: number;
-		latitudeDeg: number;
-		longitudeDeg: number;
-		startUnixS: number;
-		endUnixS: number;
-		towardSunENU: Vec;
-		directNormalWm2: number;
-		diffuseHorizontalWm2: number;
-		normalENU: Vec;
-		areaM2: number;
-		albedo: number;
-		outgoingWm2: number;
-		width: number;
-		spacingM: number;
-		column: number;
-		row: number;
-		sectors: number;
-		heightsM: number[];
-	};
+	target: string;
+	source: number;
+	revision: number;
+	latitudeDeg: number;
+	longitudeDeg: number;
+	startUnixS: number;
+	endUnixS: number;
+	towardSunENU: Vec;
+	directNormalWm2: number;
+	diffuseHorizontalWm2: number;
+	normalENU: Vec;
+	areaM2: number;
+	albedo: number;
+	outgoingWm2: number;
+	width: number;
+	spacingM: number;
+	column: number;
+	row: number;
+	sectors: number;
+	heightsM: number[];
+};
 export type Simulation = Header & {
 	mode: "simulation";
 	clock: { hz: number; dispatch: "fixed" | "elapsed"; maxCatchUp?: number };
@@ -508,8 +508,11 @@ function prepare(input: Simulation) {
 		true,
 	);
 	const solar = w.solar;
-	const targets = solar === undefined ? undefined : new Map(initial.bodies.map(b=>[b.id,b]));
-function prepareSolar(a: SolarInterval) {
+	const targets =
+		solar === undefined
+			? undefined
+			: new Map(initial.bodies.map((b) => [b.id, b]));
+	function prepareSolar(a: SolarInterval) {
 		keys(
 			a,
 			"solar",
@@ -568,22 +571,26 @@ function prepareSolar(a: SolarInterval) {
 		};
 	}
 	const tracks = new Map<string, ReturnType<typeof prepareSolar>[]>();
-if(solar!==undefined){
-const intervals=Array.isArray(solar)?solar:[solar];
-requireAt(intervals.length>0,"solar");
-const ends=new Map<string,number>();
-for(const a of intervals){
-const entry=prepareSolar(a);
-const track=tracks.get(a.target)??[];
-requireAt(a.startUnixS===(ends.get(a.target)??intervals[0].startUnixS),"solar.continuity");
-entry.ticks+=track.at(-1)?.ticks??0;
-requireAt(Number.isSafeInteger(entry.ticks),"solar.duration");
-track.push(entry);
-tracks.set(a.target,track);
-ends.set(a.target,a.endUnixS);
-}
-for(const end of ends.values()) requireAt(end===ends.get(intervals[0].target),"solar.coverage");
-}
+	if (solar !== undefined) {
+		const intervals = Array.isArray(solar) ? solar : [solar];
+		requireAt(intervals.length > 0, "solar");
+		const ends = new Map<string, number>();
+		for (const a of intervals) {
+			const entry = prepareSolar(a);
+			const track = tracks.get(a.target) ?? [];
+			requireAt(
+				a.startUnixS === (ends.get(a.target) ?? intervals[0].startUnixS),
+				"solar.continuity",
+			);
+			entry.ticks += track.at(-1)?.ticks ?? 0;
+			requireAt(Number.isSafeInteger(entry.ticks), "solar.duration");
+			track.push(entry);
+			tracks.set(a.target, track);
+			ends.set(a.target, a.endUnixS);
+		}
+		for (const end of ends.values())
+			requireAt(end === ends.get(intervals[0].target), "solar.coverage");
+	}
 	const packed =
 		w.parcelLedger === undefined ? null : ledgerWords(w.parcelLedger);
 	const region = w.region === undefined ? null : ledgerWords(w.region);
@@ -764,7 +771,15 @@ for(const end of ends.values()) requireAt(end===ends.get(intervals[0].target),"s
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: Array.isArray(solar)?"8":solar ? "7" : schedule ? "6" : packed ? "5" : "4",
+			revision: Array.isArray(solar)
+				? "8"
+				: solar
+					? "7"
+					: schedule
+						? "6"
+						: packed
+							? "5"
+							: "4",
 			phase: "integration",
 			config,
 			create() {
@@ -798,31 +813,32 @@ for(const end of ends.values()) requireAt(end===ends.get(intervals[0].target),"s
 							gravity,
 							hz,
 							motion,
-							tick === 1 || edits.length > 0 || tracks.size>0,
+							tick === 1 || edits.length > 0 || tracks.size > 0,
 						);
-						if(tracks.size){
-const bodies=new Map(s.bodies.map(b=>[b.id,b]));
-for(const [id,track] of tracks){
-let lo=0,hi=track.length;
-while(lo<hi){
-const mid=Math.floor((lo+hi)/2);
-if(track[mid].ticks<tick) lo=mid+1;
-else hi=mid;
-}
-const forcing=track[lo];
-requireAt(forcing,"solar.coverage");
-const b=bodies.get(id);
-requireAt(
-								b && b.generation === forcing.generation,
-								"solar.target",
-							);
-							b.temperatureK = applyEnergy(
-								b.temperatureK!,
-								b.heatCapacityJPerK!,
-								forcing.energy.storedDeltaJ,
-							);
-							emit({ kind: "solar", target: b.id, ...forcing.energy });
-}
+						if (tracks.size) {
+							const bodies = new Map(s.bodies.map((b) => [b.id, b]));
+							for (const [id, track] of tracks) {
+								let lo = 0,
+									hi = track.length;
+								while (lo < hi) {
+									const mid = Math.floor((lo + hi) / 2);
+									if (track[mid].ticks < tick) lo = mid + 1;
+									else hi = mid;
+								}
+								const forcing = track[lo];
+								requireAt(forcing, "solar.coverage");
+								const b = bodies.get(id);
+								requireAt(
+									b && b.generation === forcing.generation,
+									"solar.target",
+								);
+								b.temperatureK = applyEnergy(
+									b.temperatureK!,
+									b.heatCapacityJPerK!,
+									forcing.energy.storedDeltaJ,
+								);
+								emit({ kind: "solar", target: b.id, ...forcing.energy });
+							}
 						}
 						if (ledger) {
 							const rows = (changes as Edit[]).flatMap((edit) => {

@@ -894,25 +894,48 @@ try {
 	sunlight.dispose();
 }
 
-const day=irradiated.solar!;
+const day = irradiated.solar!;
 assert(!Array.isArray(day));
-const night={...day,startUnixS:102,endUnixS:103,towardSunENU:[0,0,-1] as [number,number,number],diffuseHorizontalWm2:0};
-const other={...day,target:"b",albedo:1,endUnixS:103};
-const cycle:Simulation={...irradiated,entities:[sample,{...sample,id:"b"}],solar:[day,other,night]};
-for(const solar of [[],[day,other],[day,day],[day,{...night,startUnixS:101}],[day,{...night,startUnixS:103,endUnixS:104}]]){
-assert.throws(()=>createWorld({...cycle,solar}),/solar/);
+const night = {
+	...day,
+	startUnixS: 102,
+	endUnixS: 103,
+	towardSunENU: [0, 0, -1] as [number, number, number],
+	diffuseHorizontalWm2: 0,
+};
+const other = { ...day, target: "b", albedo: 1, endUnixS: 103 };
+const cycle: Simulation = {
+	...irradiated,
+	entities: [sample, { ...sample, id: "b" }],
+	solar: [day, other, night],
+};
+for (const solar of [
+	[],
+	[day, other],
+	[day, day],
+	[day, { ...night, startUnixS: 101 }],
+	[day, { ...night, startUnixS: 103, endUnixS: 104 }],
+]) {
+	assert.throws(() => createWorld({ ...cycle, solar }), /solar/);
 }
-const daylight=createWorld(cycle);
-try{
-const frames=[];
-for(let tick=1;tick<=6;tick++){
-const frame=daylight.step();
-const state=frame.state.entities as {bodies:{temperatureK:number}[]};
-assert.deepEqual(state.bodies.map(b=>b.temperatureK),[tick<=4?350+4*tick:366-0.5*(tick-4),350-0.5*tick]);
-assert.equal(frame.events.length,2);
-frames.push(frame);
+const daylight = createWorld(cycle);
+try {
+	const frames = [];
+	for (let tick = 1; tick <= 6; tick++) {
+		const frame = daylight.step();
+		const state = frame.state.entities as {
+			bodies: { temperatureK: number }[];
+		};
+		assert.deepEqual(
+			state.bodies.map((b) => b.temperatureK),
+			[tick <= 4 ? 350 + 4 * tick : 366 - 0.5 * (tick - 4), 350 - 0.5 * tick],
+		);
+		assert.equal(frame.events.length, 2);
+		frames.push(frame);
+	}
+	verifyWorldReplay(cycle, daylight.recording(), frames);
+	daylight.reset();
+	for (const expected of frames) assert.deepEqual(daylight.step(), expected);
+} finally {
+	daylight.dispose();
 }
-verifyWorldReplay(cycle,daylight.recording(),frames);
-daylight.reset();
-for(const expected of frames) assert.deepEqual(daylight.step(),expected);
-}finally{daylight.dispose();}

@@ -291,7 +291,10 @@ assert(Math.abs(225600 / (1 - boiled.kg) / 2256400 - 1) <= 0.0005);
 
 // Infer each 10 K band's capacity from a one-second step within the band.
 // The equilibrium is power / 5 at zero ambient and the sample weighs 1 kg.
-const saturation = readFileSync("benchmarks/fixtures/water-nist5078-v1.txt", "utf8")
+const saturation = readFileSync(
+	"benchmarks/fixtures/water-nist5078-v1.txt",
+	"utf8",
+)
 	.trim()
 	.split("\n")
 	.map((line) => line.split(" ").map(Number));
@@ -310,7 +313,8 @@ for (const profile of ["water@1", "water@2"] as const) {
 				const next = heat.sample({ kg: 1, c }, watts, 0, 1, profile);
 				assert.equal(next.kg, 1);
 				assert(Math.abs(next.c - c) < 5);
-				const capacity = 5 / Math.log((c - equilibrium) / (next.c - equilibrium));
+				const capacity =
+					5 / Math.log((c - equilibrium) / (next.c - equilibrium));
 				assert(Number.isFinite(capacity) && capacity > 0);
 				joules += 10 * capacity;
 			}
@@ -318,7 +322,15 @@ for (const profile of ["water@1", "water@2"] as const) {
 			errors.push(error);
 			if (Math.abs(error) > 0.005) failures.push(end);
 		}
-		console.log(JSON.stringify({ protocol: "sdk-water-v1", profile, watts, errors, failures }));
+		console.log(
+			JSON.stringify({
+				protocol: "sdk-water-v1",
+				profile,
+				watts,
+				errors,
+				failures,
+			}),
+		);
 		assert.deepEqual(failures, profile === "water@1" ? [100] : []);
 	}
 }

@@ -17,15 +17,18 @@ export function supports(
 	const valid = (id: number) =>
 		Number.isInteger(id) && id >= 0 && id <= 0xffffffff;
 	const ids = Object.freeze([...anchors]);
-	if (!valid(body) || !ids.every(valid)) throw RangeError("Invalid support graph");
+	if (!valid(body) || !ids.every(valid))
+		throw RangeError("Invalid support graph");
 	const fixed = Uint32Array.from(ids);
-	const edges = Object.freeze(Array.from(links, (link) => {
-		if (!link || link.length !== 3) throw RangeError("Invalid support graph");
-		const [a, b, n] = link;
-		if (!valid(a) || !valid(b) || a === b || !Number.isFinite(n) || n <= 0)
-			throw RangeError("Invalid support graph");
-		return Object.freeze([a, b, n]);
-	}));
+	const edges = Object.freeze(
+		Array.from(links, (link) => {
+			if (!link || link.length !== 3) throw RangeError("Invalid support graph");
+			const [a, b, n] = link;
+			if (!valid(a) || !valid(b) || a === b || !Number.isFinite(n) || n <= 0)
+				throw RangeError("Invalid support graph");
+			return Object.freeze([a, b, n]);
+		}),
+	);
 	return {
 		id: "supports",
 		revision: "1",

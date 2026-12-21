@@ -254,6 +254,46 @@ impl PackedLedger {
         out
     }
 
+    /// Propose an external mass export from a stationary, isothermal cell.
+    /// Input: width, depth, rim, density, gravity magnitude, then XYZR spheres.
+    /// Energy is relative sensible heat at the reference temperature.
+    pub fn basin(&self, parcel: i64, owner: i64, input: &[f64]) -> Option<[i64; 22]> {
+        let &[width, depth, rim, density, gravity, ref spheres @ ..] = input else {
+            return None;
+        };
+        let r = self.0.read(parcel.try_into().ok()?)?;
+        let mass = r.inventory.mass;
+        if r.owner != u64::try_from(owner).ok()?
+            || r.kind != Representation::Cell
+            || r.inventory.energy != 0
+            || r.inventory.momentum != [0; 3]
+            || mass > (1_i64 << 53) - 1
+        {
+            return None;
+        }
+        let water = mass as f64 / 1e6 / density;
+        if mass > 0 && water <= 0. { return None; }
+        let mut tank = vec![width, depth, rim, water, density, gravity];
+        tank.extend_from_slice(spheres);
+        let solved = crate::hydrostatic::solve(&tank)?;
+        let mut next = r;
+        if solved[3] > 0. {
+            let retained = solved[4] * 1e6;
+            if !(0.0..=mass as f64).contains(&retained) { return None; }
+            next.inventory.mass = retained.round() as i64;
+            if retained.fract() != 0. {
+                next.uncertainty.mass = next.uncertainty.mass.checked_add(1)?;
+            }
+        }
+        self.0.validate(parcel as u64, next).ok()?;
+        let mut change = [0; 22];
+        change[0] = parcel;
+        change[1] = owner;
+        change[2..17].copy_from_slice(&Self::encode(next));
+        change[17] = next.inventory.mass - mass;
+        Some(change)
+    }
+
     pub fn commit(&mut self, words: &[i64]) -> Option<Vec<i64>> {
         let (interval, data) = words.split_at_checked(2)?;
         let (rows, tail) = data.as_chunks::<22>();

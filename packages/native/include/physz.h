@@ -25,6 +25,10 @@ PhysZStatus physz_negotiate(uint32_t minimum, uint32_t maximum, uint32_t *select
    output. Rejected commits preserve state and output. */
 PhysZStatus physz_v1_ledger_create(const int64_t *words, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_ledger_read(PhysZHandle id, int64_t parcel, int64_t out[16]);
+/* Read-only proposal for stationary reference-temperature water. SI width,
+   depth, rim, density, gravity magnitude then XYZR rows. Commit separately. */
+PhysZStatus physz_v1_ledger_basin(PhysZHandle id, int64_t parcel, int64_t owner,
+    const double *input, uint32_t length, int64_t out[22]);
 PhysZStatus physz_v1_ledger_commit(PhysZHandle id, const int64_t *words, uint32_t length,
     int64_t *out, uint32_t capacity);
 PhysZStatus physz_v1_ledger_destroy(PhysZHandle id);

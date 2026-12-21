@@ -93,6 +93,23 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_basin(id: u64, parcel: i64, owner: i64, input: *const f64, length: u32, out: *mut i64) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            if length as usize > isize::MAX as usize / 8 { return Err(Error::Limit); }
+            // SAFETY: caller supplies length readable doubles.
+            let geometry = unsafe { std::slice::from_raw_parts(input, length as usize) };
+            LEDGERS.with_borrow(|all| {
+                let row = all.get(&id).ok_or(Error::Handle)?.basin(parcel, owner, geometry).ok_or(Error::Step)?;
+                // SAFETY: caller supplies 22 writable words.
+                unsafe { out.cast::<[i64; 22]>().write(row) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_commit(
         id: u64,
         words: *const i64,

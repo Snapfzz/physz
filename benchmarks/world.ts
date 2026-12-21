@@ -127,6 +127,33 @@ for (const hz of [30, 60, 120, 240]) {
 	}
 }
 
+// WASM must reject lossy Hz conversion before a candidate can be published.
+for (const hz of [1.5, -1, 2 ** 32 + 60, NaN, Infinity]) {
+	const rows = new Float64Array(14);
+	rows[3] = 1;
+	rows[9] = 1;
+	const original = rows.slice();
+	assert.throws(() => flightStep(rows.subarray(0, 13), 0, hz));
+	assert.throws(() => flightBatch(rows, hz));
+	assert.deepEqual(rows, original);
+	const buffer = createMotion();
+	try {
+		buffer.stage(rows, 1);
+		assert.ok(buffer.commit());
+		for (const invalid of [
+			() => buffer.stage(undefined, hz),
+			() => buffer.stage_beds(undefined, hz, new Float64Array()),
+		]) {
+			assert.equal(buffer.stage(undefined, 1)[0], 2);
+			assert.throws(invalid);
+			assert.equal(buffer.commit(), false);
+		}
+		assert.equal(buffer.stage(undefined, 1)[0], 2);
+	} finally {
+		buffer.free();
+	}
+}
+
 for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
 	.trim()
 	.split("\n")) {

@@ -162,6 +162,19 @@ Run `node benchmarks/cloth-gravity.ts --refine` to halve the integration step ea
 | 33×33 | 0.16050 | 0.04828 | 9 |
 | 65×65 | 0.74439 | 0.05535 | 7 |
 
+Revision 14 at `20c1bda` produced the following trajectory differences.
+Each pair uses the same 289 material points including both pins. Sum squared
+3D distances across 150 ticks, divide by 43,350 and take the square root.
+
+| Grid sides | Fixed RMS (m) | Refined RMS (m) |
+|---|---:|---:|
+| 17 → 33 | 0.032142 | 0.001527 |
+| 33 → 65 | 0.077666 | 0.001083 |
+
+The fixed schedule diverges over these comparisons. Joint refinement
+reduces the discrepancy while peak strain still increases. Neither grid
+is a measured reference. The joint run cannot isolate spatial error.
+
 The refined check uses a 0.06 regression ceiling rounded up from the observed peaks. This empirical guard applies only to this fixture. It provides no textile calibration or convergence proof. The largest mesh performs four times as many integration substeps per tick. Measure runtime separately before selecting settings for an interactive host. The SDK defaults remain unchanged.
 
 ### Observed temperature reference

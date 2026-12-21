@@ -128,7 +128,7 @@ fn confluence() {
     assert_eq!(data.len(), 70);
     let (routes, expected) = data.split_at(54);
     assert!(ledger.catchment(&routes[..18].repeat(2)).is_none());
-    for (tick, masses) in expected.chunks_exact(4).enumerate() {
+    for (tick, masses) in expected.as_chunks::<4>().0.iter().copied().enumerate() {
         let plan = ledger.catchment(routes).unwrap();
         let mut request = vec![tick as i64, tick as i64 + 1];
         request.extend_from_slice(&plan[12..]);

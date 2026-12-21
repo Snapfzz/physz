@@ -352,7 +352,7 @@ ordered. A failed column rejects the complete step.
 
 ### Packed guided bed v1
 
-The [Three.js adapter](../../packages/playground/guided-bed.ts) advances one tick in place. Supply one surface origin and an ordered sphere list per cell, all relative to the cell bed. The returned frame includes the four impulses. The Node check uses nine cells and two spheres at 120 Hz. Run `PLAYWRIGHT_HOST=/path/to/host bun benchmarks/browser-motion.ts` after building the SDK. The browser check compares all 43 output values and 15 Three.js position components per tick with Bun. It does not draw pixels.
+The [Three.js adapter](../../packages/playground/guided-bed.ts) advances one tick in place. Supply one surface origin and an ordered sphere list per cell, all relative to the cell bed. The returned frame includes the four impulses. The Node check uses nine cells and two spheres at 120 Hz. Run `PLAYWRIGHT_HOST=/path/to/host bun benchmarks/browser-motion.ts` after building the SDK. The browser check compares all 43 output values and 15 Three.js position components per tick with Bun. Chromium also draws a diagnostic side view at 200 px per metre. The third cell uses separate scan lines for the sphere and water to avoid occlusion. Firefox and WebKit check transforms only.
 
 
 Use `channel::guided_bed_v1`, C `physz_v1_guided_bed` or

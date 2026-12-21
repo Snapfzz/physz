@@ -15,6 +15,7 @@ import {
 	createMotion,
 	createParcelLedger,
 	massProperties,
+	profileGravity,
 	registryEdit,
 	slopeBalance,
 	solarTick,
@@ -474,11 +475,11 @@ function header(
 	requireAt(w?.schemaVersion === 2, "schemaVersion");
 	label(w.id, "id");
 	requireAt(w.mode === mode, "mode");
-	requireAt(
-		w.profile === "earth-vacuum@1" || w.profile === "zero-gravity@1",
-		"profile",
-	);
+	requireAt(typeof w.profile === "string" && w.profile.length <= 64, "profile");
+	const gravity = profileGravity(new TextEncoder().encode(w.profile));
+	requireAt(gravity !== undefined, "profile");
 	requireAt(Array.isArray(w.entities), "entities");
+	return gravity;
 }
 function freeze<T>(v: T): T {
 	if (v && typeof v === "object" && !Object.isFrozen(v)) {
@@ -599,7 +600,7 @@ function integrate(
 
 function prepare(input: Simulation) {
 	const w = structuredClone(input);
-	header(w, "simulation");
+	const gravity = header(w, "simulation");
 	keys(
 		w,
 		"$",
@@ -896,7 +897,6 @@ function prepare(input: Simulation) {
 			stands.set(stand.anchor, trees);
 		}
 	}
-	const gravity = w.profile === "earth-vacuum@1" ? -9.81 : 0;
 	const config = freeze({
 		definition: w,
 		initial,

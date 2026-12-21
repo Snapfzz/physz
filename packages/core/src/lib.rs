@@ -21,3 +21,12 @@ pub mod slope;
 pub mod solar;
 pub mod spatial;
 pub mod timeline;
+
+/// Exact World v2 profile revision to signed Y acceleration in SI units.
+pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
+    match profile {
+        b"earth-vacuum@1" => Some(-9.81),
+        b"zero-gravity@1" => Some(0.),
+        _ => None,
+    }
+}

@@ -1,0 +1,6 @@
+earth-vacuum@1 1 -9.81
+zero-gravity@1 1 0
+earth-vacuum 0 0
+earth-vacuum@2 0 0
+zero-gravity@01 0 0
+Zero-gravity@1 0 0

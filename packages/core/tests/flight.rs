@@ -36,3 +36,14 @@ fn constant_acceleration_and_world_spin_over_sixty_seconds() {
         assert!(peak[2] < 1e-10 && peak[3] < 1e-12);
     }
 }
+
+#[test]
+fn world_profile_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/world-profile-v1.txt").lines() {
+        let mut fields = line.split_whitespace();
+        let profile = fields.next().unwrap().as_bytes();
+        let valid = fields.next().unwrap() == "1";
+        let gravity: f64 = fields.next().unwrap().parse().unwrap();
+        assert_eq!(physz_core::profile_gravity(profile), valid.then_some(gravity));
+    }
+}

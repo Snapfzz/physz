@@ -13,6 +13,7 @@ import {
 	MotionBuffer,
 	mass_properties,
 	ParcelLedger,
+	profile_gravity,
 	registry_edit,
 	replay_frames,
 	SuspendedBag,
@@ -29,6 +30,8 @@ import {
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
 // Keep generated WASM declarations out of the ES2022 consumer API.
+export const profileGravity: (profile: Uint8Array) => number | undefined =
+	profile_gravity;
 export const flightStep: (
 	state: Float64Array,
 	acceleration: number,

@@ -512,3 +512,8 @@ pub fn valid_sand(restitution: f64, friction: f64, rolling: f64, stopping: f64) 
 pub fn valid_padding(spring: f64, damping: f64) -> bool {
     physz_core::bag::valid_padding(spring, damping)
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
+    physz_core::profile_gravity(profile)
+}

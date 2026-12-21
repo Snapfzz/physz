@@ -920,6 +920,27 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_profile_gravity(
+        profile: *const u8,
+        length: u32,
+        out: *mut f64,
+    ) -> i32 {
+        boundary(|| {
+            check(profile)?;
+            check(out)?;
+            if !(1..=64).contains(&length) {
+                return Err(Error::Preset);
+            }
+            // SAFETY: the caller supplies length readable bytes, bounded above.
+            let bytes = unsafe { std::slice::from_raw_parts(profile, length as usize) };
+            let gravity = physz_core::profile_gravity(bytes).ok_or(Error::Preset)?;
+            // SAFETY: caller supplies one writable double.
+            unsafe { out.write(gravity) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_flight_step(
         state: *mut [f64; 13],
         acceleration: f64,

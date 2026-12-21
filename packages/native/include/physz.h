@@ -91,6 +91,9 @@ PhysZStatus physz_v1_thermal_properties(uint32_t unit, double t, uint32_t source
    in K. PHYSZ_STEP leaves output unchanged. */
 PhysZStatus physz_v1_thermal_pair(double a, double b, double ca, double cb,
     double g, uint32_t hz, double out[2]);
+/* World v2 profile ID, 1..64 UTF-8 bytes without terminator. Returns signed
+   Y acceleration in m/s^2. Unknown revisions leave out unchanged. */
+PhysZStatus physz_v1_profile_gravity(const uint8_t *profile, uint32_t length, double *out);
 /* In place, one tick at constant signed Y acceleration (m/s^2).
    State is XYZ m, XYZ m/s, unit XYZW quaternion, world XYZ rad/s.
    PHYSZ_STEP leaves all thirteen values unchanged. */

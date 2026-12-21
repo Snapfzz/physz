@@ -55,6 +55,63 @@ for (const [, family, list] of read("SRS.md").matchAll(
 	families.delete(family);
 }
 assert.equal(families.size, 0, "Missing SRS index for " + [...families.keys()]);
+const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts;
+function verifyProcedures(rows: string[], features: Set<string>) {
+	const covered = new Set<string>();
+	for (const row of rows) {
+		const cells = row.split("|").map((s) => s.trim());
+		assert.equal(cells.length, 5, row);
+		const [before, scope, list, procedure, after] = cells;
+		assert(!before && !after && scope && list && procedure, row);
+		for (const part of list.split(", ")) {
+			const range = /^F(\d{2,})(?:–F(\d{2,}))?$/.exec(part);
+			assert(range, part);
+			const first = Number(range[1]);
+			const last = Number(range[2] ?? range[1]);
+			assert(first > 0 && first <= last && last <= features.size, part);
+			for (let i = first; i <= last; i++) {
+				const id = "F" + String(i).padStart(2, "0");
+				assert(features.has(id), id);
+				assert(!covered.has(id), "Duplicate acceptance procedure for " + id);
+				covered.add(id);
+			}
+		}
+		for (const [, command] of procedure.matchAll(/`bun run ([^`]+)`/g)) {
+			assert(
+				Object.hasOwn(scripts, command),
+				"Unknown acceptance command " + command,
+			);
+		}
+	}
+	assert.deepEqual(covered, features, "Incomplete feature acceptance coverage");
+}
+const sampleProcedure = "| Scope | F01–F02 | Compare |";
+const sampleFeatures = new Set(["F01", "F02"]);
+verifyProcedures([sampleProcedure], sampleFeatures);
+for (const bad of ["F01", "F01, F01, F02", "F02–F01", "F01–F03", "F01-F02"]) {
+	assert.throws(() =>
+		verifyProcedures([sampleProcedure.replace("F01–F02", bad)], sampleFeatures),
+	);
+}
+assert.throws(() =>
+	verifyProcedures(
+		[sampleProcedure.replace("Compare", "`bun run missing-check`")],
+		sampleFeatures,
+	),
+);
+const table = read("PLAN.md").split(
+	"| Verification scope | Features | Acceptance procedure |",
+);
+assert.equal(table.length, 2);
+const procedures = table[1].trim().split("\n\n")[0].split("\n").slice(1);
+verifyProcedures(procedures, new Set(graph.keys()));
+console.log(
+	procedures.length,
+	"acceptance procedures cover",
+	graph.size,
+	"features exactly once",
+);
+
 const done = new Set<string>();
 function visit(id: string, chain: string[]) {
 	if (done.has(id)) return;

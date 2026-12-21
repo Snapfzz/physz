@@ -29,6 +29,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
 ### Verified controls
 
+- [x] Check that each planned feature maps to one [primary acceptance procedure](PLAN.md#remaining-acceptance-work). Run `node benchmarks/requirements.ts` after changing a feature, procedure or script. Record actual target verdicts separately under the [SRS evidence rules](SRS.md#verification-record).
+
 - [x] F76 · Check one connected 1,048,576-body ordered chain and 81 unequal-mass short cases. Verify reversed and shuffled rows against the same analytical result. Dense 3D contacts remain open.
 
 - [x] F76 · Read back every disk row after last-row abort and after publication at 4,096 and 1,048,576 bodies. Record process peak RSS and scope in [RESEARCH](RESEARCH.md).

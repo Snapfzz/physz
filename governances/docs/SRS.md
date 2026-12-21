@@ -265,6 +265,14 @@ The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physi
 
 The [plan](PLAN.md) assigns features to requirements. PhysZ maintainers record a verdict per target and revision. A failed assertion fails the target. Missing prerequisites, unmatched baselines and absent reviews leave it incomplete. A passing result applies only to the tested scope. Retain the command, fixture revision, environment and raw report with the verdict.
 
+### Verification record
+
+Use the [acceptance procedures](PLAN.md#remaining-acceptance-work) for the feature under review. Each feature has one primary procedure. Additional platform, scientific and release gates apply cumulatively. Run `node benchmarks/requirements.ts` to check the procedure index and requirement mappings before collecting evidence.
+
+Record the feature ID, every linked requirement ID, responsible maintainer, candidate revision, target and configuration, inputs and fixture revision, independent reference, acceptance bounds, command or manual steps, observed results, evidence location and reviewer. For comparisons include the baseline revision and matching workload. Record failed cases individually, including the first divergent tick where applicable. Preserve earlier verdicts when rerunning.
+
+For each target, mark a requirement failed if a mandatory comparison fails, unresolved if evidence is missing or inconsistent, and passed only when every required check succeeds. A failure takes precedence over missing evidence. A shared requirement must be assessed in each feature context. Reopen affected verdicts when a provider, fixture, target, acceptance condition or dependency changes. An excluded target stays outside the claim and requires an explicit scope entry.
+
 | Scope | Required decision and evidence |
 |---|---|
 | WEB-1–3, HOST-1 | Record browser build, OS, architecture and graphics backend. Run offline initialization, failure recovery, parity and Playground lifecycle checks for each claimed combination. A headless WASM pass alone cannot establish WebGL support. |

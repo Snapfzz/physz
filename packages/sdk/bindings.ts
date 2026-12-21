@@ -132,11 +132,18 @@ export const sweepSphere: (
 	r: number,
 ) => Float64Array = sweep_sphere;
 
-export function observedElevation(surface: number, level: number, tolerance: number) {
+export function observedElevation(
+	surface: number,
+	level: number,
+	tolerance: number,
+) {
 	const code = observed_elevation(surface, level, tolerance);
 	return code < 0 ? null : code === 1;
 }
-export function observedTransition(before: boolean | null, after: boolean | null) {
+export function observedTransition(
+	before: boolean | null,
+	after: boolean | null,
+) {
 	const edge = observed_transition(
 		before === null ? -1 : Number(before),
 		after === null ? -1 : Number(after),

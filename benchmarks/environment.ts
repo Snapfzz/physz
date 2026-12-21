@@ -324,7 +324,9 @@ assert.deepEqual(
 for (const row of readFileSync("benchmarks/fixtures/observation-v1.txt", "utf8")
 	.trim()
 	.split("\n")) {
-	const [a, b, level, tolerance, before, after, edge] = row.split(" ").map(Number);
+	const [a, b, level, tolerance, before, after, edge] = row
+		.split(" ")
+		.map(Number);
 	const rule = aboveElevation("bank", "reach", "river", level, tolerance);
 	const frame = (surfaceM: number, tick: number) => ({
 		tick,

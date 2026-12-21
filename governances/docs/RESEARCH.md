@@ -508,3 +508,10 @@ At 1, 0.5, 0.25 and 0.125 m spacing the analytic raster cutoff is
 respectively versus continuous tick 18. Require direct energy within
 1e-10 J of the raster reference and strictly decreasing classification
 error. Exclude diffuse light, atmosphere and finite solar disk effects.
+
+At b759238 on gumpbox-dev, bun run candidate passed all 132 direct
+energy checks and four replays. False shadows fell from 13 to 6 to 3
+to 1 out of 33 directions. The finest grid still delayed first light
+by one prescribed sample. This is a geometry test, not a measured
+sunrise prediction. The sweep does not establish convergence for other
+ridge orientations, grid offsets or coupled catchments.

@@ -1,6 +1,5 @@
-import { loss } from "./model.ts";
 import { show } from "./renderer.ts";
-import { sample as advance } from "./runtime.ts";
+import { sample as advance, waterNetWatts } from "./runtime.ts";
 
 const $ = (id: string) => {
 	const el = document.getElementById(id);
@@ -57,7 +56,7 @@ function draw() {
 	const { kg, c, trace } = samples[selector.selectedIndex],
 		power = number("power"),
 		air = number("air");
-	const net = power - loss * (c - air);
+	const net = kg ? waterNetWatts({ kg, c }, power, air) : 0;
 	const boiling = c === 100 && net > 0 && kg > 0;
 	text(
 		"status",

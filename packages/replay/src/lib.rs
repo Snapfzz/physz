@@ -66,6 +66,11 @@ fn replay_is_isolated() {
 mod input;
 pub mod world;
 
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn water_net_watts(kg: f64, celsius: f64, watts: f64, air: f64) -> Option<f64> {
+    Water { kg, celsius }.net_watts(watts, air)
+}
+
 pub fn thermal_sample(kg: f64, celsius: f64, watts: f64, air: f64, dt: f64) -> Option<Vec<f64>> {
     thermal_sample_model(kg, celsius, watts, air, dt, false)
 }

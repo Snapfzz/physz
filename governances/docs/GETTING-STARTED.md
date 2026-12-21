@@ -14,7 +14,7 @@ Fire integrates prescribed power in joules. Water uses the [thermal model](../..
 
 Open `dist/playground.html` in a browser. The single file works offline. Start with 1 kg at 2,400 W. Advance six 30-second steps, watch the remaining mass fall, then set power to zero and step again. Try doubling the initial mass.
 
-The [TypeScript reference](../../packages/playground/model.ts) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](../../benchmarks/README.md#campfire-and-water).
+The [TypeScript reference](../../benchmarks/water-reference.ts) models heating, cooling and boiling at fixed pressure. The fire illustrates delivered power. It does not simulate fuel chemistry. See [assumptions and checks](../../benchmarks/README.md#campfire-and-water).
 
 ## Run the thermal model
 

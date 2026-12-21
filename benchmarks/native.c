@@ -180,6 +180,20 @@ int main(void) {
     assert(feof(rows) && count >= 6);
     fclose(rows);
     assert(physz_v1_mass(1, 1, 0, 0, 1, 1, 1, NULL) == PHYSZ_POINTER);
+    rows = fopen("benchmarks/fixtures/water-power-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while (fscanf(rows, "%lf", &v[0]) == 1) {
+        for (int i = 1; i < 5; i++) assert(fscanf(rows, "%lf", &v[i]) == 1);
+        out[0] = 12345;
+        int status = physz_v1_water_net_watts(v[0], v[1], v[2], v[3], out);
+        if (v[4] == -9999) assert(status == PHYSZ_PRESET && out[0] == 12345);
+        else assert(status == PHYSZ_OK && out[0] == v[4]);
+        count++;
+    }
+    assert(feof(rows) && count == 12);
+    fclose(rows);
+    assert(physz_v1_water_net_watts(1, 20, 0, 20, NULL) == PHYSZ_POINTER);
     rows = fopen("benchmarks/fixtures/thermal-entity-v1.txt", "r");
     assert(rows);
     count = 0;

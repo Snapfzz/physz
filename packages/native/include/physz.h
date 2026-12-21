@@ -62,6 +62,9 @@ PhysZStatus physz_v1_bag_destroy(PhysZHandle id);
    Unrequested outputs are zero. Invalid inputs return PHYSZ_PRESET without writing. */
 PhysZStatus physz_v1_mass(uint32_t shape, double x, double y, double z,
     uint32_t source, double value, uint32_t spin, double out[5]);
+/* Instantaneous net W. Dry or invalid inputs leave out unchanged (PHYSZ_PRESET). */
+PhysZStatus physz_v1_water_net_watts(double kg, double celsius, double watts,
+    double air_c, double *out);
 /* Unit 0 K or 1 Celsius. Source 0 J/K (mass argument zero) or 1 J/(kg K)
    with mass in kg. Returns K and J/K. PHYSZ_PRESET leaves output unchanged. */
 PhysZStatus physz_v1_thermal_properties(uint32_t unit, double t, uint32_t source,

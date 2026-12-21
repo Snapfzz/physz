@@ -54,7 +54,11 @@ Apply 10 mm of rain over 100 m² with 0.25 m³ leaving and all other fluxes expl
 
 ## Campfire and water
 
-The [model](../packages/playground/model.ts) treats water as well mixed at 1 atm. The initial temperature is 20 °C. Input power is 0–5,000 W, ambient temperature 0–40 °C and initial mass 0.25–3 kg. Use constant specific heat 4,184 J/(kg·K), conductance 5 W/K and vaporization energy 2,256,000 J/kg as illustrative assumptions. There is no pot heat capacity, sub-boiling evaporation, combustion or flow.
+The [power fixture](fixtures/water-power-v1.txt) lists mass in kg, liquid °C,
+delivered W, ambient °C and expected net W. A final −9999 means rejection.
+Rust, the WASM SDK and the C ABI read identical rows.
+
+The [model](water-reference.ts) treats water as well mixed at 1 atm. The initial temperature is 20 °C. Input power is 0–5,000 W, ambient temperature 0–40 °C and initial mass 0.25–3 kg. Use constant specific heat 4,184 J/(kg·K), conductance 5 W/K and vaporization energy 2,256,000 J/kg as illustrative assumptions. There is no pot heat capacity, sub-boiling evaporation, combustion or flow.
 
 Below boiling, mass times specific heat times temperature rate equals delivered power minus 5 W/K times the water-to-air temperature difference. At 100 °C positive net heat removes mass. The [evaluations](campfire.test.ts) check the analytical time constant, heat left after crossing boiling, zero mass, invalid values and step partitioning within 1e-9 °C or kg. These numerical tolerances describe agreement with the equations only.
 

@@ -199,7 +199,7 @@ These recurring tasks apply across all simulation features, including existing m
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
 | F41 | Heat, cool and evaporate water | F03 | LAB-1 | TypeScript reference · [analytical checks](../../benchmarks/campfire.test.ts) · [Water properties](RESEARCH.md#2026-12-21--f41--lab-1--water-property-check) fail for water@1 at 80–100 °C · [SDK heating and cooling measurements](../../benchmarks/sdk.ts) · [Variable capacity candidate](../../benchmarks/README.md#variable-water-heat-capacity) |
-| F42 | Interact with a campfire offline | F41 | LAB-2 | [Playground](../../packages/playground) · browser checks at 375 and 1280 px · [Synchronized water comparison](../../benchmarks/README.md#variable-water-heat-capacity) |
+| F42 | Interact with a campfire offline | F41 | LAB-2 | [Playground](../../packages/playground) · [Net power across Rust, WASM and C](../../benchmarks/fixtures/water-power-v1.txt) · browser checks at 375 and 1280 px · [Synchronized water comparison](../../benchmarks/README.md#variable-water-heat-capacity) |
 | F43 | Gate timing on correctness | F41,F05 | LAB-3 | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
 | F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB-4 | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
 | F45 | Inspect Fire and Water separately | F41,F42 | LAB-5 | [Three.js scenes](../../packages/playground/elements.ts) · [120-second motion and reset checks](../../benchmarks/visual.ts) at 375 and 1280 CSS pixels |

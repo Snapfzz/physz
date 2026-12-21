@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { advance, deliveredJoules } from "../packages/playground/model.ts";
+import { advance, deliveredJoules } from "./water-reference.ts";
 
 const initial = { kg: 1, c: 20 };
 const near = (a: number, b: number) =>

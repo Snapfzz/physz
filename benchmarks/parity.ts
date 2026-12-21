@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { initializeThermal } from "../dist/sdk/runtime.js";
-import { advance } from "../packages/playground/model.ts";
+import { advance } from "./water-reference.ts";
 import { pairStep } from "./thermal.ts";
 
 type Scenario = { id: string; units: string[]; inputs: number[] };

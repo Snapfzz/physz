@@ -119,7 +119,7 @@ assert.deepEqual(commits, [1]);
 assert.equal(broken.readState().tick, 1);
 broken.dispose();
 
-import { advance } from "../packages/playground/model.ts";
+import { advance } from "./water-reference.ts";
 
 let water = { kg: 1, c: 20, joules: 0 },
 	reference: { kg: number; c: number } = water;
@@ -333,4 +333,15 @@ for (const profile of ["water@1", "water@2"] as const) {
 		);
 		assert.deepEqual(failures, profile === "water@1" ? [100] : []);
 	}
+}
+
+const powers = readFileSync("benchmarks/fixtures/water-power-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(powers.length, 12);
+for (const row of powers) {
+	const [kg, c, watts, air, expected] = row.split(" ").map(Number);
+	const read = () => heat.waterNetWatts({ kg, c }, watts, air);
+	if (expected === -9999) assert.throws(read, RangeError);
+	else assert.equal(read(), expected);
 }

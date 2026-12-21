@@ -734,6 +734,23 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_water_net_watts(
+        kg: f64,
+        celsius: f64,
+        watts: f64,
+        air: f64,
+        out: *mut f64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let net = physz_replay::water_net_watts(kg, celsius, watts, air).ok_or(Error::Preset)?;
+            // SAFETY: caller provides one writable double.
+            unsafe { out.write(net) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_thermal_properties(
         unit: u32,
         t: f64,

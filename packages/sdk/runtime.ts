@@ -5,6 +5,7 @@ import {
 	SphereFlight,
 	ThermalWorld,
 	thermal_sample,
+	water_net_watts,
 } from "./bridge.js";
 import { bytes } from "./embedded.js";
 import { decodeWorldPreset } from "./preset.js";
@@ -38,7 +39,17 @@ export async function initializeThermal(
 	const module = await WebAssembly.compile(embedded);
 	signal?.throwIfAborted();
 	initSync({ module });
-	return { create, sample };
+	return { create, sample, waterNetWatts };
+}
+
+function waterNetWatts(
+	state: { kg: number; c: number },
+	watts: number,
+	air: number,
+) {
+	const net = water_net_watts(state.kg, state.c, watts, air);
+	if (net === undefined) throw RangeError("Invalid or dry water sample");
+	return net;
 }
 
 function sample(

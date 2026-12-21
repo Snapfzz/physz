@@ -77,6 +77,18 @@ pub struct Water {
 }
 
 impl Water {
+    const LOSS_W_PER_K: f64 = 5.0;
+
+    fn balance(self, watts: f64, air_c: f64) -> f64 {
+        watts - Self::LOSS_W_PER_K * (self.celsius - air_c)
+    }
+
+    /// Instantaneous net heating in watts. Dry samples have no water balance.
+    pub fn net_watts(self, watts: f64, air_c: f64) -> Option<f64> {
+        self.advance(watts, air_c, 0.)?;
+        (self.kg > 0.).then(|| self.balance(watts, air_c))
+    }
+
     pub fn advance(self, watts: f64, air_c: f64, seconds: f64) -> Option<Self> {
         self.integrate(watts, air_c, seconds, false)
     }
@@ -109,13 +121,12 @@ impl Water {
         if self.kg == 0.0 || seconds == 0.0 {
             return Some(self);
         }
-        const LOSS_W_PER_K: f64 = 5.0;
         const CAPACITY_J_PER_KG_K: f64 = 4184.0;
         const LATENT_J_PER_KG: f64 = 2256000.0;
-        let equilibrium = air_c + watts / LOSS_W_PER_K;
+        let equilibrium = air_c + watts / Self::LOSS_W_PER_K;
         loop {
             if equilibrium > 100. && self.celsius == 100. {
-                let surplus = watts - LOSS_W_PER_K * (100. - air_c);
+                let surplus = self.balance(watts, air_c);
                 self.kg = (self.kg - surplus * seconds / LATENT_J_PER_KG).max(0.);
                 return Some(self);
             }
@@ -132,7 +143,7 @@ impl Water {
             } else {
                 (CAPACITY_J_PER_KG_K, 100.)
             };
-            let tau = self.kg * capacity / LOSS_W_PER_K;
+            let tau = self.kg * capacity / Self::LOSS_W_PER_K;
             if (heating && equilibrium > boundary)
                 || (!heating && variable && equilibrium < boundary)
             {

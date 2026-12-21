@@ -113,3 +113,19 @@ fn saturated_water_reference() {
     }
     assert_eq!(failures, [100.]);
 }
+
+#[test]
+fn water_power() {
+    let rows = include_str!("../../../benchmarks/fixtures/water-power-v1.txt");
+    assert_eq!(rows.lines().count(), 12);
+    for line in rows.lines() {
+        let mut row = line.split_whitespace().map(|v| v.parse::<f64>().unwrap());
+        let water = physz_thermal::Water {
+            kg: row.next().unwrap(),
+            celsius: row.next().unwrap(),
+        };
+        let net = water.net_watts(row.next().unwrap(), row.next().unwrap());
+        let expected = row.next().unwrap();
+        assert_eq!(net, (expected != -9999.).then_some(expected));
+    }
+}

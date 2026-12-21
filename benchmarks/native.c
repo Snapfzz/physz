@@ -1129,6 +1129,25 @@ int main(void) {
     }
     assert(feof(rows) && count==10);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/cloth-predict-v1.txt","r");
+    assert(rows);
+    for(int test=0;test<6;test++){
+        double input[32],output[9]={99},expected;
+        for(int i=0;i<32;i++) assert(fscanf(rows,"%lf",&input[i])==1);
+        if(test<4){
+            assert(physz_v1_cloth_predict(input,32,output,8)==PHYSZ_SHORT_BUFFER);
+            assert(output[0]==99);
+            assert(physz_v1_cloth_predict(input,32,output,9)==PHYSZ_OK);
+            for(int i=0;i<9;i++){
+                assert(fscanf(rows,"%lf",&expected)==1);
+                assert(output[i]==expected);
+            }
+        } else {
+            assert(physz_v1_cloth_predict(input,32,output,9)==PHYSZ_STEP);
+            assert(output[0]==99);
+        }
+    }
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/cloth-mass-v1.txt","r");
     assert(rows);
     unsigned n_mass, n_out;

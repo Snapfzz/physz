@@ -9,6 +9,7 @@ pub mod bag;
 pub mod canopy;
 pub mod channel;
 pub mod clock;
+pub mod fabric;
 pub mod flight;
 pub mod hydrostatic;
 pub mod ledger;

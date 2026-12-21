@@ -1264,6 +1264,17 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_predict(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { cloth_buffer(input, length, out, capacity, physz_core::fabric::predict) }
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_cloth_mass(
         input: *const f64,
         length: u32,

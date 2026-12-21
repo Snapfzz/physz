@@ -12,6 +12,7 @@ import {
 	cloth_faces,
 	cloth_mass,
 	cloth_moisture,
+	cloth_predict,
 	cloth_project,
 	contact_planes,
 	contact_step,
@@ -185,6 +186,7 @@ export const clothExposure: (row: Float64Array) => Float64Array =
 	cloth_exposure;
 export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
+export const clothPredict: (row: Float64Array) => Float64Array = cloth_predict;
 export const clothProject: (row: Float64Array) => Float64Array = cloth_project;
 export const shiftedContactPlanes: (input: Float64Array) => Float64Array =
 	shifted_contact_planes;

@@ -2105,3 +2105,34 @@ Both boiling endpoints and all 26 directed energy intervals passed.
 Water@1 still failed the final liquid interval. Station bias still failed
 dra173, dra180 and gwn173. All 15 independent review groups remain open.
 Replaying the recorded outputs checks scoring consistency only.
+
+### 2026-12-21 · F48–F49 · CLOTH-2 and CLOTH-3 · cloth-predict-v1
+
+Retain the existing free prediction law and move its owner to
+[physz-core](../../packages/core/src/fabric.rs). The predictor now participates
+in provider configuration identity. Recordings without this key require
+the prior build for identity-checked replay.
+
+Source check on 2026-12-21 reviewed NASA Glenn's [Drag Equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/),
+section “Drag Coefficient”, equation for D. This reference supports the
+quadratic scaling check. It supplies no calibration for porous fabric.
+For a uniform sheet the existing normal-only law implies a pressure of
+0.6 times signed squared relative normal speed in SI units. The cross
+product has twice the area and each vertex receives one third of the load.
+Treat the effective coefficient as an assumption. No lift, shielding,
+turbulence or two-way air coupling is resolved.
+
+On an arm64 VirtualMac2,1 guest, run `bun run sdk` and
+`node benchmarks/cloth.ts`. Compare [b38a891](../../benchmarks/results/cloth-b38a.jsonl)
+with [the candidate](../../benchmarks/results/cloth-predict-v1.jsonl).
+The cape trace digest and both pose records match. At 60 Hz the free cotton
+sheet check covered 3, 17, 33 and 65 vertices per side with normal speed
+2 m/s and displacement error below 1e-12 m. The
+[shared cases](../../benchmarks/fixtures/cloth-predict-v1.txt) compare exact
+positions and rejected indices through Rust, WASM and native C.
+
+One run per build gave p95 step times of 5.71 and 7.03 ms respectively.
+Defer performance acceptance and calibration. The fabric owner must repeat
+paired latency and memory measurements before release and revisit on trace
+divergence or new textile data. Independent review remains open. Restore the
+baseline build if required for earlier recordings.

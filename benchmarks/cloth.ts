@@ -12,6 +12,7 @@ import {
 	clothFaces,
 	clothMass,
 	clothMoisture,
+	clothPredict,
 	clothProject,
 	contactFriction,
 	faceSweep,
@@ -944,6 +945,17 @@ for (const line of readFileSync(
 	else assert.throws(order);
 }
 
+for (const line of readFileSync(
+	"benchmarks/fixtures/cloth-predict-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const words = line.split(" ").map(Number);
+	const run = () => clothPredict(new Float64Array(words.slice(0, 32)));
+	if (words.length === 32) assert.throws(run);
+	else assert.deepEqual([...run()], words.slice(32));
+}
 for (const line of readFileSync("benchmarks/fixtures/cloth-mass-v1.txt", "utf8")
 	.trim()
 	.split("\n")) {

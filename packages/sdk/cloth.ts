@@ -5,6 +5,7 @@ import {
 	clothFaceBatch,
 	clothMass,
 	clothMoisture,
+	clothPredict,
 	clothProject,
 	contactFriction,
 	shiftedContactPlanes,
@@ -139,12 +140,6 @@ function sweep(start: Vec, end: Vec, r0: number, r1: number, position: Vec) {
 			: sweepRadius(new Float64Array([...start, ...end, r0, r1]));
 	for (let i = 0; i < 3; i++) position[i] += correction[i];
 }
-function normal(a: Vec, b: Vec, c: Vec): Vec {
-	const [x, y, z] = sub(b, a),
-		[u, v, w] = sub(c, a);
-	return [y * w - z * v, z * u - x * w, x * v - y * u];
-}
-
 export function panel(
 	cols: number,
 	rows: number,
@@ -335,12 +330,12 @@ export function fabricSystem(input: Pattern): Plugin {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
 			iterations: 4,
+			predictor: "cloth-predict-v1",
 		},
 		create(hz) {
 			valid(hz >= 30);
 			const positions = structuredClone(rest),
-				velocity = rest.map((): Vec => [0, 0, 0]),
-				windDelta = rest.map((): Vec => [0, 0, 0]);
+				velocity = rest.map((): Vec => [0, 0, 0]);
 			let pose: Pose = {
 				windMps: null,
 				pins: pins.map((i) => rest[i]),
@@ -357,6 +352,10 @@ export function fabricSystem(input: Pattern): Plugin {
 			faces.set(inverse, 6);
 			for (const [i, tri] of triangles.entries())
 				faces.set(tri, 6 + 7 * count + 3 * i);
+			const prediction = new Float64Array(8 + 7 * count + 3 * triangles.length);
+			prediction[0] = count;
+			prediction.set(inverse, 8);
+			prediction.set(faces.subarray(6 + 7 * count), 8 + 7 * count);
 			const surface = new Float64Array(1 + 9 * triangles.length);
 			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
 
@@ -650,38 +649,24 @@ export function fabricSystem(input: Pattern): Plugin {
 					for (let step = 1; step <= substeps; step++) {
 						const before = positions.map((p) => [...p] as Vec);
 						const wind = pose.windMps;
-						if (wind) {
-							// All faces must sample the same pre-load velocities.
-							for (const delta of windDelta) delta.fill(0);
-							for (const [a, b, c] of triangles) {
-								const n = normal(positions[a], positions[b], positions[c]);
-								const size = length(n);
-								if (size < 1e-12) continue;
-								const speed =
-									n.reduce(
-										(v, x, k) =>
-											v +
-											x *
-												(wind[k] -
-													(velocity[a][k] + velocity[b][k] + velocity[c][k]) /
-														3),
-										0,
-									) / size;
-								for (const i of [a, b, c])
-									add(
-										windDelta[i],
-										n,
-										0.1 * speed * Math.abs(speed) * h * inverse[i] * wetScale,
-									);
-							}
-							for (let i = 0; i < positions.length; i++)
-								add(velocity[i], windDelta[i], 1);
+						prediction.set(
+							[
+								h,
+								gravityMps2,
+								wetScale,
+								Number(wind !== null),
+								...(wind ?? [0, 0, 0]),
+							],
+							1,
+						);
+						for (let i = 0; i < count; i++) {
+							prediction.set(positions[i], 8 + count + 3 * i);
+							prediction.set(velocity[i], 8 + 4 * count + 3 * i);
 						}
-						for (let i = 0; i < positions.length; i++)
-							if (inverse[i]) {
-								velocity[i][1] -= gravityMps2 * h;
-								add(positions[i], velocity[i], h);
-							}
+						const predicted = clothPredict(prediction);
+						for (let i = 0; i < count; i++)
+							for (let k = 0; k < 3; k++)
+								positions[i][k] = predicted[3 * i + k];
 						for (const [j, i] of pins.entries()) {
 							positions[i] = [...prev.pins[j]];
 							add(

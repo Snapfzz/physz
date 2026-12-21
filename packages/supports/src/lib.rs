@@ -500,6 +500,11 @@ pub fn cloth_project(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_predict(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::fabric::predict(input).ok_or_else(|| "Invalid cloth prediction".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_mass(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::mass::cloth_mass(input).ok_or_else(|| "Invalid cloth mass".into())
 }

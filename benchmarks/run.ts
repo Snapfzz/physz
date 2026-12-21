@@ -120,7 +120,10 @@ if (process.argv.includes("--water-sdk")) {
 		let expected = initial;
 		let actual = initial;
 		for (let tick = 1; tick <= steps; tick++) {
-			expected = profile === "water@1" ? advance(expected, 2400, 20, 1) : campfireV2(expected, 2400);
+			expected =
+				profile === "water@1"
+					? advance(expected, 2400, 20, 1)
+					: campfireV2(expected, 2400);
 			actual = sdk.sample(actual, 2400, 20, 1, profile);
 			for (const key of ["kg", "c"] as const) {
 				const tolerance = 1e-9 + 1e-12 * Math.abs(expected[key]);
@@ -153,5 +156,8 @@ if (process.argv.includes("--water-sdk")) {
 			batchMeansMsPerStep: raw,
 		};
 	});
-	writeFileSync("dist/water-sdk-latest.json", JSON.stringify({ ...campfire, backend: "node-wasm-water", results }));
+	writeFileSync(
+		"dist/water-sdk-latest.json",
+		JSON.stringify({ ...campfire, backend: "node-wasm-water", results }),
+	);
 }

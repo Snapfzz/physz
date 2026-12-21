@@ -48,6 +48,39 @@ fn speed(a: Vector, b: Vector, n: Vector) -> f64 {
     (0..3).map(|k| (b[k] - a[k]) * n[k]).sum()
 }
 
+fn unresolved(velocities: &[Vector], contacts: &[Constraint], tolerance_mps: f64) -> bool {
+    contacts.iter().any(|c| {
+        let [a, b] = c.rows;
+        let vn = speed(velocities[a], velocities[b], c.normal);
+        !vn.is_finite() || vn < -tolerance_mps || (c.lambda > 0. && vn > tolerance_mps)
+    })
+}
+
+fn project(velocities: &mut [Vector], masses: &[f64], contacts: &mut [Constraint]) -> Option<()> {
+    for c in contacts {
+        let [a, b] = c.rows;
+        let vn = speed(velocities[a], velocities[b], c.normal);
+        let inv = c.inv;
+        let trial = c.lambda - vn / inv;
+        if !trial.is_finite() || !inv.is_finite() {
+            return None;
+        }
+        let next = trial.max(0.);
+        let change = next - c.lambda;
+        c.lambda = next;
+        for (id, impulse) in [(a, -change), (b, change)] {
+            let v = &mut velocities[id];
+            for (x, n) in v.iter_mut().zip(c.normal) {
+                *x += impulse * n / masses[id];
+                if !x.is_finite() {
+                    return None;
+                }
+            }
+        }
+    }
+    Some(())
+}
+
 impl ContactExchange {
     /// One serial, stateless step in caller row order. Publish only after all rows pass.
     pub fn step_rows(data: &mut [f64], hz: u32, limit: u32) -> Option<()> {
@@ -224,6 +257,35 @@ impl ContactExchange {
                     results.extend(output.into_values());
                     continue;
                 }
+                // A single edge has no sums across contacts. Keep the first sweep on the stack.
+                if let &[edge] = group.as_slice() {
+                    let pair = edge.map(|i| ids[i as usize]);
+                    let [a, b] = pair.map(|id| bodies[&id]);
+                    let masses = [a.mass_kg, b.mass_kg];
+                    let mut velocities = [a.velocity_mps, b.velocity_mps];
+                    let mut one = [Constraint {
+                        pair,
+                        rows: [0, 1],
+                        inv: masses[0].recip() + masses[1].recip(),
+                        normal: normal(a.sphere, b.sphere)?,
+                        lambda: 0.,
+                        slot: 0,
+                    }];
+                    project(&mut velocities, &masses, &mut one)?;
+                    if !unresolved(&velocities, &one, tolerance_mps) {
+                        // One sweep updates velocity by exactly the delivered impulse / mass.
+                        let j = one[0].normal.map(|n| -n * one[0].lambda);
+                        for (id, impulse) in [(pair[0], j), (pair[1], j.map(|x| -x))] {
+                            results.push(Inbox {
+                                tick: tick + 1,
+                                worker: owners[&id],
+                                // Match signed zero in the general reduction.
+                                impulses: vec![(id, impulse.map(|x| 0. + x))],
+                            });
+                        }
+                        continue;
+                    }
+                }
                 let mut slots = Self::slots(tick, &ids, group, owners);
                 results.extend(Self::solve_normals(
                     tick,
@@ -373,36 +435,9 @@ impl ContactExchange {
         if contacts.windows(2).any(|w| w[0].pair == w[1].pair) {
             return None;
         }
-        let unresolved = |velocities: &[Vector], contacts: &[Constraint]| {
-            contacts.iter().any(|c| {
-                let [a, b] = c.rows;
-                let vn = speed(velocities[a], velocities[b], c.normal);
-                !vn.is_finite() || vn < -tolerance_mps || (c.lambda > 0. && vn > tolerance_mps)
-            })
-        };
         for _ in 0..sweeps {
-            for c in &mut contacts {
-                let [a, b] = c.rows;
-                let vn = speed(velocities[a], velocities[b], c.normal);
-                let inv = c.inv;
-                let trial = c.lambda - vn / inv;
-                if !trial.is_finite() || !inv.is_finite() {
-                    return None;
-                }
-                let next = trial.max(0.);
-                let change = next - c.lambda;
-                c.lambda = next;
-                for (id, impulse) in [(a, -change), (b, change)] {
-                    let v = &mut velocities[id];
-                    for (x, n) in v.iter_mut().zip(c.normal) {
-                        *x += impulse * n / masses[id];
-                        if !x.is_finite() {
-                            return None;
-                        }
-                    }
-                }
-            }
-            if unresolved(&velocities, &contacts) {
+            project(&mut velocities, &masses, &mut contacts)?;
+            if unresolved(&velocities, &contacts, tolerance_mps) {
                 continue;
             }
             let mut staged = Vec::new();
@@ -431,7 +466,7 @@ impl ContactExchange {
                     velocities[indices[&id]] = v;
                 }
             }
-            if unresolved(&velocities, &contacts) {
+            if unresolved(&velocities, &contacts, tolerance_mps) {
                 return None;
             }
             slots.fill_with(|| None);
@@ -706,4 +741,40 @@ fn contact_step_rows() {
         }
         assert_eq!(falling, input);
     }
+}
+
+#[test]
+fn isolated_pair_matches_seam_reduction() {
+    let owners = BTreeMap::from([(1, 7), (2, 8)]);
+    let mut bodies = BTreeMap::from([
+        (
+            1,
+            SphereState {
+                sphere: [0., 0., 0., 2.],
+                mass_kg: 1.5,
+                velocity_mps: [2., 3., -1.],
+            },
+        ),
+        (
+            2,
+            SphereState {
+                sphere: [3., 4., 0., 3.],
+                mass_kg: 4.,
+                velocity_mps: [0.; 3],
+            },
+        ),
+    ]);
+    for v in [[0.; 3], [4., 6., 1.], [2., 3., -1.], [-1e5, 1e4, 0.]] {
+        bodies.get_mut(&2).unwrap().velocity_mps = v;
+        for sweeps in [1, 32] {
+            let reference =
+                ContactExchange::solve_resident(4, &bodies, &owners, 1, sweeps, 1e-9).unwrap();
+            assert_eq!(
+                ContactExchange::solve_islands(4, &bodies, &owners, 1, sweeps, 1e-9, 2).unwrap(),
+                reference
+            );
+        }
+    }
+    bodies.get_mut(&2).unwrap().sphere = [0., 0., 0., 3.];
+    assert!(ContactExchange::solve_islands(4, &bodies, &owners, 1, 32, 1e-9, 2).is_none());
 }

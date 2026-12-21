@@ -1828,3 +1828,13 @@ All 2109 replay ticks including warmups matched the analytical axial
 trajectory. Final snapshots matched and the maximum vertical residual
 was below 2.22e-12 m. The 60 and 120 Hz p95 limits failed even before
 rendering. Avoid extrapolating to connected piles or between-tick hits.
+
+## 2026-12-21 · F78 · Isolated pair allocation
+
+At 5113187 each independent pair allocates the general seam and reduction
+maps. Test fixed storage for one constraint using the same projection and
+residual checks, with the general solver handling additional iterations.
+Compare ordered worker outputs against solve_resident for mixed masses,
+oblique velocities and separating contacts. Retain rejection of degenerate
+normals. Repeat the staggered contact protocol against 20385e3 at all
+three rates with unchanged trajectory and replay requirements.

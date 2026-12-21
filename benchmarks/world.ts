@@ -1763,6 +1763,7 @@ const pressureInput = {
 	region: "1 1 1 9 10 1 1".split(" "),
 };
 const pressureWorld = createWorld(pressureInput);
+const pressureReference = [];
 try {
 	const side = 2 * Math.PI;
 	const data = new Float64Array([
@@ -1794,6 +1795,10 @@ try {
 		returned ||= work < 0;
 		const exchanges = [...plan, "1", "0", String(work), "0", "0", "0"];
 		const frame = pressureWorld.step([{ exchanges }]);
+		pressureReference.push({
+			...(frame.state.entities as object),
+			pressure: Array.from(step),
+		});
 		history.push(frame);
 		joules += (step[4] + step[10]) * side * side;
 		const { parcels } = frame.state.entities as {
@@ -1810,6 +1815,60 @@ try {
 	verifyWorldReplay(pressureInput, pressureWorld.recording(), history);
 } finally {
 	pressureWorld.dispose();
+}
+
+const autoInput: Simulation = {
+	...pressureInput,
+	pressure: {
+		widthM: 2 * Math.PI,
+		lengthM: 2 * Math.PI,
+		viscosityM2s: 1e-6,
+		bands: [[3, 4, 2, 0.5, -1]],
+	},
+};
+assert.throws(() =>
+	createWorld({ ...autoInput, region: regionalInput.region }),
+);
+const auto = createWorld(autoInput);
+try {
+	const history = [];
+	for (let i = 0; i < 17; i++) history.push(auto.step());
+	const saved = JSON.parse(JSON.stringify(auto.readState()));
+	const log = JSON.parse(JSON.stringify(auto.recording()));
+	const resumed = restoreWorld(autoInput, log, saved);
+	try {
+		assert.throws(() =>
+			resumed.step([
+				{
+					exchanges: [
+						...saved.state.entities.regionPlan,
+						"1",
+						"0",
+						"1",
+						"0",
+						"0",
+						"0",
+					],
+				},
+			]),
+		);
+		assert.deepEqual(resumed.readState(), auto.readState());
+		assert.deepEqual(resumed.recording(), auto.recording());
+		for (let i = 17; i < 60; i++) {
+			const frame = auto.step();
+			assert.deepEqual(resumed.step(), frame);
+			history.push(frame);
+		}
+		assert.deepEqual(
+			history.map((frame) => frame.state.entities),
+			pressureReference,
+		);
+		verifyWorldReplay(autoInput, auto.recording(), history);
+	} finally {
+		resumed.dispose();
+	}
+} finally {
+	auto.dispose();
 }
 
 const irradiated: Simulation = {

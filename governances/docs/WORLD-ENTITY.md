@@ -1239,3 +1239,27 @@ whether future inputs were omitted. State-dependent checks run at execution.
 The replay bounds are 1,000,000
 ticks and 65,536 recorded commands. Elapsed dispatch is unsupported because
 a committed frame does not capture the fractional clock remainder.
+
+### Periodic pressure ownership
+
+World revision 17 accepts a fixed-clock regional ledger with exactly
+one scheduled window per tick. The window source supplies pressure work
+and the destination receives it. For existing parcels 9 and 10, add
+these fields to the simulation definition.
+
+```ts
+region: ["1", "1", "1", "9", "10", "1", "1"],
+pressure: {
+  widthM: 2 * Math.PI, lengthM: 2 * Math.PI, viscosityM2s: 1e-6,
+  bands: [[3, 4, 2, 0.5, -1]],
+},
+```
+
+Each band fixes two integer harmonic indices, scale in Pa and cosine
+and sine coefficients. The surface starts at rest. Call World step
+without an exchanges edit. Rust computes the [periodic budget](GETTING-STARTED.md#periodic-pressure-work)
+once per tick. The application stages the corresponding signed energy
+transfer and rejects manual exchanges. The flat budget, including the
+whole transfer and fractional carry, lives at `frame.state.entities.pressure`.
+Save the frame and recording for restoreWorld. External pressure history
+and atmospheric feedback are outside this fixed-forcing control.

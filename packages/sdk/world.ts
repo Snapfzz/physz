@@ -21,6 +21,7 @@ import {
 	entityProviders,
 	massProperties,
 	motionPairs,
+	periodicPressure,
 	profileGravity,
 	registryEdit,
 	routeRegions,
@@ -105,6 +106,12 @@ export type Simulation = Header & {
 		areaM2: number;
 	}[];
 	region?: string[];
+	pressure?: {
+		widthM: number;
+		lengthM: number;
+		viscosityM2s: number;
+		bands: [number, number, number, number, number][];
+	};
 	stands?: {
 		anchor: string;
 		trees: string[];
@@ -458,6 +465,7 @@ type Snapshot = {
 	serial: number;
 	parcels?: Record<string, string[]>;
 	regionPlan?: string[];
+	pressure?: number[];
 	bedMm?: Record<string, string>;
 	sway?: Record<string, number[]>;
 };
@@ -652,7 +660,7 @@ function prepare(input: Simulation) {
 	keys(
 		w,
 		"$",
-		"schemaVersion id profile mode entities modules clock links parcelLedger region solar stands terrain",
+		"schemaVersion id profile mode entities modules clock links parcelLedger region pressure solar stands terrain",
 	);
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
 	const { hz, dispatch, maxCatchUp = hz } = w.clock;
@@ -962,6 +970,47 @@ function prepare(input: Simulation) {
 			stands.set(stand.anchor, trees);
 		}
 	}
+	const pressure = w.pressure;
+	function waveBudget(prior?: number[]) {
+		const { widthM, lengthM, viscosityM2s, bands } = pressure!;
+		const data = new Float64Array(5 + bands.length * 9);
+		data.set([
+			widthM,
+			lengthM,
+			prior?.at(-1) ?? 0,
+			prior ? 1 / hz : 0,
+			viscosityM2s,
+		]);
+		for (const [j, band] of bands.entries()) {
+			const i = 12 * j;
+			data.set(band, 5 + 9 * j);
+			if (prior)
+				data.set(
+					[prior[i], prior[i + 1], prior[i + 6], prior[i + 7]],
+					10 + 9 * j,
+				);
+		}
+		return Array.from(periodicPressure(data));
+	}
+	if (pressure !== undefined) {
+		keys(pressure, "pressure", "widthM lengthM viscosityM2s bands");
+		requireAt(
+			initial.regionPlan?.length === 9 &&
+				[pressure.widthM, pressure.lengthM, pressure.viscosityM2s].every(
+					Number.isFinite,
+				) &&
+				Array.isArray(pressure.bands) &&
+				pressure.bands.every(
+					(b) => Array.isArray(b) && b.length === 5 && b.every(Number.isFinite),
+				),
+			"pressure",
+		);
+		try {
+			initial.pressure = waveBudget();
+		} catch (cause) {
+			throw new WorldInputError("pressure", { cause });
+		}
+	}
 	const config = freeze({
 		definition: w,
 		initial,
@@ -979,7 +1028,7 @@ function prepare(input: Simulation) {
 			if (change && typeof change === "object" && "exchanges" in change) {
 				keys(change, "edit", "exchanges");
 				requireAt(
-					schedule && Array.isArray(change.exchanges),
+					schedule && !pressure && Array.isArray(change.exchanges),
 					"edit.exchanges",
 				);
 				batches.push(change.exchanges);
@@ -1252,8 +1301,9 @@ function prepare(input: Simulation) {
 		let pending: Counts | null = null;
 		const plugin: Plugin = {
 			id: "entities",
-			revision:
-				maxPairs !== undefined
+			revision: pressure
+				? "17"
+				: maxPairs !== undefined
 					? gravity === 0
 						? "15"
 						: "16"
@@ -1640,6 +1690,18 @@ function prepare(input: Simulation) {
 							});
 							for (const row of detached) rows.push(row);
 							if (schedule) {
+								if (pressure) {
+									s.pressure = waveBudget(prior.pressure);
+									batches.push([
+										...prior.regionPlan!,
+										"1",
+										"0",
+										String(s.pressure.at(-2)),
+										"0",
+										"0",
+										"0",
+									]);
+								}
 								requireAt(batches.length === 1, "region.batch");
 								const net = ledger.regional(schedule, ledgerWords(batches[0]));
 								for (let i = 0; i < net.length; i += 22)

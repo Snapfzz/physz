@@ -466,6 +466,8 @@ cosine height and speed followed by the sine height and speed in SI units.
 After the two budget rows per band, read the last two values as signed
 whole µJ into water and next fractional carry. Submit the whole amount
 once in the energy slot of a matching regional window. Only advance
-the heights, velocities and carry after the ledger commits. Persist them
+the heights, velocities and carry after the ledger commits. For manual transfers, persist them
 alongside the recording to resume forcing. World replay reuses recorded
 transfers. It does not reconstruct the external field or its energy supply.
+
+For automatic transfers and recovery, use [World revision 17](WORLD-ENTITY.md#periodic-pressure-ownership).

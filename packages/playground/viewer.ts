@@ -194,11 +194,13 @@ for (const id of ["wind", "rain", "heat"])
 function present() {
 	const { state } = app.readState();
 	const soil = state.lake as {
+		arrivals?: number[];
 		cells: number[];
 		outletM3: number;
 		saturation: number;
 		filmM3: number;
 	};
+	land.rainReceipts(soil.arrivals);
 	land.wetGround(soil.cells);
 	land.waterSlopes(slopes(state.waves as number[]));
 	text(
@@ -371,9 +373,9 @@ function view() {
 	scene.overrideMaterial =
 		mode === "Wireframe" ? wire : mode === "Normals" ? normals : null;
 	land.sky.visible = !scene.overrideMaterial;
-	collider.visible = seams.visible = mode === "Contact";
+	land.receipts.visible = collider.visible = seams.visible = mode === "Contact";
 	cloth.material.wireframe = collider.visible;
-	if (collider.visible) aim(3);
+	if (collider.visible && focus.selectedIndex !== 1) aim(3);
 }
 ui("view").onchange = view;
 let debt = 0;

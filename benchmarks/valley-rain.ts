@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { createValley, hz } from "../packages/playground/world.ts";
 
 type Basin = {
+	arrivals: number[];
+	surfaceM: number;
 	volumeM3: number;
 	outletM3: number;
 	rechargeM3: number;
@@ -42,6 +44,23 @@ function run(wind: number, fail: boolean) {
 			const { frame } = app.step(input);
 			assert.equal(frame.tick, history.length + 1);
 			const basin = frame.state.lake as Basin;
+			const rows = basin.arrivals;
+			assert.equal(rows[1], rain > 0 ? 64 : 0);
+			let sampledM3 = rows[0];
+			for (let j = 2; j < rows.length; j += 8) {
+				const [receiver, tick, index, at, x, y, z, m3] = rows.slice(j, j + 8);
+				assert.equal(receiver, 7);
+				assert.equal(tick, frame.tick);
+				assert.equal(index, (j - 2) / 8);
+				assert(at > 0 && at < 1 / hz && x >= -5 && x < 5 && z >= -16 && z < -6);
+				assert.equal(y, basin.surfaceM);
+				sampledM3 += m3;
+			}
+			close(
+				"direct rain samples",
+				sampledM3,
+				(rain * 100) / (1000 * 3600 * hz),
+			);
 			const fabric = frame.state.cloth as Fabric;
 			depthM += rain / (1000 * 3600 * hz);
 			outletM3 += basin.outletM3;

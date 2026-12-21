@@ -444,6 +444,23 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 		}),
 	);
 	scene.add(rain);
+	const marks = new T.BufferGeometry();
+	const positions = new T.BufferAttribute(new Float32Array(64 * 3), 3);
+	marks.setAttribute("position", positions);
+	const receipts = new T.Points(
+		marks,
+		new T.PointsMaterial({
+			size: 2,
+			sizeAttenuation: false,
+			color: 0xcbeeff,
+			transparent: true,
+			opacity: 0.8,
+			depthWrite: false,
+		}),
+	);
+	receipts.frustumCulled = false;
+	receipts.renderOrder = 2;
+	scene.add(receipts);
 	const plot = new T.PlaneGeometry(4.5, 10.5, 9, 21).rotateX(-Math.PI / 2);
 	const tint = new T.BufferAttribute(
 		new Float32Array(plot.attributes.position.count * 3),
@@ -483,6 +500,17 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	const damp = new T.Color(0x53412e);
 	const color = new T.Color();
 	return {
+		rainReceipts(rows?: number[]) {
+			const count = rows?.[1] ?? 0;
+			if (rows) {
+				for (let i = 0; i < count; i++) {
+					const offset = 6 + i * 8;
+					positions.setXYZ(i, rows[offset], rows[offset + 1], rows[offset + 2]);
+				}
+				positions.needsUpdate = true;
+			}
+			marks.setDrawRange(0, count);
+		},
 		waterSlopes(field: Float64Array) {
 			for (let i = 0; i < field.length / 3; i++) {
 				for (let j = 0; j < 2; j++)
@@ -533,6 +561,7 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 			}
 		},
 		lake,
+		receipts,
 		sand,
 		sky,
 		animate(t: number, watts: number, mm: number, wind: number) {

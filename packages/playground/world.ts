@@ -87,6 +87,15 @@ export function createValley(surface: boolean) {
 				evaporationMps: 0.0000001,
 				lakeBedM: -2.25,
 				lakeAreaM2: 100,
+				arrivals: {
+					seed: 613,
+					receiver: 7,
+					budget: 64,
+					xM: -5,
+					zM: -16,
+					widthM: 10,
+					lengthM: 10,
+				},
 				initialLakeM3: 200,
 			}),
 			{

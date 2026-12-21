@@ -8,3 +8,4 @@ node_modules/
 /benchmarks/campfire-latest.json
 /benchmarks/parity-latest.json
 /benchmarks/solver-parity-latest.json
+/benchmarks/reports/

@@ -781,6 +781,30 @@ int main(void) {
     }
     assert(feof(rows) && count>=7);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/cloth-mass-v1.txt","r");
+    assert(rows);
+    unsigned n_mass, n_out;
+    count=0;
+    while(fscanf(rows,"%u%u",&n_mass,&n_out)==2){
+        double input[20], output[11]={99}, expected;
+        assert(n_mass<=20 && n_out<=11);
+        for(unsigned i=0;i<n_mass;i++) assert(fscanf(rows,"%lf",&input[i])==1);
+        if(n_out){
+            assert(physz_v1_cloth_mass(input,n_mass,output,n_out-1)==PHYSZ_SHORT_BUFFER);
+            assert(output[0]==99);
+            assert(physz_v1_cloth_mass(input,n_mass,output,n_out)==PHYSZ_OK);
+            for(unsigned i=0;i<n_out;i++){
+                assert(fscanf(rows,"%lf",&expected)==1);
+                assert(output[i]==expected);
+            }
+        } else {
+            assert(physz_v1_cloth_mass(input,n_mass,output,11)==PHYSZ_STEP);
+            assert(output[0]==99);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==8);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/cloth-faces-v1.txt","r");
     assert(rows);
     unsigned words, valid_faces;

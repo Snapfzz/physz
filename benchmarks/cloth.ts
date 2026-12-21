@@ -7,6 +7,7 @@ import {
 } from "../dist/sdk/application.js";
 import {
 	clothFaces,
+clothMass,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -466,4 +467,11 @@ for (const line of readFileSync(
 	const order = () => clothFaces(new Uint32Array(words.slice(0, n)));
 	if (valid) assert.deepEqual([...order()], words.slice(n));
 	else assert.throws(order);
+}
+
+for (const line of readFileSync("benchmarks/fixtures/cloth-mass-v1.txt","utf8").trim().split("\n")){
+const [n,size,...words]=line.split(" ").map(Number);
+const run=()=>clothMass(new Float64Array(words.slice(0,n)));
+if(!size)assert.throws(run);
+else assert.deepEqual([...run()],words.slice(n));
 }

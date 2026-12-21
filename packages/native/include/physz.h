@@ -151,6 +151,8 @@ PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
 PhysZStatus physz_v1_sweep_radius(const double input[8], double out[3]);
 /* Relative displacement XYZ, normal correction XYZ (m), friction coefficient. */
 PhysZStatus physz_v1_friction(const double input[7], double out[3]);
+/* kg/m2, vertex count N, XYZ metres, face IDs. Total kg, N masses, sorted face triples. */
+PhysZStatus physz_v1_cloth_mass(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Vertex count then oriented triples. Output has length - 1 words. */
 PhysZStatus physz_v1_cloth_faces(const uint32_t *data, uint32_t length, uint32_t *out, uint32_t capacity);
 /* Radii, inverse masses ABC, relative ABC at start and end. Output XYZ per vertex. */

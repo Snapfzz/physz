@@ -603,6 +603,11 @@ pub fn entity_providers(role: u32, capabilities: u32) -> Option<u32> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_mass(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::mass::cloth_mass(input).ok_or_else(|| "Invalid cloth mass".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn guided_bed(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::channel::guided_bed_v1(input).ok_or_else(|| "Invalid guided channel".into())
 }

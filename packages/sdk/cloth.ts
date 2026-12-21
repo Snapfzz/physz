@@ -1,6 +1,6 @@
 import type { Plugin, Value } from "./application.js";
 import {
-	clothFaces,
+	clothMass,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -221,12 +221,13 @@ export function fabricSystem(input: Pattern): Plugin {
 	// Normalize the copied mesh before mass accumulation, constraints and replay.
 	for (const tri of triangles)
 		valid(tri.length === 3 && index(tri[0]) && index(tri[1]) && index(tri[2]));
-	const ordered = clothFaces(
-		new Uint32Array([rest.length, ...triangles.flat()]),
-	);
+	let packed:Float64Array;
+	try {packed=clothMass(new Float64Array([density,rest.length,...rest.flat(),...triangles.flat()]));}catch(error){if(typeof error!=="string")throw error;throw RangeError("Invalid fabric input");}
+	const dryKg=packed[0];
+	const mass=packed.subarray(1,1+rest.length);
+	const ordered=packed.subarray(1+rest.length);
 	for (let i = 0; i < triangles.length; i++)
 		triangles[i] = [ordered[3 * i], ordered[3 * i + 1], ordered[3 * i + 2]];
-	const mass = rest.map(() => 0);
 	const constraints: [number, number, number, number][] = [];
 	const adjacent = rest.map(() => new Set<number>());
 	const opposites = new Map<number, number>();
@@ -237,9 +238,6 @@ export function fabricSystem(input: Pattern): Plugin {
 	}
 	for (const tri of triangles) {
 		const [a, b, c] = tri;
-		const area = length(normal(rest[a], rest[b], rest[c])) * 0.5;
-		valid(Number.isFinite(area) && area > 1e-12);
-		for (const i of tri) mass[i] += (density * area) / 3;
 		for (const [i, j, k] of [
 			[a, b, c],
 			[b, c, a],
@@ -263,7 +261,6 @@ export function fabricSystem(input: Pattern): Plugin {
 			}
 		}
 	}
-	valid(mass.every((m) => m > 0 && Number.isFinite(m)));
 	for (const pair of seams) {
 		const [a, b] = pair;
 		valid(
@@ -291,12 +288,11 @@ export function fabricSystem(input: Pattern): Plugin {
 			queue.push(j);
 		}
 	}
-	const dryKg = mass.reduce((a, b) => a + b, 0);
 	const inverse = mass.map((m, i) => (pinned.has(i) ? 0 : 1 / m));
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "12",
+		revision: "13",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),

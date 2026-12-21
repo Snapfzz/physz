@@ -88,3 +88,21 @@ fn interval_balance_visibility_and_coverage() {
     sun.direct_normal_w_m2 = f64::NAN;
     assert!(budget(request, sun, surface).is_none());
 }
+
+#[test]
+fn projected_sky_matches_square_opening_and_directional_wall() {
+    use physz_core::solar::Terrain;
+    use std::f64::consts::{FRAC_1_SQRT_2, PI};
+    let up = [0.0, 0.0, 1.0];
+    let well = Terrain::new(3, 2.0, &[1.,1.,1.,1.,0.,1.,1.,1.,1.]).unwrap();
+    let exact = 4.0 / PI * FRAC_1_SQRT_2 * FRAC_1_SQRT_2.atan();
+    let error = |n| (well.sky_visibility([1,1], up, n).unwrap() - exact).abs();
+    assert!(error(512) < error(64));
+    assert!(error(512) < 0.00001);
+    assert!(well.sky_visibility([1,1], up, 0).is_none());
+    assert!(well.sky_visibility([3,1], up, 64).is_none());
+    let wall = Terrain::new(2, 2.0, &[0., 10.]).unwrap();
+    assert_eq!(wall.sky_visibility([0,0], [-1.,0.,0.], 128), Some(1.0));
+    assert!(wall.sky_visibility([0,0], [1.,0.,0.], 128).unwrap() < 0.4);
+    assert_eq!(wall.sky_visibility([1,0], up, 64), Some(1.0));
+}

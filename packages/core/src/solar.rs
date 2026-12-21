@@ -128,16 +128,56 @@ impl<'a> Terrain<'a> {
         source: Radiation,
         mut facet: Facet,
     ) -> Option<Energy> {
+        let clear = budget(request, source, facet)?;
+        let [east, north, up] = source.toward_sun;
+        let blocked = self.trace(cell, east, north, |top, distance| {
+            let ray = distance * up;
+            ray.is_finite().then(|| top.next_up() >= ray)
+        })?;
+        if blocked && clear.direct_j > 0.0 {
+            facet.beam_visibility = 0.0;
+            return budget(request, source, facet);
+        }
+        Some(clear)
+    }
+
+    /// Relative isotropic sky transmission for Facet::sky_visibility.
+    /// Cache per cell, normal and terrain revision. Eight sectors per octant minimum.
+    pub fn sky_visibility(&self, cell: [usize; 2], normal: [f64; 3], sectors: u16) -> Option<f64> {
+        use std::f64::consts::{FRAC_PI_2, TAU};
+        let [x, y, z] = normal;
+        if !unit(normal) || z < 0.0 || sectors < 64 || !sectors.is_multiple_of(8) {
+            return None;
+        }
+        let mut open = 0.0;
+        let mut visible = 0.0;
+        for i in 0..sectors {
+            let angle = TAU * (f64::from(i) + 0.5) / f64::from(sectors);
+            let (north, east) = angle.sin_cos();
+            let mut horizon = 0.0_f64;
+            self.trace(cell, east, north, |top, distance| {
+                horizon = horizon.max(top.atan2(distance));
+                Some(false)
+            })?;
+            let horizontal = x * east + y * north;
+            let limit = (-horizontal).atan2(z).max(0.0);
+            // Integrate positive projected solid angle from elevation h to zenith.
+            let weight = |h: f64| {
+                let (sin, cos) = h.sin_cos();
+                (horizontal * (FRAC_PI_2 - h - sin * cos) + z * cos * cos).max(0.0)
+            };
+            open += weight(limit);
+            visible += weight(limit.max(horizon));
+        }
+        Some((visible / open).clamp(0.0, 1.0))
+    }
+
+    fn trace(&self, cell: [usize; 2], east: f64, north: f64, mut stop: impl FnMut(f64, f64) -> Option<bool>) -> Option<bool> {
         let [mut x, mut y] = cell;
         let rows = self.heights_m.len() / self.width;
         if x >= self.width || y >= rows {
             return None;
         }
-        let clear = budget(request, source, facet)?;
-        if clear.direct_j == 0.0 {
-            return Some(clear);
-        }
-        let [east, north, up] = source.toward_sun;
         let origin = self.heights_m[y * self.width + x];
         let mut dx = 0.5;
         let mut dy = 0.5;
@@ -151,7 +191,7 @@ impl<'a> Terrain<'a> {
                 y = y.wrapping_add_signed(if north < 0.0 { -1 } else { 1 });
             }
             if x >= self.width || y >= rows || (east == 0.0 && north == 0.0) {
-                return Some(clear);
+                return Some(false);
             }
             let (distance, component) = if a <= b {
                 (dx, east.abs())
@@ -160,14 +200,12 @@ impl<'a> Terrain<'a> {
             };
             let rise = self.heights_m[y * self.width + x] - origin;
             let top = rise * component;
-            let ray = distance * self.spacing_m * up;
-            if !top.is_finite() || !ray.is_finite() || component == 0.0 {
+            let run = distance * self.spacing_m;
+            if !top.is_finite() || !run.is_finite() || run <= 0.0 || component == 0.0 {
                 return None;
             }
-            // Treat grazing contact within one floating-point step as blocked.
-            if top.next_up() >= ray {
-                facet.beam_visibility = 0.0;
-                return budget(request, source, facet);
+            if stop(top, run)? {
+                return Some(true);
             }
             if a <= b {
                 dx += 1.0;

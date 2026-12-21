@@ -89,6 +89,7 @@ const off = committed.onCommit(() => {
 });
 assert.throws(() => committed.advance(0.625), AggregateError);
 off();
+assert.equal(committed.metrics().fault, null);
 assert.equal(committed.metrics().skippedSeconds, 0.25);
 assert.equal(committed.advance(0.125).tick, 2);
 committed.dispose();
@@ -216,6 +217,21 @@ fault.reset();
 assert.throws(() => fault.advance(1), /broken at tick 2/);
 assert.equal(fault.readState().tick, 1);
 assert.equal(fault.metrics().skippedSeconds, 0);
+fault.reset();
+const observerError = Error("observer lost tick 1");
+fault.onCommit(() => {
+	throw observerError;
+});
+assert.throws(
+	() => fault.advance(1),
+	(e) =>
+		e instanceof AggregateError &&
+		e.errors.length === 2 &&
+		e.errors[0] === observerError &&
+		e.errors[1].cause instanceof TypeError,
+);
+assert.equal(fault.metrics().tick, 1);
+assert.equal(fault.metrics().events, 1);
 fault.dispose();
 fault.dispose();
 assert.throws(() => fault.step());

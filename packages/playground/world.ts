@@ -1,11 +1,11 @@
 import { initialize } from "@snapfzz/physz";
 import { createApplication } from "@snapfzz/physz/application.js";
 import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
-import { waterBalance } from "@snapfzz/physz/environment.js";
+import { storage } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { audit } from "./audit.ts";
-import { advanceGuidedBed } from "./guided-bed.ts";
+import { presentBed, simulateBed } from "./guided-bed.ts";
 import { model, trail } from "./models.ts";
 import { valley } from "./valley.ts";
 
@@ -164,22 +164,108 @@ for (const cell of cells) {
 	values.push(2, 0, cell.spheres.length);
 	if (cell.spheres.length) values.push(0.5, 2.5, 0.5, 0.2, 80, 0);
 }
-const bed = new Float64Array(values);
+const hz = 60;
+type Bed = { state: number[]; frame: number[] };
+type Pot = { kg: number; c: number };
+type Motion = {
+	angle: number;
+	twist: number;
+	dent: number;
+	point: null | { x: number; y: number; rotationZ: number; resting: boolean };
+};
+let body: ReturnType<typeof physz.suspendedBag>;
 const create = () =>
-	createApplication(60, [
+	createApplication(hz, [
+		storage({
+			id: "lake",
+			datum: "valley",
+			bedM: -2.25,
+			areaM2: 100,
+			initialM3: 200,
+		}),
+		{
+			id: "pot",
+			revision: "1",
+			phase: "integration",
+			config: "water@2",
+			create: () => ({
+				initial: { kg: 1, c: 20 },
+				update({ previous, commands, dt }) {
+					const heat = commands[0];
+					if (typeof heat !== "number") throw Error("Missing heat input");
+					return physz.sample(previous.pot as Pot, heat, 20, dt, "water@2");
+				},
+			}),
+		},
+		{
+			id: "bed",
+			revision: "1",
+			phase: "integration",
+			config: values,
+			create: () => ({
+				initial: null,
+				update({ previous, commands }) {
+					const prior = previous.bed as Bed | null;
+					if (!prior && !commands.length) return null;
+					const state = new Float64Array(
+						prior && !commands.length ? prior.state : values,
+					);
+					simulateBed(state);
+					const frame = simulateBed(state);
+					return { state: Array.from(state), frame: Array.from(frame) };
+				},
+			}),
+		},
 		fabricSystem({
 			...pattern,
 			projectSphereSurface: ui("solver").value.startsWith("Surface"),
 		}),
+		{
+			id: "motion",
+			revision: "1",
+			phase: "deformation",
+			config: { bagKg: 35 },
+			create() {
+				const pendulum = physz.suspendedBag(35);
+				body = pendulum;
+				let shot: ReturnType<typeof physz.launchOnSand> | undefined;
+				return {
+					initial: null,
+					dispose() {
+						pendulum.dispose();
+						shot?.dispose();
+					},
+					update({ commands, dt }) {
+						for (const action of commands) {
+							if (action === "hit") pendulum.strike(36, 1.2, 0.04);
+							if (action === "throw") {
+								shot?.dispose();
+								shot = physz.launchOnSand(36, 50, true);
+							}
+						}
+						const p = pendulum.advance(dt);
+						const point = shot?.advance(dt);
+						return {
+							angle: p.angle,
+							twist: p.twist,
+							dent: p.dent,
+							point: point
+								? {
+										x: point.x,
+										y: point.y,
+										rotationZ: point.rotationZ,
+										resting: point.resting,
+									}
+								: null,
+						};
+					},
+				};
+			},
+		},
 	]);
-let app = create(),
-	body = physz.suspendedBag(35);
-let shot: ReturnType<typeof physz.launchOnSand> | undefined;
-let water = { kg: 1, c: 20 },
-	volume = 200,
-	tick = 0,
+let app = create();
+let tick = 0,
 	gust = 0,
-	submerged = false,
 	range = 0,
 	dent = 0;
 let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -203,7 +289,10 @@ function readouts(v: Input) {
 for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
 function present() {
-	const s = app.readState().state.cloth as {
+	const { state } = app.readState();
+	const water = state.pot as Pot;
+	const { volumeM3: volume } = state.lake as { volumeM3: number };
+	const s = state.cloth as {
 		positions: number[][];
 		wetKg: number;
 		seamGapM: number;
@@ -226,7 +315,7 @@ function present() {
 	text("mass", (1000 * s.wetKg).toFixed(2) + " g");
 	text("seam", (1000 * s.seamGapM).toFixed(3) + " mm");
 	text("clip", (1000 * s.surfacePenetrationM).toFixed(4) + " mm");
-	text("clock", "TICK " + tick + "  /  " + (tick / 60).toFixed(2) + " s");
+	text("clock", "TICK " + tick + "  /  " + (tick / hz).toFixed(2) + " s");
 	text(
 		"results",
 		"Shot " +
@@ -241,17 +330,12 @@ function status() {
 	text("play", playing ? "Pause" : "Play");
 }
 function reset(again = false) {
+	text("error", "");
 	app.dispose();
-	body.dispose();
-	shot?.dispose();
-	shot = undefined;
 	app = create();
-	body = physz.suspendedBag(35);
-	water = { kg: 1, c: 20 };
-	volume = 200;
 	tick = gust = range = dent = 0;
 	actions = [];
-	submerged = false;
+
 	for (const cell of cells) cell.group.visible = false;
 	stone.visible = false;
 	path.reset();
@@ -270,39 +354,31 @@ function reset(again = false) {
 function advance() {
 	const input = replay ? record[tick] : inputs();
 	if (!input) return;
-	if (!replay) record.push(input);
-	actions = [];
+	const next = tick + 1;
+	const remaining = input.actions.includes("gust") ? 90 : gust;
+	const wind = remaining > 0 ? 4 : input.wind;
+	const rainMm = input.rain / hz / 3600;
 	for (const action of input.actions) {
-		if (action === "hit") body.strike(36, 1.2, 0.04);
-		if (action === "gust") gust = 90;
-		if (action === "throw") {
-			shot?.dispose();
-			shot = physz.launchOnSand(36, 50, true);
-			stone.visible = true;
-			path.reset();
-		}
-		if (action === "drop") {
-			bed.set(values);
-			submerged = true;
-			for (const cell of cells) cell.group.visible = true;
-		}
+		if (action !== "gust")
+			app.enqueue({
+				tick: next,
+				target: action === "drop" ? "bed" : "motion",
+				value: action,
+			});
 	}
-	const wind = gust > 0 ? 4 : input.wind;
-	if (gust > 0) gust--;
-	const dt = 1 / 60;
-	const rainMm = (input.rain * dt) / 3600;
-	volume = waterBalance({
-		areaM2: 100,
-		initialM3: volume,
-		rainMm,
-		upstreamM3: 0,
-		runoffM3: 0,
-		infiltrationM3: 0,
-		evaporationM3: 0,
-	}).finalM3!;
-	land.lake.position.y = -0.25 + (volume - 200) / 100;
-	if (submerged) for (let i = 0; i < 2; i++) advanceGuidedBed(bed, cells);
-	water = physz.sample(water, input.heat, 20, dt, "water@2");
+	app.enqueue({
+		tick: next,
+		target: "lake",
+		value: {
+			rainMm,
+			upstreamM3: 0,
+			runoffM3: 0,
+			infiltrationM3: 0,
+			evaporationM3: 0,
+			source: "slider",
+		},
+	});
+	app.enqueue({ tick: next, target: "pot", value: input.heat });
 	const dx = 0.14 * Math.sin(tick / 80);
 	app.enqueue({
 		tick: tick + 1,
@@ -317,9 +393,24 @@ function advance() {
 			exposure: { rainKg: rainMm, heatJ: 0 },
 		}),
 	});
-	app.step();
+	const frame = app.step();
+	tick = frame.tick;
+	if (!replay) record.push(input);
+	actions = [];
+	gust = Math.max(0, remaining - 1);
+	land.lake.position.y = (frame.state.lake as { surfaceM: number }).surfaceM;
+	const bed = frame.state.bed as Bed | null;
+	if (bed) {
+		if (input.actions.includes("drop"))
+			for (const cell of cells) cell.group.visible = true;
+		presentBed(bed.state, bed.frame, cells);
+	}
+	if (input.actions.includes("throw")) {
+		stone.visible = true;
+		path.reset();
+	}
 	collider.position.x = -2.1 + dx;
-	const p = body.advance(dt);
+	const p = frame.state.motion as Motion;
 	swing.rotation.z = p.angle;
 	bag.rotation.y = p.twist;
 	if (p.dent !== dent) {
@@ -332,15 +423,15 @@ function advance() {
 		skin.needsUpdate = true;
 	}
 	dent = p.dent;
-	if (shot) {
-		const point = shot.advance(dt);
+	if (p.point) {
+		const point = p.point;
 		range = point.x;
 		stone.position.set(range - 3.6, point.y + 0.02, 2);
 		stone.rotation.z = point.rotationZ;
 		if (!point.resting) path.add(range, point.y);
 	}
-	tick++;
-	land.animate(tick / 60, input.heat, input.rain, wind);
+
+	land.animate(tick / hz, input.heat, input.rain, wind);
 	readouts({ ...input, wind });
 	if ((replay && tick === record.length) || tick === 3600) {
 		playing = replay = false;
@@ -372,7 +463,11 @@ ui("reset").onclick = () => {
 };
 ui("step").onclick = () => {
 	playing = false;
-	step();
+	try {
+		step();
+	} catch (error) {
+		text("error", String(error));
+	}
 	status();
 };
 ui("replay").onclick = () => {
@@ -402,9 +497,9 @@ renderer.setAnimationLoop((now) => {
 	try {
 		if (playing) {
 			debt += Math.min(0.1, Math.max(0, (now - last) / 1000));
-			while (playing && debt >= 1 / 60) {
+			while (playing && debt >= 1 / hz) {
 				advance();
-				debt -= 1 / 60;
+				debt -= 1 / hz;
 			}
 			present();
 		}

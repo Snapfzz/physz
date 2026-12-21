@@ -138,6 +138,20 @@ try {
 	assert.deepEqual(await snapshot(), first);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.screenshot({ path: "dist/mobile.png", fullPage: true });
+	await page.evaluate(() => {
+		const rain = document.getElementById("rain") as HTMLInputElement;
+		rain.min = "-60";
+		rain.value = "-60";
+		document.getElementById("step")!.click();
+	});
+	assert.ok(await page.textContent("#error"));
+	assert.deepEqual(await snapshot(), first);
+	await page.click("#replay");
+	await page.waitForFunction(
+		() => document.querySelector("#live")?.textContent === "PAUSED",
+	);
+	assert.equal(await page.textContent("#error"), "");
+	assert.deepEqual(await snapshot(), first);
 	assert.deepEqual(errors, []);
 } finally {
 	await browser.close();

@@ -4,6 +4,18 @@
 
 [Feature plan](PLAN.md#engineering-acceptance-gates) · [Requirements](SRS.md) · [Architecture](ARCHITECTURE.md) · [Validation runbook](../runbooks/RB-001-check.md)
 
+## Current priorities · APP-4 and LAB-7
+
+- [x] Review decisions on resumption and before delivery. Record the [runtime ownership lesson](../memory/physics-ownership.md) and apply the AGENTS.md drift check.
+- [x] Route lake storage, guided bed, pot, cloth, shot and bag through one application step. Check the displayed values after 15 ticks, replay and camera changes in Chrome with `benchmarks/valley.ts`.
+- [x] Reject negative rain without changing displayed values or extending the replay. Repeat on the extracted offline ZIP in Chrome.
+- [ ] Verify failed ticks leave all state, events, geometry and recording unchanged, including private solver handles after a late failure. Test recovery.
+- [ ] Compare complete headless and Three.js frames at 30, 60 and 120 Hz render rates with one input log. Include the extracted offline ZIP and the published SDK.
+- [ ] Move shared scheduling, transactions and cloth physics into Rust. Verify swappable contact to thermal coupling through Rust, WASM and native C. Keep independent systems labelled until measured interaction exists.
+- [ ] Recheck water and radiation gates, outstanding scientific reviews, packaged engine hosts and physical GPU evidence before release sign-off. Verify npm packaging and deployment provenance separately.
+
+## Thermal baseline
+
 The checks below cover the thermal implementation. A checked item records local engineering verification. Publication, baseline approval and independent review remain separate.
 
 ## 1. Construct a world

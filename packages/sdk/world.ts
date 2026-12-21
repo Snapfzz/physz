@@ -9,6 +9,7 @@ import {
 } from "./application.js";
 import {
 	applyEnergy,
+	bedFloor,
 	canopyShares,
 	canopyStem,
 	canopySway,
@@ -809,6 +810,11 @@ function prepare(input: Simulation) {
 							b.source.shape?.kind === "sphere" &&
 							b.positionM &&
 							!contacts.has(id),
+						"terrain.contact",
+					);
+					const floor = bedFloor(Number(elevationMm), b.source.shape.radiusM);
+					requireAt(
+						floor !== undefined && b.positionM[1] >= floor,
 						"terrain.contact",
 					);
 					contacts.set(id, { reach, generation: b.generation });

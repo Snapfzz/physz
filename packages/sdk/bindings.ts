@@ -1,6 +1,7 @@
 import { bytes } from "./linkbytes.js";
 import {
 	apply_energy,
+	bed_floor,
 	CommandTimeline,
 	canopy_shares,
 	canopy_stem,
@@ -51,6 +52,8 @@ export const entityProviders: (
 	role: number,
 	capabilities: number,
 ) => number | undefined = entity_providers;
+export const bedFloor: (mm: number, radius: number) => number | undefined =
+	bed_floor;
 export const profileGravity: (profile: Uint8Array) => number | undefined =
 	profile_gravity;
 export const flightStep: (

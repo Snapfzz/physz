@@ -2114,6 +2114,28 @@ try {
 			entities: [{ ...sphere, positionM: [0, 2.06, 0] }],
 			terrain: [{ ...site, contactSpheres: ["shot"] }],
 		};
+		invalidAt("terrain.contact", () =>
+			resolveWorld({ ...supported, entities: [sphere] }),
+		);
+		invalidAt("terrain.contact", () =>
+			createWorld({
+				...supported,
+				entities: [
+					{
+						...sphere,
+						positionM: [0, 5e12, 0],
+						shape: { kind: "sphere", radiusM: 0.0001 },
+					},
+				],
+				terrain: [
+					{
+						...site,
+						contactSpheres: ["shot"],
+						elevationMm: "4503599627370495",
+					},
+				],
+			}),
+		);
 		const probe = createWorld(supported);
 		try {
 			const bound = probe.handle(sphere.id);

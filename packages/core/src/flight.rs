@@ -91,6 +91,14 @@ fn flight_v1() {
     }
 }
 
+/// Lowest representable sphere centre on a horizontal bed, in metres.
+pub fn bed_floor(mm: f64, radius: f64) -> Option<f64> {
+    let bed = mm / 1000.;
+    let floor = bed + radius;
+    (mm.fract() == 0. && mm.abs() <= 4503599627370495. && floor.is_finite() && floor > bed)
+        .then_some(floor)
+}
+
 /// Per-world motion buffers. Rebuild the row set on membership changes only.
 #[derive(Default)]
 pub struct Motion {
@@ -223,20 +231,13 @@ impl Motion {
         let mut first = 0;
         for &[index, mm, radius] in contacts {
             let i = index as usize;
-            if i < first
-                || i >= source.len() / 14
-                || index != i as f64
-                || mm.fract() != 0.
-                || mm.abs() > 4503599627370495.
-                || !radius.is_finite()
-                || radius <= 0.
-            {
+            if i < first || i >= source.len() / 14 || index != i as f64 {
                 return None;
             }
             first = i + 1;
             let k = i * 14;
-            let floor = mm / 1000. + radius;
-            if source[k + 13] > 0. || source[k + 1] < floor || floor <= mm / 1000. {
+            let floor = bed_floor(mm, radius)?;
+            if source[k + 13] > 0. || source[k + 1] < floor {
                 return None;
             }
             // Under downward acceleration a concave flight arc can cross this
@@ -267,6 +268,10 @@ impl Motion {
 
 #[test]
 fn bed_contact() {
+    assert_eq!(bed_floor(-1000., 0.125), Some(-0.875));
+    assert_eq!(bed_floor(4503599627370495., 0.0001), None);
+    assert_eq!(bed_floor(0., f64::INFINITY), None);
+    assert_eq!(bed_floor(0.5, 1.), None);
     let mut m = Motion::default();
     let mut row = [0.; 14];
     row[1] = 2.125;

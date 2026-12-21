@@ -593,6 +593,11 @@ pub fn valid_padding(spring: f64, damping: f64) -> bool {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn bed_floor(mm: f64, radius: f64) -> Option<f64> {
+    physz_core::flight::bed_floor(mm, radius)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
     physz_core::profile_gravity(profile)
 }

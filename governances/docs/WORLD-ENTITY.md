@@ -330,6 +330,20 @@ cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.
 
+### Guided bed v1
+
+Rust `channel::guided_bed` accepts the same inputs as `guided` and enables
+a fixed, perfectly inelastic bed at Y = 0. The original `guided` rejects
+bed contact. Both return `bed_reaction_ns`, the signed vertical impulse
+on the bed, separate from the reaction on the water. With positive Y up,
+the bed receives a negative impulse. The returned velocity already includes
+support. Recheck buoyancy every step so rising water can lift a sphere.
+
+Project descending endpoints to one radius above the bed and remove
+closing speed. Substep unresolved crossings that reverse within a tick.
+This discrete response does not estimate peak force, exact impact time,
+sediment deformation or rebound.
+
 ### Guided spheres v1
 
 Experimental Rust `channel::guided(cells, bodies, [dx, width, rim], density,

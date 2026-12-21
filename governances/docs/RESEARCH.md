@@ -1127,3 +1127,9 @@ Require a fully submerged body of twice displaced mass to stay supported
 for 120 ticks with zero motion and support equal to weight minus buoyancy
 within 1e-8 N·s per tick. Check first contact momentum, release with rising
 water and unchanged rejection through the original API.
+
+At f195520 `cargo test -p physz-core guided_bed_support --lib`
+passed first contact, sustained support and release controls. Retain the
+opt-in projection as experimental. Use guided to reject contact instead.
+Hydrostatics maintainers revisit in 2027 Q1 pending independent review,
+measured trajectories, timestep sensitivity and correction screening.

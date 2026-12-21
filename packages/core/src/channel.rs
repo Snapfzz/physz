@@ -376,7 +376,7 @@ fn guided_step(
     hz: NonZeroU32,
     bed: bool,
 ) -> Option<GuidedStep> {
-    use crate::hydrostatic::{vertical, equilibrium};
+    use crate::hydrostatic::{equilibrium, vertical};
     let area = dx * width;
     if cells.len() != bodies.len()
         || !rim.is_normal()
@@ -401,7 +401,8 @@ fn guided_step(
         let (step, support) = vertical(
             [dx, width, rim, area * cell[0], density, gravity],
             group,
-            hz.get(), bed,
+            hz.get(),
+            bed,
         )?;
         bed_reaction_ns += support;
         cell[0] = step.level_m;
@@ -551,15 +552,51 @@ fn guided_bed_support() {
         let v = groups[0][0].velocity_mps;
         assert_eq!(s.bodies[0][0].sphere[1], 0.5);
         assert_eq!(s.bodies[0][0].velocity_mps, 0.);
-        assert!((s.bed_reaction_ns - mass * (v - 5./60.)).abs() < 1e-8);
-        assert!((s.vertical_reaction_ns + s.bed_reaction_ns + mass*(10./60.-v)).abs() < 1e-8);
+        assert!((s.bed_reaction_ns - mass * (v - 5. / 60.)).abs() < 1e-8);
+        assert!((s.vertical_reaction_ns + s.bed_reaction_ns + mass * (10. / 60. - v)).abs() < 1e-8);
         groups = s.bodies;
     }
     groups[0][0].mass_kg = mass / 4.;
-    let low = guided_bed(&[[0.01,0.]], &groups, dims, 1000., 10., hz).unwrap();
+    let low = guided_bed(&[[0.01, 0.]], &groups, dims, 1000., 10., hz).unwrap();
     assert!(low.bed_reaction_ns < 0.);
     let high = guided_bed(&wet, &low.bodies, dims, 1000., 10., hz).unwrap();
     assert_eq!(high.bed_reaction_ns, 0.);
     assert!(high.bodies[0][0].sphere[1] > 0.5);
     assert!(high.bodies[0][0].velocity_mps > 0.);
+}
+
+#[test]
+fn paired_entry_to_bed() {
+    let mut cells = vec![[2., 0.]; 9];
+    let mut groups = vec![vec![]; 9];
+    for i in [2, 6] {
+        groups[i].push(crate::hydrostatic::Heave {
+            sphere: [0.5, 2.5, 0.5, 0.2],
+            mass_kg: 80.,
+            velocity_mps: 0.,
+        });
+    }
+    let hz = NonZeroU32::new(120).unwrap();
+    let mut supported = 0;
+    for _ in 0..240 {
+        let step = guided_bed(&cells, &groups, [1., 1., 4.], 1000., 9.81, hz).unwrap();
+        let mut balance = step.vertical_reaction_ns + step.bed_reaction_ns;
+        for i in [2, 6] {
+            let b = step.bodies[i][0];
+            assert!(b.sphere[1] >= 0.2);
+            balance += 80. * (b.velocity_mps - groups[i][0].velocity_mps + 9.81 / 120.);
+        }
+        assert!(balance.abs() < 1e-8);
+        assert!((step.cells.iter().map(|c| c[0]).sum::<f64>() - 18.).abs() < 1e-10);
+        if step.bed_reaction_ns < 0. {
+            supported += 1;
+            for i in [2, 6] {
+                assert_eq!(step.bodies[i][0].velocity_mps, 0.);
+                assert_eq!(step.bodies[i][0].sphere[1], 0.2);
+            }
+        }
+        cells = step.cells;
+        groups = step.bodies;
+    }
+    assert!(supported >= 120);
 }

@@ -2375,3 +2375,24 @@ nominal times with cutoff fixed at 1200 rad/m. Numerical agreement does
 not resolve the physical discrepancy. Compare a measured initial profile,
 surface tension and film damping before superposing impacts in the viewer.
 Do not mask this discrepancy with random phase jitter.
+
+### 2026-12-21 · F98–F101 process boundaries
+
+Separate a field's statistics, mechanical work and thermodynamic entropy.
+[The exact Ornstein–Uhlenbeck update](https://doi.org/10.1103/PhysRevE.54.2084)
+is a candidate for temporal correlation. It does not prescribe spatial
+covariance or the pressure spectrum of a lake. Defer field adoption.
+
+For the [pressure control](../../packages/core/src/waves.rs), spatially
+average one cosine wavelength. Multiply the pressure equation by ρv/(2k).
+The resulting work is −p Δh/2 for constant pressure. Independently
+integrate 2ρνkv² with the trapezoid rule. The 0.1 s test at k = 100 rad/m
+checks the residual below 1e-12 J/m² for zero and positive viscosity.
+This control does not transfer lost energy into a thermal body.
+
+For [constant-capacity pairs](../../packages/thermal/src/lib.rs) integrate
+the [reversible heat identity, MIT §1.B.5](https://live.ocw.mit.edu/courses/16-050-thermal-energy-fall-2002/0d600615983322e758cd9d75fa3b6758_04_part1b.pdf)
+along a reference path. Two bodies of 2 J/K at 300 K and 500 K reach
+400 K in the equilibrium limit. Expected production is 2 ln(16/15) J/K.
+The signed diagnostic also detects reversal. Defer phase change, mass
+exchange and cross-provider certification pending boundary data.

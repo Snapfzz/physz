@@ -247,3 +247,25 @@ fn ripple_control() {
     input[4] = 2.;
     assert!(ripple(&input).is_none());
 }
+
+#[test]
+fn pressure_work_balance() {
+    // Spatial means over a full cosine wavelength include a factor of 1/2.
+    let k = 100.;
+    let p = 1.;
+    let dt = 0.0001;
+    for nu in [0., 1e-6] {
+        let mut input = [dt, nu, k, p, 0., 0.];
+        let mut loss = 0.;
+        for _ in 0..1000 {
+            let next = pressure(&input).unwrap();
+            loss += 1000. * nu * k * dt * (input[5] * input[5] + next[1] * next[1]);
+            input[4..].copy_from_slice(&next);
+        }
+        let [_, _, _, _, h, v] = input;
+        let stored = 1000. / (4. * k) * (v * v + restoring(k) * h * h);
+        let work = -p * h / 2.;
+        assert!((work - stored - loss).abs() < 1e-12);
+        assert_eq!(loss > 0., nu > 0.);
+    }
+}

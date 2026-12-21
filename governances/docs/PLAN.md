@@ -224,6 +224,15 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F96 | Resolve detachment, transport and deposition | F95 | RAIN-4 | Experimental. Six shared fixtures and 100-step open and closed budgets pass. Verify persistent incision, convergence and calibration before acceptance. |
 | F97 | Render and replay a coupled storm | F93,F96 | RAIN-5 | Runoff plot binds bed and film at cell centres. Verify spatial alignment, dry-down, offline replay and rain impacts before acceptance. |
 
+### Shared physical processes
+
+| ID | Feature | Dependencies | Requirements | Evidence |
+| --- | --- | --- | --- | --- |
+| F98 | Sample correlated forcing in physical space and time | F65,F61 | PROCESS-1 | Planned. Verify covariance and convergence with independent ensembles before using it for lake pressure. |
+| F99 | Balance supplied work, stored energy and dissipation | F62,F93 | PROCESS-2 | Single-mode pressure control in [Rust](../../packages/core/src/waves.rs). Cross-provider accounting remains open. |
+| F100 | Audit entropy for supported thermal processes | F02,F03,F99 | PROCESS-3 | Isolated pair control in [thermal](../../packages/thermal/src/lib.rs). Open-system fluxes and phase changes remain open. |
+| F101 | Replay stochastic fields across adapters | F98,F61 | PROCESS-4 | Planned. Test retry, reorder, checkpoint and 30/60/120 Hz presentation. |
+
 ### Alpine Valley verification
 
 The playground maintainer owns F88–F91. Run the browser checks against the built page and against an extracted archive with networking disabled. Keep the model inputs, SDK version, browser and capture settings with the results. The SDK maintainer owns F92. Verify the exact published artifact from outside the workspace. Record distribution failures separately from model validation failures. Repeat the affected checks after changes to the SDK, assets, packaging or host.

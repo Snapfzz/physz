@@ -102,6 +102,11 @@ pub fn flight_batch(data: &mut [f64], hz: f64) -> Result<(), String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn route_regions(words: &[u32]) -> Result<Vec<u32>, String> {
+    physz_core::spatial::route_regions(words).ok_or_else(|| "Invalid region handoff".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn wake_regions(words: &[u32]) -> Result<Vec<u32>, String> {
     physz_core::spatial::wake_regions(words).ok_or_else(|| "Invalid region graph".into())
 }

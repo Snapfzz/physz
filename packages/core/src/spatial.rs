@@ -380,3 +380,55 @@ fn motion_sample_oracle() {
     }
     assert!(hits > 0);
 }
+
+/// Resident boundary handoff. Region and body counts, seed flags, rows
+/// [old generation, old region, new generation, new region], then sorted
+/// unique body-index pairs. Output flags followed by one owner per pair.
+pub fn route_regions(words: &[u32]) -> Option<Vec<u32>> {
+    let &[regions, count, ref rest @ ..] = words else {
+        return None;
+    };
+    let (seeds, rest) = rest.split_at_checked(regions as usize)?;
+    let (rows, edges) = rest.split_at_checked((count as usize).checked_mul(4)?)?;
+    let bodies = rows.as_chunks::<4>().0;
+    let (pairs, tail) = edges.as_chunks::<2>();
+    if !tail.is_empty() || seeds.iter().any(|&seed| seed > 1) {
+        return None;
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut graph = vec![regions];
+    graph.extend_from_slice(seeds);
+    for &[id, from, next, to] in bodies {
+        if id == 0 || id != next || !seen.insert(id) || from >= regions || to >= regions {
+            return None;
+        }
+        if from != to {
+            graph[1 + from as usize] = 1;
+            graph[1 + to as usize] = 1;
+        }
+    }
+    let mut owners = Vec::with_capacity(pairs.len());
+    let mut previous = None;
+    for &[a, b] in pairs {
+        if a >= b || b >= count || previous >= Some([a, b]) {
+            return None;
+        }
+        previous = Some([a, b]);
+        let x = bodies[a as usize];
+        let y = bodies[b as usize];
+        graph.extend([x[3], y[3]]);
+        owners.push(if x[0] < y[0] { x[3] } else { y[3] });
+    }
+    let mut result = wake_regions(&graph)?;
+    result.extend(owners);
+    Some(result)
+}
+
+#[test]
+fn handoff_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/handoff-v1.txt").lines() {
+        let v: Vec<u32> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let (words, expected) = v[2..].split_at(v[0] as usize);
+        assert_eq!(route_regions(words).as_deref(), (v[1] == 1).then_some(expected));
+    }
+}

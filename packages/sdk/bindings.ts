@@ -20,6 +20,7 @@ import {
 	profile_gravity,
 	registry_edit,
 	replay_frames,
+	route_regions,
 	SuspendedBag,
 	schedule,
 	slope_balance,
@@ -130,6 +131,8 @@ export function motionPairs(
 		throw RangeError("Invalid pair budget");
 	return motion_pairs(data, hz, limit);
 }
+
+export const routeRegions: (words: Uint32Array) => Uint32Array = route_regions;
 
 export const wakeRegions: (words: Uint32Array) => Uint32Array = wake_regions;
 

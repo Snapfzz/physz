@@ -548,6 +548,29 @@ int main(void) {
         assert(feof(rows) && cases>=9);
     }
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/handoff-v1.txt", "r");
+    assert(rows);
+    count=0;
+    while(fgets(line,sizeof line,rows)){
+        uint32_t data[64], size=0, out[32]={99};
+        int used=0;
+        for(char *p=line;size<64 && sscanf(p,"%u%n",&data[size],&used)==1;p+=used) size++;
+        assert(size>=2 && data[0]<=size-2);
+        uint32_t want=size-2-data[0];
+        assert(want<=32);
+        if(want) {
+            assert(physz_v1_route_regions(data+2,data[0],out,want-1)==PHYSZ_SHORT_BUFFER);
+            assert(out[0]==99);
+        }
+        int status=physz_v1_route_regions(data+2,data[0],out,want);
+        if(data[1]){
+            assert(status==PHYSZ_OK);
+            for(unsigned i=0;i<want;i++) assert(out[i]==data[2+data[0]+i]);
+        } else assert(status==PHYSZ_STEP && out[0]==99);
+        count++;
+    }
+    assert(feof(rows) && count>=11);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/wake-v1.txt", "r");
     assert(rows);
     unsigned wake_length, wake_valid;

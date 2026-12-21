@@ -19,6 +19,7 @@ import {
 	motionPairs,
 	profileGravity,
 	registryEdit,
+	routeRegions,
 	slopeBalance,
 	solarTick,
 	spherePairs,
@@ -1720,8 +1721,66 @@ export function createWorld(input: Simulation) {
 		}
 		return { contacts, active: Array.from(wakeRegions(words), Boolean) };
 	}
+	function createSphereRouter(initial: ReadonlyMap<string, number>, regionCount: number) {
+		requireAt(Number.isInteger(regionCount) && regionCount > 0 && regionCount <= 0xffffffff, "region.count");
+		function capture(assignments: Map<string, number>) {
+			const rows = new Map<string, { generation: number; region: number; index: number }>();
+			for (const b of state().bodies) {
+				if (!b.positionM || b.source.shape?.kind !== "sphere") continue;
+				const region = assignments.get(b.id);
+				requireAt(typeof region === "number" && Number.isInteger(region) && region >= 0 && region < regionCount, "region.index");
+				rows.set(b.id, {generation: b.generation, region, index: rows.size});
+			}
+			requireAt(rows.size === assignments.size, "region.membership");
+			return rows;
+		}
+		let prior = capture(new Map(initial));
+		let tick = app.readState().tick;
+		const epoch = handles;
+		return {
+			advance(assignments: ReadonlyMap<string, number>, seeds: readonly boolean[], maxPairs: number) {
+				const owners = new Map(assignments);
+				const flags = Array.from(seeds);
+				requireAt(flags.length === regionCount && flags.every(v => typeof v === "boolean"), "region.seeds");
+				const now = app.readState().tick;
+				requireAt(epoch === handles && now === tick + 1, "region.tick");
+				const next = capture(owners);
+				requireAt(next.size === prior.size, "region.membership");
+				const pairs = querySpheres(maxPairs, false);
+				const words = new Uint32Array(2 + regionCount + 4 * next.size + 2 * pairs.length);
+				words[0] = regionCount;
+				words[1] = next.size;
+				words.set(flags.map(Number),2);
+				let k = 2 + regionCount;
+				for(const [id,b] of next) {
+					const old = prior.get(id);
+					requireAt(old, "region.membership");
+					words[k++] = old.generation;
+					words[k++] = old.region;
+					words[k++] = b.generation;
+					words[k++] = b.region;
+				}
+				for(const [a,b] of pairs) {
+					words[k++] = next.get(a)!.index;
+					words[k++] = next.get(b)!.index;
+				}
+				let result: Uint32Array;
+				try { result = routeRegions(words); }
+				catch(cause) { throw new WorldInputError("region.handoff", {cause}); }
+				const plan = {
+					tick: now,
+					active: Array.from(result.subarray(0,regionCount),Boolean),
+					contacts: pairs.map(([a,b],i)=>({a,b,owner:result[regionCount+i]})),
+				};
+				prior = next;
+				tick = now;
+				return plan;
+			},
+		};
+	}
 	return {
 		config,
+		createSphereRouter,
 		sphereOverlaps: (maxPairs: number) => querySpheres(maxPairs, false),
 		sphereWakePlan(
 			regions: ReadonlyMap<string, number>,

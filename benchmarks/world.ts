@@ -7,6 +7,7 @@ import {
 	flightBatch,
 	motionPairs,
 	registryEdit,
+	routeRegions,
 	spherePairs,
 	thermalPair,
 	wakeRegions,
@@ -832,6 +833,12 @@ crossingWorld.step();
 assert.deepEqual(crossingWorld.sphereOverlaps(0), []);
 assert.equal(crossingWorld.read(crossingWorld.handle("0")).positionM![0], 2);
 crossingWorld.dispose();
+for (const row of readFileSync("benchmarks/fixtures/handoff-v1.txt", "utf8").trim().split("\n")) {
+	const [length, valid, ...v] = row.split(" ").map(Number);
+	const query = () => routeRegions(new Uint32Array(v.slice(0,length)));
+	if (valid) assert.deepEqual([...query()],v.slice(length));
+	else assert.throws(query);
+}
 const seam = createWorld({
 	...input,
 	entities: [0, 2, 4, 10].map(
@@ -864,6 +871,32 @@ assert.deepEqual(seam.sphereWakePlan(owners, seeds, 2).active, [
 owners.delete("3");
 assert.throws(() => seam.sphereWakePlan(owners, seeds, 2));
 assert.equal(seam.readState(), seamBefore);
+owners.set("3", 3);
+owners.set("1", 1);
+const router = seam.createSphereRouter(owners, 4);
+const quiet = [false,false,false,false];
+assert.throws(() => router.advance(owners,quiet,2), /region.tick/);
+seam.step();
+const unchanged = seam.readState();
+owners.set("0",1);
+owners.set("1",0);
+assert.throws(() => router.advance(owners,quiet,1));
+assert.deepEqual(router.advance(owners,quiet,2),{
+	tick:1,
+	active:[true,true,true,false],
+	contacts:[{a:"0",b:"1",owner:1},{a:"1",b:"2",owner:0}],
+});
+assert.equal(seam.readState(), unchanged);
+assert.throws(() => router.advance(owners,quiet,2), /region.tick/);
+seam.step();
+assert.deepEqual(router.advance(owners,quiet,2).active, quiet);
+seam.step([{replace:seam.handle("1"),with:{...sphere,id:"1"}}]);
+assert.throws(() => router.advance(owners,quiet,10),/region.handoff/);
+seam.reset();
+const expired = seam.createSphereRouter(owners,4);
+seam.reset();
+seam.step();
+assert.throws(() => expired.advance(owners,quiet,2),/region.tick/);
 seam.dispose();
 const rocks = Array.from(
 	{ length: 193 },

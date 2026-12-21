@@ -840,6 +840,28 @@ mod ffi {
         out: *mut u32,
         capacity: u32,
     ) -> i32 {
+        // SAFETY: both queries use the same word buffer contract.
+        unsafe { region_query(data, length, out, capacity, physz_core::spatial::wake_regions) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_route_regions(
+        data: *const u32,
+        length: u32,
+        out: *mut u32,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: both queries use the same word buffer contract.
+        unsafe { region_query(data, length, out, capacity, physz_core::spatial::route_regions) }
+    }
+
+    unsafe fn region_query(
+        data: *const u32,
+        length: u32,
+        out: *mut u32,
+        capacity: u32,
+        query: fn(&[u32]) -> Option<Vec<u32>>,
+    ) -> i32 {
         boundary(|| {
             check(data)?;
             if length as usize > isize::MAX as usize / 4 {
@@ -847,7 +869,7 @@ mod ffi {
             }
             // SAFETY: the caller supplies length readable words.
             let input = unsafe { std::slice::from_raw_parts(data, length as usize) };
-            let plan = physz_core::spatial::wake_regions(input).ok_or(Error::Step)?;
+            let plan = query(input).ok_or(Error::Step)?;
             if (capacity as usize) < plan.len() {
                 return Err(Error::Short);
             }

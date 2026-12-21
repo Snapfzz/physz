@@ -2078,3 +2078,7 @@ the seven fixtures without a simulation. All seven bias and MAE values
 reproduced exactly. The three bias failures remain dra173, dra180 and
 gwn173. This checks scoring and alignment on the existing sample.
 It adds no calibration data or independent model.
+
+## 2026-12-21 · F19, F41, F80, F87 · Release replay
+
+On gumpbox-dev, a clean checkout of bd94c1b with a frozen Bun install passed the candidate stage of `bun run release:check`. The command exited 1. The [unique machine-readable records](../../benchmarks/results/gates-bd94c1b.jsonl) retain the four SDK water traces, station scores, model inventory and final verdict. The 80–100 °C constant-capacity discrepancy persisted across three paths. The variable profile passed. Solar bias still failed dra173, dra180 and gwn173. The inventory covered 49 sources with 15 review groups open and none overdue. This rerun adds no independent observations or scientific approvals. Retain the existing release blocks and repeat after the next model or evidence change.

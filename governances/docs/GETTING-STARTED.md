@@ -273,3 +273,18 @@ The base checkout uses Bob vegetation. To reproduce the optional Tripo3D birch i
 For an offline regression test, set `PHYSZ_OFFLINE_DIR` to the extracted folder and rerun the browser command above from the same checkout with matching model inputs. The test disables networking and checks replay, model downloads, editor contents and SDK navigation targets.
 
 To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.1.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry. Water v1 and solar validation remain open.
+
+### Registry verification
+
+For the experimental release, pin the version with `npm install --save-exact @snapfzz/physz@0.0.1`. Both `latest` and `experimental` resolved to this version on 2026-12-21. A registry tag does not indicate scientific acceptance.
+
+The F92 check used a fresh directory on gumpbox-dev with an empty package manifest. Install with scripts disabled, run the following TypeScript module, uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-ZjvlbXrnIYn8d+5YAXiXNV2+hzfA81EREJ8J/ID3H1AHQT2wB3vui5gUdD8p8xgu9XL0inhFTMTrBd5vqUZzow==`.
+
+```ts
+import { initialize } from "@snapfzz/physz";
+import { createApplication } from "@snapfzz/physz/application.js";
+
+const physz = await initialize();
+const shot = physz.launchOnSand(36, 50, true);
+console.log(shot.advance(1 / 60).x, typeof createApplication);
+```

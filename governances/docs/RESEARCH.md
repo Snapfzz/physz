@@ -1088,3 +1088,19 @@ errors after one second were 0.0261703, 0.0133083 and 0.0067104 m/s.
 Run `cargo test -p physz-core channel:: --lib -- --nocapture`.
 Keep experimental pending independent review and physical validation
 in 2027 Q1 by channel maintainers. Revert to prescribed loads on failure.
+
+## 2026-12-21 · F77 SCALE-4 · Vertical channel coupling v1
+
+At 75d6e23 the heave and channel solvers evolve independently.
+[Chentanez and Müller, SCA 2010](https://matthias-research.github.io/pages/publications/hfFluid.pdf)
+use shallow water with separate solid and detail stages. Here test a
+simpler one-dimensional operator split. Use local hydrostatic heave,
+transport over displaced levels and restore actual water inventory by
+applying only flux increments. Recompute the final level by volume closure.
+No code or calibration data imported. This approximation ignores lateral
+blockage, slamming, drag and jets. It cannot predict impact wave heights.
+
+Require 1e-10 m³ volume closure, 1e-8 N·s vertical impulse balance and
+symmetric neighboring elevation during centered immersion over 60 ticks.
+Compare one cell with isolated heave and the empty channel with advance.
+Reject contact, overtopping and unstable steps before publication.

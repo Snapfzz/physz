@@ -330,3 +330,119 @@ fn coupled_transport() {
     assert!(particles[0].velocity_mps < 2.);
     assert!(cells.iter().any(|c| c[0] != 1.));
 }
+
+/// A flat channel with fixed vertical guides. Sphere XZ coordinates are cell-local.
+pub struct GuidedStep {
+    /// Water-only equivalent depth and horizontal discharge. Feed back next tick.
+    pub cells: Vec<Cell>,
+    /// Free surface measured from the bed, including displaced volume.
+    pub levels_m: Vec<f64>,
+    pub bodies: Vec<Vec<crate::hydrostatic::Heave>>,
+    pub walls_ns: [f64; 2],
+    pub vertical_reaction_ns: f64,
+}
+
+/// Experimental split step. Spheres remain entirely inside their assigned column.
+pub fn guided(
+    cells: &[Cell],
+    bodies: &[Vec<crate::hydrostatic::Heave>],
+    dx: f64,
+    width: f64,
+    rim: f64,
+    density: f64,
+    gravity: f64,
+    hz: NonZeroU32,
+) -> Option<GuidedStep> {
+    use crate::hydrostatic::{heave, solve};
+    let area = dx * width;
+    if cells.len() != bodies.len() || !rim.is_normal() || rim <= 0. || !area.is_normal() || area <= 0. {
+        return None;
+    }
+    let mut surface = cells.to_vec();
+    let mut next = Vec::with_capacity(cells.len());
+    let mut reaction = 0.;
+    for (cell, group) in surface.iter_mut().zip(bodies) {
+        if cell[0] <= 0. || cell[0] > rim {
+            return None;
+        }
+        if group.is_empty() {
+            next.push(Vec::new());
+            continue;
+        }
+        let step = heave([dx,width,rim,area*cell[0],density,gravity],group,hz.get())?;
+        cell[0] = step.level_m;
+        reaction += step.water_reaction_ns;
+        next.push(step.bodies);
+    }
+    if !reaction.is_finite() {
+        return None;
+    }
+    let loads = vec![0.; cells.len()];
+    let mut flow = advance(&surface,&loads,dx,width,density,gravity,hz)?;
+    let mut levels = Vec::with_capacity(cells.len());
+    for (i, cell) in flow.cells.iter_mut().enumerate() {
+        if next[i].is_empty() {
+            if cell[0] > rim { return None; }
+            levels.push(cell[0]);
+            continue;
+        }
+        cell[0] = cells[i][0] + (cell[0] - surface[i][0]);
+        if cell[0] <= 0. { return None; }
+        let mut input = vec![dx,width,rim,area*cell[0],density,gravity];
+        for body in &next[i] {
+            input.extend(body.sphere);
+        }
+        let closure = solve(&input)?;
+        if closure[3] != 0. { return None; }
+        levels.push(closure[0]);
+    }
+    Some(GuidedStep {
+        cells: flow.cells,
+        levels_m: levels,
+        bodies: next,
+        walls_ns: flow.walls_ns,
+        vertical_reaction_ns: reaction,
+    })
+}
+
+#[test]
+fn guided_entry() {
+    use crate::hydrostatic::Heave;
+    let hz = NonZeroU32::new(120).unwrap();
+    let mut cells = vec![[2.,0.];9];
+    let mut groups = vec![vec![];9];
+    groups[4].push(Heave { sphere:[0.5,2.3,0.5,0.25],mass_kg:100.,velocity_mps:-0.5 });
+    let mut left_peak = 0.0_f64;
+    let mut reaction = 0.;
+    for _ in 0..60 {
+        let step = guided(&cells,&groups,1.,1.,4.,1000.,9.81,hz).unwrap();
+        let volume = step.cells.iter().map(|c| c[0]).sum::<f64>();
+        assert!((volume-18.).abs()<1e-10);
+        assert!((step.levels_m[3]-step.levels_m[5]).abs()<1e-12);
+        left_peak = left_peak.max(step.levels_m[3]-2.);
+        let dv = step.bodies[4][0].velocity_mps - groups[4][0].velocity_mps;
+        assert!((100.*(dv + 9.81/120.) + step.vertical_reaction_ns).abs()<1e-8);
+        reaction += step.vertical_reaction_ns;
+        cells = step.cells;
+        groups = step.bodies;
+    }
+    assert!(left_peak > 0. && reaction < 0.);
+    eprintln!("neighbor rise {left_peak} m, vertical reaction {reaction} N s");
+}
+
+#[test]
+fn guided_controls() {
+    use crate::hydrostatic::{Heave,heave};
+    let hz = NonZeroU32::new(60).unwrap();
+    let b = Heave {sphere:[0.5,1.,0.5,0.2],mass_kg:50.,velocity_mps:0.};
+    let input = [vec![b]];
+    let run = |h| guided(&[[h,0.]],&input,1.,1.,3.,1000.,9.81,hz);
+    let single = run(1.).unwrap();
+    let isolated = heave([1.,1.,3.,1.,1000.,9.81],&[b],60).unwrap();
+    assert_eq!(single.bodies[0][0].velocity_mps,isolated.bodies[0].velocity_mps);
+    assert_eq!(single.levels_m[0],isolated.level_m);
+    assert!(run(3.).is_none());
+    let water = [[1.,0.],[1.2,0.]];
+    let empty = guided(&water,&[vec![],vec![]],1.,1.,3.,1000.,9.81,hz).unwrap();
+    assert_eq!(empty.cells,advance(&water,&[0.;2],1.,1.,1000.,9.81,hz).unwrap().cells);
+}

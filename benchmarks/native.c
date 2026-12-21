@@ -215,6 +215,8 @@ int main(void) {
     fclose(rows);
     out[0] = -1;
     assert(physz_v1_thermal_pair(300, 250, 100, 100, 10, 0, out) == PHYSZ_STEP && out[0] == -1);
+    assert(physz_v1_thermal_pair(1000, 0, 1, 1e20, 100, 1, out) == PHYSZ_OK);
+    assert(out[0] >= out[1] && fabs(out[0]-1e-17)<1e-30 && fabs(out[1]-1e-17)<1e-30);
     // Match core/tests/flight.rs across the C ABI, including both rotated axes.
     for (uint32_t hz = 30; hz <= 240; hz *= 2) {
         const double h = sqrt(0.5);

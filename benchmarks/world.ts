@@ -6,6 +6,7 @@ import {
 	flightBatch,
 	registryEdit,
 	spherePairs,
+	thermalPair,
 } from "../dist/sdk/bindings.js";
 import { flightStep } from "../dist/sdk/supports.js";
 import { type Frame, observe } from "../dist/sdk/systems.js";
@@ -2049,3 +2050,7 @@ for (const r of results) {
 		Math.abs(r.biasWm2) <= (baselineBias.get(r.id) ?? limits.absoluteBiasWm2),
 	);
 }
+
+const relaxed = thermalPair(1000, 0, 1, 1e20, 100, 1);
+assert(relaxed[0] >= relaxed[1]);
+assert(relaxed.every((value) => Math.abs(value - 1e-17) < 1e-30));

@@ -560,3 +560,33 @@ fn portable_motion_boundary() {
         }
     }
 }
+
+/// Rain arrives at panel temperature. No evaporation below boiling at one atmosphere.
+pub fn cloth_moisture(input: [f64; 6]) -> Option<[f64; 6]> {
+    let [ratio, dry, retained, temperature, rain, heat] = input;
+    let capacity = ratio * dry;
+    if !input.iter().all(|v| v.is_finite() && *v >= 0.)
+        || dry == 0. || !capacity.is_finite() || retained > capacity || temperature > 100. {
+        return None;
+    }
+    let absorbed = (capacity - retained).min(rain);
+    let wet = retained + absorbed;
+    let heat_capacity = 1300. * dry + 4184. * wet;
+    if !heat_capacity.is_finite() { return None; }
+    let sensible = heat.min((100. - temperature) * heat_capacity);
+    let evaporated = wet.min((heat - sensible) / 2256000.);
+    Some([wet - evaporated, absorbed, evaporated, rain - absorbed,
+        (temperature + sensible / heat_capacity).min(100.),
+        (heat - sensible - evaporated * 2256000.).max(0.)])
+}
+
+#[test]
+fn cloth_interval() {
+    let row = [0.5, 1., 0.25, 20., 1., 835360.];
+    assert_eq!(cloth_moisture(row), Some([0.25, 0.25, 0.25, 0.75, 100., 0.]));
+    for i in 0..6 {
+        let mut invalid = row;
+        invalid[i] = f64::NAN;
+        assert!(cloth_moisture(invalid).is_none());
+    }
+}

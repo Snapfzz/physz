@@ -645,3 +645,9 @@ pub fn face_sweep(row: &[f64]) -> Result<Vec<f64>, String> {
         .ok_or("Invalid face_sweep")?
         .to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_moisture(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_thermal::cloth_moisture(input.try_into().map_err(|_| "Expected six values")?)
+        .map(Vec::from).ok_or_else(|| "Invalid cloth moisture".into())
+}

@@ -1,6 +1,7 @@
 import type { Plugin, Value } from "./application.js";
 import {
 	clothMass,
+	clothMoisture,
 	clothProject,
 	contactFriction,
 	faceSweep,
@@ -50,34 +51,10 @@ export function moisture(
 	temperatureC: number,
 	load: Exposure,
 ) {
-	const capacity = fabricProfile(fabric).capacityKgPerKg * dryKg;
-	valid(
-		[dryKg, retainedKg, temperatureC, load.rainKg, load.heatJ].every(
-			Number.isFinite,
-		) &&
-			dryKg > 0 &&
-			retainedKg >= 0 &&
-			retainedKg <= capacity &&
-			temperatureC >= 0 &&
-			temperatureC <= 100 &&
-			load.rainKg >= 0 &&
-			load.heatJ >= 0,
-	);
-	const absorbedKg = Math.min(capacity - retainedKg, load.rainKg);
-	const wet = retainedKg + absorbedKg;
-	// Rain arrives at fabric temperature. One atmosphere, no sub-boiling evaporation.
-	const heatCapacity = 1300 * dryKg + 4184 * wet;
-	valid(Number.isFinite(heatCapacity));
-	const sensibleJ = Math.min(load.heatJ, (100 - temperatureC) * heatCapacity);
-	const evaporatedKg = Math.min(wet, (load.heatJ - sensibleJ) / 2256000);
-	return {
-		retainedKg: wet - evaporatedKg,
-		absorbedKg,
-		evaporatedKg,
-		runoffKg: load.rainKg - absorbedKg,
-		temperatureC: Math.min(100, temperatureC + sensibleJ / heatCapacity),
-		unusedJ: Math.max(0, load.heatJ - sensibleJ - evaporatedKg * 2256000),
-	};
+	valid([dryKg, retainedKg, temperatureC, load.rainKg, load.heatJ].every(Number.isFinite));
+	const [retained, absorbedKg, evaporatedKg, runoffKg, temperature, unusedJ] =
+		clothMoisture(new Float64Array([fabricProfile(fabric).capacityKgPerKg, dryKg, retainedKg, temperatureC, load.rainKg, load.heatJ]));
+	return { retainedKg: retained, absorbedKg, evaporatedKg, runoffKg, temperatureC: temperature, unusedJ };
 }
 export function fireExposure(
 	fabric: Fabric,

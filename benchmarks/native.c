@@ -945,6 +945,13 @@ int main(void) {
     }
     assert(feof(rows) && count>=11);
     fclose(rows);
+    {
+        double load[]={0.5,1,0.25,20,1,835360}, out[6], expected[]={0.25,0.25,0.25,0.75,100,0};
+        assert(physz_v1_cloth_moisture(load,out)==PHYSZ_OK);
+        for(int i=0;i<6;i++) assert(out[i]==expected[i]);
+        load[4]=-1;
+        assert(physz_v1_cloth_moisture(load,out)==PHYSZ_STEP && out[0]==0.25);
+    }
     rows = fopen("benchmarks/fixtures/storage-v1.txt","r");
     assert(rows);
     count = 0;

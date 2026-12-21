@@ -21,7 +21,6 @@ pub fn step_pair(t: [f64; 2], c: [f64; 2], g: f64, hz: NonZeroU32) -> Option<[f6
     if !exponent.is_finite() {
         return None;
     }
-    let delta = (t[1] - t[0]) * -exponent.exp_m1();
     let next = if exponent < -1.0 {
         // The lighter node can lose its entire temperature to cancellation.
         // Anchor on the larger capacity and retain the signed residual gap.
@@ -29,10 +28,12 @@ pub fn step_pair(t: [f64; 2], c: [f64; 2], g: f64, hz: NonZeroU32) -> Option<[f6
         let light = 1 - heavy;
         let gap = t[light] - t[heavy];
         let mut result = t;
-        result[heavy] += (if heavy == 0 {delta} else {-delta}) * (c[heavy].recip() / inv);
-        result[light] = result[heavy] + gap * exponent.exp();
+        let decay = exponent.exp();
+        result[heavy] += gap * (1.0 - decay) * (c[heavy].recip() / inv);
+        result[light] = result[heavy] + gap * decay;
         result
     } else {
+        let delta = (t[1] - t[0]) * -exponent.exp_m1();
         [
             t[0] + delta * (c[0].recip() / inv),
             t[1] - delta * (c[1].recip() / inv),

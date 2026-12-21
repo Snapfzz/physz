@@ -50,7 +50,10 @@ fn relaxation() {
     let hot = step_pair([1000., 0.], [1., 1e20], 100., hz).unwrap();
     assert!(hot[0] >= hot[1]);
     assert!(hot.iter().all(|x| (x - 1e-17).abs() < 1e-30));
-    assert_eq!(step_pair([0., 1000.], [1e20, 1.], 100., hz), Some([hot[1], hot[0]]));
+    assert_eq!(
+        step_pair([0., 1000.], [1e20, 1.], 100., hz),
+        Some([hot[1], hot[0]])
+    );
     for rate in [1, 30, 60, 240] {
         let mut t = [400., 200.];
         let g = 0.75 * std::f64::consts::LN_2;

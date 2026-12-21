@@ -546,14 +546,20 @@ function invalidAt(path: string, run: () => unknown) {
 			error.path === path,
 	);
 }
-for (const line of readFileSync("benchmarks/fixtures/world-profile-v1.txt", "utf8").trim().split("\n")) {
+for (const line of readFileSync(
+	"benchmarks/fixtures/world-profile-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
 	const [key, ok, gravity] = line.split(" ");
 	const profile = key as Simulation["profile"];
-	const resolve = () => resolveWorld({...input, profile});
-	if (ok === "1") assert.deepEqual(resolve().gravityMps2, [0, Number(gravity), 0]);
+	const resolve = () => resolveWorld({ ...input, profile });
+	if (ok === "1")
+		assert.deepEqual(resolve().gravityMps2, [0, Number(gravity), 0]);
 	else {
 		invalidAt("profile", resolve);
-		invalidAt("profile", () => assessWorld({...scenario, profile}));
+		invalidAt("profile", () => assessWorld({ ...scenario, profile }));
 	}
 }
 for (const key of ["schemaVersion", "id", "profile", "mode", "entities"]) {

@@ -44,6 +44,9 @@ fn world_profile_v1() {
         let profile = fields.next().unwrap().as_bytes();
         let valid = fields.next().unwrap() == "1";
         let gravity: f64 = fields.next().unwrap().parse().unwrap();
-        assert_eq!(physz_core::profile_gravity(profile), valid.then_some(gravity));
+        assert_eq!(
+            physz_core::profile_gravity(profile),
+            valid.then_some(gravity)
+        );
     }
 }

@@ -403,6 +403,19 @@ impl PackedLedger {
         Some(result)
     }
 
+    /// Uniform vertical removal over a horizontal footprint, at ledger precision.
+    pub fn lowered_bed(&self, parcel:i64, bed:i64, area:f64, density:f64, depth:f64)->Option<i64>{
+        let cell=self.0.read(parcel.try_into().ok()?)?;
+        let mass=cell.inventory.mass;
+        let mm=(depth*1000.).round();
+        if cell.kind!=Representation::Cell || cell.uncertainty!=Inventory::default()
+            || !(1..=9007199254740991).contains(&mass)
+            || ![area,density,depth].iter().all(|v|v.is_finite() && *v>0.)
+            || !(1.0..=9007199254740991.).contains(&mm) || mm/1000.!=depth
+            || (area*density*depth*1e6).round()!=mass as f64 { return None; }
+        bed.checked_sub(mm as i64)
+    }
+
     /// Transfer a whole resolved cell to a body owner at the failure boundary.
     /// The representation change itself supplies no impulse or energy.
     pub fn detach(&self, ids: &[i64], factor: f64) -> Option<Vec<i64>> {

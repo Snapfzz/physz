@@ -172,7 +172,7 @@ try {
 }
 ```
 
-A batch passed to step can insert, replace, remove, connect and disconnect. Replace takes an existing handle and a complete new definition with the same ID. It invalidates the old handle. Recreate handles after reset. Handle identity stays local to one live world. Recordings store entity IDs and commands for deterministic reconstruction.
+A batch passed to step can insert, replace, remove, connect and disconnect. Remove, replace and disconnect target records that existed before the tick. A batch can remove and reinsert an ID or disconnect and reconnect a link. It cannot target a new record by predicting its generation. Replace takes an existing handle and a complete new definition with the same ID. It invalidates the old handle. Recreate handles after reset. Handle identity stays local to one live world. Recordings store entity IDs and commands for deterministic reconstruction.
 
 ### Resolution and failure contract
 

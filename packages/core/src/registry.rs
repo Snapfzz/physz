@@ -52,7 +52,12 @@ pub fn transact(mut serial: u32, words: &[u32]) -> Option<Vec<u32>> {
         let mut slot = index;
         if matches!(op, 3 | 4 | 6) {
             let (position, current) = registry.ids.remove(&id)?;
-            if current != a || (op == 6) != (current == 0) || !modified.insert((id, op == 6)) {
+            // A target must have existed at tick entry. Inserted slots point to edit rows.
+            if rows[position][0] >= 2
+                || current != a
+                || (op == 6) != (current == 0)
+                || !modified.insert((id, op == 6))
+            {
                 return None;
             }
             registry.slots.remove(&position);

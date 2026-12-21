@@ -69,6 +69,12 @@ impl ContactExchange {
                 );
             }
         }
+        let unresolved = |velocities: &BTreeMap<u32, Vector>, contacts: &BTreeMap<_, Constraint>| {
+            contacts.iter().any(|(&[a, b], c)| {
+                let vn = speed(velocities[&a], velocities[&b], c.normal);
+                !vn.is_finite() || vn < -tolerance_mps || (c.lambda > 0. && vn > tolerance_mps)
+            })
+        };
         for _ in 0..sweeps {
             for (&[a, b], c) in &mut contacts {
                 let vn = speed(velocities[&a], velocities[&b], c.normal);
@@ -90,10 +96,7 @@ impl ContactExchange {
                     }
                 }
             }
-            if contacts.iter().any(|(&[a, b], c)| {
-                let vn = speed(velocities[&a], velocities[&b], c.normal);
-                !vn.is_finite() || vn < -tolerance_mps || (c.lambda > 0. && vn > tolerance_mps)
-            }) {
+            if unresolved(&velocities, &contacts) {
                 continue;
             }
             let mut staged = Vec::new();
@@ -104,12 +107,26 @@ impl ContactExchange {
                     pending: entry.pending.clone(),
                 });
             }
-            for (pair, c) in contacts {
+            for (&pair, c) in &contacts {
                 let seam = &mut staged[c.slot];
                 let worker = seam.workers[seam.pending[&pair].0];
                 seam.submit(tick, worker, pair, c.normal.map(|n| -n * c.lambda))?;
             }
             let result = Self::reduce(tick, &staged)?;
+            // Check the impulses actually delivered after deterministic summation.
+            for inbox in result.values() {
+                for &(id, impulse) in &inbox.impulses {
+                    let body = bodies[&id];
+                    let v = [0, 1, 2].map(|k| body.velocity_mps[k] + impulse[k] / body.mass_kg);
+                    if !v.iter().all(|x| x.is_finite()) {
+                        return None;
+                    }
+                    velocities.insert(id, v);
+                }
+            }
+            if unresolved(&velocities, &contacts) {
+                return None;
+            }
             slots.fill_with(|| None);
             return Some(result.into_values().collect());
         }

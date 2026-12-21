@@ -934,3 +934,9 @@ generation order and check the residual explicitly. A single independent
 pair pass misses coupling. No friction, warm starting, bias, restitution
 or time-of-impact model. No external code imported. Independent replication,
 correction screening, timing, memory and binding parity remain pending.
+
+At 7d78dc1 the Rust analytic cases passed on gumpbox-dev. One sweep
+failed the chain as expected. Reproduce with
+`cargo test -p physz-core normal_projection`. Retain as experimental
+until independent review by mechanics maintainers in 2027 Q1 or earlier
+on a conservation failure. Revert to explicit solver submissions if needed.

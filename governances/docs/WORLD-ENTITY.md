@@ -355,6 +355,26 @@ The coordinator cannot detect omitted slots or substituted empty scans.
 This protocol handles linear impulses. It does not compute contact forces, transport
 torques, solve coupled islands or guarantee delivery after worker failure.
 
+### Normal projection v1
+
+Experimental Rust callers can use
+`ContactExchange::solve_normals(tick, &mut slots, &bodies, sweeps, tolerance_mps)`
+in place of manual submissions and frame commit. Supply all interacting
+seams with no previous responses. Key each `SphereState` by generation
+using the same committed XYZR geometry in metres, positive normal mass
+in kg and velocity in m/s including external loads. The caller must ensure
+the snapshot matches the scans and prevent another solver applying the
+same response. Apply each returned impulse once.
+
+The coordinator projects compressive impulses in generation order.
+With positive impulse the relative normal speed must be within tolerance
+of zero. With zero impulse closing speed must be within tolerance.
+The check includes velocities recovered from the final inboxes.
+Failure leaves the slots intact. Inspect geometry and ownership before
+retrying with more sweeps. The model excludes coincident centers, fixed
+bodies, friction, bounce, penetration correction and swept impacts.
+It cannot account for contacts omitted from the supplied seams.
+
 ### One-tick motion pages
 
 For constant vertical acceleration, use Rust

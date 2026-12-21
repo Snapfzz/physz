@@ -1938,3 +1938,11 @@ The [first comparison](../../benchmarks/results/channel-reserve-rows.txt) reprod
 | Reserved | 69.722 | 81.468 | 95.117 | 170.12–170.30 |
 
 Each summary pools 20 steps without warmup. Median averages ranks 10 and 11, p95 uses rank 19. Retain preallocation for the observed median reduction. The slowest step regressed and the high RSS persists. Do not claim memory savings or 120 Hz. Recheck allocator behavior before changing storage ownership.
+
+## F78 · Small column overlap checks
+
+For a zero pair budget, one touching pair rejects the entire input. After validation, scan unordered pairs directly through 16 spheres (the channel profile density limit, at most 120 comparisons). Reuse the existing tangent predicate. Larger groups and requests returning pairs still use the tree. The Rust zero-budget control compares both paths for separated, tangent and intersecting cases across sizes 1–17.
+
+[Paired samples](../../benchmarks/results/channel-direct.txt) follow the preceding eight-thread allocation protocol. Reserved is 4f7560f. Direct uses the small column scan. Across 20 measured ticks each, median latency changed from 91.721 to 63.364 ms, p95 from 96.390 to 75.077 ms and worst from 100.884 to 79.976 ms. All runs matched the five million-sphere control checksums above. Peak process RSS ranged from 121.14 to 170.15 MB for reserved and 170.02 to 170.15 MB for direct. Retain for latency only. The 120 Hz deadline remains unmet.
+
+A separate parity run used 1,200,000 resident spheres in 75,000 columns with stride 7 (171,429 initially moving) at 120 Hz. Both builds matched at 1, 4 and 8 threads including fresh replay. Maximum volume error was 1.1511e-12 m³ and aggregate vertical impulse residual was 2.7987e-7 N·s. Recheck before increasing the cutoff and revert to 4f7560f if parity fails.

@@ -90,6 +90,15 @@ pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
     {
         return None;
     }
+    // Small column checks need only a witness, not a search tree or a pair list.
+    if limit == 0 && spheres.len() <= 16 {
+        for (i, &a) in spheres.iter().enumerate() {
+            if spheres[..i].iter().any(|&b| touching(a, b)) {
+                return None;
+            }
+        }
+        return Some(Vec::new());
+    }
     let mut ids: Vec<_> = (0..spheres.len() as u32).collect();
     let mut bounds = vec![0.0; ids.len()];
     build(&mut ids, &mut bounds, spheres, 0);
@@ -103,6 +112,20 @@ pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
     }
     query.pairs.sort_unstable();
     Some(query.pairs.into_flattened())
+}
+
+#[test]
+fn zero_budget_matches_pair_query() {
+    for n in 1..=17 {
+        let mut data: Vec<_> = (0..n).flat_map(|i| [3. * i as f64, 0., 0., 1.]).collect();
+        for offset in [0., 1., 1.5] {
+            data[0] = offset;
+            assert_eq!(
+                overlaps(&data, 0).is_some(),
+                overlaps(&data, 1).unwrap().is_empty()
+            );
+        }
+    }
 }
 
 #[test]

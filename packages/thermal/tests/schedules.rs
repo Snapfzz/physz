@@ -106,7 +106,10 @@ fn saturated_water_reference() {
     let latent = 0.4 * 564. / (1. - steam.kg);
     assert!((latent / table[4][2] - 1.).abs() <= 0.0005);
     if std::env::var_os("PHYSZ_REQUIRE_WATER").is_some() {
-        assert!(failures.is_empty(), "Failed interval endpoints {failures:?}");
+        assert!(
+            failures.is_empty(),
+            "Failed interval endpoints {failures:?}"
+        );
     }
     assert_eq!(failures, [100.]);
 }

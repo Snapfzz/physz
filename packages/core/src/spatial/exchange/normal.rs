@@ -1,11 +1,21 @@
 use super::{BTreeMap, ContactExchange, Inbox, Vector};
 use crate::spatial::{Sphere, invalid_sphere, touching};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SphereState {
     pub sphere: Sphere,
     pub mass_kg: f64,
     pub velocity_mps: Vector,
+}
+
+/// Limits for one native resident contact step.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug)]
+pub struct IslandBudget {
+    pub max_pairs: u32,
+    pub max_sweeps: u32,
+    pub tolerance_mps: f64,
+    pub max_threads: usize,
 }
 
 impl SphereState {
@@ -195,6 +205,51 @@ impl ContactExchange {
             inbox.impulses.sort_unstable_by_key(|row| row.0);
         }
         Some(merged.into_values().collect())
+    }
+
+    /// Experimental force-free tick. Only contacts present at tick start participate.
+    /// Returns a new snapshot so a late invalid translation cannot publish partial state.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn step_islands(
+        tick: u64,
+        hz: u32,
+        bodies: &BTreeMap<u32, SphereState>,
+        owners: &BTreeMap<u32, u32>,
+        budget: IslandBudget,
+    ) -> Option<BTreeMap<u32, SphereState>> {
+        if hz == 0 {
+            return None;
+        }
+        let inboxes = Self::solve_islands(
+            tick,
+            bodies,
+            owners,
+            budget.max_pairs,
+            budget.max_sweeps,
+            budget.tolerance_mps,
+            budget.max_threads,
+        )?;
+        let mut next = bodies.clone();
+        for inbox in inboxes {
+            for (id, impulse) in inbox.impulses {
+                let body = next.get_mut(&id)?;
+                for (speed, j) in body.velocity_mps.iter_mut().zip(impulse) {
+                    *speed += j / body.mass_kg;
+                }
+            }
+        }
+        for body in next.values_mut() {
+            let mut row = [0.; 13];
+            row[..3].copy_from_slice(&body.sphere[..3]);
+            row[3..6].copy_from_slice(&body.velocity_mps);
+            row[9] = 1.;
+            let moved = crate::flight::step(row, 0., hz)?;
+            body.sphere[..3].copy_from_slice(&moved[..3]);
+            if !body.valid() {
+                return None;
+            }
+        }
+        Some(next)
     }
 
     /// Experimental frictionless, perfectly inelastic projection. Input velocities
@@ -490,4 +545,56 @@ fn exact_rest_rechecks_motion_and_ownership() {
     bodies.get_mut(&1).unwrap().velocity_mps = [0.; 3];
     bodies.get_mut(&1).unwrap().sphere = bodies[&2].sphere;
     assert!(ContactExchange::solve_islands(5, &bodies, &owners, 1, 8, 1e-12, 2).is_none());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn resident_contact_step() {
+    let mut bodies = BTreeMap::new();
+    for (id, x, mass_kg, v) in [(1, 0., 1., 4.), (2, 2., 3., 0.), (3, 4.5, 4., 0.)] {
+        bodies.insert(
+            id,
+            SphereState {
+                sphere: [x, 0., 0., 1.],
+                mass_kg,
+                velocity_mps: [v, 0., 0.],
+            },
+        );
+    }
+    let owners = BTreeMap::from([(1, 7), (2, 8), (3, 7)]);
+    let step = |tick, hz, input: &BTreeMap<_, _>, limit, lanes| {
+        ContactExchange::step_islands(
+            tick,
+            hz,
+            input,
+            &owners,
+            IslandBudget {
+                max_pairs: limit,
+                max_sweeps: 128,
+                tolerance_mps: 1e-12,
+                max_threads: lanes,
+            },
+        )
+    };
+    assert!(step(0, 0, &bodies, 2, 1).is_none());
+    let first = step(0, 2, &bodies, 2, 1).unwrap();
+    assert_eq!(first, step(0, 2, &bodies, 2, 4).unwrap());
+    for (id, x, v) in [(1, 0.5, 1.), (2, 2.5, 1.), (3, 4.5, 0.)] {
+        assert_eq!(first[&id].sphere[0], x);
+        assert_eq!(first[&id].velocity_mps[0], v);
+    }
+    assert!(step(1, 2, &first, 1, 4).is_none());
+    let second = step(1, 2, &first, 2, 4).unwrap();
+    assert_eq!(second, step(1, 2, &first, 2, 1).unwrap());
+    let mut momentum = 0.;
+    for (id, b) in second {
+        assert!((b.sphere[0] - first[&id].sphere[0] - 0.25).abs() < 1e-9);
+        assert!((b.velocity_mps[0] - 0.5).abs() < 1e-9);
+        momentum += b.mass_kg * b.velocity_mps[0];
+    }
+    assert!((momentum - 4.).abs() < 1e-9);
+    bodies.get_mut(&3).unwrap().velocity_mps[0] = f64::MAX;
+    let before = bodies.clone();
+    assert!(step(0, 1, &bodies, 2, 4).is_none());
+    assert_eq!(bodies, before);
 }

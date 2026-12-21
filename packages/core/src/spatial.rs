@@ -77,6 +77,8 @@ fn invalid_sphere(s: &Sphere) -> bool {
 mod boundary;
 mod exchange;
 pub use boundary::{BoundaryScan, MotionPage, SpherePage};
+#[cfg(not(target_arch = "wasm32"))]
+pub use exchange::IslandBudget;
 pub use exchange::{ContactExchange, Inbox, SphereState};
 
 /// XYZR in metres. Reject invalid geometry and pair-budget overflow atomically.

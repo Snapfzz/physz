@@ -269,4 +269,6 @@ fn directory_to_worker_frame() {
 }
 
 mod normal;
+#[cfg(not(target_arch = "wasm32"))]
+pub use normal::IslandBudget;
 pub use normal::SphereState;

@@ -1755,3 +1755,23 @@ independent_islands test compares all ordered impulses on 64 chains
 against the central solve at thread limits 1, 2, 4 and usize::MAX.
 This measures native projection of an existing snapshot. It excludes
 integration, the browser runtime, rendering and network exchange.
+
+## 2026-12-21 · F76 · Resident contact step v1
+
+At 3b799ea the host consumes projected impulses. Rechecked the
+[Stewart and Trinkle ICRA paper](https://www.cse.lehigh.edu/~trink/Papers/STicra00.pdf)
+for impulse stepping. Its frictional formulation is broader than this
+experiment. Compose existing frictionless projection and force-free
+translation in Rust. No continuous detection, friction or overlap repair.
+Before running, require a 1 kg sphere moving at 4 m/s into a touching
+3 kg sphere to leave both moving at 1 m/s. At 2 Hz, a stationary 4 kg
+sphere initially 0.5 m beyond contact joins on tick two. Require 0.5 m/s
+within 1e-9 m/s for all three, conserved momentum within 1e-9 kg m/s,
+identical one- and four-thread snapshots and unchanged input on rejection.
+
+On gumpbox-dev, `cargo test --locked -p physz-core --lib resident_contact_step`
+passed the registered two-impact sequence and rejected zero frequency,
+pair overflow and a late out-of-range center. The thread limits agree
+on this single connected group. Keep experimental pending independent
+review. Use solve_islands alone to revert to host integration. Recheck
+before introducing swept contact or external loads, or in 2027 Q1.

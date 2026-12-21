@@ -1102,3 +1102,19 @@ in kg⁻¹ and one or more rows (i, j, rest length in metres, stiffness).
 Use distinct zero-based vertex indices, nonnegative lengths and stiffness
 in [0, 1]. Zero inverse mass pins a vertex. Each row sees the previous
 row's result. One pass returns 3N doubles in vertex order.
+
+### Resident contact step v1
+
+Native Rust callers can use the experimental
+`ContactExchange::step_islands(tick, hz, &bodies, &owners, budget)`
+with the same generation maps as [normal projection](#normal-projection-v1).
+Set `IslandBudget { max_pairs, max_sweeps, tolerance_mps, max_threads }`
+for the whole snapshot. On success replace the input map with the returned
+map and advance the tick once. On `None` keep both tick and state.
+Do not reapply inboxes or advance those positions a second time.
+
+The step projects contacts at the beginning of the tick, applies each
+net impulse divided by its receiving mass and advances every center for
+1/hz seconds with zero external acceleration. Separated bodies can pass
+through each other between samples. No penetration correction, spin,
+restitution or friction is included. This API has no SDK or C binding.

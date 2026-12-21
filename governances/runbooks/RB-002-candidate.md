@@ -29,3 +29,17 @@ Presets are limited to 4 MiB and elapsed catch-up to 3,600 ticks. The runtime ca
 The [0.0.1 inventory](../../benchmarks/results/sdk-distribution-v1-e060f77.json) covers 37 files on macOS arm64. The sum of individually compressed sizes is 234,491 bytes. The candidate installed, compiled, executed and removed the package twice. The consumer exercised thermal contact, an empty World v2 tick and a 10 mm rain budget over 100 m² yielding 1 m³.
 
 For a new candidate, retain the JSON line with protocol `sdk-distribution-v1` from `bun run candidate`. Verify a clean tree, exact revision, matching package version and successful second installation. Compare the sorted file list before comparing bytes. Review added or removed files and changes in compression runtime separately. Keep the thermal comparison under `sdk-pair-v2`. Record approval and the absolute limit separately before enabling a distribution gate. This sample remains unapproved.
+
+## First-step delivery review at b3759a9
+
+After the build, run `node benchmarks/sdk-load.ts` on the clean checkout. The candidate script includes this check. Each fresh Node process records SDK module loads through its first successful step and disposal. Inspect [per-module results](../../benchmarks/results/sdk-load-v1-b3759a9.json) alongside the [distribution inventory](../../benchmarks/results/sdk-distribution-v1-b3759a9.json). Both sum files compressed individually. They use different runtimes and scopes.
+
+| Node 26.14.0 workload | Modules | Gzip bytes |
+| --- | ---: | ---: |
+| Thermal pair through runtime | 8 | 194655 |
+| Suspended bag through runtime | 8 | 194655 |
+| Empty World v2 through world entry | 7 | 110033 |
+
+The original five-file thermal comparison covers 97383 bytes here. The shared bag dependency imports bindings.js, links.js and linkbytes.js even for thermal-only consumers, adding 97272 bytes. Keep the historical gate for comparable files. Flag first-step size for review before release and investigate splitting optional features while preserving synchronous callers. The 15% historical comparison cannot certify first-step delivery.
+
+The Bun inventory covers 39 files totaling 376483 individually compressed bytes. Its file set differs from e060f77. Neither inventory is an approved baseline. These figures exclude HTTP overhead, bundler transformations and caching. External file reads outside Node module loading require separate instrumentation if WASM stops being embedded.

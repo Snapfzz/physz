@@ -126,7 +126,7 @@ Use `sports.shot(42, 98, "loose@1")` for a 42 degree launch at 98 N·s. The two 
 
 After a failed step, read `app.metrics().faultContext`. Its tick identifies
 the failed attempt. The top-level tick and counts describe committed work.
-The stage distinguishes provider execution, snapshot validation and commit.
+The stage distinguishes command routing (`routing`), provider execution (`update`), snapshot validation (`snapshot`) and publication (`commit`). Routing and commit faults have null provider and phase.
 A listener error alone leaves the world runnable. If a later tick fails in
 the same advance, inspect `AggregateError.errors` in chronological order.
 

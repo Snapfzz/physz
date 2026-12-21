@@ -946,12 +946,22 @@ for (const method of ["due", "commit"] as const) {
 	const stage = method === "due" ? "routing" : "commit";
 	const failure = Error(method);
 	try {
-		proto[method] = () => { throw failure; };
-		assert.throws(() => app.step(), (e) => e instanceof Error && e.cause === failure);
+		proto[method] = () => {
+			throw failure;
+		};
+		assert.throws(
+			() => app.step(),
+			(e) => e instanceof Error && e.cause === failure,
+		);
 	} finally {
 		proto[method] = original;
 	}
-	assert.deepEqual(app.metrics().faultContext, { tick: 2, provider: null, phase: null, stage });
+	assert.deepEqual(app.metrics().faultContext, {
+		tick: 2,
+		provider: null,
+		phase: null,
+		stage,
+	});
 	assert.equal(app.readState(), prior);
 	assert.equal(app.metrics().commands, 0);
 	assert.throws(() => app.step(), new RegExp(stage + " at tick 2"));

@@ -64,7 +64,7 @@ export type TickFault = Readonly<{
 	tick: number;
 	provider: string | null;
 	phase: Plugin["phase"] | null;
-	stage: "update" | "snapshot" | "commit";
+	stage: "routing" | "update" | "snapshot" | "commit";
 }>;
 export interface Application {
 	step(): Frame;
@@ -319,20 +319,22 @@ export function createApplication(
 		const state: Record<string, Value> = Object.create(null);
 		const staged: { source: string; event: Value }[] = [];
 		const start = performance.now();
-		const batch = queue.due();
-		const inputs = new Map<string, Value[]>();
-		for (const index of batch) {
-			const { target, value } = log[index];
-			const values = inputs.get(target);
-			if (values) values.push(value);
-			else inputs.set(target, [value]);
-		}
+		let stage: TickFault["stage"] = "routing";
 		let source: Plugin | undefined;
 		let active: Plugin | undefined;
 		let emitting = false;
 		running = true;
 		try {
+			const batch = queue.due();
+			const inputs = new Map<string, Value[]>();
+			for (const index of batch) {
+				const { target, value } = log[index];
+				const values = inputs.get(target);
+				if (values) values.push(value);
+				else inputs.set(target, [value]);
+			}
 			for (const p of plan) {
+				stage = "update";
 				source = p;
 				const s = systems.get(p.id)!;
 				active = p;
@@ -359,10 +361,12 @@ export function createApplication(
 					},
 				});
 				active = undefined;
+				stage = "snapshot";
 				state[p.id] = s.shareUnchanged
 					? capture(value, frame.state[p.id])
 					: copy(value);
 			}
+			stage = "commit";
 			source = undefined;
 			const candidate = Object.freeze({
 				tick: next,
@@ -378,10 +382,10 @@ export function createApplication(
 				tick: next,
 				provider: source?.id ?? null,
 				phase: source?.phase ?? null,
-				stage: active ? "update" : source ? "snapshot" : "commit",
+				stage,
 			});
 			active = undefined;
-			pausedBy = (source?.id ?? "commit") + " at tick " + next;
+			pausedBy = (source?.id ?? stage) + " at tick " + next;
 			throw Error("Fault in " + pausedBy, { cause });
 		} finally {
 			running = false;

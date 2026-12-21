@@ -35,6 +35,11 @@ PhysZStatus physz_v1_ledger_read(PhysZHandle id, int64_t parcel, int64_t out[16]
    depth, rim, density, gravity magnitude then XYZR rows. Commit separately. */
 PhysZStatus physz_v1_ledger_basin(PhysZHandle id, int64_t parcel, int64_t owner,
     const double *input, uint32_t length, int64_t out[22]);
+/* Read-only gauge pressure (Pa). ids = aquifer parcel, owner.
+   geometry = area m2, specific yield, zero-storage depth m, slip depth m,
+   gravity m/s2. On rejection out remains unchanged. */
+PhysZStatus physz_v1_ledger_pore_pressure(PhysZHandle id, const int64_t ids[2],
+    const double geometry[5], double *out);
 /* Read-only freshwater export in mg per tick. ids = reach, upstream mm,
    downstream mm. geometry = length m, width m, Manning n (SI).
    PHYSZ_STEP leaves out unchanged on invalid or unresolved discharge. */

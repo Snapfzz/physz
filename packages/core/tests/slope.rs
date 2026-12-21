@@ -127,3 +127,26 @@ fn shared_slope_layout() {
         }
     }
 }
+
+#[test]
+fn groundwater_boundary() {
+    let cases = include_str!("../../../benchmarks/fixtures/groundwater-v1.txt");
+    assert_eq!(cases.lines().count(), 7);
+    for line in cases.lines() {
+        let row: Vec<f64> = line
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let mut words = [0; 21];
+        words[5..12].copy_from_slice(&[8, 7, 1, 4, 1, 1000, row[0] as i64]);
+        let ledger = physz_core::ledger::PackedLedger::new(&words).unwrap();
+        let before = ledger.read(8);
+        let result = ledger.pore_pressure(&[8, row[1] as i64], &row[2..7]);
+        if row[7] < 0. {
+            assert!(result.is_none());
+        } else {
+            assert!((result.unwrap() - row[7]).abs() <= 1e-9);
+        }
+        assert_eq!(ledger.read(8), before);
+    }
+}

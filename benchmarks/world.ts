@@ -2039,6 +2039,33 @@ function arrivalAtFortyCubicMetres(dropMm: string) {
 assert.equal(arrivalAtFortyCubicMetres("1000"), 3);
 assert.equal(arrivalAtFortyCubicMetres("250"), 6);
 
+const aquiferCases = readFileSync(
+	"benchmarks/fixtures/groundwater-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n");
+assert.equal(aquiferCases.length, 7);
+for (const line of aquiferCases) {
+	const row = line.split(" ").map(Number);
+	const words = new BigInt64Array(21);
+	words.set([8n, 7n, 1n, 4n, 1n, 1000n, BigInt(row[0])], 5);
+	const cell = createParcelLedger(words);
+	try {
+		const before = cell.read(8n);
+		const pressure = () =>
+			cell.porePressure(
+				new BigInt64Array([8n, BigInt(row[1])]),
+				new Float64Array(row.slice(2, 7)),
+			);
+		if (row[7] < 0) assert.throws(pressure, /Unresolved groundwater pressure/);
+		else assert(Math.abs(pressure() - row[7]) <= 1e-9);
+		assert.deepEqual(cell.read(8n), before);
+	} finally {
+		cell.free();
+	}
+}
+
 const slopeCases = readFileSync("benchmarks/fixtures/slope-v1.txt", "utf8")
 	.trim()
 	.split("\n");

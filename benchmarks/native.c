@@ -63,6 +63,34 @@ static void check_confluence(void) {
     assert(physz_v1_ledger_destroy(id) == PHYSZ_OK);
 }
 
+static void check_groundwater(void) {
+    FILE *file = fopen("benchmarks/fixtures/groundwater-v1.txt","r");
+    assert(file);
+    int64_t words[21] = {[5]=8,7,1,4,1,1000}, ids[2] = {8}, state[16];
+    double p[5], expected;
+    int count = 0;
+    while (fscanf(file,"%" SCNd64 " %" SCNd64 " %lf %lf %lf %lf %lf %lf",
+                  &words[11], &ids[1], p,p+1,p+2,p+3,p+4,&expected)==8) {
+        PhysZHandle id;
+        double pressure = -99;
+        assert(physz_v1_ledger_create(words,21,&id)==PHYSZ_OK);
+        assert(physz_v1_ledger_pore_pressure(id,ids,p,NULL)==PHYSZ_POINTER);
+        assert(physz_v1_ledger_pore_pressure(id,ids,p,&pressure)==(expected<0 ? PHYSZ_STEP : PHYSZ_OK));
+        if (expected<0) assert(pressure==-99);
+        else {
+            assert(fabs(pressure-expected)<=1e-9);
+            double slope[10] = {3,4,1,2000,45,0,0,0,p[4],pressure}, result[4];
+            assert(physz_v1_slope_balance(slope,result)==PHYSZ_OK);
+            assert((result[3]<1)==(expected>0));
+        }
+        assert(physz_v1_ledger_read(id,8,state)==PHYSZ_OK && state[0]==0 && state[6]==words[11]);
+        assert(physz_v1_ledger_destroy(id)==PHYSZ_OK);
+        count++;
+    }
+    assert(feof(file) && count==7);
+    fclose(file);
+}
+
 static void check_manning(void) {
     FILE *rows = fopen("benchmarks/fixtures/manning-v1.txt", "r");
     assert(rows);
@@ -482,6 +510,7 @@ int main(void) {
     check_basin_route();
     check_bag();
     check_manning();
+    check_groundwater();
     check_confluence();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);

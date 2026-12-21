@@ -568,7 +568,8 @@ impl PackedLedger {
         if mass > 1 << 53 {
             return None;
         }
-        let rise = mass as f64 * 1e-9 / (area * yield_fraction);
+        // Divide by the exact mg/m³ scale to avoid rounding a full cell above grade.
+        let rise = mass as f64 / 1e9 / (area * yield_fraction);
         if !rise.is_finite() || rise > zero_depth {
             return None;
         }

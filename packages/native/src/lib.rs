@@ -170,6 +170,33 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_pore_pressure(
+        id: u64,
+        ids: *const i64,
+        geometry: *const f64,
+        out: *mut f64,
+    ) -> i32 {
+        boundary(|| {
+            check(ids)?;
+            check(geometry)?;
+            check(out)?;
+            // SAFETY: caller supplies two readable words and five doubles.
+            let ids = unsafe { std::slice::from_raw_parts(ids, 2) };
+            let geometry = unsafe { std::slice::from_raw_parts(geometry, 5) };
+            LEDGERS.with_borrow(|all| {
+                let pressure = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .pore_pressure(ids, geometry)
+                    .ok_or(Error::Step)?;
+                // SAFETY: caller supplies one writable double.
+                unsafe { out.write(pressure) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_manning(
         id: u64,
         ids: *const i64,

@@ -1967,3 +1967,17 @@ direct Rust water@2 run passed all 26 directed intervals with unchanged
 fixtures and LAB-1 tolerances. This checks another execution path of the
 same solver. It adds no independent physical measurements. The water@1
 80–100 °C failure remains a release blocker.
+
+## 2026-12-21 · F80 · Paired solar bias
+
+Baseline 82a86aa. Search NOAA GML for “SURFRAD Desert Rock 2023 calibration global pyranometer component sum errors Goodwin Creek 2023 corrections”. The [network notices](https://gml.noaa.gov/grad/surfrad/) describe a 2017 Desert Rock correction. No applicable 2023 calibration was established. The [processing guide](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/README_SURFRAD.txt) explains net solar construction in lines 268–277. Net solar plus upwelling (R) can share direct and diffuse inputs with PhysZ (P). Retain measured global (G) as the acceptance reference.
+
+Run `node benchmarks/world.ts` after the SDK build. For the intersection of valid observations compare mean(P − G) with mean(P − R) plus mean(R − G) within 1e-9 W/m². The [paired results](../../benchmarks/results/surfrad-paired-82a86aa.json) cover all 342 retained observations. Signed means and the smallest absolute bias after omitting any one sample are in W/m².
+
+| Case | P − G | P − R | R − G | Minimum after one omission |
+|---|---:|---:|---:|---:|
+| dra173 | −22.710 | −0.053 | −22.657 | 22.441 |
+| dra180 | −21.593 | −0.058 | −21.535 | 21.431 |
+| gwn173 | −20.353 | −0.010 | −20.343 | 19.971 |
+
+Only gwn173 changes bias verdict on a single omission, at 17:55, 18:15, 18:20 or 19:35 UTC. Preserve all four readings. Check adjacent minutes and instrument records before attributing a cause. The shared inputs prevent treating P − R as independent validation. No correction or threshold change follows from this diagnostic.

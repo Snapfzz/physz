@@ -3163,6 +3163,7 @@ for (const [site, source, ordinal, start, stride] of [
 	const [latitudeDeg, longitudeDeg] = readings.shift()!.split(" ").map(Number);
 	assert.equal(readings.length, 49);
 	const residuals: number[] = [];
+	const minutes: number[] = [];
 	const excluded: number[] = [];
 	const prefix = `benchmarks/fixtures/${site}23${ordinal}`;
 	const zenith = readFileSync(`${prefix}-zenith.txt`, "utf8")
@@ -3175,6 +3176,8 @@ for (const [site, source, ordinal, start, stride] of [
 	const timingRows: number[][] = [];
 	assert.equal(zenith.length, readings.length);
 	const differences: number[] = [];
+	const stationGaps: number[] = [];
+	const pairedResiduals: number[] = [];
 	let maxDelta = 0;
 	for (const [index, line] of readings.entries()) {
 		const row = line.split(" ").map(Number);
@@ -3245,10 +3248,18 @@ for (const [site, source, ordinal, start, stride] of [
 		if (timing)
 			timingRows.push([meanFlux(-60) - global, meanFlux(60) - global]);
 		residuals.push(flux - global);
-		const [h, m, up, qu, shortwave, qs] = net[index].split(" ").map(Number);
+		minutes.push(hour * 60 + minute);
+		const fields = net[index].trim().split(/\s+/).map(Number);
+		assert(fields.length === 6 && fields.every(Number.isFinite));
+		const [h, m, up, qu, shortwave, qs] = fields;
 		assert.equal(h, hour);
 		assert.equal(m, minute);
-		if (qu === 0 && qs === 0) differences.push(Math.abs(flux - up - shortwave));
+		if (qu === 0 && qs === 0) {
+			const reconstructed = shortwave + up;
+			differences.push(flux - reconstructed);
+			stationGaps.push(reconstructed - global);
+			pairedResiduals.push(flux - global);
+		}
 		const angle = zenith[index];
 		assert(angle >= 0 && angle <= 90);
 		const projected =
@@ -3260,7 +3271,17 @@ for (const [site, source, ordinal, start, stride] of [
 	assert.equal(residuals.length + excluded.length, 49);
 	const mean = (values: number[]) =>
 		values.reduce((a, b) => a + b, 0) / values.length;
+	assert(differences.length >= 40);
+	const pairedBias = mean(pairedResiduals);
+	const projectionBias = mean(differences);
+	const stationGap = mean(stationGaps);
+	assert(Math.abs(pairedBias - projectionBias - stationGap) < 1e-9);
+	const netMaxDeltaWm2 = Math.max(...differences.map(Math.abs));
 	const bias = mean(residuals);
+	// Sensitivity only. Acceptance always uses the complete quality mask.
+	const omittedBias = residuals.map((value) =>
+		Math.abs((bias * residuals.length - value) / (residuals.length - 1)),
+	);
 	const mae = mean(residuals.map(Math.abs));
 	const id = site + ordinal;
 	if (timing) {
@@ -3300,11 +3321,21 @@ for (const [site, source, ordinal, start, stride] of [
 		biasWm2: bias,
 		maeWm2: mae,
 		status,
-		netMaxDeltaWm2: Math.max(...differences),
+		netMaxDeltaWm2,
+		pairedSamples: differences.length,
+		pairedBiasWm2: pairedBias,
+		projectionBiasWm2: projectionBias,
+		stationGapWm2: stationGap,
+		minAbsBiasOmittingOneWm2: Math.min(...omittedBias),
+		biasFlipMinutesUTC: minutes.filter(
+			(_, i) =>
+				omittedBias[i] > limits.absoluteBiasWm2 !==
+				Math.abs(bias) > limits.absoluteBiasWm2,
+		),
 		stationZenithBiasWm2: mean(stationResiduals),
 		zenithMaxDeltaWm2: maxDelta,
 	});
-	assert(differences.length >= 40 && Math.max(...differences) <= 1);
+	assert(netMaxDeltaWm2 <= 1);
 	assert(maxDelta < 1);
 }
 const misses = results.filter((r) => r.status !== "passed").map((r) => r.id);

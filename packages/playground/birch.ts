@@ -1,4 +1,51 @@
 import * as T from "three";
+// Attach petioles only where a retained triangle meets removed foliage.
+export function splitCanopy(
+	index: T.BufferAttribute,
+	green: Uint8Array,
+	position: T.BufferGeometry["attributes"][string],
+) {
+	const bark: number[] = [];
+	const removed = new Set<number>();
+	for (let i = 0; i < index.count; i += 3) {
+		const a = index.getX(i),
+			b = index.getX(i + 1),
+			c = index.getX(i + 2);
+		if (green[a] + green[b] + green[c] < 2) bark.push(a, b, c);
+		else removed.add(a).add(b).add(c);
+	}
+	// Join UV seams by position while keeping the original textured indices.
+	const points = new Map<string, number>();
+	const parent = Int32Array.from(green, (_, i) => i);
+	function root(i: number) {
+		while (parent[i] !== i) {
+			parent[i] = parent[parent[i]];
+			i = parent[i];
+		}
+		return i;
+	}
+	if (!bark.length) throw Error("No shared birch attachment vertices");
+	let base = bark[0];
+	for (const i of bark) {
+		const key = [position.getX(i), position.getY(i), position.getZ(i)].join(
+			",",
+		);
+		const other = points.get(key);
+		if (other === undefined) points.set(key, i);
+		else parent[root(i)] = root(other);
+		if (position.getY(i) < position.getY(base)) base = i;
+	}
+	for (let i = 0; i < bark.length; i += 3) {
+		const first = root(bark[i]);
+		parent[root(bark[i + 1])] = first;
+		parent[root(bark[i + 2])] = first;
+	}
+	const trunk = root(base);
+	const connected = bark.filter((i) => root(i) === trunk);
+	const anchors = [...new Set(connected)].filter((i) => removed.has(i));
+	if (!anchors.length) throw Error("No shared birch attachment vertices");
+	return { bark: connected, anchors };
+}
 
 // Tripo baked foliage and bark into one texture. Sample at vertices before
 // removing green faces, so adjacent islands in the UV atlas stay separate.
@@ -25,23 +72,14 @@ export function cutBirch(
 			pixels[k + 1] > pixels[k] * 0.96 && pixels[k + 1] > pixels[k + 2] * 1.18,
 		);
 	}
-	const bark = [],
-		anchors: T.Vector3[] = [];
-	const index = geometry.index!;
-	for (let i = 0; i < index.count; i += 3) {
-		const a = index.getX(i),
-			b = index.getX(i + 1),
-			c = index.getX(i + 2);
-		if (green[a] + green[b] + green[c] < 2) bark.push(a, b, c);
-		else if (i % 36 === 0)
-			anchors.push(
-				new T.Vector3()
-					.fromBufferAttribute(position, a)
-					.applyMatrix4(transform),
-			);
-	}
-	if (!anchors.length || !bark.length)
-		throw Error("Birch texture separation failed");
+	const { bark, anchors: indices } = splitCanopy(
+		geometry.index!,
+		green,
+		position,
+	);
+	const anchors = indices.map((i) =>
+		new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(transform),
+	);
 	geometry.setIndex(bark);
 	const blade = new T.BufferGeometry();
 	blade.setAttribute(

@@ -214,7 +214,7 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F88 | Inspect one live Three.js world | F15,F46 | LAB-7 | [Alpine Valley](../../packages/playground/world.ts) and [browser replay](../../benchmarks/valley.ts). Shared presentation with separate contact domains. Physical GPU measurements remain open. |
 | F89 | Audit browser SDK calls in Monaco | F88 | LAB-8 | [Read-only viewer](../../packages/playground/audit.ts) and [source allowlist](../../packages/playground/build.ts). Check source equality and every call-site target on each build. |
 | F90 | Download the models and complete offline playground | F88,F89 | LAB-9 | [Archive builder](../../packages/playground/build.ts). Verify GLBs and source after extraction. Check the published ZIP against the build independently of the SDK registry. |
-| F91 | Resolve birch geometry and material detail | F88 | LAB-10 | [Mesh separation and two-sided leaf shader](../../packages/playground/birch.ts). Render-only prototype. Petiole attachment, physical response and independent visual acceptance remain open. |
+| F91 | Resolve birch geometry and material detail | F88 | LAB-10 | [Mesh separation and two-sided leaf shader](../../packages/playground/birch.ts). Render-only prototype. [Attachment checks](../../benchmarks/birch.test.ts) cover disconnected fragments and UV seams. Physical response and independent visual acceptance remain open. |
 | F92 | Install the experimental SDK as a consumer | F14,F19 | LAB-11 | [Package manifest](../../packages/playground/package.json). [Registry installation, removal and reinstall](GETTING-STARTED.md#registry-verification) verified for 0.0.1. Stable release approval remains open. |
 
 ### Alpine Valley verification

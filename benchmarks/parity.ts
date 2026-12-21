@@ -165,7 +165,7 @@ try {
 	}
 	const first = report.rows
 		.filter((row) => row.verdict === "fail")
-		.sort((a, b) => a.tick - b.tick)[0];
+		.sort((a, b) => Number(a.tick) - Number(b.tick))[0];
 	report.verdict = first ? "fail" : "pass";
 	if (first) console.error("First mismatch", first);
 } catch (error) {

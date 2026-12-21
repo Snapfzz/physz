@@ -91,6 +91,12 @@ pub struct Motion {
     committed: Vec<f64>,
     candidate: Vec<f64>,
     staged: bool,
+    // None runs the full solver. Only replacements can change acceleration
+    // or spin. A body under gravity remains active even at an apex or on a bed.
+    active: Option<Vec<usize>>,
+    pending: Option<Vec<usize>>,
+    replacing: bool,
+    reuse: bool,
 }
 
 impl Motion {
@@ -117,12 +123,45 @@ impl Motion {
         if hz == 0 || !source.len().is_multiple_of(14) {
             return None;
         }
-        self.candidate.clear();
-        self.candidate.reserve(source.len());
-        for row in source.as_chunks::<14>().0 {
-            self.candidate
-                .extend(step(row[..13].try_into().ok()?, row[13], hz)?);
-            self.candidate.push(row[13]);
+        self.replacing = replacement.is_some();
+        self.reuse = false;
+        let rows = source.as_chunks::<14>().0;
+        if let Some(active) = &self.active
+            && !self.replacing
+            && beds.is_empty()
+        {
+            if active.is_empty() {
+                self.reuse = true;
+                self.staged = true;
+                return Some(source);
+            }
+            self.candidate.clear();
+            self.candidate.extend_from_slice(source);
+            for &i in active {
+                let row = rows[i];
+                let next = step(row[..13].try_into().ok()?, row[13], hz)?;
+                self.candidate[14 * i..14 * i + 13].copy_from_slice(&next);
+            }
+        } else {
+            self.candidate.clear();
+            self.candidate.reserve(source.len());
+            for row in rows {
+                self.candidate
+                    .extend(step(row[..13].try_into().ok()?, row[13], hz)?);
+                self.candidate.push(row[13]);
+            }
+        }
+        if self.replacing {
+            let mut active = Vec::new();
+            for (i, row) in rows.iter().enumerate() {
+                if row[3..6].iter().chain(&row[10..]).any(|&x| x != 0.) {
+                    active.push(i);
+                    if active.len() > rows.len() / 4 {
+                        break;
+                    }
+                }
+            }
+            self.pending = (active.len() <= rows.len() / 4).then_some(active);
         }
         let (contacts, tail) = beds.as_chunks::<3>();
         if !tail.is_empty() {
@@ -162,7 +201,12 @@ impl Motion {
         if !self.staged {
             return false;
         }
-        std::mem::swap(&mut self.committed, &mut self.candidate);
+        if !self.reuse {
+            std::mem::swap(&mut self.committed, &mut self.candidate);
+        }
+        if self.replacing {
+            self.active = self.pending.take();
+        }
         self.staged = false;
         true
     }

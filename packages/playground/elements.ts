@@ -28,10 +28,10 @@ let key: keyof typeof scenes = "fire",
 	last = performance.now();
 // Read unrounded state only when a replay observer requests it.
 Object.defineProperty(canvas, "physicalSnapshot", {
- get() {
- const {power, kg, c, energy, seconds}=active;
- return {power, kg, c, energy, seconds};
- },
+	get() {
+		const { power, kg, c, energy, seconds } = active;
+		return { power, kg, c, energy, seconds };
+	},
 });
 function render() {
 	const { power, motion, c, kg, energy, seconds } = active;

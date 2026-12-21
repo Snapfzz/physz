@@ -135,21 +135,23 @@ try {
 			const initial = await capture();
 			let prior: Buffer | undefined;
 			let reference: unknown[] | undefined;
- for (let run = 0; run < 3; run++) {
- if(run===2) await motion.locator("#motion").fill("100");
- const trace: unknown[]=[];
- await motion.evaluate(() => {
+			for (let run = 0; run < 3; run++) {
+				if (run === 2) await motion.locator("#motion").fill("100");
+				const trace: unknown[] = [];
+				await motion.evaluate(() => {
 					document.getElementById("reset")!.click();
 					document.getElementById("play")!.click();
 				});
 				for (let frame = 0; frame < 8; frame++) {
- await motion.clock.fastForward(250);
- const state=await motion.evaluate(()=>Reflect.get(document.querySelector("canvas")!,"physicalSnapshot"));
- assert.equal(state.seconds,15*(frame+1));
- trace.push(state);
- }
- if(reference) assert.deepEqual(trace,reference);
- else reference=trace;
+					await motion.clock.fastForward(250);
+					const state = await motion.evaluate(() =>
+						Reflect.get(document.querySelector("canvas")!, "physicalSnapshot"),
+					);
+					assert.equal(state.seconds, 15 * (frame + 1));
+					trace.push(state);
+				}
+				if (reference) assert.deepEqual(trace, reference);
+				else reference = trace;
 				await motion.evaluate(() => document.getElementById("play")!.click());
 				assert.equal(await motion.innerText("#elapsed"), "2:00");
 				const reading = await motion.innerText("#second");
@@ -162,7 +164,12 @@ try {
 				}
 				const evolved = await capture();
 				assert.ok(!initial.equals(evolved), scene + " stayed static");
-				if (prior) assert.equal(prior.equals(evolved),run===1,scene+" replay or appearance mismatch");
+				if (prior)
+					assert.equal(
+						prior.equals(evolved),
+						run === 1,
+						scene + " replay or appearance mismatch",
+					);
 				prior = evolved;
 				if (run === 0)
 					motionChecks.push({ scene, width, reading, seconds: 120, trace });

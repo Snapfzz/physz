@@ -26,6 +26,15 @@ struct Constraint {
     slot: usize,
 }
 
+fn normal(a: Sphere, b: Sphere) -> Option<Vector> {
+    let delta = [0, 1, 2].map(|k| b[k] - a[k]);
+    let length = delta[0].hypot(delta[1]).hypot(delta[2]);
+    if !touching(a, b) || !length.is_normal() {
+        return None;
+    }
+    Some(delta.map(|v| v / length))
+}
+
 fn speed(a: Vector, b: Vector, n: Vector) -> f64 {
     (0..3).map(|k| (b[k] - a[k]) * n[k]).sum()
 }
@@ -103,6 +112,7 @@ impl ContactExchange {
         }
         tick.checked_add(1)?;
         let (ids, pairs) = Self::contacts(bodies, owners, limit)?;
+        let quiet: Vec<_> = bodies.values().map(|b| b.velocity_mps == [0.; 3]).collect();
         let edges = pairs.as_chunks::<2>().0;
         if edges.is_empty() {
             return Some(Vec::new());
@@ -122,6 +132,31 @@ impl ContactExchange {
         let run = |lane| {
             let mut results = Vec::new();
             for group in jobs.iter().skip(lane).step_by(lanes) {
+                // With zero input velocity, zero impulse solves every normal.
+                // No sleep state survives this call. Still reject undefined normals.
+                if group.iter().flatten().all(|&i| quiet[i as usize]) {
+                    let mut members = Vec::with_capacity(group.len() * 2);
+                    for &[a, b] in group {
+                        let pair = [ids[a as usize], ids[b as usize]];
+                        let [x, y] = pair.map(|id| bodies[&id].sphere);
+                        normal(x, y)?;
+                        members.extend(pair);
+                    }
+                    members.sort_unstable();
+                    members.dedup();
+                    let mut output = BTreeMap::new();
+                    for id in members {
+                        let worker = owners[&id];
+                        let inbox = output.entry(worker).or_insert_with(|| Inbox {
+                            tick: tick + 1,
+                            worker,
+                            impulses: Vec::new(),
+                        });
+                        inbox.impulses.push((id, [0.; 3]));
+                    }
+                    results.extend(output.into_values());
+                    continue;
+                }
                 let mut slots = Self::slots(tick, &ids, group, owners);
                 results.extend(Self::solve_normals(
                     tick,
@@ -200,17 +235,12 @@ impl ContactExchange {
                     });
                 }
                 let [a, b] = pair.map(|id| bodies[&id].sphere);
-                let delta = [0, 1, 2].map(|k| b[k] - a[k]);
-                let length = delta[0].hypot(delta[1]).hypot(delta[2]);
-                if !touching(a, b) || !length.is_normal() {
-                    return None;
-                }
                 let rows = pair.map(|id| indices[&id]);
                 contacts.push(Constraint {
                     pair,
                     rows,
                     inv: masses[rows[0]].recip() + masses[rows[1]].recip(),
-                    normal: delta.map(|v| v / length),
+                    normal: normal(a, b)?,
                     lambda: 0.,
                     slot,
                 });

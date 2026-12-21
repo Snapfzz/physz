@@ -2067,3 +2067,14 @@ also rejected water@1. All three paths passed water@2, including the SDK
 full-interval control. The candidate passed with the legacy regression
 expectation. Rust and WASM share a solver, so these checks add integration
 coverage only. Default property acceptance remains open.
+
+## 2026-12-21 · F80 · Station score replay
+
+At 3867abe on gumpbox-dev, `bun run release:check` preserved the paired
+closure report byte for byte. The [archived minute fluxes](../../benchmarks/results/solar-release-3867abe.jsonl)
+cover all 342 retained station observations. Run
+`bun test ./benchmarks/solar-release.test.ts` to rescore them against
+the seven fixtures without a simulation. All seven bias and MAE values
+reproduced exactly. The three bias failures remain dra173, dra180 and
+gwn173. This checks scoring and alignment on the existing sample.
+It adds no calibration data or independent model.

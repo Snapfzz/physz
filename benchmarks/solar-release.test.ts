@@ -60,3 +60,16 @@ test("SURFRAD release checks numbers and matching timing evidence independently 
 	timing.pop();
 	expect(check).toThrow();
 });
+
+test("replay all 342 measured comparisons before reporting failed cases", () => {
+	const records = readFileSync(
+		"benchmarks/results/solar-release-3867abe.jsonl",
+		"utf8",
+	)
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line));
+	expect(() => verifySolarRelease(records)).toThrow(
+		/Failed solar cases: dra173, dra180, gwn173/,
+	);
+});

@@ -272,3 +272,19 @@ stepping, vertical position against constant acceleration, and both ends
 of every thermal pair against analytic relaxation. These checks run outside
 the timing window. Neither run measures collisions, rendering or a frame
 budget for a combined scene.
+
+### Water phase boundary control
+
+Run `cargo test --locked -p physz-thermal --test schedules` and
+`node benchmarks/sdk.ts` after the SDK build. Heat 1 kg from 80 °C at
+1000 W in 0 °C air. The 5 W/K loss gives an equilibrium of 200 °C.
+Integrating the two bands gives seconds to boil as
+`(C80 ln(120/110) + C90 ln(110/100)) / 5`, with capacities in J/(kg K).
+Use 4184 for both bands in water@1 and 4200.747 and 4210.174 in water@2.
+
+One second before boiling the full mass must remain below 100 °C.
+At boiling, the remaining 500 W consumes 1 kg in 4512 s using the
+model's 2256000 J/kg. Check the boiling instant and offsets of 1, 2256,
+4512 and 4513 s. Keep mass nonnegative throughout. This verifies the
+integration of declared coefficients. The independent NIST comparison
+still governs property acceptance.

@@ -145,12 +145,29 @@ fn water_boiling_boundaries() {
         (Water::advance_v2, 4200.747, 4210.174),
     ] {
         let boil = (low * 1.2_f64.ln() + (high - low) * 1.1_f64.ln()) / 5.;
-        let sample = |t| advance(Water { kg: 1., celsius: 80. }, 1000., 0., t).unwrap();
+        let sample = |t| {
+            advance(
+                Water {
+                    kg: 1.,
+                    celsius: 80.,
+                },
+                1000.,
+                0.,
+                t,
+            )
+            .unwrap()
+        };
         let before = sample(boil - 1.);
         assert!(before.celsius < 100.);
         assert_eq!(before.kg, 1.);
         let dry = 2_256_000. / 500.;
-        for (elapsed, mass) in [(0., 1.), (1., 1. - 1. / dry), (dry / 2., 0.5), (dry, 0.), (dry + 1., 0.)] {
+        for (elapsed, mass) in [
+            (0., 1.),
+            (1., 1. - 1. / dry),
+            (dry / 2., 0.5),
+            (dry, 0.),
+            (dry + 1., 0.),
+        ] {
             let state = sample(boil + elapsed);
             assert!((state.celsius - 100.).abs() < 1e-10);
             assert!((state.kg - mass).abs() < 1e-12);

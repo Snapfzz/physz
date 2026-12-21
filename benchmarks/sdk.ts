@@ -293,13 +293,17 @@ for (const [profile, low, high] of [
 ] as const) {
 	const boil = (low * Math.log(1.2) + (high - low) * Math.log(1.1)) / 5;
 	const dry = 2_256_000 / 500;
-	const sample = (t: number) => heat.sample({ kg: 1, c: 80 }, 1000, 0, t, profile);
+	const sample = (t: number) =>
+		heat.sample({ kg: 1, c: 80 }, 1000, 0, t, profile);
 	const before = sample(boil - 1);
 	assert(before.c < 100 && before.kg === 1);
 	for (const elapsed of [0, 1, dry / 2, dry, dry + 1]) {
 		const state = sample(boil + elapsed);
 		assert(Math.abs(state.c - 100) < 1e-10);
-		assert(state.kg >= 0 && Math.abs(state.kg - Math.max(0, 1 - elapsed / dry)) < 1e-12);
+		assert(
+			state.kg >= 0 &&
+				Math.abs(state.kg - Math.max(0, 1 - elapsed / dry)) < 1e-12,
+		);
 	}
 }
 const boiled = heat.sample({ kg: 1, c: 100 }, 800, 20, 564, "water@2");

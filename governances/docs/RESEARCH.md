@@ -2644,6 +2644,16 @@ and reconstruct the conjugate half by symmetry before dividing by sqrt(r).
 Use deep-water ω² = 9.81k + 0.072k³/1000 in SI units with ν = 1e-6 m²/s.
 The approximation is weak at small kr. No claim of exact Hankel inversion.
 
+[Section III](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=3)
+reports 70 dyn/cm (0.070 N/m) for tap water. At fixed 120 ms and
+1200 rad/m cutoff, substituting that measurement alone yields signed
+slope RMSE 0.0062264 and 0.0062279 on the coarse and fine grids.
+Both troughs remain at 131 mm versus 128 mm traced. The reported
+[40 ms uncertainty](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=5)
+concerns absolute impact timing at 25 frames/s. Three frame periods give
+120 ms nominally. Their jitter is not established by that uncertainty.
+
+The following results retain the original 0.072 N/m control.
 At 141 points spaced 1 mm apart the stationary RMSE was 0.0089803.
 For 120 ms, midpoint quadrature at 0.5 mm and 4 rad/m gave 0.0064725.
 Halving both steps gave 0.0064739. Lowering the cutoff from 1200 to

@@ -98,13 +98,13 @@ fn trace(points: &[(f64, f64)], r: f64) -> f64 {
     (zero - y) / 780.
 }
 
-fn profile(dt: f64, dk: f64, divisions: i32, cutoff: f64) -> Vec<f64> {
+fn profile(dt: f64, dk: f64, divisions: i32, cutoff: f64, sigma: f64) -> Vec<f64> {
     let dr = 0.14 / f64::from(divisions);
     let radius = |j: i32| 0.06 + dr * (f64::from(j) + 0.5);
     let mut out = vec![0.; 141];
     for m in 0..(cutoff / dk) as usize {
         let k = (m as f64 + 0.5) * dk;
-        let phase = (9.81 * k + 0.072 * k.powi(3) / 1000.).sqrt() * dt;
+        let phase = (9.81 * k + sigma * k.powi(3) / 1000.).sqrt() * dt;
         let damping = (-2e-6 * k * k * dt).exp();
         let (mut re, mut im) = (0., 0.);
         for j in 0..divisions {
@@ -159,7 +159,7 @@ fn main() {
         (0.08, 2., 560, 1200.),
         (0.16, 2., 560, 1200.),
     ] {
-        let p = profile(dt, dk, n, k);
+        let p = profile(dt, dk, n, k, 0.072);
         assert!(p.iter().all(|v| v.is_finite()));
         println!(
             "dt={dt} dk={dk} n={n} cutoff={k} trough={} mm RMSE {:.7}",
@@ -167,17 +167,26 @@ fn main() {
             rmse(&p)
         );
     }
+    // Craeye et al. measured 70 dyn/cm for the fresh water in Fig. 3.
+    for (dk, n) in [(4., 280), (2., 560)] {
+        let p = profile(0.12, dk, n, 1200., 0.070);
+        println!(
+            "sigma=0.070 dk={dk} trough={} mm RMSE {:.7}",
+            trough(&p),
+            rmse(&p)
+        );
+    }
     // Sensitivity only. The scored interval stays fixed at 120 ms.
     for ms in 80..=160 {
-        let p = profile(f64::from(ms) / 1000., 2., 560, 1200.);
+        let p = profile(f64::from(ms) / 1000., 2., 560, 1200., 0.072);
         println!("ms={ms} trough_mm={} RMSE {:.7}", trough(&p), rmse(&p));
     }
 }
 
 #[test]
 fn transfer_regression() {
-    let fine = profile(0.12, 2., 560, 1200.);
-    let coarse = profile(0.12, 4., 280, 1200.);
+    let fine = profile(0.12, 2., 560, 1200., 0.072);
+    let coarse = profile(0.12, 4., 280, 1200., 0.072);
     let mut stationary = 0.;
     let mut propagated = 0.;
     for (i, (&a, &b)) in fine.iter().zip(&coarse).enumerate() {
@@ -188,8 +197,18 @@ fn transfer_regression() {
         assert!((a - b).abs() < 1e-4);
     }
     assert!(propagated < stationary);
+    for (dk, n, reference) in [(4., 280, 0.0062264), (2., 560, 0.0062279)] {
+        let measured = profile(0.12, dk, n, 1200., 0.070);
+        let error = measured
+            .iter()
+            .enumerate()
+            .map(|(i, x)| (x - trace(LATE, (60 + i) as f64 / 1000.)).powi(2))
+            .sum::<f64>();
+        assert!(((error / 141.).sqrt() - reference).abs() < 1e-7);
+        assert!(measured.iter().all(|&s| s >= measured[131 - 60]));
+    }
     for ms in [91, 92, 126, 127] {
-        let error = profile(f64::from(ms) / 1000., 2., 560, 1200.)
+        let error = profile(f64::from(ms) / 1000., 2., 560, 1200., 0.072)
             .iter()
             .enumerate()
             .map(|(i, x)| (x - trace(LATE, (60 + i) as f64 / 1000.)).powi(2))

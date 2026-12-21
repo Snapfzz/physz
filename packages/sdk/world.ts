@@ -9,6 +9,7 @@ import {
 } from "./application.js";
 import {
 	createMotion,
+	createParcelLedger,
 	massProperties,
 	registryEdit,
 	spherePairs,
@@ -56,10 +57,12 @@ export type Simulation = Header & {
 	clock: { hz: number; dispatch: "fixed" | "elapsed"; maxCatchUp?: number };
 	modules: { provider: Provider; config: Record<string, never> }[];
 	links?: Link[];
+	parcelLedger?: string[];
 };
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
+	| { convert: string[] }
 	| { insert: Entity }
 	| { remove: Handle }
 	| { replace: Handle; with: Entity }
@@ -305,7 +308,27 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 	};
 }
 type Body = ReturnType<typeof entity> & { generation: number };
-type Snapshot = { bodies: Body[]; links: Link[]; serial: number };
+type Snapshot = {
+	bodies: Body[];
+	links: Link[];
+	serial: number;
+	parcels?: Record<string, string[]>;
+};
+
+function ledgerWords(values: string[]) {
+	requireAt(Array.isArray(values), "parcelLedger");
+	return BigInt64Array.from(values, (word) => {
+		requireAt(
+			typeof word === "string" &&
+				word.length <= 20 &&
+				/^(0|-?[1-9][0-9]*)$/.test(word),
+			"parcelLedger.word",
+		);
+		const n = BigInt(word);
+		requireAt(BigInt.asIntN(64, n) === n, "parcelLedger.range");
+		return n;
+	});
+}
 function header(w: Header) {
 	requireAt(w?.schemaVersion === 2, "schemaVersion");
 	label(w.id, "id");
@@ -408,7 +431,7 @@ function integrate(
 function prepare(input: Simulation) {
 	const w = structuredClone(input);
 	header(w);
-	keys(w, "$", "schemaVersion id profile mode entities modules clock links");
+	keys(w, "$", "schemaVersion id profile mode entities modules clock links parcelLedger");
 	requireAt(w.mode === "simulation", "mode");
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
 	const { hz, dispatch, maxCatchUp = hz } = w.clock;
@@ -444,6 +467,20 @@ function prepare(input: Simulation) {
 		],
 		true,
 	);
+	const packed = w.parcelLedger === undefined ? null : ledgerWords(w.parcelLedger);
+	if (packed) {
+		try {
+			createParcelLedger(packed).free();
+		} catch (cause) {
+			throw TypeError("Invalid world input at parcelLedger", { cause });
+		}
+		initial.parcels = {};
+		for (let i = 5; i < packed.length; i += 16)
+			initial.parcels[String(packed[i])] = Array.from(
+				packed.subarray(i + 1, i + 16),
+				String,
+			);
+	}
 	const gravity = w.profile === "earth-vacuum@1" ? -9.81 : 0;
 	const config = freeze({
 		definition: w,
@@ -484,7 +521,12 @@ function prepare(input: Simulation) {
 		for (const b of previous.bodies) addBody(0, b, b.generation);
 		for (const l of previous.links) addLink(1, l);
 		for (const [index, c] of changes.entries()) {
-			keys(c, "edit", "insert connect disconnect remove replace with");
+			keys(c, "edit", "insert connect disconnect remove replace with convert");
+			if ("convert" in c) {
+				keys(c, "edit", "convert");
+				requireAt(packed && ledgerWords(c.convert).length === 22, "edit.convert");
+				continue;
+			}
 			if ("insert" in c) {
 				keys(c, "edit", "insert");
 				addBody(
@@ -545,16 +587,20 @@ function prepare(input: Simulation) {
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: "4",
+			revision: packed ? "5" : "4",
 			phase: "integration",
 			config,
 			create() {
 				motion = createMotion();
+				const ledger = packed ? createParcelLedger(packed) : null;
 				return {
 					shareUnchanged: true,
-					dispose: () => motion.free(),
+					dispose() {
+						ledger?.free();
+						motion.free();
+					},
 					initial,
-					update({ previous, commands, tick }) {
+					update({ previous, commands, tick, emit }) {
 						requireAt(commands.length <= 1, "edit.batch");
 						const changes = commands[0] ?? [];
 						requireAt(Array.isArray(changes), "edit");
@@ -570,6 +616,27 @@ function prepare(input: Simulation) {
 									),
 								};
 						integrate(s, gravity, hz, motion, tick === 1 || changes.length > 0);
+						if (ledger) {
+							const rows = (changes as Edit[]).flatMap((edit) =>
+								"convert" in edit ? [edit.convert] : [],
+							);
+							const words = ledgerWords([String(tick - 1), String(tick), ...rows.flat()]);
+							const result = ledger.commit(words);
+							const parcels = prior.parcels!;
+							s.parcels = rows.length ? { ...parcels } : parcels;
+							for (const [i, row] of rows.entries()) {
+								const start = i * 20;
+								const parcel = row[0];
+								s.parcels[parcel] = row.slice(2, 17);
+								emit({
+									kind: "conversion",
+									parcel,
+									change: row,
+									previous: Array.from(result.subarray(start, start + 15), String),
+									residual: Array.from(result.subarray(start + 15, start + 20), String),
+								});
+							}
+						}
 						return s;
 					},
 				};

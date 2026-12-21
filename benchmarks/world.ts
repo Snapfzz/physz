@@ -642,3 +642,40 @@ try {
 } finally {
 	ledger.free();
 }
+
+const parcelWorld = { ...input, parcelLedger: Array.from(initialLedger, String) };
+const convert = Array.from(conversion.slice(2), String);
+const parcelId = convert[0];
+const coupled = createWorld(parcelWorld);
+try {
+	const initial = coupled.readState();
+	const converted = coupled.step([{ convert }]);
+	assert.deepEqual(converted.events, [
+		{
+			source: "entities",
+			event: {
+				kind: "conversion",
+				parcel: parcelId,
+				change: convert,
+				previous: Array.from(receipt.slice(0, 15), String),
+				residual: Array.from(receipt.slice(15), String),
+			},
+		},
+	]);
+	const expected = { [parcelId]: Array.from(committed.slice(1), String) };
+	const next = coupled.step();
+	assert.deepEqual((next.state.entities as { parcels: unknown }).parcels, expected);
+	assert.deepEqual(replayWorld(parcelWorld, coupled.recording()), next);
+	coupled.reset();
+	assert.deepEqual(coupled.readState(), initial);
+	const invalid = convert.slice();
+	invalid[21] = "9223372036854775808";
+	assert.throws(() => coupled.step([{ convert: invalid }]), /parcelLedger.range/);
+	const before = coupled.readState();
+	assert.throws(() => coupled.step([{ convert }, { convert }]), /Fault/);
+	assert.deepEqual(coupled.readState(), before);
+	coupled.reset();
+	assert.deepEqual(coupled.step([{ convert }]), converted);
+} finally {
+	coupled.dispose();
+}

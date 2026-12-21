@@ -47,6 +47,28 @@ pub fn field(input: &[f64]) -> Option<Vec<f64>> {
     let b = decay.exp() * b + radius * s;
     let mut out = Vec::with_capacity(points.len() + 2);
     out.extend([a, b]);
+    evaluate([kx, kz, mean, sd, a, b], points, out)
+}
+
+/// Sample committed coefficients without advancing time or consuming randomness.
+/// kx, kz, mean, sd, a, b then one or more x,z pairs in metres.
+pub fn sample(input: &[f64]) -> Option<Vec<f64>> {
+    let (&params, coords) = input.split_first_chunk::<6>()?;
+    let (points, tail) = coords.as_chunks::<2>();
+    if points.is_empty()
+        || !tail.is_empty()
+        || params[3] < 0.
+        || !input.iter().all(|v| v.is_finite())
+    {
+        return None;
+    }
+    evaluate(params, points, Vec::with_capacity(points.len()))
+}
+fn evaluate(
+    [kx, kz, mean, sd, a, b]: [f64; 6],
+    points: &[[f64; 2]],
+    mut out: Vec<f64>,
+) -> Option<Vec<f64>> {
     for &[x, z] in points {
         let (s, c) = (kx * x + kz * z).sin_cos();
         out.push(mean + sd * (a * c + b * s));
@@ -119,4 +141,7 @@ fn field_v1() {
         assert!((a - b).abs() < 1e-12);
     }
     assert!(field(&v[..15]).is_none());
+    let input = [&v[6..10], &out[..2], &v[12..16]].concat();
+    assert_eq!(sample(&input).unwrap(), out[2..]);
+    assert!(sample(&input[..9]).is_none());
 }

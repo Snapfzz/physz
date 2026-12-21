@@ -544,6 +544,10 @@ pub fn ripple(input: &[f64]) -> Result<Vec<f64>, String> {
 pub fn field(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::field::field(input).ok_or_else(|| "Invalid field".into())
 }
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn field_sample(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::field::sample(input).ok_or_else(|| "Invalid field".into())
+}
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_velocity(input: &[f64]) -> Result<Vec<f64>, String> {

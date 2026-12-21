@@ -277,6 +277,8 @@ PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out,
 PhysZStatus physz_v1_ripple(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* seed, stream, tick, substep, dt, tau, kx, kz, mean, sd, prior a,b then x,z pairs. Output a,b and samples. */
 PhysZStatus physz_v1_field(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* kx, kz, mean, sd, a, b then x,z pairs. Output one value per point. */
+PhysZStatus physz_v1_field_sample(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Area m², depth m, porosity, film/pore/rain m³, intake/drain m/s, evaporation demand m³, seconds.
    Returns film, pore, infiltration, recharge, evaporation in m³ and pore saturation. */
 PhysZStatus physz_v1_soil_step(const double input[10], double out[6]);

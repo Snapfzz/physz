@@ -24,6 +24,7 @@ import {
 	erosion,
 	face_sweep,
 	field,
+	field_sample,
 	flight_batch,
 	flight_step,
 	friction,
@@ -429,3 +430,4 @@ export const wavesStep: (input: Float64Array) => Float64Array = waves;
 export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;
 export const rippleProfile: (input: Float64Array) => Float64Array = ripple;
 export const fieldStep: (input: Float64Array) => Float64Array = field;
+export const sampleField: (input: Float64Array) => Float64Array = field_sample;

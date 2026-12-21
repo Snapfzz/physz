@@ -5,6 +5,7 @@ import {
 	fieldStep,
 	observedElevation,
 	runoffStep,
+	sampleField,
 	soilStep,
 	solveBasin,
 	storageBalance,
@@ -1013,6 +1014,72 @@ export function correlatedField(config: {
 					return sample(prior.tick + 1, prior.a, prior.b, points);
 				},
 			};
+		},
+	};
+}
+
+/** Bounded LRU for one committed field. Integer tile indices locate regular
+ * x,z grids. Discard this view when the field advances. */
+export function fieldTiles(
+	checkpoint: { identity: string; tick: number; a: number; b: number },
+	pitchM: number,
+	side: number,
+	limit: number,
+) {
+	const { identity, tick, a, b } = checkpoint;
+	const params = JSON.parse(identity);
+	requireValue(
+		Array.isArray(params) && params.length === 11 && params[0] === "field-v1",
+		"field identity",
+	);
+	const [kx, kz, mean, sd] = params.slice(7);
+	numbers(a, b, kx, kz, mean, sd, pitchM);
+	requireValue(
+		Number.isSafeInteger(tick) &&
+			tick >= 0 &&
+			tick <= 4294967295 &&
+			sd >= 0 &&
+			pitchM > 0 &&
+			Number.isInteger(side) &&
+			side >= 1 &&
+			side <= 1024 &&
+			Number.isSafeInteger(limit) &&
+			limit > 0,
+		"tile parameters",
+	);
+	const tiles = new Map<string, Float64Array>();
+	return {
+		get resident() {
+			return tiles.size;
+		},
+		read(x: number, z: number) {
+			requireValue(
+				[x, z].every(
+					(i) =>
+						Number.isSafeInteger(i) &&
+						Number.isSafeInteger(i * side) &&
+						Number.isSafeInteger(i * side + side - 1),
+				),
+				"tile index",
+			);
+			const key = x + "," + z;
+			let data = tiles.get(key);
+			if (data) tiles.delete(key);
+			else {
+				const packed = new Float64Array(6 + 2 * side * side);
+				packed.set([kx, kz, mean, sd, a, b]);
+				for (let i = 0; i < side * side; i++) {
+					packed[6 + 2 * i] = (x * side + (i % side)) * pitchM;
+					packed[7 + 2 * i] = (z * side + Math.floor(i / side)) * pitchM;
+				}
+				data = sampleField(packed);
+				if (tiles.size === limit) tiles.delete(tiles.keys().next().value!);
+			}
+			tiles.set(key, data);
+			return data.slice();
+		},
+		has(x: number, z: number) {
+			return tiles.has(x + "," + z);
 		},
 	};
 }

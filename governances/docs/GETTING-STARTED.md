@@ -313,3 +313,13 @@ submitting them again. A rejected input that remains in the log can fail
 again. The Playground explicitly removes the rejected next tick before
 retrying. Reattach host listeners after recovery. Render pacing, pause
 state and fractional elapsed time are outside this fixed-step contract.
+
+### Read a field without stepping the application
+
+Import `fieldTiles` from `@snapfzz/physz/environment.js`. Pass the checkpoint
+of a committed correlated field, pitch in metres, tile side in samples and
+resident tile limit. For example, `fieldTiles(checkpoint, 0.5, 32, 8)`
+caches up to eight 16 m squares. `read(-1, 0)` returns a copy with x varying
+fastest, starting at x = −16 m and z = 0 m. Replace the view when the
+checkpoint changes. Eviction removes cached samples only. The application
+retains ownership of the field coefficients and outstanding commands.

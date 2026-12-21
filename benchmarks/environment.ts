@@ -12,6 +12,7 @@ import {
 import {
 	climate,
 	climateRange,
+	fieldTiles,
 	flood,
 	guidedBedStep,
 	hillside,
@@ -1056,3 +1057,31 @@ for (let tick = 2; tick <= 3; tick++)
 	assert.deepEqual(resumed.step(), uninterrupted.step());
 resumed.dispose();
 uninterrupted.dispose();
+
+const tileApp = gustApp();
+tileApp.enqueue({
+	tick: 1,
+	target: "gust",
+	value: [-2, 0, -1, 0, -2, 1, -1, 1],
+});
+const tileFrame = tileApp.step();
+const cache = fieldTiles(checkpointAt(tileFrame), 1, 2, 2);
+const left = cache.read(-1, 0);
+assert.deepEqual(
+	Array.from(left),
+	(tileFrame.state.gust as { values: number[] }).values,
+);
+cache.read(0, 0);
+cache.read(-1, 0).fill(0);
+cache.read(1, 0);
+assert.equal(cache.has(0, 0), false);
+assert.equal(cache.has(-1, 0), true);
+assert.deepEqual(cache.read(-1, 0), left);
+cache.read(0, 1);
+cache.read(0, 2);
+assert.equal(cache.has(-1, 0), false);
+assert.equal(cache.resident, 2);
+assert.deepEqual(cache.read(-1, 0), left);
+assert.equal(tileApp.readState(), tileFrame);
+assert.throws(() => cache.read(0.5, 0));
+tileApp.dispose();

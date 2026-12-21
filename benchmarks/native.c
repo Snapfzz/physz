@@ -1376,6 +1376,10 @@ int main(void) {
         assert(physz_v1_field(input,16,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
         assert(physz_v1_field(input,15,out,4)==PHYSZ_STEP && out[0]==999);
         assert(physz_v1_field(input,16,out,4)==PHYSZ_OK);
+        double tile[10]={input[6],input[7],input[8],input[9],out[0],out[1],input[12],input[13],input[14],input[15]},values[2]={999};
+        assert(physz_v1_field_sample(tile,9,values,2)==PHYSZ_STEP && values[0]==999);
+        assert(physz_v1_field_sample(tile,10,values,2)==PHYSZ_OK);
+        assert(values[0]==out[2] && values[1]==out[3]);
         for(int i=0;i<4;i++){
             assert(fscanf(rows,"%lf",&expected)==1);
             assert(fabs(out[i]-expected)<1e-13);

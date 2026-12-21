@@ -27,6 +27,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F94–F97 · Check soil storage, runoff and sediment fixtures. Capture the 10 s dry and 90 mm/h runoff views. No calibrated erosion claim.
 - [x] F98 · Check one harmonic across 16,384 seeds and [one shared vector](../../benchmarks/fixtures/field-v1.txt) on Rust, WASM and C.
 - [x] F99–F100 · Check single-mode work balance and isolated-pair entropy in Rust.
+- [x] F101 · Evict and regenerate a negative-index tile in a two-entry SDK cache. Compare every sample with the committed field and verify clock isolation.
 - [x] F101 · Restore a fixed-step SDK application with storage and field providers from JSON. Compare pending commands received out of order, the next two commits and a rejected frame mismatch. Verify Playground recovery after a late fault.
 - [x] F101 · Check reordered point queries and restored field input in WASM. Replay one field through the SDK application at 30/60/120 Hz, restart from the last committed field after a late fault and reject incompatible checkpoints.
 

@@ -70,7 +70,7 @@ impl ContactExchange {
             }
         }
         let unresolved = |velocities: &BTreeMap<u32, Vector>,
-                          contacts: &BTreeMap<_, Constraint>| {
+                          contacts: &BTreeMap<[u32; 2], Constraint>| {
             contacts.iter().any(|(&[a, b], c)| {
                 let vn = speed(velocities[&a], velocities[&b], c.normal);
                 !vn.is_finite() || vn < -tolerance_mps || (c.lambda > 0. && vn > tolerance_mps)

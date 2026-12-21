@@ -75,3 +75,27 @@ fn failure_boundary_preserves_inventory_without_duplicate_handoff() {
     assert!(ledger.detach(&ids, 0.9).is_none());
     assert!(ledger.detach(&[11, 12, 2, 13], 0.9).is_none());
 }
+
+#[test]
+fn block_accelerates_then_stops_inside_the_step(){
+    use physz_core::ledger::PackedLedger;
+    let mut words=[0;21];
+    words[5..12].copy_from_slice(&[11,12,2,0,1,1000,1000000]);
+    let mut ledger=PackedLedger::new(&words).unwrap();
+    let ids=[11,12,2];
+    let step=ledger.slide(&ids,&[3.,4.,0.25,10.],1).unwrap();
+    assert_eq!(step[..2],[1600000,-1200000]);
+    let mut batch=vec![0,1];
+    batch.extend_from_slice(&step[2..]);
+    ledger.commit(&batch).unwrap();
+    assert_eq!(ledger.read(11).unwrap()[6..11],[1000000,8000000,3200000,-2400000,0]);
+    assert!(ledger.slide(&ids,&[0.,4.,0.25,10.],1).is_none());
+    let brake=ledger.slide(&ids,&[3.,4.,1.75,10.],1).unwrap();
+    assert_eq!(brake[..2],[800000,-600000]);
+    let mut batch=vec![1,2];
+    batch.extend_from_slice(&brake[2..]);
+    ledger.commit(&batch).unwrap();
+    assert_eq!(ledger.read(11).unwrap()[6..11],[1000000,0,0,0,0]);
+    let rest=ledger.slide(&ids,&[3.,4.,1.75,10.],1).unwrap();
+    assert_eq!(rest[..2],[0,0]);
+}

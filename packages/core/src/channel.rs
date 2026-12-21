@@ -837,6 +837,32 @@ fn guided_aristoff_entry() {
         }
         z
     }
+    fn guided_depth(ratio: f64, r: f64, speed: f64, time: f64, rate: u32) -> f64 {
+        let hz = NonZeroU32::new(rate).unwrap();
+        let mut groups = vec![vec![crate::hydrostatic::Heave {
+            sphere: [0.15, 0.4 + r, 0.25, r],
+            mass_kg: ratio * 1000. * 4. * std::f64::consts::PI * r.powi(3) / 3.,
+            velocity_mps: -speed,
+        }]];
+        let mut target = None;
+        for _ in 1..=rate / 10 {
+            let before = 0.4 - groups[0][0].sphere[1];
+            let step =
+                guided_bed(&[[0.4, 0.]], &groups, [0.3, 0.5, 0.6], 1000., 9.81, hz).unwrap();
+            groups = step.bodies;
+            let after = 0.4 - groups[0][0].sphere[1];
+            if before < 0. && after >= 0. {
+                target = Some(time * rate as f64 - before / (after - before));
+            }
+            if let Some(remaining) = target.as_mut() {
+                if *remaining <= 1. {
+                    return before + *remaining * (after - before);
+                }
+                *remaining -= 1.;
+            }
+        }
+        panic!("Missing center crossing or observation")
+    }
     // Aristoff et al. (2010), Figs. 3–4. Approximate dots at 60 ms, in cm.
     let r = 0.0127_f64;
     let cases: [(f64, f64, f64); 4] = [
@@ -846,39 +872,12 @@ fn guided_aristoff_entry() {
         (7.86, 14.2, 14.90),
     ];
     for (ratio, observed, baseline) in cases {
-        let mut depths = Vec::new();
-        for rate in [1000, 2000] {
-            let hz = NonZeroU32::new(rate).unwrap();
-            let mut groups = vec![vec![crate::hydrostatic::Heave {
-                sphere: [0.15, 0.4 + r, 0.25, r],
-                mass_kg: ratio * 1000. * 4. * std::f64::consts::PI * r.powi(3) / 3.,
-                velocity_mps: -2.17,
-            }]];
-            let mut target = None;
-            for _ in 1..=rate / 10 {
-                let before = 0.4 - groups[0][0].sphere[1];
-                let step =
-                    guided_bed(&[[0.4, 0.]], &groups, [0.3, 0.5, 0.6], 1000., 9.81, hz).unwrap();
-                groups = step.bodies;
-                let after = 0.4 - groups[0][0].sphere[1];
-                if before < 0. && after >= 0. {
-                    target = Some(0.060 * rate as f64 - before / (after - before));
-                }
-                if let Some(remaining) = target.as_mut() {
-                    if *remaining <= 1. {
-                        depths.push(100. * (before + *remaining * (after - before)));
-                        break;
-                    }
-                    *remaining -= 1.;
-                }
-            }
-        }
-        assert_eq!(depths.len(), 2);
+        let depths = [1000, 2000].map(|rate| 100. * guided_depth(ratio, r, 2.17, 0.060, rate));
         println!("density ratio {ratio}: {depths:?} cm, observed ~{observed} cm");
         for (cm, cd) in [(0., 0.), (0.25, 0.), (0., 0.07), (0.25, 0.07)] {
             let depth = 100. * cavity_depth(ratio, cm, cd, r, 2.17, 0.060, 120);
             assert!((depth - 100. * cavity_depth(ratio, cm, cd, r, 2.17, 0.060, 60)).abs() < 0.01);
-            println!("Cm={cm} Cd={cd} depth={depth:.3} cm");
+            println!("Cm={cm} Cd={cd} depth={depth} cm");
         }
         assert!((depths[0] - depths[1]).abs() < 0.01);
         // Regression ceiling only. Physical acceptance remains open.
@@ -895,6 +894,11 @@ fn guided_aristoff_entry() {
         };
         let samples = [-0.5, 0., 0.5].map(|offset| {
             let z = depth(offset, 240);
+            let time = (t + offset) * diameter / speed;
+            let baseline = |hz| guided_depth(1.12, diameter / 2., speed, time, hz) / diameter;
+            let guided = baseline(4000);
+            assert!((guided - baseline(2000)).abs() < 0.001);
+            println!("t*={t} shift={offset} guided={guided} cavity={z}");
             assert!((z - depth(offset, 120)).abs() < 0.001);
             z
         });

@@ -477,3 +477,14 @@ unsubscribe and reset, every unobserved frame matched replay of the recorded
 run and the same temperature reference. Both transition windows passed.
 This establishes thermal trace agreement only. No measured site data,
 spatial refinement or concurrent cross-partition loads were evaluated.
+
+## 2026-12-21 · F84 / REGION-6 · Concurrent inventory control
+
+At f8dced3 preregister 1, 16 and 128 equal tree weights crossed with
+1, 16 and 128 freely falling spheres spaced 1 m apart. For six 30 Hz
+commits require identical frames with and without spatial queries, exact
+50 mg rain withdrawals and 10 mg net transfer per tick between owners 7
+and 8 (four 3 mg forward samples and one 2 mg reverse sample). Require
+zero overlaps and vertical position within 1e-12 m of vacuum flight.
+This tests prescribed transfers alongside canopy and motion, without
+inferring hydrodynamic forces or a distributed execution topology.

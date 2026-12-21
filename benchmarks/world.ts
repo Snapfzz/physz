@@ -135,6 +135,7 @@ for (const hz of [1.5, -1, 2 ** 32 + 60, NaN, Infinity]) {
 	const original = rows.slice();
 	assert.throws(() => flightStep(rows.subarray(0, 13), 0, hz));
 	assert.throws(() => flightBatch(rows, hz));
+	assert.throws(() => thermalPair(350, 250, 100, 100, 10, hz));
 	assert.deepEqual(rows, original);
 	const buffer = createMotion();
 	try {

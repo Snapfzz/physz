@@ -1,3 +1,10 @@
+// Receive JS numbers before WASM can truncate or wrap them. Pass invalid
+// rates through the zero-Hz rejection path so staging discards pending work.
+fn motion_rate(hz: f64) -> u32 {
+    let rate = hz as u32;
+    if f64::from(rate) == hz { rate } else { 0 }
+}
+
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[derive(Default)]
 pub struct SupportGraph(physz_core::mechanics::Supports);
@@ -51,20 +58,20 @@ pub fn thermal_properties(
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn thermal_pair(a: f64, b: f64, ca: f64, cb: f64, g: f64, hz: u32) -> Result<Vec<f64>, String> {
-    let hz = std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?;
+pub fn thermal_pair(a: f64, b: f64, ca: f64, cb: f64, g: f64, hz: f64) -> Result<Vec<f64>, String> {
+    let hz = std::num::NonZeroU32::new(motion_rate(hz)).ok_or("Invalid frequency")?;
     Ok(physz_thermal::step_pair([a, b], [ca, cb], g, hz)
         .ok_or("Invalid thermal pair")?
         .to_vec())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn flight_step(state: &mut [f64], acceleration: f64, hz: u32) -> Result<(), String> {
+pub fn flight_step(state: &mut [f64], acceleration: f64, hz: f64) -> Result<(), String> {
     let input = state
         .as_ref()
         .try_into()
         .map_err(|_| "Invalid flight state length")?;
-    let next = physz_core::flight::step(input, acceleration, hz).ok_or("Invalid flight step")?;
+    let next = physz_core::flight::step(input, acceleration, motion_rate(hz)).ok_or("Invalid flight step")?;
     state.copy_from_slice(&next);
     Ok(())
 }
@@ -89,8 +96,8 @@ pub fn registry_edit(serial: u32, words: &[u32]) -> Result<Vec<u32>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn flight_batch(data: &mut [f64], hz: u32) -> Result<(), String> {
-    physz_core::flight::batch(data, hz).ok_or_else(|| "Invalid flight batch".into())
+pub fn flight_batch(data: &mut [f64], hz: f64) -> Result<(), String> {
+    physz_core::flight::batch(data, motion_rate(hz)).ok_or_else(|| "Invalid flight batch".into())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
@@ -191,22 +198,22 @@ impl MotionBuffer {
     pub fn empty() -> Self {
         Self::default()
     }
-    pub fn stage(&mut self, rows: Option<Vec<f64>>, hz: u32) -> Result<Vec<f64>, String> {
+    pub fn stage(&mut self, rows: Option<Vec<f64>>, hz: f64) -> Result<Vec<f64>, String> {
         Ok(self
             .0
-            .stage(rows.as_deref(), hz)
+            .stage(rows.as_deref(), motion_rate(hz))
             .ok_or("Invalid motion batch")?
             .to_vec())
     }
     pub fn stage_beds(
         &mut self,
         rows: Option<Vec<f64>>,
-        hz: u32,
+        hz: f64,
         beds: &[f64],
     ) -> Result<Vec<f64>, String> {
         Ok(self
             .0
-            .stage_beds(rows.as_deref(), hz, beds)
+            .stage_beds(rows.as_deref(), motion_rate(hz), beds)
             .ok_or("Invalid bed contact")?
             .to_vec())
     }

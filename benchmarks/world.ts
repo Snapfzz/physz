@@ -1540,14 +1540,41 @@ try {
 		};
 		const site = { parcel: "11", reach: "9", elevationMm: "2000", areaM2: 1 };
 		const def = { ...blockInput, terrain: [site] };
-const supported:Simulation={...def,entities:[{...sphere,positionM:[0,2.06,0]}],terrain:[{...site,contactSpheres:["shot"]}]};
-const probe=createWorld(supported);
-try{
-const frames=[probe.step([{catchment:recharge}]),probe.step([{slope:slopeEdit}]),probe.step([]),probe.step([])];
-assert.deepEqual(frames.map(f=>(f.state.entities as {bodies:{positionM:number[];velocityMps:number[]}[]}).bodies.map(b=>[b.positionM[1],b.velocityMps[1]])),[[[2.06,0]],[[2.06,0]],[[1.06,0]],[[1.06,0]]]);
-verifyWorldReplay(supported,probe.recording(),frames);
-}finally{probe.dispose();}
-assert.throws(()=>createWorld({...supported,terrain:[{...site,contactSpheres:["missing"]}]}),/terrain.contact/);
+		const supported: Simulation = {
+			...def,
+			entities: [{ ...sphere, positionM: [0, 2.06, 0] }],
+			terrain: [{ ...site, contactSpheres: ["shot"] }],
+		};
+		const probe = createWorld(supported);
+		try {
+			const frames = [
+				probe.step([{ catchment: recharge }]),
+				probe.step([{ slope: slopeEdit }]),
+				probe.step([]),
+				probe.step([]),
+			];
+			assert.deepEqual(
+				frames.map((f) =>
+					(
+						f.state.entities as {
+							bodies: { positionM: number[]; velocityMps: number[] }[];
+						}
+					).bodies.map((b) => [b.positionM[1], b.velocityMps[1]]),
+				),
+				[[[2.06, 0]], [[2.06, 0]], [[1.06, 0]], [[1.06, 0]]],
+			);
+			verifyWorldReplay(supported, probe.recording(), frames);
+		} finally {
+			probe.dispose();
+		}
+		assert.throws(
+			() =>
+				createWorld({
+					...supported,
+					terrain: [{ ...site, contactSpheres: ["missing"] }],
+				}),
+			/terrain.contact/,
+		);
 		const { flowMg: _, ...base } = recharge;
 		const route = {
 			...base,

@@ -187,11 +187,11 @@ impl WorldState {
         self.ready = false;
     }
     pub fn stage(&mut self, rows: Option<&[f64]>, hz: u32) -> Option<&[f64]> {
-        self.stage_beds(rows,hz,&[])
+        self.stage_beds(rows, hz, &[])
     }
-    pub fn stage_beds(&mut self, rows: Option<&[f64]>, hz: u32,beds:&[f64])->Option<&[f64]>{
+    pub fn stage_beds(&mut self, rows: Option<&[f64]>, hz: u32, beds: &[f64]) -> Option<&[f64]> {
         self.discard();
-        let result = self.motion.stage_beds(rows, hz,beds)?;
+        let result = self.motion.stage_beds(rows, hz, beds)?;
         self.hz = NonZeroU32::new(hz);
         self.ready = self.pairs.is_empty();
         Some(result)

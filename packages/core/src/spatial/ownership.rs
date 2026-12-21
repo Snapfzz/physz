@@ -1,25 +1,6 @@
 /// Check all nonempty page ID lists against the ordered live inventory
 /// before spatial pruning. Keep one cursor per page, independent of body count.
 pub fn validate_ownership(expected: impl IntoIterator<Item = u32>, pages: &[&[u32]]) -> Option<()> {
-    validate_pages(expected.into_iter().map(|id| (id, None)), pages)
-}
-
-/// Verify ascending live generations and their zero-based page indices
-/// in the same immutable, key-sorted directory before pruning.
-pub fn validate_routing(
-    expected: impl IntoIterator<Item = (u32, usize)>,
-    pages: &[&[u32]],
-) -> Option<()> {
-    validate_pages(
-        expected.into_iter().map(|(id, page)| (id, Some(page))),
-        pages,
-    )
-}
-
-fn validate_pages(
-    expected: impl Iterator<Item = (u32, Option<usize>)>,
-    pages: &[&[u32]],
-) -> Option<()> {
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
     let mut heads = BinaryHeap::with_capacity(pages.len());
@@ -27,9 +8,9 @@ fn validate_pages(
         heads.push(Reverse((*ids.first()?, page, 0usize)));
     }
     let mut last = 0;
-    for (id, owner) in expected {
+    for id in expected {
         let Reverse((actual, page, index)) = heads.pop()?;
-        if id <= last || actual != id || owner.is_some_and(|i| i != page) {
+        if id <= last || actual != id {
             return None;
         }
         last = id;
@@ -38,6 +19,41 @@ fn validate_pages(
         }
     }
     heads.is_empty().then_some(())
+}
+
+/// Verify ascending live generations and their zero-based page indices
+/// in the same immutable, key-sorted directory before pruning.
+pub fn validate_routing(
+    expected: impl IntoIterator<Item = (u32, usize)>,
+    pages: &[&[u32]],
+) -> Option<()> {
+    if pages.iter().any(|page| page.is_empty()) {
+        return None;
+    }
+    let mut remaining = pages.to_vec();
+    let mut last = 0;
+    for (id, owner) in expected {
+        let page = remaining.get_mut(owner)?;
+        let (&actual, rest) = page.split_first()?;
+        if id <= last || id != actual {
+            return None;
+        }
+        *page = rest;
+        last = id;
+    }
+    remaining.iter().all(|page| page.is_empty()).then_some(())
+}
+
+#[test]
+fn routing_requires_exact_coverage() {
+    assert!(validate_routing([], &[]).is_some());
+    assert!(validate_routing([], &[&[]]).is_none());
+    assert!(validate_routing([(1, 1)], &[&[1]]).is_none());
+    assert!(validate_routing([(1, 0)], &[&[1, 2]]).is_none());
+    assert!(validate_routing([(1, 0), (2, 0)], &[&[1]]).is_none());
+    assert!(validate_routing([(2, 0), (1, 1)], &[&[2], &[1]]).is_none());
+    assert!(validate_routing([(1, 0), (1, 1)], &[&[1], &[1]]).is_none());
+    assert!(validate_routing([(0, 0)], &[&[0]]).is_none());
 }
 
 #[test]

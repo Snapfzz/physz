@@ -65,7 +65,7 @@ try {
  import {supports} from "@snapfzz/physz/supports.js"
  import {thermal,mechanics} from "@snapfzz/physz/systems.js"
  import {panel,fabricSystem} from "@snapfzz/physz/cloth.js"
- import {initialize} from "@snapfzz/physz"
+ import {initialize, initializeThermal} from "@snapfzz/physz"
  import {createWorld} from "@snapfzz/physz/world.js"
  import {storage} from "@snapfzz/physz/environment.js"
  import {createApplication} from "@snapfzz/physz/application.js"
@@ -77,6 +77,11 @@ try {
  const level=basin.step().state.lake
  if(!level || typeof level!=="object" || !("volumeM3" in level) || level.volumeM3!==1)throw Error("storage mismatch")
  basin.dispose()
+ const heat=await initializeThermal()
+ const single=heat.create(${JSON.stringify(input)})
+ single.step()
+ if(single.readState().tick!==1)throw Error("thermal-only mismatch")
+ single.dispose()
  const sdk=await initialize()
  const combined=createApplication(60,[
    thermal(sdk,${JSON.stringify(input)}),

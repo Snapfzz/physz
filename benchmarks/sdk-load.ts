@@ -18,7 +18,7 @@ const hooks = registerHooks({
 const workload = process.argv[2];
 if (!workload) {
 	hooks.deregister();
-	for (const name of ["thermal", "bag", "world"]) {
+	for (const name of ["thermal", "thermal-only", "bag", "world"]) {
 		execFileSync(process.execPath, [fileURLToPath(import.meta.url), name], {
 			stdio: "inherit",
 		});
@@ -39,15 +39,17 @@ if (workload === "world") {
 	assert.equal(world.step().tick, 1);
 	world.dispose();
 } else {
-	const { initialize } = await import("../dist/sdk/runtime.js");
-	const sdk = await initialize();
+	const { initialize, initializeThermal } = await import("../dist/sdk/runtime.js");
 	if (workload === "bag") {
+		const sdk = await initialize();
 		const bag = sdk.suspendedBag(35);
 		bag.strike(36, 1.2, 0.04);
 		assert.ok(bag.advance(1 / 240).dent > 0);
 		bag.dispose();
 	} else {
-		assert.equal(workload, "thermal");
+		assert.ok(workload === "thermal" || workload === "thermal-only");
+		const sdk =
+			workload === "thermal" ? await initialize() : await initializeThermal();
 		const world = sdk.create(
 			readFileSync("benchmarks/fixtures/world.json", "utf8"),
 		);
@@ -57,6 +59,10 @@ if (workload === "world") {
 	}
 }
 hooks.deregister();
+if (workload === "thermal-only") {
+	for (const file of ["bindings.js", "links.js", "linkbytes.js"])
+		assert.ok(!loaded.has(file), file);
+}
 assert.ok(loaded.has(workload === "world" ? "world.js" : "runtime.js"));
 const files = [...loaded].sort().map((file) => {
 	const data = readFileSync(new URL(file, root));

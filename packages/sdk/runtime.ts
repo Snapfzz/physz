@@ -1,5 +1,4 @@
 // Compiled alongside the generated wasm-bindgen declarations by build.ts.
-import { createBag } from "./bindings.js";
 import {
 	body_force,
 	initSync,
@@ -18,6 +17,16 @@ type Command = { tick: number; link: string } & (
 );
 type Event = { tick: number; link: string; kind: Command["kind"] };
 export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
+	const thermal = await initializeThermal(signal, artifact);
+	const { suspendedBag } = await import("./bindings.js");
+	signal?.throwIfAborted();
+	return { ...thermal, submitLoads, launchSphere, suspendedBag, launchOnSand };
+}
+
+export async function initializeThermal(
+	signal?: AbortSignal,
+	artifact?: Uint8Array,
+) {
 	signal?.throwIfAborted();
 	const embedded = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
 	if (
@@ -29,14 +38,7 @@ export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
 	const module = await WebAssembly.compile(embedded);
 	signal?.throwIfAborted();
 	initSync({ module });
-	return {
-		create,
-		sample,
-		submitLoads,
-		launchSphere,
-		suspendedBag,
-		launchOnSand,
-	};
+	return { create, sample };
 }
 
 function sample(
@@ -324,44 +326,6 @@ function launchOnSand(
 				y: p.y + imprint(p.x, 0),
 				depth: p.firstContact === null ? 0 : depth,
 			};
-		},
-	};
-}
-
-// Physical pendulum about the swivel, axial torsion and a damped local compression mode.
-function suspendedBag(massKg: number, spring = 900, damping = 46) {
-	let raw: ReturnType<typeof createBag>;
-	try {
-		raw = createBag(massKg, spring, damping);
-	} catch (error) {
-		throw RangeError(String(error));
-	}
-	let remaining = 0;
-	let disposed = false;
-	return {
-		strike(impulseNs: number, belowPivotM: number, offsetM: number) {
-			try {
-				raw.strike(impulseNs, belowPivotM, offsetM);
-			} catch (error) {
-				throw RangeError(String(error));
-			}
-		},
-		displacement(x: number, y: number, z: number) {
-			return raw.displacement(x, y, z);
-		},
-		advance(dt: number) {
-			if (!Number.isFinite(dt) || dt < 0 || dt > 1)
-				throw RangeError("Invalid duration");
-			const ticks = remaining + dt * 240;
-			const [angle, twist, dent, peak, x, y, height, offset] = raw.advance(
-				Math.floor(ticks),
-			);
-			remaining = ticks - Math.floor(ticks);
-			return { angle, twist, dent, peak, x, y, height, offset };
-		},
-		dispose() {
-			if (!disposed) raw.free();
-			disposed = true;
 		},
 	};
 }

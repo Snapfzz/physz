@@ -88,7 +88,7 @@ export function tuple(value: Value, n: number): number[] {
 	return value;
 }
 
-export function thermal(sdk: SDK, json: string): Plugin {
+export function thermal(sdk: Pick<SDK, "create">, json: string): Plugin {
 	return {
 		id: "thermal",
 		phase: "integration",

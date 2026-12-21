@@ -23,8 +23,7 @@ for (const [n, prior] of [
 		// Compare the same material points at every host tick on all three grids.
 		const stride = (n - 1) / 16;
 		for (let y = 0; y < n; y += stride)
-			for (let x = 0; x < n; x += stride)
-				samples.push(...positions[y * n + x]);
+			for (let x = 0; x < n; x += stride) samples.push(...positions[y * n + x]);
 		for (const face of mesh.triangles)
 			for (let k = 0; k < 3; k++) {
 				const i = face[k],

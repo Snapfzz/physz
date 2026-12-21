@@ -160,8 +160,12 @@ pub fn coupled(
     let mut sums = vec![[0.; 2]; cells.len()];
     let mut rows = Vec::with_capacity(particles.len());
     for p in particles {
-        if !p.mass_kg.is_normal() || p.mass_kg <= 0. || !p.drag_kg_s.is_finite()
-            || p.drag_kg_s < 0. || !(0.0..length).contains(&p.x_m) || !p.velocity_mps.is_finite()
+        if !p.mass_kg.is_normal()
+            || p.mass_kg <= 0.
+            || !p.drag_kg_s.is_finite()
+            || p.drag_kg_s < 0.
+            || !(0.0..length).contains(&p.x_m)
+            || !p.velocity_mps.is_finite()
         {
             return None;
         }
@@ -170,7 +174,11 @@ pub fn coupled(
         let slip = p.velocity_mps - q / h;
         let k = p.drag_kg_s * dt;
         let m = p.mass_kg;
-        let weight = if k < m { k / (1. + k / m) } else { m / (1. + m / k) };
+        let weight = if k < m {
+            k / (1. + k / m)
+        } else {
+            m / (1. + m / k)
+        };
         sums[i][0] += weight;
         sums[i][1] += weight * slip;
         rows.push((i, weight, slip));
@@ -195,7 +203,15 @@ pub fn coupled(
         // Implicit relative work plus the discrete kinetic correction.
         loss += impulse * ((slip - du) - 0.5 * dv);
     }
-    let water = advance(cells, &impulses, dx_m, width_m, density_kg_m3, gravity_mps2, hz)?;
+    let water = advance(
+        cells,
+        &impulses,
+        dx_m,
+        width_m,
+        density_kg_m3,
+        gravity_mps2,
+        hz,
+    )?;
     for (&j, &[h, _]) in impulses.iter().zip(cells) {
         loss += 0.5 * j * (j / (scale * h));
     }
@@ -209,36 +225,75 @@ pub fn coupled(
 
 #[test]
 fn shared_cell_drag() {
-    let a = Particle { x_m: 1.2, velocity_mps: 4., mass_kg: 1., drag_kg_s: 10. };
-    let b = Particle { x_m: 1.6, velocity_mps: -1., mass_kg: 2., drag_kg_s: 20. };
-    let run = |p: &[Particle]| coupled(&[[1., 0.]; 3], p, 1., 1., 2., 1., NonZeroU32::new(10).unwrap());
-    let step = run(&[a,b]).unwrap();
-    let reverse = run(&[b,a]).unwrap();
-    assert_eq!(step.particles, [reverse.particles[1],reverse.particles[0]]);
+    let a = Particle {
+        x_m: 1.2,
+        velocity_mps: 4.,
+        mass_kg: 1.,
+        drag_kg_s: 10.,
+    };
+    let b = Particle {
+        x_m: 1.6,
+        velocity_mps: -1.,
+        mass_kg: 2.,
+        drag_kg_s: 20.,
+    };
+    let run = |p: &[Particle]| {
+        coupled(
+            &[[1., 0.]; 3],
+            p,
+            1.,
+            1.,
+            2.,
+            1.,
+            NonZeroU32::new(10).unwrap(),
+        )
+    };
+    let step = run(&[a, b]).unwrap();
+    let reverse = run(&[b, a]).unwrap();
+    assert_eq!(step.particles, [reverse.particles[1], reverse.particles[0]]);
     assert_eq!(step.water.cells, reverse.water.cells);
     let u = step.water_impulses_ns[1] / 2.;
-    assert!((u - 2./7.).abs() < 1e-12);
-    let [v,w] = [0,1].map(|i| step.particles[i].velocity_mps);
-    let momentum = v + 2.*w + 2.*step.water.cells.iter().map(|c| c[1]).sum::<f64>();
+    assert!((u - 2. / 7.).abs() < 1e-12);
+    let [v, w] = [0, 1].map(|i| step.particles[i].velocity_mps);
+    let momentum = v + 2. * w + 2. * step.water.cells.iter().map(|c| c[1]).sum::<f64>();
     assert!((momentum - 2. - step.water.walls_ns.iter().sum::<f64>()).abs() < 1e-8);
-    assert!((9. - 0.5*v*v - w*w - u*u - step.loss_j).abs() < 1e-12);
+    assert!((9. - 0.5 * v * v - w * w - u * u - step.loss_j).abs() < 1e-12);
     assert!(step.loss_j > 0.);
-    assert_eq!(run(&[Particle {drag_kg_s:0.,..a}]).unwrap().loss_j,0.);
-    assert_eq!(run(&[Particle {velocity_mps:0.,..a}]).unwrap().loss_j,0.);
-    assert!(run(&[Particle {drag_kg_s:-1.,..b}]).is_none());
-    assert!(run(&[Particle {x_m:2.99,..a}]).is_none());
+    assert_eq!(run(&[Particle { drag_kg_s: 0., ..a }]).unwrap().loss_j, 0.);
+    assert_eq!(
+        run(&[Particle {
+            velocity_mps: 0.,
+            ..a
+        }])
+        .unwrap()
+        .loss_j,
+        0.
+    );
+    assert!(
+        run(&[Particle {
+            drag_kg_s: -1.,
+            ..b
+        }])
+        .is_none()
+    );
+    assert!(run(&[Particle { x_m: 2.99, ..a }]).is_none());
 }
 
 #[test]
 fn drag_refinement() {
     // Isolate exchange from channel transport by carrying only pre-flux momentum.
     let mut previous = f64::INFINITY;
-    for rate in [10,20,40] {
+    for rate in [10, 20, 40] {
         let hz = NonZeroU32::new(rate).unwrap();
-        let mut p = Particle {x_m:0.1, velocity_mps:1., mass_kg:1., drag_kg_s:1.};
+        let mut p = Particle {
+            x_m: 0.1,
+            velocity_mps: 1.,
+            mass_kg: 1.,
+            drag_kg_s: 1.,
+        };
         let mut u = 0.;
         for _ in 0..rate {
-            let step = coupled(&[[1.,u]], &[p], 1.,1.,1.,1.,hz).unwrap();
+            let step = coupled(&[[1., u]], &[p], 1., 1., 1., 1., hz).unwrap();
             u += step.water_impulses_ns[0];
             p = step.particles[0];
         }
@@ -248,4 +303,30 @@ fn drag_refinement() {
         previous = error;
     }
     assert!(previous < 0.007);
+}
+
+#[test]
+fn coupled_transport() {
+    let mut cells = vec![[1., 0.]; 16];
+    let mut particles = vec![Particle {
+        x_m: 5.99,
+        velocity_mps: 2.,
+        mass_kg: 5.,
+        drag_kg_s: 4.,
+    }];
+    let hz = NonZeroU32::new(60).unwrap();
+    let mut momentum = 10.;
+    for _ in 0..60 {
+        let step = coupled(&cells, &particles, 1., 1., 1000., 9.81, hz).unwrap();
+        momentum += step.water.walls_ns.iter().sum::<f64>();
+        cells = step.water.cells;
+        particles = step.particles;
+        let fluid = 1000. * cells.iter().map(|c| c[1]).sum::<f64>();
+        assert!((fluid + particles[0].velocity_mps * 5. - momentum).abs() < 1e-8);
+        assert!((cells.iter().map(|c| c[0]).sum::<f64>() - 16.).abs() < 1e-10);
+        assert!(step.loss_j >= 0.);
+    }
+    assert!(particles[0].x_m > 6.);
+    assert!(particles[0].velocity_mps < 2.);
+    assert!(cells.iter().any(|c| c[0] != 1.));
 }

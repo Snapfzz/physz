@@ -1081,3 +1081,10 @@ linear star system transfers here. Independently eliminate particle
 velocities to weight each slip by m k dt / (m + k dt). Explicit updates
 can overshoot at high drag. No code or calibration data imported.
 Neither reference validates coefficients for rocks in water.
+
+At 2d907d5 the energy check exposed a sign error in the particle kinetic
+correction. At 24a5ef3 energy and momentum checks passed. Isolated slip
+errors after one second were 0.0261703, 0.0133083 and 0.0067104 m/s.
+Run `cargo test -p physz-core channel:: --lib -- --nocapture`.
+Keep experimental pending independent review and physical validation
+in 2027 Q1 by channel maintainers. Revert to prescribed loads on failure.

@@ -330,6 +330,21 @@ cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.
 
+### Horizontal drag v1
+
+Rust `channel::coupled` takes the same arguments as `advance` with
+`&[Particle]` replacing the prescribed load array. Supply horizontal
+position in metres from the left wall, velocity in m/s, mass in kg and
+a nonnegative linear drag coefficient in kg/s. Use the returned particles
+and water together. Water impulses are already applied. The reported
+kinetic loss includes implicit numerical damping during drag only.
+
+Each point mass interacts with its starting cell for one step. The solver
+uses a shared implicit water velocity, advances the particles, then applies
+the opposite impulse to the water before transport. Substep to resolve
+crossings. A particle leaving the channel rejects the step. This dilute
+model excludes displacement, particle collisions and vertical entry.
+
 ### Closed channel v1
 
 Experimental Rust `channel::advance(cells, impulses_ns, dx_m, width_m,

@@ -2457,7 +2457,12 @@ stay resident. Two pages contain 64 input spheres with 32 equal-mass
 inelastic contacts. Each row stores eight little-endian doubles. The
 generation is the one-based row position for this ordered fixture only.
 
-Each run first rejects the final staged row and rechecks every old row.
+The original timing runs first rejected the final staged row and rechecked every old row.
+The current profile adds a second abort before publication. After writing
+all but the last row it reopens the staged file read-only at EOF. The
+solver accepts every row. Flushing the last 64 bytes then fails with
+EBADF on macOS. At 64 and 1,048,576 rows the profile checked the partial
+file length, removed it and verified every live row after both aborts.
 It then retries, flushes and syncs a separate file, renames it over the
 published file and checks all rows against the analytical 2 m/s solution.
 The timer covers staging through abort cleanup or publication, excluding

@@ -91,7 +91,13 @@ fn main() -> io::Result<()> {
         tolerance_mps: 1e-12,
         max_threads: 1,
     };
-    for fail in [true, false] {
+    #[derive(Debug, PartialEq)]
+    enum Mode {
+        RejectRow,
+        FlushError,
+        Publish,
+    }
+    for mode in [Mode::RejectRow, Mode::FlushError, Mode::Publish] {
         let mut r = BufReader::new(File::open(&live)?);
         let mut w = BufWriter::new(File::create_new(&staged)?);
         let mut written = 0;
@@ -110,33 +116,57 @@ fn main() -> io::Result<()> {
             },
             |id, b| {
                 assert_eq!(id, written + 1);
-                if fail && id == n {
-                    return None;
+                if id == n {
+                    match mode {
+                        Mode::RejectRow => return None,
+                        Mode::FlushError => {
+                            // Force a real OS write failure only when the final buffer drains.
+                            w.flush().unwrap();
+                            let mut file = File::open(&staged).unwrap();
+                            file.seek(SeekFrom::End(0)).unwrap();
+                            w = BufWriter::new(file);
+                        }
+                        Mode::Publish => {}
+                    }
                 }
                 write_row(&mut w, b).ok()?;
                 written += 1;
                 Some(())
             },
         );
-        if fail {
-            assert!(result.is_none() && written == n - 1);
-            drop(w);
-            fs::remove_file(&staged)?;
+        let accepted = result.is_some();
+        assert_eq!(accepted, mode != Mode::RejectRow);
+        assert_eq!(written, if accepted { n } else { n - 1 });
+        let commit = if accepted {
+            w.flush().and_then(|_| w.get_ref().sync_all())
         } else {
-            assert!(result.is_some() && written == n);
-            w.flush()?;
-            w.get_ref().sync_all()?;
-            drop(w);
-            fs::rename(&staged, &live)?;
+            Err(io::Error::other("staging rejected"))
+        };
+        drop(w);
+        match commit {
+            Ok(()) => {
+                assert_eq!(mode, Mode::Publish);
+                fs::rename(&staged, &live)?;
+            }
+            Err(error) => {
+                assert_ne!(mode, Mode::Publish, "{error}");
+                if mode == Mode::FlushError {
+                    assert!(error.raw_os_error().is_some());
+                    assert_eq!(fs::metadata(&staged)?.len(), u64::from(n - 1) * 64);
+                    println!("flush failed: {error}");
+                }
+                fs::remove_file(&staged)?;
+            }
         }
+        assert!(!staged.exists());
         println!(
-            "rows={n} fail={fail} written={written} elapsed={:?}",
+            "rows={n} mode={mode:?} buffered_rows={written} elapsed={:?}",
             start.elapsed()
         );
         let mut check = BufReader::new(File::open(&live)?);
         assert_eq!(check.get_ref().metadata()?.len(), u64::from(n) * 64);
         for id in 1..=n {
-            assert_eq!(read_row(&mut check)?, body(id, !fail));
+            assert_eq!(read_row(&mut check)?, body(id, mode == Mode::Publish));
         }
     }
     fs::remove_file(live)?;

@@ -53,7 +53,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F76 / SCALE-3 · Unity 6000.3.29f1 macOS arm64 packaged player verified 80 mixed networks after zero-budget rejection using [SphereContacts.Step](../../packages/unity/SphereContacts.cs).
 - [x] F76 / SCALE-3 · [Godot 4.4.1 player](../../benchmarks/godot/check.gd) and [standalone C++](../../benchmarks/PhysZPlayerCheck.h) passed 80 mixed networks including rejected steps and retry.
 - [ ] F76 / SCALE-3 · Verify mixed networks inside a packaged Unreal player.
-- [ ] F76 · Test a working set larger than physical RAM, dense connected groups and actual I/O failure. Measure allocator, solver and directory costs separately.
+- [x] F76 / SCALE-3 · [Disk publication](RESEARCH.md#2026-12-22--f76-disk-publication-control) survived last-row rejection and an OS flush error before retry at 64 and 1,048,576 rows.
+- [ ] F76 · Test a working set larger than physical RAM, dense connected groups and device failures. Measure allocator, solver and directory costs separately.
 
 ### Verified controls
 

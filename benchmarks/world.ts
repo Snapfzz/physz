@@ -1879,6 +1879,13 @@ const controlWind = createWorld(waving);
 try {
 	const frames = [];
 	for (let i = 0; i < 2; i++) {
+		const before = flowing.readState();
+		invalidAt("stand.windFeedback", () => flowing.step());
+		invalidAt("stand.windFeedback", () =>
+			flowing.step([{ canopy }, { canopy }]),
+		);
+		assert.equal(flowing.readState(), before);
+		assert.equal(flowing.recording().commands.length, i);
 		const frame = flowing.step([{ canopy }]);
 		const control = controlWind.step([{ canopy }]);
 		const air = (f: typeof frame) => {
@@ -1893,6 +1900,15 @@ try {
 		frames.push(frame);
 	}
 	verifyWorldReplay(reacting, flowing.recording(), frames);
+	const record = flowing.recording();
+	assert.throws(
+		() =>
+			replayWorld(reacting, {
+				...record,
+				commands: record.commands.slice(0, 1),
+			}),
+		/Fault/,
+	);
 } finally {
 	flowing.dispose();
 	controlWind.dispose();

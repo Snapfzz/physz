@@ -928,6 +928,16 @@ function prepare(input: Simulation) {
 				batches.push(change.exchanges);
 			} else edits.push(change);
 		}
+		if (feedback.size) {
+			const missing = new Set(feedback);
+			for (const edit of edits) {
+				if (!edit || typeof edit !== "object" || !("canopy" in edit)) continue;
+				const anchor = edit.canopy?.parcels?.[10];
+				if (feedback.has(anchor))
+					requireAt(missing.delete(anchor), "stand.windFeedback");
+			}
+			requireAt(!missing.size, "stand.windFeedback");
+		}
 		return { edits, batches };
 	}
 	function apply(
@@ -1630,7 +1640,7 @@ function prepare(input: Simulation) {
 			},
 		};
 	}
-	return { config, apply, create, partition };
+	return { config, apply, create, partition, feedback };
 }
 
 export function resolveWorld(input: Simulation) {
@@ -1653,7 +1663,7 @@ export function verifyWorldReplay(
 }
 
 export function createWorld(input: Simulation) {
-	const { config, apply, create, partition } = prepare(input);
+	const { config, apply, create, partition, feedback } = prepare(input);
 	const app = create();
 	let handles = new WeakSet<Handle>();
 	const state = () => app.readState().state.entities as Snapshot;
@@ -1904,6 +1914,7 @@ export function createWorld(input: Simulation) {
 		step(edits: readonly Edit[] = []) {
 			requireAt(config.definition.clock.dispatch === "fixed", "clock.dispatch");
 			requireAt(Array.isArray(edits), "edits");
+			requireAt(edits.length || !feedback.size, "stand.windFeedback");
 			if (edits.length) {
 				const entries = Array.from({ length: edits.length }, (_, i) => {
 					const edit = edits[i];

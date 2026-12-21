@@ -921,7 +921,9 @@ uses the static moment and cannot establish dynamic fracture.
 ### Wind feedback
 
 Set `windFeedback: true` on a registered stand with at least one sway mode.
-Submit a canopy update on every coupled tick, including dry ticks. The air
+Submit exactly one canopy update per feedback anchor on every tick. Use
+`rainMg: "0"` for dry ticks. Missing or duplicate updates fail with
+`stand.windFeedback` before enqueue. Replay rejects incomplete traces. The air
 parcel sees the previous committed X/Z crown velocities averaged by relative
 drag area. Fixed trees contribute zero velocity. A positive drag area needs
 positive total weight. The reaction on the stand and the air impulse share

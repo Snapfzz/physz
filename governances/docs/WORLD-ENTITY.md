@@ -344,6 +344,12 @@ closing speed. Substep unresolved crossings that reverse within a tick.
 This discrete response does not estimate peak force, exact impact time,
 sediment deformation or rebound.
 
+Native Rust `channel::guided_bed_parallel` takes the same inputs as
+`guided_bed` and a final nonzero thread limit. The host caps the number
+of lanes at available CPU parallelism. Both vertical motion and final
+surface closure split by column. Water transfer and reaction sums remain
+ordered. A failed column rejects the complete step.
+
 ### Guided spheres v1
 
 Experimental Rust `channel::guided(cells, bodies, [dx, width, rim], density,

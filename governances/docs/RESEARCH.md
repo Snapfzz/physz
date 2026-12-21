@@ -1164,3 +1164,24 @@ exercises nonuniform displacement. These are guided entries in separate
 columns, without body collisions, visible geometry or device transfers.
 Five ticks do not establish sustained rates or settling. No real-time,
 GPU or distributed speedup claim. Revisit on backend or coupling changes.
+
+## 2026-12-21 · F78 SCALE-5 · Parallel guided channel
+
+[Matched traces](../../benchmarks/results/channel-profile-v1-03d7678.json)
+use the channel-profile-v1 command with a final thread limit of 1, 4 or 8.
+At 03d7678 all 60 tick checksums matched the corresponding serial cases
+at 053e9c6 and fresh replay. Per-column vertical motion and volume closure
+run in independent contiguous chunks. Reaction sums and lateral transport
+retain their original order. No change to the physical model.
+
+| Total | Moving | Median µs at 1 | At 4 | At 8 |
+| --- | --- | --- | --- | --- |
+| 12000 | 4000 | 8736 | 3750 | 3461 |
+| 1000000 | 1000000 | 702959 | 203833 | 111007 |
+| 1200000 | 400000 | 867794 | 240637 | 131043 |
+| 1200000 | 1200000 | 878017 | 249899 | 131045 |
+
+The new serial path also stages column outputs and its million-body
+median exceeds the prior 673720 µs. Compare thread counts within the
+same build. Whole-process RSS varies between runs. Five samples cannot
+establish sustained throughput. Retain opt-in pending wider replication.

@@ -1362,3 +1362,19 @@ const before=channelWorld.readState();
 assert.throws(()=>channelWorld.step([{catchment:{...routing,channel:{...channel,manningN:0.001}}}]),/Fault/);
 assert.equal(channelWorld.readState(),before);
 }finally{channelWorld.dispose();}
+
+function arrivalAtFortyCubicMetres(dropMm:string) {
+const world=createWorld(channelInput);
+try{
+const {flowMg:_,...base}=catchment;
+const route={...base,reachMm:dropMm,channel:{lengthM:100,widthM:4,manningN:0.05}};
+for(let t=1;t<=10;t++){
+const frame=world.step([{catchment:route}]);
+const {parcels}=frame.state.entities as {parcels:Record<string,string[]>};
+if(BigInt(parcels[10][5])>=40000000000n)return t;
+}
+throw Error("Unreached volume threshold");
+}finally{world.dispose();}
+}
+assert.equal(arrivalAtFortyCubicMetres("1000"),3);
+assert.equal(arrivalAtFortyCubicMetres("250"),6);

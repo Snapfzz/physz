@@ -970,7 +970,7 @@ assert.deepEqual(outside.sphereWakePlan(single, [false], 0), {
 });
 outside.dispose();
 
-const linked = createWorld({
+const linkedInput: Simulation = {
 	...combined,
 	entities: [0, 2, 10, 12, 20].map(
 		(x, i): Entity => ({
@@ -981,12 +981,30 @@ const linked = createWorld({
 		}),
 	),
 	links: [{ id: "bridge", from: "1", to: "2", conductanceWPerK: 10 }],
-});
+};
+const linked = createWorld(linkedInput);
 const zones = new Map([0, 1, 2, 3, 4].map((i) => [String(i), i]));
 const awake = [true, true, true, true, false];
 const start = [true, false, false, false, false];
 assert.deepEqual(linked.sphereWakePlan(zones, start, 2).active, awake);
 assert.deepEqual(linked.sphereMotionPlan(zones, start, 2).active, awake);
+const idle = [false, false, false, false, false];
+assert.deepEqual(linked.sphereWakePlan(zones, idle, 2).active, idle);
+const hot = structuredClone(linkedInput);
+hot.entities[1].thermal = { temperatureK: 350, heatCapacityJPerK: 100 };
+hot.links![0].conductanceWPerK = 1e9;
+const cooling = createWorld(hot);
+const coolingRouter = cooling.createSphereRouter(zones, 5);
+assert.deepEqual(cooling.sphereWakePlan(zones, idle, 2).active, awake);
+assert.deepEqual(cooling.sphereMotionPlan(zones, idle, 2).active, awake);
+cooling.step();
+assert.equal(cooling.read(cooling.handle("1")).temperatureK, 300);
+assert.equal(cooling.read(cooling.handle("2")).temperatureK, 300);
+assert.deepEqual(coolingRouter.advance(zones, idle, 2).active, awake);
+assert.deepEqual(cooling.sphereWakePlan(zones, idle, 2).active, idle);
+cooling.step();
+assert.deepEqual(coolingRouter.advance(zones, idle, 2).active, idle);
+cooling.dispose();
 const bridge = linked.createSphereRouter(zones, 5);
 linked.step();
 assert.deepEqual(bridge.advance(zones, start, 2), {

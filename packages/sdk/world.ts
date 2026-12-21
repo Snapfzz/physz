@@ -1719,7 +1719,11 @@ export function createWorld(input: Simulation) {
 		flags: boolean[],
 		contacts: readonly (readonly [string, string])[],
 	) {
-		const links = state().links;
+		const { links, bodies } = state();
+		const temperatures = new Map<string, number>();
+		if (links.length)
+			for (const b of bodies)
+				if (b.temperatureK !== null) temperatures.set(b.id, b.temperatureK);
 		const count = flags.length;
 		// A thermal endpoint outside the sphere partition stays awake.
 		const external = Number(links.length > 0);
@@ -1735,7 +1739,10 @@ export function createWorld(input: Simulation) {
 			words[offset++] = regions.get(b)!;
 		}
 		for (const { from, to } of links) {
-			words[offset++] = regions.get(from) ?? count;
+			const source = regions.get(from) ?? count;
+			// Report distinct committed inputs even below solver precision.
+			if (temperatures.get(from) !== temperatures.get(to)) words[1 + source] = 1;
+			words[offset++] = source;
 			words[offset++] = regions.get(to) ?? count;
 		}
 		return Array.from(wakeRegions(words).subarray(0, count), Boolean);
@@ -1753,7 +1760,12 @@ export function createWorld(input: Simulation) {
 		function capture(assignments: Map<string, number>) {
 			const rows = new Map<
 				string,
-				{ generation: number; region: number; index: number }
+				{
+					generation: number;
+					region: number;
+					index: number;
+					temperatureK: number | null;
+				}
 			>();
 			for (const b of state().bodies) {
 				if (!b.positionM || b.source.shape?.kind !== "sphere") continue;
@@ -1765,7 +1777,12 @@ export function createWorld(input: Simulation) {
 						region < regionCount,
 					"region.index",
 				);
-				rows.set(b.id, { generation: b.generation, region, index: rows.size });
+				rows.set(b.id, {
+					generation: b.generation,
+					region,
+					index: rows.size,
+					temperatureK: b.temperatureK,
+				});
 			}
 			requireAt(rows.size === assignments.size, "region.membership");
 			return rows;
@@ -1801,6 +1818,7 @@ export function createWorld(input: Simulation) {
 				for (const [id, b] of next) {
 					const old = prior.get(id);
 					requireAt(old, "region.membership");
+					if (old.temperatureK !== b.temperatureK) words[2 + b.region] = 1;
 					words[k++] = old.generation;
 					words[k++] = old.region;
 					words[k++] = b.generation;

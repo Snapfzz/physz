@@ -16,7 +16,8 @@ import {
 	createParcelLedger,
 	massProperties,
 	registryEdit,
-	solarTick,
+	slopeBalance,
+ solarTick,
 	spherePairs,
 	thermalProperties,
 } from "./bindings.js";
@@ -106,6 +107,7 @@ export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
 	| { exchanges: string[] }
+| { slope:{id:string;model:"infinite-slope@1";evidence:string;riseM:number;runM:number;verticalDepthM:number;bulkDensityKgM3:number;frictionDeg:number;cohesionPa:number;rootCohesionPa:number;surchargePa:number;porePressurePa:number} }
 	| {
 			catchment: {
 				parcels: string[];
@@ -813,9 +815,18 @@ function prepare(input: Simulation) {
 			keys(
 				c,
 				"edit",
-				"insert connect disconnect remove replace with convert basin canopy catchment",
+				"insert connect disconnect remove replace with convert basin canopy catchment slope",
 			);
-			if ("catchment" in c) {
+			if("slope" in c){
+keys(c,"edit","slope");
+const a=c.slope;
+keys(a,"slope","id model evidence riseM runM verticalDepthM bulkDensityKgM3 frictionDeg cohesionPa rootCohesionPa surchargePa porePressurePa");
+label(a.id,"slope.id");
+label(a.evidence,"slope.evidence");
+requireAt(a.model==="infinite-slope@1" && [a.riseM,a.runM,a.verticalDepthM,a.bulkDensityKgM3,a.frictionDeg,a.cohesionPa,a.rootCohesionPa,a.surchargePa,a.porePressurePa].every(Number.isFinite),"slope");
+continue;
+}
+if ("catchment" in c) {
 				keys(c, "edit", "catchment");
 				keys(
 					c.catchment,
@@ -1042,7 +1053,13 @@ function prepare(input: Simulation) {
 								emit({ kind: "solar", target: b.id, ...forcing.energy });
 							}
 						}
-						if (ledger) {
+						for(const edit of edits){
+if(!("slope" in edit))continue;
+const a=edit.slope;
+const [effectiveNormalPa,drivingPa,resistancePa,factor]=slopeBalance(new Float64Array([a.riseM,a.runM,a.verticalDepthM,a.bulkDensityKgM3,a.frictionDeg,a.cohesionPa,a.rootCohesionPa,a.surchargePa,-gravity,a.porePressurePa]));
+emit({kind:"slopeBalance",id:a.id,model:a.model,evidence:a.evidence,effectiveNormalPa,drivingPa,resistancePa,factor});
+}
+if (ledger) {
 							const routes = (changes as Edit[]).flatMap((edit) =>
 								"catchment" in edit ? [edit.catchment] : [],
 							);

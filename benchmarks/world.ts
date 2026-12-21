@@ -1416,3 +1416,14 @@ function arrivalAtFortyCubicMetres(dropMm: string) {
 }
 assert.equal(arrivalAtFortyCubicMetres("1000"), 3);
 assert.equal(arrivalAtFortyCubicMetres("250"), 6);
+
+const hillside=createWorld(input);
+try{
+const slope={id:"h",model:"infinite-slope@1" as const,evidence:"synthetic",riseM:3,runM:4,verticalDepthM:1,bulkDensityKgM3:2000,frictionDeg:45,cohesionPa:0,rootCohesionPa:0,surchargePa:0,porePressurePa:0};
+const frames=[slope,{...slope,porePressurePa:8000},{...slope,porePressurePa:8000,rootCohesionPa:6000}].map(s=>hillside.step([{slope:s}]));
+assert.deepEqual(frames.map(f=>(f.events[0].event as {factor:number}).factor>1),[true,false,true]);
+verifyWorldReplay(input,hillside.recording(),frames);
+const last=hillside.readState();
+assert.throws(()=>hillside.step([{slope:{...slope,porePressurePa:20000}}]),/Fault/);
+assert.equal(hillside.readState(),last);
+}finally{hillside.dispose();}

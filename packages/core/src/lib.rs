@@ -17,6 +17,7 @@ pub mod modules;
 pub mod projectile;
 pub mod region;
 pub mod registry;
+pub mod slope;
 pub mod solar;
 pub mod spatial;
 pub mod timeline;

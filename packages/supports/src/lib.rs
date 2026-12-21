@@ -420,3 +420,11 @@ pub fn canopy_sway(
     .map(Vec::from)
     .ok_or_else(|| "Unresolved stem sway".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn slope_balance(values:&[f64])->Result<Vec<f64>,String>{
+    use physz_core::slope::Slope;
+    let &[rise_m,run_m,vertical_depth_m,bulk_density_kg_m3,friction_deg,cohesion_pa,root_cohesion_pa,surcharge_pa,gravity,pressure]=values else{return Err("Invalid slope layout".into())};
+    let b=Slope{rise_m,run_m,vertical_depth_m,bulk_density_kg_m3,friction_deg,cohesion_pa,root_cohesion_pa,surcharge_pa}.evaluate(gravity,pressure).ok_or("Unresolved slope")?;
+    Ok(vec![b.effective_normal_pa,b.driving_pa,b.resistance_pa,b.factor])
+}

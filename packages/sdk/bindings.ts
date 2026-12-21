@@ -1,7 +1,6 @@
 import { bytes } from "./linkbytes.js";
 import {
 	CommandTimeline,
-	SuspendedBag,
 	dispatch,
 	flight_batch,
 	flight_step,
@@ -11,6 +10,7 @@ import {
 	mass_properties,
 	registry_edit,
 	replay_frames,
+	SuspendedBag,
 	schedule,
 	sphere_pairs,
 	sweep_sphere,

@@ -2475,6 +2475,14 @@ fixture setup and verification. Peak RSS covers the whole process.
 | 1048576 | 628.69 | 639.45 | 30736384 |
 | 1048576 | 612.37 | 624.79 | 30769152 |
 
+For the capacity control, set TMPDIR to a fresh disposable 32 MiB HFS+
+volume inside the guest and run `target/release/examples/disk-profile 196608 --full`.
+The 12 MiB live snapshot and 12 MiB reserve leave insufficient space for
+the replacement. On gumpbox-dev the staging writer reported ENOSPC after
+118,272 buffered rows. The profile removed the partial file and reserve,
+verified every original row, then retried and checked every replacement.
+The failure position depends on filesystem overhead.
+
 For consecutive IDs, Rust `SpherePage::stage_ranges` uses the first ID
 as each page key and its committed row count as the range length. A
 loader receives that key. Ranges may have gaps but must be disjoint and

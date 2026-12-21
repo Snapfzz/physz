@@ -68,11 +68,27 @@ fn main() -> io::Result<()> {
     };
     #[derive(Debug, PartialEq)]
     enum Mode {
+        Full,
         RejectRow,
         FlushError,
         Publish,
     }
-    for mode in [Mode::RejectRow, Mode::FlushError, Mode::Publish] {
+    let modes = if std::env::args().nth(2).as_deref() == Some("--full") {
+        assert_eq!(n, 196608);
+        vec![Mode::Full, Mode::Publish]
+    } else {
+        vec![Mode::RejectRow, Mode::FlushError, Mode::Publish]
+    };
+    let reserve = dir.join("reserve");
+    for mode in modes {
+        if mode == Mode::Full {
+            let mut pad = File::create_new(&reserve)?;
+            for _ in 0..192 {
+                pad.write_all(&[1; 65536])?;
+            }
+            pad.sync_all()?;
+        }
+        let mut failure = None;
         let mut r = BufReader::new(File::open(&live)?);
         let mut w = BufWriter::new(File::create_new(&staged)?);
         let mut written = 0;
@@ -100,36 +116,44 @@ fn main() -> io::Result<()> {
                             file.seek(SeekFrom::End(0)).unwrap();
                             w = BufWriter::new(file);
                         }
-                        Mode::Publish => {}
+                        Mode::Full | Mode::Publish => {}
                     }
                 }
-                write_row(&mut w, b).ok()?;
+                if let Err(error) = write_row(&mut w, b) {
+                    failure = Some(error);
+                    return None;
+                }
                 written += 1;
                 Some(())
             },
         );
-        let accepted = result.is_some();
-        assert_eq!(accepted, mode != Mode::RejectRow);
-        assert_eq!(written, if accepted { n } else { n - 1 });
-        let commit = if accepted {
-            w.flush().and_then(|_| w.get_ref().sync_all())
+        if mode == Mode::Full {
+            let error = failure.expect("expected a mid-stream disk write failure");
+            assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+            assert!(result.is_none() && written > 0 && written < n);
+            println!("staging failed: {error}");
         } else {
-            Err(io::Error::other("staging rejected"))
-        };
-        drop(w);
-        match commit {
-            Ok(()) => {
-                assert_eq!(mode, Mode::Publish);
-                fs::rename(&staged, &live)?;
+            assert!(failure.is_none());
+            let accepted = mode != Mode::RejectRow;
+            assert_eq!(result.is_some(), accepted);
+            assert_eq!(written, if accepted { n } else { n - 1 });
+        }
+        if mode == Mode::Publish {
+            w.flush()?;
+            w.get_ref().sync_all()?;
+            drop(w);
+            fs::rename(&staged, &live)?;
+        } else {
+            if mode == Mode::FlushError {
+                let error = w.flush().unwrap_err();
+                assert!(error.raw_os_error().is_some());
+                assert_eq!(fs::metadata(&staged)?.len(), u64::from(n - 1) * 64);
+                println!("flush failed: {error}");
             }
-            Err(error) => {
-                assert_ne!(mode, Mode::Publish, "{error}");
-                if mode == Mode::FlushError {
-                    assert!(error.raw_os_error().is_some());
-                    assert_eq!(fs::metadata(&staged)?.len(), u64::from(n - 1) * 64);
-                    println!("flush failed: {error}");
-                }
-                fs::remove_file(&staged)?;
+            drop(w);
+            fs::remove_file(&staged)?;
+            if mode == Mode::Full {
+                fs::remove_file(&reserve)?;
             }
         }
         assert!(!staged.exists());

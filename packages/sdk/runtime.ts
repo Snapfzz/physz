@@ -4,7 +4,8 @@ import {
 	initSync,
 	SphereFlight,
 	ThermalWorld,
-	thermal_sample,thermal_sample_v2,
+	thermal_sample,
+	thermal_sample_v2,
 } from "./bridge.js";
 import { bytes } from "./embedded.js";
 import { decodeWorldPreset } from "./preset.js";
@@ -46,10 +47,17 @@ function sample(
 	watts: number,
 	air: number,
 	dt: number,
-model:"water@1"|"water@2"="water@1",
+	model: "water@1" | "water@2" = "water@1",
 ) {
-if(model!=="water@1"&&model!=="water@2")throw RangeError("Unknown water model");
-const result = (model==="water@2"?thermal_sample_v2:thermal_sample)(state.kg, state.c, watts, air, dt);
+	if (model !== "water@1" && model !== "water@2")
+		throw RangeError("Unknown water model");
+	const result = (model === "water@2" ? thermal_sample_v2 : thermal_sample)(
+		state.kg,
+		state.c,
+		watts,
+		air,
+		dt,
+	);
 	if (!result) throw RangeError("Invalid thermal sample");
 	return { kg: result[0], c: result[1], joules: result[2] };
 }

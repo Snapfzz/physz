@@ -69,8 +69,8 @@ pub fn thermal_sample(kg: f64, celsius: f64, watts: f64, air: f64, dt: f64) -> O
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn thermal_sample_v2(kg:f64,celsius:f64,watts:f64,air:f64,dt:f64)->Option<Vec<f64>>{
-    let water=Water{kg,celsius}.advance_v2(watts,air,dt)?;
+pub fn thermal_sample_v2(kg: f64, celsius: f64, watts: f64, air: f64, dt: f64) -> Option<Vec<f64>> {
+    let water = Water { kg, celsius }.advance_v2(watts, air, dt)?;
     Some(vec![water.kg, water.celsius, watts * dt])
 }
 

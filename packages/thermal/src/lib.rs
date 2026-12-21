@@ -78,17 +78,26 @@ pub struct Water {
 
 impl Water {
     pub fn advance(self, watts: f64, air_c: f64, seconds: f64) -> Option<Self> {
-        self.integrate(watts,air_c,seconds,false)
+        self.integrate(watts, air_c, seconds, false)
     }
 
     /// Midpoint liquid heat capacities at 1 bar (NIST WebBook, 5..95 °C).
-    const CP:[f64;10]=[4205.043,4188.465,4181.319,4179.262,4180.145,4182.959,4187.325,4193.206,4200.747,4210.174];
+    const CP: [f64; 10] = [
+        4205.043, 4188.465, 4181.319, 4179.262, 4180.145, 4182.959, 4187.325, 4193.206, 4200.747,
+        4210.174,
+    ];
 
-    pub fn advance_v2(self, watts:f64,air_c:f64,seconds:f64)->Option<Self>{
-        self.integrate(watts,air_c,seconds,true)
+    pub fn advance_v2(self, watts: f64, air_c: f64, seconds: f64) -> Option<Self> {
+        self.integrate(watts, air_c, seconds, true)
     }
 
-    fn integrate(mut self, watts:f64,air_c:f64,mut seconds:f64,variable:bool)->Option<Self>{
+    fn integrate(
+        mut self,
+        watts: f64,
+        air_c: f64,
+        mut seconds: f64,
+        variable: bool,
+    ) -> Option<Self> {
         if !(0.0..=3.0).contains(&self.kg)
             || !(0.0..=100.0).contains(&self.celsius)
             || !(0.0..=5000.0).contains(&watts)
@@ -105,29 +114,40 @@ impl Water {
         const LATENT_J_PER_KG: f64 = 2256000.0;
         let equilibrium = air_c + watts / LOSS_W_PER_K;
         loop {
-            if equilibrium > 100. && self.celsius==100. {
-                let surplus=watts-LOSS_W_PER_K*(100.-air_c);
-                self.kg=(self.kg-surplus*seconds/LATENT_J_PER_KG).max(0.);
+            if equilibrium > 100. && self.celsius == 100. {
+                let surplus = watts - LOSS_W_PER_K * (100. - air_c);
+                self.kg = (self.kg - surplus * seconds / LATENT_J_PER_KG).max(0.);
                 return Some(self);
             }
-            let heating=equilibrium>self.celsius;
-            let (capacity,boundary)=if variable{
+            let heating = equilibrium > self.celsius;
+            let (capacity, boundary) = if variable {
                 // At a boundary select the band in the direction of travel.
-                let index=if heating{(self.celsius/10.).floor() as usize}else{((self.celsius/10.).ceil() as usize).saturating_sub(1)}.min(9);
-                (Self::CP[index],10.*(index+usize::from(heating)) as f64)
-            }else{(CAPACITY_J_PER_KG_K,100.)};
-            let tau=self.kg*capacity/LOSS_W_PER_K;
-            if (heating && equilibrium>boundary)||(!heating && variable && equilibrium<boundary){
-                let crossing=tau*((boundary-self.celsius)/(equilibrium-boundary)).ln_1p();
-                if seconds>=crossing{
-                    self.celsius=boundary;
-                    seconds-=crossing;
-                    if seconds==0.{return Some(self);}
+                let index = if heating {
+                    (self.celsius / 10.).floor() as usize
+                } else {
+                    ((self.celsius / 10.).ceil() as usize).saturating_sub(1)
+                }
+                .min(9);
+                (Self::CP[index], 10. * (index + usize::from(heating)) as f64)
+            } else {
+                (CAPACITY_J_PER_KG_K, 100.)
+            };
+            let tau = self.kg * capacity / LOSS_W_PER_K;
+            if (heating && equilibrium > boundary)
+                || (!heating && variable && equilibrium < boundary)
+            {
+                let crossing = tau * ((boundary - self.celsius) / (equilibrium - boundary)).ln_1p();
+                if seconds >= crossing {
+                    self.celsius = boundary;
+                    seconds -= crossing;
+                    if seconds == 0. {
+                        return Some(self);
+                    }
                     continue;
                 }
             }
-            let rise=(equilibrium-self.celsius)*-(-seconds/tau).exp_m1();
-            self.celsius=(self.celsius+rise).clamp(0.,100.);
+            let rise = (equilibrium - self.celsius) * -(-seconds / tau).exp_m1();
+            self.celsius = (self.celsius + rise).clamp(0., 100.);
             return Some(self);
         }
     }
@@ -300,17 +320,31 @@ pub fn apply_energy(k: f64, capacity: f64, joules: f64) -> Option<f64> {
 }
 
 #[test]
-fn water_v2_properties(){
- for data in [include_str!("../../../benchmarks/fixtures/water-1atm-v2.txt"),include_str!("../../../benchmarks/fixtures/water-nist5078-v1.txt")]{
- let rows:Vec<_>=data.lines().map(|line|line.split_whitespace().map(|v|v.parse::<f64>().unwrap()).collect::<Vec<_>>()).collect();
- for pair in rows.windows(2){
- let heat:f64=Water::CP.iter().enumerate().map(|(i,cp)|{
- let low=i as f64*10.;
- cp*((low+10.).min(pair[1][0])-low.max(pair[0][0])).max(0.)
- }).sum();
- let error=heat/(1000.*(pair[1][1]-pair[0][1]))-1.;
- println!("{}..{} relative error {}",pair[0][0],pair[1][0],error);
- assert!(error.abs()<=0.005);
- }
- }
+fn water_v2_properties() {
+    for data in [
+        include_str!("../../../benchmarks/fixtures/water-1atm-v2.txt"),
+        include_str!("../../../benchmarks/fixtures/water-nist5078-v1.txt"),
+    ] {
+        let rows: Vec<_> = data
+            .lines()
+            .map(|line| {
+                line.split_whitespace()
+                    .map(|v| v.parse::<f64>().unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        for pair in rows.windows(2) {
+            let heat: f64 = Water::CP
+                .iter()
+                .enumerate()
+                .map(|(i, cp)| {
+                    let low = i as f64 * 10.;
+                    cp * ((low + 10.).min(pair[1][0]) - low.max(pair[0][0])).max(0.)
+                })
+                .sum();
+            let error = heat / (1000. * (pair[1][1] - pair[0][1])) - 1.;
+            println!("{}..{} relative error {}", pair[0][0], pair[1][0], error);
+            assert!(error.abs() <= 0.005);
+        }
+    }
 }

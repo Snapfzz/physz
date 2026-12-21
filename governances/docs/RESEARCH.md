@@ -647,3 +647,15 @@ Near-grazing oblique paths with two very distant endpoints still risk
 cancellation. Spatial maintainers revisit in 2027 Q1 or on a new
 counterexample. Revert the spatial changes to recover 05000f6 behavior
 only with the known distant and tangency failures disclosed.
+
+## 2026-12-21 · F76 / F78 · Spatial profile
+
+Before measurement at a616106, fix a 4 m cubic lattice of paired spheres
+(radius 0.5 m) spaced 1 m within touching pairs and 2 m otherwise.
+Expect precisely the consecutive IDs from 0 to twice the pair count
+exclusive in sorted order, with atomic rejection one pair below capacity.
+Use 100000, 1000000 and 1200000 resident active bodies, no rendering.
+Compare empty and half-a-million-pair output at one million. One warmup
+and five timed rebuilds per case. Include indexing, traversal and sorting.
+Exclude scene construction and result verification. Report raw samples
+and process peak RSS. No timestep, fluids or acceleration claim.

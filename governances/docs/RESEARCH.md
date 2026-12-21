@@ -123,3 +123,13 @@ At 99b2feb, `cargo test -p physz-core --test region` passed on gumpbox-dev. The 
 ## 2026-12-21 · F79 · Regional restart
 
 At cea0eea on gumpbox-dev, `cargo test -p physz-core --test region` passed six tests. The [restart fixture](../../packages/core/tests/region.rs) restored serialized state at all 300 boundaries and compared receipts to the fine-grid run. A separate process read a file at tick 600 and produced byte-identical checkpoint output at tick 1200 relative to uninterrupted execution. Rejection tests covered every truncated prefix, toggling the low bit at each byte position, trailing data, changed period and wrong tick. Evidence covers the prescribed exchange model on macOS arm64. External solver state and cross-platform portability remain open.
+
+## 2026-12-21 · F79 · World integration
+
+At 382bbca on gumpbox-dev, `bun run candidate` passed the
+[World fixture](../../benchmarks/world.ts). Across 30 ticks and 150 windows,
+four prescribed 3 mg transfers forward and one 2 mg transfer back per tick
+moved 300 mg net. Both parcel balances matched at every tick. Replay matched
+all frames. Stale, absent, incomplete, duplicate and unconverged batches left
+the published state unchanged. This tests scheduling and accounting only.
+State-dependent fluid fluxes and external solver recovery remain unverified.

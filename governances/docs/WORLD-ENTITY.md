@@ -309,3 +309,25 @@ The experimental Rust [Region](../../packages/core/src/region.rs) owns a ledger,
 The PHYSZRG1 little-endian format records tick, clock rate, synchronization period, providers in ID order, error budget, parcel metadata and uncertainties in ID order, then five signed inventory components per parcel. Restore checks the expected boundary and exact layout against the template. It checks all five totals because this scheduler allows only internal transfers. Use a matching template with the same initial inventory totals. The caller controls file storage, reliable writes and provenance. Matching totals cannot detect all changes that redistribute inventory between parcels. Store external solver state and future forcing separately.
 
 The [executable example](../../packages/core/tests/region.rs) uses prescribed rates. It covers scheduling and accounting only. The engine does not yet derive stability limits or run coupled solver iterations.
+
+### World v2 regional exchanges
+
+Use a fixed clock and a parcel ledger. Supply decimal integer strings in
+`region` with the number of subticks per tick followed by one record per
+provider in the order ID, revision, source, destination, stride and stability
+limit. Both timing fields count subticks.
+
+For example, at 30 Hz with ledger parcels 9 and 10, set
+`region: "4 1 1 9 10 1 1 2 1 10 9 4 4".split(" ")`.
+The first provider advances four times at 120 Hz and the reverse provider
+once at 30 Hz. Read `world.readState().state.entities.regionPlan` before
+each step. Each nine-word stamp contains the base frequency, the six provider
+fields and the absolute start and end subticks.
+
+For every stamp in order, append the unchanged stamp to a flat string array,
+then the convergence flag (1 for success) and five integrated quantities in
+millionths of SI units (kg, J and three components of kg·m/s). Mass must be
+nonnegative. Submit the array once with `world.step([{ exchanges }])`.
+Use the new plan after each successful step. A failed batch leaves the last
+published frame intact. See the [replay example](../../benchmarks/world.ts)
+for reset and fault handling. Providers supply the quantities externally.

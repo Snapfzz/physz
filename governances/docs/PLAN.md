@@ -173,7 +173,7 @@ The reference scene follows a mountain catchment through daylight, wind, rain an
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
-| F79 | Synchronize fast and slow providers | F58,F75 | REGION-1 | [Rust exchange scheduling](WORLD-ENTITY.md#regional-exchange-clock) compared against a common fine step and [fresh-process restart](../../packages/core/tests/region.rs). External solver checkpoints and host integration remain open. |
+| F79 | Synchronize fast and slow providers | F58,F75 | REGION-1 | [Rust exchange scheduling](WORLD-ENTITY.md#regional-exchange-clock) compared against a common fine step and [fresh-process restart](../../packages/core/tests/region.rs). [World v2](WORLD-ENTITY.md#world-v2-regional-exchanges) accepts prescribed exchanges through WASM. Native regional bindings and external solver checkpoints remain open. |
 | F80 | Resolve terrain exposure and solar heating | F79,F35 | REGION-2 | Flat, shadowed and night energy budgets |
 | F81 | Exchange wind momentum and canopy water | F80,F76 | REGION-3 | Isolated tree, stand and bare terrain comparisons |
 | F82 | Route rainfall through soil and connected basins | F81,F71 | REGION-4 | [Paired static storage](WORLD-ENTITY.md#paired-static-storage) verified. Wet and dry catchments, elevation routing and downstream delay remain open. |

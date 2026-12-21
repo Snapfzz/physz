@@ -363,3 +363,14 @@ components against the remaining columns. Center and rim offsets use
 (3.5, 0) and (3.8, 0.3) m respectively with a synthetic 0.04 m imprint.
 Thermal-only rows have an empty trajectory list. This numerical control
 does not measure rendered geometry or physical sand properties.
+
+### WebGL surface checks
+
+After building the Playground, run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/surface.ts`
+with Chrome and Playwright. The harness drives animation frames at explicit
+times, freezes simulation time and captures canvas PNGs in dist for both
+demos at 960 × 640. Require different images with deformation disabled
+and identical images after restoring it. Inspect the bag 40 ms after the
+strike and the sand in the landing camera 2.5 s after release. The tracking
+camera follows the shot away from the imprint. This checks visible response,
+not photorealism or physical calibration.

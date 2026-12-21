@@ -76,30 +76,39 @@ pub fn wind(
 /// storage capacity and effective drag area. Output is ID, water and XYZ impulse.
 pub fn refine(trees: &[i64], totals: &[i64]) -> Option<Vec<i64>> {
     let (rows, tail) = trees.as_chunks::<3>();
-    let &[water,x,y,z] = totals else {return None};
-    if water<0 || !tail.is_empty() || rows.is_empty() {return None;}
-    let mut sums=[0_i64;2];
-    let mut last=0;
-    for &[id,capacity,drag] in rows {
-        if id<=last || capacity<0 || drag<0 {return None;}
-        last=id;
-        sums[0]=sums[0].checked_add(capacity)?;
-        sums[1]=sums[1].checked_add(drag)?;
+    let &[water, x, y, z] = totals else {
+        return None;
+    };
+    if water < 0 || !tail.is_empty() || rows.is_empty() {
+        return None;
     }
-    if (sums[0]==0 && water!=0) || (sums[1]==0 && [x,y,z]!=[0;3]) {return None;}
-    let mut output=Vec::with_capacity(rows.len().checked_mul(5)?);
-    let mut prefix=[0_i64;2];
-    let mut previous=[0_i64;4];
-    for &[id,capacity,drag] in rows {
-        prefix[0]+=capacity;
-        prefix[1]+=drag;
+    let mut sums = [0_i64; 2];
+    let mut last = 0;
+    for &[id, capacity, drag] in rows {
+        if id <= last || capacity < 0 || drag < 0 {
+            return None;
+        }
+        last = id;
+        sums[0] = sums[0].checked_add(capacity)?;
+        sums[1] = sums[1].checked_add(drag)?;
+    }
+    if (sums[0] == 0 && water != 0) || (sums[1] == 0 && [x, y, z] != [0; 3]) {
+        return None;
+    }
+    let mut output = Vec::with_capacity(rows.len().checked_mul(5)?);
+    let mut prefix = [0_i64; 2];
+    let mut previous = [0_i64; 4];
+    for &[id, capacity, drag] in rows {
+        prefix[0] += capacity;
+        prefix[1] += drag;
         output.push(id);
         // Differences of cumulative allocations preserve even signed rounding remainders.
-        for (i,total) in [water,x,y,z].into_iter().enumerate(){
-            let k=usize::from(i!=0);
-            let cumulative=(i128::from(total)*i128::from(prefix[k])/i128::from(sums[k].max(1))) as i64;
-            output.push(cumulative-previous[i]);
-            previous[i]=cumulative;
+        for (i, total) in [water, x, y, z].into_iter().enumerate() {
+            let k = usize::from(i != 0);
+            let cumulative =
+                (i128::from(total) * i128::from(prefix[k]) / i128::from(sums[k].max(1))) as i64;
+            output.push(cumulative - previous[i]);
+            previous[i] = cumulative;
         }
     }
     Some(output)

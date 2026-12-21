@@ -372,6 +372,6 @@ pub fn apply_energy(k: f64, capacity: f64, joules: f64) -> Result<f64, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn canopy_shares(trees:&[i64], totals:&[i64])->Result<Vec<i64>,String>{
-    physz_core::canopy::refine(trees,totals).ok_or_else(||"Invalid canopy shares".into())
+pub fn canopy_shares(trees: &[i64], totals: &[i64]) -> Result<Vec<i64>, String> {
+    physz_core::canopy::refine(trees, totals).ok_or_else(|| "Invalid canopy shares".into())
 }

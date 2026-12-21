@@ -1,7 +1,7 @@
 import { bytes } from "./linkbytes.js";
 import {
 	apply_energy,
- canopy_shares,
+	canopy_shares,
 	CommandTimeline,
 	dispatch,
 	flight_batch,
@@ -198,4 +198,7 @@ export const applyEnergy: (
 	capacity: number,
 	joules: number,
 ) => number = apply_energy;
-export const canopyShares:(trees:BigInt64Array, totals:BigInt64Array)=>BigInt64Array=canopy_shares;
+export const canopyShares: (
+	trees: BigInt64Array,
+	totals: BigInt64Array,
+) => BigInt64Array = canopy_shares;

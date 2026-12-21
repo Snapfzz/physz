@@ -1054,28 +1054,45 @@ try {
 	forest.dispose();
 }
 
-const stand={anchor:"6",trees:"7 1 1 9 3 3".split(" ")};
-const wooded={...canopyWorld,stands:[stand]};
-assert.throws(()=>createWorld({...wooded,stands:[stand,{...stand,anchor:"5"}]}),/stand.id/);
-const coarse=createWorld(wooded);
-const refined=createWorld(wooded);
-try{
-const frames=[];
-for(const refine of [true,false,true]){
-const edit={...canopy,rainMg:"50"};
-const reference=coarse.step([{canopy:edit}]);
-const frame=refined.step([{canopy:{...edit,refine}}]);
-assert.deepEqual(frame.state,reference.state);
-const reports=frame.events.map(e=>e.event as {kind:string;rows:string[];retainedMg:string;impulseMicroNs:string[]});
-const detail=reports.find(e=>e.kind==="canopyShares");
-assert.equal(!!detail,refine);
-if(detail){
-const {rows}=detail;
-assert.deepEqual([rows[0],rows[5]],["7","9"]);
-const total=reports.find(e=>e.kind==="canopy")!;
-assert.deepEqual([1,2,3,4].map(i=>String(BigInt(rows[i])+BigInt(rows[i+5]))),[total.retainedMg,...total.impulseMicroNs]);
+const stand = { anchor: "6", trees: "7 1 1 9 3 3".split(" ") };
+const wooded = { ...canopyWorld, stands: [stand] };
+assert.throws(
+	() => createWorld({ ...wooded, stands: [stand, { ...stand, anchor: "5" }] }),
+	/stand.id/,
+);
+const coarse = createWorld(wooded);
+const refined = createWorld(wooded);
+try {
+	const frames = [];
+	for (const refine of [true, false, true]) {
+		const edit = { ...canopy, rainMg: "50" };
+		const reference = coarse.step([{ canopy: edit }]);
+		const frame = refined.step([{ canopy: { ...edit, refine } }]);
+		assert.deepEqual(frame.state, reference.state);
+		const reports = frame.events.map(
+			(e) =>
+				e.event as {
+					kind: string;
+					rows: string[];
+					retainedMg: string;
+					impulseMicroNs: string[];
+				},
+		);
+		const detail = reports.find((e) => e.kind === "canopyShares");
+		assert.equal(!!detail, refine);
+		if (detail) {
+			const { rows } = detail;
+			assert.deepEqual([rows[0], rows[5]], ["7", "9"]);
+			const total = reports.find((e) => e.kind === "canopy")!;
+			assert.deepEqual(
+				[1, 2, 3, 4].map((i) => String(BigInt(rows[i]) + BigInt(rows[i + 5]))),
+				[total.retainedMg, ...total.impulseMicroNs],
+			);
+		}
+		frames.push(frame);
+	}
+	verifyWorldReplay(wooded, refined.recording(), frames);
+} finally {
+	coarse.dispose();
+	refined.dispose();
 }
-frames.push(frame);
-}
-verifyWorldReplay(wooded,refined.recording(),frames);
-}finally{coarse.dispose();refined.dispose();}

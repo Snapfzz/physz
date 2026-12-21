@@ -346,17 +346,50 @@ for (const row of powers) {
 	else assert.equal(read(), expected);
 }
 
-const shots = readFileSync("benchmarks/fixtures/shot-v1.txt", "utf8").trim().split("\n");
-assert.equal(shots.length,6);
-for(const row of shots){
- const [restitution,friction,ticks,...expected] = row.split(" ").map(Number);
- const shot = sdk.launchSphere({gravity:8,restitution,friction,rolling:0.125,massKg:2,radiusM:0.5,heightM:1,angleDegrees:0,impulseNs:14});
- try {
- let remaining = ticks;
- while(remaining>120){shot.advance(1);remaining-=120;}
- const p=shot.advance(remaining/120);
- const pose=[p.x,p.y-0.5,p.rotationZ,p.vx,p.vy,p.spin,p.firstContact??-1,p.impacts,p.theory,p.speed,Number(p.resting)];
- assert.equal(pose.length,expected.length);
- pose.forEach((value,i)=>assert(Math.abs(value-expected[i])<1e-9,row));
- } finally { shot.dispose(); }
+const shots = readFileSync("benchmarks/fixtures/shot-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(shots.length, 6);
+for (const row of shots) {
+	const [restitution, friction, ticks, ...expected] = row
+		.split(" ")
+		.map(Number);
+	const shot = sdk.launchSphere({
+		gravity: 8,
+		restitution,
+		friction,
+		rolling: 0.125,
+		massKg: 2,
+		radiusM: 0.5,
+		heightM: 1,
+		angleDegrees: 0,
+		impulseNs: 14,
+	});
+	try {
+		let remaining = ticks;
+		while (remaining > 120) {
+			shot.advance(1);
+			remaining -= 120;
+		}
+		const p = shot.advance(remaining / 120);
+		const pose = [
+			p.x,
+			p.y - 0.5,
+			p.rotationZ,
+			p.vx,
+			p.vy,
+			p.spin,
+			p.firstContact ?? -1,
+			p.impacts,
+			p.theory,
+			p.speed,
+			Number(p.resting),
+		];
+		assert.equal(pose.length, expected.length);
+		pose.forEach((value, i) =>
+			assert(Math.abs(value - expected[i]) < 1e-9, row),
+		);
+	} finally {
+		shot.dispose();
+	}
 }

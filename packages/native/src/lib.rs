@@ -280,7 +280,8 @@ mod ffi {
             check(input)?;
             check(out)?;
             // SAFETY: caller supplies ten readable doubles.
-            let shot = physz_replay::SphereFlight::launch(unsafe { &*input }).map_err(|_| Error::Preset)?;
+            let shot = physz_replay::SphereFlight::launch(unsafe { &*input })
+                .map_err(|_| Error::Preset)?;
             let id = NEXT
                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
                 .map_err(|_| Error::Limit)?;
@@ -292,11 +293,18 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn physz_v1_shot_advance(id: u64, ticks: u32, out: *mut [f64; 11]) -> i32 {
+    pub unsafe extern "C" fn physz_v1_shot_advance(
+        id: u64,
+        ticks: u32,
+        out: *mut [f64; 11],
+    ) -> i32 {
         boundary(|| {
             check(out)?;
             let pose = SHOTS.with_borrow_mut(|all| {
-                all.get_mut(&id).ok_or(Error::Handle)?.advance(ticks).map_err(|_| Error::Limit)
+                all.get_mut(&id)
+                    .ok_or(Error::Handle)?
+                    .advance(ticks)
+                    .map_err(|_| Error::Limit)
             })?;
             // SAFETY: caller supplies eleven writable doubles.
             unsafe { out.write(pose.try_into().map_err(|_| Error::Internal)?) };

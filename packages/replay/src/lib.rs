@@ -194,8 +194,12 @@ impl SphereFlight {
 #[test]
 fn shot_v1() {
     for line in include_str!("../../../benchmarks/fixtures/shot-v1.txt").lines() {
-        let row: Vec<f64> = line.split_whitespace().map(|s| s.parse().unwrap()).collect();
-        let mut shot = SphereFlight::launch(&[8.,row[0],row[1],0.125,2.,0.5,1.,1.,0.,14.]).unwrap();
+        let row: Vec<f64> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let mut shot =
+            SphereFlight::launch(&[8., row[0], row[1], 0.125, 2., 0.5, 1., 1., 0., 14.]).unwrap();
         let mut ticks = row[2] as u32;
         while ticks > 120 {
             shot.advance(120).unwrap();
@@ -204,7 +208,10 @@ fn shot_v1() {
         let pose = shot.advance(ticks).unwrap();
         assert_eq!(pose.len(), row.len() - 3);
         for (actual, expected) in pose.iter().zip(&row[3..]) {
-            assert!((actual - expected).abs() < 1e-9, "{line}: {actual} vs {expected}");
+            assert!(
+                (actual - expected).abs() < 1e-9,
+                "{line}: {actual} vs {expected}"
+            );
         }
     }
 }

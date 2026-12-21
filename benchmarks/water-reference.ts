@@ -60,7 +60,10 @@ const bands = [
 	4205.043, 4188.465, 4181.319, 4179.262, 4180.145, 4182.959, 4187.325,
 	4193.206, 4200.747, 4210.174,
 ];
-export function campfireV2({ kg, c }: { kg: number; c: number }, watts: number) {
+export function campfireV2(
+	{ kg, c }: { kg: number; c: number },
+	watts: number,
+) {
 	const target = 20 + watts / loss;
 	if (!kg || target === c) return { kg, c };
 	const heating = target > c;

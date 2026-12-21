@@ -150,6 +150,12 @@ The [first panel run](results/cloth-panel-v1-70e5106.json) on a macOS arm64 VM m
 
 The [revision 3 run](results/cloth-panel-v1-062a9d6.json) uses simultaneous wind loads. The free-sheet check compares one step with displacement 0.6 × 2² / (0.18 × 60²) m at every vertex within 1e-12 m. Peak strain on the pinned 33×33 and 65×65 panels remained unchanged. Investigate the gravity-only interval and spatial distribution of strain before attributing the peaks to wind or interpreting pointwise strain as a material property.
 
+### Wind refinement
+
+After both gravity controls run `node benchmarks/cloth-refinement.ts`. The cotton panel starts at rest at 60 Hz and carries its state through four consecutive 150-tick windows with world Z wind of 0, +2, −2 and 0 m/s. Compare adjacent grids within each schedule. Phase zero must reproduce the gravity trajectory comparison. Each JSON line records one grid and window. The coarsest grid has no predecessor.
+
+Use the common 17×17 lattice for trajectory RMS in metres. For each of its 256 square cells, measure the four chord lengths divided by 0.0625 m minus one. Compare these signed fractional changes across grids using RMS over all cell sides and ticks. Shared sides count once per incident cell. Report the two upper 2×2 corner patches together (8 cells) and the remaining 248 cells separately. Chords include folding effects and do not measure local material stress. Report the provider peak separately. No contact or seam is present.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

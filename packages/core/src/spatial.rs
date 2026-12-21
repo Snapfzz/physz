@@ -602,8 +602,8 @@ pub fn surface_depth(input: &[f64]) -> Option<f64> {
     let sub = |a: V, b: V| -> V { std::array::from_fn(|i| a[i] - b[i]) };
     let cross = |[x, y, z]: V, [u, v, w]: V| [y * w - z * v, z * u - x * w, x * v - y * u];
     let mut nearest = radius;
-    for row in rows.chunks_exact(9) {
-        let [a, b, c]: [V; 3] = std::array::from_fn(|i| row[3 * i..3 * i + 3].try_into().unwrap());
+    for row in rows.as_chunks::<9>().0 {
+        let [a, b, c]: [V; 3] = row.as_chunks::<3>().0.try_into().unwrap();
         let n = cross(sub(b, a), sub(c, a));
         let norm = n[0].hypot(n[1]).hypot(n[2]);
         if !norm.is_finite() {

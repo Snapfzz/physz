@@ -23,6 +23,8 @@ import {
 	sweep_sphere,
 	thermal_pair,
 	thermal_properties,
+	valid_padding,
+	valid_sand,
 } from "./links.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
@@ -258,3 +260,6 @@ export const canopySway: (
 ) => Float64Array = canopy_sway;
 export const slopeBalance: (values: Float64Array) => Float64Array =
 	slope_balance;
+
+export const validSand: (r: number, f: number, rolling: number, stopping: number) => boolean = valid_sand;
+export const validPadding: (spring: number, damping: number) => boolean = valid_padding;

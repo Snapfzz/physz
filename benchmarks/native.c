@@ -180,6 +180,19 @@ int main(void) {
     assert(feof(rows) && count >= 6);
     fclose(rows);
     assert(physz_v1_mass(1, 1, 0, 0, 1, 1, 1, NULL) == PHYSZ_POINTER);
+    rows = fopen("benchmarks/fixtures/material-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while (fscanf(rows, "%lf", &v[0]) == 1) {
+        for (int i = 1; i < 6; i++) assert(fscanf(rows, "%lf", &v[i]) == 1);
+        assert(v[0] == 1 || v[0] == 2);
+        int status = v[0] == 1 ? physz_v1_validate_sand(v[1],v[2],v[3],v[4])
+                               : physz_v1_validate_padding(v[1],v[2]);
+        assert(status == (v[5] ? PHYSZ_OK : PHYSZ_PRESET));
+        count++;
+    }
+    assert(feof(rows) && count == 13);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/water-power-v1.txt", "r");
     assert(rows);
     count = 0;

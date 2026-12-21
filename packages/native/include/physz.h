@@ -12,6 +12,9 @@ enum {
     PHYSZ_POINTER = 3, PHYSZ_SHORT_BUFFER = 4, PHYSZ_PRESET = 5,
     PHYSZ_STEP = 6, PHYSZ_INTERNAL = 7, PHYSZ_LIMIT = 8
 };
+/* Material checks return PHYSZ_OK or PHYSZ_PRESET. Contact coefficients are dimensionless. */
+PhysZStatus physz_v1_validate_sand(double restitution, double friction, double rolling, double stopping_mps2);
+PhysZStatus physz_v1_validate_padding(double spring_per_s2, double damping_per_s);
 /* Pointers must be aligned, live, non-overlapping and valid for the call.
    Handles belong to the creating thread. Zero is never a live handle. */
 PhysZStatus physz_negotiate(uint32_t minimum, uint32_t maximum, uint32_t *selected);

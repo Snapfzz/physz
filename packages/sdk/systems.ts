@@ -1,5 +1,5 @@
 import { createApplication, type Plugin, type Value } from "./application.js";
-
+import { validPadding, validSand } from "./bindings.js";
 import type { initialize } from "./runtime.js";
 
 export * from "./application.js";
@@ -44,9 +44,12 @@ const defaults: Material[] = [
 ];
 export function materials(profiles: readonly Material[] = defaults) {
 	const entries = new Map<string, Readonly<Material>>();
-	for (const p of profiles) {
+	for (const profile of profiles) {
+		const p = Object.freeze({ ...profile });
 		const key = p.id + "@" + p.revision;
-		const positive = (v: number) => Number.isFinite(v) && v > 0;
+		const coefficients = p.kind === "sand"
+			? [p.restitution, p.friction, p.rolling, p.stoppingMps2] as const
+			: [p.springPerS2, p.dampingPerS] as const;
 		if (
 			typeof p.id !== "string" ||
 			!p.id.trim() ||
@@ -56,21 +59,13 @@ export function materials(profiles: readonly Material[] = defaults) {
 			!Number.isSafeInteger(p.revision) ||
 			p.revision < 1 ||
 			entries.has(key) ||
+			!coefficients.every(Number.isFinite) ||
 			!(p.kind === "sand"
-				? Number.isFinite(p.restitution) &&
-					p.restitution >= 0 &&
-					p.restitution < 1 &&
-					positive(p.friction) &&
-					positive(p.rolling) &&
-					positive(p.stoppingMps2)
-				: p.kind === "bag" &&
-					positive(p.springPerS2) &&
-					p.springPerS2 <= 10000 &&
-					positive(p.dampingPerS) &&
-					p.dampingPerS <= 200)
+				? validSand(p.restitution, p.friction, p.rolling, p.stoppingMps2)
+				: p.kind === "bag" && validPadding(p.springPerS2, p.dampingPerS))
 		)
 			throw RangeError("Invalid profile " + key);
-		entries.set(key, Object.freeze({ ...p }));
+		entries.set(key, p);
 	}
 	return (key: string) => {
 		const entry = entries.get(key);

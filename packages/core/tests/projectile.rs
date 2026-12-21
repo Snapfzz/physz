@@ -65,3 +65,20 @@ fn rebound_preserves_rolling_speed_in_flight() {
         }
     }
 }
+
+#[test]
+fn material_profiles() {
+    let rows = include_str!("../../../benchmarks/fixtures/material-v1.txt");
+    assert_eq!(rows.lines().count(), 13);
+    for line in rows.lines() {
+        let mut row = line.split_whitespace();
+        let kind = row.next().unwrap();
+        let values: Vec<f64> = row.map(|v| v.parse().unwrap()).collect();
+        let valid = match kind {
+            "1" => physz_core::projectile::valid_sand(values[0], values[1], values[2], values[3]),
+            "2" => physz_core::bag::valid_padding(values[0], values[1]),
+            _ => panic!("Unknown profile"),
+        };
+        assert_eq!(valid, values[4] == 1.);
+    }
+}

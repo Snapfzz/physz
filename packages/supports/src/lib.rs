@@ -501,3 +501,13 @@ pub fn slope_balance(values: &[f64]) -> Result<Vec<f64>, String> {
         b.factor,
     ])
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn valid_sand(restitution: f64, friction: f64, rolling: f64, stopping: f64) -> bool {
+    physz_core::projectile::valid_sand(restitution, friction, rolling, stopping)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn valid_padding(spring: f64, damping: f64) -> bool {
+    physz_core::bag::valid_padding(spring, damping)
+}

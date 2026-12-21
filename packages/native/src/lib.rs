@@ -51,6 +51,30 @@ mod ffi {
     use super::*;
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_validate_sand(
+        restitution: f64,
+        friction: f64,
+        rolling: f64,
+        stopping: f64,
+    ) -> i32 {
+        if physz_core::projectile::valid_sand(restitution, friction, rolling, stopping) {
+            0
+        } else {
+            Error::Preset as i32
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_validate_padding(spring: f64, damping: f64) -> i32 {
+        if physz_core::bag::valid_padding(spring, damping) {
+            0
+        } else {
+            Error::Preset as i32
+        }
+    }
+
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_create(
         words: *const i64,
         length: u32,

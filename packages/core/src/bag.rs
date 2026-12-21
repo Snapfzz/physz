@@ -14,9 +14,13 @@ pub struct Bag {
     offset: f64,
 }
 
+pub fn valid_padding(spring: f64, damping: f64) -> bool {
+    spring > 0. && spring <= 10000. && damping > 0. && damping <= 200.
+}
+
 impl Bag {
     pub fn new(mass: f64, spring: f64, damping: f64) -> Result<Self, &'static str> {
-        if !(spring > 0. && spring <= 10000. && damping > 0. && damping <= 200.) {
+        if !valid_padding(spring, damping) {
             return Err("Invalid compression coefficients");
         }
         if !(15.0..=100.).contains(&mass) {

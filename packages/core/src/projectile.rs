@@ -26,6 +26,18 @@ pub struct Projectile {
     pub speed: f64,
 }
 
+fn positive(value: f64) -> bool {
+    value.is_finite() && value > 0.
+}
+
+fn valid_contact(restitution: f64, friction: f64, rolling: f64) -> bool {
+    (0.0..1.).contains(&restitution) && positive(friction) && positive(rolling)
+}
+
+pub fn valid_sand(restitution: f64, friction: f64, rolling: f64, stopping: f64) -> bool {
+    valid_contact(restitution, friction, rolling) && positive(stopping)
+}
+
 impl Projectile {
     pub fn launch(
         hz: NonZeroU32,
@@ -36,19 +48,10 @@ impl Projectile {
         direction: [f64; 2],
         impulse: f64,
     ) -> Option<Self> {
-        if ![
-            surface.gravity,
-            mass,
-            radius,
-            height,
-            impulse,
-            surface.friction,
-            surface.rolling,
-        ]
-        .iter()
-        .all(|v| v.is_finite() && *v > 0.)
-            || !(0.0..=1.).contains(&surface.restitution)
-            || surface.restitution == 1.
+        if ![surface.gravity, mass, radius, height, impulse]
+            .into_iter()
+            .all(positive)
+            || !valid_contact(surface.restitution, surface.friction, surface.rolling)
             || !direction.iter().all(|v| (0.0..=1.).contains(v))
             || (direction[0] * direction[0] + direction[1] * direction[1] - 1.).abs() > 1e-10
         {
@@ -79,7 +82,7 @@ impl Projectile {
     }
     /// Illustrative shot-put profile, evaluated from the launch state only.
     pub fn sand_depth(&self, stopping: f64) -> Option<f64> {
-        if !stopping.is_finite() || stopping <= 0. || self.first_contact.is_some() {
+        if !positive(stopping) || self.first_contact.is_some() {
             return None;
         }
         let speed2 = self.vy * self.vy + 2. * self.surface.gravity * self.clearance;

@@ -318,6 +318,15 @@ const leather = {
 	springPerS2: 600,
 	dampingPerS: 38,
 };
+const profiles = readFileSync("benchmarks/fixtures/material-v1.txt","utf8").trim().split("\n");
+assert.equal(profiles.length, 13);
+for(const line of profiles) {
+ const [kind,a,b,c,d,valid]=line.split(" ").map(Number);
+ const profile = kind === 1 ? {...leather,kind:"sand" as const,restitution:a,friction:b,rolling:c,stoppingMps2:d} : {...leather,springPerS2:a,dampingPerS:b};
+ if(valid) assert(Object.isFrozen(materials([profile])("test@1")));
+ else assert.throws(()=>materials([profile]),RangeError);
+}
+assert.throws(() => materials([{...leather,dampingPerS:"46" as unknown as number}]),RangeError);
 assert.throws(() => materials([leather, leather]));
 assert.throws(() => materials([{ ...leather, springPerS2: -1 }]));
 assert.throws(() => sports.shot(42, 98, "bad"));

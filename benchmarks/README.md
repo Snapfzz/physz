@@ -567,3 +567,24 @@ depths in mm show why vertex checks alone cannot establish clearance.
 
 Keep the default unchanged. Distinguish nearest edge and interior face
 contacts before attributing the residuals to a particular projection.
+
+### Cape sphere surface projection
+
+Use `fabricSystem({ ...cape("denim"), projectSphereSurface: true })` for
+experimental provider revision 22. The [pose replay](#cape-pose-replay)
+command runs both revisions. At 3a3400c both sets of summary rows repeated
+byte for byte. The [revision 22 results](results/cape-poses-v2-3a3400c.jsonl)
+show zero tick samples above 1 µm across 540 ticks versus 46 previously.
+At three substeps the walking seam peak rose from 0.359 to 0.494 mm.
+The turning peak fell from 1.200 to 0.976 mm. Keep opt-in pending review.
+
+At the end of each substep Rust projects residual sphere intersections
+in canonical triangle order. Use the interior projection first, then the
+closest eligible segment when it returns no displacement. Distribute the
+radial correction by barycentric weight and inverse mass. Stop after eight
+passes or a pass with no component above 1e-9 m. A fully pinned triangle
+cannot move. The pass limit does not guarantee clearance. Read
+`surfacePenetrationM` even when vertex depth is zero. This endpoint
+correction does not detect between-sample crossings and may change seam
+strain and self-contact. Tests cover Rust and the SDK via WASM on a single
+sphere. No C adapter or real garment measurements were evaluated here.

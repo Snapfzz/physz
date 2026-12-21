@@ -75,7 +75,7 @@ fn invalid_sphere(s: &Sphere) -> bool {
 }
 
 mod boundary;
-pub use boundary::BoundaryScan;
+pub use boundary::{BoundaryScan, SpherePage};
 
 /// XYZR in metres. Reject invalid geometry and pair-budget overflow atomically.
 pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {

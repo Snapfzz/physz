@@ -151,3 +151,110 @@ fn streamed_grid_against_integer_distances() {
         assert_eq!(scan.finish().unwrap(), expected);
     }
 }
+
+/// Compact metadata retained when the sphere rows leave memory.
+#[derive(Clone, Copy)]
+pub struct SpherePage {
+    tick: u64,
+    key: u32,
+    rows: u32,
+    bound: Sphere,
+}
+
+impl SpherePage {
+    /// Build at commit time. Empty pages are omitted from the directory.
+    pub fn new(tick: u64, key: u32, spheres: &[Sphere]) -> Option<Self> {
+        let mut lo = *spheres.first()?;
+        let mut hi = lo;
+        for sphere in spheres {
+            if invalid_sphere(sphere) {
+                return None;
+            }
+            for k in 0..3 {
+                lo[k] = lo[k].min(sphere[k]);
+                hi[k] = hi[k].max(sphere[k]);
+            }
+        }
+        let mut bound = [0.0; 4];
+        for k in 0..3 {
+            bound[k] = lo[k].midpoint(hi[k]);
+        }
+        for sphere in spheres {
+            // L1 dominates Euclidean distance. Round each nonzero term out.
+            let mut radius = sphere[3];
+            for k in 0..3 {
+                let offset = (sphere[k] - bound[k]).abs();
+                if offset > 0.0 {
+                    radius = (radius + offset.next_up()).next_up();
+                }
+            }
+            bound[3] = bound[3].max(radius);
+        }
+        if invalid_sphere(&bound) {
+            return None;
+        }
+        Some(Self {
+            tick,
+            key,
+            rows: u32::try_from(spheres.len()).ok()?,
+            bound,
+        })
+    }
+
+    /// Return candidate page keys once, in ascending order, before any page I/O.
+    pub fn candidates(tick: u64, pages: &[Self], limit: u32) -> Option<Vec<[u32; 2]>> {
+        if pages.iter().any(|p| p.tick != tick) || pages.windows(2).any(|p| p[0].key >= p[1].key) {
+            return None;
+        }
+        let bounds: Vec<_> = pages.iter().flat_map(|p| p.bound).collect();
+        let pairs = super::overlaps(&bounds, limit)?;
+        Some(
+            pairs
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&[a, b]| [pages[a as usize].key, pages[b as usize].key])
+                .collect(),
+        )
+    }
+
+    pub fn scan<'a>(
+        &self,
+        generations: &'a [u32],
+        local: &'a [Sphere],
+        neighbor: &Self,
+        limit: u32,
+    ) -> Option<BoundaryScan<'a>> {
+        if self.tick != neighbor.tick
+            || self.key >= neighbor.key
+            || local.len() != self.rows as usize
+            || Self::new(self.tick, self.key, local)?.bound != self.bound
+        {
+            return None;
+        }
+        BoundaryScan::new(self.tick, generations, local, neighbor.rows, limit)
+    }
+}
+
+#[test]
+fn page_directory() {
+    let ball = |x: f64| [x, 0., 0., 1.];
+    let local = [ball(-4.), ball(4.)];
+    let a = SpherePage::new(7, 10, &local).unwrap();
+    let b = SpherePage::new(7, 20, &[ball(0.)]).unwrap();
+    let c = SpherePage::new(7, 30, &[ball(6.)]).unwrap();
+    let d = SpherePage::new(7, 40, &[ball(50.)]).unwrap();
+    let pages = [a, b, c, d];
+    assert!(SpherePage::candidates(6, &pages, 2).is_none());
+    assert!(SpherePage::candidates(7, &[a, a], 2).is_none());
+    assert!(SpherePage::candidates(7, &pages, 1).is_none());
+    let pairs = SpherePage::candidates(7, &pages, 2).unwrap();
+    assert_eq!(pairs, [[10, 20], [10, 30]]);
+    assert!(a.scan(&[1, 2], &[ball(-3.), ball(4.)], &b, 1).is_none());
+    let mut gap = a.scan(&[1, 2], &local, &b, 0).unwrap();
+    gap.push(7, &[(3, ball(0.))]).unwrap();
+    assert!(gap.finish().unwrap().is_empty());
+    let mut hit = a.scan(&[1, 2], &local, &c, 1).unwrap();
+    hit.push(7, &[(4, ball(6.))]).unwrap();
+    assert_eq!(hit.finish().unwrap(), [[2, 4]]);
+}

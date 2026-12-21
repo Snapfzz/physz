@@ -11,8 +11,16 @@ const checks = {
 		"physz-thermal",
 		"--test",
 		"schedules",
+		"--",
+		"--format=pretty",
+		"--color=never",
 	],
-	"water-reference": ["node", "--test", "benchmarks/campfire.test.ts"],
+	"water-reference": [
+		"node",
+		"--test",
+		"--test-reporter=tap",
+		"benchmarks/campfire.test.ts",
+	],
 	...(waterOnly
 		? {}
 		: {
@@ -47,39 +55,60 @@ ${stdout}${stderr}
 `,
 	);
 	let passed = result.status === 0;
-	if (name === "solar") {
+	if (name === "water-rust") {
+		passed &&= /^test saturated_water_reference \.\.\. ok$/m.test(stdout);
+	} else if (name === "water-reference") {
+		passed &&=
+			/^ok \d+ - NISTIR 5078 saturated liquid intervals and vaporization$/m.test(
+				stdout,
+			) &&
+			/^ok \d+ - water@2 NISTIR 5078 saturated liquid intervals and vaporization$/m.test(
+				stdout,
+			);
+	} else {
 		try {
+			const protocol =
+				name === "solar" ? "surfrad-closure-v1" : "model-review-v1";
 			const reports = stdout
 				.split("\n")
 				.filter((line) => line.startsWith("{"))
 				.map((line) => JSON.parse(line))
-				.filter((row) => row.protocol === "surfrad-closure-v1");
-			if (reports.length !== 1) throw new Error("Expected one SURFRAD report");
+				.filter((row) => row.protocol === protocol);
+			if (reports.length !== 1) throw new Error("Expected one " + protocol);
 			const report = reports[0];
-			const expected = new Set([
-				"tbl173",
-				"dra173",
-				"dra180",
-				"dra356",
-				"gwn173",
-				"gwn180",
-				"gwn356",
-			]);
-			passed =
-				passed &&
-				report.accepted === true &&
-				report.results.length === expected.size &&
-				report.results.every(
-					(row: {
-						site: string;
-						ordinal: number;
-						samples: number;
-						status: string;
-					}) =>
-						expected.delete(row.site + row.ordinal) &&
-						row.samples >= 40 &&
-						row.status === "passed",
-				);
+			if (name === "review") {
+				passed &&=
+					report.sources > 0 &&
+					Array.isArray(report.open) &&
+					report.open.length === 0 &&
+					Array.isArray(report.overdue) &&
+					report.overdue.length === 0;
+			} else {
+				const expected = new Set([
+					"tbl173",
+					"dra173",
+					"dra180",
+					"dra356",
+					"gwn173",
+					"gwn180",
+					"gwn356",
+				]);
+				passed =
+					passed &&
+					report.accepted === true &&
+					report.results.length === expected.size &&
+					report.results.every(
+						(row: {
+							site: string;
+							ordinal: number;
+							samples: number;
+							status: string;
+						}) =>
+							expected.delete(row.site + row.ordinal) &&
+							row.samples >= 40 &&
+							row.status === "passed",
+					);
+			}
 		} catch (error) {
 			console.error(error);
 			passed = false;

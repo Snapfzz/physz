@@ -110,8 +110,9 @@ fn saturated_water_reference() {
             failures.is_empty(),
             "Failed interval endpoints {failures:?}"
         );
+    } else {
+        assert_eq!(failures, [100.]);
     }
-    assert_eq!(failures, [100.]);
 }
 
 #[test]

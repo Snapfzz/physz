@@ -1575,14 +1575,21 @@ try {
 				}),
 			/terrain.contact/,
 		);
-		const edge=createWorld({...supported,terrain:[{...site,contactSpheres:["shot"],elevationMm:"-4503599627370495"}]});
-try{
-edge.step([{catchment:recharge}]);
-const previous=edge.readState();
-assert.throws(()=>edge.step([{slope:slopeEdit}]),/terrain.range/);
-assert.equal(edge.readState(),previous);
-}finally{edge.dispose();}
-const { flowMg: _, ...base } = recharge;
+		const edge = createWorld({
+			...supported,
+			terrain: [
+				{ ...site, contactSpheres: ["shot"], elevationMm: "-4503599627370495" },
+			],
+		});
+		try {
+			edge.step([{ catchment: recharge }]);
+			const previous = edge.readState();
+			assert.throws(() => edge.step([{ slope: slopeEdit }]), /terrain.range/);
+			assert.equal(edge.readState(), previous);
+		} finally {
+			edge.dispose();
+		}
+		const { flowMg: _, ...base } = recharge;
 		const route = {
 			...base,
 			reachMm: "2000",

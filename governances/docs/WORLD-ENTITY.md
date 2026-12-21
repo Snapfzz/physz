@@ -490,3 +490,17 @@ Scale interval limits when changing cadence. reachMm must exceed outletMm
 on a common datum. This is a direction check. The model does not infer
 travel time from slope or simulate backwater. Continue routing during dry
 steps to drain stored water. Read the catchment event for interval fluxes.
+
+### Connected reaches
+
+Submit all active catchment edits together in one World step. To connect
+an upstream outlet to the downstream reach, repeat the parcel ID, owner and
+elevation for both references. Multiple tributaries may share an outlet.
+Only one edit may export from each reach. Keep surface, soil and aquifer
+parcels private to their catchments. Strict descent and consistent elevations
+exclude routing cycles within a batch.
+
+Each reach exports from its starting balance. Imports become available at
+the next step. Individual catchment events report gross flows in command
+order. Conversion events report one net change per parcel. Shared storage
+already includes the imports. See the [two-tributary fixture](../../benchmarks/world.ts).

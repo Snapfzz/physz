@@ -327,3 +327,17 @@ two canopy updates and four routing steps. Soil retained 50 mg, aquifer
 Replay matched. Invalid owner, repeated ID, inverted slope and excess field
 storage preserved the previous frame. No observed hydrograph was used.
 Calibration, seam timing and physical travel times remain unresolved.
+
+## 2026-12-21 · F82 · Connected reaches
+
+Searched “HEC HMS junction routing inflow sum lag channel reach”.
+The [HEC-HMS manual, Table 9](https://www.hec.usace.army.mil/SOFTWARE/hec-hms/documentation/HEC-HMS_Users_Manual_4.2.pdf#page=54)
+describes multiple upstream inputs. This change composes the existing
+storage rule using one ledger. Review routing assumptions in 2027 Q1.
+
+At e848e4b on gumpbox-dev, two tributaries with 90 and 60 mg fed a common
+reach. The outlet held 0, 50, 100 and 150 mg over four ticks. The total
+remained 150 mg. Reversing commands preserved each state. Replay matched.
+Duplicate export and inconsistent bed elevations rejected the batch.
+These are synthetic single-World owner boundaries. Independent process
+transport and comparison with observed discharge remain unverified.

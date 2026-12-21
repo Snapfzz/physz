@@ -1,7 +1,8 @@
-import type { ObservationRule, Plugin } from "./application.js";
+import type { ObservationRule, Plugin, Value } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
 	erosionStep,
+	fieldSpectrum,
 	fieldStep,
 	observedElevation,
 	rainArrivals,
@@ -1109,19 +1110,7 @@ export function correlatedField(config: {
 				initial: saved ? { checkpoint: saved, values: [] } : base,
 				update({ previous, commands }) {
 					const prior = (previous[id] as typeof base).checkpoint;
-					const points: number[] = [];
-					for (const batch of commands) {
-						if (!Array.isArray(batch) || batch.length % 2)
-							throw RangeError("Expected coordinate pairs");
-						for (const coordinate of batch) {
-							if (
-								typeof coordinate !== "number" ||
-								!Number.isFinite(coordinate)
-							)
-								throw RangeError("Invalid coordinate");
-							points.push(coordinate);
-						}
-					}
+					const points = fieldPoints(commands);
 					return sample(prior.tick + 1, prior.a, prior.b, points);
 				},
 			};
@@ -1203,6 +1192,83 @@ export function fieldTiles(
 		},
 		has(x: number, z: number) {
 			return tiles.has(x + "," + z);
+		},
+	};
+}
+
+function fieldPoints(commands: readonly Value[]) {
+	const points: number[] = [];
+	for (const batch of commands) {
+		if (!Array.isArray(batch) || batch.length % 2)
+			throw RangeError("Expected coordinate pairs");
+		for (const coordinate of batch) {
+			if (typeof coordinate !== "number" || !Number.isFinite(coordinate))
+				throw RangeError("Invalid coordinate");
+			points.push(coordinate);
+		}
+	}
+	return points;
+}
+
+/** Independent Fourier bands on a single clock. Restore with restoreApplication. */
+export function spectralField(options: {
+	id: string;
+	unit: string;
+	seed: number;
+	mean: number;
+	bands: {
+		stream: number;
+		tauS: number;
+		kxRadM: number;
+		kzRadM: number;
+		sd: number;
+	}[];
+}): Plugin {
+	const config = structuredClone(options);
+	const { id, unit, seed, mean, bands } = config;
+	labels(id, unit);
+	numbers(seed, mean);
+	requireValue(Array.isArray(bands) && bands.length > 0, "field bands");
+	const header = 6 + 7 * bands.length;
+	const params = new Float64Array(header);
+	params.set([seed, 0, 0, 0, mean, bands.length]);
+	for (const [i, band] of bands.entries()) {
+		const { stream, tauS, kxRadM, kzRadM, sd } = band;
+		numbers(stream, tauS, kxRadM, kzRadM, sd);
+		params.set([stream, tauS, kxRadM, kzRadM, sd], 6 + 7 * i);
+	}
+	return {
+		id,
+		revision: "field-spectrum-v1",
+		phase: "loads",
+		config,
+		create(hz) {
+			function sample(tick: number, prior: number[], points: number[]) {
+				const input = new Float64Array(header + points.length);
+				input.set(params);
+				input[1] = tick;
+				input[3] = 1 / hz;
+				for (let j = 0; j < prior.length; j += 2) {
+					const start = 11 + 7 * (j / 2);
+					input[start] = prior[j];
+					input[start + 1] = prior[j + 1];
+				}
+				input.set(points, header);
+				const out = fieldSpectrum(input);
+				const split = 2 * bands.length;
+				return {
+					coefficients: Array.from(out.subarray(0, split)),
+					values: Array.from(out.subarray(split)),
+				};
+			}
+			const initial = sample(0, [], []);
+			return {
+				initial,
+				update({ tick, commands, previous }) {
+					const prior = previous[id] as typeof initial;
+					return sample(tick, prior.coefficients, fieldPoints(commands));
+				},
+			};
 		},
 	};
 }

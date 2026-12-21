@@ -363,3 +363,27 @@ At tick and substep zero supply zero coefficients. The result starts with
 one updated coefficient pair per band, followed by one scalar per point.
 Use identical prior coefficients for every tile and commit once per step.
 The native equivalent is `physz_v1_field_spectrum`.
+
+For managed stepping, register `spectralField` from the same module.
+
+```ts
+const pressure = spectralField({
+  id: "pressure", unit: "Pa", seed: 613, mean: 2,
+  bands: [
+    { stream: 1, tauS: 1, kxRadM: 1, kzRadM: 0, sd: 0.6 },
+    { stream: 2, tauS: 0.5, kxRadM: 0, kzRadM: 1, sd: 0.8 },
+  ],
+})
+const app = createApplication(60, [pressure])
+try {
+  app.enqueue({ tick: 1, target: "pressure", value: [0, 0, 1, 2] })
+  console.log(app.step().state.pressure)
+} finally {
+  app.dispose()
+}
+```
+
+Each tick advances all bands once even with no queries. The frame contains
+`coefficients` in band order and `values` in query order. Use
+`restoreApplication` with the same configuration, recording and committed
+frame. These illustrative pressures have no calibrated wind conversion.

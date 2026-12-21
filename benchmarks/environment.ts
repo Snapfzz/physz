@@ -219,6 +219,7 @@ import {
 import {
 	aboveElevation,
 	correlatedField,
+	spectralField,
 	storage,
 } from "../dist/sdk/environment.js";
 
@@ -1254,3 +1255,50 @@ assert.deepEqual(cache.read(-1, 0), left);
 assert.equal(tileApp.readState(), tileFrame);
 assert.throws(() => cache.read(0.5, 0));
 tileApp.dispose();
+
+const spectralApp = (sd = 0.8) =>
+	createApplication(60, [
+		spectralField({
+			id: "pressure",
+			unit: "Pa",
+			seed: 613,
+			mean: 2,
+			bands: [
+				{ stream: 1, tauS: 1, kxRadM: 1, kzRadM: 0, sd: 0.6 },
+				{ stream: 2, tauS: 0.5, kxRadM: 0, kzRadM: 1, sd },
+			],
+		}),
+	]);
+const whole = spectralApp();
+const split = spectralApp();
+try {
+	for (const tick of [1, 2, 3]) {
+		whole.enqueue({ tick, target: "pressure", value: [0, 0, 1, 2] });
+		for (const value of [
+			[0, 0],
+			[1, 2],
+		])
+			split.enqueue({ tick, target: "pressure", value });
+	}
+	const frame = whole.step();
+	assert.deepEqual(split.step(), frame);
+	const log = JSON.parse(JSON.stringify(whole.recording()));
+	assert.throws(() => restoreApplication(() => spectralApp(0.9), log, frame));
+	const live = restoreApplication(spectralApp, log, frame);
+	try {
+		for (let i = 0; i < 2; i++) {
+			const expected = whole.step();
+			assert.deepEqual(split.step(), expected);
+			assert.deepEqual(live.step(), expected);
+		}
+		const before = live.readState();
+		live.enqueue({ tick: 4, target: "pressure", value: [1] });
+		assert.throws(() => live.step());
+		assert.deepEqual(live.readState(), before);
+	} finally {
+		live.dispose();
+	}
+} finally {
+	whole.dispose();
+	split.dispose();
+}

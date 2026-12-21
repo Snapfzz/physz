@@ -151,19 +151,30 @@ pub fn heave(basin: [f64; 6], bodies: &[Heave], hz: u32) -> Option<HeaveStep> {
     }
     let mut next = bodies.to_vec();
     let mut paths = Vec::new();
+    let mut peak_displaced = 0.;
     for (i, b) in next.iter_mut().enumerate() {
         let [x, y, z, r] = b.sphere;
         let v = b.velocity_mps;
         let a = start[7 + 2 * i] / b.mass_kg - basin[5];
         paths.extend([x, y, z, r, 0., v, 0., a]);
+        let mut lowest = y;
         if a > 0. && v < 0. {
             let t = -v / a;
-            if t < dt && y + 0.5 * v * t <= r {
-                return None;
+            if t < dt {
+                lowest = y + 0.5 * v * t;
             }
         }
         b.sphere[1] += (v + 0.5 * a * dt) * dt;
+        lowest = lowest.min(b.sphere[1]);
+        if lowest <= r {
+            return None;
+        }
+        // Conservative even when bodies reach their lowest points at different times.
+        peak_displaced += cap(lowest, r, basin[2]);
         input[7 + 4 * i] = b.sphere[1];
+    }
+    if basin[3] > basin[0] * basin[1] * basin[2] - peak_displaced {
+        return None;
     }
     crate::spatial::motion_pairs(&paths, hz, 0)?;
     let end = solve(&input)?;
@@ -208,7 +219,11 @@ fn vertical_balance() {
     assert!(step.bodies[0].velocity_mps.abs() < 1e-10);
     assert!((step.bodies[1].sphere[1] - 1.975).abs() < 1e-10);
     assert!((step.bodies[1].velocity_mps + 0.5).abs() < 1e-10);
-    let dp = step.bodies.iter().map(|b| b.velocity_mps * b.mass_kg).sum::<f64>();
+    let dp = step
+        .bodies
+        .iter()
+        .map(|b| b.velocity_mps * b.mass_kg)
+        .sum::<f64>();
     assert!((dp + step.water_reaction_ns + 3. * mass).abs() < 1e-8);
     let mut dry = basin;
     dry[3] = 0.;
@@ -231,4 +246,23 @@ fn vertical_balance() {
     let errors = [30, 60, 120].map(|hz| (position(hz) - reference).abs());
     eprintln!("heave refinement errors (m): {errors:?}");
     assert!(errors[0] > errors[1] && errors[1] > errors[2]);
+}
+
+#[test]
+fn reject_transient_overflow_and_crossing() {
+    let basin = [10., 10., 2., 199.7, 1000., 10.];
+    let mut b = Heave {
+        sphere: [2., 2., 2., 0.5],
+        mass_kg: 100.,
+        velocity_mps: -2.,
+    };
+    // At the rim half immersion fits. A deeper interior minimum would spill.
+    assert!(heave(basin, &[b], 4).is_none());
+    assert!(heave(basin, &[b], 60).is_some());
+    b.sphere[1] = 4.;
+    b.velocity_mps = -12.;
+    let mut other = b;
+    other.sphere[1] = 2.;
+    other.velocity_mps = 12.;
+    assert!(heave(basin, &[b, other], 5).is_none());
 }

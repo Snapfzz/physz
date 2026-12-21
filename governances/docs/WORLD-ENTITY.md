@@ -330,6 +330,22 @@ cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.
 
+### Vertical buoyancy v1
+
+Rust `hydrostatic::heave([width, depth, rim, water, density, gravity], &bodies, hz)`
+uses metres, cubic metres, kg/m³ and positive gravity magnitude in m/s².
+Each `Heave` supplies XYZR in metres, mass in kg and signed Y velocity
+in m/s. The step evaluates shared hydrostatic forces before and after
+the position update, then applies their average impulse once. Carry the
+returned bodies forward without applying gravity or buoyancy again.
+
+The reported water reaction is an accounting quantity. The model assumes
+a horizontal equilibrium surface and does not evolve fluid momentum.
+Possible collisions, bed contact and overflow reject the entire step.
+The sum of maximum individual displacements can reject a safe trajectory
+when minima occur at different times. Retry with smaller steps. Exclude
+waves, impact pressure, drag, added mass and settling from predictions.
+
 ### Worker contact exchange
 
 Call `BoundaryScan::exchange([local_worker, remote_worker])` instead of

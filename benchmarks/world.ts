@@ -9,7 +9,11 @@ import {
 	spherePairs,
 	thermalPair,
 } from "../dist/sdk/bindings.js";
-import { flightStep } from "../dist/sdk/supports.js";
+import {
+	flightStep,
+	massProperties,
+	thermalProperties,
+} from "../dist/sdk/supports.js";
 import { type Frame, observe } from "../dist/sdk/systems.js";
 import {
 	assessWorld,
@@ -52,6 +56,12 @@ const input: Simulation = {
 	modules: [{ provider: "free-flight@1", config: {} }],
 	entities: [sphere],
 };
+for (const code of [1.5, 2 ** 32 + 1, 1 - 2 ** 32]) {
+	assert.throws(() => massProperties(code, 1, 0, 0, 1, 1, true), RangeError);
+	assert.throws(() => massProperties(1, 1, 0, 0, code, 1, true), RangeError);
+	assert.throws(() => thermalProperties(code, 25, 0, 100, 0), RangeError);
+	assert.throws(() => thermalProperties(0, 25, code, 100, 1), RangeError);
+}
 for (const row of readFileSync("benchmarks/fixtures/mass-v1.txt", "utf8")
 	.trim()
 	.split("\n")) {

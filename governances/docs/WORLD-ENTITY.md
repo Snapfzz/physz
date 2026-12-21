@@ -520,3 +520,18 @@ Wet masses above 2^53 mg and positive exports rounding to zero mg are
 unresolved. Dry reaches export zero. A reach represents one storage cell.
 Outlet accumulation time differs from particle transit time. The approximation
 excludes backwater, flow reversal and overbank spreading.
+
+### Slope balance
+
+Use the [World example](../../benchmarks/world.ts) with `step([{ slope }])`.
+Specify id, model `infinite-slope@1`, evidence reference, positive riseM,
+runM, verticalDepthM, bulkDensityKgM3, frictionDeg in [0,90), cohesionPa,
+rootCohesionPa, surchargePa and porePressurePa. Pressure is gauge pressure
+at the slip plane. Surcharge acts vertically per unit horizontal area.
+The host supplies nonnegative stresses and verifies the evidence.
+
+The slopeBalance event reports effectiveNormalPa, drivingPa, resistancePa
+and factor. Below unity, demand exceeds resistance in this static model.
+The event leaves the slope intact. The host must provide pressure separately
+from precipitation. No infiltration history, suction, finite slide geometry,
+terrain updates or runout are inferred. Use only for simulation experiments.

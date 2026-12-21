@@ -357,3 +357,20 @@ was 16 m³/s at 1% slope and 8 m³/s at 0.25%. In World the accumulated
 outlet crossed 40 m³ after 3 and 6 one-second steps respectively. Replay,
 mass balance and rejection of an unstable step passed. These synthetic
 checks leave independent hydrograph validation and mesh convergence open.
+
+## 2026-12-21 · F83 · Infinite slope
+
+Searched “TRIGRS infinite slope pressure head cohesion depth corrections”
+and “Iverson 2000 landslide triggering rain infiltration corrigendum”.
+[Iverson (2000)](https://pubs.usgs.gov/publication/70022499) distinguishes
+transient pressure transmission from rainfall. [USGS TRIGRS v2](https://pubs.usgs.gov/of/2008/1159/downloads/pdf/OF08-1159.pdf)
+describes cell-scale stability. No correction surfaced in this screen.
+Revisit 2027 Q1. PhysZ takes pressure directly. Root reinforcement is an
+additive prescribed strength. No species or site calibration is claimed.
+
+At 31cee55 on gumpbox-dev the [Rust control](../../packages/core/tests/slope.rs)
+used gravity 10 m/s², rise/run 3/4, vertical depth 1 m, density 2000 kg/m³
+and friction angle 45°. Dry, 8 kPa pore pressure and 8 kPa with 6 kPa root
+cohesion yielded factors 4/3, 0.5 and 1.125. World used its 9.81 m/s² profile
+and matched the three threshold classifications. Replay and rejection of
+lost contact passed. No observed failure data or predictive validation yet.

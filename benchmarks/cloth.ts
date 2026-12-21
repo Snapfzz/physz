@@ -390,9 +390,17 @@ for (const line of readFileSync("benchmarks/fixtures/face-sweep-v1.txt", "utf8")
 		for (let i = 0; i < 9; i++) assert(Math.abs(out[i] - v[i + 24]) < 1e-12);
 	}
 }
-for (const [direction, x, y] of [[1,-0.1,1.4],[-1,-0.1,1.4],[1,0,1.3],[-1,0,1.3]]) {
+for (const [direction, x, y, reverse] of [
+	[1, -0.1, 1.4],
+	[-1, -0.1, 1.4],
+	[1, 0, 1.3],
+	[-1, 0, 1.3],
+	[1, 0, 1.3, 1],
+	[-1, 0, 1.3, 1],
+]) {
+	const triangles = reverse ? [...patch.triangles].reverse() : patch.triangles;
 	const moving = createApplication(60, [
-		fabricSystem({ ...patch, pins: [], gravityMps2: 0, substeps: 1 }),
+		fabricSystem({ ...patch, triangles, pins: [], gravityMps2: 0, substeps: 1 }),
 	]);
 	for (const tick of [1, 2]) {
 		moving.enqueue({
@@ -414,9 +422,14 @@ for (const [direction, x, y] of [[1,-0.1,1.4],[-1,-0.1,1.4],[1,0,1.3],[-1,0,1.3]
 		surfacePenetrationM: number;
 	};
 	assert(surface.surfacePenetrationM < 1e-6);
-	if(x===0){const z=direction*(positions[1][2]+positions[2][2])/2; console.log("edge",z,surface.surfacePenetrationM);assert(z>=0.16-1e-9 && z<0.2);}else assert(
-		(direction * (positions[0][2] + positions[1][2] + positions[2][2])) / 3 >=
-			0.16 - 1e-9,
-	);
+	if (x === 0) {
+		const z = (direction * (positions[1][2] + positions[2][2])) / 2;
+		console.log("edge", z, surface.surfacePenetrationM);
+		assert(z >= 0.16 - 1e-9 && z < 0.2);
+	} else
+		assert(
+			(direction * (positions[0][2] + positions[1][2] + positions[2][2])) / 3 >=
+				0.16 - 1e-9,
+		);
 	moving.dispose();
 }

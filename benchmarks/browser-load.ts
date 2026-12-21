@@ -41,6 +41,7 @@ const server = createServer((req, res) => {
 	});
 	res.end(data);
 });
+const offline = process.argv.includes("--offline");
 const results = [];
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 try {
@@ -55,19 +56,69 @@ try {
 				const page = await browser.newPage();
 				requests.length = 0;
 				await page.goto("http://127.0.0.1:" + address.port);
+				const attempts: string[] = [];
+				if (offline) {
+					await page.evaluate(async (method: string) => {
+						const runtime = "/runtime.js",
+							bindings = "/bindings.js";
+						await import(runtime);
+						if (method === "initialize") await import(bindings);
+					}, entry);
+					await page.context().setOffline(true);
+					page.on("request", (req: { url(): string }) =>
+						attempts.push(req.url()),
+					);
+				}
 				const values = await page.evaluate(
-					async ([method, json]: string[]) => {
+					async ([method, json, checkOffline]: [string, string, boolean]) => {
 						const runtime = "/runtime.js";
-						const sdk = await (await import(runtime))[method]();
+						const init = (await import(runtime))[method];
+						let rejected = false;
+						if (checkOffline) {
+							try {
+								await init(undefined, new Uint8Array([0]));
+							} catch (e) {
+								if (
+									!(e instanceof Error) ||
+									e.message !== "Incompatible PhysZ artifact"
+								)
+									throw e;
+								rejected = true;
+							}
+							if (!rejected) throw Error("Invalid artifact accepted");
+						}
+						const sdk = await init();
 						const world = sdk.create(json);
+						if (checkOffline) {
+							const events: unknown[] = [];
+							world.onEvent((event: unknown) => events.push(event));
+							world.enqueue({
+								tick: 1,
+								link: "ab",
+								kind: "contact",
+								value: false,
+							});
+							world.advance(1 / 60);
+							const disconnected = world.readState();
+							world.reset();
+							if (
+								disconnected.tick !== 1 ||
+								disconnected.temperaturesK[0] !== 350 ||
+								disconnected.temperaturesK[1] !== 250 ||
+								world.readState().tick !== 0 ||
+								events.length !== 1
+							)
+								throw Error("Offline lifecycle failed");
+						}
 						world.step();
 						const state = world.readState();
 						world.dispose();
 						return [state.tick, ...state.temperaturesK];
 					},
-					[entry, preset],
+					[entry, preset, offline],
 				);
 				await page.close();
+				assert.deepEqual(attempts, []);
 				assert.equal(values[0], 1);
 				assert.ok(values[1] < 350 && values[2] > 250);
 				assert.ok(Math.abs(values[1] + values[2] - 600) < 1e-9);
@@ -88,6 +139,9 @@ try {
 				}
 				results.push({
 					engine,
+					...(offline
+						? { offlineRequests: attempts.length, recovered: true }
+						: {}),
 					version: browser.version(),
 					entry,
 					files,
@@ -104,7 +158,7 @@ try {
 }
 console.log(
 	JSON.stringify({
-		protocol: "sdk-browser-load-v1",
+		protocol: offline ? "sdk-browser-offline-v1" : "sdk-browser-load-v1",
 		schema: 1,
 		version: JSON.parse(readFileSync("dist/sdk/package.json", "utf8")).version,
 		sha: git("rev-parse", "HEAD"),

@@ -338,3 +338,13 @@ first. The raw arrays pair by index. Times include SDK calls and WASM
 execution. Initialization, reference checks and rendering are excluded.
 Compare matching hardware and Node versions. This workload ends before
 depletion and measures no cooling phase.
+
+### Browser offline initialization
+
+After building, run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/browser-load.ts --offline`.
+The separate sdk-browser-offline-v1 protocol preloads the ESM graph for
+each initializer over loopback, then disables networking before calling
+it. Require rejection of a mismatched thermal artifact, a successful retry
+with embedded bytes, one disconnect event, no heat transfer while
+disconnected, reset and first-step parity. Fail on any subsequent request.
+This covers a loaded document, not cold navigation or WebGL.

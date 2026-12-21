@@ -381,10 +381,10 @@ assert.throws(
 	() => verifyWorldReplay(input, recorded, altered),
 	/Divergence at tick 121$/,
 );
-const sparse = trace.slice();
-Reflect.deleteProperty(sparse, "120");
+const sparseTrace = trace.slice();
+Reflect.deleteProperty(sparseTrace, "120");
 assert.throws(
-	() => verifyWorldReplay(input, recorded, sparse),
+	() => verifyWorldReplay(input, recorded, sparseTrace),
 	/Incomplete trace/,
 );
 assert.deepEqual(app.readState(), trace[122]);

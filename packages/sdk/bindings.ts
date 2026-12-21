@@ -29,6 +29,7 @@ import {
 	solar_tick,
 	sphere_pairs,
 	storage_balance,
+	surface_depth,
 	sweep_radius,
 	sweep_sphere,
 	thermal_pair,
@@ -153,6 +154,7 @@ export const sweepSphere: (
 ) => Float64Array = sweep_sphere;
 export const sweepRadius: (row: Float64Array) => Float64Array = sweep_radius;
 export const contactFriction: (row: Float64Array) => Float64Array = friction;
+export const surfaceDepth: (row: Float64Array) => number = surface_depth;
 
 export function observedElevation(
 	surface: number,

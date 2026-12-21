@@ -151,6 +151,8 @@ PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
 PhysZStatus physz_v1_sweep_radius(const double input[8], double out[3]);
 /* Relative displacement XYZ, normal correction XYZ (m), friction coefficient. */
 PhysZStatus physz_v1_friction(const double input[7], double out[3]);
+/* Radius then sphere-relative XYZ triangle triples. Output is maximum depth in metres. */
+PhysZStatus physz_v1_surface_depth(const double *input, uint32_t length, double *out);
 /* Same datum, metres. Returns 1 above, 0 at/below, -1 unknown or invalid. */
 int32_t physz_v1_observed_elevation(double surface, double level, double tolerance);
 /* Adjacent endpoint codes. Returns 1 enter, -1 exit, 0 otherwise. */

@@ -7,6 +7,7 @@ import {
 } from "../dist/sdk/application.js";
 import {
 	contactFriction,
+surfaceDepth,
 	sweepRadius,
 	sweepSphere,
 } from "../dist/sdk/bindings.js";
@@ -337,3 +338,21 @@ for (const direction of [-1, 1]) {
 	assert(moved[2] > 0);
 	app.dispose();
 }
+
+for(const row of readFileSync("benchmarks/fixtures/surface-depth-v1.txt","utf8").trim().split("\n")){
+ const data=new Float64Array(row.split(" ").map(Number));
+ const run=()=>surfaceDepth(data.subarray(0,10));
+ if(data[10]<0) assert.throws(run);
+ else assert(Math.abs(run()-data[10])<1e-12);
+}
+const patch={...panel(2,2,"cotton",0.6),pins:[0,1,2,3]};
+const face=createApplication(60,[fabricSystem(patch)]);
+for(const tick of [1,2,3]){
+face.enqueue({tick,target:"cloth",value:fabricPose({windMps:null,pins:patch.positions,sphere:tick===3?null:{center:[-0.1,1.4,0.04],radiusM:0.05}})});
+const result=face.step().state.cloth as {penetrationM:number;surfacePenetrationM:number;surfaceOverlapSeconds:number;overlapSeconds:number};
+assert.equal(result.penetrationM,0);
+assert(Math.abs(result.surfacePenetrationM-(tick===3?0:0.02))<1e-12);
+assert.equal(result.surfaceOverlapSeconds,tick===3?0:tick/60);
+assert.equal(result.overlapSeconds,result.surfaceOverlapSeconds);
+}
+face.dispose();

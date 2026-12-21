@@ -617,3 +617,8 @@ pub fn friction(row: &[f64]) -> Result<Vec<f64>, String> {
         .ok_or("Invalid friction")?
         .to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn surface_depth(row: &[f64]) -> Result<f64, String> {
+    physz_core::spatial::surface_depth(row).ok_or_else(|| "Invalid surface".into())
+}

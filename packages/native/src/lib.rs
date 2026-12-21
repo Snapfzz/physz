@@ -946,6 +946,21 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_surface_depth(input: *const f64, length: u32, out: *mut f64) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            if length as usize > isize::MAX as usize / 8 {return Err(Error::Preset);}
+            // SAFETY: caller provides length initialized doubles.
+            let row = unsafe { std::slice::from_raw_parts(input, length as usize) };
+            let depth = physz_core::spatial::surface_depth(row).ok_or(Error::Step)?;
+            // SAFETY: caller provides one writable double.
+            unsafe { out.write(depth) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_friction(input: *const [f64; 7], out: *mut [f64; 3]) -> i32 {
         boundary(|| {
             check(input)?;

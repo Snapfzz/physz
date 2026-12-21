@@ -1,5 +1,5 @@
 import type { Plugin, Value } from "./application.js";
-import { contactFriction, sweepRadius, sweepSphere } from "./bindings.js";
+import { contactFriction, surfaceDepth, sweepRadius, sweepSphere } from "./bindings.js";
 
 type Vec = [number, number, number];
 export type Fabric = "cotton" | "silk" | "denim" | "leather";
@@ -286,7 +286,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "8",
+		revision: "9",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -304,7 +304,9 @@ export function fabricSystem(input: Pattern): Plugin {
 			};
 			let overlapSeconds = 0,
 				sphereOverlapSeconds = 0,
+surfaceOverlapSeconds=0,
 				selfOverlapSeconds = 0;
+const surface=new Float64Array(1+9*triangles.length);
 			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
 
 			function snapshot() {
@@ -323,6 +325,15 @@ export function fabricSystem(input: Pattern): Plugin {
 							penetrationM,
 							sphere.radiusM + thicknessM - length(sub(p, sphere.center)),
 						);
+let surfacePenetrationM=0;
+if (sphere) {
+surface[0]=sphere.radiusM+thicknessM;
+let offset=1;
+for(const triangle of triangles)
+for(const i of triangle)
+for(let k=0;k<3;k++) surface[offset++]=positions[i][k]-sphere.center[k];
+surfacePenetrationM=surfaceDepth(surface);
+}
 				const pinErrorM = pins.reduce(
 					(v, i, j) => Math.max(v, length(sub(positions[i], pose.pins[j]))),
 					0,
@@ -337,6 +348,7 @@ export function fabricSystem(input: Pattern): Plugin {
 					seamGapM,
 					selfPenetrationM: selfContact(false),
 					penetrationM,
+surfacePenetrationM,surfaceOverlapSeconds,
 					sphereOverlapSeconds,
 					selfOverlapSeconds,
 					overlapSeconds,
@@ -538,15 +550,17 @@ export function fabricSystem(input: Pattern): Plugin {
 					}
 					const result = snapshot();
 					overlapSeconds =
-						Math.max(result.penetrationM, result.selfPenetrationM) > 1e-6
+						Math.max(result.surfacePenetrationM, result.penetrationM, result.selfPenetrationM) > 1e-6
 							? overlapSeconds + dt
 							: 0;
 					sphereOverlapSeconds =
 						result.penetrationM > 1e-6 ? sphereOverlapSeconds + dt : 0;
+surfaceOverlapSeconds=result.surfacePenetrationM>1e-6?surfaceOverlapSeconds+dt:0;
 					selfOverlapSeconds =
 						result.selfPenetrationM > 1e-6 ? selfOverlapSeconds + dt : 0;
 					return {
 						...result,
+surfaceOverlapSeconds,
 						overlapSeconds,
 						sphereOverlapSeconds,
 						selfOverlapSeconds,

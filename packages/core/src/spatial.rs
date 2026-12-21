@@ -438,3 +438,52 @@ fn handoff_v1() {
         );
     }
 }
+
+#[test]
+fn exhaustive_three_body_handoff() {
+    // Each body's old and new region independently ranges over 0..3.
+    // Generations deliberately disagree with row order.
+    let ids = [30, 10, 20];
+    let edges = [(0, 1), (0, 2), (1, 2)];
+    for assignment in 0..729u32 {
+        let old = [1, 3, 9].map(|stride| assignment / stride % 3);
+        let new = [27, 81, 243].map(|stride| assignment / stride % 3);
+        for mask in 0..8 {
+            for seeds in 0..8u32 {
+                let mut active = [seeds & 1, seeds >> 1 & 1, seeds >> 2];
+                let mut input = vec![3, 3];
+                input.extend(active);
+                for i in 0..3 {
+                    input.extend([ids[i], old[i], ids[i], new[i]]);
+                    if old[i] != new[i] {
+                        active[old[i] as usize] = 1;
+                        active[new[i] as usize] = 1;
+                    }
+                }
+                let mut owners = Vec::new();
+                // Explicit reachability matrix, independent of union-find.
+                let mut reach = [1u32, 2, 4];
+                for (bit, (a, b)) in edges.into_iter().enumerate() {
+                    if mask & (1 << bit) == 0 {
+                        continue;
+                    }
+                    input.extend([a as u32, b as u32]);
+                    owners.push(new[if ids[a] < ids[b] { a } else { b }]);
+                    reach[new[a] as usize] |= 1 << new[b];
+                    reach[new[b] as usize] |= 1 << new[a];
+                }
+                let awake = active[0] | active[1] << 1 | active[2] << 2;
+                for k in 0..3 {
+                    for i in 0..3 {
+                        if reach[i] & (1 << k) != 0 {
+                            reach[i] |= reach[k];
+                        }
+                    }
+                }
+                let mut expected = reach.map(|r| u32::from(r & awake != 0)).to_vec();
+                expected.extend(owners);
+                assert_eq!(route_regions(&input), Some(expected), "{input:?}");
+            }
+        }
+    }
+}

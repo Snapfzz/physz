@@ -15,6 +15,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F93 / RAIN-1 · Trace the 720 and 840 ms observations and [compare propagation with stationary slopes](RESEARCH.md#f93-transfer-diagnostic).
 - [ ] F93 / RAIN-1 · Obtain independent centreline picks and frame timing bounds. Check another event before adopting a source model. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
 - [ ] F98 / PROCESS-1 · Combine independent components with a declared spatial spectrum. Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.
+- [x] F101 · Verify [SDK tile reload after application recovery](../../benchmarks/environment.ts) with pending water and wind commands. Reject invalid field metadata before sampling.
 - [ ] F101 / PROCESS-4 · Exercise actual tile eviction and reload across engine adapters and compare whole-world restoration, including pending commands.
 - [x] F97 / RAIN-5 · Run `node benchmarks/valley-rain.ts` after building the SDK. Verify each receiver, nonzero outlet export, changed waves under wind and full-frame recovery from rejected rain.
 - [x] F93 / RAIN-1 · Check [arrival weights and time offsets](../../benchmarks/fixtures/arrivals-v1.txt) through Rust, WASM and C. Verify native short buffers preserve output.

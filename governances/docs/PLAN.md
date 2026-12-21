@@ -236,7 +236,7 @@ Qualify field statistics, mechanical work and thermal entropy independently.
 | F98 | Sample correlated forcing in physical space and time | F65,F61 | PROCESS-1 | Single Fourier component in [Rust](../../packages/core/src/field.rs) and [shared fixture](../../benchmarks/fixtures/field-v1.txt). Multi-band covariance, convergence and lake pressure calibration open. |
 | F99 | Balance supplied work, stored energy and dissipation | F62,F93 | PROCESS-2 | Single-mode pressure control in [Rust](../../packages/core/src/waves.rs). Cross-provider accounting remains open. |
 | F100 | Audit entropy for supported thermal processes | F02,F03,F99 | PROCESS-3 | Isolated pair control in [thermal](../../packages/thermal/src/lib.rs). Open-system fluxes and phase changes remain open. |
-| F101 | Replay stochastic fields across adapters | F98,F61 | PROCESS-4 | [Field replay](../../benchmarks/environment.ts) passes at 30/60/120 Hz with checkpoint compatibility checks and recovery in a fresh SDK application. Fixed-step recovery replays the application log, including pending commands. SDK field tiles survive eviction and reload. Direct world snapshots and packaged engine checks remain open. |
+| F101 | Replay stochastic fields across adapters | F98,F61 | PROCESS-4 | [Field replay](../../benchmarks/environment.ts) passes at 30/60/120 Hz with checkpoint compatibility checks and recovery in a fresh SDK application. Fixed-step recovery replays the application log, including pending commands. A restored SDK application reloads evicted field tiles while preserving pending water and wind commands. Direct world snapshots and packaged engine checks remain open. |
 
 ### Alpine Valley verification
 

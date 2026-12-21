@@ -1108,8 +1108,18 @@ const resumed = restoreApplication(
 	JSON.parse(JSON.stringify(committedFrame)),
 );
 assert.deepEqual(resumed.recording(), uninterrupted.recording());
-for (let tick = 2; tick <= 3; tick++)
-	assert.deepEqual(resumed.step(), uninterrupted.step());
+for (let tick = 2; tick <= 3; tick++) {
+	const frame = resumed.step();
+	assert.deepEqual(frame, uninterrupted.step());
+	const view = fieldTiles(checkpointAt(frame), 1, 1, 1);
+	const expected = (frame.state.gust as { values: number[] }).values;
+	assert.deepEqual(Array.from(view.read(tick, 0)), expected);
+	view.read(-tick, 1);
+	assert(!view.has(tick, 0));
+	assert.deepEqual(Array.from(view.read(tick, 0)), expected);
+	assert.equal(resumed.readState(), frame);
+	assert.deepEqual(resumed.recording(), uninterrupted.recording());
+}
 resumed.dispose();
 uninterrupted.dispose();
 
@@ -1120,6 +1130,21 @@ tileApp.enqueue({
 	value: [-2, 0, -1, 0, -2, 1, -1, 1],
 });
 const tileFrame = tileApp.step();
+for (const [index, value] of [
+	[0, "field-v2"],
+	[1, 3601],
+	[2, ""],
+	[3, " "],
+	[4, -1],
+	[5, 2 ** 32],
+	[6, 0],
+] as const) {
+	const bad = checkpointAt(tileFrame);
+	const identity = JSON.parse(bad.identity);
+	identity[index] = value;
+	bad.identity = JSON.stringify(identity);
+	assert.throws(() => fieldTiles(bad, 1, 2, 2), RangeError);
+}
 const cache = fieldTiles(checkpointAt(tileFrame), 1, 2, 2);
 const left = cache.read(-1, 0);
 assert.deepEqual(

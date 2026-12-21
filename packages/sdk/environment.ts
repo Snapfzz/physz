@@ -1103,7 +1103,19 @@ export function fieldTiles(
 		Array.isArray(params) && params.length === 11 && params[0] === "field-v1",
 		"field identity",
 	);
-	const [kx, kz, mean, sd] = params.slice(7);
+	const [, hz, id, unit, seed, stream, tau, kx, kz, mean, sd] = params;
+	labels(id, unit);
+	numbers(tau);
+	requireValue(
+		Number.isInteger(hz) &&
+			hz >= 1 &&
+			hz <= 3600 &&
+			tau > 0 &&
+			[seed, stream].every(
+				(n) => Number.isInteger(n) && n >= 0 && n <= 0xffffffff,
+			),
+		"field identity",
+	);
 	numbers(a, b, kx, kz, mean, sd, pitchM);
 	requireValue(
 		Number.isSafeInteger(tick) &&

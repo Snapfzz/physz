@@ -355,3 +355,11 @@ Both browser load protocols also exercise the full initializer with a
 check_bag in native.c. Apply 1 N·s after 12 ticks and check the peak
 at zero and one further tick. The impact field is null for thermal-only
 runs. These are numerical checks without a renderer or material calibration.
+
+For each full initializer the browser harness also records trajectories
+in shot-v1 fixture order. It passes only restitution, friction and tick
+count from each row to the browser and checks the eleven returned pose
+components against the remaining columns. Center and rim offsets use
+(3.5, 0) and (3.8, 0.3) m respectively with a synthetic 0.04 m imprint.
+Thermal-only rows have an empty trajectory list. This numerical control
+does not measure rendered geometry or physical sand properties.

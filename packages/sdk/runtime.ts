@@ -1,5 +1,5 @@
 // Compiled alongside the generated wasm-bindgen declarations by build.ts.
-import { SuspendedBag } from "./bindings.js";
+import { createBag } from "./bindings.js";
 import {
 	body_force,
 	initSync,
@@ -330,9 +330,9 @@ function launchOnSand(
 
 // Physical pendulum about the swivel, axial torsion and a damped local compression mode.
 function suspendedBag(massKg: number, spring = 900, damping = 46) {
-	let raw: SuspendedBag;
+	let raw: ReturnType<typeof createBag>;
 	try {
-		raw = SuspendedBag.create(massKg, spring, damping);
+		raw = createBag(massKg, spring, damping);
 	} catch (error) {
 		throw RangeError(String(error));
 	}

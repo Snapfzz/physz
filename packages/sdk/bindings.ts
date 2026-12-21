@@ -1,6 +1,7 @@
 import { bytes } from "./linkbytes.js";
 import {
 	CommandTimeline,
+	SuspendedBag,
 	dispatch,
 	flight_batch,
 	flight_step,
@@ -97,4 +98,13 @@ export const createMotion: () => {
 	free(): void;
 } = () => MotionBuffer.empty();
 
-export { SuspendedBag } from "./links.js";
+export const createBag: (
+	mass: number,
+	spring: number,
+	damping: number,
+) => {
+	strike(impulse: number, height: number, offset: number): void;
+	displacement(x: number, y: number, z: number): number;
+	advance(ticks: number): Float64Array;
+	free(): void;
+} = SuspendedBag.create;

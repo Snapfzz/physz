@@ -831,3 +831,27 @@ Rust, WASM and C. Reproduce with `bun run candidate`. These are connectivity
 checks only. Defer automatic sleep until independent review, dynamic boundary
 and migration tests, noncontact dependencies and timing evidence. Spatial
 maintainers revisit in 2027 Q1 or on a missed dependency.
+
+## 2026-12-21 · F76 · Experimental one-tick motion bounds
+
+At f9b294c a pair exchanging positions during one tick could be absent
+from both endpoint snapshots. Searched for continuous collision detection,
+conservative broad phase and curved motion bounds. Reviewed Tang et al.,
+[Local Advancement](https://gamma-web.iacs.umd.edu/papers/documents/articles/2010/tang10.pdf),
+2010, motion formulation and approach. Their interpolated feature tests
+address a different trajectory. A straight chord misses the apex of a
+ballistic arc. No external code or data imported. Independent replication
+and correction review remain open.
+
+For constant vertical acceleration, the triangle inequality bounds travel
+in metres by the sum of absolute velocity components times dt plus half
+the absolute acceleration times dt squared. Expand both radii, rounding
+positive terms outward. Reuse the existing overlap index. Require zero
+misses on the [fixture](../../benchmarks/fixtures/motion-wake-v1.txt)
+including position exchange and an interior apex. Include a deliberate
+false positive for separating spheres. Compare against integer samples
+at 17 times for each of 2,079 trajectories in spatial::motion_sample_oracle.
+Run bun run candidate. Sample checks cannot establish continuous numerical
+robustness. Keep experimental pending independent review, large-coordinate
+tests, pair inflation and memory measurements. Spatial maintainers revisit
+in 2027 Q1. Use the full active simulation regardless of query results.

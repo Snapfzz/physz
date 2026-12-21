@@ -353,3 +353,30 @@ fn motion_wake_v1() {
     assert!(motion_pairs(&[0.; 7], 1, 0).is_none());
     assert!(motion_pairs(&[f64::MAX; 8], 1, 0).is_none());
 }
+
+#[test]
+fn motion_sample_oracle() {
+    // Two spheres of radius 1/4 m. Scale positions by 512 so all samples,
+    // including exact tangencies, can be checked with integer arithmetic.
+    let mut hits = 0;
+    for x in -5_i64..=5 {
+        for vx in -4_i64..=4 {
+            for vy in -3_i64..=3 {
+                for g in [-8_i64, 0, 8] {
+                    let intersects = (0..=16).any(|t| {
+                        let dx = x * 512 + vx * t * 32;
+                        let dy = 512 + vy * t * 32 + g * t * t;
+                        dx * dx + dy * dy <= 256 * 256
+                    });
+                    if intersects {
+                        hits += 1;
+                        let mut data = vec![0., 0., 0., 0.25, 0., 0., 0., 0.];
+                        data.extend([x as f64, 1., 0., 0.25, vx as f64, vy as f64, 0., g as f64]);
+                        assert_eq!(motion_pairs(&data, 1, 1).unwrap(), [0, 1]);
+                    }
+                }
+            }
+        }
+    }
+    assert!(hits > 0);
+}

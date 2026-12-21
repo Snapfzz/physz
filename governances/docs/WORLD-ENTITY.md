@@ -273,6 +273,20 @@ extra regions. It does not advance the world or disable any solver. An
 inactive flag cannot rule out future contacts, forces, thermal links or
 unloaded neighbors. Never use it alone to skip a tick.
 
+Use `world.sphereMotionPlan(regions, seeds, maxPairs)` before a single
+unedited free-flight tick. It returns `{ candidates, active }`. Each sphere
+is expanded around its starting centre by a bound on travel over the tick.
+A pair can therefore appear even when the spheres move apart. A pair is
+not proof of impact. Recompute after any change to motion or membership.
+This experimental query does not model terrain reactions, additional loads,
+migration or continuous contact resolution.
+
+The native `physz_v1_sphere_motion_pairs` and WASM `motionPairs` inputs
+use eight doubles per sphere (XYZ, radius, velocity XYZ, vertical acceleration
+in SI units), integer frequency in Hz and a pair limit. Output follows the
+snapshot pair ordering. Supply zero velocity and acceleration for static
+spheres. Budget exhaustion rejects the query without a partial pair list.
+
 For the graph operation alone, pass a region count, one binary seed word
 per region and zero-based undirected endpoint pairs to `wakeRegions`
 (Uint32Array) or `physz_v1_wake_regions` (uint32_t words). Repeated edges

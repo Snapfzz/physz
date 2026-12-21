@@ -413,3 +413,26 @@ A 3:4 grade and friction 0.25 gave 4 m/s after one second. Friction 1.75
 stopped the block half a second later after one additional metre. Kinetic
 energy rose to 8 J then returned to zero. The World test replayed recharge,
 handoff and two motion steps at 9.81 m/s². No field runout data were used.
+
+## 2026-12-21 · F83 / REGION-5 · Source elevation and routing
+
+Baseline 70d4b01 leaves channel grades external after handoff. Searched
+Copernicus for landslide source volume, DEM differences and repeat lidar,
+then screened the paper title for corrections and retractions. None surfaced.
+Bernard, Lague and Steer (2021), [Earth Surface Dynamics, introduction](https://doi.org/10.5194/esurf-9-1013-2021),
+discuss errors from vertical differencing on steep surfaces. Their 3D
+measurements motivate limiting this calculation to known vertical prisms.
+No survey reconstruction, code or field data are imported.
+
+Candidate 4323b38, World revision 13. In benchmarks/world.ts a 2,000 kg
+cell at 2,000 kg/m³ over 1 m² removes 1 m. With 800 m³ stored, a 100 m
+rectangular reach of width 4 m has hydraulic radius 1 m. At Manning n=0.05
+the one-second exports must equal 16√2 and 16 m³ at grades 2% and 1%,
+respectively, rounded to the nearest mg at 1,000 kg/m³. Both matched on
+gumpbox-dev with replay. An inconsistent footprint left state unchanged.
+The first error assertion checked the outer message and was corrected to
+check the wrapped cause. Rust slope tests also cover signed underflow.
+
+Keep opt-in pending independent measurements, refinement, latency and memory
+evidence. Terrain maintainers revisit in 2027 Q1 or before contact coupling.
+Omitting the mapping restores the external grade contract.

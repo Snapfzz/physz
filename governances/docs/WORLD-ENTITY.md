@@ -563,7 +563,7 @@ increments its revision and transfers ownership. The detachment and conversion
 events describe the same transfer. Inventory is preserved without an impulse.
 A repeated request, conflicting write, unresolved cell or invalid owner faults
 the step. This handoff records ownership only. The receiver must select a
-motion solver and the host must update terrain before using changed geometry.
+motion solver and the host still supplies contact geometry.
 
 ### Planar block motion
 
@@ -579,3 +579,19 @@ contact are external. Their combined impulse and work appear in conversion
 flux. Integration ends at rest within a tick. The host owns absolute position
 and plane extent. This model excludes rotation, entrainment, terrain carving
 and collisions. It is an experimental simulation control only.
+
+### Reach elevation
+
+Fixed-clock worlds can bind a solid cell to a channel elevation with
+`terrain: [{ parcel: "11", reach: "9", elevationMm: "2000", areaM2: 1 }]`.
+Each ID may occur once across both roles. Revision 13 publishes
+`entities.bedMm` keyed by water parcel. Mapped elevations override the
+catchment's reachMm and outletMm inputs using the start-of-tick snapshot.
+
+On whole-cell detachment Rust subtracts the uniform vertical thickness in
+whole millimetres. Horizontal area times thickness times bulk density must
+match the committed mass rounded to mg. Mass and removal in their respective
+integer units must be positive and at most 2^53 − 1. Signed elevation overflow
+rejects the step. A reach elevation is a point control for the grade.
+This does not reshape the full channel or contact mesh, deposit sediment,
+or resolve reverse flow. Omit terrain to retain externally supplied elevations.

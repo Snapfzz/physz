@@ -692,7 +692,7 @@ assert.throws(
 );
 assert.equal(releases, 1);
 
-const nested = { n: 1 };
+const nested = { n: 1, vector: [1, -0, 3] };
 const shallow = Object.freeze({ nested });
 const shared = createApplication(60, [
 	{
@@ -709,9 +709,18 @@ const shared = createApplication(60, [
 ]);
 const firstState = shared.step();
 nested.n = 2;
-assert.deepEqual(firstState.state.share, { nested: { n: 1 } });
+nested.vector[0] = 2;
+assert.deepEqual(firstState.state.share, {
+	nested: { n: 1, vector: [1, -0, 3] },
+});
+nested.vector[2] = Infinity;
+assert.throws(() => shared.step(), /Fault in share/);
+assert.equal(shared.readState(), firstState);
+nested.vector[2] = 3;
+shared.reset();
+shared.step();
 const secondState = shared.step();
-assert.deepEqual(secondState.state.share, { nested: { n: 2 } });
+assert.deepEqual(secondState.state.share, { nested });
 assert.throws(() => shared.step(), /Fault in share/);
 assert.equal(shared.readState(), secondState);
 shared.dispose();

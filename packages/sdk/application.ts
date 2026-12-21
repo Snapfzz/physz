@@ -143,17 +143,19 @@ function capture(
 	}
 	if (Array.isArray(value)) {
 		checkArray(value);
-		const result: Value[] = [];
+		const result = new Array<Value>(value.length);
 		seen.set(value, result);
 		const before = Array.isArray(prior) ? prior : undefined;
-		for (let i = 0; i < value.length; i++)
-			result.push(
-				capture(
-					value[i],
-					before && Object.hasOwn(before, i) ? before[i] : undefined,
-					seen,
-				),
-			);
+		for (let i = 0; i < value.length; i++) {
+			const item = value[i];
+			result[i] = Number.isFinite(item)
+				? item
+				: capture(
+						item,
+						before && Object.hasOwn(before, i) ? before[i] : undefined,
+						seen,
+					);
+		}
 		return Object.freeze(result);
 	}
 	const proto = Object.getPrototypeOf(value);

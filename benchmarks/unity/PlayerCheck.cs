@@ -14,6 +14,20 @@ public static class PlayerCheck
     {
         try
         {
+            var row = Array.ConvertAll(Resources.Load<TextAsset>("field-v1").text.Trim().Split(' '),
+                s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
+            var field = new FieldFrame((uint)row[0], (uint)row[1], (uint)row[2], (uint)row[3],
+                row[4], row[5], row[6], row[7], row[8], row[9], row[10], row[11]);
+            Require(Math.Abs(field.A-row[16]) < 1e-12 && Math.Abs(field.B-row[17]) < 1e-12);
+            var tile = field.Sample(row[12], row[13], row[14], row[15]);
+            Require(Math.Abs(tile[0]-row[18]) < 1e-12 && Math.Abs(tile[1]-row[19]) < 1e-12);
+            double original = tile[0];
+            tile[0] = double.NaN;
+            tile = field.Sample(-2, 1);
+            try { field.Sample(double.NaN, 0); Require(false); }
+            catch (ArgumentException) {}
+            tile = field.Sample(row[14], row[15], row[12], row[13]);
+            Require(tile[1] == original && Math.Abs(tile[0]-row[19]) < 1e-12);
             var cycle = ProviderSchedule.Diagnose(new[] {"view", "wind", "cloth"},
                 new byte[] {2,0,1,0, 1,0,0,1, 1,0,1,0});
             Require(cycle.Kind == 2 && string.Join("/", cycle.Path) == "wind/cloth/wind");
@@ -73,7 +87,7 @@ public static class PlayerCheck
                 try { bag.Advance(0); Require(false); }
                 catch (ObjectDisposedException) {}
             }
-            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule");
+            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1");
             Application.Quit(0);
         }
         catch (Exception error)

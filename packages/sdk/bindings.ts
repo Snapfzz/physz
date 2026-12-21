@@ -1,8 +1,8 @@
 import { bytes } from "./linkbytes.js";
 import {
 	apply_energy,
-	canopy_shares,
 	CommandTimeline,
+	canopy_shares,
 	dispatch,
 	flight_batch,
 	flight_step,

@@ -2032,3 +2032,27 @@ Values are uncompressed UTF-8 bytes including configuration, initial
 public state and commands. They exclude expected frames and runtime
 memory. Trees use canopy shares, rocks have individual motion state.
 These measurements do not establish capacity for larger worlds.
+
+## F76 and F84 · Constant coordinates and compressed replay
+
+On 2026-12-21 a University of Maryland search for kd-tree splitting and
+degenerate data located [Mount, CMSC 754, lecture 14, p. 5](https://www.cs.umd.edu/class/fall2023/cmsc754/Lects/lect14-kd-tree.pdf#page=5).
+These lecture notes describe spread-based splitting. Here we only skip
+globally constant coordinates when cycling through median axes. All equal
+centres fall back to X. Every node retains the full 3D distance test.
+For local and boundary queries, build and traversal use the same axis
+sequence. Require exact agreement with brute force for all eight axis
+masks and sizes 0 through 64, including insufficient pair budgets.
+
+Run the SDK build then `node benchmarks/world.ts --regional-scale` on
+gumpbox-dev with Node 26.14.0. Compare the [9329410 solver with the expanded harness](../../benchmarks/results/regional-recording-v1-9329410.jsonl)
+and [axis change](../../benchmarks/results/regional-recording-v1-axes.jsonl).
+The 25 combinations matched in raw and gzip byte counts. Each run verified
+byte equality after decompression and all six replay frames. At 16,384
+trees and 16,384 aligned rocks, level 6 gzip reduced 27,437,612 bytes to
+673,704. Six overlap queries totaled 614.15 ms before and 53.07 ms after.
+The separate six simulation steps took 380.66 ms after the change.
+Peak RSS for the cumulative process rose from 1,365,712 to 1,417,120 KiB.
+Single runs on repetitive data cannot establish latency guarantees,
+memory improvements or gains for arbitrary 3D scenes. Revert the axis
+selection on a missed pair. Compression belongs to the benchmark host.

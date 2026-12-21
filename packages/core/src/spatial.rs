@@ -1,7 +1,18 @@
 //! Instantaneous sphere overlap query. Each median owns one sphere.
 type Sphere = [f64; 4];
 
-fn build(ids: &mut [u32], bounds: &mut [f64], s: &[Sphere], axis: usize) -> f64 {
+// Constant centre coordinates cannot separate any pair of resident spheres.
+fn successors(s: &[Sphere]) -> [usize; 3] {
+    let varies = [0, 1, 2].map(|k| s.iter().any(|b| b[k] != s[0][k]));
+    [0, 1, 2].map(|axis| {
+        (1..=3)
+            .map(|step| (axis + step) % 3)
+            .find(|&k| varies[k])
+            .unwrap_or(0)
+    })
+}
+
+fn build(ids: &mut [u32], bounds: &mut [f64], s: &[Sphere], axis: usize, axes: &[usize; 3]) -> f64 {
     if ids.is_empty() {
         return 0.0;
     }
@@ -11,10 +22,10 @@ fn build(ids: &mut [u32], bounds: &mut [f64], s: &[Sphere], axis: usize) -> f64 
             .total_cmp(&s[b as usize][axis])
             .then(a.cmp(&b))
     });
-    let next = (axis + 1) % 3;
+    let next = axes[axis];
     let r = s[*id as usize][3]
-        .max(build(left, &mut bounds[..mid], s, next))
-        .max(build(right, &mut bounds[mid + 1..], s, next));
+        .max(build(left, &mut bounds[..mid], s, next, axes))
+        .max(build(right, &mut bounds[mid + 1..], s, next, axes));
     bounds[mid] = r;
     r
 }
@@ -32,6 +43,7 @@ fn touching(a: Sphere, b: Sphere) -> bool {
 }
 
 struct Query<'a> {
+    axes: [usize; 3],
     vertical: Option<(&'a [[f64; 8]], bool)>,
     spheres: &'a [Sphere],
     limit: usize,
@@ -63,7 +75,7 @@ impl Query<'_> {
         }
         let delta = a[axis] - b[axis];
         let reach = a[3] + bounds[mid];
-        let next = (axis + 1) % 3;
+        let next = self.axes[axis];
         if delta <= reach {
             self.visit::<CROSS>(i, a, &ids[..mid], &bounds[..mid], next)?;
         }
@@ -136,15 +148,17 @@ fn overlap_pairs(
     }
     let mut ids: Vec<_> = (0..spheres.len() as u32).collect();
     let mut bounds = vec![0.0; ids.len()];
-    build(&mut ids, &mut bounds, spheres, 0);
+    let axes = successors(spheres);
+    build(&mut ids, &mut bounds, spheres, axes[2], &axes);
     let mut query = Query {
+        axes,
         vertical,
         spheres,
         limit: limit as usize,
         pairs: Vec::new(),
     };
     for i in 0..spheres.len() as u32 {
-        query.visit::<false>(i, spheres[i as usize], &ids, &bounds, 0)?;
+        query.visit::<false>(i, spheres[i as usize], &ids, &bounds, axes[2])?;
     }
     query.pairs.sort_unstable();
     Some(query.pairs.into_flattened())
@@ -270,9 +284,17 @@ fn sweep_v1() {
 
 #[test]
 fn exhaustive_integer_pairs() {
-    for n in 0..=64_u32 {
+    for (n, mask) in (0..=64_u32).flat_map(|n| (0..8).map(move |mask| (n, mask))) {
         let scene: Vec<[i32; 4]> = (0..n as i32)
-            .map(|i| [(i * 7) % 17 - 8, (i * i) % 11 - 5, i % 3, 1 + i % 4])
+            .map(|i| {
+                let mut row = [(i * 7) % 17 - 8, (i * i) % 11 - 5, i % 3, 1 + i % 4];
+                for (k, v) in row[..3].iter_mut().enumerate() {
+                    if mask & (1 << k) == 0 {
+                        *v = 0;
+                    }
+                }
+                row
+            })
             .collect();
         let data: Vec<_> = scene.iter().flatten().copied().map(f64::from).collect();
         let mut expected = Vec::new();

@@ -30,7 +30,8 @@ impl<'a> BoundaryScan<'a> {
         }
         let mut ids: Vec<_> = (0..local.len() as u32).collect();
         let mut bounds = vec![0.0; ids.len()];
-        build(&mut ids, &mut bounds, local, 0);
+        let axes = super::successors(local);
+        build(&mut ids, &mut bounds, local, axes[2], &axes);
         Some(Self {
             tick,
             remaining: expected_remote,
@@ -39,6 +40,7 @@ impl<'a> BoundaryScan<'a> {
             ids,
             bounds,
             query: Query {
+                axes,
                 vertical: None,
                 spheres: local,
                 limit: limit as usize,
@@ -64,7 +66,7 @@ impl<'a> BoundaryScan<'a> {
         for &(id, sphere) in page {
             if self
                 .query
-                .visit::<true>(id, sphere, &self.ids, &self.bounds, 0)
+                .visit::<true>(id, sphere, &self.ids, &self.bounds, self.query.axes[2])
                 .is_none()
             {
                 self.query.pairs.truncate(start);

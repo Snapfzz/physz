@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { gzipSync, gunzipSync } from "node:zlib";
 import {
 	canopyShares,
 	canopyStem,
@@ -3012,7 +3013,7 @@ for (const hz of [1, 2]) {
 }
 
 const profileRegion = process.argv.includes("--regional-scale");
-const inventory = profileRegion ? [1, 16, 128, 4096] : [1, 16, 128];
+const inventory = profileRegion ? [1, 16, 128, 4096, 16384] : [1, 16, 128];
 for (const trees of inventory) {
 	for (const rocks of inventory) {
 		let stepMs = 0;
@@ -3084,23 +3085,24 @@ for (const trees of inventory) {
 				assert.equal(shares?.rows.length, 5 * trees);
 				frames.push(frame);
 			}
-			const serialized = JSON.stringify(visible.recording());
-			verifyWorldReplay(definition, JSON.parse(serialized), frames);
+			const raw = Buffer.from(JSON.stringify(visible.recording()));
+			const packed = gzipSync(raw, { level: 6 });
+			const restored = gunzipSync(packed, { maxOutputLength: raw.length });
+			assert(restored.equals(raw));
+			verifyWorldReplay(definition, JSON.parse(restored.toString()), frames);
 			if (profileRegion)
 				console.log(
-					"Regional recording bytes",
-					trees,
-					rocks,
-					Buffer.byteLength(serialized),
-				);
-			if (profileRegion)
-				console.log(
-					"Regional",
-					trees,
-					rocks,
-					stepMs,
-					queryMs,
-					process.resourceUsage().maxRSS,
+					JSON.stringify({
+						protocol: "regional-recording-v1",
+						trees,
+						rocks,
+						ticks: frames.length,
+						bytes: raw.length,
+						gzipBytes: packed.length,
+						stepMs,
+						queryMs,
+						processPeakRssKiB: process.resourceUsage().maxRSS,
+					}),
 				);
 		} finally {
 			visible.dispose();

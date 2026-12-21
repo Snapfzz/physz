@@ -357,8 +357,8 @@ impl ParcelLedger {
 
     pub fn manning(&self, ids: &[i64], geometry: &[f64], hz: u32) -> Result<i64, String> {
         self.0
-            .manning(ids, geometry, hz)
-            .ok_or_else(|| "Unresolved Manning discharge".into())
+            .manning_checked(ids, geometry, hz)
+            .map_err(String::from)
     }
 
     pub fn catchment(&self, words: &[i64]) -> Result<Vec<i64>, String> {

@@ -975,6 +975,9 @@ drop divided by length. Discharge is A R^(2/3) √S / n in m³/s.
 
 The explicit update rejects a Courant number above one, computed with
 celerity (Q/A)(1 + 2 width/(3 P)). Increase tick frequency for that case.
+The World fault cause is `Manning Courant number exceeds one`.
+For `Manning export rounds to zero mg`, increasing frequency further
+reduces the transfer per tick. A longer step requires a new stability check.
 Wet masses above 2^53 mg and positive exports rounding to zero mg are
 unresolved. Dry reaches export zero. A reach represents one storage cell.
 Outlet accumulation time differs from particle transit time. The approximation

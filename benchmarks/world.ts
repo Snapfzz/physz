@@ -1955,9 +1955,25 @@ try {
 			channelWorld.step([
 				{ catchment: { ...routing, channel: { ...channel, manningN: 0.001 } } },
 			]),
-		/Fault/,
+		{ cause: "Manning Courant number exceeds one" },
 	);
 	assert.equal(channelWorld.readState(), before);
+	const shallowLedger = [...channelInput.parcelLedger!];
+	shallowLedger[5 + 3 * 16 + 6] = "1000000";
+	const shallow = createWorld({
+		...channelInput,
+		clock: { hz: 10, dispatch: "fixed" },
+		parcelLedger: shallowLedger,
+	});
+	try {
+		const previous = shallow.readState();
+		assert.throws(() => shallow.step([{ catchment: routing }]), {
+			cause: "Manning export rounds to zero mg",
+		});
+		assert.equal(shallow.readState(), previous);
+	} finally {
+		shallow.dispose();
+	}
 } finally {
 	channelWorld.dispose();
 }

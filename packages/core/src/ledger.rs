@@ -580,36 +580,60 @@ impl PackedLedger {
     /// One explicit kinematic-wave step for a rectangular freshwater reach.
     /// Inputs: reach ID and bed elevations in mm, length and width in m, SI Manning n.
     pub fn manning(&self, ids: &[i64], geometry: &[f64], hz: u32) -> Option<i64> {
+        self.manning_checked(ids, geometry, hz).ok()
+    }
+
+    /// Distinguish an unstable time step from insufficient mass resolution.
+    pub fn manning_checked(
+        &self,
+        ids: &[i64],
+        geometry: &[f64],
+        hz: u32,
+    ) -> Result<i64, &'static str> {
+        const INVALID: &str = "Unresolved Manning discharge";
         let &[id, upstream, downstream] = ids else {
-            return None;
+            return Err(INVALID);
         };
         let &[length, width, n] = geometry else {
-            return None;
+            return Err(INVALID);
         };
         if upstream <= downstream || hz == 0 || geometry.iter().any(|v| !v.is_finite() || *v <= 0.0)
         {
-            return None;
+            return Err(INVALID);
         }
-        let mass = self.0.read(id.try_into().ok()?)?.inventory.mass;
+        let mass = self
+            .0
+            .read(id.try_into().map_err(|_| INVALID)?)
+            .ok_or(INVALID)?
+            .inventory
+            .mass;
         if mass == 0 {
-            return Some(0);
+            return Ok(0);
         }
         if mass > 1 << 53 {
-            return None;
+            return Err(INVALID);
         }
         let area = mass as f64 * 1e-9 / length;
         let perimeter = width + 2.0 * area / width;
         let radius = area / perimeter;
-        let slope = upstream.checked_sub(downstream)? as f64 * 0.001 / length;
+        let slope = upstream.checked_sub(downstream).ok_or(INVALID)? as f64 * 0.001 / length;
         let velocity = radius.powf(2.0 / 3.0) * slope.sqrt() / n;
         let fraction = velocity / length / f64::from(hz);
         // For Q = A v, dQ/dA = v (1 + 2 width / (3 perimeter)).
         let courant = fraction * (1.0 + 2.0 / 3.0 * (width / perimeter));
-        if !courant.is_finite() || courant <= 0.0 || courant > 1.0 {
-            return None;
+        if !courant.is_finite() || courant <= 0.0 {
+            return Err(INVALID);
+        }
+        if courant > 1.0 {
+            return Err("Manning Courant number exceeds one");
         }
         let export = (mass as f64 * fraction).round() as i64;
-        (export > 0 && export <= mass).then_some(export)
+        if export == 0 {
+            return Err("Manning export rounds to zero mg");
+        }
+        (export > 0 && export <= mass)
+            .then_some(export)
+            .ok_or(INVALID)
     }
 
     /// Surface, soil, aquifer, reach and outlet parcel/owner pairs followed by

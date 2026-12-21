@@ -15,6 +15,13 @@ fn rectangular_reach_scales_with_slope_roughness_and_duration() {
     assert_eq!(flow(1000, 0.001, 2), Some(400_000_000_000));
     assert_eq!(flow(0, 0.05, 1), None);
     assert_eq!(flow(1000, f64::NAN, 1), None);
+    words[11] = 1_000_000;
+    let shallow = PackedLedger::new(&words).unwrap();
+    assert_eq!(
+        shallow.manning(&[1, 1000, 0], &[100., 4., 0.05], 1),
+        Some(4)
+    );
+    assert_eq!(shallow.manning(&[1, 1000, 0], &[100., 4., 0.05], 10), None);
     words[11] = 0;
     assert_eq!(
         PackedLedger::new(&words)

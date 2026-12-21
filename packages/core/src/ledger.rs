@@ -296,6 +296,17 @@ impl PackedLedger {
         Some(Self(Ledger::new(inventory(budget), &initial).ok()?))
     }
 
+    /// Low then high 64-bit limbs per representation, in discriminant order.
+    pub fn counts(&self) -> [u64; 10] {
+        let mut words = [0; 10];
+        for (kind, count) in self.0.counts() {
+            let index = 2 * kind as usize;
+            words[index] = count as u64;
+            words[index + 1] = (count >> 64) as u64;
+        }
+        words
+    }
+
     pub fn read(&self, parcel: i64) -> Option<[i64; 16]> {
         let r = self.0.read(parcel.try_into().ok()?)?;
         let mut out = [0; 16];

@@ -274,6 +274,7 @@ assert.equal(failed.readState(), beforeBatch);
 failed.dispose();
 const registry = createWorld(input);
 const first = registry.handle("shot");
+assert.equal(registry.parcelCounts(), null);
 const beforeEdit = registry.recording();
 assert.throws(() =>
 	registry.step([{ insert: { ...sphere, id: "other" } }, { insert: sphere }]),
@@ -831,6 +832,21 @@ try {
 	ledger.free();
 }
 
+const wideWorld = createWorld({
+	...input,
+	parcelLedger: readFileSync("benchmarks/fixtures/ledger-counts-v1.txt", "utf8")
+		.split("\n")[0]
+		.split(" "),
+});
+assert.deepEqual(wideWorld.parcelCounts(), {
+	bodies: 1n,
+	droplets: 1000000n,
+	particles: (1n << 64n) + 3n,
+	meshElements: 12n,
+	cells: 64n,
+});
+wideWorld.dispose();
+assert.throws(() => wideWorld.parcelCounts());
 const parcelWorld = {
 	...input,
 	parcelLedger: Array.from(initialLedger, String),
@@ -840,7 +856,13 @@ const parcelId = convert[0];
 const coupled = createWorld(parcelWorld);
 try {
 	const initial = coupled.readState();
+	const counts = coupled.parcelCounts()!;
+	assert.ok(Object.isFrozen(counts));
+	assert.equal(counts.droplets, 1000000n);
+	assert.equal(counts.cells, 0n);
 	const converted = coupled.step([{ convert }]);
+	assert.deepEqual(coupled.parcelCounts(), { ...counts, droplets: 0n, cells: 64n });
+	assert.equal(counts.droplets, 1000000n);
 	assert.deepEqual(converted.events, [
 		{
 			source: "entities",
@@ -862,6 +884,7 @@ try {
 	assert.deepEqual(replayWorld(parcelWorld, coupled.recording()), next);
 	coupled.reset();
 	assert.deepEqual(coupled.readState(), initial);
+	assert.deepEqual(coupled.parcelCounts(), counts);
 	const invalid = convert.slice();
 	invalid[21] = "9223372036854775808";
 	assert.throws(
@@ -875,6 +898,7 @@ try {
 	);
 	assert.throws(() => coupled.handle(marker.id));
 	assert.deepEqual(coupled.readState(), before);
+	assert.deepEqual(coupled.parcelCounts(), counts);
 	coupled.reset();
 	assert.deepEqual(coupled.step([{ convert }]), converted);
 	coupled.reset();

@@ -101,6 +101,19 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_counts(id: u64, out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            LEDGERS.with_borrow(|all| {
+                let counts = all.get(&id).ok_or(Error::Handle)?.counts();
+                // SAFETY: caller provides ten writable words.
+                unsafe { out.cast::<[u64; 10]>().write(counts) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_read(id: u64, parcel: i64, out: *mut i64) -> i32 {
         boundary(|| {
             check(out)?;

@@ -245,6 +245,17 @@ export function createParcelLedger(initial: BigInt64Array) {
 		return value;
 	}
 	return {
+		counts() {
+			const words = ledger.counts();
+			const total = (i: number) => words[i] | (words[i + 1] << 64n);
+			return Object.freeze({
+				bodies: total(0),
+				droplets: total(2),
+				particles: total(4),
+				meshElements: total(6),
+				cells: total(8),
+			});
+		},
 		read(parcel: bigint): BigInt64Array {
 			return ledger.read(id(parcel));
 		},

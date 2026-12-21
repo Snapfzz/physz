@@ -267,6 +267,9 @@ impl ParcelLedger {
             .map(Self)
             .ok_or_else(|| "Invalid inventory".into())
     }
+    pub fn counts(&self) -> Vec<u64> {
+        self.0.counts().to_vec()
+    }
     pub fn read(&self, parcel: i64) -> Result<Vec<i64>, String> {
         self.0
             .read(parcel)

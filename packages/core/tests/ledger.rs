@@ -106,6 +106,25 @@ fn distinct_counts_and_budget_boundary() {
 }
 
 #[test]
+fn packed_counts_v1() {
+    let mut lines = include_str!("../../../benchmarks/fixtures/ledger-counts-v1.txt").lines();
+    let input: Vec<i64> = lines
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    let expected: Vec<u64> = lines
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    let ledger = physz_core::ledger::PackedLedger::new(&input).unwrap();
+    assert_eq!(ledger.counts().as_slice(), expected);
+}
+
+#[test]
 fn binding_v1() {
     let rows: Vec<Vec<i64>> = include_str!("../../../benchmarks/fixtures/ledger-v1.txt")
         .lines()

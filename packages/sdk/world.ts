@@ -1168,6 +1168,9 @@ function prepare(input: Simulation) {
 	}
 	function create() {
 		let motion: ReturnType<typeof createMotion>;
+		type Counts = ReturnType<ReturnType<typeof createParcelLedger>["counts"]>;
+		let published: Counts | null = null;
+		let pending: Counts | null = null;
 		const plugin: Plugin = {
 			id: "entities",
 			revision: contacts.size
@@ -1196,6 +1199,7 @@ function prepare(input: Simulation) {
 			create() {
 				motion = createMotion();
 				const ledger = packed ? createParcelLedger(packed) : null;
+				published = pending = ledger?.counts() ?? null;
 				return {
 					shareUnchanged: true,
 					dispose() {
@@ -1566,6 +1570,7 @@ function prepare(input: Simulation) {
 								}
 							}
 							const result = ledger.commit(words);
+							if (rows.length) pending = ledger.counts();
 							if (schedule)
 								s.regionPlan = Array.from(ledger.regional(schedule), String);
 							const parcels = prior.parcels!;
@@ -1597,8 +1602,15 @@ function prepare(input: Simulation) {
 		const app = createApplication(hz, [plugin], maxCatchUp);
 		app.onCommit(() => {
 			requireAt(motion.commit(), "motion.commit");
+			published = pending;
 		});
-		return app;
+		return {
+			...app,
+			parcelCounts() {
+				app.readState();
+				return published;
+			},
+		};
 	}
 	return { config, apply, create, partition };
 }
@@ -1703,6 +1715,7 @@ export function createWorld(input: Simulation) {
 			app.reset();
 			handles = new WeakSet();
 		},
+		parcelCounts: app.parcelCounts,
 		readState: app.readState,
 		onCommit: app.onCommit,
 		recording: () => freeze(app.recording()),

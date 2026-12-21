@@ -374,3 +374,18 @@ and friction angle 45°. Dry, 8 kPa pore pressure and 8 kPa with 6 kPa root
 cohesion yielded factors 4/3, 0.5 and 1.125. World used its 9.81 m/s² profile
 and matched the three threshold classifications. Replay and rejection of
 lost contact passed. No observed failure data or predictive validation yet.
+
+## 2026-12-21 · F83 · Groundwater storage
+
+Searched “USGS water table fluctuation specific yield” and “Healy Cook 2002
+groundwater recharge correction”. [USGS](https://water.usgs.gov/ogw/gwrp/methods/wtf/)
+and [Healy and Cook (2002)](https://pubs.usgs.gov/publication/70025073)
+describe the specific-yield relation and uncertainty. PhysZ inverts the
+storage relation for a uniform unconfined column at hydrostatic equilibrium.
+No correction surfaced in this screen. Recheck 2027 Q1.
+
+At 99749d6 on gumpbox-dev the World fixture transferred 150 kg to a 1 m²
+aquifer with yield 0.2. At a 1 m slip depth the pressure increased from
+zero to 7357.5 Pa on the next tick. The reinforced wet control remained
+above unity. Replay, invalid owner rollback and uncertain storage rejection
+passed. No site validation or transient pressure measurements were used.

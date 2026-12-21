@@ -526,12 +526,27 @@ excludes backwater, flow reversal and overbank spreading.
 Use the [World example](../../benchmarks/world.ts) with `step([{ slope }])`.
 Specify id, model `infinite-slope@1`, evidence reference, positive riseM,
 runM, verticalDepthM, bulkDensityKgM3, frictionDeg in [0,90), cohesionPa,
-rootCohesionPa, surchargePa and porePressurePa. Pressure is gauge pressure
+rootCohesionPa, surchargePa and either porePressurePa or groundwater. Pressure is gauge pressure
 at the slip plane. Surcharge acts vertically per unit horizontal area.
 The host supplies nonnegative stresses and verifies the evidence.
 
 The slopeBalance event reports effectiveNormalPa, drivingPa, resistancePa
 and factor. Below unity, demand exceeds resistance in this static model.
-The event leaves the slope intact. The host must provide pressure separately
+The event leaves the slope intact. Pressure must be determined separately
 from precipitation. No infiltration history, suction, finite slide geometry,
 terrain updates or runout are inferred. Use only for simulation experiments.
+
+### Groundwater pressure
+
+To read the aquifer from a catchment, replace porePressurePa with
+`groundwater: { parcel: "8", owner: "7", areaM2: 1, specificYield: 0.2, zeroDepthM: 1 }`.
+The cell holds drainable freshwater above the reference table at zeroDepthM
+below the surface. Divide stored volume by horizontal area and specific yield
+(in the interval (0, 1]) for the rise. Multiply the water column above the
+slip plane by freshwater density and gravity. A deeper table gives zero
+pressure. An above-ground table requires a different model.
+
+The slopeBalance event includes parcel and porePressurePa. A simultaneous
+catchment update becomes visible on the next tick. Reading consumes no water.
+The reference depth and yield require independent evidence. This model
+omits transient pressure propagation, suction and lateral groundwater flow.

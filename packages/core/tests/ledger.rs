@@ -176,12 +176,52 @@ fn static_basin_checks_inventory_before_proposing_overflow() {
 #[test]
 fn paired_route_conserves_mass_and_rejects_invalid_receivers() {
     use physz_core::ledger::PackedLedger;
-    let mut initial = [1,0,0,0,0,9,7,1,4,1,1000,48000000000,0,0,0,0,0,0,0,0,0,10,8,1,4,1,1000,100000000,0,0,0,0,0,0,0,0,0];
+    let mut initial = [
+        1,
+        0,
+        0,
+        0,
+        0,
+        9,
+        7,
+        1,
+        4,
+        1,
+        1000,
+        48000000000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        8,
+        1,
+        4,
+        1,
+        1000,
+        100000000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ];
     let mut book = PackedLedger::new(&initial).unwrap();
-    let mut geometry = [2.,1.,1.,4.,4.,3.,1000.,9.81,1.,1.,2.,0.5,3.,1.,2.,0.5];
-    let ids = [9,7,10,8];
-    assert!(book.route(&[9,7,9,7], &geometry).is_none());
-    assert!(book.route(&[9,7,10,7], &geometry).is_none());
+    let mut geometry = [
+        2., 1., 1., 4., 4., 3., 1000., 9.81, 1., 1., 2., 0.5, 3., 1., 2., 0.5,
+    ];
+    let ids = [9, 7, 10, 8];
+    assert!(book.route(&[9, 7, 9, 7], &geometry).is_none());
+    assert!(book.route(&[9, 7, 10, 7], &geometry).is_none());
     geometry[0] = 1.;
     assert!(book.route(&ids, &geometry).is_none());
     geometry[0] = 2.;
@@ -189,11 +229,19 @@ fn paired_route_conserves_mass_and_rejects_invalid_receivers() {
     assert_eq!(rows[17], -1047197551);
     assert_eq!(rows[39], -rows[17]);
     assert_eq!(rows[34], 1);
-    let mut words = vec![0,1];
+    let mut words = vec![0, 1];
     words.extend(rows);
     book.commit(&words).unwrap();
-    assert_eq!(book.read(9).unwrap()[6] + book.read(10).unwrap()[6], 48100000000);
+    assert_eq!(
+        book.read(9).unwrap()[6] + book.read(10).unwrap()[6],
+        48100000000
+    );
     assert_eq!(book.route(&ids, &geometry).unwrap()[39], 0);
     initial[32] = 1;
-    assert!(PackedLedger::new(&initial).unwrap().route(&ids, &geometry).is_none());
+    assert!(
+        PackedLedger::new(&initial)
+            .unwrap()
+            .route(&ids, &geometry)
+            .is_none()
+    );
 }

@@ -737,25 +737,45 @@ try {
 
 const connected = {
 	...basinWorld,
-	parcelLedger: [...basinWorld.parcelLedger, ..."10 8 1 4 1 1000 100000000 0 0 0 0 0 0 0 0 0".split(" ")],
+	parcelLedger: [
+		...basinWorld.parcelLedger,
+		..."10 8 1 4 1 1000 100000000 0 0 0 0 0 0 0 0 0".split(" "),
+	],
 };
-const receiver = { parcel: "10", owner: "8", dimensionsM: [2,1,1] as [number,number,number] };
+const receiver = {
+	parcel: "10",
+	owner: "8",
+	dimensionsM: [2, 1, 1] as [number, number, number],
+};
 const pairWorld = createWorld(connected);
 try {
 	const original = pairWorld.readState();
-	assert.throws(() => pairWorld.step([{basin: {...basin, receiver: {...receiver, dimensionsM:[1,1,1]}}}]), /Fault/);
-	assert.deepEqual(pairWorld.readState(),original);
+	assert.throws(
+		() =>
+			pairWorld.step([
+				{
+					basin: {
+						...basin,
+						receiver: { ...receiver, dimensionsM: [1, 1, 1] },
+					},
+				},
+			]),
+		/Fault/,
+	);
+	assert.deepEqual(pairWorld.readState(), original);
 	pairWorld.reset();
-	const step = () => pairWorld.step([{basin:{...basin,receiver}}]);
+	const step = () => pairWorld.step([{ basin: { ...basin, receiver } }]);
 	const routed = step();
-	const flux = (frame: typeof routed) => frame.events.map(({event}) => (event as {change:string[]}).change[17]);
-	assert.deepEqual(flux(routed), ["-1047197551","1047197551"]);
+	const flux = (frame: typeof routed) =>
+		frame.events.map(({ event }) => (event as { change: string[] }).change[17]);
+	assert.deepEqual(flux(routed), ["-1047197551", "1047197551"]);
 	const after = step();
-	assert.deepEqual(flux(after), ["0","0"]);
-	const cells = (after.state.entities as {parcels:Record<string,string[]>}).parcels;
-	assert.equal(cells["10"][5],"1147197551");
-	assert.equal(BigInt(cells["9"][5])+BigInt(cells["10"][5]),48100000000n);
-	verifyWorldReplay(connected,pairWorld.recording(),[routed,after]);
+	assert.deepEqual(flux(after), ["0", "0"]);
+	const cells = (after.state.entities as { parcels: Record<string, string[]> })
+		.parcels;
+	assert.equal(cells["10"][5], "1147197551");
+	assert.equal(BigInt(cells["9"][5]) + BigInt(cells["10"][5]), 48100000000n);
+	verifyWorldReplay(connected, pairWorld.recording(), [routed, after]);
 } finally {
 	pairWorld.dispose();
 }

@@ -62,7 +62,14 @@ export type Simulation = Header & {
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
-	| { basin: { parcel: string; owner: string; geometry: number[]; receiver?: { parcel: string; owner: string; dimensionsM: Vec } } }
+	| {
+			basin: {
+				parcel: string;
+				owner: string;
+				geometry: number[];
+				receiver?: { parcel: string; owner: string; dimensionsM: Vec };
+			};
+	  }
 	| { convert: string[] }
 	| { insert: Entity }
 	| { remove: Handle }
@@ -539,7 +546,10 @@ function prepare(input: Simulation) {
 				if (receiver !== undefined) {
 					keys(receiver, "edit.basin.receiver", "parcel owner dimensionsM");
 					vector(receiver.dimensionsM, "edit.basin.receiver.dimensionsM");
-					requireAt(ledgerWords([receiver.parcel, receiver.owner]).every((v) => v > 0n), "edit.basin.receiver");
+					requireAt(
+						ledgerWords([receiver.parcel, receiver.owner]).every((v) => v > 0n),
+						"edit.basin.receiver",
+					);
 				}
 				const { parcel, owner, geometry } = c.basin;
 				requireAt(
@@ -665,12 +675,20 @@ function prepare(input: Simulation) {
 								data.set(geometry.slice(4), 5);
 								const receiver = edit.basin.receiver;
 								if (receiver) {
-									const ids = ledgerWords([parcel, owner, receiver.parcel, receiver.owner]);
+									const ids = ledgerWords([
+										parcel,
+										owner,
+										receiver.parcel,
+										receiver.owner,
+									]);
 									const route = new Float64Array(data.length + 3);
 									route.set(receiver.dimensionsM);
 									route.set(data, 3);
 									const pair = ledger.route(ids, route);
-									return [Array.from(pair.subarray(0,22), String), Array.from(pair.subarray(22), String)];
+									return [
+										Array.from(pair.subarray(0, 22), String),
+										Array.from(pair.subarray(22), String),
+									];
 								}
 								return [
 									Array.from(

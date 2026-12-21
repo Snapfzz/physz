@@ -12,7 +12,7 @@ const checks = {
 		"schedules",
 		"saturated_water_reference",
 	],
-	"water-sdk": ["node", "--test", "benchmarks/campfire.test.ts"],
+	"water-reference": ["node", "--test", "benchmarks/campfire.test.ts"],
 	...(waterOnly
 		? {}
 		: {

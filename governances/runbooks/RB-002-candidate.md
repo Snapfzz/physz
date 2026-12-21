@@ -13,7 +13,7 @@ The thermal candidate remains private. Engineering checks do not authorize publi
 
 ## Framework release check
 
-For a framework release including World radiation, run `bun run release:check` after the locked install. After the offline candidate passes, run all four gates in sequence even if one fails. Retain the release-checks-v1 summary with the full log. Require water-rust, water-sdk, solar and review with an empty failed list. The water-only command covers just the first two gates. A nonzero exit blocks acceptance. Preserve the `surfrad-closure-v1` JSON line with the tested commit even on failure. Require all seven distinct site and day combinations, adequate coverage and `accepted: true`. A missing report leaves the review incomplete. Complete the remaining manual reviews and RB-003 before publishing.
+For a framework release including World radiation, run `bun run release:check` after the locked install. After the offline candidate passes, run all four gates in sequence even if one fails. Retain the release-checks-v1 summary with the full log. Require water-rust, water-reference, solar and review with an empty failed list. The water-only command covers just the first two gates. A nonzero exit blocks acceptance. Preserve the `surfrad-closure-v1` JSON line with the tested commit even on failure. Require all seven distinct site and day combinations, adequate coverage and `accepted: true`. A missing report leaves the review incomplete. Complete the remaining manual reviews and RB-003 before publishing.
 
 ## Reproduce
 
@@ -56,9 +56,7 @@ The [first-step inventory](../../benchmarks/results/sdk-load-v1-115a63c.json) co
 
 [Six browser cases](../../benchmarks/results/sdk-browser-load-v1-472f117.json) using the [HTTP protocol](../../benchmarks/README.md#browser-delivery-through-the-first-thermal-step) on macOS arm64 reproduced the Node module totals. Chromium, Firefox and WebKit each requested 194814 gzip body bytes across eight modules with `initialize()` and 97125 across five modules with `initializeThermal()`. Both paths produced identical first-step temperatures in each engine. This headless loopback check covers the unbundled SDK. It leaves production network and mobile device evidence open.
 
-For water property review run `bun run water:check`. If Rust fails, also
-run `PHYSZ_REQUIRE_WATER=1 node --test benchmarks/campfire.test.ts` to
-record the TypeScript verdict. Release checks stop at the first failure.
-To retain solar and review evidence independently after a water failure,
-run `node benchmarks/world.ts --require-solar-closure` and
-`node benchmarks/requirements.ts --require-review` after the candidate build.
+For legacy water property review run `bun run water:check`. Both the Rust
+default and standalone TypeScript reference must meet the property limits.
+The candidate separately reports SDK measurements for both profiles.
+Passing the experimental profile does not waive the default profile failure.

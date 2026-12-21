@@ -288,3 +288,37 @@ for (const [c, watts, seconds] of [
 }
 const boiled = heat.sample({ kg: 1, c: 100 }, 800, 20, 564, "water@2");
 assert(Math.abs(225600 / (1 - boiled.kg) / 2256400 - 1) <= 0.0005);
+
+// Infer each 10 K band's capacity from a one-second step within the band.
+// The equilibrium is power / 5 at zero ambient and the sample weighs 1 kg.
+const saturation = readFileSync("benchmarks/fixtures/water-nist5078-v1.txt", "utf8")
+	.trim()
+	.split("\n")
+	.map((line) => line.split(" ").map(Number));
+assert.equal(saturation.length, 5);
+for (const profile of ["water@1", "water@2"] as const) {
+	for (const watts of [0, 1000]) {
+		const equilibrium = watts / 5;
+		const failures: number[] = [];
+		const errors = [];
+		for (let i = 1; i < saturation.length; i++) {
+			const [end, h] = saturation[i];
+			const [start, previous] = saturation[i - 1];
+			assert.equal(end - start, 20);
+			let joules = 0;
+			for (const c of [start + 5, start + 15]) {
+				const next = heat.sample({ kg: 1, c }, watts, 0, 1, profile);
+				assert.equal(next.kg, 1);
+				assert(Math.abs(next.c - c) < 5);
+				const capacity = 5 / Math.log((c - equilibrium) / (next.c - equilibrium));
+				assert(Number.isFinite(capacity) && capacity > 0);
+				joules += 10 * capacity;
+			}
+			const error = joules / (1000 * (h - previous)) - 1;
+			errors.push(error);
+			if (Math.abs(error) > 0.005) failures.push(end);
+		}
+		console.log(JSON.stringify({ protocol: "sdk-water-v1", profile, watts, errors, failures }));
+		assert.deepEqual(failures, profile === "water@1" ? [100] : []);
+	}
+}

@@ -200,7 +200,13 @@ Replay campfire-v2 uses the same initial state, forcing and one-second
 clock as campfire-v1. Its parity reference is the SDK sample path.
 Run `cargo test -p physz-thermal --lib water_v2_properties -- --nocapture`
 for the separate enthalpy check. Use the SDK suite for composition and
-vaporization. The original water:check still evaluates the legacy profile.
+vaporization. The SDK suite measures both profiles through WASM. For a 1 kg sample
+in 0 °C air, infer capacity from one second of cooling and heating at
+each 10 K midpoint. Sum both band contributions per 20 K interval and
+compare with NIST saturation enthalpy. The sdk-water-v1 report records
+signed relative errors in ascending temperature order. The legacy failure
+at 80–100 °C is a regression expectation. The strict water:check still
+requires all intervals to pass in Rust and the TypeScript reference.
 
 In dist/playground.html both versions share a one-second input timeline.
 Displayed model selects the scene, chart and summary. The Conditions

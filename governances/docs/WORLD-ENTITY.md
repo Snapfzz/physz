@@ -1278,3 +1278,29 @@ returns to the configured coefficients. Supply exactly two finite numbers
 per band and at most one override. A restored pending command owns its
 tick. On a solver fault, restore from the last committed frame and
 recording before resuming. The rejected override is excluded from replay.
+
+### Seeded pressure
+
+For revision 18, replace the pressure block in the regional example with
+the following configuration. Omit `forcing` to retain revision 17.
+
+```ts
+pressure: {
+  widthM: 2 * Math.PI,
+  lengthM: 2 * Math.PI,
+  viscosityM2s: 1e-6,
+  bands: [[3, 4, 2, 0, 0]],
+  forcing: { seed: 42, tauS: [0.25] },
+}
+```
+
+Use an unsigned 32-bit seed and one positive correlation time in seconds
+per band. Band order assigns zero-based stream IDs. Start both coefficient
+slots at zero. Rust samples the initial pair at tick zero and advances
+each pair once per tick. Inspect `state.entities.pressureCoefficients`
+for the committed pairs in band order. Restore the full frame to retain
+the pairs, wave state and fractional energy carry together.
+
+Manual coefficient commands are rejected in this mode. The pressure
+field drives the water in one direction. Paired energy receipts do not
+simulate atmospheric feedback or establish agreement with measured wind.

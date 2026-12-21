@@ -48,6 +48,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F99 / PROCESS-2 · Compare pressureWaveBudget with separate work and loss integrals and check native short buffers.
 - [x] F99 / PROCESS-2 · Restore pressureWaves with pending reversal, verify free decay and preserve state and pending commands on invalid input.
 - [x] F99 · Check 60 signed periodic pressure transfers, fractional carry, zero net ledger change and replay in [World](../../benchmarks/world.ts).
+- [x] F99 / PROCESS-2 · [Seeded pressure](../../benchmarks/world.ts) compares 12 ticks against explicit Rust samples and resumes after a rejected override. Atmospheric feedback and calibration remain open.
 - [x] F99 / PROCESS-2 · Compare automatic pressure ownership against 60 manual transfers, restore at tick 17 and reject a second writer without changing state or recording.
 - [x] F99 · Restore pending pressure reversal, free decay and default forcing. Verify late overflow preserves the exported recording and recovery matches uninterrupted execution.
 - [x] F98–F99 · Compare spectral pressure with direct per-mode budgets, changed mean, point sampling and restored application frames. One-way forcing only.

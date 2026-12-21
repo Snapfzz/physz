@@ -10,6 +10,7 @@ import {
 	createMotion,
 	createParcelLedger,
 	entityProviders,
+	fieldSpectrum,
 	flightBatch,
 	motionPairs,
 	periodicPressure,
@@ -1869,6 +1870,96 @@ try {
 	}
 } finally {
 	auto.dispose();
+}
+
+const seededInput: Simulation = {
+	...autoInput,
+	pressure: {
+		...autoInput.pressure!,
+		bands: [[3, 4, 2, 0, 0]],
+		forcing: { seed: 42, tauS: [0.25] },
+	},
+};
+for (const forcing of [
+	{ seed: -1, tauS: [1] },
+	{ seed: 42, tauS: [] },
+	{ seed: 42, tauS: [0] },
+]) {
+	assert.throws(() =>
+		createWorld({
+			...seededInput,
+			pressure: { ...seededInput.pressure!, forcing },
+		}),
+	);
+}
+assert.throws(() =>
+	createWorld({
+		...autoInput,
+		pressure: {
+			...autoInput.pressure!,
+			forcing: seededInput.pressure!.forcing,
+		},
+	}),
+);
+const seeded = createWorld(seededInput);
+const manual = createWorld(autoInput);
+try {
+	let pair = [0, 0];
+	const frames = [];
+	for (let tick = 0; tick <= 12; tick++) {
+		pair = Array.from(
+			fieldSpectrum(
+				new Float64Array([
+					42,
+					tick,
+					0,
+					1 / 30,
+					0,
+					1,
+					0,
+					0.25,
+					3,
+					4,
+					2,
+					...pair,
+				]),
+			),
+		);
+		if (!tick) {
+			assert.deepEqual(
+				(seeded.readState().state.entities as Record<string, unknown>)
+					.pressureCoefficients,
+				pair,
+			);
+			continue;
+		}
+		const frame = seeded.step();
+		frames.push(frame);
+		const { pressureCoefficients, ...state } = frame.state.entities as Record<
+			string,
+			unknown
+		>;
+		assert.deepEqual(pressureCoefficients, pair);
+		assert.deepEqual(
+			state,
+			manual.step([{ pressureCoefficients: pair }]).state.entities,
+		);
+	}
+	verifyWorldReplay(seededInput, seeded.recording(), frames);
+	const resumed = restoreWorld(
+		seededInput,
+		JSON.parse(JSON.stringify(seeded.recording())),
+		JSON.parse(JSON.stringify(seeded.readState())),
+	);
+	try {
+		assert.throws(() => resumed.step([{ pressureCoefficients: [0, 0] }]));
+		assert.deepEqual(resumed.step(), seeded.step());
+	} finally {
+		resumed.dispose();
+	}
+} finally {
+	manual.dispose();
+	seeded.dispose();
 }
 
 const forced = createWorld(autoInput);

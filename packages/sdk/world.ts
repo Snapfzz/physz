@@ -19,6 +19,7 @@ import {
 	createMotion,
 	createParcelLedger,
 	entityProviders,
+	fieldSpectrum,
 	massProperties,
 	motionPairs,
 	periodicPressure,
@@ -107,6 +108,7 @@ export type Simulation = Header & {
 	}[];
 	region?: string[];
 	pressure?: {
+		forcing?: { seed: number; tauS: number[] };
 		widthM: number;
 		lengthM: number;
 		viscosityM2s: number;
@@ -467,6 +469,7 @@ type Snapshot = {
 	parcels?: Record<string, string[]>;
 	regionPlan?: string[];
 	pressure?: number[];
+	pressureCoefficients?: number[];
 	bedMm?: Record<string, string>;
 	sway?: Record<string, number[]>;
 };
@@ -972,6 +975,28 @@ function prepare(input: Simulation) {
 		}
 	}
 	const pressure = w.pressure;
+	const forcing = pressure?.forcing;
+	function samplePressure(tick: number, prior?: number[]) {
+		const { bands } = pressure!;
+		const input = new Float64Array(6 + 7 * bands.length);
+		input.set([forcing!.seed, tick, 0, 1 / hz, 0, bands.length]);
+		// No spatial samples. periodicPressure owns the wave vectors.
+		for (const [i, [, , sd, a, b]] of bands.entries()) {
+			input.set(
+				[
+					i,
+					forcing!.tauS[i],
+					0,
+					0,
+					sd,
+					prior?.[2 * i] ?? a,
+					prior?.[2 * i + 1] ?? b,
+				],
+				6 + 7 * i,
+			);
+		}
+		return Array.from(fieldSpectrum(input));
+	}
 	function waveBudget(prior?: number[], coefficients?: number[]) {
 		const { widthM, lengthM, viscosityM2s, bands } = pressure!;
 		const data = new Float64Array(5 + bands.length * 9);
@@ -998,7 +1023,7 @@ function prepare(input: Simulation) {
 		return Array.from(periodicPressure(data));
 	}
 	if (pressure !== undefined) {
-		keys(pressure, "pressure", "widthM lengthM viscosityM2s bands");
+		keys(pressure, "pressure", "widthM lengthM viscosityM2s bands forcing");
 		requireAt(
 			initial.regionPlan?.length === 9 &&
 				[pressure.widthM, pressure.lengthM, pressure.viscosityM2s].every(
@@ -1011,7 +1036,18 @@ function prepare(input: Simulation) {
 			"pressure",
 		);
 		try {
-			initial.pressure = waveBudget();
+			if (forcing !== undefined) {
+				keys(forcing, "pressure.forcing", "seed tauS");
+				requireAt(
+					Number.isInteger(forcing.seed) &&
+						Array.isArray(forcing.tauS) &&
+						forcing.tauS.length === pressure.bands.length &&
+						Array.from(forcing.tauS).every(Number.isFinite),
+					"pressure.forcing",
+				);
+				initial.pressureCoefficients = samplePressure(0);
+			}
+			initial.pressure = waveBudget(undefined, initial.pressureCoefficients);
 		} catch (cause) {
 			throw new WorldInputError("pressure", { cause });
 		}
@@ -1047,6 +1083,7 @@ function prepare(input: Simulation) {
 				const values = change.pressureCoefficients;
 				requireAt(
 					pressure &&
+						!forcing &&
 						!coefficients &&
 						Array.isArray(values) &&
 						values.length === 2 * pressure.bands.length &&
@@ -1324,7 +1361,9 @@ function prepare(input: Simulation) {
 		const plugin: Plugin = {
 			id: "entities",
 			revision: pressure
-				? "17"
+				? forcing
+					? "18"
+					: "17"
 				: maxPairs !== undefined
 					? gravity === 0
 						? "15"
@@ -1715,7 +1754,15 @@ function prepare(input: Simulation) {
 							for (const row of detached) rows.push(row);
 							if (schedule) {
 								if (pressure) {
-									s.pressure = waveBudget(prior.pressure, coefficients);
+									if (forcing)
+										s.pressureCoefficients = samplePressure(
+											tick,
+											prior.pressureCoefficients,
+										);
+									s.pressure = waveBudget(
+										prior.pressure,
+										s.pressureCoefficients ?? coefficients,
+									);
 									batches.push([
 										...prior.regionPlan!,
 										"1",

@@ -38,6 +38,16 @@ impl ContactExchange {
         sweeps: u32,
         tolerance_mps: f64,
     ) -> Option<Vec<Inbox>> {
+        let (ids, pairs) = Self::contacts(bodies, owners, limit)?;
+        let mut slots = Self::slots(tick, &ids, pairs.as_chunks::<2>().0, owners);
+        Self::solve_normals(tick, &mut slots, bodies, sweeps, tolerance_mps)
+    }
+
+    fn contacts(
+        bodies: &BTreeMap<u32, SphereState>,
+        owners: &BTreeMap<u32, u32>,
+        limit: u32,
+    ) -> Option<(Vec<u32>, Vec<u32>)> {
         if bodies.contains_key(&0) || !bodies.keys().eq(owners.keys()) {
             return None;
         }
@@ -51,8 +61,17 @@ impl ContactExchange {
             geometry.push(body.sphere);
         }
         let pairs = crate::spatial::overlaps(geometry.as_flattened(), limit)?;
+        Some((ids, pairs))
+    }
+
+    fn slots(
+        tick: u64,
+        ids: &[u32],
+        pairs: &[[u32; 2]],
+        owners: &BTreeMap<u32, u32>,
+    ) -> Vec<Option<Self>> {
         let mut batches = BTreeMap::new();
-        for &[i, j] in pairs.as_chunks::<2>().0 {
+        for &[i, j] in pairs {
             let pair = [ids[i as usize], ids[j as usize]];
             let workers = pair.map(|id| owners[&id]);
             let batch = batches.entry(workers).or_insert_with(|| Self {
@@ -62,8 +81,68 @@ impl ContactExchange {
             });
             batch.pending.insert(pair, (0, None));
         }
-        let mut slots: Vec<_> = batches.into_values().map(Some).collect();
-        Self::solve_normals(tick, &mut slots, bodies, sweeps, tolerance_mps)
+        batches.into_values().map(Some).collect()
+    }
+
+    /// Native opt-in scheduling. Each connected component converges independently.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn solve_islands(
+        tick: u64,
+        bodies: &BTreeMap<u32, SphereState>,
+        owners: &BTreeMap<u32, u32>,
+        limit: u32,
+        sweeps: u32,
+        tolerance_mps: f64,
+        threads: usize,
+    ) -> Option<Vec<Inbox>> {
+        if threads == 0 || sweeps == 0 || !tolerance_mps.is_finite() || tolerance_mps <= 0. {
+            return None;
+        }
+        tick.checked_add(1)?;
+        let (ids, pairs) = Self::contacts(bodies, owners, limit)?;
+        let edges = pairs.as_chunks::<2>().0;
+        if edges.is_empty() {
+            return Some(Vec::new());
+        }
+        let labels = crate::spatial::components(ids.len() as u32, edges)?;
+        let mut groups = BTreeMap::new();
+        for &edge in edges {
+            groups.entry(labels[edge[0] as usize]).or_insert_with(Vec::new).push(edge);
+        }
+        let jobs: Vec<_> = groups.into_values().collect();
+        let lanes = threads.min(jobs.len()).min(std::thread::available_parallelism().ok()?.get());
+        let run = |lane| {
+            let mut results = Vec::new();
+            for group in jobs.iter().skip(lane).step_by(lanes) {
+                let mut slots = Self::slots(tick, &ids, group, owners);
+                results.extend(Self::solve_normals(tick, &mut slots, bodies, sweeps, tolerance_mps)?);
+            }
+            Some(results)
+        };
+        let results = std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for lane in 1..lanes {
+                handles.push(std::thread::Builder::new().spawn_scoped(scope, move || run(lane)).ok()?);
+            }
+            let mut all = run(0)?;
+            for handle in handles {
+                all.extend(handle.join().ok()??);
+            }
+            Some(all)
+        })?;
+        let mut merged = BTreeMap::new();
+        for mut inbox in results {
+            let target: &mut Inbox = merged.entry(inbox.worker).or_insert_with(|| Inbox {
+                worker: inbox.worker,
+                tick: inbox.tick,
+                impulses: Vec::new(),
+            });
+            target.impulses.append(&mut inbox.impulses);
+        }
+        for inbox in merged.values_mut() {
+            inbox.impulses.sort_unstable_by_key(|row| row.0);
+        }
+        Some(merged.into_values().collect())
     }
 
     /// Experimental frictionless, perfectly inelastic projection. Input velocities
@@ -294,4 +373,28 @@ fn resident_disconnected_groups() {
     assert_eq!(result[1].impulses, [(4, [0., 2., 0.])]);
     bodies.get_mut(&5).unwrap().mass_kg = 0.;
     assert!(solve(1, &bodies, &owners, 2, 1, 1e-12).is_none());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn independent_islands() {
+    let mut bodies = BTreeMap::new();
+    let mut owners = BTreeMap::new();
+    for id in 1..=12 {
+        let index = (id - 1) % 3;
+        let group = (id - 1) / 3;
+        bodies.insert(id, SphereState {
+            sphere: [2. * f64::from(index), 10. * f64::from(group), 0., 1.],
+            mass_kg: 1.,
+            velocity_mps: [if index == 0 && group != 0 { 3. } else { 0. }, 0., 0.],
+        });
+        owners.insert(id, id % 2);
+    }
+    let solve = |threads, sweeps| ContactExchange::solve_islands(3, &bodies, &owners, 8, sweeps, 1e-12, threads);
+    let baseline = ContactExchange::solve_resident(3, &bodies, &owners, 8, 64, 1e-12).unwrap();
+    assert!(solve(0, 64).is_none());
+    assert!(solve(2, 1).is_none());
+    for threads in [1, 2, 4, usize::MAX] {
+        assert_eq!(solve(threads, 64).unwrap(), baseline);
+    }
 }

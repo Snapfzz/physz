@@ -238,8 +238,17 @@ pub fn wake_regions(words: &[u32]) -> Option<Vec<u32>> {
     if !tail.is_empty() || seeds.iter().any(|&s| s > 1) {
         return None;
     }
+    let labels = components(count, pairs)?;
+    let mut active = seeds.to_vec();
+    for (&label, &seed) in labels.iter().zip(seeds) {
+        active[label as usize] |= seed;
+    }
+    Some(labels.iter().map(|&id| active[id as usize]).collect())
+}
+
+fn components(count: u32, pairs: &[[u32; 2]]) -> Option<Vec<u32>> {
     let mut parent: Vec<u32> = (0..count).collect();
-    let mut size = vec![1u32; seeds.len()];
+    let mut size = vec![1u32; count as usize];
     fn root(parent: &mut [u32], mut i: u32) -> u32 {
         while parent[i as usize] != i {
             let next = parent[i as usize];
@@ -263,14 +272,10 @@ pub fn wake_regions(words: &[u32]) -> Option<Vec<u32>> {
         parent[y as usize] = x;
         size[x as usize] += size[y as usize];
     }
-    let mut active = seeds.to_vec();
-    for (i, &seed) in seeds.iter().enumerate() {
-        active[root(&mut parent, i as u32) as usize] |= seed;
-    }
     for i in 0..count {
-        active[i as usize] = active[root(&mut parent, i) as usize];
+        parent[i as usize] = root(&mut parent, i);
     }
-    Some(active)
+    Some(parent)
 }
 
 #[test]

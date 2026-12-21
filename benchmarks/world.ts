@@ -373,6 +373,20 @@ assert.throws(
 	() => verifyWorldReplay(input, recorded, altered),
 	/Divergence at tick 121$/,
 );
+// The indexed trace is authoritative even if iteration hides a bad frame.
+Object.defineProperty(altered, Symbol.iterator, {
+	value: () => trace.values(),
+});
+assert.throws(
+	() => verifyWorldReplay(input, recorded, altered),
+	/Divergence at tick 121$/,
+);
+const sparse = trace.slice();
+Reflect.deleteProperty(sparse, "120");
+assert.throws(
+	() => verifyWorldReplay(input, recorded, sparse),
+	/Incomplete trace/,
+);
 assert.deepEqual(app.readState(), trace[122]);
 assert.deepEqual(replayWorld(input, recorded), app.readState());
 assert.throws(() =>

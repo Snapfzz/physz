@@ -563,7 +563,7 @@ increments its revision and transfers ownership. The detachment and conversion
 events describe the same transfer. Inventory is preserved without an impulse.
 A repeated request, conflicting write, unresolved cell or invalid owner faults
 the step. This handoff records ownership only. The receiver must select a
-motion solver and the host still supplies contact geometry.
+motion solver and the host supplies geometry beyond the optional horizontal bed.
 
 ### Planar block motion
 
@@ -595,3 +595,18 @@ integer units must be positive and at most 2^53 − 1. Signed elevation overflow
 rejects the step. A reach elevation is a point control for the grade.
 This does not reshape the full channel or contact mesh, deposit sediment,
 or resolve reverse flow. Omit terrain to retain externally supplied elevations.
+
+### Sphere support
+
+Add `contactSpheres: ["shot"]` to a terrain entry to bind initial dynamic
+spheres to its horizontal plane (World revision 14). IDs must be unique
+across beds. Replacing or removing a bound generation requires a new world.
+Bed magnitude is limited to 2^52 − 1 mm. The starting centre must be at
+least one radius above the bed and the radius must resolve in metres.
+
+The plane stays fixed during a tick. With nonpositive vertical acceleration
+the free trajectory is concave. A sphere arriving at or below the plane on
+descent therefore remains supported through tick end for zero restitution.
+Rust retains horizontal velocity and spin. Lowering takes effect next tick.
+The plane extends indefinitely. No friction, rebound, buoyancy, lateral
+cell transitions or collision between spheres is included in this binding.

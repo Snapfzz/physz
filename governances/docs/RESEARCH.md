@@ -436,3 +436,27 @@ check the wrapped cause. Rust slope tests also cover signed underflow.
 Keep opt-in pending independent measurements, refinement, latency and memory
 evidence. Terrain maintainers revisit in 2027 Q1 or before contact coupling.
 Omitting the mapping restores the external grade contract.
+
+## 2026-12-21 · F83 / REGION-5 · Horizontal support after removal
+
+Baseline 1c91063 changes flow while spheres remain in free flight. Searched
+Lehigh for Stewart Trinkle implicit stepping inelastic collisions and
+corrigenda. Text extraction of the 1996 paper failed. Reviewed the
+[Stewart and Trinkle ICRA 2000 paper](https://www.cse.lehigh.edu/~trink/Papers/STicra00.pdf),
+abstract and introduction, for impulse stepping as an alternative.
+No correction was identified in this limited search. Revision 14 instead
+uses the analytic endpoint for one fixed frictionless support with zero
+restitution under constant downward acceleration. Multiple constraints
+and moving boundaries would invalidate this reduction.
+
+Candidate bca1cc9 on gumpbox-dev passed cargo test -p physz-core --lib
+bed_contact and bun run candidate. At 4 Hz and 10 m/s² downward the first
+quarter second after removal gives 0.3125 m of fall and 2.5 m/s downward.
+The next tick ends at rest vertically after 1 m total fall. Horizontal
+speed stays 2 m/s. Exact binary fixture checks include rejected penetration.
+World replay at 1 Hz gives centre heights 2.06, 2.06, 1.06 and 1.06 m.
+The precision control initially specified an uphill outlet and then checked
+the outer error. With a downhill outlet the nested range failure leaves the
+previous state intact. Omit contactSpheres to restore free flight.
+Keep experimental pending independent review, measured contacts and cost
+at scale. Terrain maintainers revisit before finite beds or in 2027 Q1.

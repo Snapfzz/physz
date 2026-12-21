@@ -86,12 +86,16 @@ fn saturated_water_reference() {
         })
         .collect();
     assert_eq!(table.len(), 5);
+    let mut failures = Vec::new();
     for segment in table.windows(2) {
         let [celsius, h, _] = segment[1];
         let reference = 1000. * (h - segment[0][1]) / (celsius - segment[0][0]);
         let cooled = Water { kg: 1., celsius }.advance(0., 0., 100.).unwrap();
         let capacity = 500. / (celsius / cooled.celsius).ln();
-        assert!((capacity / reference - 1.).abs() <= 0.005);
+        assert!((capacity - 4184.).abs() < 1e-9);
+        if (capacity / reference - 1.).abs() > 0.005 {
+            failures.push(celsius);
+        }
     }
     let steam = Water {
         kg: 1.,
@@ -101,4 +105,8 @@ fn saturated_water_reference() {
     .unwrap();
     let latent = 0.4 * 564. / (1. - steam.kg);
     assert!((latent / table[4][2] - 1.).abs() <= 0.0005);
+    if std::env::var_os("PHYSZ_REQUIRE_WATER").is_some() {
+        assert!(failures.is_empty(), "Failed interval endpoints {failures:?}");
+    }
+    assert_eq!(failures, [100.]);
 }

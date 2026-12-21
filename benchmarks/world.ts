@@ -681,10 +681,26 @@ try {
 		/parcelLedger.range/,
 	);
 	const before = coupled.readState();
-	assert.throws(() => coupled.step([{ convert }, { convert }]), /Fault/);
+	assert.throws(
+		() => coupled.step([{ insert: marker }, { convert }, { convert }]),
+		/Fault/,
+	);
+	assert.throws(() => coupled.handle(marker.id));
 	assert.deepEqual(coupled.readState(), before);
 	coupled.reset();
 	assert.deepEqual(coupled.step([{ convert }]), converted);
+	coupled.reset();
+	const idle = coupled.step();
+	const mixed = coupled.step([{ insert: marker }, { convert }]);
+	assert.equal(coupled.read(coupled.handle(marker.id)).id, marker.id);
+	assert.deepEqual(mixed.events, converted.events);
+	const after = coupled.step([{ remove: coupled.handle(marker.id) }]);
+	assert.deepEqual(after.events, []);
+	assert.deepEqual(
+		(after.state.entities as { parcels: unknown }).parcels,
+		expected,
+	);
+	verifyWorldReplay(parcelWorld, coupled.recording(), [idle, mixed, after]);
 } finally {
 	coupled.dispose();
 }

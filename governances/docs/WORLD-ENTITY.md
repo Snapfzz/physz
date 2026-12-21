@@ -238,7 +238,24 @@ The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable par
 
 Mass, energy and XYZ momentum use signed 64-bit integers in millionths of kg, J and kg·m/s. All providers must agree on energy reference and coordinate frame. Reject out-of-range values before quantizing. Include rounding in the declared uncertainty. Each uncertainty and each absolute residual must independently fit the budget. Residuals use signed 128-bit arithmetic for new inventory minus old inventory minus external input. Exports have negative sign. Failure leaves the clock and all records unchanged.
 
-The [executable example](../../packages/core/tests/ledger.rs) supplies aggregate records. It does not sample droplets, validate the truth of provider fluxes, pair internal exchanges across regions or run a fluid solver. The ledger is separate from World v2.
+The [executable example](../../packages/core/tests/ledger.rs) supplies aggregate records. It does not sample droplets, validate the truth of provider fluxes, pair internal exchanges across regions or run a fluid solver. World v2 accepts the same aggregate inputs through its opt-in ledger.
+
+### World v2 conversion transaction
+
+Use canonical decimal strings in the simulation definition and edits so JSON recordings preserve every signed 64-bit word. The first two lines of the [fixture](../../benchmarks/fixtures/ledger-v1.txt) provide the input below. The World clock supplies the one-tick interval, so omit the standalone start and end words.
+
+```ts
+const world = createWorld({ ...simulation, parcelLedger: lines[0].split(" ") })
+try {
+  const convert = lines[1].split(" ").slice(2)
+  const frame = world.step([{ convert }])
+  console.log(frame.tick, frame.state.entities, frame.events)
+} finally {
+  world.dispose()
+}
+```
+
+Each fixed step accepts zero or more conversions alongside entity edits. Published records live in `state.entities.parcels` keyed by decimal parcel ID. Each conversion event contains the input row, previous record and signed residuals for the interval ending at the frame tick. An empty step carries records forward without repeating events. The Rust ledger is private. A fault during the tick suspends the world at the previous published frame. Reset reconstructs the ledger and motion from the definition. Ledger-enabled recordings use entity plugin revision 5. Existing worlds retain revision 4. The elapsed API carries balances forward and accepts no edits. Solver-derived transfers remain open.
 
 ### Packed ledger v1
 

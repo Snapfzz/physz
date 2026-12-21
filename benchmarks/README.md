@@ -536,3 +536,34 @@ especially the two slowest samples in the first baseline run.
 | 100000 | 16 | 3247 / 3587 | 197 / 207 | 3751936 |
 | 1200000 | 1 | 21169 / 21278 | 1469 / 1626 | 37683200 |
 | 1200000 | 16 | 40350 / 41822 | 2461 / 2617 | 28606464 |
+
+### Cape pose replay
+
+After `bun run sdk`, run `node benchmarks/cloth.ts --cape-poses`.
+Compare the [three traces](results/cape-poses-v1-c541f45.jsonl) with
+3, 6 and 12 substeps at 60 Hz. The default candidate runs 3. Use one
+denim cape and one 0.19 m radius sphere in still air. Hold for 60 ticks,
+translate 0.6 m along X over 60 ticks with two 20 mm vertical oscillations,
+then turn 90 degrees over 60 ticks. Rotate the pins and sphere about the
+same vertical axis. Carry state through both transitions.
+
+Each stage reports peak separation across sewn endpoint pairs, pin error,
+vertex depth and triangle depth in metres. Count final tick samples with
+triangle depth above 1 µm. These counts do not measure continuous contact
+duration. Replay all frames and independently reconstruct the maximum seam
+distance from published coordinates. The pose is prescribed and the body
+is a sphere. This SDK exercise does not establish native garment support
+or accuracy on measured human motion.
+
+At c541f45 the three traces repeated byte for byte on gumpbox-dev. Every
+vertex cleared the sphere and all pin errors were zero. Peak triangle
+depths in mm show why vertex checks alone cannot establish clearance.
+
+| Substeps | Standing | Walking | Turning | Clipped ticks / 180 |
+|---:|---:|---:|---:|---:|
+| 3 | 0.304 | 0.903 | 0.045 | 27 |
+| 6 | 0.014 | 0.076 | 2.571 | 9 |
+| 12 | 4.276 | 0.198 | 0.745 | 10 |
+
+Keep the default unchanged. Distinguish nearest edge and interior face
+contacts before attributing the residuals to a particular projection.

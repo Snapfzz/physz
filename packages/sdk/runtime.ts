@@ -243,6 +243,9 @@ function launchSphere({
 	const raw = SphereFlight.launch(new Float64Array(params));
 	let remainder = 0;
 	return {
+		sandDepth: (stopping: number) => raw.sand_depth(stopping),
+		sandOffset: (depth: number, x: number, z: number) =>
+			raw.sand_offset(depth, x, z),
 		advance(seconds: number) {
 			if (!Number.isFinite(seconds) || seconds < 0 || seconds > 1)
 				throw RangeError("Expected 0–1 seconds");
@@ -308,27 +311,17 @@ function launchOnSand(
 		friction: material?.friction ?? (loose ? 0.84 : 0.58),
 		rolling: material?.rolling ?? (loose ? 1.15 : 0.56),
 	});
-	const vertical = shot.advance(0).vy;
-	const depth = Math.min(
-		0.049,
-		(vertical * vertical + 2 * 9.81 * 1.9) / (2 * stopping),
-	);
-	let first: number | null = null;
-	function imprint(x: number, z: number) {
-		if (first === null) return 0;
-		const q = ((x - first) ** 2 + z * z) / 0.018;
-		return depth * (0.16 * q - 1) * Math.exp(-q * 0.65);
-	}
+	const depth = shot.sandDepth(stopping);
+	const imprint = (x: number, z: number) => shot.sandOffset(depth, x, z);
 	return {
 		dispose: shot.dispose,
 		imprint,
 		advance(dt: number) {
 			const p = shot.advance(dt);
-			first = p.firstContact;
 			return {
 				...p,
 				y: p.y + imprint(p.x, 0),
-				depth: first === null ? 0 : depth,
+				depth: p.firstContact === null ? 0 : depth,
 			};
 		},
 	};

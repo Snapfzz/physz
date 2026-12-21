@@ -261,6 +261,18 @@ for (const key of ["loose@1", "packed@1"]) {
 	for (let i = 0; i < 9; i++) shot.advance(1);
 	const final = shot.advance(0);
 	assert.ok(final.resting);
+	const contact = final.firstContact!;
+	const vertical = v * Math.sin(angle);
+	const time = (vertical + Math.sqrt(vertical ** 2 + 2 * 9.81 * 1.9)) / 9.81;
+	assert.ok(Math.abs(contact - v * Math.cos(angle) * time) < 1e-9);
+	assert.ok(final.x > contact);
+	assert.equal(shot.imprint(contact, 0), -final.depth);
+	for (const z of [0.1, -0.1, 0.4]) {
+		const q = (z * z) / 0.018;
+		const offset = final.depth * (0.16 * q - 1) * Math.exp(-0.65 * q);
+		assert.ok(Math.abs(shot.imprint(contact, z) - offset) < 1e-12);
+	}
+	assert.throws(() => shot.imprint(contact, Number.NaN));
 	assert.ok(
 		Math.abs(
 			final.depth -

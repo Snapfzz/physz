@@ -132,6 +132,16 @@ impl SphereFlight {
         .map(Self)
         .ok_or_else(|| "Invalid launch".into())
     }
+    pub fn sand_depth(&self, stopping: f64) -> Result<f64, String> {
+        self.0
+            .sand_depth(stopping)
+            .ok_or_else(|| "Invalid sand depth".into())
+    }
+    pub fn sand_offset(&self, depth: f64, x: f64, z: f64) -> Result<f64, String> {
+        self.0
+            .sand_offset(depth, x, z)
+            .ok_or_else(|| "Invalid sand offset".into())
+    }
     pub fn advance(&mut self, ticks: u32) -> Result<Vec<f64>, String> {
         if ticks > 120 {
             return Err("Tick limit".into());

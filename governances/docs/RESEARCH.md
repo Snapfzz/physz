@@ -103,3 +103,7 @@ The C entry points extend the existing Rust and WASM evidence. Unity, Godot and 
 - Unity 6000.3.29f1, 9d3c55a, `bun benchmarks/unity.ts` with UNITY_EDITOR. The macOS arm64 player reported `PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags`. The C# adapter checked out-of-range advancement and disposal.
 
 Each player exercised both signs of a 0.04 m strike offset with the preceding C fixture. Swing stayed positive and twist followed the offset at tick one. Dent and displacement at the strike matched the first-step reference within 1e-12 m. Each bag met the preceding decay thresholds after 20 additional simulated seconds. Inputs and results use PhysZ local axes. These headless checks on gumpbox-dev leave visual deformation, host mesh conversion, Unreal and calibration open.
+
+## 2026-12-21 · F25/F64 · Unreal C++ adapter
+
+At 8bdaeb2, `bun run unreal:adapter` on gumpbox-dev built the standalone C++17 [fixture](../../benchmarks/PhysZPlayerCheck.h) against the Rust static library. Both strikes at ±4 cm along host X and 120 cm below the pivot passed. Host Y carries the surface displacement, swing rotates about X and local twist about Z. The check uses 1e-10 cm for displacement and 1e-12 rad for twist. It also rejects oversized signed tick counts before narrowing. No Unreal Editor was found on this VM. The packaged Development player, plugin loading and rendered mesh remain unverified.

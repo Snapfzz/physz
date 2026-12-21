@@ -379,7 +379,15 @@ pub fn guided_bed_parallel(
     threads: NonZeroU32,
 ) -> Option<GuidedStep> {
     let lanes = (threads.get() as usize).min(std::thread::available_parallelism().ok()?.get());
-    guided_step(cells, bodies, dimensions, density, gravity, hz, (true, lanes))
+    guided_step(
+        cells,
+        bodies,
+        dimensions,
+        density,
+        gravity,
+        hz,
+        (true, lanes),
+    )
 }
 
 fn columns<T: Send>(
@@ -388,7 +396,10 @@ fn columns<T: Send>(
     update: impl Fn(usize, &mut T) -> Option<()> + Sync,
 ) -> Option<()> {
     if lanes == 1 || output.len() < 2 {
-        return output.iter_mut().enumerate().try_for_each(|(i, row)| update(i, row));
+        return output
+            .iter_mut()
+            .enumerate()
+            .try_for_each(|(i, row)| update(i, row));
     }
     let size = output.len().div_ceil(lanes);
     std::thread::scope(|scope| {
@@ -397,11 +408,21 @@ fn columns<T: Send>(
         let mut tasks = Vec::new();
         for (index, chunk) in chunks.enumerate() {
             let update = &update;
-            tasks.push(std::thread::Builder::new().spawn_scoped(scope, move || {
-                chunk.iter_mut().enumerate().try_for_each(|(j, row)| update((index+1)*size+j, row))
-            }).ok()?);
+            tasks.push(
+                std::thread::Builder::new()
+                    .spawn_scoped(scope, move || {
+                        chunk
+                            .iter_mut()
+                            .enumerate()
+                            .try_for_each(|(j, row)| update((index + 1) * size + j, row))
+                    })
+                    .ok()?,
+            );
         }
-        first.iter_mut().enumerate().try_for_each(|(i, row)| update(i, row))?;
+        first
+            .iter_mut()
+            .enumerate()
+            .try_for_each(|(i, row)| update(i, row))?;
         for task in tasks {
             task.join().ok()??;
         }
@@ -432,7 +453,7 @@ fn guided_step(
     let mut next = Vec::with_capacity(cells.len());
     let mut bed_reaction_ns = 0.;
     let mut reaction = 0.;
-    let mut staged = vec![(0.,0.,0.,Vec::new()); cells.len()];
+    let mut staged = vec![(0., 0., 0., Vec::new()); cells.len()];
     columns(&mut staged, lanes, |i, row| {
         let depth = cells[i][0];
         if depth <= 0. || depth > rim {
@@ -443,7 +464,9 @@ fn guided_step(
         } else {
             let (step, support) = vertical(
                 [dx, width, rim, area * depth, density, gravity],
-                &bodies[i], hz.get(), bed,
+                &bodies[i],
+                hz.get(),
+                bed,
             )?;
             *row = (step.level_m, support, step.water_reaction_ns, step.bodies);
         }
@@ -651,4 +674,43 @@ fn paired_entry_to_bed() {
         groups = step.bodies;
     }
     assert!(supported >= 120);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn parallel_channel() {
+    let mut groups = vec![vec![]; 11];
+    for i in [0, 3, 4, 7, 10] {
+        groups[i].push(crate::hydrostatic::Heave {
+            sphere: [0.5, if i == 7 { 0.2 } else { 2.1 }, 0.5, 0.2],
+            mass_kg: 80.,
+            velocity_mps: 0.,
+        });
+    }
+    let mut cells = vec![[2., 0.]; 11];
+    let hz = NonZeroU32::new(120).unwrap();
+    let dims = [1., 1., 4.];
+    let run = |c: &[Cell], b: &[Vec<_>], n| {
+        guided_bed_parallel(c, b, dims, 1000., 9.81, hz, NonZeroU32::new(n).unwrap())
+    };
+    for _ in 0..120 {
+        let reference = guided_bed(&cells, &groups, dims, 1000., 9.81, hz).unwrap();
+        let result = run(&cells, &groups, 4).unwrap();
+        assert_eq!(result.cells, reference.cells);
+        assert_eq!(result.levels_m, reference.levels_m);
+        assert_eq!(result.walls_ns, reference.walls_ns);
+        assert_eq!(result.vertical_reaction_ns, reference.vertical_reaction_ns);
+        assert_eq!(result.bed_reaction_ns, reference.bed_reaction_ns);
+        for (a, b) in result.bodies.iter().zip(reference.bodies) {
+            assert_eq!(a.len(), b.len());
+            for (x, y) in a.iter().zip(b) {
+                assert_eq!(x.sphere, y.sphere);
+                assert_eq!(x.velocity_mps, y.velocity_mps);
+            }
+        }
+        cells = result.cells;
+        groups = result.bodies;
+    }
+    groups[10][0].mass_kg = -1.;
+    assert!(run(&cells, &groups, 4).is_none());
 }

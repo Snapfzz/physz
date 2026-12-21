@@ -54,8 +54,11 @@ fn main() {
             let step = if threads.get() == 1 {
                 guided_bed(&cells, &bodies, dims, 1000., 9.81, rate)
             } else {
-                physz_core::channel::guided_bed_parallel(&cells, &bodies, dims, 1000., 9.81, rate, threads)
-            }.unwrap();
+                physz_core::channel::guided_bed_parallel(
+                    &cells, &bodies, dims, 1000., 9.81, rate, threads,
+                )
+            }
+            .unwrap();
             let elapsed = now.elapsed().as_micros();
             if pass == 0 {
                 samples.push(elapsed);

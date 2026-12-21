@@ -970,3 +970,28 @@ for (const method of ["due", "commit"] as const) {
 	assert.equal(app.step().tick, 1);
 	app.dispose();
 }
+
+{
+	const edges: [number, number, number][] = [[1, 0, 5]];
+	assert.throws(() => supports(1, Array(1), edges), RangeError);
+	assert.throws(() => supports(1, [0], Array(1)), RangeError);
+	const anchors = [0];
+	const plugin = supports(1, anchors, edges);
+	const app = createApplication(60, [plugin]);
+	const hit = () => {
+		app.enqueue({ target: "supports", tick: 1, value: [0, 3, 4, 0] });
+		return app.step();
+	};
+	const broken = hit();
+	assert.equal(broken.events.length, 1);
+	assert.equal(broken.state.supports, false);
+	anchors[0] = 1;
+	edges[0][2] = 6;
+	const config = plugin.config as { anchors: number[]; links: number[][] };
+	assert.equal(Reflect.set(config.links[0], 2, 6), false);
+	assert.equal(Reflect.set(config.anchors, 0, 1), false);
+	app.reset();
+	assert.equal(app.readState().state.supports, true);
+	assert.deepEqual(hit(), broken);
+	app.dispose();
+}

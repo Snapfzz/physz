@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Object3D } from "three";
 import {
 	climate,
 	climateRange,
@@ -14,6 +13,7 @@ import {
 	weather,
 } from "../dist/sdk/environment.js";
 import { advanceGuidedBed } from "../packages/playground/guided-bed.ts";
+import { guidedScene } from "./guided-scene.ts";
 
 const period = { location: "crossing", heightM: 2, startS: 0, endS: 7200 };
 const rate = {
@@ -580,14 +580,7 @@ for (const line of readFileSync("benchmarks/fixtures/guided-bed-v1.txt", "utf8")
 	assert.deepEqual([...input], values.slice(0, n));
 }
 
-const packed = [1, 1, 4, 1000, 9.81, 120];
-const columns = Array.from({ length: 9 }, (_, i) => {
-	const spheres = i === 2 || i === 6 ? [new Object3D()] : [];
-	packed.push(2, 0, spheres.length);
-	if (spheres.length) packed.push(0.5, 2.5, 0.5, 0.2, 80, 0);
-	return { surface: new Object3D(), spheres };
-});
-const bedState = new Float64Array(packed);
+const { packed, columns, bedState } = guidedScene();
 assert.throws(
 	() => advanceGuidedBed(bedState, columns.slice(0, 8)),
 	RangeError,

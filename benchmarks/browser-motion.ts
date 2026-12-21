@@ -2,11 +2,22 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { guidedTrace } from "./guided-scene.ts";
 
 const host = process.env.PLAYWRIGHT_HOST;
 if (!host) throw Error("Set PLAYWRIGHT_HOST to an installed Playwright host");
 const playwright = createRequire(resolve(host, "package.json"))("playwright");
 const files = new Map<string, string>();
+const guided = await Bun.build({
+	entrypoints: ["benchmarks/guided-scene.ts"],
+	target: "browser",
+	minify: true,
+});
+if (!guided.success) throw new AggregateError(guided.logs);
+files.set("/guided.js", await guided.outputs[0].text());
+const expected = guidedTrace();
+assert.equal(expected.length, 240 * (43 + 15));
+assert.ok(expected.every(Number.isFinite));
 for (const file of readdirSync("dist/sdk").filter((f) => f.endsWith(".js")))
 	files.set("/dist/sdk/" + file, readFileSync("dist/sdk/" + file, "utf8"));
 files.set(
@@ -36,6 +47,12 @@ try {
 		try {
 			const page = await browser.newPage();
 			await page.goto(server.url.href);
+			const trace = await page.evaluate(async () => {
+				const path = "/guided.js";
+				return (await import(path)).guidedTrace();
+			});
+			assert.deepEqual(trace, expected);
+			console.log(engine, browser.version(), "240 guided frames matched");
 			const count = await page.evaluate(async () => {
 				const path = "/dist/sdk/bindings.js";
 				const sdk = (await import(

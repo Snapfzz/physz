@@ -331,6 +331,13 @@ int main(void) {
     }
     assert(feof(rows) && count >= 6);
     fclose(rows);
+    for (unsigned i=0; i<256*257; i++) graph[i]=0;
+    for (unsigned i=0; i<255; i++) graph[i*257+i+2]=1;
+    assert(physz_v1_schedule(256,graph,sizeof graph,order,256)==PHYSZ_OK);
+    for (unsigned i=0; i<256; i++) assert(order[i]==255-i);
+    graph[255*257+1]=1;
+    assert(physz_v1_schedule(256,graph,sizeof graph,order,256)==PHYSZ_PRESET);
+    for (unsigned i=0; i<256; i++) assert(order[i]==255-i);
     rows = fopen("benchmarks/fixtures/registry-v1.txt", "r");
     assert(rows);
     count = 0;

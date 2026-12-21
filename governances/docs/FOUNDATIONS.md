@@ -54,7 +54,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F76 / SCALE-3 · [Godot 4.4.1 player](../../benchmarks/godot/check.gd) and [standalone C++](../../benchmarks/PhysZPlayerCheck.h) passed 80 mixed networks including rejected steps and retry.
 - [ ] F76 / SCALE-3 · Verify mixed networks inside a packaged Unreal player.
 - [x] F76 / SCALE-3 · [Disk publication](RESEARCH.md#2026-12-22--f76-disk-publication-control) survived last-row rejection and an OS flush error before retry at 64 and 1,048,576 rows.
-- [ ] F76 · Test a working set larger than physical RAM, dense connected groups and device failures. Measure allocator, solver and directory costs separately.
+- [x] F76 / SCALE-3 · [Dense disk inputs](../../benchmarks/dense-profile.rs) match resident output through 16,384 spheres and reject a one-body shortfall before page reads.
+- [ ] F76 · Test a working set larger than physical RAM and device failures. Measure allocator, solver and directory costs separately.
 
 ### Verified controls
 

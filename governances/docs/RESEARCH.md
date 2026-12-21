@@ -2544,6 +2544,16 @@ All nine cases passed on gumpbox-dev. A separate sorted run at side 32
 component error 3.91e-9 m/s. This is a correctness check. It establishes
 neither frame rate nor performance on irregular, mixed-mass networks.
 
+The dense profile also stores each x slab as one disk page in ID order.
+With a budget one body below the connected group size, both loader and
+staging callbacks stayed idle. At exact capacity the profile read each slab
+and compared every staged sphere, mass and velocity by ID against the
+resident result. Shuffled resident inputs at sides 16, 24 and 32 matched
+2,048, 6,912 and 16,384 staged rows respectively. The last case includes
+92,256 contacts across 32 slabs. The timer above covers the resident solve
+only. The comparison keeps the reference in memory and loads the entire
+connected group together. It does not establish out-of-core capacity.
+
 ### F76 mixed contact regression
 
 The [mixed projection test](../../packages/core/src/spatial/exchange/mixed.rs)

@@ -1,6 +1,14 @@
 //! Finite face-centred cubic lattice with known post-impact velocity.
-use physz_core::spatial::{ContactExchange, overlaps};
-use std::time::Instant;
+use physz_core::spatial::{ContactExchange, IslandBudget, SpherePage, SphereState, overlaps};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{BufReader, BufWriter, Seek, SeekFrom, Write},
+    time::Instant,
+};
+
+mod sphere_rows;
+use sphere_rows::{read_row, write_row};
 
 fn main() {
     let n: i32 = std::env::args().nth(1).unwrap().parse().unwrap();
@@ -63,7 +71,7 @@ fn main() {
     let pairs = edges / 2;
     let geometry: Vec<_> = rows.iter().flat_map(|r| r[2..6].iter().copied()).collect();
     assert_eq!(overlaps(&geometry, pairs).unwrap().len(), edges as usize);
-    let original = rows.clone();
+    let mut original = rows.clone();
     let start = Instant::now();
     let ok = ContactExchange::step_rows(rows.as_flattened_mut(), 60, pairs).is_some();
     let elapsed = start.elapsed();
@@ -87,4 +95,81 @@ fn main() {
     }
     println!("max speed error={worst:e} momentum={momentum:?}");
     assert!(worst < 1e-7 && momentum.iter().all(|v| v.abs() < 1e-9));
+    original.sort_unstable_by_key(|r| r[0] as u32);
+    rows.sort_unstable_by_key(|r| r[0] as u32);
+    staged(&original, &rows, pairs);
+}
+
+fn staged(input: &[[f64; 10]], expected: &[[f64; 10]], pairs: u32) {
+    let path = std::env::temp_dir().join(format!("physz-dense-{}", std::process::id()));
+    let mut file = BufWriter::new(File::create_new(&path).unwrap());
+    let mut directory = BTreeMap::new();
+    let mut pages = Vec::new();
+    let mut ranges = Vec::new();
+    // One page per x slab. Every neighbouring slab shares contacts.
+    for slab in input.chunk_by(|a, b| a[2] == b[2]) {
+        let key = pages.len() as u32;
+        let mut ids = Vec::new();
+        let mut spheres = Vec::new();
+        for row in slab {
+            let id = row[0] as u32;
+            let body = SphereState {
+                sphere: row[2..6].try_into().unwrap(),
+                mass_kg: row[6],
+                velocity_mps: row[7..].try_into().unwrap(),
+            };
+            ids.push(id);
+            spheres.push(body.sphere);
+            directory.insert(id, key);
+            write_row(&mut file, body).unwrap();
+        }
+        ranges.push(ids[0]..ids[0] + ids.len() as u32);
+        pages.push(SpherePage::committed(0, key, &ids, &spheres).unwrap());
+    }
+    file.flush().unwrap();
+    drop(file);
+    let mut reader = BufReader::new(File::open(&path).unwrap());
+    let budget = IslandBudget {
+        max_pairs: pairs,
+        max_sweeps: 512,
+        tolerance_mps: 1e-9,
+        max_threads: 1,
+    };
+    let count = input.len() as u32;
+    for limit in [count - 1, count] {
+        let mut loaded = 0;
+        let mut staged = 0;
+        let result = SpherePage::stage_groups(
+            0,
+            60,
+            &pages,
+            &directory,
+            (pairs, limit, budget),
+            |page| {
+                let ids = ranges[page as usize].clone();
+                let offset = u64::from(ids.start - 1) * 64;
+                reader.seek(SeekFrom::Start(offset)).ok()?;
+                loaded += 1;
+                ids.map(|id| Some((id, read_row(&mut reader).ok()?)))
+                    .collect()
+            },
+            |id, body| {
+                staged += 1;
+                assert_eq!(id, staged);
+                let row = expected[(id - 1) as usize];
+                assert_eq!(body.sphere, row[2..6]);
+                assert_eq!(body.mass_kg, row[6]);
+                assert_eq!(body.velocity_mps, row[7..]);
+                Some(())
+            },
+        );
+        if limit < count {
+            assert_eq!((result, loaded, staged), (None, 0, 0));
+        } else {
+            assert_eq!((result, loaded, staged), (Some(()), pages.len(), count));
+        }
+    }
+    drop(reader);
+    fs::remove_file(path).unwrap();
+    println!("{} disk pages matched {count} resident rows", pages.len());
 }

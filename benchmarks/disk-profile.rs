@@ -4,9 +4,12 @@ use physz_core::spatial::{IslandBudget, SpherePage, SphereState};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
-    io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write},
+    io::{self, BufReader, BufWriter, Seek, SeekFrom, Write},
     time::Instant,
 };
+
+mod sphere_rows;
+use sphere_rows::{read_row, write_row};
 
 const WIDTH: u32 = 32;
 fn body(id: u32, advanced: bool) -> SphereState {
@@ -33,31 +36,6 @@ fn body(id: u32, advanced: bool) -> SphereState {
             0.,
         ],
     }
-}
-fn write_row(w: &mut impl Write, b: SphereState) -> io::Result<()> {
-    for v in b
-        .sphere
-        .into_iter()
-        .chain([b.mass_kg])
-        .chain(b.velocity_mps)
-    {
-        w.write_all(&v.to_le_bytes())?;
-    }
-    Ok(())
-}
-fn read_row(r: &mut impl Read) -> io::Result<SphereState> {
-    let mut values = [0.; 8];
-    for v in &mut values {
-        let mut bytes = [0; 8];
-        r.read_exact(&mut bytes)?;
-        *v = f64::from_le_bytes(bytes);
-    }
-    let [x, y, z, r, m, vx, vy, vz] = values;
-    Ok(SphereState {
-        sphere: [x, y, z, r],
-        mass_kg: m,
-        velocity_mps: [vx, vy, vz],
-    })
 }
 fn main() -> io::Result<()> {
     let n: u32 = std::env::args().nth(1).unwrap().parse().unwrap();

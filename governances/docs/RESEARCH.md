@@ -1185,3 +1185,20 @@ The new serial path also stages column outputs and its million-body
 median exceeds the prior 673720 µs. Compare thread counts within the
 same build. Whole-process RSS varies between runs. Five samples cannot
 establish sustained throughput. Retain opt-in pending wider replication.
+
+## 2026-12-21 · F77 SCALE-4 · Hydrostatic entry work
+
+Run `cargo test -p physz-core guided_entry_energy --lib -- --nocapture`.
+A closed 1 m² column starts with 2 m water depth. An 80 kg sphere of
+radius 0.2 m falls from rest at center height 2.5 m. At 0.5 s it is
+fully submerged and clear of the bed. For volume V, area A, initial
+depth H and final center y, integrate the water first moment over the
+raised prism and subtract the submerged sphere. The potential gain is
+ρgV(H + V/(2A) − y). Compare that gain plus sphere kinetic energy
+with lost sphere potential, without using solver impulses or levels.
+
+At cf51981 the absolute residuals at 30, 60, 120 and 240 Hz were
+0.382976, 0.070448, 0.013957 and 0.003807 J respectively. The 0.1%
+relative limit is a numerical regression budget for this case. The
+reference assumes instantaneous hydrostatic adjustment and omits water
+kinetic energy, impact and drag. Physical entry validation remains open.

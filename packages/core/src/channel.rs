@@ -789,7 +789,7 @@ fn guided_boundary_v1() {
 
 #[test]
 fn guided_entry_energy() {
-    // One closed column, initially dry sphere, fully submerged at 0.5 s.
+    // One closed column, sphere initially above water, fully submerged at 0.5 s.
     // Water first moment = filled prism first moment minus sphere volume times Y.
     let volume = 4. * std::f64::consts::PI * 0.2_f64.powi(3) / 3.;
     let mut previous = f64::INFINITY;
@@ -815,5 +815,6 @@ fn guided_entry_energy() {
         println!("{rate} Hz entry energy residual {error} J");
         assert!(error < previous);
         previous = error;
+        assert!(error < loss * 0.001);
     }
 }

@@ -377,3 +377,19 @@ in chronological order without overlap. Targets can switch at different times.
 The tick ending at an interval boundary uses the outgoing interval. Events
 follow the order in which targets first appear. Conditions remain constant
 within each interval. Live source updates and phase changes remain open.
+
+### Fixed canopy
+
+The [Rust canopy module](../../packages/core/src/canopy.rs) accepts interval
+rain mass and evaporation demand in milligrams. Supply cover in parts per
+million. Interception rounds to the nearest milligram, ties upward. Fill
+available storage, drain excess immediately, then evaporate up to the wet
+inventory. Carry retained mass to the next interval. Route only throughfall
+plus drainage to the ground. Intercepted mass is an intermediate diagnostic.
+
+Use one air parcel and one stationary support per drag calculation. Aggregate
+frontal area times drag coefficient before calling `wind`. Use one full-period
+air-to-support window per synchronization and no competing forces on that air
+parcel. Commit the returned exchange through Region. Momentum rounds once to
+millionths of N·s. The support records the reaction. This model excludes tree
+motion, turbulence, dissipated heat, latent heat and fracture.

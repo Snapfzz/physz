@@ -220,3 +220,22 @@ within 0.03 degrees azimuth and 0.05 degrees zenith. The report includes
 refraction. PhysZ omits refraction, parallax and UT1 corrections. This
 single comparison provides no global error bound. The 60-second cap is a
 sampling choice. Horizon crossings still require shorter intervals.
+
+## 2026-12-21 · F81 · Fixed canopy
+
+Searched “canopy interception bucket rainfall Rutter correction” and “canopy
+drag leaf area density forest wind tunnel LES corrigendum”. No correction
+surfaced in this screen. Recheck 2027 Q1. The [1983 interception study](https://www.sciencedirect.com/science/article/pii/0002157183900316)
+supports a running water balance and reports limitations of drainage laws.
+Immediate overflow is a simplified capacity control. It cannot predict drip
+timing. The [KIT wind tunnel study](https://publikationen.bibliothek.kit.edu/1000127876)
+uses a vegetation momentum sink. Here a stationary obstacle with constant
+drag area acts on a well-mixed air mass. Integrating quadratic drag gives
+a transferred fraction r/(1+r), with r = density × drag area × initial speed
+× duration / (2 × air mass). Coefficients require separate calibration.
+
+At c547c17 on gumpbox-dev the [controls](../../packages/core/tests/canopy.rs)
+closed water mass across four wet and dry intervals. A 1 kg air parcel at
+2 m/s transferred 1 N·s for a 1 m² drag area, 1 kg/m³ density and 1 s duration.
+Tripling area transferred 1.5 N·s. Reversed flow reversed impulse. Zero area
+and calm air transferred none. Field validation and stand refinement remain open.

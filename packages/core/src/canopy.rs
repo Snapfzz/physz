@@ -13,13 +13,7 @@ pub struct Water {
 }
 
 /// Partition one interval. Evaporation demand must be supplied by the host.
-pub fn water(
-    stored: i64,
-    capacity: i64,
-    rain: i64,
-    cover_ppm: u32,
-    demand: i64,
-) -> Option<Water> {
+pub fn water(stored: i64, capacity: i64, rain: i64, cover_ppm: u32, demand: i64) -> Option<Water> {
     if stored < 0 || stored > capacity || rain < 0 || demand < 0 || cover_ppm > 1_000_000 {
         return None;
     }
@@ -59,11 +53,14 @@ pub fn wind(
     if air.mass <= 0 || air.momentum.iter().any(|p| p.unsigned_abs() > 1 << 53) {
         return None;
     }
-    let [x,y,z] = air.momentum.map(|p| p as f64 / air.mass as f64);
+    let [x, y, z] = air.momentum.map(|p| p as f64 / air.mass as f64);
     let dt = (window.end - window.start) as f64 / f64::from(region.hz().get());
     // Exact decay for dv/dt = -rho Cd A |v| v / (2m).
-    let ratio = 0.5 * density_kg_m3 * drag_area_m2 * x.hypot(y).hypot(z) * dt / (air.mass as f64 * 1e-6);
-    if !ratio.is_finite() { return None; }
+    let ratio =
+        0.5 * density_kg_m3 * drag_area_m2 * x.hypot(y).hypot(z) * dt / (air.mass as f64 * 1e-6);
+    if !ratio.is_finite() {
+        return None;
+    }
     let fraction = ratio / (1.0 + ratio);
     Some(Exchange {
         window,

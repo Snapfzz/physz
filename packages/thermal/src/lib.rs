@@ -624,7 +624,10 @@ pub fn cloth_exposure(input: &[f64]) -> Option<Vec<f64>> {
 
 #[test]
 fn incident_heat_trace() {
-    assert_eq!(cloth_exposure(&[1500., 10., 0., 5., 3000., 10.]), Some(vec![15000., 15000., 45000.]));
+    assert_eq!(
+        cloth_exposure(&[1500., 10., 0., 5., 3000., 10.]),
+        Some(vec![15000., 15000., 45000.])
+    );
     assert_eq!(cloth_exposure(&[f64::MAX, 1., f64::MAX, 1.]), None);
     assert_eq!(cloth_exposure(&[1., 1., -1., 0.]), None);
 }

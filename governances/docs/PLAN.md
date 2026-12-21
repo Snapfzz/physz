@@ -220,7 +220,7 @@ Start with a hanging fabric panel. Use the same physics for a sewn garment on a 
 | F51 | Add a standalone Cloth scene beside Fire and Water | F49,F50,F45 | CLOTH-5 | [Standalone scene](../../benchmarks/visual.ts) · [Matched revisions](../../benchmarks/README.md#matched-visual-captures) |
 | F52 | Simulate a sewn garment on a moving body | F50,F51,F13 | CLOTH-6 | [Moving anchors, sphere and folded seam controls](../../benchmarks/cloth.ts) |
 | F53 | Couple moisture and heat to fabric | F52,F32,F36 | CLOTH-7 | [Rust thermal balance · simultaneous loads, dry interval and replay](../../benchmarks/cloth.ts) |
-| F54 | Evaluate fire exposure and material damage | F53 | CLOTH-8 | [Exposure only, calibrated transition data missing](../../benchmarks/cloth.ts) |
+| F54 | Evaluate fire exposure and material damage | F53 | CLOTH-8 | [Incident exposure](RESEARCH.md#2026-12-21--f54--incident-exposure) · [Rust, C and WASM controls, calibrated transition data missing](../../benchmarks/cloth.ts) |
 
 F49 accepts a prescribed wind vector before a weather provider exists. F53 requires a reviewed evaporation model. F54 requires material-specific evidence before any ignition claim.
 

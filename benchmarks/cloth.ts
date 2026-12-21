@@ -156,14 +156,17 @@ const dry = moisture("cotton", 1, wet.retainedKg, 20, {
 	heatJ: 80 * (1300 + 4184 * 0.65) + 0.65 * 2256000,
 });
 assert.ok(dry.retainedKg < 1e-10 && Math.abs(dry.unusedJ) < 1e-8);
-assert.deepEqual([...clothExposure(new Float64Array([1500,10,0,5,3000,10]))],[15000,15000,45000]);
-assert.throws(() => clothExposure(new Float64Array([1,2,3])));
-for(const fabric of ["cotton","silk","denim","leather"] as const){
-const result=fireExposure(fabric,1500,30);
-assert.equal(result.exposureJPerM2,45000);
-assert.equal(result.ignition,"unsupported");
-assert.equal(result.damage,"unsupported");
-assert.throws(()=>fireExposure(fabric, Number.MAX_VALUE, 2));
+assert.deepEqual(
+	[...clothExposure(new Float64Array([1500, 10, 0, 5, 3000, 10]))],
+	[15000, 15000, 45000],
+);
+assert.throws(() => clothExposure(new Float64Array([1, 2, 3])));
+for (const fabric of ["cotton", "silk", "denim", "leather"] as const) {
+	const result = fireExposure(fabric, 1500, 30);
+	assert.equal(result.exposureJPerM2, 45000);
+	assert.equal(result.ignition, "unsupported");
+	assert.equal(result.damage, "unsupported");
+	assert.throws(() => fireExposure(fabric, Number.MAX_VALUE, 2));
 }
 
 const makeWet = () => createApplication(60, [fabricSystem(mesh)]);

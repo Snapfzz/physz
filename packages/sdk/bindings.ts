@@ -162,7 +162,8 @@ export const sweepRadius: (row: Float64Array) => Float64Array = sweep_radius;
 export const contactFriction: (row: Float64Array) => Float64Array = friction;
 export const clothFaces: (row: Uint32Array) => Uint32Array = cloth_faces;
 export const clothMass: (row: Float64Array) => Float64Array = cloth_mass;
-export const clothExposure: (row: Float64Array) => Float64Array = cloth_exposure;
+export const clothExposure: (row: Float64Array) => Float64Array =
+	cloth_exposure;
 export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
 export const clothProject: (row: Float64Array) => Float64Array = cloth_project;

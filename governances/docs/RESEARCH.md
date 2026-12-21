@@ -1546,3 +1546,21 @@ and WASM. Retain illustrative coefficients pending material measurements.
 This control supplies no ignition or damage evidence. Revisit at the
 next fabric review and restore the previous SDK with its bindings if
 replay changes.
+
+## 2026-12-21 · F54 · Incident exposure
+
+Search of NIST publications for cotton fabric cone calorimetry, ignition
+delay and areal density located [Figure 28 and Table 5](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=100978#page=41).
+The tested cotton was 0.41 kg/m². The report distinguishes rear heat
+loss conditions and piloted ignition. The illustrative SDK cotton is
+0.18 kg/m². Defer transferring ignition parameters. Require matched
+construction, conditioning, backing, pilot and exposure history plus
+independent validation before adopting a transition. Damage needs its
+own observable and evidence. Revisit when matching measurements arrive.
+
+At 17fb4e3 the Rust integral replaces the single product in d3bceff.
+The control applies 1500 W/m² for 10 s, zero for 5 s and 3000 W/m² for
+10 s. Require cumulative 15000, 15000 and 45000 J/m². Constant 1500 W/m²
+for 30 s gives the same final exposure with different timing. Neither
+case determines absorbed energy or ignition. Preserve the input pairs
+for replay. Revert bindings and core together if scalar results change.

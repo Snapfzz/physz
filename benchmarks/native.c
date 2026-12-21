@@ -1338,6 +1338,21 @@ int main(void) {
         load[4]=-1;
         assert(physz_v1_cloth_moisture(load,out)==PHYSZ_STEP && out[0]==0.25);
     }
+    rows=fopen("benchmarks/fixtures/erosion-v1.txt","r");
+    assert(rows);
+    for(int r=0;r<6;r++){
+        double input[20],out[12]={999},expected;
+        for(int i=0;i<20;i++)assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_erosion(input,20,out,11)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_erosion(input,20,out,12)==PHYSZ_OK);
+        for(int i=7;i<12;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-12);
+        }
+        input[2]=0;
+        assert(physz_v1_erosion(input,20,out,12)==PHYSZ_STEP);
+    }
+    fclose(rows);
     rows=fopen("benchmarks/fixtures/runoff-v1.txt","r");
     assert(rows);
     count=0;

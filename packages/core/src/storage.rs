@@ -122,6 +122,92 @@ fn soil_v1() {
 /// Cells: bed elevation, film and pore volumes. Output: lake receipt,
 /// recharge, evaporation, mean saturation then updated cell triples.
 pub fn runoff(input: &[f64]) -> Option<Vec<f64>> {
+    route(input, None)
+}
+
+#[derive(Default)]
+struct Flux {
+    water: f64,
+    faces: Vec<(usize, f64, f64)>,
+}
+
+/// Prefix the runoff header with critical shear (Pa), erodibility (s/m),
+/// dry bulk density and capacity concentration (kg/m³). Append available
+/// and suspended kg to each cell. The result extends runoff with exported,
+/// detached and deposited kg followed by updated mass pairs.
+pub fn erosion(input: &[f64]) -> Option<Vec<f64>> {
+    let (&[critical, k, rho, capacity], input) = input.split_first_chunk::<4>()?;
+    if rho <= 0.
+        || [critical, k, rho, capacity]
+            .iter()
+            .any(|v| !v.is_finite() || *v < 0.)
+    {
+        return None;
+    }
+    let (header, rows) = input.split_at_checked(11)?;
+    let (cells, tail) = rows.as_chunks::<5>();
+    if !tail.is_empty() || cells.is_empty() {
+        return None;
+    }
+    let mut water = header.to_vec();
+    for cell in cells {
+        if cell[3..].iter().any(|v| !v.is_finite() || *v < 0.) {
+            return None;
+        }
+        water.extend_from_slice(&cell[..3]);
+    }
+    let mut flux = Vec::with_capacity(cells.len());
+    let mut out = route(&water, Some(&mut flux))?;
+    let area = header[1] * header[1];
+    let dt = header[2];
+    let offset = out.len();
+    out.resize(offset + 3 + 2 * cells.len(), 0.);
+    for (i, f) in flux.iter().enumerate() {
+        let [_, _, _, bed, load] = cells[i];
+        let volume: f64 = f.faces.iter().map(|v| v.1).sum();
+        let shear = if volume > 0. {
+            f.faces.iter().map(|v| v.1 / volume * v.2).sum()
+        } else {
+            0.
+        };
+        let limit = capacity * f.water;
+        if !limit.is_finite() || !shear.is_finite() {
+            return None;
+        }
+        // Instant settling of excess load is a control, pending settling-rate data.
+        let deposited = (load - limit).max(0.);
+        let detached = if limit > load && shear > critical {
+            (k * (shear - critical) * area * dt * (1. - load / limit))
+                .min(bed)
+                .min(limit - load)
+        } else {
+            0.
+        };
+        let moving = load.min(limit) + detached;
+        let mut remaining = moving;
+        for &(j, q, _) in &f.faces {
+            let carried = moving * (q / f.water);
+            remaining -= carried;
+            let dest = if j < cells.len() {
+                offset + 4 + 2 * j
+            } else {
+                offset
+            };
+            out[dest] += carried;
+        }
+        if remaining < 0. {
+            return None;
+        }
+        out[offset + 1] += detached;
+        out[offset + 2] += deposited;
+        out[offset + 3 + 2 * i] = bed - detached + deposited;
+        out[offset + 4 + 2 * i] += remaining;
+        out[4 + 3 * i] += (deposited - detached) / (rho * area);
+    }
+    out.iter().all(|x| x.is_finite()).then_some(out)
+}
+
+fn route(input: &[f64], mut flux: Option<&mut Vec<Flux>>) -> Option<Vec<f64>> {
     let (
         &[
             width,
@@ -174,6 +260,12 @@ pub fn runoff(input: &[f64]) -> Option<Vec<f64>> {
         result[2] += lost;
         result[3] += sat;
         result[4 + 3 * i..7 + 3 * i].copy_from_slice(&[bed, water, stored]);
+        if let Some(f) = flux.as_mut() {
+            f.push(Flux {
+                water,
+                ..Flux::default()
+            });
+        }
         levels.push(bed + water / area);
     }
     result[3] /= cells.len() as f64;
@@ -196,6 +288,11 @@ pub fn runoff(input: &[f64]) -> Option<Vec<f64>> {
             }
             fraction += courant;
             let volume = area * (h * courant).min(dh * 0.25);
+            if let Some(f) = flux.as_mut()
+                && volume > 0.
+            {
+                f[i].faces.push((j, volume, 9810. * h * dh / dx));
+            }
             result[5 + 3 * i] -= volume;
             if j < cells.len() {
                 result[5 + 3 * j] += volume;
@@ -236,6 +333,46 @@ fn runoff_v1() {
         let out = actual.unwrap();
         for (i, k) in [0, 5, 8].into_iter().enumerate() {
             assert!((out[k] - data[17 + i]).abs() < 1e-12);
+        }
+    }
+}
+
+#[test]
+fn erosion_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/erosion-v1.txt").lines() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
+        let out = erosion(&v[..20]).unwrap();
+        assert_eq!(out.len(), 12);
+        for (a, b) in out[7..].iter().zip(&v[20..]) {
+            assert!((a - b).abs() < 1e-12);
+        }
+        assert!((out[4] - (out[9] - out[8]) / 1000.).abs() < 1e-12);
+    }
+    for lake in [0., 2.] {
+        // A dry receiving cell cannot re-export mass in the same step.
+        let mut data = [
+            9800., 1., 1000., 2., 1., 1., 0.1, 1., 0., 0., 1., 0., 0., 0., 0., 0., 1., 0., 5., 0.,
+            0., 0., 0., 5., 0.,
+        ];
+        data[8] = lake;
+        let first = erosion(&data).unwrap();
+        assert_eq!(first[10], 0.);
+        assert!((first[16] - 0.1).abs() < 1e-12);
+        let mut exported = 0.;
+        for _ in 0..100 {
+            let out = erosion(&data).unwrap();
+            exported += out[10];
+            for i in 0..2 {
+                data[15 + 5 * i..18 + 5 * i].copy_from_slice(&out[4 + 3 * i..7 + 3 * i]);
+                data[18 + 5 * i..20 + 5 * i].copy_from_slice(&out[13 + 2 * i..15 + 2 * i]);
+            }
+            assert!((exported + out[13..].iter().sum::<f64>() - 10.).abs() < 1e-9);
+        }
+        if lake == 2. {
+            assert_eq!(exported, 0.);
         }
     }
 }

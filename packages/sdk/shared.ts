@@ -21,6 +21,7 @@ import {
 	contact_step_accelerated,
 	dispatch,
 	entity_providers,
+	erosion,
 	face_sweep,
 	flight_batch,
 	flight_step,
@@ -418,3 +419,5 @@ export const guidedBedStep: (input: Float64Array) => Float64Array = guided_bed;
 export const soilStep: (input: Float64Array) => Float64Array = soil_step;
 
 export const runoffStep: (input: Float64Array) => Float64Array = runoff;
+
+export const erosionStep: (input: Float64Array) => Float64Array = erosion;

@@ -525,6 +525,11 @@ pub fn runoff(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn erosion(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::storage::erosion(input).ok_or_else(|| "Invalid erosion".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_velocity(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::fabric::velocity(input).ok_or_else(|| "Invalid cloth velocity".into())
 }

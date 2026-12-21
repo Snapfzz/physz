@@ -37,6 +37,13 @@ export function createValley(surface: boolean) {
 				columns: 8,
 				pitchM: 0.5,
 				roughness: 0.035,
+				sediment: {
+					criticalPa: 0.1,
+					erodibilitySpM: 0.001,
+					densityKgM3: 1500,
+					capacityKgM3: 5,
+					availableKgPerCell: 3.75,
+				},
 				bedM: Array.from(
 					{ length: 160 },
 					(_, i) => 0.005 * (19 - Math.floor(i / 8) + Math.abs((i % 8) - 3.5)),

@@ -267,6 +267,10 @@ PhysZStatus physz_v1_storage_balance(const double input[7], double out[2]);
    intake, drain, evaporation rates, then (bed, film m³, pore m³) triples.
    Returns lake receipt, recharge, evaporation, saturation and updated triples. */
 PhysZStatus physz_v1_runoff(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Prefix runoff with critical Pa, erodibility s/m, bulk density and concentration
+   limit kg/m³. Append bed and suspended kg to each input cell. Output runoff
+   plus exported, detached, deposited kg and N (bed, suspended) kg pairs. */
+PhysZStatus physz_v1_erosion(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Area m², depth m, porosity, film/pore/rain m³, intake/drain m/s, evaporation demand m³, seconds.
    Returns film, pore, infiltration, recharge, evaporation in m³ and pore saturation. */
 PhysZStatus physz_v1_soil_step(const double input[10], double out[6]);

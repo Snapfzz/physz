@@ -2269,3 +2269,20 @@ Defer calibrated use. The environment owner must revisit outlet sensitivity
 and temporal convergence separately before adoption. The viewer uses a
 coarser 0.5 m prescribed grid and mean shading. It does not sample the
 rendered terrain. Retain the isolated soil provider for comparison.
+
+### F96 sediment transport experiment (2026-12-21)
+
+Against the fixed bed in 9c04c03, test the excess shear and capacity
+feedback described in [USDA WEPP chapter 11](https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/chap11.pdf),
+equations 11.2.2–11.2.4. PhysZ approximates shear from depth and the
+outflow-weighted water surface gradient. It caps removal by remaining
+soil and available concentration capacity, deposits excess immediately
+and moves suspended mass with outgoing water. New arrivals wait one step.
+Bulk density converts net bed mass change to elevation for the next step.
+
+Six shared Rust, WASM and C cases exercise the local update. Two-cell
+Rust runs track 10 kg over 100 steps with open and closed outlets to
+within 1e-9 kg. This checks accounting only. The environment owner must
+compare resolution, time step, settling rates and measured soil parameters
+before calibrated use. The viewer uses illustrative coefficients and a
+static mesh. Persistent incision remains unverified.

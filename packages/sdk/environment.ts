@@ -1,6 +1,7 @@
 import type { ObservationRule, Plugin } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
+	erosionStep,
 	observedElevation,
 	runoffStep,
 	soilStep,
@@ -723,6 +724,13 @@ export function soilPatch(config: {
 
 /** Bare square cells with a common vertical datum and a one-way lake boundary. */
 export function hillside(options: {
+	sediment?: {
+		criticalPa: number;
+		erodibilitySpM: number;
+		densityKgM3: number;
+		capacityKgM3: number;
+		availableKgPerCell: number;
+	};
 	id: string;
 	columns: number;
 	pitchM: number;
@@ -777,7 +785,24 @@ export function hillside(options: {
 			lakeAreaM2 > 0,
 		"hillside",
 	);
+	const material = config.sediment;
+	if (material) {
+		positive(
+			material.criticalPa,
+			material.erodibilitySpM,
+			material.densityKgM3,
+			material.capacityKgM3,
+			material.availableKgPerCell,
+		);
+		requireValue(material.densityKgM3 > 0, "dry bulk density");
+	}
 	const initial = {
+		...(material && {
+			masses: bedM.flatMap(() => [material.availableKgPerCell, 0]),
+			exportedKg: 0,
+			detachedKg: 0,
+			depositedKg: 0,
+		}),
 		cells: bedM.flatMap((z) => [z, 0, 0]),
 		volumeM3: initialLakeM3,
 		surfaceM: lakeBedM + initialLakeM3 / lakeAreaM2,
@@ -790,7 +815,7 @@ export function hillside(options: {
 	numbers(initial.surfaceM);
 	return {
 		id,
-		revision: "hillside-v1",
+		revision: material ? "erosion-v1" : "hillside-v1",
 		phase: "integration",
 		config: { ...config, bedM: [...bedM] },
 		create: () => ({
@@ -815,7 +840,32 @@ export function hillside(options: {
 					evaporationMps,
 				]);
 				data.set(prior.cells, 11);
-				const result = runoffStep(data);
+				let result: Float64Array;
+				let sediment = {};
+				if (material) {
+					const packed = new Float64Array(15 + 5 * bedM.length);
+					packed.set([
+						material.criticalPa,
+						material.erodibilitySpM,
+						material.densityKgM3,
+						material.capacityKgM3,
+					]);
+					packed.set(data.subarray(0, 11), 4);
+					for (let i = 0; i < bedM.length; i++) {
+						packed.set(data.subarray(11 + 3 * i, 14 + 3 * i), 15 + 5 * i);
+						packed[18 + 5 * i] = prior.masses![2 * i];
+						packed[19 + 5 * i] = prior.masses![2 * i + 1];
+					}
+					const out = erosionStep(packed);
+					const offset = 4 + prior.cells.length;
+					result = out.subarray(0, offset);
+					sediment = {
+						masses: Array.from(out.subarray(offset + 3)),
+						exportedKg: prior.exportedKg! + out[offset],
+						detachedKg: prior.detachedKg! + out[offset + 1],
+						depositedKg: prior.depositedKg! + out[offset + 2],
+					};
+				} else result = runoffStep(data);
 				const [outletM3, recharge, evaporation, saturation] = result;
 				const [volumeM3] = storageBalance(
 					new Float64Array([
@@ -832,6 +882,7 @@ export function hillside(options: {
 				let filmM3 = 0;
 				for (let i = 1; i < cells.length; i += 3) filmM3 += cells[i];
 				return {
+					...sediment,
 					cells,
 					volumeM3,
 					surfaceM: lakeBedM + volumeM3 / lakeAreaM2,

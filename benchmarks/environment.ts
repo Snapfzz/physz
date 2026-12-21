@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runoffStep, soilStep } from "../dist/sdk/bindings.js";
+import { erosionStep, runoffStep, soilStep } from "../dist/sdk/bindings.js";
 import {
 	climate,
 	climateRange,
@@ -738,3 +738,15 @@ assert.ok(receipt.outletM3 > 0);
 assert.ok(Math.abs(receipt.volumeM3 - 2.002 - receipt.outletM3) < 1e-12);
 assert.ok(Math.abs(receipt.volumeM3 + receipt.filmM3 - 2.004) < 1e-12);
 slope.dispose();
+
+for (const row of readFileSync("benchmarks/fixtures/erosion-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const v = row.split(" ").map(Number);
+	const input = new Float64Array(v.slice(0, 20));
+	const output = erosionStep(input);
+	for (let i = 0; i < 5; i++)
+		assert.ok(Math.abs(output[7 + i] - v[20 + i]) < 1e-12);
+	input[2] = 0;
+	assert.throws(() => erosionStep(input));
+}

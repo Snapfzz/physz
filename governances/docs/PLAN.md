@@ -221,7 +221,7 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F93 | Resolve wind forcing and sampled drop impacts | F88,F81 | RAIN-1 | Planned. Compare calm, reversal, single impact and decay with [research controls](RESEARCH.md#2026-12-21--alpine-valley-rain-and-surface-response). |
 | F94 | Track soil wetting, surface storage and drying | F82,F88 | RAIN-2 | [Bare soil controls](../../benchmarks/fixtures/soil-v1.txt) and [SDK water budget](../../benchmarks/environment.ts). Spatial material calibration remains open. |
 | F95 | Route excess water across terrain to the lake | F94 | RAIN-3 | [Rust, WASM and C controls](../../benchmarks/fixtures/runoff-v1.txt) and [grid refinement](RESEARCH.md#2026-12-21--f95--rain-3--hillside-v1). Outlet calibration open. |
-| F96 | Resolve detachment, transport and deposition | F95 | RAIN-4 | Planned. Check shear thresholds, sediment conservation and persistent bed changes. |
+| F96 | Resolve detachment, transport and deposition | F95 | RAIN-4 | Experimental. Six shared fixtures and 100-step open and closed budgets pass. Verify persistent incision, convergence and calibration before acceptance. |
 | F97 | Render and replay a coupled storm | F93,F96 | RAIN-5 | Planned. Compare committed fields with camera views and offline replay. |
 
 ### Alpine Valley verification

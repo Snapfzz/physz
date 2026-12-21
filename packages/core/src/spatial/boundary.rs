@@ -381,3 +381,23 @@ fn motion_pages_v1() {
         assert!(MotionPage::candidates(8, hz, &pages, limit).is_none());
     }
 }
+
+#[test]
+fn motion_pages_refine_mixed_rows() {
+    let row = |x, vx| [x, 0., 0., 0.1, vx, 0., 0., 0.];
+    let local = [row(-100., 0.), row(-2., 4.)];
+    let remote = [row(2., -4.), row(100., 0.)];
+    let a = MotionPage::new(5, 0, 1, &local).unwrap();
+    let b = MotionPage::new(5, 1, 1, &remote).unwrap();
+    let ids = [1, 4];
+    let other = [2, 3];
+    let query = |page: &MotionPage, limit| {
+        a.dependencies((&ids, &local), page, (&other, &remote), limit)
+    };
+    assert_eq!(MotionPage::candidates(5, 1, &[a, b], 1).unwrap(), [[0, 1]]);
+    assert_eq!(query(&b, 1).unwrap(), [[2, 4]]);
+    assert!(query(&b, 0).is_none());
+    let wrong = MotionPage::new(5, 1, 2, &remote).unwrap();
+    assert!(query(&wrong, 1).is_none());
+    assert!(MotionPage::candidates(5, 1, &[a, wrong], 1).is_none());
+}

@@ -330,6 +330,22 @@ cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.
 
+### One-tick motion pages
+
+For constant vertical acceleration, use Rust
+`MotionPage::new(tick, key, hz, rows)` with one row per sphere containing
+XYZ position, radius, XYZ velocity and signed vertical acceleration in SI.
+Call `MotionPage::candidates(tick, hz, pages, limit)` in ascending key order.
+For each candidate, load both complete pages and call
+`a.dependencies((ids_a, rows_a), &b, (ids_b, rows_b), pair_limit)`
+on the lower key. IDs are ascending nonzero generations within each page
+and disjoint across pages. Keep the rows immutable through refinement.
+Rebuild summaries after a tick, edit or frequency change.
+
+The output lists possible dependencies by generation. Separating bodies
+may appear. The result supplies neither a time of impact nor a contact
+normal. Never use these pairs alone to apply impulses.
+
 ### Resident contact handoff
 
 Create one router per resident sphere partition. Supply exactly one region

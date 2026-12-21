@@ -906,3 +906,14 @@ contacts against squared integer distances on 432 spheres in 216 pages,
 including tangent pairs, and reject stale ticks and budget overflow.
 Spatial maintainers retain pending review for numerical extremes,
 corrections, independent replication and host parity in 2027 Q1.
+
+## 2026-12-21 · F76 · One-tick motion pages
+
+At 599367e page selection covered only the committed instant. Compose
+the existing experimental one-tick bounds with the same sphere directory
+and boundary scan. No change to trajectory or contact laws. Run
+`cargo test -p physz-core motion_`. Reuse motion-wake-v1 and require each
+integer-sampled hit in motion_sample_oracle to survive both filters.
+A mixed four-body case must retain only the crossing pair. Full page
+loading, possible false positives, independent review and native ABI
+and WASM coverage remain limitations. Spatial maintainers revisit in 2027 Q1.

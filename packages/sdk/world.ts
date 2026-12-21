@@ -1027,13 +1027,14 @@ function prepare(input: Simulation) {
 							}
 						}
 						if (ledger) {
-							const rows = (changes as Edit[]).flatMap((edit) => {
-								if ("convert" in edit) return [edit.convert];
-								if ("catchment" in edit) {
-									const a = edit.catchment;
-									const net = ledger.catchment(
-										ledgerWords([
-											...a.parcels,
+							const routes=(changes as Edit[]).flatMap(edit=>"catchment" in edit?[edit.catchment]:[]);
+let routed=false;
+const rows = (changes as Edit[]).flatMap((edit) => {
+if ("convert" in edit) return [edit.convert];
+if ("catchment" in edit) {
+if(routed)return [];
+routed=true;
+const net=ledger.catchment(ledgerWords(routes.flatMap(a=>[...a.parcels,
 											a.capacityMg,
 											a.fieldMg,
 											a.intakeMg,
@@ -1041,12 +1042,10 @@ function prepare(input: Simulation) {
 											a.aquiferCapacityMg,
 											a.flowMg,
 											a.reachMm,
-											a.outletMm,
-										]),
-									);
-									const [infiltrationMg, rechargeMg, runoffMg, exportMg] =
-										Array.from(net.subarray(0, 4), String);
-									emit({
+											a.outletMm,])));
+for(const [index,a] of routes.entries()){
+const [infiltrationMg,rechargeMg,runoffMg,exportMg]=Array.from(net.subarray(index*4,index*4+4),String);
+emit({
 										kind: "catchment",
 										surface: a.parcels[0],
 										outlet: a.parcels[8],
@@ -1055,11 +1054,11 @@ function prepare(input: Simulation) {
 										runoffMg,
 										exportMg,
 									});
-									return Array.from({ length: 5 }, (_, i) =>
-										Array.from(net.subarray(4 + 22 * i, 26 + 22 * i), String),
-									);
-								}
-								if ("canopy" in edit) {
+									}
+const offset=routes.length*4;
+return Array.from({length:(net.length-offset)/22},(_,i)=>Array.from(net.subarray(offset+22*i,offset+22*i+22),String));
+}
+if ("canopy" in edit) {
 									const a = edit.canopy;
 									const members = feedback.has(a.parcels[10])
 										? stands.get(a.parcels[10])

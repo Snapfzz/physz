@@ -1261,3 +1261,31 @@ try {
 } finally {
 	valley.dispose();
 }
+
+const riverInput:Simulation={...input,clock:{hz:1,dispatch:"fixed"},parcelLedger:[
+...Array(5).fill("0"),...Array.from({length:13},(_,index)=>{
+const id=index+1;
+return [id,Math.ceil(id/4),1,4,1,1000,id===4?90:id===8?60:0,...Array(9).fill(0)].map(String);
+}).flat()]};
+const branches=["1 1 2 1 3 1 4 1 12 3","5 2 6 2 7 2 8 2 12 3","9 3 10 3 11 3 12 3 13 4"].map((ids,i)=>({catchment:{...catchment,parcels:ids.split(" "),reachMm:i===2?"100":"200",outletMm:i===2?"0":"100",flowMg:i===2?"50":"60"}}));
+const river=createWorld(riverInput);
+const reversedRiver=createWorld(riverInput);
+try{
+const frames=[];
+for(const expected of [[30,0,120,0],[0,0,100,50],[0,0,50,100],[0,0,0,150]]){
+const frame=river.step(branches);
+const reversed=reversedRiver.step([...branches].reverse());
+assert.deepEqual(frame.state,reversed.state);
+const {parcels:p}=frame.state.entities as {parcels:Record<string,string[]>};
+assert.deepEqual([4,8,12,13].map(id=>Number(p[id][5])),expected);
+assert.equal(Object.values(p).reduce((sum,r)=>sum+BigInt(r[5]),0n),150n);
+frames.push(frame);
+}
+verifyWorldReplay(riverInput,river.recording(),frames);
+for(const changes of [[...branches,branches[0]],[branches[0],{catchment:{...branches[1].catchment,outletMm:"99"}}]]){
+river.reset();
+const before=river.readState();
+assert.throws(()=>river.step(changes),/Fault/);
+assert.deepEqual(river.readState(),before);
+}
+}finally{river.dispose();reversedRiver.dispose();}

@@ -22,9 +22,17 @@ import {
 	WorldInputError,
 } from "../dist/sdk/world.js";
 
-for (const line of readFileSync("benchmarks/fixtures/entity-providers-v1.txt","utf8").trim().split("\n")){
- const [role,mask,expected] = line.split(" ").map(Number);
- assert.equal(entityProviders(role,mask),expected === 255 ? undefined : expected);
+for (const line of readFileSync(
+	"benchmarks/fixtures/entity-providers-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [role, mask, expected] = line.split(" ").map(Number);
+	assert.equal(
+		entityProviders(role, mask),
+		expected === 255 ? undefined : expected,
+	);
 }
 const sphere: Entity = {
 	id: "shot",

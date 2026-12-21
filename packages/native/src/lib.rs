@@ -927,8 +927,8 @@ mod ffi {
     ) -> i32 {
         boundary(|| {
             check(out)?;
-            let mask = physz_core::registry::entity_providers(role, capabilities)
-                .ok_or(Error::Preset)?;
+            let mask =
+                physz_core::registry::entity_providers(role, capabilities).ok_or(Error::Preset)?;
             // SAFETY: caller supplies one writable provider mask.
             unsafe { out.write(mask) };
             Ok(())

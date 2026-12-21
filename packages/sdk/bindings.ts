@@ -31,7 +31,10 @@ import {
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
 // Keep generated WASM declarations out of the ES2022 consumer API.
-export const entityProviders: (role: number, capabilities: number) => number | undefined = entity_providers;
+export const entityProviders: (
+	role: number,
+	capabilities: number,
+) => number | undefined = entity_providers;
 export const profileGravity: (profile: Uint8Array) => number | undefined =
 	profile_gravity;
 export const flightStep: (

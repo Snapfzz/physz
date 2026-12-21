@@ -2474,3 +2474,28 @@ The guest had 16 GiB RAM. One million-row file occupied 64 MiB.
 Filesystem caching may affect timings. No cache flush, actual device
 fault, power-loss recovery, real-time performance, dense contact
 network or larger-than-RAM workload was demonstrated.
+
+### 2026-12-22 · F76 one-dimensional simultaneous contacts
+
+An increasing x chain of equal-radius touching spheres has constraints
+v[i] ≤ v[i+1] on its normal velocities. Minimize the mass-weighted squared
+velocity change by merging adjacent violating blocks at their shared
+momentum-conserving velocity. See [weighted isotonic regression](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.isotonic_regression.html)
+and [Natile and Savaré](https://doi.org/10.1137/090750809) for the related
+one-dimensional projection formulation. Only the instantaneous frictionless
+projection is used. Separating bodies remain free.
+
+Compare with the 8d416d1 iterative path by reversing the input order on 81
+four-body cases with unequal masses. Output differences stayed below 1e-8.
+The shared contact-step fixture covers a weighted chain and budget rejection
+on Rust, WASM and C. The specialized path requires exact ordering and spacing.
+Reordered long chains may still exhaust the iterative budget. Keep engine
+acceptance open until permutation and dense network tests pass.
+
+Build with `cargo build --release --locked -p physz-core --example chain-profile`.
+Three invocations of `/usr/bin/time -l target/release/examples/chain-profile`
+on the guest took 37.68, 31.99 and 31.28 ms inside the single step, with
+156876800 bytes process peak RSS each. This starts 1048576 equal 1 kg bodies
+in one chain at 1 Hz, first velocity 4 m/s, others zero. Every final speed
+matched 4/1048576 m/s within 1e-15. Excludes fixture setup, output checks,
+disk I/O and rendering. This sparse chain has no branching contacts.

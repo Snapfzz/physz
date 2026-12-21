@@ -31,3 +31,7 @@ path = "../../benchmarks/routing-profile.rs"
 [[example]]
 name = "disk-profile"
 path = "../../benchmarks/disk-profile.rs"
+
+[[example]]
+name = "chain-profile"
+path = "../../benchmarks/chain-profile.rs"

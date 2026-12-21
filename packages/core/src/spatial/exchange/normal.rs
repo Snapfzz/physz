@@ -18,6 +18,19 @@ pub struct IslandBudget {
 }
 
 impl SphereState {
+    fn advance(&mut self, hz: u32, acceleration_y: f64) -> Option<()> {
+        let mut row = [0.; 13];
+        row[..3].copy_from_slice(&self.sphere[..3]);
+        row[3..6].copy_from_slice(&self.velocity_mps);
+        row[9] = 1.;
+        let moved = crate::flight::step(row, acceleration_y, hz)?;
+        self.velocity_mps.copy_from_slice(&moved[3..6]);
+        self.sphere[..3].copy_from_slice(&moved[..3]);
+        if !self.valid() {
+            return None;
+        }
+        Some(())
+    }
     fn valid(&self) -> bool {
         !invalid_sphere(&self.sphere)
             && self.mass_kg.is_normal()
@@ -96,6 +109,13 @@ impl ContactExchange {
         let (rows, tail) = data.as_chunks_mut::<10>();
         if !tail.is_empty() || rows.is_empty() {
             return None;
+        }
+        if rows.len() >= 3
+            && rows
+                .windows(2)
+                .all(|p| p[0][3..6] == p[1][3..6] && p[1][2] - p[0][2] == 2. * p[0][5])
+        {
+            return step_chain(rows, hz, limit, acceleration_y);
         }
         let mut bodies = BTreeMap::new();
         let mut owners = BTreeMap::new();
@@ -369,16 +389,7 @@ impl ContactExchange {
             }
         }
         for body in next.values_mut() {
-            let mut row = [0.; 13];
-            row[..3].copy_from_slice(&body.sphere[..3]);
-            row[3..6].copy_from_slice(&body.velocity_mps);
-            row[9] = 1.;
-            let moved = crate::flight::step(row, acceleration_y, hz)?;
-            body.velocity_mps.copy_from_slice(&moved[3..6]);
-            body.sphere[..3].copy_from_slice(&moved[..3]);
-            if !body.valid() {
-                return None;
-            }
+            body.advance(hz, acceleration_y)?;
         }
         Some(next)
     }
@@ -868,4 +879,99 @@ fn migrate_contact_pages() {
         reloaded[&20],
         BTreeMap::from([(1, ball(3., 2.)), (2, ball(5., 2.))])
     );
+}
+
+// For equal-radius spheres touching in increasing x order the contact
+// constraints are vx[i] <= vx[i+1]. Project by mass-weighted adjacent pooling.
+fn step_chain(rows: &mut [[f64; 10]], hz: u32, limit: u32, gravity: f64) -> Option<()> {
+    if limit > u32::MAX / 2 || rows.len() - 1 > limit as usize {
+        return None;
+    }
+    let mut ids = Vec::with_capacity(rows.len());
+    let mut blocks: Vec<(usize, f64, f64)> = Vec::new();
+    let mut next = Vec::with_capacity(rows.len());
+    for (i, &[id, owner, x, y, z, r, m, v, u, w]) in rows.iter().enumerate() {
+        let body = SphereState {
+            sphere: [x, y, z, r],
+            mass_kg: m,
+            velocity_mps: [v, u, w],
+        };
+        if !body.valid()
+            || id <= 0.
+            || f64::from(id as u32) != id
+            || f64::from(owner as u32) != owner
+        {
+            return None;
+        }
+        ids.push(id as u32);
+        next.push(body);
+        let (mut mass, mut speed) = (m, v);
+        while let Some(&(_, left_mass, left_speed)) = blocks.last() {
+            if left_speed <= speed {
+                break;
+            }
+            blocks.pop();
+            let sum = left_mass + mass;
+            if !sum.is_finite() {
+                return None;
+            }
+            speed = if left_mass >= mass {
+                left_speed + (speed - left_speed) * (mass / sum)
+            } else {
+                speed + (left_speed - speed) * (left_mass / sum)
+            };
+            if !speed.is_finite() {
+                return None;
+            }
+            mass = sum;
+        }
+        blocks.push((i + 1, mass, speed));
+    }
+    ids.sort_unstable();
+    if ids.windows(2).any(|w| w[0] == w[1]) {
+        return None;
+    }
+    let mut start = 0;
+    for (end, _, speed) in blocks {
+        for b in &mut next[start..end] {
+            b.velocity_mps[0] = speed;
+            b.advance(hz, gravity)?;
+        }
+        start = end;
+    }
+    for (row, b) in rows.iter_mut().zip(next) {
+        row[2..5].copy_from_slice(&b.sphere[..3]);
+        row[7..].copy_from_slice(&b.velocity_mps);
+    }
+    Some(())
+}
+
+#[test]
+fn chain_vs_general() {
+    for i in 0..81 {
+        let mut rows: Vec<_> = (0..4)
+            .map(|j| {
+                [
+                    1. + j as f64,
+                    0.,
+                    2. * j as f64,
+                    0.,
+                    0.,
+                    1.,
+                    1. + j as f64,
+                    ((i / 3_i32.pow(j)) % 3) as f64 - 1.,
+                    1.,
+                    0.,
+                ]
+            })
+            .collect();
+        let mut other = rows.clone();
+        other.reverse();
+        ContactExchange::step_rows_accelerated(rows.as_flattened_mut(), 60, 3, -9.81).unwrap();
+        ContactExchange::step_rows_accelerated(other.as_flattened_mut(), 60, 3, -9.81).unwrap();
+        other.reverse();
+        for (a, b) in rows.as_flattened().iter().zip(other.as_flattened()) {
+            assert!((a - b).abs() < 1e-8);
+        }
+    }
 }

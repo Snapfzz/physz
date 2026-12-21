@@ -259,3 +259,31 @@ fn motion_v1() {
     assert!(m.commit());
     assert!(m.stage(None, 1).unwrap().is_empty());
 }
+
+#[test]
+fn rest_v1() {
+    let mut m = Motion::default();
+    for line in include_str!("../../../benchmarks/fixtures/rest-v1.txt").lines() {
+        let v: Vec<f64> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let mut rows = [0.; 56];
+        for row in rows.chunks_exact_mut(14) {
+            row[9] = 1.;
+        }
+        rows[45] = v[0];
+        rows[53] = v[1];
+        rows[55] = v[2];
+        m.stage(Some(&rows), 60).unwrap();
+        assert!(m.commit());
+        assert_eq!(m.active.as_ref().unwrap().len(), usize::from(v != [0.; 3]));
+        batch(&mut rows, 60).unwrap();
+        let mut invalid = rows;
+        invalid[51] = 0.;
+        assert!(m.stage(Some(&invalid), 60).is_none());
+        assert!(!m.commit());
+        for hz in [60, 1, 120] {
+            batch(&mut rows, hz).unwrap();
+            assert_eq!(m.stage(None, hz).unwrap(), rows);
+            assert!(m.commit());
+        }
+    }
+}

@@ -409,6 +409,30 @@ int main(void) {
             assert(hypot(hypot(yx, yy), 2*(y*z+x*w)-c) < 1e-10);
         }
     }
+    rows = fopen("benchmarks/fixtures/rest-v1.txt","r");
+    assert(rows);
+    {
+        PhysZHandle h=0;
+        assert(physz_v1_motion_create(&h)==PHYSZ_OK);
+        double vx,spin,g;
+        count=0;
+        while(fscanf(rows,"%lf%lf%lf",&vx,&spin,&g)==3) {
+            double data[56]={0},result[56];
+            for(int i=9;i<56;i+=14) data[i]=1;
+            data[45]=vx; data[53]=spin; data[55]=g;
+            const unsigned rates[]={60,60,1,120};
+            for(int i=0;i<4;i++){
+                assert(physz_v1_motion_stage(h,i?NULL:data,i?0:56,rates[i],result,56)==PHYSZ_OK);
+                assert(physz_v1_motion_commit(h)==PHYSZ_OK);
+                assert(physz_v1_flight_batch(data,56,rates[i])==PHYSZ_OK);
+                assert(memcmp(data,result,sizeof data)==0);
+            }
+            count++;
+        }
+        assert(count==7 && feof(rows));
+        assert(physz_v1_motion_destroy(h)==PHYSZ_OK);
+    }
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/flight-v1.txt", "r");
     assert(rows);
     count = 0;

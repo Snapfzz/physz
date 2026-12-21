@@ -562,6 +562,32 @@ for (const [path, changes] of [
 			links: [],
 		}),
 	);
+const resting = createMotion();
+for (const line of readFileSync("benchmarks/fixtures/rest-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [vx, spin, gravity] = line.split(" ").map(Number);
+	const data = new Float64Array(56);
+	for (let i = 9; i < 56; i += 14) data[i] = 1;
+	data[45] = vx;
+	data[53] = spin;
+	data[55] = gravity;
+	for (const [i, hz] of [60, 60, 1, 120].entries()) {
+		const result = resting.stage(i ? undefined : data, hz);
+		assert.ok(resting.commit());
+		flightBatch(data, hz);
+		assert.deepEqual(result, data);
+	}
+}
+resting.free();
+const restingPair = createWorld({ ...combined, profile: "zero-gravity@1" });
+const still = restingPair.handle("shot");
+restingPair.step();
+const firstRest = restingPair.read(still);
+restingPair.step();
+assert.deepEqual(restingPair.read(still).positionM, firstRest.positionM);
+assert.ok(restingPair.read(still).temperatureK! > firstRest.temperatureK!);
+restingPair.dispose();
 const movingPair = createWorld(combined);
 const firstStep = movingPair.step();
 const movingBody = movingPair.read(movingPair.handle("shot"));

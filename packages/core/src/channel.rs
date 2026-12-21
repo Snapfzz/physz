@@ -92,7 +92,11 @@ fn standing_mode() {
         let actual = 1000. * dx * cells.iter().map(|c| c[1]).sum::<f64>();
         assert!((volume - 16.).abs() < 1e-10);
         assert!((actual - momentum).abs() < 1e-8);
-        let error = cells.iter().enumerate().map(|(i, c)| (c[0] - (1. - mode(i))).abs()).fold(0., f64::max);
+        let error = cells
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c[0] - (1. - mode(i))).abs())
+            .fold(0., f64::max);
         eprintln!("{n} cells max error {error:e} m");
         assert!(error < previous);
         previous = error;
@@ -103,7 +107,17 @@ fn standing_mode() {
 #[test]
 fn forced_balance() {
     let water = [[1., 0.]; 3];
-    let run = |loads: &[f64]| advance(&water, loads, 1., 2., 1000., 9.81, NonZeroU32::new(10).unwrap());
+    let run = |loads: &[f64]| {
+        advance(
+            &water,
+            loads,
+            1.,
+            2.,
+            1000.,
+            9.81,
+            NonZeroU32::new(10).unwrap(),
+        )
+    };
     assert_eq!(run(&[0.; 3]).unwrap().cells, water);
     let step = run(&[100., -20., 0.]).unwrap();
     let p = step.cells.iter().map(|c| c[1]).sum::<f64>() * 2000.;

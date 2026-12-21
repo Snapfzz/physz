@@ -7,10 +7,10 @@ pub fn tick_seconds(hz: NonZeroU32) -> f64 {
 
 pub mod bag;
 pub mod canopy;
+pub mod channel;
 pub mod clock;
 pub mod flight;
 pub mod hydrostatic;
-pub mod channel;
 pub mod ledger;
 pub mod mass;
 pub mod mechanics;

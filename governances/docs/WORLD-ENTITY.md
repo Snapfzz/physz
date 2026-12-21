@@ -330,6 +330,20 @@ cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.
 
+### Closed channel v1
+
+Experimental Rust `channel::advance(cells, impulses_ns, dx_m, width_m,
+density_kg_m3, gravity_mps2, hz)` accepts fully wet cells on a flat bed.
+Each row contains depth in metres and discharge per unit width in m²/s.
+Supply one signed horizontal impulse in N·s per cell and a nonzero tick
+frequency. Reuse returned cells for the next step. Both wall impulses
+act on water. Negate them for the container. The method rejects invalid
+inputs and Courant numbers above 0.5 without changing caller state.
+
+This first-order model diffuses waves. It excludes dry fronts, bed
+friction and vertical flow. The separate heave model reports vertical
+reactions. Feeding these directly into horizontal impulses is invalid.
+
 ### Vertical buoyancy v1
 
 Rust `hydrostatic::heave([width, depth, rim, water, density, gravity], &bodies, hz)`

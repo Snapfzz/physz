@@ -1055,3 +1055,10 @@ than higher-order reconstruction. Check characteristic speeds against
 No external source code imported. Defer wetting fronts, bed slopes,
 vertical momentum and impact waves. Independent review, corrections and
 laboratory comparison remain open.
+
+At ca17d15, maximum errors were 1.09103e-6, 5.61744e-7 and 2.84991e-7 m
+respectively. The finest error is 2.85% of initial amplitude. Run
+`cargo test -p physz-core channel:: --lib -- --nocapture`. Still water,
+volume and impulse checks passed. Retain as experimental until independent
+review by the channel maintainer in 2027 Q1. Disable the optional channel
+if the conservation checks regress.

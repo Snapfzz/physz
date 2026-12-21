@@ -378,7 +378,9 @@ fn motion_worker_boundary() {
     assert!(state.at_boundary(0));
     state.stage(Some(&row), 60).unwrap();
     assert!(!state.at_boundary(0));
-    state.stage_pairs(Some(&[350., 250., 100., 100., 10.])).unwrap();
+    state
+        .stage_pairs(Some(&[350., 250., 100., 100., 10.]))
+        .unwrap();
     assert!(state.commit());
     assert!(state.at_boundary(1));
     let state = std::thread::spawn(move || {

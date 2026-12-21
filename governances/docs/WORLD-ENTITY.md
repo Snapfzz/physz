@@ -434,6 +434,33 @@ The PHYSZRG1 little-endian format records tick, clock rate, synchronization peri
 
 The [executable example](../../packages/core/tests/region.rs) uses prescribed rates. It covers scheduling and accounting only. The engine does not yet derive stability limits or run coupled solver iterations.
 
+### Native motion handoff
+
+The [C ABI](../../packages/native/include/physz.h) moves one complete flight
+buffer and its isolated thermal pairs between threads in the same process.
+The host keeps the row-to-entity mapping, generation numbers, future inputs
+and terrain data. The buffer clock starts at zero and advances once per
+successful motion commit. Use this count even if the buffer was created
+after the world started.
+
+1. On the owning thread, finish the combined commit and call
+   `physz_v1_motion_park(handle, tick, &token)`. A pending stage or wrong
+   tick returns `PHYSZ_STEP`. Success invalidates the old handle.
+2. Send the token and expected boundary to the receiving worker. Call
+   `physz_v1_motion_resume(token, tick, &handle)`. Only one receiver can
+   succeed. The new handle is local to that thread. Resume does not advance
+   time. Pass NULL and zero length on the next stage to reuse the rows.
+3. On failed delivery, resume on the original thread to recover the state,
+   or call `physz_v1_motion_cancel(token)` to release it permanently. A
+   rejected resume does not consume a live token. Process-wide tokens hold
+   memory until resumed or cancelled. Destroy live handles on their owners.
+
+Rust hosts can move `physz_thermal::WorldState` directly after checking
+`at_boundary(expected_tick)`. The [native test](../../benchmarks/native.c)
+compares a round trip with uninterrupted rotation, translation and heat
+exchange. This transfer excludes collision caches and the rest of World.
+It provides no process restart, remote transport or browser worker support.
+
 ### Regional worker transfer
 
 Rust hosts can wrap a committed `Region` and a provider-ID map in

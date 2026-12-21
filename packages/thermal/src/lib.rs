@@ -232,6 +232,7 @@ fn thermal_entity_v1() {
 /// A failed pair stage also invalidates the pending motion step.
 #[derive(Default)]
 pub struct WorldState {
+    tick: u64,
     motion: physz_core::flight::Motion,
     pairs: Vec<f64>,
     staged: Vec<f64>,
@@ -240,6 +241,14 @@ pub struct WorldState {
 }
 
 impl WorldState {
+    /// Counts successful combined motion and thermal commits.
+    pub fn tick(&self) -> u64 {
+        self.tick
+    }
+    /// Only a committed boundary can move between native workers.
+    pub fn at_boundary(&self, expected: u64) -> bool {
+        self.tick == expected && !self.motion.is_staged()
+    }
     pub fn len_words(&self) -> usize {
         self.motion.len_words()
     }
@@ -280,9 +289,10 @@ impl WorldState {
         Some(&self.staged)
     }
     pub fn commit(&mut self) -> bool {
-        if !self.ready || !self.motion.commit() {
+        if self.tick == u64::MAX || !self.ready || !self.motion.commit() {
             return false;
         }
+        self.tick += 1;
         if self.hz.is_none() {
             std::mem::swap(&mut self.pairs, &mut self.staged);
         }
@@ -358,4 +368,30 @@ fn water_v2_properties() {
             assert!(error.abs() <= 0.005);
         }
     }
+}
+
+#[test]
+fn motion_worker_boundary() {
+    let mut state = WorldState::default();
+    let mut row = [0.; 14];
+    row[9] = 1.;
+    assert!(state.at_boundary(0));
+    state.stage(Some(&row), 60).unwrap();
+    assert!(!state.at_boundary(0));
+    state.stage_pairs(Some(&[350., 250., 100., 100., 10.])).unwrap();
+    assert!(state.commit());
+    assert!(state.at_boundary(1));
+    let state = std::thread::spawn(move || {
+        assert!(!state.at_boundary(0));
+        assert_eq!(state.stage(None, 60).unwrap(), row);
+        assert!(!state.commit());
+        assert!(!state.at_boundary(1));
+        assert!(state.stage_pairs(None).unwrap()[0] < 350.);
+        assert!(state.commit());
+        state
+    })
+    .join()
+    .unwrap();
+    assert_eq!(state.tick(), 2);
+    assert!(state.at_boundary(2));
 }

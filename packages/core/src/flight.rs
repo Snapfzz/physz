@@ -103,6 +103,9 @@ impl Motion {
     pub fn len_words(&self) -> usize {
         self.committed.len()
     }
+    pub fn is_staged(&self) -> bool {
+        self.staged
+    }
     pub fn discard(&mut self) {
         self.staged = false;
     }

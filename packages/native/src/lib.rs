@@ -28,6 +28,15 @@ thread_local! {
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
     static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
 }
+// Only parked buffers cross threads. Live handles remain thread-local.
+static TRANSFERS: std::sync::LazyLock<std::sync::Mutex<HashMap<u64, physz_thermal::WorldState>>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn fresh_id() -> Result<u64> {
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+        .map_err(|_| Error::Limit)
+}
+
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 fn boundary(f: impl FnOnce() -> Result<()>) -> i32 {
@@ -450,12 +459,59 @@ mod ffi {
     pub unsafe extern "C" fn physz_v1_motion_create(out: *mut u64) -> i32 {
         boundary(|| {
             check(out)?;
-            let id = NEXT
-                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
-                .map_err(|_| Error::Limit)?;
+            let id = fresh_id()?;
             MOTION.with_borrow_mut(|all| all.insert(id, Default::default()));
             // SAFETY: caller provides a writable handle.
             unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_park(id: u64, tick: u64, out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            MOTION.with_borrow_mut(|live| {
+                if !live.get(&id).ok_or(Error::Handle)?.at_boundary(tick) {
+                    return Err(Error::Step);
+                }
+                let mut parked = TRANSFERS.lock().map_err(|_| Error::Internal)?;
+                let token = fresh_id()?;
+                parked.insert(token, live.remove(&id).ok_or(Error::Handle)?);
+                // SAFETY: caller supplies a writable token slot.
+                unsafe { out.write(token) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_resume(token: u64, tick: u64, out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            MOTION.with_borrow_mut(|live| {
+                let mut parked = TRANSFERS.lock().map_err(|_| Error::Internal)?;
+                if !parked.get(&token).ok_or(Error::Handle)?.at_boundary(tick) {
+                    return Err(Error::Step);
+                }
+                let id = fresh_id()?;
+                live.insert(id, parked.remove(&token).ok_or(Error::Handle)?);
+                // SAFETY: caller supplies a writable handle slot.
+                unsafe { out.write(id) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_motion_cancel(token: u64) -> i32 {
+        boundary(|| {
+            let state = TRANSFERS
+                .lock()
+                .map_err(|_| Error::Internal)?
+                .remove(&token)
+                .ok_or(Error::Handle)?;
+            drop(state);
             Ok(())
         })
     }

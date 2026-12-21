@@ -198,6 +198,15 @@ PhysZStatus physz_v1_motion_pairs(PhysZHandle id, const double *rows, uint32_t l
     double *out, uint32_t capacity);
 PhysZStatus physz_v1_motion_commit(PhysZHandle id);
 PhysZStatus physz_v1_motion_destroy(PhysZHandle id);
+/* Move a motion buffer and its thermal pairs between threads in one process.
+   Tick starts at zero and counts successful commits. Park consumes the live
+   handle only at a committed boundary. Resume consumes a token once and
+   returns a new handle local to the receiving thread. A rejected call leaves
+   the input handle or token and output unchanged. Cancel frees a parked buffer.
+   Tokens are process-wide. Call resume or cancel before unloading the library. */
+PhysZStatus physz_v1_motion_park(PhysZHandle id, uint64_t tick, uint64_t *token);
+PhysZStatus physz_v1_motion_resume(uint64_t token, uint64_t tick, PhysZHandle *out);
+PhysZStatus physz_v1_motion_cancel(uint64_t token);
 /* JSON is UTF-8. Length excludes any trailing NUL. */
 PhysZStatus physz_v1_create(const uint8_t *json, uint32_t length, PhysZHandle *out);
 PhysZStatus physz_v1_step(PhysZHandle world);

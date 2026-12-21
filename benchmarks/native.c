@@ -265,7 +265,75 @@ static void check_shot(void) {
     fclose(rows);
 }
 
+struct MotionTransfer {
+    uint64_t token, returned;
+    int status;
+    double body[16][14], pair[16][5];
+};
+
+static void *receive_motion(void *opaque) {
+    struct MotionTransfer *job = opaque;
+    PhysZHandle id = 0;
+    job->status = physz_v1_motion_resume(job->token, 1, &id);
+    if (job->status != PHYSZ_OK) {
+        assert(job->status == PHYSZ_INVALID_HANDLE && id == 0);
+        return NULL;
+    }
+    for (int i = 0; i < 16; i++) {
+        assert(physz_v1_motion_stage(id,NULL,0,60,job->body[i],14)==PHYSZ_OK);
+        assert(physz_v1_motion_pairs(id,NULL,0,job->pair[i],5)==PHYSZ_OK);
+        assert(physz_v1_motion_commit(id)==PHYSZ_OK);
+    }
+    assert(physz_v1_motion_park(id,17,&job->returned)==PHYSZ_OK);
+    assert(physz_v1_motion_destroy(id)==PHYSZ_INVALID_HANDLE);
+    return NULL;
+}
+
+static void check_motion_transfer(void) {
+    double body[14]={0,10,0,2,3,0,0,0,0,1,0,1,0,-9.81};
+    double pair[5]={350,250,100,100,10}, x[14], t[5];
+    PhysZHandle ids[2], destination = 0;
+    uint64_t token = 0;
+    for (int i=0;i<2;i++) {
+        assert(physz_v1_motion_create(&ids[i])==PHYSZ_OK);
+        assert(physz_v1_motion_stage(ids[i],body,14,60,x,14)==PHYSZ_OK);
+        assert(physz_v1_motion_park(ids[i],0,&token)==PHYSZ_STEP && token==0);
+        assert(physz_v1_motion_pairs(ids[i],pair,5,t,5)==PHYSZ_OK);
+        assert(physz_v1_motion_park(ids[i],0,&token)==PHYSZ_STEP && token==0);
+        assert(physz_v1_motion_commit(ids[i])==PHYSZ_OK);
+    }
+    assert(physz_v1_motion_commit(ids[0])==PHYSZ_STEP);
+    assert(physz_v1_motion_park(ids[0],0,&token)==PHYSZ_STEP && token==0);
+    assert(physz_v1_motion_park(ids[0],1,NULL)==PHYSZ_POINTER);
+    assert(physz_v1_motion_park(ids[0],1,&token)==PHYSZ_OK);
+    assert(physz_v1_motion_commit(ids[0])==PHYSZ_INVALID_HANDLE);
+    assert(physz_v1_motion_resume(token,2,&destination)==PHYSZ_STEP && destination==0);
+    assert(physz_v1_motion_resume(token,1,NULL)==PHYSZ_POINTER);
+    struct MotionTransfer jobs[2]={{.token=token},{.token=token}};
+    pthread_t workers[2];
+    for (int i=0;i<2;i++) assert(!pthread_create(&workers[i],NULL,receive_motion,&jobs[i]));
+    for (int i=0;i<2;i++) assert(!pthread_join(workers[i],NULL));
+    assert((jobs[0].status==PHYSZ_OK) != (jobs[1].status==PHYSZ_OK));
+    struct MotionTransfer *winner = &jobs[jobs[0].status==PHYSZ_OK ? 0 : 1];
+    assert(physz_v1_motion_cancel(token)==PHYSZ_INVALID_HANDLE);
+    for (int i=0;i<16;i++) {
+        assert(physz_v1_motion_stage(ids[1],NULL,0,60,x,14)==PHYSZ_OK);
+        assert(physz_v1_motion_pairs(ids[1],NULL,0,t,5)==PHYSZ_OK);
+        assert(physz_v1_motion_commit(ids[1])==PHYSZ_OK);
+        assert(memcmp(winner->body[i],x,sizeof x)==0);
+        assert(memcmp(winner->pair[i],t,sizeof t)==0);
+    }
+    assert(physz_v1_motion_resume(winner->returned,17,&destination)==PHYSZ_OK);
+    assert(destination!=ids[0] && destination!=ids[1]);
+    assert(physz_v1_motion_destroy(destination)==PHYSZ_OK);
+    assert(physz_v1_motion_park(ids[1],17,&token)==PHYSZ_OK);
+    assert(physz_v1_motion_cancel(token)==PHYSZ_OK);
+    assert(physz_v1_motion_cancel(token)==PHYSZ_INVALID_HANDLE);
+    assert(physz_v1_motion_resume(token,17,&destination)==PHYSZ_INVALID_HANDLE);
+}
+
 int main(void) {
+    check_motion_transfer();
     check_shot();
     check_supports();
     check_ledger();

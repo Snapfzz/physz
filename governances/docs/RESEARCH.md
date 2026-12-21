@@ -115,3 +115,7 @@ The existing hydrostatic reference v1 supplies retained mass without changing th
 ## 2026-12-21 · F75/F82 · Paired storage accounting
 
 At 6a105ab on gumpbox-dev, the existing hydrostatic solver supplied the static outflow and checked receiver capacity. The source held 48000 kg and the unobstructed 2 m³ receiver held 100 kg at 1000 kg/m³. [Rust](../../packages/core/tests/ledger.rs), [C](../../benchmarks/native.c) and [World via WASM](../../benchmarks/world.ts) checked equal opposite transfers of 1047197551 mg and zero repeat flux. Total inventory remained 48100000000 mg. Reducing capacity to 1 m³ rejected the proposal. World retained its previous frame and replayed the successful pair after reset. This is an accounting check under the F77 static assumptions. Downstream travel and measured hydrographs remain unverified.
+
+## 2026-12-21 · F79 · Regional exchange clock
+
+At 99b2feb, `cargo test -p physz-core --test region` passed on gumpbox-dev. The prescribed transfer case compared two 120 Hz links against 120 Hz and 30 Hz links over 300 synchronization intervals of four base ticks. Five exchange windows replaced eight per interval. All three parcel inventories and receipts matched exactly at each boundary, including restart from the previous in-memory clone. A separate case rejected temporary mass deficits despite sufficient later inflow. This test establishes accounting equivalence for constant rates. It provides no convergence evidence for state-dependent solvers.

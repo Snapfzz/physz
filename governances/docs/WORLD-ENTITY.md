@@ -296,3 +296,14 @@ const frame = world.step([{ basin: {
 The receiver is an unobstructed rectangular basin with width, depth and rim height in meters. Both cells contain the same stationary liquid at the reference temperature. The caller specifies the destination. Rust checks receiving capacity using the same density and gravity, retains the receiver's existing inventory and adds the source mass uncertainty to the receiver on positive transfer. One parcel may appear only once per tick. A full receiver that cannot accept the whole transfer faults the step. World publishes the source and receiver receipts in that order. Each receipt uses a signed flux relative to the individual parcel, and the pair sums to zero.
 
 For standalone use, pass source ID, source owner, target ID and target owner to `PackedLedger::route`, WASM `route` or C `physz_v1_ledger_route`. Prefix the source geometry with the three receiver dimensions. These calls only propose two rows. Commit both together against the same ledger interval. The raw commit interface also accepts external fluxes and cannot enforce pairing if a caller discards one proposal. This check models storage at a common boundary. Channel travel time, downstream head, backflow and cascading overflow require a routing solver.
+
+### Regional exchange clock
+
+The experimental Rust [Region](../../packages/core/src/region.rs) owns a ledger, integer clock frequency and synchronization period in ticks. Each provider declares an ID, revision, source and recipient parcel, update period and maximum stable interval in clock ticks. The period must divide the synchronization period and fit its stability limit. The caller caps total substeps per synchronization.
+
+1. Call `plan()` for a complete interval. Windows are ordered by end tick and then provider ID. Each carries the clock frequency and full provider declaration.
+2. Return one converged exchange per window, including zero transfers. Supply integrated quantities in ledger units, with nonnegative transferred mass and signed energy and momentum. Retain the ordered exchanges for replay.
+3. Call `commit()` with the entire sequence. Rust balances each transfer, checks available mass at each distinct end tick and commits one net receipt per touched parcel. A failed interval can be retried against the unchanged ledger.
+4. Clone the committed region for an in-memory checkpoint. This copies the ledger and provider schedule. External solver state must be captured separately.
+
+The [executable example](../../packages/core/tests/region.rs) uses prescribed rates. It covers scheduling and accounting only. The engine does not yet derive stability limits, run coupled solver iterations or persist regional checkpoints across processes.

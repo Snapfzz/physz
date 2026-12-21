@@ -15,8 +15,8 @@ pub struct Provider {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Window {
-    pub provider: u64,
-    pub revision: u64,
+    pub provider: Provider,
+    pub hz: NonZeroU32,
     pub start: u64,
     pub end: u64,
 }
@@ -112,14 +112,14 @@ impl Region {
             for i in 0..self.period / p.period {
                 let t = start + u64::from(i * p.period);
                 windows.push(Window {
-                    provider: p.id,
-                    revision: p.revision,
+                    provider: *p,
+                    hz: self.hz,
                     start: t,
                     end: t + u64::from(p.period),
                 });
             }
         }
-        windows.sort_unstable_by_key(|w| (w.end, w.provider));
+        windows.sort_unstable_by_key(|w| (w.end, w.provider.id));
         Ok(windows)
     }
 
@@ -142,7 +142,7 @@ impl Region {
                 if !exchange.converged || exchange.amount.mass < 0 {
                     return Err(RegionError::Unresolved(window));
                 }
-                let p = self.providers[&window.provider];
+                let p = window.provider;
                 for (id, sign) in [(p.from, -1_i128), (p.to, 1)] {
                     let delta = net.entry(id).or_default();
                     for (slot, value) in delta.iter_mut().zip(exchange.amount.components()) {
@@ -151,7 +151,7 @@ impl Region {
                 }
             }
             for exchange in group {
-                let p = self.providers[&exchange.window.provider];
+                let p = exchange.window.provider;
                 let initial = self.ledger.read(p.from).ok_or(RegionError::Missing)?;
                 if i128::from(initial.inventory.mass) + net[&p.from][0] < 0 {
                     return Err(RegionError::Unresolved(exchange.window));

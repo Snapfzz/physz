@@ -43,7 +43,7 @@ fn transfers(world: &Region) -> Vec<Exchange> {
         .into_iter()
         .map(|window| {
             let dt = (window.end - window.start) as i64;
-            let rate = window.provider as i64;
+            let rate = window.provider.id as i64;
             Exchange {
                 window,
                 amount: Inventory::from([rate * dt, 2 * dt, -dt, 3 * dt, 0]),
@@ -85,13 +85,15 @@ fn rejected_intervals_do_not_advance_time_or_inventory() {
     let batch = transfers(&world);
     let before = world.ledger().read(1);
     assert_eq!(world.commit(&batch[..4]), Err(RegionError::Interval));
-    for i in 0..5 {
+    for i in 0..7 {
         let mut bad = batch.clone();
         match i {
             0 => bad[4].converged = false,
-            1 => bad[4].window.revision = 2,
+            1 => bad[4].window.provider.revision = 2,
             2 => bad[4] = bad[3],
             3 => bad[3].amount.energy = i64::MAX,
+            4 => bad[0].window.hz = 60.try_into().unwrap(),
+            5 => bad[0].window.provider.to = 3,
             _ => bad[0].amount.mass = 100001,
         }
         assert!(world.commit(&bad).is_err());

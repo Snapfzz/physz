@@ -120,6 +120,87 @@ try {
 		await page.waitForTimeout(320);
 		await page.screenshot({ path: "dist/cam" + index + ".png" });
 	}
+	await page.selectOption("#focus", { index: 1 });
+	const sampleWorld = createValley(true);
+	try {
+		const { frame } = sampleWorld.step({
+			wind: 1.5,
+			rain: 60,
+			heat: 3200,
+			actions: [],
+		});
+		const { arrivals } = frame.state.lake as { arrivals: number[] };
+		const expectedPoints = [];
+		for (let at = 6; at < arrivals.length; at += 8)
+			expectedPoints.push(...arrivals.slice(at, at + 3).map(Math.fround));
+		assert.equal(expectedPoints.length, 192);
+		const diagnostic = await page.evaluate(async () => {
+			const gl = WebGL2RenderingContext.prototype;
+			const { drawArrays } = gl;
+			let points: number[] = [];
+			let draws = 0;
+			const capture = async () => {
+				draws = 0;
+				await new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				);
+				return draws > 0;
+			};
+			try {
+				gl.drawArrays = new Proxy(drawArrays, {
+					apply(target, self, args) {
+						if (args[0] === gl.POINTS && args[2] === 64) {
+							draws++;
+							const ctx: WebGL2RenderingContext = self;
+							const index = ctx.getAttribLocation(
+								ctx.getParameter(gl.CURRENT_PROGRAM),
+								"position",
+							);
+							const buffer = ctx.getVertexAttrib(
+								index,
+								gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING,
+							);
+							const before = ctx.getParameter(gl.COPY_READ_BUFFER_BINDING);
+							const data = new Float32Array(192);
+							ctx.bindBuffer(gl.COPY_READ_BUFFER, buffer);
+							try {
+								ctx.getBufferSubData(gl.COPY_READ_BUFFER, 0, data);
+							} finally {
+								ctx.bindBuffer(gl.COPY_READ_BUFFER, before);
+							}
+							points = Array.from(data);
+						}
+						return Reflect.apply(target, self, args);
+					},
+				});
+				const mode = document.querySelector<HTMLSelectElement>("#view")!;
+				const rain = document.querySelector<HTMLInputElement>("#rain")!;
+				const step = document.getElementById("step")!;
+				rain.value = "60";
+				step.click();
+				const cinematic = await capture();
+				mode.value = "Contact";
+				mode.dispatchEvent(new Event("change"));
+				const wet = await capture();
+				rain.value = "0";
+				step.click();
+				const dry = await capture();
+				return { points, cinematic, wet, dry };
+			} finally {
+				gl.drawArrays = drawArrays;
+			}
+		});
+		assert.deepEqual(diagnostic, {
+			points: expectedPoints,
+			cinematic: false,
+			wet: true,
+			dry: false,
+		});
+	} finally {
+		sampleWorld.dispose();
+	}
+	await page.selectOption("#view", "Cinematic");
+	await page.click("#reset");
 	await page.selectOption("#focus", { index: 6 });
 	await page.evaluate(() => {
 		(document.getElementById("rain") as HTMLInputElement).value = "90";

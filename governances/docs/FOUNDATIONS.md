@@ -19,7 +19,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F97 / RAIN-5 · Run `node benchmarks/valley-rain.ts` after building the SDK. Verify each receiver, nonzero outlet export, changed waves under wind and full-frame recovery from rejected rain.
 - [x] F93 / RAIN-1 · Check [arrival weights and time offsets](../../benchmarks/fixtures/arrivals-v1.txt) through Rust, WASM and C. Verify native short buffers preserve output.
 - [x] F93 · Compare [hillside snapshots](../../benchmarks/environment.ts) with sampling enabled and omitted. Exclude upstream water, preserve the prior frame on failure and clear samples on a dry tick after restore.
-- [x] F93 · Inspect committed lake receipts in Lakeshore → Contact. Check the 64 sample positions, tick and represented volume on wet frames. Keep the overlay out of Cinematic.
+- [x] F93 · Compare the [bound WebGL positions](../../benchmarks/valley.ts) in Lakeshore → Contact against the headless frame on the browser and extracted ZIP. Confirm no sample draw in Cinematic or after a dry tick. Check the 64 sample positions, tick and represented volume on wet frames. Keep the overlay out of Cinematic.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.

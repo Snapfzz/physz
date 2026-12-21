@@ -32,6 +32,12 @@ fn interval_balance_visibility_and_coverage() {
     let shade = ridge.budget([0, 0], request, sun, surface).unwrap();
     assert_eq!(shade.direct_j, 0.0);
     assert_eq!(shade.diffuse_j, 2000.0);
+    let mut shaded = surface;
+    shaded.sky_visibility = ridge.sky_visibility([0,0], surface.normal, 128).unwrap();
+    let energy = ridge.budget([0,0], request, sun, shaded).unwrap();
+    assert!(energy.diffuse_j > 0.0 && energy.diffuse_j < shade.diffuse_j);
+    assert_eq!(energy.incident_j, energy.diffuse_j);
+    assert_eq!(energy.stored_delta_j, energy.incident_j - energy.reflected_j - energy.outgoing_j);
     let low = Terrain::new(3, 6.0, &[0.0, 3.99, 0.0]).unwrap();
     let flat = budget(request, sun, surface).unwrap();
     assert_eq!(low.budget([0, 0], request, sun, surface).unwrap(), flat);

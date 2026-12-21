@@ -129,12 +129,15 @@ impl<'a> Terrain<'a> {
         mut facet: Facet,
     ) -> Option<Energy> {
         let clear = budget(request, source, facet)?;
+        if clear.direct_j == 0.0 {
+            return (cell[0] < self.width && cell[1] < self.heights_m.len() / self.width).then_some(clear);
+        }
         let [east, north, up] = source.toward_sun;
         let blocked = self.trace(cell, east, north, |top, distance| {
             let ray = distance * up;
             ray.is_finite().then(|| top.next_up() >= ray)
         })?;
-        if blocked && clear.direct_j > 0.0 {
+        if blocked {
             facet.beam_visibility = 0.0;
             return budget(request, source, facet);
         }

@@ -1650,10 +1650,11 @@ export function createWorld(input: Simulation) {
 	let handles = new WeakSet<Handle>();
 	const state = () => app.readState().state.entities as Snapshot;
 	function read(handle: Handle) {
+		requireAt(handles.has(handle), "stale handle");
 		const b = state().bodies.find(
 			(b) => b.id === handle.id && b.generation === handle.generation,
 		);
-		requireAt(handles.has(handle) && b, "stale handle");
+		requireAt(b, "stale handle");
 		return b;
 	}
 	function querySpheres(maxPairs: number, predict: boolean) {
@@ -1896,11 +1897,19 @@ export function createWorld(input: Simulation) {
 			requireAt(config.definition.clock.dispatch === "fixed", "clock.dispatch");
 			requireAt(Array.isArray(edits), "edits");
 			if (edits.length) {
-				for (const edit of edits) {
-					if (edit && "remove" in edit) read(edit.remove);
-					if (edit && "replace" in edit) read(edit.replace);
+				const entries = Array.from({ length: edits.length }, (_, i) => {
+					const edit = edits[i];
+					requireAt(
+						edit && Object.getPrototypeOf(edit) === Object.prototype,
+						"edit",
+					);
+					return { ...edit };
+				});
+				const changes: readonly Edit[] = structuredClone(entries);
+				for (const edit of entries) {
+					if ("remove" in edit) read(edit.remove);
+					if ("replace" in edit) read(edit.replace);
 				}
-				const changes: readonly Edit[] = structuredClone(edits);
 				const { edits: registry } = partition(changes);
 				if (registry.length) apply(state(), registry);
 				app.enqueue({

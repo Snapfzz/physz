@@ -374,16 +374,20 @@ const wall = stationary.handle("wall");
 	const before = other.readState();
 	for (const invalid of [stale, wall]) {
 		const hidden = [{ remove: invalid }];
-		Object.defineProperty(hidden, Symbol.iterator, { value: () => [].values() });
+		Object.defineProperty(hidden, Symbol.iterator, {
+			value: () => [].values(),
+		});
 		invalidAt("stale handle", () => other.step(hidden));
 		let reads = 0;
 		invalidAt("stale handle", () =>
-			other.step([{
-				get replace() {
-					return ++reads === 1 ? invalid : current;
+			other.step([
+				{
+					get replace() {
+						return ++reads === 1 ? invalid : current;
+					},
+					with: marker,
 				},
-				with: marker,
-			}]),
+			]),
 		);
 		assert.equal(reads, 1);
 		assert.equal(other.readState(), before);

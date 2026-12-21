@@ -196,7 +196,7 @@ pub(crate) fn vertical(
     if basin[3] > basin[0] * basin[1] * basin[2] - peak_displaced {
         return None;
     }
-    crate::spatial::motion_pairs(&paths, hz, 0)?;
+    crate::spatial::vertical_clear(&paths, hz)?;
     let end = equilibrium(&input, bed)?;
     if end[3] != 0. {
         return None;
@@ -301,4 +301,13 @@ fn reject_transient_overflow_and_crossing() {
     assert!(heave(dry, &[b], 5).is_some());
     assert!(heave(dry, &[other], 5).is_some());
     assert!(heave(dry, &[b, other], 5).is_none());
+    other.sphere[0] = 3.;
+    assert!(heave(dry, &[b, other], 5).is_none());
+    other.sphere[0] = 3.25;
+    let clear = heave(dry, &[b, other], 5).unwrap();
+    for (i, body) in [b, other].into_iter().enumerate() {
+        let single = heave(dry, &[body], 5).unwrap();
+        assert_eq!(clear.bodies[i].sphere, single.bodies[0].sphere);
+        assert_eq!(clear.bodies[i].velocity_mps, single.bodies[0].velocity_mps);
+    }
 }

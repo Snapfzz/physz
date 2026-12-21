@@ -365,6 +365,35 @@ pub fn motion_pairs(data: &[f64], hz: u32, limit: u32) -> Option<Vec<u32>> {
     overlaps(&motion_bounds(rows, hz)?.into_flattened(), limit)
 }
 
+/// Vertical travel cannot close a gap between disjoint horizontal footprints.
+pub(crate) fn vertical_clear(data: &[f64], hz: u32) -> Option<()> {
+    let (rows, tail) = data.as_chunks::<8>();
+    if !tail.is_empty() || rows.iter().any(|r| r[4] != 0. || r[6] != 0.) {
+        return None;
+    }
+    let mut bounds = motion_bounds(rows, hz)?;
+    if overlaps(bounds.as_flattened(), 0).is_none() {
+        if bounds.iter().any(invalid_sphere) {
+            return None;
+        }
+        for (sphere, row) in bounds.iter_mut().zip(rows) {
+            sphere[1] = 0.;
+            sphere[3] = row[3];
+        }
+        overlaps(bounds.as_flattened(), 0)?;
+    }
+    Some(())
+}
+
+#[test]
+fn vertical_clear_rejects_invalid_envelopes() {
+    let mut row = [0., 1., 0., 0.2, 0., f64::MAX, 0., 0.];
+    assert!(vertical_clear(&row, 1).is_none());
+    row[5] = 0.;
+    row[4] = 1.;
+    assert!(vertical_clear(&row, 1).is_none());
+}
+
 fn motion_bounds(rows: &[[f64; 8]], hz: u32) -> Option<Vec<Sphere>> {
     if hz == 0 {
         return None;

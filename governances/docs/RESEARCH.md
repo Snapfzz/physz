@@ -1946,3 +1946,9 @@ For a zero pair budget, one touching pair rejects the entire input. After valida
 [Paired samples](../../benchmarks/results/channel-direct.txt) follow the preceding eight-thread allocation protocol. Reserved is 4f7560f. Direct uses the small column scan. Across 20 measured ticks each, median latency changed from 91.721 to 63.364 ms, p95 from 96.390 to 75.077 ms and worst from 100.884 to 79.976 ms. All runs matched the five million-sphere control checksums above. Peak process RSS ranged from 121.14 to 170.15 MB for reserved and 170.02 to 170.15 MB for direct. Retain for latency only. The 120 Hz deadline remains unmet.
 
 A separate parity run used 1,200,000 resident spheres in 75,000 columns with stride 7 (171,429 initially moving) at 120 Hz. Both builds matched at 1, 4 and 8 threads including fresh replay. Maximum volume error was 1.1511e-12 m³ and aggregate vertical impulse residual was 2.7987e-7 N·s. Recheck before increasing the cutoff and revert to 4f7560f if parity fails.
+
+## F77 · Offset vertical crossings
+
+At 80db803 two 0.5 m radius spheres at heights 4 and 2 m moving at −12 and +12 m/s in a dry basin at 5 Hz were rejected even at 1.25 m horizontal separation. Their start-centred bounds intersect. With fixed X and Z, squared centre distance equals constant horizontal distance squared plus nonnegative vertical separation squared. Disjoint horizontal disks therefore certify separation throughout the step.
+
+Run `cargo test --locked -p physz-core --lib`. Require both final states to equal isolated runs at 1.25 m and reject at 0 and 1 m. Reject lateral velocity and invalid motion envelopes before relying on the footprint test. The generic motion query is unchanged. Both tests cover whole batches, so distinct pairs triggering different bounds can still cause conservative rejection. Revisit before allowing lateral motion. Revert to 80db803 if a crossing is missed.

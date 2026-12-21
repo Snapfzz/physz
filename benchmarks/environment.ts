@@ -572,7 +572,8 @@ for (const line of readFileSync("benchmarks/fixtures/guided-bed-v1.txt", "utf8")
 	} else {
 		const actual = guidedBedStep(input);
 		assert.equal(actual.length, expected.length);
-		actual.forEach((x, i) => assert.ok(Math.abs(x - expected[i]) < 1e-9));
+		for (const [i, x] of actual.entries())
+			assert.ok(Math.abs(x - expected[i]) < 1e-9);
 	}
 	assert.deepEqual([...input], values.slice(0, n));
 }

@@ -1062,6 +1062,8 @@ spheres to its horizontal plane (World revision 14). IDs must be unique
 across beds. Replacing or removing a bound generation requires a new world.
 Bed magnitude is limited to 2^52 − 1 mm. The starting centre must be at
 least one radius above the bed and the radius must resolve in metres.
+A proposed lowering must still resolve the smallest bound radius. Failure
+rejects the entire detachment tick before the new elevation is published.
 
 The plane stays fixed during a tick. With nonpositive vertical acceleration
 the free trajectory is concave. A sphere arriving at or below the plane on

@@ -764,15 +764,7 @@ function prepare(input: Simulation) {
 			);
 	}
 	const contacts = new Map<string, { reach: string; generation: number }>();
-	const contactReaches = new Set<string>();
-	function validateBed(reach: string, word: string) {
-		if (!contactReaches.has(reach)) return;
-		const mm = BigInt(word);
-		requireAt(
-			mm >= -4503599627370495n && mm <= 4503599627370495n,
-			"terrain.range",
-		);
-	}
+	const smallestRadius = new Map<string, number>();
 	const terrain = new Map<string, { reach: string; areaM2: number }>();
 	if (w.terrain !== undefined) {
 		requireAt(
@@ -801,8 +793,8 @@ function prepare(input: Simulation) {
 					Array.isArray(item.contactSpheres) && item.contactSpheres.length > 0,
 					"terrain.contactSpheres",
 				);
-				contactReaches.add(reach);
-				validateBed(reach, elevationMm);
+				requireAt(Math.abs(Number(elevationMm)) < 2 ** 52, "terrain.range");
+				let minimum = Infinity;
 				for (const id of item.contactSpheres) {
 					const b = bodies.get(id);
 					requireAt(
@@ -817,8 +809,10 @@ function prepare(input: Simulation) {
 						floor !== undefined && b.positionM[1] >= floor,
 						"terrain.contact",
 					);
+					minimum = Math.min(minimum, b.source.shape.radiusM);
 					contacts.set(id, { reach, generation: b.generation });
 				}
+				smallestRadius.set(reach, minimum);
 			}
 			bed[reach] = elevationMm;
 			terrain.set(parcel, { reach, areaM2 });
@@ -1331,7 +1325,13 @@ function prepare(input: Simulation) {
 												a.verticalDepthM,
 											),
 										);
-										validateBed(site.reach, s.bedMm![site.reach]);
+										const radius = smallestRadius.get(site.reach);
+										if (radius !== undefined)
+											requireAt(
+												bedFloor(Number(s.bedMm![site.reach]), radius) !==
+													undefined,
+												"terrain.range",
+											);
 									}
 									detached.push(Array.from(proposal, String));
 									emit({

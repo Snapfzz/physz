@@ -2174,26 +2174,34 @@ try {
 				}),
 			/terrain.contact/,
 		);
-		const edge = createWorld({
-			...supported,
-			terrain: [
-				{ ...site, contactSpheres: ["shot"], elevationMm: "-4503599627370495" },
-			],
-		});
-		try {
-			edge.step([
-				{ catchment: { ...recharge, outletMm: "-4503599627370496" } },
-			]);
-			const previous = edge.readState();
-			assert.throws(
-				() => edge.step([{ slope: slopeEdit }]),
-				(e: Error) =>
-					e.cause instanceof TypeError &&
-					e.cause.message.endsWith("terrain.range"),
-			);
-			assert.equal(edge.readState(), previous);
-		} finally {
-			edge.dispose();
+		// Lowering by 1 m crosses -2^40 m, where 0.1 mm no longer resolves.
+		for (const [elevationMm, radiusM] of [
+			["-4503599627370495", 0.06],
+			["-1099511627775500", 0.0001],
+		] as const) {
+			const edge = createWorld({
+				...supported,
+				entities: [
+					sphere,
+					{ ...sphere, id: "grain", shape: { kind: "sphere", radiusM } },
+				],
+				terrain: [{ ...site, contactSpheres: ["grain", "shot"], elevationMm }],
+			});
+			try {
+				edge.step([
+					{ catchment: { ...recharge, outletMm: "-4503599627370496" } },
+				]);
+				const previous = edge.readState();
+				assert.throws(
+					() => edge.step([{ slope: slopeEdit }]),
+					(e: Error) =>
+						e.cause instanceof TypeError &&
+						e.cause.message.endsWith("terrain.range"),
+				);
+				assert.equal(edge.readState(), previous);
+			} finally {
+				edge.dispose();
+			}
 		}
 		const { flowMg: _, ...base } = recharge;
 		const route = {

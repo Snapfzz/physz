@@ -18,6 +18,9 @@ impl SphereState {
 }
 
 struct Constraint {
+    pair: [u32; 2],
+    rows: [usize; 2],
+    inv: f64,
     normal: Vector,
     lambda: f64,
     slot: usize,
@@ -172,15 +175,17 @@ impl ContactExchange {
         if !tolerance_mps.is_finite() || tolerance_mps <= 0.0 {
             return None;
         }
-        let mut contacts = BTreeMap::new();
-        let mut velocities = BTreeMap::new();
+        let mut contacts = Vec::new();
+        let mut indices = BTreeMap::new();
+        let mut velocities = Vec::new();
+        let mut masses = Vec::new();
         for (slot, entry) in slots.iter().enumerate() {
             let seam = entry.as_ref()?;
             if seam.tick != tick {
                 return None;
             }
             for (&pair, &(_, response)) in &seam.pending {
-                if response.is_some() || contacts.contains_key(&pair) {
+                if response.is_some() {
                     return None;
                 }
                 for id in pair {
@@ -188,7 +193,11 @@ impl ContactExchange {
                     if !body.valid() {
                         return None;
                     }
-                    velocities.insert(id, body.velocity_mps);
+                    indices.entry(id).or_insert_with(|| {
+                        masses.push(body.mass_kg);
+                        velocities.push(body.velocity_mps);
+                        velocities.len() - 1
+                    });
                 }
                 let [a, b] = pair.map(|id| bodies[&id].sphere);
                 let delta = [0, 1, 2].map(|k| b[k] - a[k]);
@@ -196,27 +205,33 @@ impl ContactExchange {
                 if !touching(a, b) || !length.is_normal() {
                     return None;
                 }
-                contacts.insert(
+                let rows = pair.map(|id| indices[&id]);
+                contacts.push(Constraint {
                     pair,
-                    Constraint {
-                        normal: delta.map(|v| v / length),
-                        lambda: 0.,
-                        slot,
-                    },
-                );
+                    rows,
+                    inv: masses[rows[0]].recip() + masses[rows[1]].recip(),
+                    normal: delta.map(|v| v / length),
+                    lambda: 0.,
+                    slot,
+                });
             }
         }
-        let unresolved = |velocities: &BTreeMap<u32, Vector>,
-                          contacts: &BTreeMap<[u32; 2], Constraint>| {
-            contacts.iter().any(|(&[a, b], c)| {
-                let vn = speed(velocities[&a], velocities[&b], c.normal);
+        contacts.sort_unstable_by_key(|c| c.pair);
+        if contacts.windows(2).any(|w| w[0].pair == w[1].pair) {
+            return None;
+        }
+        let unresolved = |velocities: &[Vector], contacts: &[Constraint]| {
+            contacts.iter().any(|c| {
+                let [a, b] = c.rows;
+                let vn = speed(velocities[a], velocities[b], c.normal);
                 !vn.is_finite() || vn < -tolerance_mps || (c.lambda > 0. && vn > tolerance_mps)
             })
         };
         for _ in 0..sweeps {
-            for (&[a, b], c) in &mut contacts {
-                let vn = speed(velocities[&a], velocities[&b], c.normal);
-                let inv = bodies[&a].mass_kg.recip() + bodies[&b].mass_kg.recip();
+            for c in &mut contacts {
+                let [a, b] = c.rows;
+                let vn = speed(velocities[a], velocities[b], c.normal);
+                let inv = c.inv;
                 let trial = c.lambda - vn / inv;
                 if !trial.is_finite() || !inv.is_finite() {
                     return None;
@@ -225,9 +240,9 @@ impl ContactExchange {
                 let change = next - c.lambda;
                 c.lambda = next;
                 for (id, impulse) in [(a, -change), (b, change)] {
-                    let v = velocities.get_mut(&id)?;
+                    let v = &mut velocities[id];
                     for (x, n) in v.iter_mut().zip(c.normal) {
-                        *x += impulse * n / bodies[&id].mass_kg;
+                        *x += impulse * n / masses[id];
                         if !x.is_finite() {
                             return None;
                         }
@@ -245,7 +260,8 @@ impl ContactExchange {
                     pending: entry.pending.clone(),
                 });
             }
-            for (&pair, c) in &contacts {
+            for c in &contacts {
+                let pair = c.pair;
                 let seam = &mut staged[c.slot];
                 let worker = seam.workers[seam.pending[&pair].0];
                 seam.submit(tick, worker, pair, c.normal.map(|n| -n * c.lambda))?;
@@ -259,7 +275,7 @@ impl ContactExchange {
                     if !v.iter().all(|x| x.is_finite()) {
                         return None;
                     }
-                    velocities.insert(id, v);
+                    velocities[indices[&id]] = v;
                 }
             }
             if unresolved(&velocities, &contacts) {

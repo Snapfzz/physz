@@ -962,6 +962,42 @@ assert.throws(
 	/region.tick/,
 );
 transit.dispose();
+const outside = createWorld(combined);
+const single = new Map([["shot", 0]]);
+assert.deepEqual(outside.sphereWakePlan(single, [false], 0), {
+	active: [true],
+	contacts: [],
+});
+outside.dispose();
+
+const linked = createWorld({
+	...combined,
+	entities: [0, 2, 10, 12, 20].map(
+		(x, i): Entity => ({
+			...combined.entities[0],
+			id: String(i),
+			positionM: [x, 0, 0],
+			shape: { kind: "sphere", radiusM: 1 },
+		}),
+	),
+	links: [{ id: "bridge", from: "1", to: "2", conductanceWPerK: 10 }],
+});
+const zones = new Map([0, 1, 2, 3, 4].map((i) => [String(i), i]));
+const awake = [true, true, true, true, false];
+const start = [true, false, false, false, false];
+assert.deepEqual(linked.sphereWakePlan(zones, start, 2).active, awake);
+assert.deepEqual(linked.sphereMotionPlan(zones, start, 2).active, awake);
+const bridge = linked.createSphereRouter(zones, 5);
+linked.step();
+assert.deepEqual(bridge.advance(zones, start, 2), {
+	tick: 1,
+	active: awake,
+	contacts: [
+		{ a: "0", b: "1", owner: 0 },
+		{ a: "2", b: "3", owner: 2 },
+	],
+});
+linked.dispose();
 const seam = createWorld({
 	...input,
 	entities: [0, 2, 4, 10].map(

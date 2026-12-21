@@ -1698,10 +1698,10 @@ export function createWorld(input: Simulation) {
 			flags.every((v) => typeof v === "boolean"),
 			"region.seed",
 		);
-		const assignments = new Map(regions);
+		const assignments = new Map<string, number>();
 		for (const b of state().bodies) {
 			if (!b.positionM || b.source.shape?.kind !== "sphere") continue;
-			const index = assignments.get(b.id);
+			const index = regions.get(b.id);
 			requireAt(
 				typeof index === "number" &&
 					Number.isInteger(index) &&
@@ -1709,17 +1709,36 @@ export function createWorld(input: Simulation) {
 					index < flags.length,
 				"region.index",
 			);
+			assignments.set(b.id, index);
 		}
 		const contacts = querySpheres(maxPairs, predict);
-		const words = new Uint32Array(1 + flags.length + 2 * contacts.length);
-		words[0] = flags.length;
+		return { contacts, active: propagate(assignments, flags, contacts) };
+	}
+	function propagate(
+		regions: ReadonlyMap<string, number>,
+		flags: boolean[],
+		contacts: readonly (readonly [string, string])[],
+	) {
+		const links = state().links;
+		const count = flags.length;
+		// A thermal endpoint outside the sphere partition stays awake.
+		const external = Number(links.length > 0);
+		const words = new Uint32Array(
+			1 + count + external + 2 * (contacts.length + links.length),
+		);
+		words[0] = count + external;
 		words.set(flags.map(Number), 1);
-		let offset = 1 + flags.length;
+		let offset = 1 + count;
+		if (external) words[offset++] = 1;
 		for (const [a, b] of contacts) {
-			words[offset++] = assignments.get(a)!;
-			words[offset++] = assignments.get(b)!;
+			words[offset++] = regions.get(a)!;
+			words[offset++] = regions.get(b)!;
 		}
-		return { contacts, active: Array.from(wakeRegions(words), Boolean) };
+		for (const { from, to } of links) {
+			words[offset++] = regions.get(from) ?? count;
+			words[offset++] = regions.get(to) ?? count;
+		}
+		return Array.from(wakeRegions(words).subarray(0, count), Boolean);
 	}
 	function createSphereRouter(
 		initial: ReadonlyMap<string, number>,
@@ -1797,9 +1816,12 @@ export function createWorld(input: Simulation) {
 				} catch (cause) {
 					throw new WorldInputError("region.handoff", { cause });
 				}
+				const active = Array.from(result.subarray(0, regionCount), Boolean);
 				const plan = {
 					tick: now,
-					active: Array.from(result.subarray(0, regionCount), Boolean),
+					active: state().links.length
+						? propagate(owners, active, pairs)
+						: active,
 					contacts: pairs.map(([a, b], i) => ({
 						a,
 						b,

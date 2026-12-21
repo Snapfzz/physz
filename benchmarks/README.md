@@ -240,6 +240,10 @@ Run `cargo test -p physz-core --lib translating_face` and, after building the SD
 
 Use `sweepPinnedFaces: "rounded"` with the same translation restriction. Run the preceding Rust and SDK checks. With 25 mm layer thickness and a 30 mm lateral offset from a finite edge, the entry height is 40 mm. Moving from +100 to −100 mm relative height gives 67.2 mm outward lateral and 89.6 mm upward correction. Reverse the motion to check the opposite side. The Rust corner case splits the lateral offset into 18 and 24 mm. Check the continuation beyond an endpoint, tangency at 50 mm, and travel through two edges in either winding. The first entered edge must stop the latter path at x = −50 mm.
 
+### Initial boundary overlap
+
+Rounded sweeps now select revision 19. Use 012b2ed to replay revision 18 recordings. With the same commands as the translating face controls, place the vertex 18 mm beyond an edge and 24 mm above or below its plane. At 50 mm clearance the initial residual is 20 mm. Require another 12 mm outward and 16 mm away from the plane while preserving motion along the edge. The SDK checks residual depth, pin error and replay on both sides. Rust also checks a corner, a separating endpoint and a nearby face-interior contact that must remain normal to the face.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

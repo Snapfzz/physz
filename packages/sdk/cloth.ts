@@ -316,7 +316,7 @@ export function fabricSystem(input: Pattern): Plugin {
 		phase: "deformation",
 		revision:
 			spec.sweepPinnedFaces === "rounded"
-				? "18"
+				? "19"
 				: spec.sweepPinnedFaces
 					? "17"
 					: spec.measureSelfSurface

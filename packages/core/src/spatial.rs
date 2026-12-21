@@ -981,7 +981,7 @@ pub fn translating_triangle(input: [f64; 13]) -> Option<[f64; 3]> {
     let sub = |a: [f64; 3], b: [f64; 3]| std::array::from_fn::<_, 3, _>(|k| a[k] - b[k]);
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let a = [0.; 3];
-    for (p, q) in [(a, b), (b, c), (c, a)] {
+    for (p, q, opposite) in [(a, b, c), (b, c, a), (c, a, b)] {
         let u = sub(start, p);
         let v = sub(end, p);
         let corner = sweep_hit(u, v, input[0])?;
@@ -999,6 +999,23 @@ pub fn translating_triangle(input: [f64; 13]) -> Option<[f64; 3]> {
         let axis = edge.map(|x| x / length);
         let (s0, s1) = (dot(u, axis), dot(v, axis));
         let radial = |x, h: f64| sub(x, axis.map(|k| h * k));
+        // A sweep skips initial penetration. The clamped point is closest
+        // on this segment. Its normal supports the entire triangle only
+        // when the remaining corner is also behind its tangent plane.
+        let along = s0.clamp(0., length);
+        let offset = radial(u, along);
+        let distance = offset[0].hypot(offset[1]).hypot(offset[2]);
+        if distance > 0.
+            && distance < input[0]
+            && dot(offset, radial(sub(opposite, p), along)) <= 0.
+        {
+            let normal = offset.map(|x| x / distance);
+            let deficit = input[0] - dot(normal, radial(v, along));
+            if !deficit.is_finite() {
+                return None;
+            }
+            return Some(normal.map(|x| x * deficit.max(0.)));
+        }
         let hit = sweep_hit(radial(u, s0), radial(v, s1), input[0])?;
         let axial = (1. - hit.0) * s0 + hit.0 * s1;
         if hit.0 < best.0 && (0.0..=length).contains(&axial) {
@@ -1048,4 +1065,25 @@ fn translating_face_first_entry() {
         0.05, 0.5, -0.05, 0.1, 0.5, -0.05, -0.1, 1., 0., 0., 0., 1., 0.,
     ];
     assert_eq!(translating_triangle(tangent), Some([0.; 3]));
+}
+
+#[test]
+fn translating_face_initial_boundary() {
+    let mut edge = [
+        0.05, 0.4, -0.018, 0.024, 0.6, -0.018, 0.024, 1., 0., 0., 0., 1., 0.,
+    ];
+    let [x, y, z] = translating_triangle(edge).unwrap();
+    assert!(x.abs() < 1e-12 && (y + 0.012).abs() < 1e-12 && (z - 0.016).abs() < 1e-12);
+    edge[5] = -0.08;
+    assert_eq!(translating_triangle(edge), Some([0.; 3]));
+    let corner = [
+        0.05, -0.018, -0.024, 0., -0.018, -0.024, 0., 1., 0., 0., 0., 1., 0.,
+    ];
+    let [x, y, z] = translating_triangle(corner).unwrap();
+    assert!((x + 0.012).abs() < 1e-12 && (y + 0.016).abs() < 1e-12 && z.abs() < 1e-12);
+    let inside = [
+        0.05, 0.25, 0.01, 0.03, 0.25, 0.01, 0.03, 1., 0., 0., 0., 1., 0.,
+    ];
+    let [x, y, z] = translating_triangle(inside).unwrap();
+    assert!(x.abs() < 1e-12 && y.abs() < 1e-12 && (z - 0.02).abs() < 1e-12);
 }

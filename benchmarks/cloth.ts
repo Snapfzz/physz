@@ -412,6 +412,37 @@ assert.equal(
 	false,
 );
 legacy.dispose();
+for (const sign of [-1, 1]) {
+	const embedded = structuredClone(layers);
+	embedded.sweepPinnedFaces = "rounded";
+	embedded.pins = [0, 1, 2];
+	embedded.thicknessM = 0.025;
+	embedded.substeps = 1;
+	embedded.positions.splice(
+		3,
+		3,
+		[0.5, -0.018, 0.024 * sign],
+		[0.4, -0.2, 0.024 * sign],
+		[0.6, -0.2, 0.024 * sign],
+	);
+	const factory = () => createApplication(60, [fabricSystem(embedded)]);
+	const app = factory();
+	const residual = (frame: Frame) =>
+		(frame.state.cloth as { selfSurfacePenetrationM: number })
+			.selfSurfacePenetrationM;
+	assert.ok(Math.abs(residual(app.readState()) - 0.02) < 1e-12);
+	const frame = app.step();
+	const [x, y, z] = state(frame).positions[3];
+	assert.ok(
+		Math.abs(x - 0.5) < 1e-12 &&
+			Math.abs(y + 0.03) < 1e-12 &&
+			Math.abs(z - 0.04 * sign) < 1e-12,
+	);
+	assert.ok(residual(frame) < 1e-12);
+	assert.equal(state(frame).pinErrorM, 0);
+	verifyReplay(factory, app.recording(), [frame]);
+	app.dispose();
+}
 for (const sign of [1, -1]) {
 	const edge = structuredClone(layers);
 	edge.sweepPinnedFaces = "rounded";

@@ -2670,6 +2670,25 @@ can cancel in a frame difference. The interframe uncertainty, trace error
 and surface film properties remain unresolved. The numerical regression
 does not establish physical acceptance or change the browser simulation.
 
+#### F93 salt water transfer control
+
+[Craeye et al., Fig. 4](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+provides another event from the same study. Use only observations (a)
+at 760 ms and (c) at 880 ms. The printed prediction was visible during
+manual tracing but supplied no points. On the 1250 × 1617 page raster
+crop 500 × 360 from x=640, y=600. Both panels span 60–200 mm across
+x=68–481. Approximate zero slope by y=59 and y=290–291 respectively,
+using 36 pixels per 0.05 slope. Endpoint picks anchor the zero lines.
+Interpolate between picks as for fresh water.
+
+Use the reported salt water tension 60 dyn/cm (0.060 N/m). Retain the
+assumed density 1000 kg/m³, viscosity, window and 1200 rad/m cutoff from
+the control. Stationary signed slope RMSE was 0.0142528 versus 0.0040183
+and 0.0040221 on the coarse and fine grids. Both predicted minima and
+the traced minimum fell at 139 mm on the 1 mm grid. This separate event
+tests propagation only. Tracing uncertainty, density, damping and timing
+remain unresolved. No independent lab replication or source fit is claimed.
+
 ### 2026-12-22 · F93 uniform surface receipt sampling
 
 Query "Shima 2009 super droplet method multiplicity liquid water volume".

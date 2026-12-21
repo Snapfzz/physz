@@ -65,6 +65,18 @@ fn timeline_v1() {
     assert!(!bounded.enqueue(2));
 }
 
+/// Application entry point. Reject oversized requests before calling the host.
+pub fn replay_bounded<E>(
+    ticks: u32,
+    limit_error: impl FnOnce() -> E,
+    frame: impl FnMut(u32) -> Result<bool, E>,
+) -> Result<u32, E> {
+    if ticks > 1_000_000 {
+        return Err(limit_error());
+    }
+    replay(ticks, frame)
+}
+
 /// Fixed replay protocol. Hosts publish a committed frame for each requested
 /// tick and report whether its observables match. Zero means all matched.
 pub fn replay<E>(ticks: u32, mut frame: impl FnMut(u32) -> Result<bool, E>) -> Result<u32, E> {
@@ -84,15 +96,15 @@ fn replay_v1() {
             .map(|s| s.parse().unwrap())
             .collect();
         let mut calls = 0;
-        let result = replay(v[0], |tick| {
+        let result = replay_bounded(v[0], || 3, |tick| {
             calls += 1;
             assert_eq!(tick, calls);
             if tick == v[2] {
-                return Err(());
+                return Err(2);
             }
             Ok(tick != v[1])
         });
-        assert_eq!(result.ok(), (v[3] != 2).then_some(v[4]));
+        assert_eq!(result, if v[3] >= 2 { Err(v[3]) } else { Ok(v[4]) });
         assert_eq!(calls, v[5]);
     }
 }

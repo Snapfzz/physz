@@ -103,10 +103,14 @@ export const createTimeline: () => {
 	free(): void;
 } = () => CommandTimeline.empty();
 
-export const replayFrames: (
+export function replayFrames(
 	ticks: number,
 	host: { frame(tick: number): boolean },
-) => number = replay_frames;
+): number {
+	if (!Number.isInteger(ticks) || ticks < 0 || ticks > 0xffffffff)
+		throw RangeError("Invalid tick count");
+	return replay_frames(ticks, host);
+}
 
 export const createMotion: () => {
 	pairs(rows: Float64Array | undefined): Float64Array;

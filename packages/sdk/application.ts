@@ -512,6 +512,7 @@ function runReplay(
 			? undefined
 			: Array.from(expected, (f) => JSON.stringify(copy(f)));
 	const app = create();
+	let result: Frame;
 	try {
 		const initial = app.recording();
 		if (initial.identity !== identity) throw Error("Configuration mismatch");
@@ -531,10 +532,17 @@ function runReplay(
 			},
 		});
 		if (first) throw Error("Divergence at tick " + first);
-		return app.readState();
-	} finally {
-		app.dispose();
+		result = app.readState();
+	} catch (fault) {
+		try {
+			app.dispose();
+		} catch (cleanup) {
+			throw new AggregateError([fault, cleanup], "Replay and disposal failed");
+		}
+		throw fault;
 	}
+	app.dispose();
+	return result;
 }
 export function verifyReplay(
 	create: () => Application,

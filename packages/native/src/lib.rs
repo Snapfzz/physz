@@ -479,10 +479,7 @@ mod ffi {
         boundary(|| {
             check(first)?;
             let callback = frame.ok_or(Error::Pointer)?;
-            if ticks > 1_000_000 {
-                return Err(Error::Limit);
-            }
-            let result = physz_core::timeline::replay(ticks, |tick| {
+            let result = physz_core::timeline::replay_bounded(ticks, || Error::Limit, |tick| {
                 // SAFETY: synchronous callback and context stay live throughout replay.
                 match unsafe { callback(host, tick) } {
                     1 => Ok(true),

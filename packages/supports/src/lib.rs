@@ -154,10 +154,11 @@ mod replay_driver {
     const HOST: &str = "export interface ReplayHost { frame(tick: number): boolean; }";
     #[wasm_bindgen]
     pub fn replay_frames(ticks: u32, host: &Host) -> Result<u32, JsValue> {
-        if ticks > 1_000_000 {
-            return Err(JsValue::from_str("Invalid workload"));
-        }
-        physz_core::timeline::replay(ticks, |tick| host.frame(tick))
+        physz_core::timeline::replay_bounded(
+            ticks,
+            || JsValue::from_str("Invalid workload"),
+            |tick| host.frame(tick),
+        )
     }
 }
 

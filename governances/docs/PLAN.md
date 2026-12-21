@@ -42,8 +42,8 @@ Owner: PhysZ maintainers. Implementation bdd6a13 and lifecycle checks d77e36a. S
 | F57 | Resolve versioned material profiles | F56 | APP-3 | [Sand and padding limits](../../benchmarks/fixtures/material-v1.txt) across Rust, WASM and C · per-world overrides |
 | F58 | Schedule a physics pipeline | F55,F56 | APP-4 | [Full-batch command routing and replay](../../benchmarks/framework.ts), loads, contacts, deformation, committed events |
 | F59 | Register independent plugins | F58 | APP-5 | External consumer composes thermal and mechanics providers · [Dependency and callback isolation](../../benchmarks/framework.ts) |
-| F60 | Run without graphics | F59 | APP-6 | Batch process and interactive host agree |
-| F61 | Replay inputs across domains | F58 | APP-7 | Same inputs across frame schedules, first divergent tick |
+| F60 | Run without graphics | F59 | APP-6 | [Headless and interactive equivalence](../../benchmarks/framework.ts) at 30, 60 and 120 fps |
+| F61 | Replay inputs across domains | F58 | APP-7 | [Bounded replay](../../benchmarks/fixtures/replay-driver-v1.txt), first divergent tick and [cleanup failures](../../benchmarks/framework.ts) |
 | F62 | Observe state and failures | F61 | APP-8 | Energy, validation failure, tick timing, event counts |
 | F63 | Connect breakable supports to the SDK | F26,F59 | APP-9 | Alternate anchors and duplicate hits through the Rust bridge |
 | F64 | Verify material and mechanics responses | F57,F62 | APP-10 | Shot and bag fixtures, independent checks and timing. Verify [impact, rebound, sliding and rolling](../../packages/core/tests/projectile.rs) before material calibration. |

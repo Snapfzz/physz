@@ -550,7 +550,8 @@ for (const line of readFileSync(
 				return tick !== diverge;
 			},
 		});
-	if (status === 2) assert.throws(run, (e) => e === error);
+	if (status === 3) assert.throws(run, /Invalid workload/);
+	else if (status === 2) assert.throws(run, (e) => e === error);
 	else assert.equal(run(), first);
 	assert.equal(calls, count);
 }
@@ -588,6 +589,37 @@ assert.throws(
 		}),
 	/observer stopped/,
 );
+
+for (const ticks of [-1, 1.5, 2 ** 32 + 1])
+	assert.throws(() => replayFrames(ticks, { frame: () => true }), RangeError);
+const primary = Error("observer fault");
+const secondary = Error("cleanup fault");
+let releases = 0;
+assert.throws(
+	() =>
+		replay(
+			() => {
+				const q = makeQueue();
+				return {
+					...q,
+					dispose() {
+						q.dispose();
+						releases++;
+						throw secondary;
+					},
+				};
+			},
+			recording,
+			() => {
+				throw primary;
+			},
+		),
+	(e) =>
+		e instanceof AggregateError &&
+		e.errors[0] === primary &&
+		e.errors[1] === secondary,
+);
+assert.equal(releases, 1);
 
 const nested = { n: 1 };
 const shallow = Object.freeze({ nested });

@@ -467,13 +467,12 @@ int main(void) {
         test.calls=0;
         uint32_t actual=999;
         int status=physz_v1_replay_frames(ticks,&test,compare_frame,&actual);
-        assert(status==(verdict==2?PHYSZ_STEP:PHYSZ_OK));
-        assert(actual==(verdict==2?999:first) && calls==test.calls);
+        assert(status==(verdict==3?PHYSZ_LIMIT:verdict==2?PHYSZ_STEP:PHYSZ_OK));
+        assert(actual==(verdict>=2?999:first) && calls==test.calls);
         count++;
     }
-    assert(feof(rows) && count==7);
+    assert(feof(rows) && count==9);
     fclose(rows);
-    assert(physz_v1_replay_frames(1000001,&test,compare_frame,&first)==PHYSZ_LIMIT);
     assert(physz_v1_replay_frames(1,&test,NULL,&first)==PHYSZ_POINTER);
     uint32_t abi = 0;
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);

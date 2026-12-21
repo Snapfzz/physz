@@ -263,3 +263,35 @@ fn resident_partition_invariance() {
     }
     assert!(solve(5, &bodies, &BTreeMap::new(), 2, 64, 1e-12).is_none());
 }
+
+#[test]
+fn resident_disconnected_groups() {
+    let mut bodies = BTreeMap::new();
+    let mut owners = BTreeMap::new();
+    for (id, worker, x, y, vy) in [
+        (1, 10, 0., 0., 2.),
+        (2, 10, 0., 2., 0.),
+        (3, 10, 8., 0., 0.),
+        (4, 20, 8., 2., -4.),
+        (5, 30, 20., 0., 0.),
+    ] {
+        bodies.insert(
+            id,
+            SphereState {
+                sphere: [x, y, 0., 1.],
+                mass_kg: 1.,
+                velocity_mps: [0., vy, 0.],
+            },
+        );
+        owners.insert(id, worker);
+    }
+    let solve = ContactExchange::solve_resident;
+    let result = solve(1, &bodies, &owners, 2, 1, 1e-12).unwrap();
+    assert_eq!(result.len(), 2);
+    assert_eq!((result[0].worker, result[1].worker), (10, 20));
+    let expected = [(1, [0., -1., 0.]), (2, [0., 1., 0.]), (3, [0., -2., 0.])];
+    assert_eq!(result[0].impulses, expected);
+    assert_eq!(result[1].impulses, [(4, [0., 2., 0.])]);
+    bodies.get_mut(&5).unwrap().mass_kg = 0.;
+    assert!(solve(1, &bodies, &owners, 2, 1, 1e-12).is_none());
+}

@@ -940,3 +940,10 @@ failed the chain as expected. Reproduce with
 `cargo test -p physz-core normal_projection`. Retain as experimental
 until independent review by mechanics maintainers in 2027 Q1 or earlier
 on a conservation failure. Revert to explicit solver submissions if needed.
+
+At 56c8ea9 the resident coordinator retained the same normal projection
+and expanded the constraint set to include local contacts. All 27 worker
+assignments of the analytic chain produced identical per-generation
+impulse bits. Reproduce with `cargo test -p physz-core resident_partition`.
+This checks routing invariance under fixed generation IDs, without
+establishing permutation invariance or parallel solver performance.

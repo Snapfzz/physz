@@ -357,7 +357,16 @@ torques, solve coupled islands or guarantee delivery after worker failure.
 
 ### Normal projection v1
 
-Experimental Rust callers can use
+For a complete snapshot use the experimental Rust API
+`ContactExchange::solve_resident(tick, &bodies, &owners, limit, sweeps, tolerance_mps)`.
+Supply two BTreeMaps with identical nonzero generation keys, mapping to
+`SphereState` and worker ID respectively. The coordinator indexes all
+resident spheres together and charges local and cross-worker pairs to
+one limit. It returns next-tick inboxes only for workers participating
+in contacts. An absent inbox means no contact contribution. The host
+retains responsibility for integration. The solve runs centrally.
+
+For explicitly scheduled seams, experimental Rust callers can use
 `ContactExchange::solve_normals(tick, &mut slots, &bodies, sweeps, tolerance_mps)`
 in place of manual submissions and frame commit. Supply all interacting
 seams with no previous responses. Key each `SphereState` by generation

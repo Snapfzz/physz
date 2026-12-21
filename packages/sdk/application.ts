@@ -240,8 +240,8 @@ export function createApplication(
 	if (!Number.isInteger(hz) || hz < 1 || hz > 3600)
 		throw RangeError("Invalid tick rate");
 	const plan = order(plugins);
-	const identity = JSON.stringify({
-		schema: 1,
+	const configuration = {
+		schema: 2,
 		runtime: "0.0.1",
 		maxCatchUp,
 		hz,
@@ -252,7 +252,9 @@ export function createApplication(
 			requires: p.requires,
 			config: p.config,
 		})),
-	});
+	};
+	let initialState: State | undefined;
+	let identity: string | undefined;
 	const systems = new Map<string, System>();
 	const listeners = new Set<(frame: Frame, previous: Frame) => void>();
 	let delivering = false,
@@ -294,6 +296,7 @@ export function createApplication(
 			errors.push(e);
 		}
 		log.length = 0;
+		initialState = identity = undefined;
 		if (!resetting || errors.length) listeners.clear();
 		if (errors.length) throw new AggregateError(errors, "Disposal failed");
 	}
@@ -322,6 +325,8 @@ export function createApplication(
 				initial[p.id] = copy(s.initial);
 			}
 			frame = copy({ tick: 0, state: initial, events: [] });
+			initialState = frame.state;
+			identity = undefined;
 			running = false;
 		} catch (e) {
 			running = false;
@@ -536,6 +541,10 @@ export function createApplication(
 		},
 		recording() {
 			idle();
+			if (identity === undefined) {
+				identity = JSON.stringify({ ...configuration, initialState });
+				initialState = undefined;
+			}
 			return { identity, ticks: frame.tick, commands: log.slice() };
 		},
 		metrics() {
@@ -596,7 +605,26 @@ function runReplay(
 	let result: Frame;
 	try {
 		const initial = app.recording();
-		if (initial.identity !== identity) throw Error("Configuration mismatch");
+		if (initial.identity !== identity) {
+			// Only schema 1 omitted tick zero. Never downgrade a schema 2 recording.
+			const config = JSON.parse(initial.identity);
+			if (config.schema !== 2) throw Error("Configuration mismatch");
+			delete config.initialState;
+			if (identity !== JSON.stringify({ ...config, schema: 1 })) {
+				let saved;
+				try {
+					saved = JSON.parse(identity);
+				} catch {
+					throw Error("Configuration mismatch");
+				}
+				if (saved?.schema === 2) {
+					delete saved.initialState;
+					if (JSON.stringify(config) === JSON.stringify(saved))
+						throw Error("Divergence at tick 0");
+				}
+				throw Error("Configuration mismatch");
+			}
+		}
 		if (initial.ticks !== 0 || initial.commands.length !== 0)
 			throw Error("Expected fresh application");
 		for (const command of inputs) app.enqueue(command);

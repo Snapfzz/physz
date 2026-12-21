@@ -702,6 +702,59 @@ const original = makeQueue();
 const reference = [original.step(), original.step(), original.step()];
 const recording = original.recording();
 original.dispose();
+{
+	let seed = 1;
+	let updates = 0;
+	let releases = 0;
+	const factory = () =>
+		createApplication(60, [
+			{
+				...probe("seed"),
+				create: () => ({
+					initial: { seed },
+					update() {
+						updates++;
+						return 0;
+					},
+					dispose() {
+						releases++;
+					},
+				}),
+			},
+		]);
+	const source = factory();
+	const zero = source.recording();
+	source.step();
+	const saved = JSON.parse(JSON.stringify(source.recording()));
+	seed = 2;
+	source.reset();
+	const rebuilt = source.recording();
+	source.dispose();
+	for (const capture of [zero, saved]) {
+		assert.throws(() => replay(factory, capture), /Divergence at tick 0/);
+	}
+	assert.equal(updates, 1);
+	assert.equal(releases, 4);
+	assert.deepEqual(replay(factory, rebuilt).state.seed, { seed: 2 });
+	const legacy = JSON.parse(saved.identity);
+	assert.equal(legacy.schema, 2);
+	assert.deepEqual(legacy.initialState.seed, { seed: 1 });
+	delete legacy.initialState;
+	assert.throws(
+		() => replay(factory, { ...saved, identity: JSON.stringify(legacy) }),
+		/Divergence at tick 0/,
+	);
+	legacy.schema = 1;
+	assert.equal(
+		replay(factory, { ...saved, identity: JSON.stringify(legacy) }).tick,
+		1,
+	);
+	legacy.hz = 120;
+	assert.throws(
+		() => replay(factory, { ...saved, identity: JSON.stringify(legacy) }),
+		/Configuration mismatch/,
+	);
+}
 const missingFrame = reference.slice();
 Reflect.deleteProperty(missingFrame, "1");
 let replayCreations = 0;

@@ -229,3 +229,22 @@ console.log(scene.result.missing);
 ```
 
 The host supplies local observations independently of the simulation profile. The source rule still needs loose leaves and agitation. Even when both are present, hearing requires separate evidence about the path and listener. TypeScript callers reading rule-specific fields should narrow the result by model or scope.
+
+### Application recordings
+
+Persist the complete result of `app.recording()` together with the matching
+build and provider configuration. Identity schema 2 includes the public
+tick-zero state. A reset captures a fresh initial state. The SDK retains
+the initial snapshot until the first recording, then caches the serialized
+identity. Allow storage for that snapshot in addition to the command log.
+
+Replay uses fresh factories and compares the initial JSON state before
+submitting commands. A mismatch reports `Divergence at tick 0`. Provide
+seeds and other hidden inputs through versioned provider configurations.
+Keep JSON key order stable. Private solver memory is outside the recording.
+
+Schema 1 recordings can still replay against an exact configuration match
+but lack tick-zero evidence. To migrate, use the original initial conditions
+and build to recover a reference trace. Recreate the world with the current
+SDK, compare initial state and subsequent frames, then save a new recording.
+Retain the original if the starting conditions cannot be recovered.

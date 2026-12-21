@@ -3,12 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(i64)]
 pub enum Representation {
-    Body,
-    Droplet,
-    Particle,
-    MeshElement,
-    Cell,
+    Body = 0,
+    Droplet = 1,
+    Particle = 2,
+    MeshElement = 3,
+    Cell = 4,
 }
 
 /// Fixed-point millionths of kg, J and kg m/s (x, y, z), respectively.
@@ -182,5 +183,90 @@ impl Ledger {
         }
         self.tick = end;
         Ok(receipts)
+    }
+}
+
+// Binding v1 uses signed 64-bit words so JS callers can preserve fixed point via BigInt64Array.
+fn inventory(words: &[i64]) -> Inventory {
+    Inventory {
+        mass: words[0],
+        energy: words[1],
+        momentum: [words[2], words[3], words[4]],
+    }
+}
+
+fn decode(words: &[i64]) -> Option<Record> {
+    use Representation::*;
+    Some(Record {
+        owner: words[0].try_into().ok()?,
+        revision: words[1].try_into().ok()?,
+        kind: match words[2] {
+            0 => Body,
+            1 => Droplet,
+            2 => Particle,
+            3 => MeshElement,
+            4 => Cell,
+            _ => return None,
+        },
+        count: words[3].try_into().ok()?,
+        resolution_um: words[4].try_into().ok()?,
+        inventory: inventory(&words[5..10]),
+        uncertainty: inventory(&words[10..15]),
+    })
+}
+
+/// The private inner ledger only holds records representable by the binding.
+pub struct PackedLedger(Ledger);
+
+impl PackedLedger {
+    pub fn new(words: &[i64]) -> Option<Self> {
+        let (budget, data) = words.split_at_checked(5)?;
+        let (rows, tail) = data.as_chunks::<16>();
+        if !tail.is_empty() {
+            return None;
+        }
+        let initial = rows.iter().map(|row| Some((row[0].try_into().ok()?, decode(&row[1..])?))).collect::<Option<Vec<_>>>()?;
+        Some(Self(Ledger::new(inventory(budget), &initial).ok()?))
+    }
+
+    pub fn read(&self, parcel: i64) -> Option<[i64; 16]> {
+        let r = self.0.read(parcel.try_into().ok()?)?;
+        let mut out = [0; 16];
+        out[0] = self.0.tick() as i64;
+        out[1..].copy_from_slice(&Self::encode(r));
+        Some(out)
+    }
+
+    fn encode(r: Record) -> [i64; 15] {
+        let mut out = [0; 15];
+        out[..5].copy_from_slice(&[r.owner as i64, r.revision as i64, r.kind as i64, r.count as i64, r.resolution_um as i64]);
+        out[5..10].copy_from_slice(&r.inventory.components());
+        out[10..].copy_from_slice(&r.uncertainty.components());
+        out
+    }
+
+    pub fn commit(&mut self, words: &[i64]) -> Option<Vec<i64>> {
+        let (interval, data) = words.split_at_checked(2)?;
+        let (rows, tail) = data.as_chunks::<22>();
+        if !tail.is_empty() {
+            return None;
+        }
+        let mut changes = Vec::with_capacity(rows.len());
+        let mut output = Vec::with_capacity(rows.len() * 20);
+        for row in rows {
+            changes.push(Change {
+                parcel: row[0].try_into().ok()?,
+                from_owner: row[1].try_into().ok()?,
+                next: decode(&row[2..17])?,
+                flux: inventory(&row[17..]),
+            });
+        }
+        let receipts = self.0.commit(interval[0].try_into().ok()?, interval[1].try_into().ok()?, &changes).ok()?;
+        for receipt in receipts {
+            output.extend(Self::encode(receipt.previous));
+            // The validated absolute residual is bounded by the signed i64 budget.
+            output.extend(receipt.residual.map(|v| v as i64));
+        }
+        Some(output)
     }
 }

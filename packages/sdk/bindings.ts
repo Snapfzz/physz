@@ -8,6 +8,7 @@ import {
 	initSync,
 	MotionBuffer,
 	mass_properties,
+	ParcelLedger,
 	registry_edit,
 	replay_frames,
 	SuspendedBag,
@@ -146,3 +147,9 @@ export function suspendedBag(massKg: number, spring = 900, damping = 46) {
 		},
 	};
 }
+
+export const createParcelLedger: (initial: BigInt64Array) => {
+	read(parcel: bigint): BigInt64Array;
+	commit(words: BigInt64Array): BigInt64Array;
+	free(): void;
+} = ParcelLedger.create;

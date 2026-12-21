@@ -15,6 +15,19 @@ enum {
 /* Pointers must be aligned, live, non-overlapping and valid for the call.
    Handles belong to the creating thread. Zero is never a live handle. */
 PhysZStatus physz_negotiate(uint32_t minimum, uint32_t maximum, uint32_t *selected);
+/* Parcel ledger v1. Lengths in signed 64-bit words. Inventory = mass, energy,
+   momentum XYZ in millionths of SI units. Record = owner, revision, kind
+   (0 body, 1 droplet, 2 particle, 3 mesh element, 4 cell), count, resolution
+   in micrometers, inventory[5], uncertainty[5]. Create from budget[5] followed
+   by (parcel,record) rows. Read returns tick then record. Commit takes start,
+   end, then (parcel,from_owner,record,flux[5]) rows. Supply 20 output words per
+   change for previous record and signed residual[5]. Empty commit may use NULL
+   output. Rejected commits preserve state and output. */
+PhysZStatus physz_v1_ledger_create(const int64_t *words, uint32_t length, PhysZHandle *out);
+PhysZStatus physz_v1_ledger_read(PhysZHandle id, int64_t parcel, int64_t out[16]);
+PhysZStatus physz_v1_ledger_commit(PhysZHandle id, const int64_t *words, uint32_t length,
+    int64_t *out, uint32_t capacity);
+PhysZStatus physz_v1_ledger_destroy(PhysZHandle id);
 /* Suspended bag. Mass 15..100 kg, spring (0,10000] /s^2, damping (0,200] /s.
    Strike impulse (0,60] N s, height 0.92..1.48 m below pivot, offset +/-0.09 m.
    Advance 0..240 ticks at 240 Hz, zero reads state. Output swing and twist (rad),

@@ -20,6 +20,7 @@ enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 thread_local! {
+    static LEDGERS: RefCell<HashMap<u64, physz_core::ledger::PackedLedger>> = RefCell::new(HashMap::new());
     static BAGS: RefCell<HashMap<u64, physz_core::bag::Bag>> = RefCell::new(HashMap::new());
     static MOTION:RefCell<HashMap<u64,physz_thermal::WorldState>>=RefCell::new(HashMap::new());
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
@@ -48,6 +49,63 @@ fn check<T>(p: *const T) -> Result<()> {
 #[allow(unsafe_code)]
 mod ffi {
     use super::*;
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_create(words: *const i64, length: u32, out: *mut u64) -> i32 {
+        boundary(|| {
+            check(words)?;
+            check(out)?;
+            if length as usize > isize::MAX as usize / 8 { return Err(Error::Limit); }
+            // SAFETY: caller supplies length readable words.
+            let data = unsafe { std::slice::from_raw_parts(words, length as usize) };
+            let ledger = physz_core::ledger::PackedLedger::new(data).ok_or(Error::Preset)?;
+            let id = NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1)).map_err(|_| Error::Limit)?;
+            LEDGERS.with_borrow_mut(|all| all.insert(id, ledger));
+            // SAFETY: caller provides a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_read(id: u64, parcel: i64, out: *mut i64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            LEDGERS.with_borrow(|all| {
+                let row = all.get(&id).ok_or(Error::Handle)?.read(parcel).ok_or(Error::Step)?;
+                // SAFETY: caller provides sixteen writable words.
+                unsafe { out.cast::<[i64; 16]>().write(row) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_commit(id: u64, words: *const i64, length: u32, out: *mut i64, capacity: u32) -> i32 {
+        boundary(|| {
+            check(words)?;
+            if length as usize > isize::MAX as usize / 8 { return Err(Error::Limit); }
+            if length < 2 || !(length - 2).is_multiple_of(22) { return Err(Error::Preset); }
+            let required = (length - 2) / 22 * 20;
+            if capacity < required { return Err(Error::Short); }
+            if required > 0 { check(out)?; }
+            // SAFETY: caller supplies length readable words.
+            let data = unsafe { std::slice::from_raw_parts(words, length as usize) };
+            LEDGERS.with_borrow_mut(|all| {
+                let result = all.get_mut(&id).ok_or(Error::Handle)?.commit(data).ok_or(Error::Step)?;
+                if !result.is_empty() {
+                    // SAFETY: capacity was checked before committing. Output is separate from Rust storage.
+                    unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
+                }
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_ledger_destroy(id: u64) -> i32 {
+        boundary(|| LEDGERS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
+    }
 
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_bag_create(

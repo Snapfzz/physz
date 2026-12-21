@@ -413,7 +413,7 @@ function integrate(
 	hz: number,
 	motion: ReturnType<typeof createMotion>,
 	rebuild: boolean,
- solarActive:boolean,
+	solarActive: boolean,
 ) {
 	const active = s.bodies.filter(
 		(b) => b.positionM && b.orientation && b.source.role !== "static",
@@ -440,9 +440,10 @@ function integrate(
 	}
 	if (!s.links.length && !rebuild && !solarActive) return;
 	const byId = new Map<string, Body>();
-	for (const b of s.bodies) if(b.temperatureK!==null) byId.set(b.id, b);
- if (!s.links.length && !rebuild) return byId;
-	const thermal = rebuild || solarActive ? new Float64Array(s.links.length * 5) : undefined;
+	for (const b of s.bodies) if (b.temperatureK !== null) byId.set(b.id, b);
+	if (!s.links.length && !rebuild) return byId;
+	const thermal =
+		rebuild || solarActive ? new Float64Array(s.links.length * 5) : undefined;
 	if (thermal)
 		for (const [i, l] of s.links.entries()) {
 			const a = byId.get(l.from)!,
@@ -464,7 +465,7 @@ function integrate(
 		byId.get(l.from)!.temperatureK = pairs[i * 5];
 		byId.get(l.to)!.temperatureK = pairs[i * 5 + 1];
 	}
-return byId;
+	return byId;
 }
 
 function prepare(input: Simulation) {
@@ -811,12 +812,13 @@ function prepare(input: Simulation) {
 											: { ...b },
 									),
 								};
-						const bodies=integrate(
+						const bodies = integrate(
 							s,
 							gravity,
 							hz,
 							motion,
-							tick === 1 || edits.length > 0,tracks.size > 0,
+							tick === 1 || edits.length > 0,
+							tracks.size > 0,
 						);
 						if (bodies && tracks.size) {
 							for (const [id, track] of tracks) {

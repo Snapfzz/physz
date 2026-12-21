@@ -356,8 +356,8 @@ compare the resulting energy against the application tolerance.
 
 ### World solar heating
 
-The optional [Simulation.solar example](../../benchmarks/world.ts) uses one
-stationary thermal entity and the thermal-pairs@1 module. Tick zero corresponds
+The optional [Simulation.solar example](../../benchmarks/world.ts) uses stationary
+thermal entities and the thermal-pairs@1 module. Tick zero corresponds
 to startUnixS. The supplied source revision, location, local east-north-up
 directions, irradiance, losses and terrain apply through endUnixS (exclusive).
 The grid runs east by column and north by row. Direction vectors are local to
@@ -368,5 +368,10 @@ Rust computes the uniform per-tick budget once during preparation. After pair
 conduction, each step applies storedDeltaJ divided by constant heat capacity
 and emits a solar event with six energy fields in joules. A missing or replaced
 target, negative absolute temperature or expired coverage faults the step.
-Use a single interval with constant conditions. Dynamic source updates, phase
-changes and automatic sun tracking remain outside this API.
+Pass one interval or an array of intervals keyed by target. Each target must
+cover the same time range. Within a target, provide consecutive intervals
+in chronological order without overlap. Targets can switch at different times.
+The tick ending at an interval boundary uses the outgoing interval. Events
+follow the order in which targets first appear. Conditions remain constant
+within each interval. Supply changes in direction and irradiance explicitly.
+Live source updates, phase changes and automatic sun tracking remain open.

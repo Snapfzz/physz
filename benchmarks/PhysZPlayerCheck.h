@@ -1,5 +1,5 @@
 #pragma once
-#include "PhysZWorld.h"
+#include "PhysZBag.h"
 #include "PhysZFixture.h"
 #include <cmath>
 
@@ -29,6 +29,34 @@ inline int PhysZPlayerCheck()
         if (i%2 == 0) {
             PHYSZ_REQUIRE(world.Close() == PHYSZ_OK && world.Close() == PHYSZ_OK);
             PHYSZ_REQUIRE(world.Step() == PHYSZ_INVALID_HANDLE);
+        }
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        SuspendedBag bag;
+        BagState hit{};
+        PHYSZ_REQUIRE(bag.Open(0, 900, 46) == PHYSZ_PRESET);
+        PHYSZ_REQUIRE(bag.Open(35, 900, 46) == PHYSZ_OK);
+        PHYSZ_REQUIRE(bag.Open(35, 900, 46) == PHYSZ_LIMIT);
+        PHYSZ_REQUIRE(bag.Strike(36, 120, 4*side) == PHYSZ_OK);
+        PHYSZ_REQUIRE(bag.Advance(-1, hit) == PHYSZ_LIMIT);
+        PHYSZ_REQUIRE(bag.Advance(4294967297LL, hit) == PHYSZ_LIMIT);
+        PHYSZ_REQUIRE(bag.Advance(1, hit) == PHYSZ_OK);
+        const double dentCm = 100*3.6*(1-46.0/240)/240;
+        const double twist = 36*0.04/(35*0.0162)*(1-3.0/240)/240;
+        PHYSZ_REQUIRE(std::abs(hit.twistZRad - side*twist) < 1e-12);
+        PHYSZ_REQUIRE(hit.swingXRad > 0 && hit.centerCm.x == 0);
+        PHYSZ_REQUIRE(std::abs(hit.centerCm.y - 120*std::sin(hit.swingXRad)) < 1e-10);
+        PHYSZ_REQUIRE(std::abs(hit.centerCm.z + 120*std::cos(hit.swingXRad)) < 1e-10);
+        PHYSZ_REQUIRE(hit.heightBelowPivotCm == 120 && hit.offsetXCm == 4*side);
+        PHYSZ_REQUIRE(std::abs(hit.dentCm - dentCm) < 1e-10 && hit.peakCm == hit.dentCm);
+        Vector delta{};
+        PHYSZ_REQUIRE(bag.Displacement({4.0*side,-18,-120}, delta) == PHYSZ_OK);
+        PHYSZ_REQUIRE(delta.x == 0 && delta.z == 0 && std::abs(delta.y - dentCm) < 1e-10);
+        for (int j=0; j<20; ++j) PHYSZ_REQUIRE(bag.Advance(240, hit) == PHYSZ_OK);
+        PHYSZ_REQUIRE(std::abs(hit.swingXRad) < 0.01 && std::abs(hit.dentCm) < 0.01);
+        if (side > 0) {
+            PHYSZ_REQUIRE(bag.Close() == PHYSZ_OK && bag.Close() == PHYSZ_OK);
+            PHYSZ_REQUIRE(bag.Advance(0, hit) == PHYSZ_INVALID_HANDLE);
         }
     }
     return 0;

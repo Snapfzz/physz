@@ -1885,12 +1885,20 @@ for (const [index, spacingM] of [1, 0.5, 0.25, 0.125].entries()) {
 	}
 }
 
+for(const [site,source,ordinal,start,stride] of [
+["tbl",23,173,840,10],
+["dra",24,173,960,5],
+["dra",24,356,960,5],
+["gwn",25,173,960,5],
+["gwn",25,356,960,5],
+] as const){
 const readings = readFileSync(
-	"benchmarks/fixtures/surfrad-tbl23173.txt",
+	`benchmarks/fixtures/surfrad-${site}23${ordinal}.txt`,
 	"utf8",
 )
 	.trim()
 	.split("\n");
+const [latitudeDeg,longitudeDeg]=readings.shift()!.split(" ").map(Number);
 assert.equal(readings.length, 49);
 const residuals: number[] = [];
 for (const [index, line] of readings.entries()) {
@@ -1907,7 +1915,7 @@ for (const [index, line] of readings.entries()) {
 		diffuseHorizontalWm2,
 		qf,
 	] = row;
-	assert.equal(hour * 60 + minute, 840 + 10 * index);
+	assert.equal(hour * 60 + minute, start + stride * index);
 	if (
 		qg ||
 		qd ||
@@ -1915,12 +1923,12 @@ for (const [index, line] of readings.entries()) {
 		Math.min(global, directNormalWm2, diffuseHorizontalWm2) < 0
 	)
 		continue;
-	const endUnixS = Date.UTC(2023, 5, 22, hour, minute) / 1000;
+	const endUnixS = Date.UTC(2023, 0, ordinal, hour, minute) / 1000;
 	const solar = {
 		...noon,
-		source: 23173,
-		latitudeDeg: 40.125,
-		longitudeDeg: -105.237,
+		source: source*1000+ordinal,
+		latitudeDeg,
+		longitudeDeg,
 		startUnixS: endUnixS - 60,
 		endUnixS,
 		directNormalWm2,
@@ -1946,5 +1954,6 @@ const mean = (values: number[]) =>
 	values.reduce((a, b) => a + b, 0) / values.length;
 const bias = mean(residuals);
 const mae = mean(residuals.map(Math.abs));
-console.log("SURFRAD tbl23173", residuals.length, bias, mae);
+console.log("SURFRAD",site,ordinal, residuals.length, bias, mae);
 assert(Math.abs(bias) <= 20 && mae <= 35);
+}

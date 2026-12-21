@@ -539,3 +539,14 @@ the predicted minus measured bias was −6.990 W/m² and MAE was 10.907 W/m².
 The one-second incident energy per square metre is numerically equal to
 the modelled mean flux because interval forcing is constant. These limits
 are project checks and do not express NOAA instrument uncertainty.
+
+## 2026-12-21 · F84 · Cross-site radiation
+
+Before fetching, extend the Table Mountain protocol to NOAA SURFRAD
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/)
+on 2023 days 173 and 356. Use station header coordinates and sample every
+five minutes from 16:00 through 20:00 UTC to cover daylight in both
+seasons. Keep all four strata separate. Require the same flags, at least
+40 of 49 usable samples, MAE ≤35 W/m² and absolute bias ≤20 W/m² per
+stratum. Mark insufficient coverage explicitly. No pooling or retuning.

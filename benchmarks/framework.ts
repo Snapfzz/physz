@@ -934,3 +934,29 @@ for (const operation of ["reset", "step"] as const) {
 		assert.throws(() => target.readState(), /Disposed/);
 	}
 }
+
+for (const method of ["due", "commit"] as const) {
+	const timeline = createTimeline();
+	const proto = Object.getPrototypeOf(timeline);
+	timeline.free();
+	const original = proto[method];
+	const app = makeQueue();
+	const prior = app.step();
+	app.enqueue({ tick: 2, target: "q", value: 42 });
+	const stage = method === "due" ? "routing" : "commit";
+	const failure = Error(method);
+	try {
+		proto[method] = () => { throw failure; };
+		assert.throws(() => app.step(), (e) => e instanceof Error && e.cause === failure);
+	} finally {
+		proto[method] = original;
+	}
+	assert.deepEqual(app.metrics().faultContext, { tick: 2, provider: null, phase: null, stage });
+	assert.equal(app.readState(), prior);
+	assert.equal(app.metrics().commands, 0);
+	assert.throws(() => app.step(), new RegExp(stage + " at tick 2"));
+	app.reset();
+	assert.equal(app.metrics().faultContext, null);
+	assert.equal(app.step().tick, 1);
+	app.dispose();
+}

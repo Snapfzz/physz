@@ -13,6 +13,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 ### Radiation release evidence
 
 - [x] F80 / REGION-2 · Recompute all three timing biases from 342 observations in [release verification](../../benchmarks/solar-release.ts).
+- [x] F80 / REGION-2 · Reject drift in any of the seven original station files before accepting recomputed scores.
 - [ ] F80 / REGION-2 · Obtain independent instrument evidence for dra173, dra180 and gwn173. Retain the original quality mask and acceptance threshold.
 
 ### Next work in dependency order

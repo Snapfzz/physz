@@ -2846,3 +2846,17 @@ Loss was zero without viscosity. At 1e-6 m²/s the two losses were
 1.772e-7 and 8.005e-7 J/m². The integration uses the same Rust
 trajectory through WASM. Pressure is prescribed, so the check leaves
 atmospheric and bed energy accounting open.
+
+### F80 · Station window identity · 2026-12-22
+
+The World producer and release verifier read the same seven station
+files. Recomputing scores alone cannot detect a shared change in those
+inputs. The files match 0bb8e3c. Pin their SHA-256 values for closure v1
+and retain the strict release gate independently of the regression run.
+
+Searched NOAA GML station records and [problem notices](https://gml.noaa.gov/grad/surfrad/problems.html)
+for Desert Rock and Goodwin Creek instrument corrections in June 2023.
+The 2017 Desert Rock notice covers a different period. A PANGAEA search
+for June 2023 yielded a [December 2022 Desert Rock archive](https://doi.pangaea.de/10.1594/PANGAEA.956707)
+outside the window. Neither establishes a correction for the failed days.
+Keep the bias limits and measured references unchanged.

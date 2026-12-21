@@ -100,6 +100,38 @@ pub struct Motion {
 }
 
 impl Motion {
+    fn active_rows(rows: &[[f64; 14]]) -> Option<Vec<usize>> {
+            let mut active = Vec::new();
+            for (i, row) in rows.iter().enumerate() {
+                if row[3..6].iter().chain(&row[10..]).any(|&x| x != 0.) {
+                    active.push(i);
+                    if active.len() > rows.len() / 4 {
+                        break;
+                    }
+                }
+            }
+            (active.len() <= rows.len() / 4).then_some(active)
+        }
+
+    /// Move selected committed rows without integrating. Preserve relative order.
+    pub fn split(&mut self, mask: &[u32]) -> Option<Self> {
+        let rows = self.committed.as_chunks::<14>().0;
+        if self.staged || mask.len() != rows.len() || !mask.contains(&0)
+            || !mask.contains(&1) || mask.iter().any(|&bit| bit > 1) {
+            return None;
+        }
+        let mut parts = [Self::default(), Self::default()];
+        for (&bit, row) in mask.iter().zip(rows) {
+            parts[bit as usize].committed.extend_from_slice(row);
+        }
+        for part in &mut parts {
+            part.active = Self::active_rows(part.committed.as_chunks::<14>().0);
+        }
+        let [retained, moved] = parts;
+        *self = retained;
+        Some(moved)
+    }
+
     pub fn len_words(&self) -> usize {
         self.committed.len()
     }
@@ -155,16 +187,7 @@ impl Motion {
             }
         }
         if self.replacing {
-            let mut active = Vec::new();
-            for (i, row) in rows.iter().enumerate() {
-                if row[3..6].iter().chain(&row[10..]).any(|&x| x != 0.) {
-                    active.push(i);
-                    if active.len() > rows.len() / 4 {
-                        break;
-                    }
-                }
-            }
-            self.pending = (active.len() <= rows.len() / 4).then_some(active);
+            self.pending = Self::active_rows(rows);
         }
         let (contacts, tail) = beds.as_chunks::<3>();
         if !tail.is_empty() {

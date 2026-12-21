@@ -249,6 +249,35 @@ impl WorldState {
     pub fn at_boundary(&self, expected: u64) -> bool {
         self.tick == expected && !self.motion.is_staged()
     }
+    /// One bit per flight row, then two flight indices per isolated pair.
+    /// The host supplies the endpoint mapping in committed thermal row order.
+    pub fn split(&mut self, tick: u64, words: &[u32]) -> Option<Self> {
+        if !self.at_boundary(tick) {
+            return None;
+        }
+        let (mask, links) = words.split_at_checked(self.len_words() / 14)?;
+        let (edges, tail) = links.as_chunks::<2>();
+        if !tail.is_empty() || edges.len() != self.pair_words() / 5 {
+            return None;
+        }
+        let mut used = vec![false; mask.len()];
+        let mut parts = [Vec::new(), Vec::new()];
+        for (&[a, b], row) in edges.iter().zip(self.pairs.as_chunks::<5>().0) {
+            let side = *mask.get(a as usize)?;
+            if a == b || side != *mask.get(b as usize)? || used[a as usize] || used[b as usize] {
+                return None;
+            }
+            used[a as usize] = true;
+            used[b as usize] = true;
+            parts.get_mut(side as usize)?.extend_from_slice(row);
+        }
+        let motion = self.motion.split(mask)?;
+        let [retained, pairs] = parts;
+        self.pairs = retained;
+        self.staged = Vec::new();
+        Some(Self { tick, motion, pairs, ..Self::default() })
+    }
+
     pub fn len_words(&self) -> usize {
         self.motion.len_words()
     }
@@ -396,4 +425,39 @@ fn motion_worker_boundary() {
     .unwrap();
     assert_eq!(state.tick(), 2);
     assert!(state.at_boundary(2));
+}
+
+#[test]
+fn motion_split_v1() {
+    let mut state = WorldState::default();
+    let mut rows = [0.;84];
+    for (i,row) in rows.as_chunks_mut::<14>().0.iter_mut().enumerate() {
+        row[0] = i as f64;
+        row[9] = 1.;
+    }
+    let plan = [1,0,0,0,1,1,0,4,1,3];
+    state.stage(Some(&rows),60).unwrap();
+    assert!(state.split(0,&plan).is_none());
+    state.stage_pairs(Some(&[350.,250.,100.,100.,10.,400.,200.,100.,100.,20.])).unwrap();
+    assert!(state.commit());
+    assert!(state.split(0,&plan).is_none());
+    assert!(state.split(1,&plan[..9]).is_none());
+    for line in include_str!("../../../benchmarks/fixtures/motion-split-v1.txt").lines() {
+        let v: Vec<u32> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let split = state.split(1, &v[1..]);
+        assert_eq!(split.is_some(), v[0]==1);
+        if let Some(mut moved) = split {
+            for (part, ids) in [(&mut state,[1.,2.,3.]),(&mut moved,[0.,4.,5.])] {
+                assert!(part.at_boundary(1));
+                let body = part.stage(None,60).unwrap();
+                assert_eq!([body[0],body[14],body[28]],ids);
+                assert_eq!(part.stage_pairs(None).unwrap().len(),5);
+                assert!(part.commit());
+                assert!(part.at_boundary(2));
+            }
+        } else {
+            assert_eq!(state.len_words(),84);
+            assert_eq!(state.pair_words(),10);
+        }
+    }
 }

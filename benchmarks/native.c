@@ -332,7 +332,78 @@ static void check_motion_transfer(void) {
     assert(physz_v1_motion_resume(token,17,&destination)==PHYSZ_INVALID_HANDLE);
 }
 
+struct SplitRows {
+    uint64_t token;
+    double body[16][42], pair[16][5];
+};
+
+static void *receive_split(void *opaque) {
+    struct SplitRows *part = opaque;
+    PhysZHandle h = 0;
+    assert(physz_v1_motion_resume(part->token,1,&h)==PHYSZ_OK);
+    for(int i=0;i<16;i++){
+        assert(physz_v1_motion_stage(h,NULL,0,60,part->body[i],42)==PHYSZ_OK);
+        assert(physz_v1_motion_pairs(h,NULL,0,part->pair[i],5)==PHYSZ_OK);
+        assert(physz_v1_motion_commit(h)==PHYSZ_OK);
+    }
+    assert(physz_v1_motion_destroy(h)==PHYSZ_OK);
+    return NULL;
+}
+
+static void check_motion_split(void) {
+    double rows[84]={0}, pairs[10]={350,250,100,100,10,400,200,100,100,20};
+    double full[84], heat[10], local[42], remaining[5];
+    for(int i=0;i<6;i++){
+        rows[14*i]=i; rows[14*i+3]=i+1; rows[14*i+9]=1;
+        rows[14*i+11]=i; rows[14*i+13]=-9.81;
+    }
+    PhysZHandle h[2], moved=0;
+    for(int i=0;i<2;i++){
+        assert(physz_v1_motion_create(&h[i])==PHYSZ_OK);
+        assert(physz_v1_motion_stage(h[i],rows,84,60,full,84)==PHYSZ_OK);
+        assert(physz_v1_motion_pairs(h[i],pairs,10,heat,10)==PHYSZ_OK);
+        assert(physz_v1_motion_commit(h[i])==PHYSZ_OK);
+    }
+    FILE *file=fopen("benchmarks/fixtures/motion-split-v1.txt","r");
+    assert(file);
+    unsigned valid;
+    uint32_t mask[10];
+    int cases=0;
+    while(fscanf(file,"%u",&valid)==1){
+        for(int i=0;i<10;i++) assert(fscanf(file,"%" SCNu32,&mask[i])==1);
+        assert(physz_v1_motion_split(h[0],0,mask,10,&moved)==PHYSZ_STEP && !moved);
+        int status=physz_v1_motion_split(h[0],1,mask,10,&moved);
+        if(valid) assert(status==PHYSZ_OK && moved);
+        else assert(status==PHYSZ_STEP && !moved);
+        cases++;
+    }
+    assert(cases==8 && feof(file) && moved);
+    fclose(file);
+    struct SplitRows part={0};
+    assert(physz_v1_motion_park(moved,1,&part.token)==PHYSZ_OK);
+    pthread_t worker;
+    assert(!pthread_create(&worker,NULL,receive_split,&part));
+    assert(!pthread_join(worker,NULL));
+    for(int i=0;i<16;i++){
+        assert(physz_v1_motion_stage(h[1],NULL,0,60,full,84)==PHYSZ_OK);
+        assert(physz_v1_motion_pairs(h[1],NULL,0,heat,10)==PHYSZ_OK);
+        assert(physz_v1_motion_commit(h[1])==PHYSZ_OK);
+        assert(physz_v1_motion_stage(h[0],NULL,0,60,local,42)==PHYSZ_OK);
+        assert(physz_v1_motion_pairs(h[0],NULL,0,remaining,5)==PHYSZ_OK);
+        assert(physz_v1_motion_commit(h[0])==PHYSZ_OK);
+        int offsets[2]={0,0};
+        for(int j=0;j<6;j++){
+            double *data=mask[j]?part.body[i]:local;
+            assert(!memcmp(data+14*offsets[mask[j]]++,full+14*j,14*sizeof(double)));
+        }
+        assert(!memcmp(heat,part.pair[i],sizeof remaining));
+        assert(!memcmp(heat+5,remaining,sizeof remaining));
+    }
+    for(int i=0;i<2;i++) assert(physz_v1_motion_destroy(h[i])==PHYSZ_OK);
+}
+
 int main(void) {
+    check_motion_split();
     check_motion_transfer();
     check_shot();
     check_supports();

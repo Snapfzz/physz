@@ -193,7 +193,8 @@ export function replayFrames(
 	return replay_frames(ticks, host);
 }
 
-export const createMotion: () => {
+export interface MotionState {
+	split(tick: number, words: Uint32Array): MotionState;
 	pairs(rows: Float64Array | undefined): Float64Array;
 	stage_beds(
 		rows: Float64Array | undefined,
@@ -203,7 +204,8 @@ export const createMotion: () => {
 	stage(rows: Float64Array | undefined, hz: number): Float64Array;
 	commit(): boolean;
 	free(): void;
-} = () => MotionBuffer.empty();
+}
+export const createMotion: () => MotionState = () => MotionBuffer.empty();
 
 export const createBag: (
 	mass: number,

@@ -468,6 +468,30 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_split(
+        id: u64, tick: u64, words: *const u32, length: u32, out: *mut u64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            check(words)?;
+            if length as usize > isize::MAX as usize / 4 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: caller provides length readable words.
+            let plan = unsafe { std::slice::from_raw_parts(words, length as usize) };
+            MOTION.with_borrow_mut(|live| {
+                let source = live.get_mut(&id).ok_or(Error::Handle)?;
+                let new_id = fresh_id()?;
+                let moved = source.split(tick, plan).ok_or(Error::Step)?;
+                live.insert(new_id, moved);
+                // SAFETY: caller supplies a writable handle slot.
+                unsafe { out.write(new_id) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_motion_park(id: u64, tick: u64, out: *mut u64) -> i32 {
         boundary(|| {
             check(out)?;

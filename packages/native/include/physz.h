@@ -198,6 +198,12 @@ PhysZStatus physz_v1_motion_pairs(PhysZHandle id, const double *rows, uint32_t l
     double *out, uint32_t capacity);
 PhysZStatus physz_v1_motion_commit(PhysZHandle id);
 PhysZStatus physz_v1_motion_destroy(PhysZHandle id);
+/* One binary flag per flight row (1 moves), then two zero-based flight
+   indices per isolated thermal pair. Both partitions must be nonempty.
+   Both endpoints must stay together. Returns a new local handle, leaving
+   unselected rows on the original handle. Both retain the commit count. */
+PhysZStatus physz_v1_motion_split(PhysZHandle id, uint64_t tick,
+    const uint32_t *words, uint32_t length, PhysZHandle *out);
 /* Move a motion buffer and its thermal pairs between threads in one process.
    Tick starts at zero and counts successful commits. Park consumes the live
    handle only at a committed boundary. Resume consumes a token once and

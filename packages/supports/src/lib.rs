@@ -215,6 +215,12 @@ impl MotionBuffer {
     pub fn empty() -> Self {
         Self::default()
     }
+    pub fn split(&mut self, tick: f64, words: &[u32]) -> Result<MotionBuffer, String> {
+        if !(0.0..=9007199254740991.0).contains(&tick) || tick.fract() != 0. {
+            return Err("Invalid tick".into());
+        }
+        self.0.split(tick as u64, words).map(MotionBuffer).ok_or_else(|| "Invalid motion split".into())
+    }
     pub fn stage(&mut self, rows: Option<Vec<f64>>, hz: f64) -> Result<Vec<f64>, String> {
         Ok(self
             .0

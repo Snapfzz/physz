@@ -275,6 +275,10 @@ PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, ui
 PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Age s, viscosity m²/s, impulse N s, width m, dr m, count, dk rad/m, bands, angles. Output height m and slope per radius. */
 PhysZStatus physz_v1_ripple(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Seed, receiver, tick, seconds, x,z,width,depth,y (m), rain m3, budget <=4096.
+   Returns unsampled m3, count, then [receiver,tick,index,seconds,x,y,z,m3].
+   Capacity in doubles. Allocate 2 + 8*budget. No mutation on failure. */
+PhysZStatus physz_v1_arrivals(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* seed, stream, tick, substep, dt, tau, kx, kz, mean, sd, prior a,b then x,z pairs. Output a,b and samples. */
 PhysZStatus physz_v1_field(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* kx, kz, mean, sd, a, b then x,z pairs. Output one value per point. */

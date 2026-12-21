@@ -2599,3 +2599,32 @@ and 0.0146303. These are sensitivity probes. A shared impact-time offset
 can cancel in a frame difference. The interframe uncertainty, trace error
 and surface film properties remain unresolved. The numerical regression
 does not establish physical acceptance or change the browser simulation.
+
+### 2026-12-22 · F93 uniform surface receipt sampling
+
+Query "Shima 2009 super droplet method multiplicity liquid water volume".
+[Shima et al., QJRMS (2009)](https://doi.org/10.1002/qj.441) describe a
+particle representation for precipitation microphysics. This review used
+the abstract for context. No collision model, drop distribution or fall
+speed is inferred from that work. The [measured wave comparison](#f93-transfer-diagnostic)
+still leaves impact-source calibration open.
+
+At 7cbd113 the valley accepts interval depths and has no physical arrival
+records. The experimental [Rust sampler](../../packages/core/src/arrivals.rs)
+partitions an existing direct surface receipt V into N equal weights V/N.
+For uniform arrival rate, time stratum i has centroid (i + 0.5) dt/N.
+Sample horizontal coordinates in the declared rectangle using the existing
+field mixer addressed by seed, receiver, tick and index. Vertical position
+is the supplied planar surface. No sampling of lateral runoff is permitted.
+Never send a weight back to storage. Samples are quadrature points. They
+cannot identify a physical drop diameter or prescribe an impact impulse.
+
+In [arrivals-v1](../../benchmarks/fixtures/arrivals-v1.txt) a 20 ms
+interval with 40 mL yields 20 mL at 5 ms and 20 mL at 15 ms. Compare the
+position fingerprint across Rust, WASM and native C within 1e-14 m.
+The total and time centroids follow independently from uniform integration.
+Reject unrepresentable positive weights. Preserve the full receipt as
+unsampled at budget zero. Prioritize replay and conservation over visual
+density. Defer coupling until committed publication, rollback, trajectory
+alignment and source calibration have independent evidence. Rollback removes
+the optional sampler from consumers without changing water balance.

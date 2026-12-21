@@ -1352,6 +1352,15 @@ mod ffi {
         unsafe { packed_buffer::<6>(input, length, out, capacity, physz_core::waves::pressure) }
     }
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_arrivals(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        unsafe { packed_buffer::<11>(input, length, out, capacity, physz_core::arrivals::arrivals) }
+    }
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ripple(
         input: *const f64,
         length: u32,

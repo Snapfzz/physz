@@ -4,12 +4,12 @@
 use std::f64::consts::TAU;
 
 // SplitMix64 finalizer for simulation sample addressing.
-fn mix(mut x: u64) -> u64 {
+pub(crate) fn mix(mut x: u64) -> u64 {
     x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
     x ^ (x >> 31)
 }
-fn uniform(key: u64) -> f64 {
+pub(crate) fn uniform(key: u64) -> f64 {
     ((mix(key) >> 12) as f64 + 0.5) / 4503599627370496.
 }
 

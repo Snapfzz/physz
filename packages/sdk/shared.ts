@@ -1,6 +1,7 @@
 import { bytes } from "./linkbytes.js";
 import {
 	apply_energy,
+	arrivals,
 	bed_floor,
 	CommandTimeline,
 	canopy_shares,
@@ -428,6 +429,7 @@ export const runoffStep: (input: Float64Array) => Float64Array = runoff;
 export const erosionStep: (input: Float64Array) => Float64Array = erosion;
 export const wavesStep: (input: Float64Array) => Float64Array = waves;
 export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;
+export const rainArrivals: (input: Float64Array) => Float64Array = arrivals;
 export const rippleProfile: (input: Float64Array) => Float64Array = ripple;
 export const fieldStep: (input: Float64Array) => Float64Array = field;
 export const sampleField: (input: Float64Array) => Float64Array = field_sample;

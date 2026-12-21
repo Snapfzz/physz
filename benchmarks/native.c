@@ -1354,6 +1354,26 @@ int main(void) {
         }
     }
     fclose(rows);
+    rows=fopen("benchmarks/fixtures/arrivals-v1.txt","r");
+    assert(rows);
+    {
+        double input[11],out[18],expected;
+        for(int i=0;i<11;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        for(int i=0;i<18;i++) out[i]=999;
+        assert(physz_v1_arrivals(input,11,out,17)==PHYSZ_SHORT_BUFFER);
+        assert(physz_v1_arrivals(input,10,out,18)==PHYSZ_PRESET);
+        double volume=input[9];
+        input[9]=-1;
+        assert(physz_v1_arrivals(input,11,out,18)==PHYSZ_STEP);
+        for(int i=0;i<18;i++) assert(out[i]==999);
+        input[9]=volume;
+        assert(physz_v1_arrivals(input,11,out,18)==PHYSZ_OK);
+        for(int i=0;i<18;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-14);
+        }
+    }
+    fclose(rows);
     rows=fopen("benchmarks/fixtures/ripple-v1.txt","r");
     assert(rows);
     {

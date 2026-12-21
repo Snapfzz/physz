@@ -4,6 +4,7 @@ import {
 	erosionStep,
 	fieldStep,
 	pressureWaveStep,
+	rainArrivals,
 	rippleProfile,
 	runoffStep,
 	soilStep,
@@ -850,6 +851,18 @@ for (const rate of [60, 120, 240, 480]) {
 }
 assert.ok(previousError < 0.001);
 
+const receiptCase = readFileSync("benchmarks/fixtures/arrivals-v1.txt", "utf8")
+	.trim()
+	.split(/\s+/)
+	.map(Number);
+const receiptInput = new Float64Array(receiptCase.slice(0, 11));
+const arrivals = rainArrivals(receiptInput);
+assert.equal(arrivals.length, 18);
+for (const [i, x] of arrivals.entries())
+	assert(Math.abs(x - receiptCase[11 + i]) < 1e-14);
+assert.throws(() => rainArrivals(receiptInput.subarray(0, 10)));
+receiptInput[9] = -1;
+assert.throws(() => rainArrivals(receiptInput));
 const dropCase = readFileSync("benchmarks/fixtures/ripple-v1.txt", "utf8")
 	.trim()
 	.split(" ")

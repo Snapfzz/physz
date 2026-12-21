@@ -633,6 +633,7 @@ export {
 	fieldStep,
 	guidedBedStep,
 	pressureWaveStep,
+	rainArrivals,
 	rippleProfile,
 	wavesStep,
 } from "./shared.js";

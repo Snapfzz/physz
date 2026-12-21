@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -73,7 +73,10 @@ try {
 				assert.ok(Math.abs(values[1] + values[2] - 600) < 1e-9);
 				assert.ok(requests.includes("/runtime.js"));
 				const files = requests.slice().sort();
-				const bytes = files.reduce((sum, path) => sum + modules.get(path)!.length, 0);
+				const bytes = files.reduce(
+					(sum, path) => sum + modules.get(path)!.length,
+					0,
+				);
 				if (reference) {
 					assert.deepEqual(values, reference);
 					assert.ok(bytes < full);
@@ -83,7 +86,14 @@ try {
 					reference = values;
 					full = bytes;
 				}
-				results.push({ engine, version: browser.version(), entry, files, bytes, values });
+				results.push({
+					engine,
+					version: browser.version(),
+					entry,
+					files,
+					bytes,
+					values,
+				});
 			}
 		} finally {
 			await browser.close();

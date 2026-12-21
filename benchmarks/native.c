@@ -1354,6 +1354,14 @@ int main(void) {
         }
     }
     fclose(rows);
+    {
+        double rain[]={2,1000,0.001}, out[]={1,1,1,1};
+        assert(physz_v1_still_rain(rain,3,out,3)==PHYSZ_SHORT_BUFFER);
+        for(int i=0;i<4;i++) assert(out[i]==1);
+        assert(physz_v1_still_rain(rain,3,out,4)==PHYSZ_OK);
+        assert(fabs(out[0]-6.49)<0.13 && fabs(out[1]-750000/acos(-1))<1e-8);
+        assert(out[2]==out[0] && out[3]==0.5*out[0]*out[0]);
+    }
     rows=fopen("benchmarks/fixtures/arrivals-v1.txt","r");
     assert(rows);
     {

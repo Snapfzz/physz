@@ -9,6 +9,7 @@ import {
 	sampleField,
 	soilStep,
 	solveBasin,
+	stillRain,
 	storageBalance,
 } from "./shared.js";
 
@@ -736,6 +737,8 @@ export function soilPatch(config: {
 export function hillside(options: {
 	/** Optional planar receiver for passive arrivals-v1 records. */
 	arrivals?: {
+		/** Monodisperse terminal fall at reference air density, diagnostic only. */
+		stillAir?: { diameterMm: number; liquidKgM3: number };
 		seed: number;
 		receiver: number;
 		budget: number;
@@ -837,7 +840,19 @@ export function hillside(options: {
 			"arrival receiver",
 		);
 	}
+	function incoming(volumeM3: number): Record<string, Record<string, number>> {
+		if (receiver?.stillAir === undefined) return {};
+		const { diameterMm, liquidKgM3 } = receiver.stillAir;
+		numbers(diameterMm, liquidKgM3);
+		const [speedMps, equivalentDrops, downwardKgMps, energyJ] = stillRain(
+			new Float64Array([diameterMm, liquidKgM3, volumeM3]),
+		);
+		return {
+			incomingRain: { speedMps, equivalentDrops, downwardKgMps, energyJ },
+		};
+	}
 	const initial = {
+		...incoming(0),
 		...(receiver && { arrivals: [0, 0] }),
 		...(material && {
 			masses: bedM.flatMap(() => [material.availableKgPerCell, 0]),
@@ -937,6 +952,7 @@ export function hillside(options: {
 						lengthM,
 					} = receiver;
 					samples = {
+						...incoming(direct),
 						arrivals: Array.from(
 							rainArrivals(
 								new Float64Array([

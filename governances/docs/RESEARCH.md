@@ -2674,3 +2674,24 @@ solar-timing-v2 series. The release verifier recomputed 21 signed means
 from 342 station measurements and 1,026 modeled fluxes. All three failing
 rows reproduced the bd94c1b timing table to 0.001 W/m². This checks score
 arithmetic only. The same simulation supplies all three modeled series.
+
+### F93 · Still-air rain v1 · 2026-12-22
+
+Environment owner, revisit 2027-Q1. Searched AMS, Korean Meteorological
+Society and AMT for Gunn–Kinzer terminal speeds, Atlas density corrections
+and subterminal observations. Used [Table 1](https://j-komes.or.kr/_common/do.php?a=full&aidx=19213&b=22&bidx=1508)
+for the reproduced [1949 data](https://doi.org/10.1175/1520-0469(1949)006%3C0243:TTVOFF%3E2.0.CO;2).
+The [AMT retrieval, §3.2](https://amt.copernicus.org/articles/7/409/2014/amt-7-409-2014.pdf#page=4)
+gives the density-dependent fit. Set the density ratio to unity. With
+diameter D in mm, v = 9.65 − 10.3 exp(−0.6 D) m/s. For direct volume V
+and liquid density ρ, count = 6V/(π(D/1000)³), downward momentum = ρVv
+and incident kinetic energy = ρVv²/2. These are interval totals before
+splash, reflection or dissipation.
+
+Retain as an opt-in diagnostic. All 11 tabulated speeds from 1 to 3 mm
+agree within 2%. These measurements informed the fit, so this tests
+implementation only. [Bringi et al. (2018)](https://amt.copernicus.org/articles/11/1377/2018/)
+report broader, skewed distributions in strong gusts. Defer application
+to the windy valley pending independent size and speed records, density
+correction and a qualified impact source. Omit the option to recover
+the existing provider output. No water, impulse or wave work is applied.

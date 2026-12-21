@@ -51,6 +51,7 @@ import {
 	soil_step,
 	solar_tick,
 	sphere_pairs,
+	still_rain,
 	storage_balance,
 	surface_depth,
 	sweep_radius,
@@ -429,6 +430,7 @@ export const runoffStep: (input: Float64Array) => Float64Array = runoff;
 export const erosionStep: (input: Float64Array) => Float64Array = erosion;
 export const wavesStep: (input: Float64Array) => Float64Array = waves;
 export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;
+export const stillRain: (input: Float64Array) => Float64Array = still_rain;
 export const rainArrivals: (input: Float64Array) => Float64Array = arrivals;
 export const rippleProfile: (input: Float64Array) => Float64Array = ripple;
 export const fieldStep: (input: Float64Array) => Float64Array = field;

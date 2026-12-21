@@ -537,6 +537,10 @@ pub fn pressure(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::waves::pressure(input).ok_or_else(|| "Invalid pressure".into())
 }
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn still_rain(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::arrivals::still_rain(input).ok_or_else(|| "Invalid still-air rain".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn arrivals(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::arrivals::arrivals(input).ok_or_else(|| "Invalid rain receipt".into())
 }

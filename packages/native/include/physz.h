@@ -275,6 +275,9 @@ PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, ui
 PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Age s, viscosity m²/s, impulse N s, width m, dr m, count, dk rad/m, bands, angles. Output height m and slope per radius. */
 PhysZStatus physz_v1_ripple(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Reference still air. Input diameter (1–3 mm), liquid kg/m3, direct m3.
+   Four doubles: speed m/s, equivalent count, downward kg m/s, incoming J. */
+PhysZStatus physz_v1_still_rain(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Seed, receiver, tick, seconds, x,z,width,depth,y (m), rain m3, budget <=4096.
    Returns unsampled m3, count, then [receiver,tick,index,seconds,x,y,z,m3].
    Capacity in doubles. Allocate 2 + 8*budget. No mutation on failure. */

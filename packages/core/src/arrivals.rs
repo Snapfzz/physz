@@ -91,3 +91,50 @@ fn surface_receipt() {
     input[9] = 0.;
     assert_eq!(arrivals(&input).unwrap(), [0., 0.]);
 }
+
+/// Atlas et al. (1973), reference air density and no air motion.
+/// Input: equivalent diameter (mm), liquid density (kg/m³), direct volume (m³).
+/// Return speed (m/s), equivalent count, downward momentum (kg m/s), energy (J).
+/// Incoming quantities only. The surface response determines actual transfer.
+pub fn still_rain(input: &[f64]) -> Option<Vec<f64>> {
+    let &[diameter, density, volume] = input else {
+        return None;
+    };
+    if !(1.0..=3.0).contains(&diameter) || !density.is_normal() || density <= 0. || volume < 0. {
+        return None;
+    }
+    let speed = 9.65 - 10.3 * (-0.6 * diameter).exp();
+    let drop = std::f64::consts::PI / 6. * (diameter * 0.001).powi(3);
+    let count = volume / drop;
+    let momentum = volume * density * speed;
+    let energy = 0.5 * momentum * speed;
+    if volume != 0. && ![count, momentum, energy].iter().all(|v| v.is_normal()) {
+        return None;
+    }
+    Some(vec![speed, count, momentum, energy])
+}
+
+#[test]
+fn reference_air_speeds() {
+    // Gunn and Kinzer (1949), 1.0 through 3.0 mm in 0.2 mm increments.
+    let observed = [
+        4.03, 4.64, 5.17, 5.65, 6.09, 6.49, 6.90, 7.27, 7.57, 7.82, 8.06,
+    ];
+    for (i, reference) in observed.into_iter().enumerate() {
+        let diameter = 1. + i as f64 / 5.;
+        let result = still_rain(&[diameter, 1000., 0.001]).unwrap();
+        assert!((result[0] / reference - 1.).abs() < 0.02);
+        assert_eq!(result[2], result[0]);
+        assert_eq!(result[3], result[0] * result[0] / 2.);
+    }
+    for bad in [
+        [0.9, 1000., 0.],
+        [3.1, 1000., 0.],
+        [2., 0., 0.],
+        [2., 1000., -1.],
+        [2., 1000., f64::NAN],
+        [2., 1000., f64::MAX],
+    ] {
+        assert!(still_rain(&bad).is_none());
+    }
+}

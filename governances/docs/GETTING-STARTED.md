@@ -328,3 +328,13 @@ caches up to eight 16 m squares. `read(-1, 0)` returns a copy with x varying
 fastest, starting at x = −16 m and z = 0 m. Replace the view when the
 checkpoint changes. Eviction removes cached samples only. The application
 retains ownership of the field coefficients and outstanding commands.
+
+### Incoming rain in still air
+
+For a reference calculation, add `stillAir: { diameterMm: 2, liquidKgM3: 1000 }`
+inside the `hillside` provider's `arrivals` configuration. The committed
+lake state then includes `incomingRain`. Its `speedMps` describes terminal
+fall at reference air density. The interval totals `equivalentDrops`,
+`downwardKgMps` and `energyJ` cover direct rainfall only. Equivalent count
+can be fractional. The calculation assumes one diameter from 1 to 3 mm.
+Omit this option for turbulent conditions. The diagnostic applies no force.

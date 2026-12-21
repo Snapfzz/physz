@@ -779,6 +779,46 @@ assert.equal(arrivalRows.length, 18);
 assert.deepEqual(arrivalRows.slice(0, 6), [0, 2, 7, 1, 0, 1 / 240]);
 assert.equal(arrivalRows[7], lakeState.surfaceM);
 assert.equal(arrivalRows[9] + arrivalRows[17], 0.002);
+assert.throws(() =>
+	hillside({
+		...plotConfig,
+		arrivals: {
+			...receiverConfig,
+			stillAir: { diameterMm: 0.5, liquidKgM3: 1000 },
+		},
+	}),
+);
+for (const budget of [0, 2, 64]) {
+	const probe = createApplication(60, [
+		hillside({
+			...plotConfig,
+			arrivals: {
+				...receiverConfig,
+				budget,
+				stillAir: { diameterMm: 2, liquidKgM3: 1000 },
+			},
+		}),
+	]);
+	try {
+		for (const tick of [1, 2]) {
+			probe.enqueue({ tick, target: "lake", value: 2 - tick });
+			const state = probe.step().state.lake as {
+				incomingRain: Record<string, number>;
+				volumeM3: number;
+			};
+			const { speedMps, equivalentDrops, downwardKgMps, energyJ } =
+				state.incomingRain;
+			const kg = tick === 1 ? 2 : 0;
+			assert(Math.abs(speedMps - 6.49) < 0.13);
+			assert(Math.abs(equivalentDrops - (kg * 750000) / Math.PI) < 1e-8);
+			assert.equal(downwardKgMps, kg * speedMps);
+			assert.equal(energyJ, (kg * speedMps * speedMps) / 2);
+			if (tick === 1) assert.equal(state.volumeM3, receipt.volumeM3);
+		}
+	} finally {
+		probe.dispose();
+	}
+}
 const lakeCheckpoint = sampled.readState();
 const restoredLake = restoreApplication(
 	sampledLake,

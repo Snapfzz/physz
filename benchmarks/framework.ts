@@ -614,6 +614,22 @@ const original = makeQueue();
 const reference = [original.step(), original.step(), original.step()];
 const recording = original.recording();
 original.dispose();
+const missingFrame = reference.slice();
+Reflect.deleteProperty(missingFrame, "1");
+let replayCreations = 0;
+assert.throws(
+	() =>
+		verifyReplay(
+			() => {
+				replayCreations++;
+				return makeQueue();
+			},
+			recording,
+			missingFrame,
+		),
+	/Incomplete trace/,
+);
+assert.equal(replayCreations, 0);
 const wrong = reference.slice();
 wrong[1] = { ...reference[1], state: { q: [42] } };
 assert.throws(

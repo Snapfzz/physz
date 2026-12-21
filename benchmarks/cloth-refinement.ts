@@ -44,13 +44,21 @@ assert.equal(
 	pathStrain([[0, 0, 0], [], [half, 0, 0], [], [3 * half, 0, 0]], 0, 2, 2),
 	0.5,
 );
+const six = process.argv.includes("--six-only");
+assert.ok(
+	["--six-only", "--fixed-only", "--refined-only"].filter((f) =>
+		process.argv.includes(f),
+	).length <= 1,
+);
 for (const refined of [false, true]) {
+	if (six && refined) continue;
 	if (process.argv.includes("--fixed-only") && refined) continue;
 	if (process.argv.includes("--refined-only") && !refined) continue;
 	const previous: { xyz: number[]; strain: number[]; paths: number[] }[] = [];
 	for (const n of [17, 33, 65]) {
 		const stride = (n - 1) / cells;
 		const mesh = panel(n, n, "cotton", 1 / (n - 1));
+		if (six) mesh.substeps = 6;
 		if (refined) mesh.substeps *= stride;
 		const plugin = fabricSystem(mesh);
 		const app = createApplication(60, [plugin]);
@@ -60,8 +68,8 @@ for (const refined of [false, true]) {
 				strain: number[] = [],
 				paths: number[] = [];
 			const zones = [
-				{ path: 0, fold: 0, count: 0 },
-				{ path: 0, fold: 0, count: 0 },
+				{ path: 0, fold: 0, count: 0, matched: 0, shortening: 0, omitted: 0 },
+				{ path: 0, fold: 0, count: 0, matched: 0, shortening: 0, omitted: 0 },
 			];
 			const prior = previous[phase];
 			let displacement = 0,
@@ -126,6 +134,20 @@ for (const refined of [false, true]) {
 								zone.path += diff ** 2;
 								zone.fold +=
 									(diff - (value - prior.strain[strain.length])) ** 2;
+								if (stride === 4) {
+									const two = pathStrain(
+										positions,
+										i + start * stride,
+										(end - start) * 2,
+										2,
+									);
+									assert.ok(two >= value - 1e-12 && two <= path + 1e-12);
+									const matched = two - prior.paths[paths.length];
+									zone.matched += matched ** 2;
+									zone.shortening +=
+										(matched - (value - prior.strain[strain.length])) ** 2;
+									zone.omitted += (path - two) ** 2;
+								}
 								zone.count++;
 							}
 							paths.push(path);
@@ -144,6 +166,14 @@ for (const refined of [false, true]) {
 				);
 			const delta = prior
 				? {
+						twoSegments:
+							stride === 4
+								? zones.map((zone) => ({
+										pathRms: rms(zone.matched, zone.count),
+										foldRms: rms(zone.shortening, zone.count),
+										omittedRms: rms(zone.omitted, zone.count),
+									}))
+								: null,
 						pathAndFold: zones.map((zone) => ({
 							pathRms: rms(zone.path, zone.count),
 							foldRms: rms(zone.fold, zone.count),
@@ -155,7 +185,7 @@ for (const refined of [false, true]) {
 				: null;
 			console.log(
 				JSON.stringify({
-					protocol: "cloth-refinement-v2",
+					protocol: "cloth-refinement-v3",
 					revision: plugin.revision,
 					refined,
 					n,

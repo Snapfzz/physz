@@ -55,3 +55,9 @@ At bc80b16 run `cargo test -p physz-core --test flight -- --nocapture` on gumpbo
 | 240 | 3.640e-9 | 2.225e-10 | 8.087e-14 | 4.441e-16 |
 
 Retain the regression thresholds of 1e-7 m, 1e-8 m/s, 1e-10 and 1e-12 respectively. More ticks increased peak position error at 240 Hz in this run. This Rust f64 case covers constant vertical acceleration and prescribed angular velocity without drag or contact. A single tracked axis cannot detect twist around itself. Literature review, full attitude validation, inertia and cross-binding long-run checks remain open under the quarterly inventory.
+
+## 2026-12-21 · Flight · Two-axis validation across bindings
+
+Revision 627efba extends the preceding case to local X and Y. Two nonparallel unit axes determine a proper rotation, including twist about either axis. The reference uses Rodrigues rotation about (3,4,0)/5 applied to the initial world directions (1,0,0) and (0,0,1). This checks attitude independently of quaternion sign.
+
+On gumpbox-dev, `bun run candidate` passed the [Rust test](../../packages/core/tests/flight.rs), [WASM SDK](../../benchmarks/world.ts) and [C ABI](../../benchmarks/native.c) at 30, 60, 120 and 240 Hz. Each path checked 27,000 ticks against the preceding thresholds with the direction limit applied separately to both axes. This validates the prescribed-spin case only. Keep variable angular velocity, inertia, contact, literature review and engine-specific adapters open.

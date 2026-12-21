@@ -117,3 +117,118 @@ fn hydrostatic_v1() {
     }
     assert!(solve(&[1., 1., 1., 1., f64::NAN, 1.]).is_none());
 }
+
+/// One vertical degree of freedom. Position and radius in metres.
+#[derive(Clone, Copy, Debug)]
+pub struct Heave {
+    pub sphere: [f64; 4],
+    pub mass_kg: f64,
+    pub velocity_mps: f64,
+}
+
+pub struct HeaveStep {
+    pub bodies: Vec<Heave>,
+    pub level_m: f64,
+    pub water_kg: f64,
+    pub buoyancy_ns: Vec<f64>,
+    pub water_reaction_ns: f64,
+}
+
+/// Experimental hydrostatic restoring force only. Basin header as in solve().
+/// No spill, contact response, added mass, waves or damping.
+pub fn heave(basin: [f64; 6], bodies: &[Heave], hz: u32) -> Option<HeaveStep> {
+    let dt = crate::tick_seconds(std::num::NonZeroU32::new(hz)?);
+    let mut input = basin.to_vec();
+    for b in bodies {
+        if !b.mass_kg.is_normal() || b.mass_kg <= 0. || !b.velocity_mps.is_finite() {
+            return None;
+        }
+        input.extend(b.sphere);
+    }
+    let start = solve(&input)?;
+    if start[3] != 0. {
+        return None;
+    }
+    let mut next = bodies.to_vec();
+    let mut paths = Vec::new();
+    for (i, b) in next.iter_mut().enumerate() {
+        let [x, y, z, r] = b.sphere;
+        let v = b.velocity_mps;
+        let a = start[7 + 2 * i] / b.mass_kg - basin[5];
+        paths.extend([x, y, z, r, 0., v, 0., a]);
+        if a > 0. && v < 0. {
+            let t = -v / a;
+            if t < dt && y + 0.5 * v * t <= r {
+                return None;
+            }
+        }
+        b.sphere[1] += (v + 0.5 * a * dt) * dt;
+        input[7 + 4 * i] = b.sphere[1];
+    }
+    crate::spatial::motion_pairs(&paths, hz, 0)?;
+    let end = solve(&input)?;
+    if end[3] != 0. {
+        return None;
+    }
+    let mut buoyancy_ns = Vec::with_capacity(next.len());
+    for (i, b) in next.iter_mut().enumerate() {
+        let k = 7 + 2 * i;
+        let impulse = (0.5 * start[k] + 0.5 * end[k]) * dt;
+        b.velocity_mps += impulse / b.mass_kg - basin[5] * dt;
+        if !b.velocity_mps.is_finite() {
+            return None;
+        }
+        buoyancy_ns.push(impulse);
+    }
+    let water_reaction_ns = -buoyancy_ns.iter().sum::<f64>();
+    water_reaction_ns.is_finite().then_some(HeaveStep {
+        bodies: next,
+        level_m: end[0],
+        water_kg: end[4],
+        buoyancy_ns,
+        water_reaction_ns,
+    })
+}
+
+#[test]
+fn vertical_balance() {
+    let basin = [10., 10., 10., 500., 1000., 10.];
+    let mass = 1000. * PI / 6.;
+    let body = Heave {
+        sphere: [2., 2., 2., 0.5],
+        mass_kg: mass,
+        velocity_mps: 0.,
+    };
+    let mut heavy = body;
+    heavy.mass_kg *= 2.;
+    heavy.sphere[0] = 7.;
+    let step = heave(basin, &[body, heavy], 10).unwrap();
+    assert!((step.water_kg - 500000.).abs() < 1e-8);
+    assert!((step.bodies[0].sphere[1] - 2.).abs() < 1e-10);
+    assert!(step.bodies[0].velocity_mps.abs() < 1e-10);
+    assert!((step.bodies[1].sphere[1] - 1.975).abs() < 1e-10);
+    assert!((step.bodies[1].velocity_mps + 0.5).abs() < 1e-10);
+    let dp = step.bodies.iter().map(|b| b.velocity_mps * b.mass_kg).sum::<f64>();
+    assert!((dp + step.water_reaction_ns + 3. * mass).abs() < 1e-8);
+    let mut dry = basin;
+    dry[3] = 0.;
+    let fall = heave(dry, &[body], 10).unwrap();
+    assert!((fall.bodies[0].sphere[1] - 1.95).abs() < 1e-10);
+    assert_eq!(fall.bodies[0].velocity_mps, -1.);
+    assert!(heave(dry, &[body], 1).is_none());
+    let mut full = basin;
+    full[3] = 1000.;
+    assert!(heave(full, &[body], 10).is_none());
+    heavy.sphere[1] = 5.1;
+    let position = |hz| {
+        let mut b = heavy;
+        for _ in 0..hz / 2 {
+            b = heave(basin, &[b], hz).unwrap().bodies[0];
+        }
+        b.sphere[1]
+    };
+    let reference = position(960);
+    let errors = [30, 60, 120].map(|hz| (position(hz) - reference).abs());
+    eprintln!("heave refinement errors (m): {errors:?}");
+    assert!(errors[0] > errors[1] && errors[1] > errors[2]);
+}

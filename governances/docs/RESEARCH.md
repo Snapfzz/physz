@@ -1013,3 +1013,19 @@ zero solution at zero velocity. Recheck geometry and all velocities
 on every call. This experimental shortcut never suspends integration.
 Revisit before adding bias, cached impulses, moving surfaces or other
 constraints. Keep persistent sleep deferred pending independent review.
+
+## 2026-12-21 · F77 SCALE-4 · Experimental vertical buoyancy v1
+
+At 715fd1e only prescribed geometry produced hydrostatic reactions.
+Compare a velocity Verlet step using the same basin at both endpoints
+against constant acceleration in dry and fully submerged cases. Require
+1e-10 m and m/s agreement, 1e-8 N·s impulse closure and unchanged water
+mass within 1e-8 kg. Hold out partially submerged motion at 30, 60 and
+120 Hz against a 960 Hz numerical reference over 0.5 s. Require decreasing
+position error. Reject spill, possible sphere collisions and bed crossings.
+
+[Kramer et al., Energies 14 (2021), 269](https://doi.org/10.3390/en14010269)
+provide free-decay experiments and numerical comparisons. The horizontal
+equilibrium surface excludes wave radiation, added mass and drag.
+Use this only for internal force accounting. Physical decay validation
+and independent review remain open. No external code or data imported.

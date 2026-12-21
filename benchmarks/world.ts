@@ -844,24 +844,52 @@ try {
 	regionalWorld.dispose();
 }
 
-const irradiated:Simulation={
-...input,clock:{hz:2,dispatch:"fixed"},modules:[{provider:"thermal-pairs@1",config:{}}], entities:[sample],
-solar:{target:"a",source:1,revision:1,latitudeDeg:0,longitudeDeg:0,startUnixS:100,endUnixS:102,towardSunENU:[0,0,1],directNormalWm2:500,diffuseHorizontalWm2:100,normalENU:[0,0,1],areaM2:2,albedo:0.25,outgoingWm2:50,width:1,spacingM:1,column:0,row:0,sectors:64,heightsM:[0]}
+const irradiated: Simulation = {
+	...input,
+	clock: { hz: 2, dispatch: "fixed" },
+	modules: [{ provider: "thermal-pairs@1", config: {} }],
+	entities: [sample],
+	solar: {
+		target: "a",
+		source: 1,
+		revision: 1,
+		latitudeDeg: 0,
+		longitudeDeg: 0,
+		startUnixS: 100,
+		endUnixS: 102,
+		towardSunENU: [0, 0, 1],
+		directNormalWm2: 500,
+		diffuseHorizontalWm2: 100,
+		normalENU: [0, 0, 1],
+		areaM2: 2,
+		albedo: 0.25,
+		outgoingWm2: 50,
+		width: 1,
+		spacingM: 1,
+		column: 0,
+		row: 0,
+		sectors: 64,
+		heightsM: [0],
+	},
 };
-const sunlight=createWorld(irradiated);
+const sunlight = createWorld(irradiated);
 try {
-const frames=[];
-for(let tick=1;tick<=4;tick++){
-const frame=sunlight.step();
-const state=frame.state.entities as {bodies:{temperatureK:number}[]};
-assert.equal(state.bodies[0].temperatureK,350+4*tick);
-assert.equal(frame.events.length,1);
-frames.push(frame);
+	const frames = [];
+	for (let tick = 1; tick <= 4; tick++) {
+		const frame = sunlight.step();
+		const state = frame.state.entities as {
+			bodies: { temperatureK: number }[];
+		};
+		assert.equal(state.bodies[0].temperatureK, 350 + 4 * tick);
+		assert.equal(frame.events.length, 1);
+		frames.push(frame);
+	}
+	verifyWorldReplay(irradiated, sunlight.recording(), frames);
+	const last = sunlight.readState();
+	assert.throws(() => sunlight.step(), /Fault/);
+	assert.equal(sunlight.readState(), last);
+	sunlight.reset();
+	assert.deepEqual(sunlight.step(), frames[0]);
+} finally {
+	sunlight.dispose();
 }
-verifyWorldReplay(irradiated,sunlight.recording(),frames);
-const last=sunlight.readState();
-assert.throws(()=>sunlight.step(),/Fault/);
-assert.equal(sunlight.readState(),last);
-sunlight.reset();
-assert.deepEqual(sunlight.step(),frames[0]);
-}finally{sunlight.dispose();}

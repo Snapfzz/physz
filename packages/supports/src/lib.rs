@@ -262,21 +262,88 @@ impl ParcelLedger {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn solar_tick(input: &[f64], heights: &[f64], hz: u32) -> Result<Vec<f64>, String> {
     use physz_core::solar::{Coverage, Facet, Radiation, Terrain};
-    let &[id, revision, lat, lon, start, end, east, north, up, direct, diffuse, x,y,z,area,albedo,loss,width,spacing,col,row,sectors] = input else {return Err("Invalid solar layout".into())};
-    if [id, revision,start,end,width,col,row,sectors].iter().any(|v| v.fract()!=0.0 || v.abs()>9007199254740991.0) || id<=0.0 || revision<=0.0 || col<0.0 || row<0.0 || width>u32::MAX as f64 || row>u32::MAX as f64 || col>u32::MAX as f64 || sectors>65535.0 {
+    let &[
+        id,
+        revision,
+        lat,
+        lon,
+        start,
+        end,
+        east,
+        north,
+        up,
+        direct,
+        diffuse,
+        x,
+        y,
+        z,
+        area,
+        albedo,
+        loss,
+        width,
+        spacing,
+        col,
+        row,
+        sectors,
+    ] = input
+    else {
+        return Err("Invalid solar layout".into());
+    };
+    if [id, revision, start, end, width, col, row, sectors]
+        .iter()
+        .any(|v| v.fract() != 0.0 || v.abs() > 9007199254740991.0)
+        || id <= 0.0
+        || revision <= 0.0
+        || col < 0.0
+        || row < 0.0
+        || width > u32::MAX as f64
+        || row > u32::MAX as f64
+        || col > u32::MAX as f64
+        || sectors > 65535.0
+    {
         return Err("Invalid solar index".into());
     }
-    let coverage = Coverage{source:id as u64,revision:revision as u64,latitude_deg:lat,longitude_deg:lon,start_unix_s:start as i64,end_unix_s:end as i64};
-    let source = Radiation{coverage,toward_sun:[east,north,up],direct_normal_w_m2:direct,diffuse_horizontal_w_m2:diffuse};
+    let coverage = Coverage {
+        source: id as u64,
+        revision: revision as u64,
+        latitude_deg: lat,
+        longitude_deg: lon,
+        start_unix_s: start as i64,
+        end_unix_s: end as i64,
+    };
+    let source = Radiation {
+        coverage,
+        toward_sun: [east, north, up],
+        direct_normal_w_m2: direct,
+        diffuse_horizontal_w_m2: diffuse,
+    };
     let terrain = Terrain::new(width as usize, spacing, heights).ok_or("Invalid solar terrain")?;
-    let cell = [col as usize,row as usize];
-    let normal = [x,y,z];
-    let facet = Facet{normal,area_m2:area,albedo,beam_visibility:1.0,sky_visibility:terrain.sky_visibility(cell,normal,sectors as u16).ok_or("Invalid solar horizon")?,outgoing_w_m2:loss};
-    let energy = terrain.budget(cell,coverage,source,facet).ok_or("Invalid solar budget")?;
-    Ok(energy.per_tick((end as i64-start as i64) as u64,std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?).ok_or("Invalid solar duration")?.to_vec())
+    let cell = [col as usize, row as usize];
+    let normal = [x, y, z];
+    let facet = Facet {
+        normal,
+        area_m2: area,
+        albedo,
+        beam_visibility: 1.0,
+        sky_visibility: terrain
+            .sky_visibility(cell, normal, sectors as u16)
+            .ok_or("Invalid solar horizon")?,
+        outgoing_w_m2: loss,
+    };
+    let energy = terrain
+        .budget(cell, coverage, source, facet)
+        .ok_or("Invalid solar budget")?;
+    Ok(energy
+        .per_tick(
+            (end as i64 - start as i64) as u64,
+            std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?,
+        )
+        .ok_or("Invalid solar duration")?
+        .to_vec())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn apply_energy(k:f64,capacity:f64,joules:f64)->Result<f64,String>{
-    physz_thermal::apply_energy(k,capacity,joules).ok_or_else(|| "Invalid solar temperature".into())
+pub fn apply_energy(k: f64, capacity: f64, joules: f64) -> Result<f64, String> {
+    physz_thermal::apply_energy(k, capacity, joules)
+        .ok_or_else(|| "Invalid solar temperature".into())
 }

@@ -231,6 +231,16 @@ impl Energy {
     /// Uniform forcing over a whole-second interval at fixed tick frequency.
     pub fn per_tick(&self, seconds: u64, hz: std::num::NonZeroU32) -> Option<[f64; 6]> {
         let ticks = seconds.checked_mul(u64::from(hz.get()))?;
-        (ticks != 0).then(|| [self.direct_j,self.diffuse_j,self.incident_j,self.reflected_j,self.outgoing_j,self.stored_delta_j].map(|v| v / ticks as f64))
+        (ticks != 0).then(|| {
+            [
+                self.direct_j,
+                self.diffuse_j,
+                self.incident_j,
+                self.reflected_j,
+                self.outgoing_j,
+                self.stored_delta_j,
+            ]
+            .map(|v| v / ticks as f64)
+        })
     }
 }

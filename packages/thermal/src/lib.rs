@@ -258,5 +258,6 @@ fn coupled_rollback() {
 /// Constant heat capacity, no phase transition.
 pub fn apply_energy(k: f64, capacity: f64, joules: f64) -> Option<f64> {
     let next = k + joules / capacity;
-    (k >= 0.0 && capacity.is_finite() && capacity > 0.0 && next.is_finite() && next >= 0.0).then_some(next)
+    (k >= 0.0 && capacity.is_finite() && capacity > 0.0 && next.is_finite() && next >= 0.0)
+        .then_some(next)
 }

@@ -306,6 +306,22 @@ per region and zero-based undirected endpoint pairs to `wakeRegions`
 and self-links are harmless. C callers supply room for one output word
 per region. Errors leave the output untouched.
 
+### Streamed sphere boundaries
+
+Rust hosts schedule each unordered region pair once. Build
+`physz_core::spatial::BoundaryScan::new(tick, ids, local, expected_remote, limit)`
+from ascending nonzero generations and matching [x, y, z, radius] rows in metres.
+Call `push(tick, page)` with (generation, sphere) entries in strictly increasing
+order across pages. Retry a rejected page from its start. Call `finish()` once
+to consume the scan. Incomplete scans return None. Each sorted pair names
+the lower generation first for routing. Only local indexing and accepted
+pairs persist between pages.
+
+The host supplies a complete neighbor list and accurate counts. A count
+cannot detect a substituted valid generation. This snapshot query covers
+cross-region contacts only. Local overlaps, swept motion, responses and
+loading policy remain separate.
+
 ### Resident contact handoff
 
 Create one router per resident sphere partition. Supply exactly one region

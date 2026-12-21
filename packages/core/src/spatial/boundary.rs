@@ -113,3 +113,41 @@ fn streamed_seam() {
     s.push(9, &[remote[1], (5, ball(9.))]).unwrap();
     assert_eq!(s.finish().unwrap(), [[1, 2], [2, 3], [3, 4]]);
 }
+
+#[test]
+fn streamed_grid_against_integer_distances() {
+    let grid = |i: i32| [i % 7, i / 7 % 7, i / 49, 1 + i % 3];
+    let mut local = Vec::new();
+    let mut ids = Vec::new();
+    let mut remote = Vec::new();
+    let mut expected = Vec::new();
+    for i in 0..343 {
+        let id = i as u32 + 1;
+        let sphere = grid(i).map(f64::from);
+        if i % 2 == 0 {
+            local.push(sphere);
+            ids.push(id);
+        } else {
+            remote.push((id, sphere));
+        }
+        for j in i + 1..343 {
+            if i % 2 == j % 2 {
+                continue;
+            }
+            let a = grid(i);
+            let b = grid(j);
+            let d2: i32 = (0..3).map(|k| (a[k] - b[k]).pow(2)).sum();
+            if d2 <= (a[3] + b[3]).pow(2) {
+                expected.push([id, j as u32 + 1]);
+            }
+        }
+    }
+    for width in [1, 17, remote.len()] {
+        let mut scan =
+            BoundaryScan::new(1, &ids, &local, remote.len() as u32, expected.len() as u32).unwrap();
+        for page in remote.chunks(width) {
+            scan.push(1, page).unwrap();
+        }
+        assert_eq!(scan.finish().unwrap(), expected);
+    }
+}

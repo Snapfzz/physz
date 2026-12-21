@@ -879,3 +879,13 @@ bed contacts and rendering. Single-process runs do not establish a general
 latency guarantee. The [shared rows](../../benchmarks/fixtures/rest-v1.txt)
 check Rust, WASM and C. Revisit with independent review in 2027 Q1 or before
 adding any new motion input. Revert to full stepping if parity fails.
+
+## 2026-12-21 · F76 · Streamed sphere boundaries
+
+The Rust scan reuses the resident median tree, bounds and touching predicate.
+Only the input schedule and cross-set pair selection change. Compare every
+opposite-parity pair on a 7 by 7 by 7 integer lattice with radii 1 through 3
+against squared integer distances, with pages of 1, 17 and 171 rows.
+Require identical sorted output at exact capacity. Reproduce with
+`cargo test -p physz-core streamed_`. Spatial maintainers retain pending
+review for floating-point extremes, independent replication and host parity.

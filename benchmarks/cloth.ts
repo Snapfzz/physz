@@ -331,6 +331,87 @@ for (const [index, gap] of [0.015, 0.02, 0.025, 0.01].entries()) {
 	assert.equal(duration, [4, 0, 0, 1][index] / 60);
 }
 fixed.dispose();
+// The small triangle lies over the interior of the large one. No vertex pair touches.
+const layers: Pattern = {
+	...overlap,
+	measureSelfSurface: true,
+	pins: pinned,
+	positions: [
+		[0, 0, 0],
+		[1, 0, 0],
+		[0, 1, 0],
+		[0.2, 0.2, 0.01],
+		[0.4, 0.2, 0.01],
+		[0.2, 0.4, 0.01],
+	],
+};
+const layerFactory = () => createApplication(60, [fabricSystem(layers)]);
+const layerApp = layerFactory();
+const layerFrames: Frame[] = [];
+for (const [i, gap] of [0.01, 0.015, 0.02, 0.03, -0.01].entries()) {
+	const pins = structuredClone(layers.positions);
+	for (const p of pins.slice(3)) p[2] = gap;
+	layerApp.enqueue({
+		tick: i + 1,
+		target: "cloth",
+		value: fabricPose({ pins, windMps: null, sphere: null }),
+	});
+	const frame = layerApp.step();
+	layerFrames.push(frame);
+	const s = frame.state.cloth as {
+		selfSurfacePenetrationM: number;
+		selfSurfaceOverlapSeconds: number;
+		overlapSeconds: number;
+	};
+	assert.equal(depth(frame), 0);
+	assert.ok(
+		Math.abs(s.selfSurfacePenetrationM - Math.max(0, 0.02 - Math.abs(gap))) <
+			1e-12,
+	);
+	assert.equal(s.selfSurfaceOverlapSeconds, [1, 2, 0, 0, 1][i] / 60);
+	assert.equal(s.overlapSeconds, s.selfSurfaceOverlapSeconds);
+}
+verifyReplay(layerFactory, layerApp.recording(), layerFrames);
+layerApp.dispose();
+const adjacentLayer = createApplication(60, [
+	fabricSystem({
+		...layers,
+		seams: [
+			[0, 3],
+			[1, 4],
+			[2, 5],
+		],
+	}),
+]);
+assert.equal(
+	(adjacentLayer.readState().state.cloth as { selfSurfacePenetrationM: number })
+		.selfSurfacePenetrationM,
+	0,
+);
+adjacentLayer.dispose();
+const edgeLayer = structuredClone(layers);
+for (const p of edgeLayer.positions.slice(3)) p[0] -= 0.41;
+const edgeApp = createApplication(60, [fabricSystem(edgeLayer)]);
+const edgeInitial = edgeApp.readState().state.cloth as {
+	selfSurfacePenetrationM: number;
+};
+assert.ok(
+	Math.abs(
+		edgeInitial.selfSurfacePenetrationM - (0.02 - Math.hypot(0.01, 0.01)),
+	) < 1e-12,
+);
+edgeApp.dispose();
+const legacy = createApplication(60, [
+	fabricSystem({ ...layers, measureSelfSurface: false }),
+]);
+assert.equal(
+	Object.hasOwn(
+		legacy.readState().state.cloth as object,
+		"selfSurfacePenetrationM",
+	),
+	false,
+);
+legacy.dispose();
 
 const sheet = {
 	...panel(3, 3, "cotton", 0.2),

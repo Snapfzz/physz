@@ -222,6 +222,14 @@ After `bun run playground`, set PLAYWRIGHT_HOST as for visual captures and run `
 
 The [VM run](results/cape-browser-v1-d871a1a.jsonl) advanced in 240 of 240 callbacks at each width, averaging 60.00 simulation ticks/s. Callback interval p95 was 16.8 ms at 375×900 and 16.7 ms at 1280×900. The scene was rendering during measurement. Callback cadence does not measure GPU completion, physical display presentation or performance on a phone.
 
+### Cloth surface residuals
+
+Run `node benchmarks/cloth.ts` after the SDK build. To enable the diagnostic, use `fabricSystem({ ...cape("denim"), measureSelfSurface: true })`. Read `selfSurfacePenetrationM` and `selfSurfaceOverlapSeconds` from the cloth state. The default omits both fields.
+
+The SDK sorts vertices by X and filters against triangle bounds expanded by twice the thickness. The Rust surface distance kernel then evaluates candidates outside the incident and constraint neighborhood. The reported residual is the positive part of twice the thickness minus the closest distance. This opt-in scan can approach all vertex-face pairs in densely folded regions. It measures endpoint geometry only. It neither resolves face contact nor detects a passage between samples.
+
+For two pinned triangles with 10 mm thickness each and no close vertex pairs, use signed plane gaps of 10, 15, 20, 30 and −10 mm. Expect residuals of 10, 5, 0, 0 and 10 mm and durations of 1, 2, 0, 0 and 1 ticks at 60 Hz. An outside vertex offset 10 mm laterally and 10 mm normally from the edge yields 20 − √200 mm. Sewing corresponding vertices excludes this pair of faces.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

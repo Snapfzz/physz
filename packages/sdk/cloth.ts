@@ -91,6 +91,8 @@ export function fireExposure(
 	} as const;
 }
 export interface Pattern {
+	/** Measure nonadjacent vertex-to-surface residuals at committed ticks. */
+	measureSelfSurface?: boolean;
 	positions: Vec[];
 	triangles: Vec[];
 	pins: number[];
@@ -197,7 +199,9 @@ export function fabricSystem(input: Pattern): Plugin {
 		substeps,
 	} = spec;
 	valid(
-		Object.hasOwn(profiles, fabric) &&
+		(spec.measureSelfSurface === undefined ||
+			typeof spec.measureSelfSurface === "boolean") &&
+			Object.hasOwn(profiles, fabric) &&
 			rest.length >= 3 &&
 			rest.length <= 4225 &&
 			triangles.length > 0 &&
@@ -300,7 +304,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "15",
+		revision: spec.measureSelfSurface ? "16" : "15",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -316,7 +320,8 @@ export function fabricSystem(input: Pattern): Plugin {
 				pins: pins.map((i) => rest[i]),
 				sphere: null,
 			};
-			let overlapSeconds = 0,
+			let selfSurfaceOverlapSeconds = 0,
+				overlapSeconds = 0,
 				sphereOverlapSeconds = 0,
 				surfaceOverlapSeconds = 0,
 				selfOverlapSeconds = 0;
@@ -329,6 +334,42 @@ export function fabricSystem(input: Pattern): Plugin {
 			const surface = new Float64Array(1 + 9 * triangles.length);
 			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
 
+			function selfSurfaceDepth() {
+				const order = positions
+					.map((_, i) => i)
+					.sort((i, j) => positions[i][0] - positions[j][0]);
+				const row = new Float64Array(10);
+				const size = 2 * thicknessM;
+				row[0] = size;
+				let depth = 0;
+				for (const tri of triangles) {
+					const [a, b, c] = tri.map((i) => positions[i]);
+					const lo = a.map((v, k) => Math.min(v, b[k], c[k]) - size);
+					const hi = a.map((v, k) => Math.max(v, b[k], c[k]) + size);
+					let left = 0,
+						right = order.length;
+					while (left < right) {
+						const mid = (left + right) >>> 1;
+						if (positions[order[mid]][0] < lo[0]) left = mid + 1;
+						else right = mid;
+					}
+					for (let j = left; j < order.length; j++) {
+						const i = order[j],
+							p = positions[i];
+						if (p[0] > hi[0]) break;
+						if (p[1] < lo[1] || p[1] > hi[1] || p[2] < lo[2] || p[2] > hi[2])
+							continue;
+						if (tri.includes(i) || tri.some((k) => adjacent[i].has(k)))
+							continue;
+						let offset = 1;
+						for (const k of tri)
+							for (let axis = 0; axis < 3; axis++)
+								row[offset++] = positions[k][axis] - p[axis];
+						depth = Math.max(depth, surfaceDepth(row));
+					}
+				}
+				return depth;
+			}
 			function snapshot() {
 				let maxStrain = 0,
 					seamGapM = 0,
@@ -372,6 +413,12 @@ export function fabricSystem(input: Pattern): Plugin {
 					pinErrorM,
 					seamGapM,
 					selfPenetrationM: selfContact(false),
+					...(spec.measureSelfSurface
+						? {
+								selfSurfacePenetrationM: selfSurfaceDepth(),
+								selfSurfaceOverlapSeconds,
+							}
+						: {}),
 					penetrationM,
 					surfacePenetrationM,
 					surfaceOverlapSeconds,
@@ -629,11 +676,18 @@ export function fabricSystem(input: Pattern): Plugin {
 						}
 					}
 					const result = snapshot();
+					const faceDepth = result.selfSurfacePenetrationM ?? 0;
+					if (spec.measureSelfSurface) {
+						selfSurfaceOverlapSeconds =
+							faceDepth > 1e-6 ? selfSurfaceOverlapSeconds + dt : 0;
+						result.selfSurfaceOverlapSeconds = selfSurfaceOverlapSeconds;
+					}
 					overlapSeconds =
 						Math.max(
 							result.surfacePenetrationM,
 							result.penetrationM,
 							result.selfPenetrationM,
+							faceDepth,
 						) > 1e-6
 							? overlapSeconds + dt
 							: 0;

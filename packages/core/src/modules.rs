@@ -243,29 +243,56 @@ mod tests {
 /// Each row holds a phase followed by one dependency flag per provider.
 /// Registration indices are stable across the phase sort.
 pub fn schedule(count: usize, graph: &[u8]) -> Option<Vec<u32>> {
-    try_schedule(count, graph).ok()
+    inspect_schedule(count, graph).ok()
 }
 
 /// Report registration indices so hosts can substitute world-local IDs.
 pub fn try_schedule(count: usize, graph: &[u8]) -> Result<Vec<u32>, String> {
+    inspect_schedule(count, graph).map_err(|error| match error {
+        ScheduleError::Invalid => "Invalid provider graph".into(),
+        ScheduleError::Flag => "Invalid provider flag".into(),
+        ScheduleError::Phase([a, b]) => format!("Invalid phase dependency: #{a} -> #{b}"),
+        ScheduleError::Cycle(path) => format!(
+            "Provider cycle: #{}",
+            path.iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(" -> #")
+        ),
+    })
+}
+
+#[derive(Debug)]
+pub enum ScheduleError {
+    Invalid,
+    Flag,
+    Phase([u32; 2]),
+    Cycle(Vec<u32>),
+}
+
+pub fn inspect_schedule(count: usize, graph: &[u8]) -> Result<Vec<u32>, ScheduleError> {
+    use ScheduleError::*;
     if !(1..=256).contains(&count) || graph.len() != count * (count + 1) {
-        return Err("Invalid provider graph".into());
+        return Err(Invalid);
     }
     let rows: Vec<_> = graph.chunks_exact(count + 1).collect();
+    if rows.iter().any(|row| row[0] >= 5) {
+        return Err(Invalid);
+    }
+    if rows.iter().any(|row| row[1..].iter().any(|&flag| flag > 1)) {
+        return Err(Flag);
+    }
     let names: Vec<_> = (0..count).map(|i| i.to_string()).collect();
     let ids: Vec<_> = names.iter().map(String::as_str).collect();
     let mut deps = Vec::with_capacity(count);
     for (index, row) in rows.iter().enumerate() {
-        if row[0] >= 5 {
-            return Err("Invalid provider graph".into());
-        }
         let mut required = Vec::new();
         for (i, &flag) in row[1..].iter().enumerate() {
-            match flag {
-                0 => (),
-                1 if rows[i][0] <= row[0] => required.push(ids[i]),
-                1 => return Err(format!("Invalid phase dependency: #{index} -> #{i}")),
-                _ => return Err("Invalid provider flag".into()),
+            if flag == 1 {
+                if rows[i][0] > row[0] {
+                    return Err(Phase([index as u32, i as u32]));
+                }
+                required.push(ids[i]);
             }
         }
         deps.push(required);
@@ -284,9 +311,14 @@ pub fn try_schedule(count: usize, graph: &[u8]) -> Result<Vec<u32>, String> {
         Ok(order) => Ok(order.into_iter().map(|i| indices[i] as u32).collect()),
         Err(ResolveError::Cycle(mut cycle)) => {
             cycle.push(cycle[0]);
-            Err(format!("Provider cycle: #{}", cycle.join(" -> #")))
+            Err(Cycle(
+                cycle
+                    .into_iter()
+                    .map(|id| id.parse().expect("registration index"))
+                    .collect(),
+            ))
         }
-        Err(_) => Err("Invalid provider graph".into()),
+        Err(_) => Err(Invalid),
     }
 }
 

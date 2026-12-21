@@ -1762,6 +1762,44 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_schedule_diagnose(
+        count: u32,
+        graph: *const u8,
+        length: u32,
+        out: *mut u32,
+        capacity: u32,
+    ) -> i32 {
+        use physz_core::modules::{ScheduleError, inspect_schedule};
+        boundary(|| {
+            if !(1..=256).contains(&count) || length != count * (count + 1) {
+                return Err(Error::Preset);
+            }
+            check(graph)?;
+            check(out)?;
+            // SAFETY: the caller supplies length readable bytes, bounded above.
+            let rows = unsafe { std::slice::from_raw_parts(graph, length as usize) };
+            let result = inspect_schedule(count as usize, rows);
+            let (kind, path): (u32, &[u32]) = match &result {
+                Ok(_) => (0, &[]),
+                Err(ScheduleError::Phase(edge)) => (1, edge),
+                Err(ScheduleError::Cycle(path)) => (2, path),
+                Err(_) => return Err(Error::Preset),
+            };
+            if (capacity as usize) < path.len() + 2 {
+                return Err(Error::Short);
+            }
+            // SAFETY: the caller supplies capacity writable words, checked above.
+            unsafe {
+                out.write(kind);
+                out.add(1).write(path.len() as u32);
+                out.add(2)
+                    .copy_from_nonoverlapping(path.as_ptr(), path.len());
+            }
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_entity_providers(
         role: u32,
         capabilities: u32,

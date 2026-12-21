@@ -169,6 +169,14 @@ PhysZStatus physz_v1_dispatch(uint32_t hz, uint32_t limit, double fraction,
    Output capacity in uint32_t elements. Returns zero-based execution order. */
 PhysZStatus physz_v1_schedule(uint32_t count, const uint8_t *graph,
     uint32_t length, uint32_t *out, uint32_t capacity);
+/* Diagnostic query. OK writes [kind, path length, registration indices...].
+   PHASE lists consumer then dependency. CYCLE repeats its first index at
+   the end. Map indices to the original provider IDs before phase sorting.
+   Capacity in uint32_t words, count + 3 always suffices. Malformed input
+   returns PRESET. On any non-OK return the output remains unchanged. */
+enum { PHYSZ_SCHEDULE_VALID = 0, PHYSZ_SCHEDULE_PHASE = 1, PHYSZ_SCHEDULE_CYCLE = 2 };
+PhysZStatus physz_v1_schedule_diagnose(uint32_t count, const uint8_t *graph,
+    uint32_t length, uint32_t *out, uint32_t capacity);
 /* Registry v1, lengths in uint32_t words. Each row is [op, positive ID,
    generation or from ID, thermal flag or to ID]. Initial body 0, link 1,
    insert 2, replace 3, remove 4, connect 5, disconnect 6. Unused words zero.

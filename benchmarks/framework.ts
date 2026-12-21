@@ -75,7 +75,13 @@ for (const row of readFileSync("benchmarks/fixtures/schedule-v1.txt", "utf8")
 		Array.from({ length: 256 }, (_, i) => 255 - i),
 	);
 	graph[255 * 257 + 1] = 1;
-	assert.throws(() => providerOrder(256, graph));
+	const path = Array.from({ length: 257 }, (_, i) => `#${i % 256}`).join(
+		" -> ",
+	);
+	assert.throws(
+		() => providerOrder(256, graph),
+		(error) => error === `Provider cycle: ${path}`,
+	);
 	for (const count of [1.5, 2 ** 32 + 1, -4294967295])
 		assert.throws(() => providerOrder(count, new Uint8Array(2)), RangeError);
 }

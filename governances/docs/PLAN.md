@@ -88,7 +88,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
 | F07 | Reject invalid world presets before allocation | F04 | DATA-1, DATA-2, DATA-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Thermal and optional contact schemas |
-| F08 | Resolve module providers per world | F07 | MOD-1, MOD-2, MOD-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Provider injection and reverse cleanup · [Named cycle and phase diagnostics](../../benchmarks/framework.ts) in the TypeScript application over WASM |
+| F08 | Resolve module providers per world | F07 | MOD-1, MOD-2, MOD-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Provider injection and reverse cleanup · [Named cycle and phase diagnostics](../../benchmarks/framework.ts) in the TypeScript application over WASM · [Native index paths](../../benchmarks/native.c) via [physz_v1_schedule_diagnose](../../packages/native/include/physz.h) |
 | F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK-1, CLK-2, CLK-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fixed and elapsed world dispatch |
 | F10 | Apply ordered commands at tick boundaries | F09 | CMD-1, CMD-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Two commands on one tick and rejection of late input |
 | F11 | Transfer heat while contact exists | F02,F10 | HEAT-1, HEAT-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Disconnect and reconnect trace, no heat on separation |

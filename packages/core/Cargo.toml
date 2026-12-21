@@ -11,3 +11,7 @@ workspace = true
 [[example]]
 name = "spatial-profile"
 path = "../../benchmarks/spatial-profile.rs"
+
+[[example]]
+name = "rest-profile"
+path = "../../benchmarks/rest-profile.rs"

@@ -4,8 +4,8 @@ import { cpus, totalmem } from "node:os";
 import { flightStep } from "../dist/sdk/bindings.js";
 import {
 	createWorld,
-	replayWorld,
 	type Entity,
+	replayWorld,
 	type Simulation,
 } from "../dist/sdk/world.js";
 

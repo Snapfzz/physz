@@ -535,12 +535,7 @@ function integrate(
 				site.generation === b.generation && shape?.kind === "sphere",
 				"terrain.contact",
 			);
-			const mm = BigInt(s.bedMm![site.reach]);
-			requireAt(
-				mm >= -4503599627370495n && mm <= 4503599627370495n,
-				"terrain.range",
-			);
-			beds.push(i, Number(mm), shape.radiusM);
+			beds.push(i, Number(s.bedMm![site.reach]), shape.radiusM);
 		}
 		requireAt(beds.length === contacts.size * 3, "terrain.contact");
 		data = motion.stage_beds(rows, hz, new Float64Array(beds));
@@ -740,7 +735,13 @@ function prepare(input: Simulation) {
 			);
 	}
 	const contacts = new Map<string, { reach: string; generation: number }>();
-	const terrain = new Map<string, { reach: string; areaM2: number }>();
+	const contactReaches=new Set<string>();
+function validateBed(reach:string,word:string){
+if(!contactReaches.has(reach))return;
+const mm=BigInt(word);
+requireAt(mm>=-4503599627370495n&&mm<=4503599627370495n,"terrain.range");
+}
+const terrain = new Map<string, { reach: string; areaM2: number }>();
 	if (w.terrain !== undefined) {
 		requireAt(
 			Array.isArray(w.terrain) && w.terrain.length > 0 && dispatch === "fixed",
@@ -768,7 +769,9 @@ function prepare(input: Simulation) {
 					Array.isArray(item.contactSpheres) && item.contactSpheres.length > 0,
 					"terrain.contactSpheres",
 				);
-				for (const id of item.contactSpheres) {
+				contactReaches.add(reach);
+validateBed(reach,elevationMm);
+for (const id of item.contactSpheres) {
 					const b = bodies.get(id);
 					requireAt(
 						b?.source.role === "dynamic" &&
@@ -1286,7 +1289,8 @@ function prepare(input: Simulation) {
 												a.verticalDepthM,
 											),
 										);
-									}
+									validateBed(site.reach,s.bedMm![site.reach]);
+}
 									detached.push(Array.from(proposal, String));
 									emit({
 										kind: "detachment",

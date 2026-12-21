@@ -42,6 +42,7 @@ for (const profile of ["water@1", "water@2"] as const) {
 		const equilibrium = watts / 5;
 		const failures: number[] = [];
 		const errors = [];
+		const capacitiesJPerKgK = [];
 		for (let i = 1; i < saturation.length; i++) {
 			const [end, h] = saturation[i];
 			const [start, previous] = saturation[i - 1];
@@ -56,6 +57,7 @@ for (const profile of ["water@1", "water@2"] as const) {
 				assert(Number.isFinite(capacity) && capacity > 0);
 				joules += 10 * capacity;
 			}
+			capacitiesJPerKgK.push(joules / (end - start));
 			const error = joules / (1000 * (h - previous)) - 1;
 			errors.push(error);
 			if (Math.abs(error) > 0.005) failures.push(end);
@@ -65,6 +67,7 @@ for (const profile of ["water@1", "water@2"] as const) {
 				protocol: "sdk-water-v1",
 				profile,
 				watts,
+				capacitiesJPerKgK,
 				errors,
 				failures,
 			}),

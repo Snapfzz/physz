@@ -272,7 +272,12 @@ The SDK supplies current thermal links alongside contact edges to Rust
 `wake_regions` for both queries and the resident router. A thermal endpoint
 outside the sphere partition maps to an always-active external region.
 Thermal edges consume no contact budget and receive no collision owner.
-Seed regions with changing internal heat sources explicitly. A removed
+Unequal committed temperatures seed a linked component even for zero
+conductance or changes below floating-point precision. This conservative
+signal does not measure heat flow. The router also reports a temperature
+change across adjacent commits, including the tick that reaches equilibrium.
+A snapshot query only sees the current temperatures. Seed any unobserved
+external loads explicitly. A removed
 link stops transmitting activation on the next committed snapshot.
 The low-level `route_regions` call alone only sees its supplied contacts.
 

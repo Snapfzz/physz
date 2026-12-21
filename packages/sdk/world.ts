@@ -1741,7 +1741,8 @@ export function createWorld(input: Simulation) {
 		for (const { from, to } of links) {
 			const source = regions.get(from) ?? count;
 			// Report distinct committed inputs even below solver precision.
-			if (temperatures.get(from) !== temperatures.get(to)) words[1 + source] = 1;
+			if (temperatures.get(from) !== temperatures.get(to))
+				words[1 + source] = 1;
 			words[offset++] = source;
 			words[offset++] = regions.get(to) ?? count;
 		}

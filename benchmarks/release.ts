@@ -35,6 +35,7 @@ mkdirSync("benchmarks/reports", { recursive: true });
 const log = mkdtempSync(`benchmarks/reports/${commit}-`) + "/release.log";
 console.error("Release log", log);
 const failed: string[] = [];
+const water: Record<string, Record<string, boolean>> = {};
 for (const [name, [command, ...args]] of Object.entries(checks)) {
 	const result = spawnSync(command, args, {
 		encoding: "utf8",
@@ -55,18 +56,33 @@ ${stdout}${stderr}
 `,
 	);
 	let passed = result.status === 0;
-	if (name === "water-rust") {
-		passed &&=
-			/^test saturated_water_reference \.\.\. ok$/m.test(stdout) &&
-			/^test variable_water_enthalpy_intervals \.\.\. ok$/m.test(stdout);
-	} else if (name === "water-reference") {
-		passed &&=
-			/^ok \d+ - NISTIR 5078 saturated liquid intervals and vaporization$/m.test(
-				stdout,
-			) &&
-			/^ok \d+ - water@2 NISTIR 5078 saturated liquid intervals and vaporization$/m.test(
-				stdout,
-			);
+	if (name === "water-rust" || name === "water-reference") {
+		const properties: Record<string, boolean> =
+			name === "water-rust"
+				? {
+						"water@1": /^test saturated_water_reference \.\.\. ok$/m.test(
+							stdout,
+						),
+						"water@2":
+							/^test variable_water_enthalpy_intervals \.\.\. ok$/m.test(
+								stdout,
+							),
+						bothVaporization: /^test water_vaporization \.\.\. ok$/m.test(
+							stdout,
+						),
+					}
+				: {
+						"water@1":
+							/^ok \d+ - NISTIR 5078 saturated liquid intervals and vaporization$/m.test(
+								stdout,
+							),
+						"water@2":
+							/^ok \d+ - water@2 NISTIR 5078 saturated liquid intervals and vaporization$/m.test(
+								stdout,
+							),
+					};
+		water[name] = properties;
+		passed &&= Object.values(properties).every(Boolean);
 	} else {
 		try {
 			const protocol =
@@ -122,6 +138,7 @@ const summary = JSON.stringify({
 	protocol: "release-checks-v1",
 	commit,
 	checks: Object.keys(checks),
+	water,
 	failed,
 });
 console.log(summary);

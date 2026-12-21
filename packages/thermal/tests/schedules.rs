@@ -71,9 +71,7 @@ fn relaxation() {
     }
 }
 
-#[test]
-fn saturated_water_reference() {
-    use physz_thermal::Water;
+fn saturation_table() -> Vec<[f64; 3]> {
     let table: Vec<_> = include_str!("../../../benchmarks/fixtures/water-nist5078-v1.txt")
         .lines()
         .map(|line| {
@@ -86,6 +84,13 @@ fn saturated_water_reference() {
         })
         .collect();
     assert_eq!(table.len(), 5);
+    table
+}
+
+#[test]
+fn saturated_water_reference() {
+    use physz_thermal::Water;
+    let table = saturation_table();
     let mut failures = Vec::new();
     for segment in table.windows(2) {
         let [celsius, h, _] = segment[1];
@@ -97,14 +102,6 @@ fn saturated_water_reference() {
             failures.push(celsius);
         }
     }
-    let steam = Water {
-        kg: 1.,
-        celsius: 100.,
-    }
-    .advance(800., 20., 564.)
-    .unwrap();
-    let latent = 0.4 * 564. / (1. - steam.kg);
-    assert!((latent / table[4][2] - 1.).abs() <= 0.0005);
     if std::env::var_os("PHYSZ_REQUIRE_WATER").is_some() {
         assert!(
             failures.is_empty(),
@@ -236,5 +233,21 @@ fn variable_water_enthalpy_intervals() {
             }
             rows.reverse();
         }
+    }
+}
+
+#[test]
+fn water_vaporization() {
+    use physz_thermal::Water;
+    let table = saturation_table();
+    for advance in [Water::advance, Water::advance_v2] {
+        let boiling = Water {
+            kg: 1.,
+            celsius: 100.,
+        };
+        let steam = advance(boiling, 800., 20., 564.).unwrap();
+        assert_eq!(steam.celsius, 100.);
+        let latent = 0.4 * 564. / (1. - steam.kg);
+        assert!((latent / table[4][2] - 1.).abs() <= 0.0005);
     }
 }

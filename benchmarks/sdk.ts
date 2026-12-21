@@ -310,9 +310,6 @@ for (const [profile, low, high] of [
 		);
 	}
 }
-const boiled = heat.sample({ kg: 1, c: 100 }, 800, 20, 564, "water@2");
-assert(Math.abs(225600 / (1 - boiled.kg) / 2256400 - 1) <= 0.0005);
-
 // Infer each 10 K band's capacity from a one-second step within the band.
 // The equilibrium is power / 5 at zero ambient and the sample weighs 1 kg.
 const saturation = readFileSync(
@@ -324,6 +321,9 @@ const saturation = readFileSync(
 	.map((line) => line.split(" ").map(Number));
 assert.equal(saturation.length, 5);
 for (const profile of ["water@1", "water@2"] as const) {
+	const boiled = heat.sample({ kg: 1, c: 100 }, 800, 20, 564, profile);
+	assert.equal(boiled.c, 100);
+	assert(Math.abs(225.6 / (1 - boiled.kg) / saturation[4][2] - 1) <= 0.0005);
 	for (const watts of [0, 1000]) {
 		const equilibrium = watts / 5;
 		const failures: number[] = [];

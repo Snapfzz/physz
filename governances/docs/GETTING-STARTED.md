@@ -387,3 +387,13 @@ Each tick advances all bands once even with no queries. The frame contains
 `coefficients` in band order and `values` in query order. Use
 `restoreApplication` with the same configuration, recording and committed
 frame. These illustrative pressures have no calibrated wind conversion.
+
+### Resume an Alpine Valley simulation
+
+In the playground example, serialize `valley.checkpoint()` with JSON.stringify.
+Pass the parsed result as the second argument to `createValley(surface, saved)`
+using the same cloth setting. Dispose each instance when finished. Recovery
+replays committed inputs from tick zero and verifies the frame before use.
+The example accepts next-step inputs only. Camera, display history and UI
+controls are outside this checkpoint. Records from before the gust provider
+was added have a different application identity.

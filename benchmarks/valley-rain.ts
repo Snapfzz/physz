@@ -132,3 +132,35 @@ assert.deepEqual(windy.history, reference.history);
 console.log(
 	"valley-rain-v1: 12 ticks, three independent receivers, rollback and wind comparison passed",
 );
+
+const storm = { wind: 1, rain: 60, heat: 3200, actions: [] };
+const continuous = createValley(true);
+try {
+	continuous.step({ ...storm, actions: ["gust", "drop", "hit", "throw"] });
+	const saved = JSON.parse(JSON.stringify(continuous.checkpoint()));
+	assert.throws(() => createValley(false, saved));
+	const pending = structuredClone(saved);
+	pending.log.commands[0].tick = 2;
+	assert.throws(() => createValley(true, pending), /committed commands/);
+	const resumed = createValley(true, saved);
+	try {
+		for (let tick = 2; tick <= 91; tick++) {
+			if (tick === 5) {
+				const before = resumed.checkpoint();
+				assert.throws(() => resumed.step({ ...storm, rain: -1 }));
+				assert.deepEqual(resumed.checkpoint(), before);
+			}
+			const expected = continuous.step(storm);
+			assert.equal(expected.wind, tick <= 90 ? 4 : storm.wind);
+			assert.deepEqual(resumed.step(storm), expected);
+			assert.equal(
+				resumed.displacement(0.1, 1.2, 0.04),
+				continuous.displacement(0.1, 1.2, 0.04),
+			);
+		}
+	} finally {
+		resumed.dispose();
+	}
+} finally {
+	continuous.dispose();
+}

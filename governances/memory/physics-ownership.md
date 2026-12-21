@@ -45,3 +45,7 @@ a tick with required wind feedback. Check that reset releases the same tick.
 World v2 submits inline edits through an application queue. A failed step
 can preserve the frame while the queue retains the rejected input. Compare
 the exported log too, then restore it and advance with corrected input.
+
+When a viewer control affects future inputs, include its remaining duration
+in committed state. A restored active gust must match the reference through
+the first tick after expiry, even when the base wind equals the gust at save time.

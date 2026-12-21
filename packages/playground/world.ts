@@ -1,6 +1,8 @@
 import { initialize } from "@snapfzz/physz";
 import {
 	createApplication,
+	type Frame,
+	type Recording,
 	restoreApplication,
 } from "@snapfzz/physz/application.js";
 import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
@@ -52,8 +54,11 @@ export function slopes(state: number[]) {
 		state.length,
 	);
 }
-export function createValley(surface: boolean) {
-	let gust = 0;
+export function createValley(
+	surface: boolean,
+	saved?: { log: Recording; frame: Frame },
+) {
+	const gustTicks = 90;
 	const values = [1, 1, 4, 1000, 9.81, 120];
 	for (const stone of stones) {
 		values.push(2, 0, Number(stone));
@@ -98,6 +103,20 @@ export function createValley(surface: boolean) {
 				},
 				initialLakeM3: 200,
 			}),
+			{
+				id: "gust",
+				revision: "1",
+				phase: "loads",
+				config: { gustTicks },
+				create: () => ({
+					initial: 0,
+					update({ previous, commands }) {
+						return commands.length
+							? gustTicks - 1
+							: Math.max(0, (previous.gust as number) - 1);
+					},
+				}),
+			},
 			{
 				id: "waves",
 				revision: "linear-v1",
@@ -204,7 +223,11 @@ export function createValley(surface: boolean) {
 				},
 			},
 		]);
-	let app = create();
+	if (saved?.log.commands.some((c) => c.tick > saved.log.ticks))
+		throw RangeError("Valley checkpoints require committed commands");
+	let app = saved
+		? restoreApplication(create, saved.log, saved.frame)
+		: create();
 	// Recreate private WASM handles only on failure. The playground has no commit
 	// listeners and schedules commands for the next tick only.
 	function recover() {
@@ -234,7 +257,9 @@ export function createValley(surface: boolean) {
 		const rainMm = input.rain / hz / 3600;
 		app.enqueue({ tick: next, target: "lake", value: rainMm });
 		for (const action of input.actions) {
-			if (action !== "gust")
+			if (action === "gust")
+				app.enqueue({ tick: next, target: "gust", value: action });
+			else
 				app.enqueue({
 					tick: next,
 					target: action === "drop" ? "bed" : "motion",
@@ -260,13 +285,13 @@ export function createValley(surface: boolean) {
 
 	function step(input: Input) {
 		const tick = app.readState().tick;
-		const remaining = input.actions.includes("gust") ? 90 : gust;
+		const remaining = input.actions.includes("gust")
+			? gustTicks
+			: (app.readState().state.gust as number);
 		const wind = remaining > 0 ? 4 : input.wind;
 		const dx = 0.14 * Math.sin(tick / 80);
 		try {
 			const frame = simulate(input, wind, dx);
-			gust = Math.max(0, remaining - 1);
-
 			return { frame, wind, dx };
 		} catch (error) {
 			try {
@@ -283,6 +308,7 @@ export function createValley(surface: boolean) {
 	return {
 		step,
 		readState: () => app.readState(),
+		checkpoint: () => ({ log: app.recording(), frame: app.readState() }),
 		dispose: () => app.dispose(),
 		displacement: (x: number, y: number, z: number) =>
 			body.displacement(x, y, z),

@@ -1723,3 +1723,14 @@ and 8.53e-13 K. The 120 Hz flight run passed p95 but exceeded the step
 budget in 2.08% of samples. These isolated back-to-back steps exclude
 rendering, scheduling delays between steps and interaction between bodies
 in flight. Overruns do not count dropped presentation frames.
+
+## 2026-12-21 · F76 / F78 · Uneven island scheduling
+
+At 52f26ff static striping assigns every active chain to the same lane
+when the activation stride is a multiple of four. Compare dynamic dispatch
+with the same Rust normal equations, input ordering and output sort.
+Repeat island profile v1 at width 12 with four lanes and strides 0, 1,
+4 and 16. Require the original 1e-8 m/s bound, complete unique ownership,
+and exact inbox equality with one lane on mixed chains. Report the
+all-active and quiet controls alongside both skewed cases. Reject any
+partial publication on solver failure.

@@ -129,9 +129,12 @@ impl ContactExchange {
         let lanes = threads
             .min(jobs.len())
             .min(std::thread::available_parallelism().ok()?.get());
-        let run = |lane| {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        // Only the job index is shared. Inputs are immutable and each island owns its results.
+        let next = AtomicUsize::new(0);
+        let run = || {
             let mut results = Vec::new();
-            for group in jobs.iter().skip(lane).step_by(lanes) {
+            while let Some(group) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
                 // With zero input velocity, zero impulse solves every normal.
                 // No sleep state survives this call. Still reject undefined normals.
                 if group.iter().flatten().all(|&i| quiet[i as usize]) {
@@ -170,14 +173,10 @@ impl ContactExchange {
         };
         let results = std::thread::scope(|scope| {
             let mut handles = Vec::new();
-            for lane in 1..lanes {
-                handles.push(
-                    std::thread::Builder::new()
-                        .spawn_scoped(scope, move || run(lane))
-                        .ok()?,
-                );
+            for _ in 1..lanes {
+                handles.push(std::thread::Builder::new().spawn_scoped(scope, run).ok()?);
             }
-            let mut all = run(0)?;
+            let mut all = run()?;
             for handle in handles {
                 all.extend(handle.join().ok()??);
             }
@@ -441,7 +440,7 @@ fn resident_disconnected_groups() {
 fn independent_islands() {
     let mut bodies = BTreeMap::new();
     let mut owners = BTreeMap::new();
-    for id in 1..=12 {
+    for id in 1..=192 {
         let index = (id - 1) % 3;
         let group = (id - 1) / 3;
         bodies.insert(
@@ -449,15 +448,15 @@ fn independent_islands() {
             SphereState {
                 sphere: [2. * f64::from(index), 10. * f64::from(group), 0., 1.],
                 mass_kg: 1.,
-                velocity_mps: [if index == 0 && group != 0 { 3. } else { 0. }, 0., 0.],
+                velocity_mps: [if index == 0 && group % 4 == 1 { 3. } else { 0. }, 0., 0.],
             },
         );
         owners.insert(id, id % 2);
     }
     let solve = |threads, sweeps| {
-        ContactExchange::solve_islands(3, &bodies, &owners, 8, sweeps, 1e-12, threads)
+        ContactExchange::solve_islands(3, &bodies, &owners, 128, sweeps, 1e-12, threads)
     };
-    let baseline = ContactExchange::solve_resident(3, &bodies, &owners, 8, 64, 1e-12).unwrap();
+    let baseline = ContactExchange::solve_resident(3, &bodies, &owners, 128, 64, 1e-12).unwrap();
     assert!(solve(0, 64).is_none());
     assert!(solve(2, 1).is_none());
     for threads in [1, 2, 4, usize::MAX] {

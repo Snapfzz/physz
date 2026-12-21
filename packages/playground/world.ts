@@ -1,9 +1,10 @@
+import { initialize } from "@snapfzz/physz";
+import { createApplication } from "@snapfzz/physz/application.js";
+import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
+import { waterBalance } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { createApplication } from "../../dist/sdk/application.js";
-import { cape, fabricPose, fabricSystem } from "../../dist/sdk/cloth.js";
-import { waterBalance } from "../../dist/sdk/environment.js";
-import { initialize } from "../../dist/sdk/runtime.js";
+import { audit } from "./audit.ts";
 import { advanceGuidedBed } from "./guided-bed.ts";
 import { model, trail } from "./models.ts";
 import { valley } from "./valley.ts";
@@ -12,11 +13,13 @@ const ui = (id: string) => document.getElementById(id) as HTMLInputElement;
 const text = (id: string, v: string) => {
 	ui(id).textContent = v;
 };
-const [sdk, bag, assets, stone] = await Promise.all([
+const treeUrl = "tripo:birch";
+const [physz, bag, assets, stone, tree] = await Promise.all([
 	initialize(),
 	model("bob:heavybag"),
 	model("bob:alpine"),
 	model("bob:shot"),
+	treeUrl ? model(treeUrl) : null,
 ]);
 function part(name: string) {
 	const mesh = assets.getObjectByName(name);
@@ -36,8 +39,9 @@ controls.maxPolarAngle = Math.PI * 0.492;
 controls.maxDistance = 19;
 controls.minDistance = 0.8;
 controls.enablePan = false;
-const land = valley(scene, part);
+const land = valley(scene, part, tree);
 const focus = document.querySelector<HTMLSelectElement>("#focus")!;
+if (tree) focus.add(new Option("Birch · Tripo3D"));
 const cameras = [
 	[0, 2.05, 6.7, 0, 1.55, 0],
 	[0, 1.6, -3.3, 0, 0.05, -5.6],
@@ -45,6 +49,7 @@ const cameras = [
 	[-1.46, 1.4, 2.4, -2.1, 0.91, 0],
 	[2.4, 1.52, 3.25, 2, 1.1, 0],
 	[0, 3, 9, 0, 1.4, 2],
+	[0, 3, 4, -4.65, 2.9, -2.5],
 ];
 function aim(index: number) {
 	focus.selectedIndex = index;
@@ -168,8 +173,8 @@ const create = () =>
 		}),
 	]);
 let app = create(),
-	body = sdk.suspendedBag(35);
-let shot: ReturnType<typeof sdk.launchOnSand> | undefined;
+	body = physz.suspendedBag(35);
+let shot: ReturnType<typeof physz.launchOnSand> | undefined;
 let water = { kg: 1, c: 20 },
 	volume = 200,
 	tick = 0,
@@ -241,7 +246,7 @@ function reset(again = false) {
 	shot?.dispose();
 	shot = undefined;
 	app = create();
-	body = sdk.suspendedBag(35);
+	body = physz.suspendedBag(35);
 	water = { kg: 1, c: 20 };
 	volume = 200;
 	tick = gust = range = dent = 0;
@@ -272,7 +277,7 @@ function advance() {
 		if (action === "gust") gust = 90;
 		if (action === "throw") {
 			shot?.dispose();
-			shot = sdk.launchOnSand(36, 50, true);
+			shot = physz.launchOnSand(36, 50, true);
 			stone.visible = true;
 			path.reset();
 		}
@@ -297,7 +302,7 @@ function advance() {
 	}).finalM3!;
 	land.lake.position.y = -0.25 + (volume - 200) / 100;
 	if (submerged) for (let i = 0; i < 2; i++) advanceGuidedBed(bed, cells);
-	water = sdk.sample(water, input.heat, 20, dt, "water@2");
+	water = physz.sample(water, input.heat, 20, dt, "water@2");
 	const dx = 0.14 * Math.sin(tick / 80);
 	app.enqueue({
 		tick: tick + 1,
@@ -417,4 +422,7 @@ renderer.setAnimationLoop((now) => {
 		text("error", String(error));
 		throw error;
 	}
+});
+audit(() => {
+	if (playing) ui("play").click();
 });

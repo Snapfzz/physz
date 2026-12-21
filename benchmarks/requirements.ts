@@ -185,6 +185,7 @@ const sources = readdirSync("packages", {
 }).filter(
 	(path) =>
 		/^(?:[^/]+\/src\/.+\.rs|sdk\/.+\.ts)$/.test(path) &&
+		!path.startsWith("sdk/dist/") &&
 		!path.includes("node_modules/"),
 );
 assert.deepEqual(

@@ -204,6 +204,16 @@ These recurring tasks apply across all simulation features, including existing m
 | F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB-4 | [Independent controls for both profiles](../../benchmarks/water-reference.ts) · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |
 | F45 | Inspect Fire and Water separately | F41,F42 | LAB-5 | [Three.js scenes](../../packages/playground/elements.ts) · [Default and variable heat capacity checkpoints and independent scene resets](../../benchmarks/visual.ts) at 375 and 1280 CSS pixels |
 | F46 | Compare visual changes with fixed inputs | F45 | LAB-6 | [Repeat captures on a VM](../../benchmarks/visual.ts) · [Matched visual-v2 inputs and traces](../../benchmarks/README.md#matched-visual-captures) · [Waterline comparison](../../benchmarks/results/visual-v2-d057eea-eb15afa.json) on virtual Metal. Hardware timing and realism review remain open. |
+| F88 | Inspect one live Three.js world | F15,F46 | LAB-7 | [Alpine Valley](../../packages/playground/world.ts) and [browser replay](../../benchmarks/valley.ts). Shared presentation with separate contact domains. Physical GPU measurements remain open. |
+| F89 | Audit browser SDK calls in Monaco | F88 | LAB-8 | [Read-only viewer](../../packages/playground/audit.ts) and [source allowlist](../../packages/playground/build.ts). Check source equality and every call-site target on each build. |
+| F90 | Download the models and complete offline playground | F88,F89 | LAB-9 | [Archive builder](../../packages/playground/build.ts). Verify GLBs and source after extraction. Check the published ZIP against the build independently of the SDK registry. |
+| F91 | Resolve birch geometry and material detail | F88 | LAB-10 | [Mesh separation and two-sided leaf shader](../../packages/playground/birch.ts). Render-only prototype. Petiole attachment, physical response and independent visual acceptance remain open. |
+| F92 | Install the experimental SDK as a consumer | F14,F19 | LAB-11 | [Package manifest](../../packages/playground/package.json). Direct archive installation verified. Registry resolution and stable release approval remain open. |
+
+### Alpine Valley verification
+
+The playground maintainer owns F88–F91. Run the browser checks against the built page and against an extracted archive with networking disabled. Keep the model inputs, SDK version, browser and capture settings with the results. The SDK maintainer owns F92. Verify the exact published artifact from outside the workspace. Record distribution failures separately from model validation failures. Repeat the affected checks after changes to the SDK, assets, packaging or host.
+
 
 Keep the TypeScript reference independent. F44 covers fixed traces. F13 and F14 require a general world lifecycle and public API. Each new scene must document units, limits, replay inputs, an independent expected result and a timing workload.
 

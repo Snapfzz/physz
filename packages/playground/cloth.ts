@@ -1,9 +1,8 @@
-import * as T from "three";
 import {
 	type Application,
 	createApplication,
 	type Frame,
-} from "../../dist/sdk/application.js";
+} from "@snapfzz/physz/application.js";
 import {
 	cape,
 	type Fabric,
@@ -12,7 +11,8 @@ import {
 	type Pattern,
 	type Pose,
 	panel,
-} from "../../dist/sdk/cloth.js";
+} from "@snapfzz/physz/cloth.js";
+import * as T from "three";
 
 const ui = (id: string) => document.getElementById(id) as HTMLInputElement;
 const label = (id: string, value: string) => {

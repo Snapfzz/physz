@@ -2,10 +2,12 @@ import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Sky } from "three/addons/objects/Sky.js";
 import { Water } from "three/addons/objects/Water.js";
+import { cutBirch } from "./birch.ts";
 
 export function valley(
 	scene: T.Scene,
 	part: (key: string) => T.BufferGeometry,
+	tree: T.Group | null,
 ) {
 	let seed = 125;
 	const rand = () => {
@@ -225,11 +227,47 @@ export function valley(
 		const r = 0.018 + rand() ** 5 * (z < -2.6 ? 0.58 : 0.078);
 		rock(x, height(x, z), z, r, r * 0.7, r * 0.75, 0x776e60);
 	}
+	if (tree) {
+		const trunk = tree.children[0];
+		if (!(trunk instanceof T.Mesh)) throw Error("Missing birch mesh");
+		tree.updateMatrixWorld();
+		const geometry = trunk.geometry;
+		const bounds = new T.Box3().setFromObject(tree, true);
+		const center = bounds.getCenter(new T.Vector3());
+		const scale = 1 / (bounds.max.y - bounds.min.y);
+		const transform = new T.Matrix4()
+			.makeScale(scale, scale, scale)
+			.multiply(
+				new T.Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z),
+			);
+		transform.multiply(trunk.matrixWorld);
+		const { leaves, plant } = cutBirch(trunk, transform);
+		scene.add(leaves);
+		trunk.material.side = T.DoubleSide;
+		trunk.material.color.setRGB(2.6, 3.25, 2.1);
+		trunk.material.normalScale?.setScalar(0.55);
+		const birches = new T.InstancedMesh(geometry, trunk.material, 6);
+		birches.castShadow = birches.receiveShadow = true;
+		scene.add(birches);
+		for (let i = 0; i < 6; i++) {
+			const x = i < 2 ? 4.65 : 6 + ((i * 13) % 9) * 0.6;
+			dummy.position.set(
+				i % 2 ? x : -x,
+				-0.06,
+				i < 2 ? -2.5 : ((i * 7) % 11) - 3,
+			);
+			dummy.rotation.set(0, i * 2.4, 0);
+			dummy.scale.setScalar(5.8 + (i % 5) * 0.48);
+			dummy.updateMatrix();
+			plant(dummy.matrix);
+			birches.setMatrixAt(i, dummy.matrix.clone().multiply(transform));
+		}
+	}
 	const wood = scatter(part("branches"), 950);
 	const leaves = scatter(part("crown"), 950, true);
 	const sprig = scatter(part("sprig"), 950 * 96, true);
 	const tips = part("crown").attributes.position;
-	for (let i = 0; i < 930; i++) {
+	for (let i = tree ? 6 : 0; i < 930; i++) {
 		const a = rand() * 6.28,
 			r = 25 + rand() * 42;
 		const x =

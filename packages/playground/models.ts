@@ -1,7 +1,10 @@
 import * as T from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export async function model(url: string) {
-	const root = (await new GLTFLoader().loadAsync(url)).scene;
+	const root = (
+		await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
+	).scene;
 	for (const obj of [...root.children]) {
 		if (!(obj instanceof T.Mesh)) root.remove(obj);
 		else {

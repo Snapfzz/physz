@@ -10,8 +10,16 @@
         "@types/bun": "1.4.5",
         "@types/three": "0.180.0",
         "cannon-es": "0.20.0",
+        "monaco-editor": "0.52.2",
         "three": "0.180.0",
         "typescript": "5.9.3",
+      },
+    },
+    "packages/playground": {
+      "name": "physz-three-playground",
+      "dependencies": {
+        "@snapfzz/physz": "0.0.1",
+        "three": "0.180.0",
       },
     },
     "packages/sdk": {
@@ -63,6 +71,10 @@
     "fflate": ["fflate@0.8.4", "", {}, "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="],
 
     "meshoptimizer": ["meshoptimizer@0.22.0", "", {}, "sha512-IebiK79sqIy+E4EgOr+CAw+Ke8hAspXKzBd0JdgEmPHiAwmvEj2S4h1rfvo+o/BnfEYd/jAOg5IeeIjzlzSnDg=="],
+
+    "monaco-editor": ["monaco-editor@0.52.2", "", {}, "sha512-GEQWEZmfkOGLdd3XK8ryrfWz3AIP8YymVXiPHEdewrUq7mh0qrKrfHLNCXcbB6sTnMLnOZ3ztSiKcciFUkIJwQ=="],
+
+    "physz-three-playground": ["physz-three-playground@workspace:packages/playground"],
 
     "three": ["three@0.180.0", "", {}, "sha512-o+qycAMZrh+TsE01GqWUxUIKR1AL0S8pq7zDkYOQw8GqfX8b8VoCKYUoHbhiX5j+7hr8XsuHDVU6+gkQJQKg9w=="],
 

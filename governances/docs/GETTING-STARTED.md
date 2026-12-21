@@ -265,3 +265,11 @@ Bob supplies the meshes. Three.js shapes the shoreline, instances the
 vegetation, textures the surfaces and binds both cloth sheets to PhysZ.
 Run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/valley.ts` after
 building to capture the cameras and compare displayed metrics on replay.
+
+For the [hosted experimental build](https://snapfzz.com/world), choose **PhysZ SDK · Three.js** to inspect the integration or **Models · GLB** to save individual source meshes. Extract the [offline ZIP](https://snapfzz.com/physz-playground.zip) in full and open `index.html`. Keep the `vs/` folder beside the page for Monaco. The SDK examples are for inspection. The bundled HTML runs without a compiler.
+
+The base checkout uses Bob vegetation. To reproduce the optional Tripo3D birch in 0.0.1, copy `models/birch.glb` from the archive into `dist/birch.glb` before building. Check its SHA-256 against `b585ace9c9527f8f7b1b0e74723058c6d026639c09e6ba53a64164e7b009b5d5`. The [leaf renderer](../../packages/playground/birch.ts) uses this asset's UVs and bark colors. The original GLB contains fused clusters. Only the running scene shows the separated blades, veins and matte undersides. No leaf contact or bending is simulated.
+
+For an offline regression test, set `PHYSZ_OFFLINE_DIR` to the extracted folder and rerun the browser command above from the same checkout with matching model inputs. The test disables networking and checks replay, model downloads, editor contents and SDK navigation targets.
+
+To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.1.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry. Water v1 and solar validation remain open.

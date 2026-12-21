@@ -1,4 +1,4 @@
-import { initializeThermal } from "../../dist/sdk/runtime.js";
+import { initializeThermal } from "@snapfzz/physz";
 
 const controller = new AbortController();
 function unload(event: PageTransitionEvent) {

@@ -1,6 +1,6 @@
+import { initialize } from "@snapfzz/physz";
+import { mechanics } from "@snapfzz/physz/systems.js";
 import * as T from "three";
-import { initialize } from "../../dist/sdk/runtime.js";
-import { mechanics } from "../../dist/sdk/systems.js";
 import { model, trail } from "./models.ts";
 
 const bagURL = "bob:heavybag";

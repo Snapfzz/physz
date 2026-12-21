@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -26,13 +27,91 @@ try {
 			errors.push(m.text());
 		}
 	});
-	await page.goto(pathToFileURL(resolve("dist/world.html")).href);
+	const offline = process.env.PHYSZ_OFFLINE_DIR;
+	if (offline) await page.context().setOffline(true);
+	await page.goto(
+		pathToFileURL(
+			offline ? resolve(offline, "index.html") : resolve("dist/world.html"),
+		).href,
+	);
 	await page.waitForFunction(
 		() => document.querySelector("#live")?.textContent === "PAUSED",
 		null,
 		{ timeout: 12000 },
 	);
 	await page.screenshot({ path: "dist/overview.png" });
+	if ((await page.locator("#focus option").count()) === 7) {
+		await page.selectOption("#focus", { index: 6 });
+		await page.waitForTimeout(350);
+		await page.screenshot({ path: "dist/birch.png" });
+		await page.mouse.move(440, 330);
+		await page.mouse.wheel(0, -1700);
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: "dist/leaves.png" });
+		await page.selectOption("#focus", { index: 0 });
+	}
+	assert.equal(await page.locator("#download").count(), offline ? 0 : 1);
+	await page.click("#models summary");
+	await page.screenshot({ path: "dist/references.png", fullPage: true });
+	for (const link of await page.locator("#models a").all()) {
+		const path = await link.getAttribute("href");
+		const pending = page.waitForEvent("download", { timeout: 5000 });
+		await link.click();
+		const file = await pending;
+		assert.equal(file.suggestedFilename(), path.split("/").pop());
+		assert.equal(await file.failure(), null);
+		assert.deepEqual(
+			readFileSync(await file.path()),
+			readFileSync(
+				path === "models/birch.glb"
+					? "dist/birch.glb"
+					: resolve("packages/playground", path),
+			),
+		);
+	}
+	await page.click("#models summary");
+	await page.click("#audit");
+	await page.waitForSelector("#editor .monaco-editor");
+	assert.equal(await page.inputValue("#files"), "world.ts");
+	assert.match(
+		await page.locator("#snapshot").textContent(),
+		/@snapfzz\/physz/,
+	);
+	assert.deepEqual(await page.locator("#files option").allTextContents(), [
+		"world.ts",
+		"guided-bed.ts",
+	]);
+	assert.deepEqual(
+		await page.evaluate(() =>
+			Object.keys(
+				JSON.parse(document.getElementById("snapshot")!.textContent!),
+			),
+		),
+		["world.ts", "guided-bed.ts"],
+	);
+	const source = JSON.parse(await page.locator("#snapshot").textContent());
+	for (const name of ["world.ts", "guided-bed.ts"])
+		assert.equal(
+			source[name],
+			readFileSync("packages/playground/" + name, "utf8"),
+		);
+	const jumps = page.locator("#jump option");
+	assert.equal(await jumps.count(), 8);
+	for (const item of await jumps.all()) {
+		const target = await item.getAttribute("value");
+		assert.ok(target && source["world.ts"].includes(target), target);
+	}
+	await page.screenshot({ path: "dist/imports.png" });
+	await page.selectOption("#jump", { label: "Simulation step" });
+	await page.waitForFunction(() =>
+		document.querySelector(".view-lines")?.textContent?.includes("app.step()"),
+	);
+	await page.screenshot({ path: "dist/step.png" });
+	await page.selectOption("#files", "guided-bed.ts");
+	assert.equal(await page.inputValue("#files"), "guided-bed.ts");
+	await page.waitForSelector(".view-lines .view-line");
+	await page.screenshot({ path: "dist/audit.png" });
+	await page.click("#source button");
 	for (const index of [1, 2, 3, 4, 0]) {
 		await page.selectOption("#focus", { index });
 		await page.waitForTimeout(320);

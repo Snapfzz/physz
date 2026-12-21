@@ -1,5 +1,5 @@
+import { guidedBedStep } from "@snapfzz/physz/environment.js";
 import type { Object3D } from "three";
-import { guidedBedStep } from "../../dist/sdk/environment.js";
 
 // Each surface and its spheres share a cell-local parent at the bed.
 export function advanceGuidedBed(

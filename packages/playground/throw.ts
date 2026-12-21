@@ -1,9 +1,9 @@
-import { mechanics } from "../../dist/sdk/systems.js";
+import { mechanics } from "@snapfzz/physz/systems.js";
 
 const shotUrl = "bob:shot";
 
+import { initialize } from "@snapfzz/physz";
 import * as T from "three";
-import { initialize } from "../../dist/sdk/runtime.js";
 import { model, trail } from "./models.ts";
 
 const sdk = mechanics(await initialize());

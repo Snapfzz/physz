@@ -110,7 +110,8 @@ try {
 							)
 								throw Error("Offline lifecycle failed");
 						}
-						world.step();
+						if (checkOffline) world.advance(1 / 60);
+						else world.step();
 						const state = world.readState();
 						world.dispose();
 						return [state.tick, ...state.temperaturesK];

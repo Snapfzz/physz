@@ -768,7 +768,7 @@ function prepare(input: Simulation) {
 		});
 		return app;
 	}
-	return { config, apply, create };
+	return { config, apply, create, partition };
 }
 
 export function resolveWorld(input: Simulation) {
@@ -791,7 +791,7 @@ export function verifyWorldReplay(
 }
 
 export function createWorld(input: Simulation) {
-	const { config, apply, create } = prepare(input);
+	const { config, apply, create, partition } = prepare(input);
 	const app = create();
 	let handles = new WeakSet<Handle>();
 	const state = () => app.readState().state.entities as Snapshot;

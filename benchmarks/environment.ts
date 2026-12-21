@@ -220,6 +220,7 @@ import {
 import {
 	aboveElevation,
 	correlatedField,
+	pressureWaves,
 	spectralField,
 	storage,
 } from "../dist/sdk/environment.js";
@@ -1373,4 +1374,62 @@ for (const nu of [0, 1e-6]) {
 		loss,
 		final: [energy(2), energy(6)],
 	});
+}
+
+const pressureApp = () =>
+	createApplication(60, [
+		pressureWaves({
+			id: "waves",
+			viscosityM2s: 1e-6,
+			wavenumbersRadM: [100, 200],
+		}),
+	]);
+const driven = pressureApp();
+try {
+	driven.enqueue({ tick: 1, target: "waves", value: [1, -2] });
+	driven.enqueue({ tick: 2, target: "waves", value: [-1, 2] });
+	const first = driven.step();
+	const expected = pressureWaveBudget(
+		new Float64Array([1 / 60, 1e-6, 100, 1, 0, 0, 200, -2, 0, 0]),
+	);
+	assert.deepEqual(first.state.waves, Array.from(expected));
+	const resumed = restoreApplication(
+		pressureApp,
+		JSON.parse(JSON.stringify(driven.recording())),
+		first,
+	);
+	try {
+		assert.deepEqual(resumed.step(), driven.step());
+		const free = driven.step();
+		assert.deepEqual(resumed.step(), free);
+		const rows = free.state.waves as number[];
+		for (const j of [0, 6]) {
+			assert(rows[j + 4] === 0 && rows[j + 5] > 0);
+		}
+	} finally {
+		resumed.dispose();
+	}
+} finally {
+	driven.dispose();
+}
+
+for (const batch of [
+	[[1]],
+	[[1, "2"]],
+	[
+		[1, 2],
+		[1, 2],
+	],
+]) {
+	const app = pressureApp();
+	try {
+		const before = app.readState();
+		for (const value of batch) app.enqueue({ tick: 1, target: "waves", value });
+		const pending = structuredClone(app.recording());
+		assert.throws(() => app.step());
+		assert.deepEqual(app.readState(), before);
+		assert.deepEqual(app.recording(), pending);
+	} finally {
+		app.dispose();
+	}
 }

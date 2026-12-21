@@ -415,3 +415,26 @@ The last four entries are in J/m² averaged over a full cosine wavelength.
 The signed remainder includes numerical error. Sum only orthogonal modes
 over a common domain and multiply by its area for joules. The C equivalent
 is `physz_v1_pressure_budget` with capacity in doubles.
+
+To keep the latest budget in a committed application frame, register
+`pressureWaves` in the integration phase. This provider starts at rest.
+One optional command supplies a constant pressure in Pa for each mode
+for one tick. Omit the command to let the modes evolve freely.
+
+```ts
+import { createApplication } from "@snapfzz/physz/application.js";
+import { pressureWaves } from "@snapfzz/physz/environment.js";
+
+const app = createApplication(60, [
+  pressureWaves({ id: "lake", viscosityM2s: 1e-6, wavenumbersRadM: [100, 200] }),
+]);
+try {
+  app.enqueue({ tick: 1, target: "lake", value: [1, -2] });
+  console.log(app.step().state.lake);
+} finally {
+  app.dispose();
+}
+```
+
+The flat array uses the same six entries per mode as the direct call.
+Pressure is prescribed externally. The provider does not debit an air parcel.

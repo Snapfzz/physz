@@ -5,6 +5,7 @@ import {
 	fieldSpectrum,
 	fieldStep,
 	observedElevation,
+	pressureWaveBudget,
 	rainArrivals,
 	rainSpectrum,
 	runoffStep,
@@ -1268,6 +1269,53 @@ export function spectralField(options: {
 				update({ tick, commands, previous }) {
 					const prior = previous[id] as typeof initial;
 					return sample(tick, prior.coefficients, fieldPoints(commands));
+				},
+			};
+		},
+	};
+}
+
+/** One prescribed Pa vector per tick, defaulting to zero. No mean mode. */
+export function pressureWaves(options: {
+	id: string;
+	viscosityM2s: number;
+	wavenumbersRadM: number[];
+}): Plugin {
+	const config = structuredClone(options);
+	const { id, viscosityM2s, wavenumbersRadM: ks } = config;
+	labels(id);
+	positive(viscosityM2s);
+	requireValue(Array.isArray(ks) && ks.length > 0, "pressure modes");
+	for (const k of ks) numbers(k);
+	return {
+		id,
+		revision: "pressure-waves-v1",
+		phase: "integration",
+		config: structuredClone(config),
+		create(hz) {
+			const rows = new Float64Array(2 + 4 * ks.length);
+			rows.set([1 / hz, viscosityM2s]);
+			for (const [i, k] of ks.entries()) rows[2 + 4 * i] = k;
+			const initial = Array.from(pressureWaveBudget(rows));
+			return {
+				initial,
+				update({ commands, previous }) {
+					const forcing = commands.length ? commands[0] : [];
+					requireValue(
+						commands.length <= 1 &&
+							Array.isArray(forcing) &&
+							(!commands.length || forcing.length === ks.length),
+						"pressure vector",
+					);
+					const prior = previous[id] as number[];
+					for (let i = 0; i < ks.length; i++) {
+						const p = commands.length ? forcing[i] : 0;
+						numbers(p);
+						rows[3 + 4 * i] = p;
+						rows[4 + 4 * i] = prior[6 * i];
+						rows[5 + 4 * i] = prior[6 * i + 1];
+					}
+					return Array.from(pressureWaveBudget(rows));
 				},
 			};
 		},

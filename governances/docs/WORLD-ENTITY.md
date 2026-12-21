@@ -428,3 +428,18 @@ The first tree in the example receives roughly one quarter of each total.
 Integer remainders follow cumulative shares in ID order. The report derives
 from the single committed stand exchange. Never feed it back as extra flux.
 Individual trees have no independent wetting or motion history yet.
+
+### Stem loads
+
+Optional `stands[].stems` entries follow the registered tree IDs in order.
+Supply id, heightM (load height), diameterM, youngPa, strengthPa (effective
+bending strength) and a nonempty evidence reference for each. The caller
+verifies material provenance. See the [synthetic controls](../../benchmarks/world.ts).
+
+On canopy updates, even with detail reporting off, each stemLoad event
+reports the mean horizontal load's base momentNm, limitNm, displacement
+dxM and dzM and an overloaded flag. The vertical component is excluded.
+Displacement stops at the elastic limit. The step fails if that displacement
+exceeds 10% of height. Overload leaves the tree attached. The model assumes
+a fixed base, uniform round section and point load at the top. It excludes
+gust peaks, axial loads, taper, root failure and post-fracture motion.

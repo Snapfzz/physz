@@ -263,3 +263,22 @@ passed. The [World test](../../benchmarks/world.ts) compared two fixed trees
 with reporting on, off and on. IDs persisted, the shares summed exactly,
 state matched the coarse run each tick and replay matched all frames.
 This verifies allocation only. Individual tree measurements remain open.
+
+## 2026-12-21 · F81 · Static stem bending
+
+Searched “tree stem breakage bending moment ForestGALES corrigendum” and
+“static pulling tests cantilever tree deflection”. Reviewed the
+[ForestGALES appendix](https://cdn.forestresearch.gov.uk/2022/02/forestgales_2.5_user_manual.pdf#page=59),
+[Gardiner et al. model comparison](https://uef.cris.fi/en/publications/UEF-40858)
+and [pulling test review](https://www.mdpi.com/1999-4907/9/8/467).
+No correction surfaced in this screen. Revisit 2027 Q1. Static loads can
+differ from wind-induced loads. Use effective strength including defects.
+For diameter d and height L, the limit is strength × πd³/32. Linear tip
+compliance is L³/(3EI) with I = πd⁴/64. The 10% cutoff is an engineering
+guard pending calibration.
+
+At 7014318 on gumpbox-dev four canopy tests and the candidate suite passed.
+The synthetic World case yielded 0.5 and 1.5 N·m against a shared 0.982 N·m
+limit. Only the second exceeded it. Replay matched. The Rust controls cover
+direction, equal forces across two tick rates and invalid stiffness.
+Species calibration and measured dynamic failure remain open.

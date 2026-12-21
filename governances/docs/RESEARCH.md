@@ -2056,3 +2056,14 @@ Peak RSS for the cumulative process rose from 1,365,712 to 1,417,120 KiB.
 Single runs on repetitive data cannot establish latency guarantees,
 memory improvements or gains for arbitrary 3D scenes. Revert the axis
 selection on a missed pair. Compression belongs to the benchmark host.
+
+## 2026-12-21 · F41 · Strict SDK water check
+
+At 837c418 on gumpbox-dev, `bun run water:check` exited 1.
+The [four SDK traces and release summary](../../benchmarks/results/water-strict-837c418.jsonl)
+show the same failing 80–100 °C interval in both SDK directions
+(−0.57034% against ±0.5%). Rust and the standalone TypeScript reference
+also rejected water@1. All three paths passed water@2, including the SDK
+full-interval control. The candidate passed with the legacy regression
+expectation. Rust and WASM share a solver, so these checks add integration
+coverage only. Default property acceptance remains open.

@@ -340,18 +340,43 @@ pub struct GuidedStep {
     pub bodies: Vec<Vec<crate::hydrostatic::Heave>>,
     pub walls_ns: [f64; 2],
     pub vertical_reaction_ns: f64,
+    pub bed_reaction_ns: f64,
 }
 
 /// Experimental split step. Spheres remain entirely inside their assigned column.
 pub fn guided(
     cells: &[Cell],
     bodies: &[Vec<crate::hydrostatic::Heave>],
-    [dx, width, rim]: [f64; 3],
+    dimensions: [f64; 3],
     density: f64,
     gravity: f64,
     hz: NonZeroU32,
 ) -> Option<GuidedStep> {
-    use crate::hydrostatic::{heave, solve};
+    guided_step(cells, bodies, dimensions, density, gravity, hz, false)
+}
+
+/// Opt-in rigid, perfectly inelastic bed. Signed bed reaction is downward.
+pub fn guided_bed(
+    cells: &[Cell],
+    bodies: &[Vec<crate::hydrostatic::Heave>],
+    dimensions: [f64; 3],
+    density: f64,
+    gravity: f64,
+    hz: NonZeroU32,
+) -> Option<GuidedStep> {
+    guided_step(cells, bodies, dimensions, density, gravity, hz, true)
+}
+
+fn guided_step(
+    cells: &[Cell],
+    bodies: &[Vec<crate::hydrostatic::Heave>],
+    [dx, width, rim]: [f64; 3],
+    density: f64,
+    gravity: f64,
+    hz: NonZeroU32,
+    bed: bool,
+) -> Option<GuidedStep> {
+    use crate::hydrostatic::{vertical, equilibrium};
     let area = dx * width;
     if cells.len() != bodies.len()
         || !rim.is_normal()
@@ -363,6 +388,7 @@ pub fn guided(
     }
     let mut surface = cells.to_vec();
     let mut next = Vec::with_capacity(cells.len());
+    let mut bed_reaction_ns = 0.;
     let mut reaction = 0.;
     for (cell, group) in surface.iter_mut().zip(bodies) {
         if cell[0] <= 0. || cell[0] > rim {
@@ -372,16 +398,17 @@ pub fn guided(
             next.push(Vec::new());
             continue;
         }
-        let step = heave(
+        let (step, support) = vertical(
             [dx, width, rim, area * cell[0], density, gravity],
             group,
-            hz.get(),
+            hz.get(), bed,
         )?;
+        bed_reaction_ns += support;
         cell[0] = step.level_m;
         reaction += step.water_reaction_ns;
         next.push(step.bodies);
     }
-    if !reaction.is_finite() {
+    if !reaction.is_finite() || !bed_reaction_ns.is_finite() {
         return None;
     }
     let loads = vec![0.; cells.len()];
@@ -403,7 +430,7 @@ pub fn guided(
         for body in &next[i] {
             input.extend(body.sphere);
         }
-        let closure = solve(&input)?;
+        let closure = equilibrium(&input, bed)?;
         if closure[3] != 0. {
             return None;
         }
@@ -415,6 +442,7 @@ pub fn guided(
         bodies: next,
         walls_ns: flow.walls_ns,
         vertical_reaction_ns: reaction,
+        bed_reaction_ns,
     })
 }
 
@@ -503,4 +531,35 @@ fn guided_feedback() {
     let overlapping = [vec![b], vec![b, b]];
     assert!(guided(&cells, &overlapping, [1., 1., 3.], 1000., 9.81, hz).is_none());
     assert!(guided(&cells, &groups, [1., 1., 3.], 1000., 9.81, NonZeroU32::MIN).is_none());
+}
+
+#[test]
+fn guided_bed_support() {
+    let hz = NonZeroU32::new(60).unwrap();
+    let mass = 2000. * std::f64::consts::PI / 6.;
+    let body = crate::hydrostatic::Heave {
+        sphere: [1., 0.51, 1., 0.5],
+        mass_kg: mass,
+        velocity_mps: -1.,
+    };
+    let mut groups = vec![vec![body]];
+    let wet = [[2., 0.]];
+    let dims = [2., 2., 4.];
+    assert!(guided(&wet, &groups, dims, 1000., 10., hz).is_none());
+    for _ in 0..121 {
+        let s = guided_bed(&wet, &groups, dims, 1000., 10., hz).unwrap();
+        let v = groups[0][0].velocity_mps;
+        assert_eq!(s.bodies[0][0].sphere[1], 0.5);
+        assert_eq!(s.bodies[0][0].velocity_mps, 0.);
+        assert!((s.bed_reaction_ns - mass * (v - 5./60.)).abs() < 1e-8);
+        assert!((s.vertical_reaction_ns + s.bed_reaction_ns + mass*(10./60.-v)).abs() < 1e-8);
+        groups = s.bodies;
+    }
+    groups[0][0].mass_kg = mass / 4.;
+    let low = guided_bed(&[[0.01,0.]], &groups, dims, 1000., 10., hz).unwrap();
+    assert!(low.bed_reaction_ns < 0.);
+    let high = guided_bed(&wet, &low.bodies, dims, 1000., 10., hz).unwrap();
+    assert_eq!(high.bed_reaction_ns, 0.);
+    assert!(high.bodies[0][0].sphere[1] > 0.5);
+    assert!(high.bodies[0][0].velocity_mps > 0.);
 }

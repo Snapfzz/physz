@@ -1112,3 +1112,18 @@ not measured data. Reproduce via `cargo test -p physz-core guided_
 --lib -- --nocapture`. Keep experimental. Channel maintainers revisit
 in 2027 Q1 after independent review and physical data comparison.
 Use the separate heave and channel solvers to disable coupling.
+
+## 2026-12-21 · F77 SCALE-4 · Guided inelastic bed v1
+
+Baseline 905af33 rejects bed contact. Stewart and Trinkle (1996),
+[International Journal for Numerical Methods in Engineering](https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291097-0207%2819960815%2939%3A15%3C2673%3A%3AAID-NME972%3E3.0.CO%3B2-I),
+address general nonpenetration with inelastic contact. Here restrict to a
+single vertical unilateral constraint per sphere. Project a descending
+endpoint to the bed and cancel closing velocity after buoyancy and gravity.
+Reject unresolved interior turnarounds. No friction, bounce, exact impact
+time or deforming bed. No external code imported.
+
+Require a fully submerged body of twice displaced mass to stay supported
+for 120 ticks with zero motion and support equal to weight minus buoyancy
+within 1e-8 N·s per tick. Check first contact momentum, release with rising
+water and unchanged rejection through the original API.

@@ -10,6 +10,10 @@ fn cap(y: f64, r: f64, level: f64) -> f64 {
 /// Output level, displaced, retained, spilled, retained mass, fluid reaction then
 /// displaced volume and upward buoyancy per sphere, in SI units.
 pub fn solve(input: &[f64]) -> Option<Vec<f64>> {
+    equilibrium(input, false)
+}
+
+pub(crate) fn equilibrium(input: &[f64], bed: bool) -> Option<Vec<f64>> {
     let &[width, depth, rim, water, rho, g, ref data @ ..] = input else {
         return None;
     };
@@ -30,7 +34,7 @@ pub fn solve(input: &[f64]) -> Option<Vec<f64>> {
         if r <= 0.
             || x <= r
             || z <= r
-            || y <= r
+            || y < r || (!bed && y == r)
             || x + r >= width
             || z + r >= depth
             || y - r >= y
@@ -137,6 +141,10 @@ pub struct HeaveStep {
 /// Experimental hydrostatic restoring force only. Basin header as in solve().
 /// No spill, contact response, added mass, waves or damping.
 pub fn heave(basin: [f64; 6], bodies: &[Heave], hz: u32) -> Option<HeaveStep> {
+    Some(vertical(basin, bodies, hz, false)?.0)
+}
+
+pub(crate) fn vertical(basin: [f64; 6], bodies: &[Heave], hz: u32, bed: bool) -> Option<(HeaveStep, f64)> {
     let dt = crate::tick_seconds(std::num::NonZeroU32::new(hz)?);
     let mut input = basin.to_vec();
     for b in bodies {
@@ -145,7 +153,7 @@ pub fn heave(basin: [f64; 6], bodies: &[Heave], hz: u32) -> Option<HeaveStep> {
         }
         input.extend(b.sphere);
     }
-    let start = solve(&input)?;
+    let start = equilibrium(&input, bed)?;
     if start[3] != 0. {
         return None;
     }
@@ -167,7 +175,11 @@ pub fn heave(basin: [f64; 6], bodies: &[Heave], hz: u32) -> Option<HeaveStep> {
         b.sphere[1] += (v + 0.5 * a * dt) * dt;
         lowest = lowest.min(b.sphere[1]);
         if lowest <= r {
-            return None;
+            if !bed || (lowest < r && b.sphere[1] > r) {
+                return None;
+            }
+            b.sphere[1] = b.sphere[1].max(r);
+            lowest = r;
         }
         // Conservative even when bodies reach their lowest points at different times.
         peak_displaced += cap(lowest, r, basin[2]);
@@ -177,10 +189,11 @@ pub fn heave(basin: [f64; 6], bodies: &[Heave], hz: u32) -> Option<HeaveStep> {
         return None;
     }
     crate::spatial::motion_pairs(&paths, hz, 0)?;
-    let end = solve(&input)?;
+    let end = equilibrium(&input, bed)?;
     if end[3] != 0. {
         return None;
     }
+    let mut bed_ns = 0.;
     let mut buoyancy_ns = Vec::with_capacity(next.len());
     for (i, b) in next.iter_mut().enumerate() {
         let k = 7 + 2 * i;
@@ -189,16 +202,25 @@ pub fn heave(basin: [f64; 6], bodies: &[Heave], hz: u32) -> Option<HeaveStep> {
         if !b.velocity_mps.is_finite() {
             return None;
         }
+        if bed && b.sphere[1] == b.sphere[3] {
+            if b.velocity_mps > 0. && bodies[i].velocity_mps < 0. {
+                return None;
+            }
+            if b.velocity_mps < 0. {
+                bed_ns += b.mass_kg * b.velocity_mps;
+                b.velocity_mps = 0.;
+            }
+        }
         buoyancy_ns.push(impulse);
     }
     let water_reaction_ns = -buoyancy_ns.iter().sum::<f64>();
-    water_reaction_ns.is_finite().then_some(HeaveStep {
+    (water_reaction_ns.is_finite() && bed_ns.is_finite()).then_some((HeaveStep {
         bodies: next,
         level_m: end[0],
         water_kg: end[4],
         buoyancy_ns,
         water_reaction_ns,
-    })
+    }, bed_ns))
 }
 
 #[test]

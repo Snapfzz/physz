@@ -917,3 +917,20 @@ integer-sampled hit in motion_sample_oracle to survive both filters.
 A mixed four-body case must retain only the crossing pair. Full page
 loading, possible false positives, independent review and native ABI
 and WASM coverage remain limitations. Spatial maintainers revisit in 2027 Q1.
+
+## 2026-12-21 · F76 SCALE-3 · Experimental normal impulse projection v1
+
+Baseline 3de5ee7 routes prescribed responses only. Before tuning require
+three touching 1 kg spheres at 3, 0, 0 m/s to reach 1 m/s each within
+1e-10 m/s and conserve momentum within 1e-10 kg m/s. One sweep must fail
+without publication. Retry with 64 sweeps and residual at most 1e-12 m/s.
+Hold out a 1 kg and 3 kg pair moving at 4 and 0 m/s, tangent velocity
+and separating motion. Test no kinetic energy gain.
+
+[Catto, Solver2D, Box2D 2024](https://box2d.org/posts/2024/02/solver2d/)
+describes accumulated projection. [Poulsen, Niebe and Erleben, 2010](https://dspace.zcu.cz/items/651086ff-5db4-4189-bf80-4b1750f6d08b)
+investigate convergence heuristics for frictional contact. Use sorted
+generation order and check the residual explicitly. A single independent
+pair pass misses coupling. No friction, warm starting, bias, restitution
+or time-of-impact model. No external code imported. Independent replication,
+correction screening, timing, memory and binding parity remain pending.

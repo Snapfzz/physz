@@ -267,3 +267,6 @@ fn directory_to_worker_frame() {
     assert_eq!(inboxes[1].impulses, [(3, [-3., 0., 0.])]);
     assert_eq!(inboxes[2].impulses, [(1, [-2., 0., 0.])]);
 }
+
+mod normal;
+pub use normal::SphereState;

@@ -150,8 +150,8 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
 | F71 | Integrate regional water storage over successive intervals | F32,F36,F58 | OBS-1, WEATHER-2 | [Rust, WASM and C interval balance](../../benchmarks/fixtures/storage-v1.txt), [SDK gauge coverage, rollback and replay](../../benchmarks/environment.ts) |
-| F72 | Detect transitions between committed measurements | F12,F55 | OBS-2, OBS-3 | [Observer independence](../../benchmarks/environment.ts) |
-| F73 | Compare elevations across the same recorded world | F33,F61,F71,F72 | OBS-4 | [Threshold, intervention provenance, replay, reset and datum checks](../../benchmarks/environment.ts) |
+| F72 | Detect transitions between committed measurements | F12,F55 | OBS-2, OBS-3 | [Shared transition cases](../../benchmarks/fixtures/observation-v1.txt) and [observer independence](../../benchmarks/environment.ts) |
+| F73 | Compare elevations across the same recorded world | F33,F61,F71,F72 | OBS-4 | [Rust elevation classification](../../packages/core/src/observation.rs), [intervention provenance, replay, reset and datum checks](../../benchmarks/environment.ts) |
 
 Further models need separate physical evidence. Spatial routing requires terrain and fluxes between cells. Slope deformation requires a constitutive model, forces and material state. Deposition changes geometry for subsequent flow steps. Keep these mechanisms distinct from the names a host gives their outcomes.
 

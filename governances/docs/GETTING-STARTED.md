@@ -154,6 +154,8 @@ detach();
 world.dispose();
 ```
 
+For native integration, check that both samples use the threshold’s vertical datum. Call `physz_v1_observed_elevation(surface, level, tolerance)` in metres for each compatible sample. Use −1 for a missing or incompatible sample. The result is 1 above the upper bound, 0 at or below the lower bound and −1 within the remaining uncertainty band. Pass adjacent committed results to `physz_v1_observed_transition(before, after)`. It returns 1 for entry, −1 for exit and 0 otherwise. Never skip an unknown sample to connect two known endpoints. After reset, start from the restored initial frame.
+
 The level rises from 0.99 m to 1.01 m. The observer reports one entry. A threshold of 1.02 m sees no crossing. The constant-area model has no spatial routing. An observer cannot remove water or determine the area inundated. Pass any measured outflow once via the next interval budget. If the host responds to a crossing, pass the transition as the optional `cause` on the future interval command. The recording preserves this attribution without passing it to the solver. It does not certify that an external observation was true. Replay the physical inputs and attach the same versioned rules to reproduce notifications.
 
 ## Portable world and entity inputs

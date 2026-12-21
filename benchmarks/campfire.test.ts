@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { advance, deliveredJoules } from "./water-reference.ts";
+import { advance, campfireV2, deliveredJoules } from "./water-reference.ts";
 
 const initial = { kg: 1, c: 20 };
 const near = (a: number, b: number) =>
@@ -71,4 +71,12 @@ test("NISTIR 5078 saturated liquid intervals and vaporization", () => {
 		failures,
 		process.env.PHYSZ_REQUIRE_WATER === undefined ? [100] : [],
 	);
+});
+
+test("campfire-v2 chooses the directional band and stops at depletion", () => {
+	near(campfireV2(initial, 500).c, 120 - 100 * Math.exp(-5 / 4181.319));
+	near(campfireV2({ kg: 1, c: 30 }, 0).c, 20 + 10 * Math.exp(-5 / 4181.319));
+	const dry = campfireV2({ kg: 0.001, c: 100 }, 5000);
+	assert.deepEqual(dry, { kg: 0, c: 100 });
+	assert.deepEqual(campfireV2(dry, 0), dry);
 });

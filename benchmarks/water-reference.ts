@@ -54,3 +54,25 @@ export function deliveredJoules(watts: number, seconds: number) {
 		throw new RangeError("Outside heat source limits");
 	return watts * seconds;
 }
+
+// Campfire-v2 fixture only: one second at 20 °C ambient.
+const bands = [
+	4205.043, 4188.465, 4181.319, 4179.262, 4180.145, 4182.959, 4187.325,
+	4193.206, 4200.747, 4210.174,
+];
+export function campfireV2({ kg, c }: { kg: number; c: number }, watts: number) {
+	const target = 20 + watts / loss;
+	if (!kg || target === c) return { kg, c };
+	const heating = target > c;
+	let remaining = 1;
+	for (let i = heating ? 0 : 9; i >= 0 && i < 10; i += heating ? 1 : -1) {
+		const end = 10 * (heating ? i + 1 : i);
+		if (heating ? end <= c : end >= c) continue;
+		const tau = (kg * bands[i]) / loss;
+		const next = target + (c - target) * Math.exp(-remaining / tau);
+		if (heating ? next <= end : next >= end) return { kg, c: next };
+		remaining -= tau * Math.log((target - c) / (target - end));
+		c = end;
+	}
+	return { kg: Math.max(0, kg - ((watts - 400) * remaining) / latent), c };
+}

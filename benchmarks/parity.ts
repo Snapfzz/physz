@@ -3,9 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { initializeThermal } from "../dist/sdk/runtime.js";
 import { pairStep } from "./thermal.ts";
-import { advance } from "./water-reference.ts";
+import { advance, campfireV2 } from "./water-reference.ts";
 
 type Scenario = { id: string; units: string[]; inputs: number[] };
 const scenarios: Scenario[] = [
@@ -32,7 +31,6 @@ const scenarios: Scenario[] = [
 ];
 
 scenarios.push({ ...scenarios[3], id: "campfire-v2" });
-const thermal = await initializeThermal();
 function reference({ id, inputs }: Scenario) {
 	const pair = new Float64Array([350, 250]);
 	let water = { kg: 1, c: 20 };
@@ -43,7 +41,7 @@ function reference({ id, inputs }: Scenario) {
 		}
 		water =
 			id === "campfire-v2"
-				? thermal.sample(water, value, 20, 1, "water@2")
+				? campfireV2(water, value)
 				: advance(water, value, 20, 1);
 		return [water.c, water.kg];
 	});

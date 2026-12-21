@@ -214,7 +214,7 @@ Inputs are kg, °C, delivered watts, ambient °C and seconds. The result
 includes input joules before losses. Persist the profile with the inputs.
 The fifth argument defaults to water@1. Rust callers use Water::advance_v2.
 Replay campfire-v2 uses the same initial state, forcing and one-second
-clock as campfire-v1. Its parity reference is the SDK sample path.
+clock as campfire-v1. The independent TypeScript reference projects the end temperature within each band and subtracts analytical crossing times only when a boundary is passed. It shares the coefficient table values with Rust. Agreement checks integration, not physical calibration.
 Run `cargo test -p physz-thermal --lib water_v2_properties -- --nocapture`
 for the separate enthalpy check. Use the SDK suite for composition and
 vaporization. The SDK suite measures both profiles through WASM. For a 1 kg sample

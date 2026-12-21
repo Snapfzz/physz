@@ -8,7 +8,7 @@ fn norm(q: [f64; 4]) -> f64 {
 fn valid(state: &[f64], acceleration: f64) -> bool {
     acceleration.is_finite()
         && state.iter().all(|v| v.is_finite())
-        && (norm([state[6],state[7],state[8],state[9]]) - 1.).abs() <= 1e-9
+        && (norm([state[6], state[7], state[8], state[9]]) - 1.).abs() <= 1e-9
 }
 
 /// Position (m), velocity (m/s), orientation (xyzw), angular velocity (rad/s).

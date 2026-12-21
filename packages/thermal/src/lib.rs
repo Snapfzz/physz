@@ -4,7 +4,8 @@ use physz_core::tick_seconds;
 use std::num::NonZeroU32;
 
 fn valid_pair(t: [f64; 2], c: [f64; 2], g: f64) -> bool {
-    g.is_finite() && g >= 0.0
+    g.is_finite()
+        && g >= 0.0
         && t.iter().all(|x| x.is_finite() && *x >= 0.0)
         && c.iter().all(|x| x.is_finite() && *x > 0.0)
 }
@@ -249,7 +250,12 @@ impl WorldState {
             return None;
         }
         let mut data = Vec::with_capacity(4 + self.len_words() + self.pair_words());
-        data.extend([1., expected as f64, (self.len_words()/14) as f64, (self.pair_words()/5) as f64]);
+        data.extend([
+            1.,
+            expected as f64,
+            (self.len_words() / 14) as f64,
+            (self.pair_words() / 5) as f64,
+        ]);
         data.extend_from_slice(self.motion.committed_rows());
         data.extend_from_slice(&self.pairs);
         Some(data)
@@ -257,16 +263,20 @@ impl WorldState {
 
     pub fn restore(expected: u64, data: &[f64]) -> Option<Self> {
         let (&[version, tick, bodies, pairs], rows) = data.split_first_chunk::<4>()?;
-        if version != 1. || expected > (1 << 53) - 1 || tick != expected as f64
-            || bodies != f64::from(bodies as u32) || pairs != f64::from(pairs as u32) {
+        if version != 1.
+            || expected > (1 << 53) - 1
+            || tick != expected as f64
+            || bodies != f64::from(bodies as u32)
+            || pairs != f64::from(pairs as u32)
+        {
             return None;
         }
         let (flight, thermal) = rows.split_at_checked((bodies as usize).checked_mul(14)?)?;
         if thermal.len() != (pairs as usize).checked_mul(5)? {
             return None;
         }
-        for &[a,b,ca,cb,g] in thermal.as_chunks::<5>().0 {
-            if !valid_pair([a,b],[ca,cb],g) {
+        for &[a, b, ca, cb, g] in thermal.as_chunks::<5>().0 {
+            if !valid_pair([a, b], [ca, cb], g) {
                 return None;
             }
         }
@@ -519,14 +529,23 @@ fn portable_motion_boundary() {
     body[13] = -9.81;
     state.stage(Some(&body), 60).unwrap();
     assert!(state.checkpoint(0).is_none());
-    state.stage_pairs(Some(&[350., 250., 100., 100., 10.])).unwrap();
+    state
+        .stage_pairs(Some(&[350., 250., 100., 100., 10.]))
+        .unwrap();
     assert!(state.commit());
     let words = state.checkpoint(1).unwrap();
     assert!(WorldState::restore(2, &words).is_none());
     for n in 0..words.len() {
         assert!(WorldState::restore(1, &words[..n]).is_none());
     }
-    for (i, v) in [(0, 2.), (2, 1.25), (3, -1.), (4, f64::NAN), (13, 0.), (20, 0.)] {
+    for (i, v) in [
+        (0, 2.),
+        (2, 1.25),
+        (3, -1.),
+        (4, f64::NAN),
+        (13, 0.),
+        (20, 0.),
+    ] {
         let mut invalid = words.clone();
         invalid[i] = v;
         assert!(WorldState::restore(1, &invalid).is_none());

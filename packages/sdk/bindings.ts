@@ -222,7 +222,11 @@ export function sendMotion(
 
 /** Accept a dedicated transfer once. A rejected packet remains available for retry. */
 export function receiveMotion(data: ArrayBuffer, tick: number): MotionState {
-	if (!(data instanceof ArrayBuffer) || data.byteLength < 32 || data.byteLength % 8)
+	if (
+		!(data instanceof ArrayBuffer) ||
+		data.byteLength < 32 ||
+		data.byteLength % 8
+	)
 		throw RangeError("Invalid motion packet");
 	const result = MotionBuffer.restore(tick, new Float64Array(data));
 	try {

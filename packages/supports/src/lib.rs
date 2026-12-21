@@ -219,14 +219,18 @@ impl MotionBuffer {
         if tick != (tick as u64) as f64 {
             return Err("Invalid tick".into());
         }
-        self.0.checkpoint(tick as u64).ok_or_else(|| "Invalid transfer boundary".into())
+        self.0
+            .checkpoint(tick as u64)
+            .ok_or_else(|| "Invalid transfer boundary".into())
     }
 
     pub fn restore(tick: f64, words: &[f64]) -> Result<MotionBuffer, String> {
         if tick != (tick as u64) as f64 {
             return Err("Invalid tick".into());
         }
-        physz_thermal::WorldState::restore(tick as u64, words).map(MotionBuffer).ok_or_else(|| "Invalid motion snapshot".into())
+        physz_thermal::WorldState::restore(tick as u64, words)
+            .map(MotionBuffer)
+            .ok_or_else(|| "Invalid motion snapshot".into())
     }
 
     pub fn split(&mut self, tick: f64, words: &[u32]) -> Result<MotionBuffer, String> {

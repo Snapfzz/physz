@@ -93,3 +93,75 @@ pub fn budget(request: Coverage, source: Radiation, facet: Facet) -> Option<Ener
         stored_delta_j,
     })
 }
+
+/// Finite, open-boundary terrain. Rows run north and columns east.
+/// Each square cell is an opaque flat-topped column.
+pub struct Terrain<'a> {
+    width: usize,
+    spacing_m: f64,
+    heights_m: &'a [f64],
+}
+
+impl<'a> Terrain<'a> {
+    pub fn new(width: usize, spacing_m: f64, heights_m: &'a [f64]) -> Option<Self> {
+        if width == 0
+            || heights_m.is_empty()
+            || !heights_m.len().is_multiple_of(width)
+            || !spacing_m.is_finite()
+            || spacing_m <= 0.0
+            || heights_m.iter().any(|h| !h.is_finite())
+        {
+            return None;
+        }
+        Some(Self { width, spacing_m, heights_m })
+    }
+
+    /// Trace a point sun from the cell center. Ignore corner-only touches.
+    pub fn budget(
+        &self,
+        cell: [usize; 2],
+        request: Coverage,
+        source: Radiation,
+        mut facet: Facet,
+    ) -> Option<Energy> {
+        let [mut x, mut y] = cell;
+        let rows = self.heights_m.len() / self.width;
+        if x >= self.width || y >= rows {
+            return None;
+        }
+        let clear = budget(request, source, facet)?;
+        if clear.direct_j == 0.0 {
+            return Some(clear);
+        }
+        let [east, north, up] = source.toward_sun;
+        let origin = self.heights_m[y * self.width + x];
+        let mut dx = 0.5;
+        let mut dy = 0.5;
+        loop {
+            let a = dx * north.abs();
+            let b = dy * east.abs();
+            if a <= b {
+                x = x.wrapping_add_signed(if east < 0.0 { -1 } else { 1 });
+            }
+            if b <= a {
+                y = y.wrapping_add_signed(if north < 0.0 { -1 } else { 1 });
+            }
+            if x >= self.width || y >= rows || (east == 0.0 && north == 0.0) {
+                return Some(clear);
+            }
+            let (distance, component) = if a <= b { (dx, east.abs()) } else { (dy, north.abs()) };
+            let rise = self.heights_m[y * self.width + x] - origin;
+            let top = rise * component;
+            let ray = distance * self.spacing_m * up;
+            if !top.is_finite() || !ray.is_finite() || component == 0.0 {
+                return None;
+            }
+            if top >= ray {
+                facet.beam_visibility = 0.0;
+                return budget(request, source, facet);
+            }
+            if a <= b { dx += 1.0; }
+            if b <= a { dy += 1.0; }
+        }
+    }
+}

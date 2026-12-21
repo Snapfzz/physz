@@ -24,7 +24,24 @@ fn interval_balance_visibility_and_coverage() {
         sky_visibility: 1.0,
         outgoing_w_m2: 50.0,
     };
+    use physz_core::solar::Terrain;
+    assert!(Terrain::new(2, 1.0, &[0.0]).is_none());
+    assert!(Terrain::new(1, 1.0, &[f64::NAN]).is_none());
+    let ridge = Terrain::new(3, 6.0, &[0.0, 4.0, 0.0]).unwrap();
+    assert!(ridge.budget([3, 0], request, sun, surface).is_none());
+    let shade = ridge.budget([0, 0], request, sun, surface).unwrap();
+    assert_eq!(shade.direct_j, 0.0);
+    assert_eq!(shade.diffuse_j, 2000.0);
+    let low = Terrain::new(3, 6.0, &[0.0, 3.99, 0.0]).unwrap();
     let flat = budget(request, sun, surface).unwrap();
+    assert_eq!(low.budget([0, 0], request, sun, surface).unwrap(), flat);
+    assert_eq!(ridge.budget([2, 0], request, sun, surface).unwrap(), flat);
+    let mut rotated = sun;
+    for (cell, dir) in [([2, 0], [-0.6, 0.0, 0.8]), ([0, 0], [0.0, 0.6, 0.8]), ([0, 2], [0.0, -0.6, 0.8])] {
+        rotated.toward_sun = dir;
+        let grid = Terrain::new(if dir[0] == 0.0 { 1 } else { 3 }, 6.0, &[0.0, 5.0, 0.0]).unwrap();
+        assert_eq!(grid.budget(cell, request, rotated, surface).unwrap(), shade);
+    }
     assert_eq!(flat.direct_j, 8000.0);
     assert_eq!(flat.diffuse_j, 2000.0);
     assert_eq!(flat.incident_j, 10000.0);

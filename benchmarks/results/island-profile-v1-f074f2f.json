@@ -1,0 +1,226 @@
+{
+	"protocol": "island-profile-v1",
+	"guest": "Darwin arm64 Apple M3 Max (Virtual), 8 vCPU, 16 GiB",
+	"build": "rustc 1.99.1 release",
+	"total": 12288,
+	"warmups": 1,
+	"lanesZero": "central",
+	"cases": [
+		{
+			"revision": "6fceafc",
+			"width": 12,
+			"lanes": 0,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				1085497,
+				1086757,
+				1077543,
+				1074284,
+				1102824,
+				1101080,
+				1110495
+			],
+			"medianUs": 1086757,
+			"p95Us": 1110495,
+			"peakRssBytes": 10584064
+		},
+		{
+			"revision": "6fceafc",
+			"width": 12,
+			"lanes": 1,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				348355,
+				346210,
+				340068,
+				341929,
+				341521,
+				345359,
+				343063
+			],
+			"medianUs": 343063,
+			"p95Us": 348355,
+			"peakRssBytes": 5980160
+		},
+		{
+			"revision": "6fceafc",
+			"width": 12,
+			"lanes": 4,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				92103,
+				92339,
+				95593,
+				93754,
+				97967,
+				95620,
+				92451
+			],
+			"medianUs": 93754,
+			"p95Us": 97967,
+			"peakRssBytes": 6258688
+		},
+		{
+			"revision": "6fceafc",
+			"width": 3,
+			"lanes": 0,
+			"maxErrorMps": 4.656612873077393e-10,
+			"samplesUs": [
+				61211,
+				60922,
+				60300,
+				60132,
+				59908,
+				62027,
+				58456
+			],
+			"medianUs": 60300,
+			"p95Us": 62027,
+			"peakRssBytes": 9535488
+		},
+		{
+			"revision": "6fceafc",
+			"width": 3,
+			"lanes": 1,
+			"maxErrorMps": 4.656612873077393e-10,
+			"samplesUs": [
+				26981,
+				27084,
+				26853,
+				27136,
+				26999,
+				27173,
+				27049
+			],
+			"medianUs": 27049,
+			"p95Us": 27173,
+			"peakRssBytes": 7634944
+		},
+		{
+			"revision": "6fceafc",
+			"width": 3,
+			"lanes": 4,
+			"maxErrorMps": 4.656612873077393e-10,
+			"samplesUs": [
+				12888,
+				13490,
+				12812,
+				13178,
+				13264,
+				13861,
+				14582
+			],
+			"medianUs": 13264,
+			"p95Us": 14582,
+			"peakRssBytes": 8421376
+		},
+		{
+			"revision": "f074f2f",
+			"width": 12,
+			"lanes": 0,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				66052,
+				69771,
+				70903,
+				64548,
+				64769,
+				65248,
+				63757
+			],
+			"medianUs": 65248,
+			"p95Us": 70903,
+			"peakRssBytes": 10911744
+		},
+		{
+			"revision": "f074f2f",
+			"width": 12,
+			"lanes": 1,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				50462,
+				50360,
+				50378,
+				50416,
+				50546,
+				50769,
+				50433
+			],
+			"medianUs": 50433,
+			"p95Us": 50769,
+			"peakRssBytes": 6094848
+		},
+		{
+			"revision": "f074f2f",
+			"width": 12,
+			"lanes": 4,
+			"maxErrorMps": 4.252518337466427e-9,
+			"samplesUs": [
+				17664,
+				17329,
+				17866,
+				17120,
+				17500,
+				17687,
+				17254
+			],
+			"medianUs": 17500,
+			"p95Us": 17866,
+			"peakRssBytes": 6684672
+		},
+		{
+			"revision": "f074f2f",
+			"width": 3,
+			"lanes": 0,
+			"maxErrorMps": 4.656612873077393e-10,
+			"samplesUs": [
+				14632,
+				15156,
+				14656,
+				14541,
+				14854,
+				14515,
+				14882
+			],
+			"medianUs": 14656,
+			"p95Us": 15156,
+			"peakRssBytes": 9781248
+		},
+		{
+			"revision": "f074f2f",
+			"width": 3,
+			"lanes": 1,
+			"maxErrorMps": 4.656612873077393e-10,
+			"samplesUs": [
+				15362,
+				14432,
+				14488,
+				14117,
+				14126,
+				14040,
+				14203
+			],
+			"medianUs": 14203,
+			"p95Us": 15362,
+			"peakRssBytes": 7667712
+		},
+		{
+			"revision": "f074f2f",
+			"width": 3,
+			"lanes": 4,
+			"maxErrorMps": 4.656612873077393e-10,
+			"samplesUs": [
+				9762,
+				9676,
+				9661,
+				9749,
+				9713,
+				9686,
+				9808
+			],
+			"medianUs": 9713,
+			"p95Us": 9808,
+			"peakRssBytes": 8519680
+		}
+	]
+}

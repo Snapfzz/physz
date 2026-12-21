@@ -972,3 +972,24 @@ impulses. Limit to 512 sweeps at 1e-9 m/s residual. Compare central,
 one-lane and four-lane projection. One warmup and seven measured calls
 per process including indexing, scheduling and inbox assembly. Exclude
 scene setup and validation. Report median, nearest-rank p95 and peak RSS.
+
+[Raw results](../../benchmarks/results/island-profile-v1-f074f2f.json)
+compare 6fceafc with f074f2f. Build each revision using
+`cargo build --locked --release -p physz-core --example island-profile`.
+Run `/usr/bin/time -l target/release/examples/island-profile WIDTH LANES`
+for widths 3 and 12, lanes 0 (central), 1 and 4. RSS covers the entire
+process. Seven samples make nearest-rank p95 the observed maximum.
+
+| Chain | Central median ms | One lane median ms | Four lanes median ms |
+| --- | --- | --- | --- |
+| 3 before | 60.300 | 27.049 | 13.264 |
+| 3 indexed | 14.656 | 14.203 | 9.713 |
+| 12 before | 1086.757 | 343.063 | 93.754 |
+| 12 indexed | 65.248 | 50.433 | 17.500 |
+
+Resolve indices and reciprocal mass sums before the sweep loop. The largest
+velocity error remained below 4.26e-9 m/s. Peak RSS for the four-lane
+12-body case rose from 6258688 to 6684672 bytes. Retain as experimental.
+These synthetic independent chains exclude integration, rendering and
+transport. Even the optimized 12-body case exceeds 16.67 ms. No claim
+about a single large pile, release acceptance or hardware outside this VM.

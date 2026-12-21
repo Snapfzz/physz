@@ -164,8 +164,10 @@ export function createParcelLedger(initial: BigInt64Array) {
 		read(parcel: bigint): BigInt64Array {
 			return ledger.read(id(parcel));
 		},
-		catchment(words:BigInt64Array):BigInt64Array{return ledger.catchment(words);},
- canopy(
+		catchment(words: BigInt64Array): BigInt64Array {
+			return ledger.catchment(words);
+		},
+		canopy(
 			words: BigInt64Array,
 			hz: number,
 			density: number,

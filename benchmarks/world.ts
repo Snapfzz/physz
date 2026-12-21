@@ -1199,24 +1199,65 @@ try {
 	controlWind.dispose();
 }
 
-const drainageWorld: Simulation={...canopyWorld,parcelLedger:[...canopyWorld.parcelLedger!,...[7,8,9,10].flatMap(id=>[id,7,1,4,1,1000,...Array(10).fill(0)].map(String))]};
-const catchment={parcels:"3 7 7 7 8 7 9 7 10 7".split(" "),capacityMg:"100",fieldMg:"40",intakeMg:"80",percolationMg:"25",aquiferCapacityMg:"30",flowMg:"60",reachMm:"100",outletMm:"0"};
-const valley=createWorld(drainageWorld);
-try{
-const frames=[valley.step([{canopy}]),valley.step([{canopy}])];
-for(const expected of [[55,25,110,0],[50,30,50,60],[50,30,0,110],[50,30,0,110]]){
-const frame=valley.step([{catchment}]);
-const {parcels:p}=frame.state.entities as {parcels:Record<string,string[]>};
-assert.equal(p[3][5],"0");
-assert.deepEqual([7,8,9,10].map(id=>Number(p[id][5])),expected);
-assert.equal([1,2,3,4,7,8,9,10].reduce((m,id)=>m+BigInt(p[id][5]),0n),300n);
-frames.push(frame);
+const drainageWorld: Simulation = {
+	...canopyWorld,
+	parcelLedger: [
+		...canopyWorld.parcelLedger!,
+		...[7, 8, 9, 10].flatMap((id) =>
+			[id, 7, 1, 4, 1, 1000, ...Array(10).fill(0)].map(String),
+		),
+	],
+};
+const catchment = {
+	parcels: "3 7 7 7 8 7 9 7 10 7".split(" "),
+	capacityMg: "100",
+	fieldMg: "40",
+	intakeMg: "80",
+	percolationMg: "25",
+	aquiferCapacityMg: "30",
+	flowMg: "60",
+	reachMm: "100",
+	outletMm: "0",
+};
+const valley = createWorld(drainageWorld);
+try {
+	const frames = [valley.step([{ canopy }]), valley.step([{ canopy }])];
+	for (const expected of [
+		[55, 25, 110, 0],
+		[50, 30, 50, 60],
+		[50, 30, 0, 110],
+		[50, 30, 0, 110],
+	]) {
+		const frame = valley.step([{ catchment }]);
+		const { parcels: p } = frame.state.entities as {
+			parcels: Record<string, string[]>;
+		};
+		assert.equal(p[3][5], "0");
+		assert.deepEqual(
+			[7, 8, 9, 10].map((id) => Number(p[id][5])),
+			expected,
+		);
+		assert.equal(
+			[1, 2, 3, 4, 7, 8, 9, 10].reduce((m, id) => m + BigInt(p[id][5]), 0n),
+			300n,
+		);
+		frames.push(frame);
+	}
+	verifyWorldReplay(drainageWorld, valley.recording(), frames);
+	for (const invalid of [
+		{ outletMm: "101" },
+		{ parcels: "3 7 7 7 8 7 9 7 9 7".split(" ") },
+		{ fieldMg: "101" },
+		{ parcels: "3 8 7 7 8 7 9 7 10 7".split(" ") },
+	]) {
+		valley.reset();
+		const last = valley.step([{ canopy }]);
+		assert.throws(
+			() => valley.step([{ catchment: { ...catchment, ...invalid } }]),
+			/Fault/,
+		);
+		assert.deepEqual(valley.readState(), last);
+	}
+} finally {
+	valley.dispose();
 }
-verifyWorldReplay(drainageWorld,valley.recording(),frames);
-for(const invalid of [{outletMm:"101"},{parcels:"3 7 7 7 8 7 9 7 9 7".split(" ")},{fieldMg:"101"},{parcels:"3 8 7 7 8 7 9 7 10 7".split(" ")}]){
-valley.reset();
-const last=valley.step([{canopy}]);
-assert.throws(()=>valley.step([{catchment:{...catchment,...invalid}}]),/Fault/);
-assert.deepEqual(valley.readState(),last);
-}
-}finally{valley.dispose();}

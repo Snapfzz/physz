@@ -232,9 +232,11 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
-    pub fn catchment(&self,words:&[i64])->Result<Vec<i64>,String>{
-self.0.catchment(words).ok_or_else(||"Invalid catchment".into())
-}
+    pub fn catchment(&self, words: &[i64]) -> Result<Vec<i64>, String> {
+        self.0
+            .catchment(words)
+            .ok_or_else(|| "Invalid catchment".into())
+    }
 
     pub fn canopy(
         &self,

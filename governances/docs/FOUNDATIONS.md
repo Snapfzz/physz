@@ -21,6 +21,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F93 / RAIN-1 · Sweep 81 timing probes and test both sampled crossings of stationary error in ring-transfer.
 - [x] F93 / RAIN-1 · Compare measured freshwater tension on both grids. The 3 mm trough discrepancy persists.
 - [x] F93 / RAIN-1 · Check [salt water propagation](RESEARCH.md#f93-salt-water-transfer-control) separately on both grids. Source validation stays open.
+- [x] F93 / RAIN-1 · Check four observed troughs via [raster extraction](RESEARCH.md#f93-raster-trough-check) at three thresholds.
 - [ ] F93 / RAIN-1 · Obtain independent centreline picks and frame timing bounds. Check another event before adopting a source model. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
 - [x] F98 / PROCESS-1 · Combine ordered independent components and verify two-band spatial and temporal covariance over 16,384 seeds.
 - [ ] F98 / PROCESS-1 · Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.

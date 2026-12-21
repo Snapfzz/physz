@@ -2689,6 +2689,23 @@ the traced minimum fell at 139 mm on the 1 mm grid. This separate event
 tests propagation only. Tracing uncertainty, density, damping and timing
 remain unresolved. No independent lab replication or source fit is claimed.
 
+#### F93 raster trough check
+
+Use the same [page 325](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+at 1250 × 1617 pixels. The reference PNG SHA-256 is
+`803772d9681568f2be7410c9462d070417f8f8d6b2c479c5d63b4ae930ca1a8c`.
+Convert with `sips -s format bmp ringpage.png --out ringpage.bmp` and run
+`node benchmarks/ring-pixels.ts ringpage.bmp`. The script reads the
+top-down 32-bit raster, scans 207 columns per observed panel from about
+85 to 155 mm and finds the deepest ink-weighted column centre. Each
+horizontal span covers 140 mm in 413 pixels. At darkness thresholds
+16, 32 and 64, panels 3a, 3c and 4c gave 101.02, 127.46 and 138.98 mm.
+Panel 4a ranged from 110.17 to 110.51 mm. These decimals identify
+columns. The one-column regression tolerance does not bound physical
+error. In particular the fresh prediction at 131 mm remains displaced.
+This second extraction shares the published raster and manually chosen
+axis windows. It supplies neither a blind trace nor new camera data.
+
 ### 2026-12-22 · F93 uniform surface receipt sampling
 
 Query "Shima 2009 super droplet method multiplicity liquid water volume".

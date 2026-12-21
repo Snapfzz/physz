@@ -264,7 +264,10 @@ fn motion_v1() {
 fn rest_v1() {
     let mut m = Motion::default();
     for line in include_str!("../../../benchmarks/fixtures/rest-v1.txt").lines() {
-        let v: Vec<f64> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
         let mut rows = [0.; 56];
         for row in rows.chunks_exact_mut(14) {
             row[9] = 1.;

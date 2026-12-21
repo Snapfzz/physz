@@ -615,3 +615,19 @@ model groups and no past-due quarter. Six groups lack a dedicated review
 and are due this quarter. Seven have partial or failed evidence. No
 independent adoption verdict is inferred. Reopen at each source change
 and audit infrastructure classifications before release.
+
+## 2026-12-21 · F50 / CLOTH-4 · Distant sphere crossings
+
+At 05000f6 searched for ray sphere intersection precision, k-d trees and
+corrections. Haines, Günther and Akenine-Möller, [Ray Tracing Gems,
+chapter 7](https://doi.org/10.1007/978-1-4842-4427-2_7), discriminant
+discussion, motivate computing closest approach before subtracting
+squared distances. No independent correction audit yet. Use the nearer
+endpoint to recover the entry normal for a straight relative segment.
+No imported code. This does not apply to curved or changing-radius paths.
+
+Before changes require absolute correction error below 1e-12 m across
+Rust, WASM and C for a 1 m radius axial crossing from 1e9 m and a
+3-4-5 offset chord. Tangent and short segments must stay uncorrected.
+Compare median-tree results to exhaustive integer squared distances in
+small, repeated-coordinate scenes, including one-below-budget rejection.

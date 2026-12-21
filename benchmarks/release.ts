@@ -10,7 +10,6 @@ const checks = {
 		"physz-thermal",
 		"--test",
 		"schedules",
-		"saturated_water_reference",
 	],
 	"water-reference": ["node", "--test", "benchmarks/campfire.test.ts"],
 	...(waterOnly

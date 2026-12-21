@@ -129,3 +129,32 @@ fn water_power() {
         assert_eq!(net, (expected != -9999.).then_some(expected));
     }
 }
+
+#[test]
+fn water_boiling_boundaries() {
+    use physz_thermal::Water;
+
+    // At 1000 W and 0 °C ambient, equilibrium is 200 °C.
+    // Integrate each 10 K band analytically for a 1 kg sample.
+    for (advance, low, high) in [
+        (
+            Water::advance as fn(Water, f64, f64, f64) -> Option<Water>,
+            4184.,
+            4184.,
+        ),
+        (Water::advance_v2, 4200.747, 4210.174),
+    ] {
+        let boil = (low * 1.2_f64.ln() + (high - low) * 1.1_f64.ln()) / 5.;
+        let sample = |t| advance(Water { kg: 1., celsius: 80. }, 1000., 0., t).unwrap();
+        let before = sample(boil - 1.);
+        assert!(before.celsius < 100.);
+        assert_eq!(before.kg, 1.);
+        let dry = 2_256_000. / 500.;
+        for (elapsed, mass) in [(0., 1.), (1., 1. - 1. / dry), (dry / 2., 0.5), (dry, 0.), (dry + 1., 0.)] {
+            let state = sample(boil + elapsed);
+            assert!((state.celsius - 100.).abs() < 1e-10);
+            assert!((state.kg - mass).abs() < 1e-12);
+            assert!(state.kg >= 0.);
+        }
+    }
+}

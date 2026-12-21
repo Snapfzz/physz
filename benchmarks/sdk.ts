@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initSync } from "../dist/sdk/bridge.js";
-import { initialize } from "../dist/sdk/runtime.js";
+import { initialize, initializeThermal } from "../dist/sdk/runtime.js";
 import { pairStep } from "./thermal.ts";
 
 const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
@@ -10,7 +10,21 @@ const loading = initialize(controller.signal);
 controller.abort();
 await assert.rejects(loading);
 await assert.rejects(initialize(undefined, new Uint8Array()));
+await assert.rejects(initializeThermal(controller.signal));
+await assert.rejects(initializeThermal(undefined, new Uint8Array()));
+const heat = await initializeThermal();
 const sdk = await initialize();
+const pair = [heat.create(json), sdk.create(json)];
+try {
+	for (const w of pair)
+		w.enqueue({ tick: 120, link: "ab", kind: "contact", value: false });
+	for (let tick = 1; tick <= 300; tick++) {
+		for (const w of pair) w.step();
+		assert.deepEqual(pair[0].readState(), pair[1].readState());
+	}
+} finally {
+	for (const w of pair) w.dispose();
+}
 const world = sdk.create(json);
 const initial = world.readState();
 initial.temperaturesK.fill(0);

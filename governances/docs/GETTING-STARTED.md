@@ -61,13 +61,13 @@ The model assumes constant heat capacities, constant conductance within a tick a
 
 ## Offline SDK
 
-Run `bun run sdk` after installing workspace dependencies. The generated package in `dist/sdk` contains ESM, declarations and matching embedded WASM. Use the local build in a consumer. The package is unpublished.
+Run `bun run sdk` after installing workspace dependencies. The generated package in `dist/sdk` contains ESM, declarations and matching embedded WASM. Use the local build in a consumer. The package is unpublished. Use `initializeThermal()` for `create` and `sample` alone. Use `initialize()` for the full SDK including mechanical loads, shots and boxing. Importing other modules such as World v2 can still load the shared mechanics WASM.
 
 ```ts
-import { initialize } from "./dist/sdk/runtime.js"
+import { initializeThermal } from "./dist/sdk/runtime.js"
 import { readFileSync } from "node:fs"
 
-const sdk = await initialize()
+const sdk = await initializeThermal()
 const world = sdk.create(readFileSync("benchmarks/fixtures/world.json", "utf8"))
 try {
   world.enqueue({ tick: 120, link: "ab", kind: "contact", value: false })

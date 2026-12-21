@@ -565,34 +565,54 @@ for (const [path, changes] of [
 const splitSource = createMotion();
 const unsplit = createMotion();
 const splitRows = new Float64Array(84);
-for(let i=0;i<6;i++){
-	splitRows[14*i]=i;
-	splitRows[14*i+3]=i+1;
-	splitRows[14*i+9]=1;
-	splitRows[14*i+11]=i;
-	splitRows[14*i+13]=-9.81;
+for (let i = 0; i < 6; i++) {
+	splitRows[14 * i] = i;
+	splitRows[14 * i + 3] = i + 1;
+	splitRows[14 * i + 9] = 1;
+	splitRows[14 * i + 11] = i;
+	splitRows[14 * i + 13] = -9.81;
 }
-for(const buffer of [splitSource,unsplit]){
-	buffer.stage(splitRows,60);
-	buffer.pairs(new Float64Array([350,250,100,100,10,400,200,100,100,20]));
+for (const buffer of [splitSource, unsplit]) {
+	buffer.stage(splitRows, 60);
+	buffer.pairs(
+		new Float64Array([350, 250, 100, 100, 10, 400, 200, 100, 100, 20]),
+	);
 	assert.ok(buffer.commit());
 }
-for(const line of readFileSync("benchmarks/fixtures/motion-split-v1.txt","utf8").trim().split("\n")){
-	const [valid,...words]=line.split(" ").map(Number);
-	const mask=new Uint32Array(words);
-	if(!valid){assert.throws(()=>splitSource.split(1,mask));continue;}
-	for(const tick of [0,1.25,2**32+1]) assert.throws(()=>splitSource.split(tick,mask));
-	const moved=splitSource.split(1,mask);
-	for(let tick=0;tick<16;tick++){
-		const expected=unsplit.stage(undefined,60);
-		const temperatures=unsplit.pairs(undefined);
+for (const line of readFileSync(
+	"benchmarks/fixtures/motion-split-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [valid, ...words] = line.split(" ").map(Number);
+	const mask = new Uint32Array(words);
+	if (!valid) {
+		assert.throws(() => splitSource.split(1, mask));
+		continue;
+	}
+	for (const tick of [0, 1.25, 2 ** 32 + 1])
+		assert.throws(() => splitSource.split(tick, mask));
+	const moved = splitSource.split(1, mask);
+	for (let tick = 0; tick < 16; tick++) {
+		const expected = unsplit.stage(undefined, 60);
+		const temperatures = unsplit.pairs(undefined);
 		assert.ok(unsplit.commit());
-		for(const [part,indices,pairIndex] of [[splitSource,[1,2,3],1],[moved,[0,4,5],0]] as const){
-			const actual=part.stage(undefined,60);
-			assert.equal(actual.length,42);
-			for(const [i,index] of indices.entries())
-				assert.deepEqual(actual.slice(14*i,14*i+14),expected.slice(14*index,14*index+14));
-			assert.deepEqual(part.pairs(undefined),temperatures.slice(5*pairIndex,5*pairIndex+5));
+		for (const [part, indices, pairIndex] of [
+			[splitSource, [1, 2, 3], 1],
+			[moved, [0, 4, 5], 0],
+		] as const) {
+			const actual = part.stage(undefined, 60);
+			assert.equal(actual.length, 42);
+			for (const [i, index] of indices.entries())
+				assert.deepEqual(
+					actual.slice(14 * i, 14 * i + 14),
+					expected.slice(14 * index, 14 * index + 14),
+				);
+			assert.deepEqual(
+				part.pairs(undefined),
+				temperatures.slice(5 * pairIndex, 5 * pairIndex + 5),
+			);
 			assert.ok(part.commit());
 		}
 	}

@@ -469,7 +469,11 @@ mod ffi {
 
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_motion_split(
-        id: u64, tick: u64, words: *const u32, length: u32, out: *mut u64,
+        id: u64,
+        tick: u64,
+        words: *const u32,
+        length: u32,
+        out: *mut u64,
     ) -> i32 {
         boundary(|| {
             check(out)?;

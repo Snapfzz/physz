@@ -275,7 +275,12 @@ impl WorldState {
         let [retained, pairs] = parts;
         self.pairs = retained;
         self.staged = Vec::new();
-        Some(Self { tick, motion, pairs, ..Self::default() })
+        Some(Self {
+            tick,
+            motion,
+            pairs,
+            ..Self::default()
+        })
     }
 
     pub fn len_words(&self) -> usize {
@@ -430,34 +435,41 @@ fn motion_worker_boundary() {
 #[test]
 fn motion_split_v1() {
     let mut state = WorldState::default();
-    let mut rows = [0.;84];
-    for (i,row) in rows.as_chunks_mut::<14>().0.iter_mut().enumerate() {
+    let mut rows = [0.; 84];
+    for (i, row) in rows.as_chunks_mut::<14>().0.iter_mut().enumerate() {
         row[0] = i as f64;
         row[9] = 1.;
     }
-    let plan = [1,0,0,0,1,1,0,4,1,3];
-    state.stage(Some(&rows),60).unwrap();
-    assert!(state.split(0,&plan).is_none());
-    state.stage_pairs(Some(&[350.,250.,100.,100.,10.,400.,200.,100.,100.,20.])).unwrap();
+    let plan = [1, 0, 0, 0, 1, 1, 0, 4, 1, 3];
+    state.stage(Some(&rows), 60).unwrap();
+    assert!(state.split(0, &plan).is_none());
+    state
+        .stage_pairs(Some(&[
+            350., 250., 100., 100., 10., 400., 200., 100., 100., 20.,
+        ]))
+        .unwrap();
     assert!(state.commit());
-    assert!(state.split(0,&plan).is_none());
-    assert!(state.split(1,&plan[..9]).is_none());
+    assert!(state.split(0, &plan).is_none());
+    assert!(state.split(1, &plan[..9]).is_none());
     for line in include_str!("../../../benchmarks/fixtures/motion-split-v1.txt").lines() {
-        let v: Vec<u32> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let v: Vec<u32> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
         let split = state.split(1, &v[1..]);
-        assert_eq!(split.is_some(), v[0]==1);
+        assert_eq!(split.is_some(), v[0] == 1);
         if let Some(mut moved) = split {
-            for (part, ids) in [(&mut state,[1.,2.,3.]),(&mut moved,[0.,4.,5.])] {
+            for (part, ids) in [(&mut state, [1., 2., 3.]), (&mut moved, [0., 4., 5.])] {
                 assert!(part.at_boundary(1));
-                let body = part.stage(None,60).unwrap();
-                assert_eq!([body[0],body[14],body[28]],ids);
-                assert_eq!(part.stage_pairs(None).unwrap().len(),5);
+                let body = part.stage(None, 60).unwrap();
+                assert_eq!([body[0], body[14], body[28]], ids);
+                assert_eq!(part.stage_pairs(None).unwrap().len(), 5);
                 assert!(part.commit());
                 assert!(part.at_boundary(2));
             }
         } else {
-            assert_eq!(state.len_words(),84);
-            assert_eq!(state.pair_words(),10);
+            assert_eq!(state.len_words(), 84);
+            assert_eq!(state.pair_words(), 10);
         }
     }
 }

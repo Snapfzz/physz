@@ -101,23 +101,27 @@ pub struct Motion {
 
 impl Motion {
     fn active_rows(rows: &[[f64; 14]]) -> Option<Vec<usize>> {
-            let mut active = Vec::new();
-            for (i, row) in rows.iter().enumerate() {
-                if row[3..6].iter().chain(&row[10..]).any(|&x| x != 0.) {
-                    active.push(i);
-                    if active.len() > rows.len() / 4 {
-                        break;
-                    }
+        let mut active = Vec::new();
+        for (i, row) in rows.iter().enumerate() {
+            if row[3..6].iter().chain(&row[10..]).any(|&x| x != 0.) {
+                active.push(i);
+                if active.len() > rows.len() / 4 {
+                    break;
                 }
             }
-            (active.len() <= rows.len() / 4).then_some(active)
         }
+        (active.len() <= rows.len() / 4).then_some(active)
+    }
 
     /// Move selected committed rows without integrating. Preserve relative order.
     pub fn split(&mut self, mask: &[u32]) -> Option<Self> {
         let rows = self.committed.as_chunks::<14>().0;
-        if self.staged || mask.len() != rows.len() || !mask.contains(&0)
-            || !mask.contains(&1) || mask.iter().any(|&bit| bit > 1) {
+        if self.staged
+            || mask.len() != rows.len()
+            || !mask.contains(&0)
+            || !mask.contains(&1)
+            || mask.iter().any(|&bit| bit > 1)
+        {
             return None;
         }
         let mut parts = [Self::default(), Self::default()];

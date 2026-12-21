@@ -63,6 +63,39 @@ static void check_confluence(void) {
     assert(physz_v1_ledger_destroy(id) == PHYSZ_OK);
 }
 
+static void check_slide(void) {
+    int64_t words[21] = {[5]=11,7,1,4,12,1000,1000000,321};
+    const int64_t cell[4]={11,7,1,12}, body[3]={11,12,2};
+    int64_t step[24]={0,1}, receipt[20], state[16];
+    PhysZHandle id;
+    uint32_t n;
+    assert(physz_v1_ledger_create(words,21,&id)==PHYSZ_OK);
+    assert(physz_v1_ledger_detach(id,cell,1,NULL,0,&n)==PHYSZ_OK && n==0);
+    assert(physz_v1_ledger_detach(id,cell,0.5,NULL,0,&n)==PHYSZ_SHORT_BUFFER && n==22);
+    assert(physz_v1_ledger_detach(id,cell,0.5,step+2,22,&n)==PHYSZ_OK && n==22);
+    assert(physz_v1_ledger_commit(id,step,24,receipt,20)==PHYSZ_OK);
+    assert(physz_v1_ledger_detach(id,cell,0.5,step+2,22,&n)==PHYSZ_STEP);
+    assert(physz_v1_ledger_read(id,11,state)==PHYSZ_OK && state[1]==12 && state[2]==2);
+    assert(memcmp(state+6,words+11,5*sizeof *state)==0);
+    FILE *file=fopen("benchmarks/fixtures/slide-v1.txt","r");
+    assert(file);
+    for (int t=1;t<=3;t++) {
+        int64_t row[6];
+        for(int i=0;i<6;i++) assert(fscanf(file,"%" SCNd64,&row[i])==1);
+        double plane[4]={3,4,row[0]/100.,10};
+        assert(physz_v1_ledger_slide(id,body,plane,1,NULL)==PHYSZ_POINTER);
+        assert(physz_v1_ledger_slide(id,body,plane,1,step)==PHYSZ_OK);
+        assert(step[0]==row[1] && step[1]==row[2]);
+        step[0]=t;
+        step[1]=t+1;
+        assert(physz_v1_ledger_commit(id,step,24,receipt,20)==PHYSZ_OK);
+        assert(physz_v1_ledger_read(id,11,state)==PHYSZ_OK && state[6]==1000000 && state[10]==0);
+        assert(memcmp(state+7,row+3,3*sizeof *state)==0);
+    }
+    fclose(file);
+    assert(physz_v1_ledger_destroy(id)==PHYSZ_OK);
+}
+
 static void check_groundwater(void) {
     FILE *file = fopen("benchmarks/fixtures/groundwater-v1.txt","r");
     assert(file);
@@ -511,6 +544,7 @@ int main(void) {
     check_bag();
     check_manning();
     check_groundwater();
+    check_slide();
     check_confluence();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);

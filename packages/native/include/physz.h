@@ -50,6 +50,15 @@ PhysZStatus physz_v1_ledger_manning(PhysZHandle id, const int64_t ids[3],
    Commit both returned rows together. Receiver may contain stationary water. */
 PhysZStatus physz_v1_ledger_route(PhysZHandle id, const int64_t ids[4],
     const double *input, uint32_t length, int64_t out[44]);
+/* Read-only whole-cell handoff. ids = parcel, owner, revision, receiving owner.
+   Factor >= 1 returns OK with zero words. Otherwise propose one 22-word
+   commit row. Query with NULL out and zero capacity. written counts words. */
+PhysZStatus physz_v1_ledger_detach(PhysZHandle id, const int64_t ids[4], double factor,
+    int64_t *out, uint32_t capacity, uint32_t *written);
+/* Read-only slide proposal. ids = parcel, owner, revision. plane = rise m,
+   run m, friction, gravity m/s2. Output = dx, dy in um then one commit row. */
+PhysZStatus physz_v1_ledger_slide(PhysZHandle id, const int64_t ids[3],
+    const double plane[4], uint32_t hz, int64_t out[24]);
 /* Read-only proposal for 1..65536 reaches. Each 18-word input contains
    (parcel,owner) for surface, soil, aquifer, reach and outlet, then soil
    capacity, field storage, intake, percolation, aquifer capacity, flow cap

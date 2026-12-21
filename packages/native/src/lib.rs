@@ -279,6 +279,59 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_detach(
+        id: u64,
+        ids: *const [i64; 4],
+        factor: f64,
+        out: *mut i64,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(ids)?;
+            check(written)?;
+            // SAFETY: caller supplies four readable identifiers.
+            let ids = unsafe { ids.read() };
+            LEDGERS.with_borrow(|all| {
+                let row = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .detach(&ids, factor)
+                    .ok_or(Error::Step)?;
+                // SAFETY: written was checked and caller supplies capacity words.
+                unsafe { write_plan(&row, out, capacity, written) }
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_slide(
+        id: u64,
+        ids: *const [i64; 3],
+        plane: *const [f64; 4],
+        hz: u32,
+        out: *mut [i64; 24],
+    ) -> i32 {
+        boundary(|| {
+            check(ids)?;
+            check(plane)?;
+            check(out)?;
+            // SAFETY: caller supplies three identifiers and four plane parameters.
+            let (ids, plane) = unsafe { (ids.read(), plane.read()) };
+            LEDGERS.with_borrow(|all| {
+                let row = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .slide(&ids, &plane, hz)
+                    .ok_or(Error::Step)?;
+                // SAFETY: caller supplies 24 writable words.
+                unsafe { out.write(row.try_into().map_err(|_| Error::Internal)?) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_catchment(
         id: u64,
         words: *const i64,

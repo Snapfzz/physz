@@ -2039,6 +2039,39 @@ function arrivalAtFortyCubicMetres(dropMm: string) {
 assert.equal(arrivalAtFortyCubicMetres("1000"), 3);
 assert.equal(arrivalAtFortyCubicMetres("250"), 6);
 
+{
+	const words = new BigInt64Array(21);
+	words.set([11n, 7n, 1n, 4n, 12n, 1000n, 1000000n, 321n], 5);
+	const cell = createParcelLedger(words);
+	try {
+		const ids = new BigInt64Array([11n, 7n, 1n, 12n]);
+		assert.equal(cell.detach(ids, 1).length, 0);
+		cell.commit(new BigInt64Array([0n, 1n, ...cell.detach(ids, 0.5)]));
+		assert.throws(() => cell.detach(ids, 0.5));
+		const rows = readFileSync("benchmarks/fixtures/slide-v1.txt", "utf8")
+			.trim()
+			.split("\n");
+		assert.equal(rows.length, 3);
+		for (const [i, line] of rows.entries()) {
+			const [mu, dx, dy, energy, px, py] = line.split(" ").map(BigInt);
+			const step = cell.slide(
+				new BigInt64Array([11n, 12n, 2n]),
+				new Float64Array([3, 4, Number(mu) / 100, 10]),
+				1,
+			);
+			assert.deepEqual([...step.slice(0, 2)], [dx, dy]);
+			cell.commit(
+				new BigInt64Array([BigInt(i + 1), BigInt(i + 2), ...step.slice(2)]),
+			);
+			assert.deepEqual(
+				[...cell.read(11n).slice(6, 11)],
+				[1000000n, energy, px, py, 0n],
+			);
+		}
+	} finally {
+		cell.free();
+	}
+}
 const aquiferCases = readFileSync(
 	"benchmarks/fixtures/groundwater-v1.txt",
 	"utf8",

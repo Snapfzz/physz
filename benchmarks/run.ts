@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { advance } from "./water-reference.ts";
 import { pairStep } from "./thermal.ts";
+import { advance } from "./water-reference.ts";
 
 const root = new URL("../", import.meta.url);
 const { version } = JSON.parse(

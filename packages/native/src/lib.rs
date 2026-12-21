@@ -743,7 +743,8 @@ mod ffi {
     ) -> i32 {
         boundary(|| {
             check(out)?;
-            let net = physz_replay::water_net_watts(kg, celsius, watts, air).ok_or(Error::Preset)?;
+            let net =
+                physz_replay::water_net_watts(kg, celsius, watts, air).ok_or(Error::Preset)?;
             // SAFETY: caller provides one writable double.
             unsafe { out.write(net) };
             Ok(())

@@ -222,7 +222,7 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F94 | Track soil wetting, surface storage and drying | F82,F88 | RAIN-2 | [Bare soil controls](../../benchmarks/fixtures/soil-v1.txt) and [SDK water budget](../../benchmarks/environment.ts). Spatial material calibration remains open. |
 | F95 | Route excess water across terrain to the lake | F94 | RAIN-3 | [Rust, WASM and C controls](../../benchmarks/fixtures/runoff-v1.txt) and [grid refinement](RESEARCH.md#2026-12-21--f95--rain-3--hillside-v1). Outlet calibration open. |
 | F96 | Resolve detachment, transport and deposition | F95 | RAIN-4 | Experimental. Six shared fixtures and 100-step open and closed budgets pass. Verify persistent incision, convergence and calibration before acceptance. |
-| F97 | Render and replay a coupled storm | F93,F96 | RAIN-5 | Runoff plot binds bed and film at cell centres. Verify spatial alignment, dry-down, offline replay and rain impacts before acceptance. |
+| F97 | Render and replay a coupled storm | F93,F96 | RAIN-5 | The [headless rain budget](../../benchmarks/valley-rain.ts) checks lake, soil and cloth through a failed tick. Runoff plot binds bed and film at cell centres. Visible streaks still lack committed arrivals. Verify spatial alignment, dry-down, offline replay and rain impacts before acceptance. |
 
 ### Shared physical processes
 

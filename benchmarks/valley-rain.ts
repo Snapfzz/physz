@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { createValley, hz } from "../packages/playground/world.ts";
+
+type Basin = {
+	volumeM3: number;
+	outletM3: number;
+	rechargeM3: number;
+	evaporatedM3: number;
+	filmM3: number;
+	cells: number[];
+};
+type Fabric = {
+	dryKg: number;
+	wetKg: number;
+	water: { retainedKg: number; runoffKg: number; evaporatedKg: number };
+};
+
+function close(label: string, actual: number, expected: number) {
+	assert(
+		Math.abs(actual - expected) <= 1e-10,
+		label + " observed " + actual + " expected " + expected,
+	);
+}
+
+// Receiver areas are independent prescribed inputs. Cloth has a 1 m² equivalent
+// collection area, not the projected area of the deformed mesh.
+function run(wind: number, fail: boolean) {
+	const app = createValley(false);
+	let depthM = 0,
+		outletM3 = 0,
+		clothLossKg = 0;
+	const history = [];
+	const frames = [];
+	try {
+		for (const rain of [0, 0, 60, 60, 90, 90, 0, 0, 0, 30, 0, 0]) {
+			const input = { wind, rain, heat: 0, actions: [] };
+			if (fail && history.length === 5) {
+				const before = structuredClone(app.readState());
+				assert.throws(() => app.step({ ...input, rain: -60 }));
+				assert.deepEqual(structuredClone(app.readState()), before);
+			}
+			const { frame } = app.step(input);
+			assert.equal(frame.tick, history.length + 1);
+			const basin = frame.state.lake as Basin;
+			const fabric = frame.state.cloth as Fabric;
+			depthM += rain / (1000 * 3600 * hz);
+			outletM3 += basin.outletM3;
+			clothLossKg += fabric.water.runoffKg + fabric.water.evaporatedKg;
+			assert.equal(basin.cells.length, 160 * 3);
+			let poreM3 = 0,
+				filmM3 = 0;
+			for (let i = 0; i < basin.cells.length; i += 3) {
+				const film = basin.cells[i + 1],
+					pore = basin.cells[i + 2];
+				assert(film >= 0 && pore >= 0);
+				filmM3 += film;
+				poreM3 += pore;
+			}
+			close("film m³", filmM3, basin.filmM3);
+			close("lake m³", basin.volumeM3 - 200, 100 * depthM + outletM3);
+			close(
+				"plot m³",
+				poreM3 + filmM3 + outletM3 + basin.rechargeM3 + basin.evaporatedM3,
+				40 * depthM,
+			);
+			close("cloth kg", fabric.water.retainedKg + clothLossKg, 1000 * depthM);
+			close("wet kg", fabric.wetKg, fabric.dryKg + fabric.water.retainedKg);
+			if (frame.tick === 3)
+				assert(
+					basin.volumeM3 > 200 &&
+						filmM3 > 0 &&
+						poreM3 > 0 &&
+						fabric.water.retainedKg > 0,
+				);
+			frames.push(frame);
+			history.push({ basin, water: fabric.water });
+		}
+		assert(outletM3 > 0, "No plot export exercised");
+		return { history, frames };
+	} finally {
+		app.dispose();
+	}
+}
+const reference = run(0, false);
+assert.deepEqual(run(0, true), reference);
+const windy = run(2, false);
+assert.notDeepEqual(
+	windy.frames[11].state.waves,
+	reference.frames[11].state.waves,
+);
+assert.deepEqual(windy.history, reference.history);
+console.log(
+	"valley-rain-v1: 12 ticks, three independent receivers, rollback and wind comparison passed",
+);

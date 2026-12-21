@@ -16,6 +16,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F93 / RAIN-1 · Obtain independent centreline picks and frame timing bounds. Check another event before adopting a source model. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
 - [ ] F98 / PROCESS-1 · Combine independent components with a declared spatial spectrum. Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.
 - [ ] F101 / PROCESS-4 · Exercise actual tile eviction and reload across engine adapters and compare whole-world restoration, including pending commands.
+- [x] F97 / RAIN-5 · Run `node benchmarks/valley-rain.ts` after building the SDK. Verify each receiver, nonzero outlet export, changed waves under wind and full-frame recovery from rejected rain.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.

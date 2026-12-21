@@ -39,12 +39,18 @@ pub fn wind(
     density_kg_m3: f64,
     drag_area_m2: f64,
 ) -> Option<Exchange> {
-    moving_wind(region,window,density_kg_m3,drag_area_m2,&[])
+    moving_wind(region, window, density_kg_m3, drag_area_m2, &[])
 }
 
 /// Hold the drag-weighted crown speed fixed over this window.
 /// Each row contains a relative drag weight and X/Z speed in m/s.
-pub fn moving_wind(region:&Region,window:Window,density_kg_m3:f64,drag_area_m2:f64,crowns:&[f64])->Option<Exchange>{
+pub fn moving_wind(
+    region: &Region,
+    window: Window,
+    density_kg_m3: f64,
+    drag_area_m2: f64,
+    crowns: &[f64],
+) -> Option<Exchange> {
     let ledger = region.ledger();
     if window.start != ledger.tick()
         || window.end <= window.start
@@ -59,25 +65,33 @@ pub fn moving_wind(region:&Region,window:Window,density_kg_m3:f64,drag_area_m2:f
     if air.mass <= 0 || air.momentum.iter().any(|p| p.unsigned_abs() > 1 << 53) {
         return None;
     }
-    let (rows,tail)=crowns.as_chunks::<3>();
-    if !tail.is_empty(){return None;}
-    let mut weight=0.0;
-    let mut drift=[0.0;3];
-    for &[w,vx,vz] in rows{
-        if w<0.0 || !w.is_finite() || !vx.is_finite() || !vz.is_finite(){return None;}
-        weight+=w;
-        drift[0]+=w*vx;
-        drift[2]+=w*vz;
+    let (rows, tail) = crowns.as_chunks::<3>();
+    if !tail.is_empty() {
+        return None;
     }
-    if !weight.is_finite() || (!rows.is_empty() && weight==0.0 && drag_area_m2>0.0){return None;}
-    let mut relative=air.momentum.map(|p|p as f64);
-    if weight>0.0{
-        for (p,v) in relative.iter_mut().zip(drift){
-            *p-=v/weight*air.mass as f64;
-            if !p.is_finite() || p.abs()>9007199254740992.0{return None;}
+    let mut weight = 0.0;
+    let mut drift = [0.0; 3];
+    for &[w, vx, vz] in rows {
+        if w < 0.0 || !w.is_finite() || !vx.is_finite() || !vz.is_finite() {
+            return None;
+        }
+        weight += w;
+        drift[0] += w * vx;
+        drift[2] += w * vz;
+    }
+    if !weight.is_finite() || (!rows.is_empty() && weight == 0.0 && drag_area_m2 > 0.0) {
+        return None;
+    }
+    let mut relative = air.momentum.map(|p| p as f64);
+    if weight > 0.0 {
+        for (p, v) in relative.iter_mut().zip(drift) {
+            *p -= v / weight * air.mass as f64;
+            if !p.is_finite() || p.abs() > 9007199254740992.0 {
+                return None;
+            }
         }
     }
-    let [x,y,z]=relative.map(|p|p/air.mass as f64);
+    let [x, y, z] = relative.map(|p| p / air.mass as f64);
     let dt = (window.end - window.start) as f64 / f64::from(region.hz().get());
     // Exact decay for dv/dt = -rho Cd A |v| v / (2m).
     let ratio =

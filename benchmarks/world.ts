@@ -1171,22 +1171,30 @@ try {
 	gust.dispose();
 }
 
-const reacting={...waving,stands:waving.stands.map(s=>({...s,windFeedback:true}))};
-const flowing=createWorld(reacting);
-const controlWind=createWorld(waving);
-try{
-const frames=[];
-for(let i=0;i<2;i++){
-const frame=flowing.step([{canopy}]);
-const control=controlWind.step([{canopy}]);
-const air=(f:typeof frame)=>{
-const {parcels:p}=f.state.entities as {parcels:Record<string,string[]>};
-assert.equal(BigInt(p[5][7])+BigInt(p[6][7]),2000000n);
-return BigInt(p[5][7]);
+const reacting = {
+	...waving,
+	stands: waving.stands.map((s) => ({ ...s, windFeedback: true })),
 };
-if(i===0)assert.equal(air(frame),air(control));
-else assert(air(frame)>air(control));
-frames.push(frame);
+const flowing = createWorld(reacting);
+const controlWind = createWorld(waving);
+try {
+	const frames = [];
+	for (let i = 0; i < 2; i++) {
+		const frame = flowing.step([{ canopy }]);
+		const control = controlWind.step([{ canopy }]);
+		const air = (f: typeof frame) => {
+			const { parcels: p } = f.state.entities as {
+				parcels: Record<string, string[]>;
+			};
+			assert.equal(BigInt(p[5][7]) + BigInt(p[6][7]), 2000000n);
+			return BigInt(p[5][7]);
+		};
+		if (i === 0) assert.equal(air(frame), air(control));
+		else assert(air(frame) > air(control));
+		frames.push(frame);
+	}
+	verifyWorldReplay(reacting, flowing.recording(), frames);
+} finally {
+	flowing.dispose();
+	controlWind.dispose();
 }
-verifyWorldReplay(reacting,flowing.recording(),frames);
-}finally{flowing.dispose();controlWind.dispose();}

@@ -89,7 +89,7 @@ export type Simulation = Header & {
 	stands?: {
 		anchor: string;
 		trees: string[];
- windFeedback?:boolean;
+		windFeedback?: boolean;
 		stems?: {
 			id: string;
 			heightM: number;
@@ -657,8 +657,8 @@ function prepare(input: Simulation) {
 	}
 	const stems = new Map<bigint, { material: Float64Array; evidence: string }>();
 	const modes = new Map<string, [number, number, number]>();
-	const feedback=new Set<string>();
- const stands = new Map<string, BigInt64Array>();
+	const feedback = new Set<string>();
+	const stands = new Map<string, BigInt64Array>();
 	if (w.stands !== undefined) {
 		requireAt(
 			Array.isArray(w.stands) && w.stands.length > 0 && dispatch === "fixed",
@@ -726,12 +726,19 @@ function prepare(input: Simulation) {
 					stems.set(id, { material, evidence: stem.evidence });
 				}
 			}
-			requireAt(stand.windFeedback===undefined||typeof stand.windFeedback==="boolean","stand.windFeedback");
-if(stand.windFeedback){
-requireAt(stand.stems?.some(stem=>stem.sway!==undefined),"stand.windFeedback");
-feedback.add(stand.anchor);
-}
-stands.set(stand.anchor, trees);
+			requireAt(
+				stand.windFeedback === undefined ||
+					typeof stand.windFeedback === "boolean",
+				"stand.windFeedback",
+			);
+			if (stand.windFeedback) {
+				requireAt(
+					stand.stems?.some((stem) => stem.sway !== undefined),
+					"stand.windFeedback",
+				);
+				feedback.add(stand.anchor);
+			}
+			stands.set(stand.anchor, trees);
 		}
 	}
 	const gravity = w.profile === "earth-vacuum@1" ? -9.81 : 0;
@@ -911,21 +918,23 @@ stands.set(stand.anchor, trees);
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: feedback.size?"12":modes.size
-				? "11"
-				: stems.size
-					? "10"
-					: stands.size
-						? "9"
-						: Array.isArray(solar)
-							? "8"
-							: solar
-								? "7"
-								: schedule
-									? "6"
-									: packed
-										? "5"
-										: "4",
+			revision: feedback.size
+				? "12"
+				: modes.size
+					? "11"
+					: stems.size
+						? "10"
+						: stands.size
+							? "9"
+							: Array.isArray(solar)
+								? "8"
+								: solar
+									? "7"
+									: schedule
+										? "6"
+										: packed
+											? "5"
+											: "4",
 			phase: "integration",
 			config,
 			create() {
@@ -994,15 +1003,18 @@ stands.set(stand.anchor, trees);
 								if ("convert" in edit) return [edit.convert];
 								if ("canopy" in edit) {
 									const a = edit.canopy;
-									const members=feedback.has(a.parcels[10])?stands.get(a.parcels[10]):undefined;
-const crowns=new Float64Array(members?.length??0);
-if(members)for(let i=0;i<members.length;i+=3){
-const state=prior.sway?.[String(members[i])];
-crowns[i]=Number(members[i+2]);
-crowns[i+1]=state?.[2]??0;
-crowns[i+2]=state?.[3]??0;
-}
-const net = ledger.canopy(
+									const members = feedback.has(a.parcels[10])
+										? stands.get(a.parcels[10])
+										: undefined;
+									const crowns = new Float64Array(members?.length ?? 0);
+									if (members)
+										for (let i = 0; i < members.length; i += 3) {
+											const state = prior.sway?.[String(members[i])];
+											crowns[i] = Number(members[i + 2]);
+											crowns[i + 1] = state?.[2] ?? 0;
+											crowns[i + 2] = state?.[3] ?? 0;
+										}
+									const net = ledger.canopy(
 										ledgerWords([
 											...a.parcels,
 											a.rainMg,
@@ -1012,7 +1024,8 @@ const net = ledger.canopy(
 										]),
 										hz,
 										a.densityKgM3,
-										a.dragAreaM2,crowns,
+										a.dragAreaM2,
+										crowns,
 									);
 									const [
 										interceptedMg,

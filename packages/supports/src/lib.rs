@@ -237,10 +237,11 @@ impl ParcelLedger {
         words: &[i64],
         hz: u32,
         density: f64,
-        area: f64,crowns:&[f64],
+        area: f64,
+        crowns: &[f64],
     ) -> Result<Vec<i64>, String> {
         self.0
-            .moving_canopy(words, hz, density, area,crowns)
+            .moving_canopy(words, hz, density, area, crowns)
             .ok_or_else(|| "Invalid canopy exchange".into())
     }
 

@@ -168,9 +168,10 @@ export function createParcelLedger(initial: BigInt64Array) {
 			words: BigInt64Array,
 			hz: number,
 			density: number,
-			area: number,crowns=new Float64Array(0),
+			area: number,
+			crowns = new Float64Array(0),
 		): BigInt64Array {
-			return ledger.canopy(words, hz, density, area,crowns);
+			return ledger.canopy(words, hz, density, area, crowns);
 		},
 		regional(config: BigInt64Array, samples?: BigInt64Array): BigInt64Array {
 			return ledger.regional(config, samples);

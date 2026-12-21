@@ -42,6 +42,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F97 / RAIN-5 · Check the [glint transforms](../../benchmarks/valley-rain.ts) against current and prior lake receipts. Check half-tick glint scale, expiry and unchanged current receipts. Retain the separate Contact overlay. Browser and extracted ZIP matched 12 headless frames at 30, 60 and 120 Hz.
 - [x] F93 / RAIN-1 · Compare reference terminal speeds at 11 diameters in Rust, check incoming quantities in C and verify SDK independence from the arrival budget and runoff.
 - [x] F93 / RAIN-1 · Verify equal counts at 1 and 2 mm split direct volume 1:8 and preserve storage across budgets 0, 2 and 64. Check the sum of class energies in Rust and WASM and the native short-buffer contract.
+- [x] F97 / RAIN-5 · Check headless Three.js contact positions against all committed arrivals at three frame rates and two phase offsets. Browser and offline archive verification remain separate.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [x] F99 / PROCESS-2 · [World v2 regional replay](../../benchmarks/world.ts) checks two opposing providers over 30 ticks, zero energy residuals, duplicate and stale windows, and recovery after rejection.

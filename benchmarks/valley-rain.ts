@@ -136,6 +136,36 @@ for (const { basin } of reference.history) {
 	assert.deepEqual(rows, before);
 	prior = rows;
 }
+// Compare the two-frame renderer with the full committed history in absolute time.
+for (const fps of [30, 60, 120]) {
+	for (const offset of [0, 0.25]) {
+		for (
+			let time = 2 + offset;
+			time <= reference.history.length;
+			time += hz / fps
+		) {
+			const tick = Math.floor(time);
+			const rows = reference.history[tick - 1].basin.arrivals;
+			const previous = reference.history[tick - 2].basin.arrivals;
+			glints.update(rows, previous, hz, time - tick);
+			const expected = [];
+			for (let k = tick - 1; k >= 0; k--) {
+				const arrivals = reference.history[k].basin.arrivals;
+				for (let j = 2; j < arrivals.length; j += 8) {
+					const arrival = k + arrivals[j + 3] * hz;
+					if (time >= arrival && time < arrival + 2)
+						expected.push(arrivals.slice(j + 4, j + 7).map(Math.fround));
+				}
+			}
+			const actual = Array.from({ length: glints.mesh.count }, (_, i) =>
+				Array.from(
+					glints.mesh.instanceMatrix.array.slice(16 * i + 12, 16 * i + 15),
+				),
+			);
+			assert.deepEqual(actual, expected, `${fps} Hz at tick ${time}`);
+		}
+	}
+}
 assert.deepEqual(run(0, true), reference);
 const windy = run(2, false);
 assert.notDeepEqual(

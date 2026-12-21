@@ -126,3 +126,104 @@ fn forced_balance() {
     assert!(run(&[0., f64::NAN, 0.]).is_none());
     assert!(run(&[]).is_none());
 }
+
+/// Fully immersed point mass. The host supplies a linear drag coefficient.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Particle {
+    pub x_m: f64,
+    pub velocity_mps: f64,
+    pub mass_kg: f64,
+    pub drag_kg_s: f64,
+}
+
+pub struct CoupledStep {
+    pub water: Step,
+    pub particles: Vec<Particle>,
+    pub water_impulses_ns: Vec<f64>,
+    /// Kinetic energy removed by the implicit drag step, including numerical damping.
+    pub loss_j: f64,
+}
+
+/// One implicit horizontal drag exchange per starting cell followed by transport.
+pub fn coupled(
+    cells: &[Cell],
+    particles: &[Particle],
+    dx_m: f64,
+    width_m: f64,
+    density_kg_m3: f64,
+    gravity_mps2: f64,
+    hz: NonZeroU32,
+) -> Option<CoupledStep> {
+    let dt = crate::tick_seconds(hz);
+    let length = dx_m * cells.len() as f64;
+    let scale = width_m * density_kg_m3 * dx_m;
+    let mut sums = vec![[0.; 2]; cells.len()];
+    let mut rows = Vec::with_capacity(particles.len());
+    for p in particles {
+        if !p.mass_kg.is_normal() || p.mass_kg <= 0. || !p.drag_kg_s.is_finite()
+            || p.drag_kg_s < 0. || !(0.0..length).contains(&p.x_m) || !p.velocity_mps.is_finite()
+        {
+            return None;
+        }
+        let i = (p.x_m / dx_m).floor() as usize;
+        let &[h, q] = cells.get(i)?;
+        let slip = p.velocity_mps - q / h;
+        let k = p.drag_kg_s * dt;
+        let m = p.mass_kg;
+        let weight = if k < m { k / (1. + k / m) } else { m / (1. + m / k) };
+        sums[i][0] += weight;
+        sums[i][1] += weight * slip;
+        rows.push((i, weight, slip));
+    }
+    let mut impulses = vec![0.; cells.len()];
+    let mut next = particles.to_vec();
+    let mut loss = 0.;
+    for (p, (i, weight, slip)) in next.iter_mut().zip(rows) {
+        let denominator = scale * cells[i][0] + sums[i][0];
+        if !denominator.is_finite() || !sums[i][1].is_finite() {
+            return None;
+        }
+        let du = sums[i][1] / denominator;
+        let impulse = weight * (slip - du);
+        let dv = impulse / p.mass_kg;
+        p.velocity_mps -= dv;
+        p.x_m += dt * p.velocity_mps;
+        if !(0.0..length).contains(&p.x_m) || !p.velocity_mps.is_finite() {
+            return None;
+        }
+        impulses[i] += impulse;
+        loss += impulse * (slip - du) + 0.5 * impulse * dv;
+    }
+    let water = advance(cells, &impulses, dx_m, width_m, density_kg_m3, gravity_mps2, hz)?;
+    for (&j, &[h, _]) in impulses.iter().zip(cells) {
+        loss += 0.5 * j * (j / (scale * h));
+    }
+    loss.is_finite().then_some(CoupledStep {
+        water,
+        particles: next,
+        water_impulses_ns: impulses,
+        loss_j: loss,
+    })
+}
+
+#[test]
+fn shared_cell_drag() {
+    let a = Particle { x_m: 1.2, velocity_mps: 4., mass_kg: 1., drag_kg_s: 10. };
+    let b = Particle { x_m: 1.6, velocity_mps: -1., mass_kg: 2., drag_kg_s: 20. };
+    let run = |p: &[Particle]| coupled(&[[1., 0.]; 3], p, 1., 1., 2., 1., NonZeroU32::new(10).unwrap());
+    let step = run(&[a,b]).unwrap();
+    let reverse = run(&[b,a]).unwrap();
+    assert_eq!(step.particles, [reverse.particles[1],reverse.particles[0]]);
+    assert_eq!(step.water.cells, reverse.water.cells);
+    let u = step.water_impulses_ns[1] / 2.;
+    assert!((u - 2./7.).abs() < 1e-12);
+    let [v,w] = [0,1].map(|i| step.particles[i].velocity_mps);
+    let momentum = v + 2.*w + 2.*step.water.cells.iter().map(|c| c[1]).sum::<f64>();
+    assert!((momentum - 2. - step.water.walls_ns.iter().sum::<f64>()).abs() < 1e-8);
+    assert!((9. - 0.5*v*v - w*w - u*u - step.loss_j).abs() < 1e-12);
+    assert!(step.loss_j > 0.);
+    assert_eq!(run(&[Particle {drag_kg_s:0.,..a}]).unwrap().loss_j,0.);
+    assert_eq!(run(&[Particle {velocity_mps:0.,..a}]).unwrap().loss_j,0.);
+    assert!(run(&[Particle {drag_kg_s:-1.,..b}]).is_none());
+    assert!(run(&[Particle {x_m:2.99,..a}]).is_none());
+}

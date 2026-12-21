@@ -1062,3 +1062,22 @@ respectively. The finest error is 2.85% of initial amplitude. Run
 volume and impulse checks passed. Retain as experimental until independent
 review by the channel maintainer in 2027 Q1. Disable the optional channel
 if the conservation checks regress.
+
+## 2026-12-21 · F77 SCALE-4 · Horizontal linear drag v1
+
+At ad1bca7 channel loads were prescribed. Test simultaneous backward
+Euler exchange before the channel flux. For water mass 2 kg initially
+at rest, particles of 1 and 2 kg at 4 and -1 m/s, drag 10 and 20 kg/s
+and dt 0.1 s, require post-drag water speed 2/7 m/s within 1e-12 m/s.
+Check reversed input order, zero drag, equal velocities, wall impulse
+closure to 1e-8 N·s, no kinetic gain and rejection of invalid steps.
+Hold out refinement of equal-mass relative velocity versus exponential
+decay. Compare 10, 20 and 40 Hz.
+
+[Benítez-Llambay et al., 2019](https://pbllambay.github.io/papers/multifluid-drag-2019/index.html)
+and [Krapp and Benítez-Llambay, RNAAS 2020](https://doi.org/10.3847/2515-5172/abc7be)
+describe implicit momentum exchange in astrophysical mixtures. Only the
+linear star system transfers here. Independently eliminate particle
+velocities to weight each slip by m k dt / (m + k dt). Explicit updates
+can overshoot at high drag. No code or calibration data imported.
+Neither reference validates coefficients for rocks in water.

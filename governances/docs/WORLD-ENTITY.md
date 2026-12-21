@@ -318,7 +318,9 @@ space beyond the supplied slices. When the host assigns specific pages, use
 `physz_core::spatial::validate_routing(assignments, &page_ids)` instead.
 Supply ascending `(generation, zero_based_page_index)` entries from the
 authoritative assignment for that tick. Indices refer to the directory
-sorted by page key. This also catches swaps that preserve the ID union. Candidate queries alone cannot check inventory coverage.
+sorted by page key. This catches swaps that preserve the ID union.
+Each assignment advances its page cursor directly. Checking exhaustion
+of every page brings the total to O(N + P) time and O(P) extra space. Candidate queries alone cannot check inventory coverage.
 
 At commit, retain a `SpherePage::new(tick, key, spheres)` summary per
 nonempty page. Pass the complete directory in increasing key order to

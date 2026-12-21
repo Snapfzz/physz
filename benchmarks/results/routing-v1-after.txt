@@ -1,0 +1,8 @@
+{"protocol":"routing-profile-v1","total":100000,"stride":1,"medianUs":93,"p95Us":102,"samplesUs":[91, 85, 93, 102, 102, 95, 99, 89, 85, 85, 83, 96, 101, 92, 95, 85, 93, 93, 115, 88, 84]}
+             4292608  maximum resident set size
+{"protocol":"routing-profile-v1","total":100000,"stride":16,"medianUs":197,"p95Us":207,"samplesUs":[207, 200, 234, 196, 201, 197, 197, 197, 203, 202, 199, 197, 197, 197, 197, 197, 197, 197, 195, 197, 197]}
+             3751936  maximum resident set size
+{"protocol":"routing-profile-v1","total":1200000,"stride":1,"medianUs":1469,"p95Us":1626,"samplesUs":[2097, 1626, 1469, 1406, 1407, 1419, 1557, 1588, 1479, 1332, 1331, 1367, 1347, 1485, 1552, 1477, 1457, 1567, 1421, 1446, 1624]}
+            37683200  maximum resident set size
+{"protocol":"routing-profile-v1","total":1200000,"stride":16,"medianUs":2461,"p95Us":2617,"samplesUs":[2502, 2524, 2461, 2549, 2392, 2386, 2511, 2408, 2356, 2360, 2617, 2612, 2469, 2410, 2596, 2611, 2416, 2328, 2688, 2276, 2282]}
+            28606464  maximum resident set size

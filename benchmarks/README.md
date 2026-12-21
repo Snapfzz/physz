@@ -507,3 +507,32 @@ status 5 in Godot. The exported fixtures require wind → cloth → wind,
 excluding the blocked view. Run `bun run unity` and `bun run godot` with
 the engine settings above. Require the Unity schedule marker and both
 Godot schedule and unload markers.
+
+### Routing profile v1
+
+Run each count (100000, 1200000) with each stride (1, 16) on both revisions.
+
+```sh
+cargo build --locked --release -p physz-core --example routing-profile
+/usr/bin/time -l target/release/examples/routing-profile 1200000 16 21
+```
+
+One Rust CPU thread checks all resident IDs in ascending order. There is no
+rendering, sleeping, contact search or integration. Every stride-th ID goes
+to (ID / stride) mod 256. All other IDs go to page zero. Construct the pages
+and expected assignments before timing. Require success on one warmup and
+21 measured calls, including cursor allocation. RSS covers the whole process.
+
+Apple M3 Max (Virtual), rustc 1.99.1, release, 2026-12-21.
+[Heap 4bd0cad](results/routing-v1-before.txt) and
+[direct cursors 4419bcd](results/routing-v1-after.txt) ran sequentially.
+Times are median / nearest-rank p95 in microseconds. Peak RSS matched
+between revisions for each input. VM scheduling can affect the tails,
+especially the two slowest samples in the first baseline run.
+
+| IDs | Stride | Heap | Direct | Peak RSS bytes |
+|---:|---:|---:|---:|---:|
+| 100000 | 1 | 2081 / 13765 | 93 / 102 | 4292608 |
+| 100000 | 16 | 3247 / 3587 | 197 / 207 | 3751936 |
+| 1200000 | 1 | 21169 / 21278 | 1469 / 1626 | 37683200 |
+| 1200000 | 16 | 40350 / 41822 | 2461 / 2617 | 28606464 |

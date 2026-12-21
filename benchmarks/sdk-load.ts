@@ -39,7 +39,9 @@ if (workload === "world") {
 	assert.equal(world.step().tick, 1);
 	world.dispose();
 } else {
-	const { initialize, initializeThermal } = await import("../dist/sdk/runtime.js");
+	const { initialize, initializeThermal } = await import(
+		"../dist/sdk/runtime.js"
+	);
 	if (workload === "bag") {
 		const sdk = await initialize();
 		const bag = sdk.suspendedBag(35);

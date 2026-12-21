@@ -89,6 +89,35 @@ static void check_lowered_bed(void) {
     assert(physz_v1_ledger_destroy(id)==PHYSZ_OK);
 }
 
+static void check_beds(void) {
+    FILE *file=fopen("benchmarks/fixtures/bed-contact-v1.txt","r");
+    assert(file);
+    PhysZHandle id;
+    double body[14]={[1]=2.125,[3]=2,[9]=1,[13]=-10}, out[14], bed[3]={0,2000,0.125};
+    assert(physz_v1_motion_create(&id)==PHYSZ_OK);
+    assert(physz_v1_motion_stage(id,body,14,2,out,14)==PHYSZ_OK);
+    assert(physz_v1_motion_stage_beds(id,NULL,0,2,NULL,3,out,14)==PHYSZ_POINTER);
+    assert(physz_v1_motion_commit(id)==PHYSZ_STEP);
+    assert(physz_v1_motion_stage_beds(id,body,14,2,bed,3,out,13)==PHYSZ_SHORT_BUFFER);
+    char line[128];
+    int count=0;
+    while(fgets(line,sizeof line,file)) {
+        uint32_t hz;
+        double x,y,vy;
+        int n=sscanf(line,"%" SCNu32 " %lf %lf %lf %lf",&hz,&bed[1],&x,&y,&vy);
+        assert(n==2 || n==5);
+        out[0]=-1;
+        PhysZStatus s=physz_v1_motion_stage_beds(id,count?NULL:body,count?0:14,hz,bed,3,out,14);
+        if(n==2) assert(s==PHYSZ_STEP && out[0]==-1);
+        else assert(s==PHYSZ_OK && out[0]==x && out[1]==y && out[3]==2 && out[4]==vy);
+        assert(physz_v1_motion_commit(id)==s);
+        count++;
+    }
+    assert(count==4);
+    assert(physz_v1_motion_destroy(id)==PHYSZ_OK);
+    fclose(file);
+}
+
 static void check_slide(void) {
     int64_t words[21] = {[5]=11,7,1,4,12,1000,1000000,321};
     const int64_t cell[4]={11,7,1,12}, body[3]={11,12,2};
@@ -571,6 +600,7 @@ int main(void) {
     check_manning();
     check_groundwater();
     check_slide();
+    check_beds();
     check_lowered_bed();
     check_confluence();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");

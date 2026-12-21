@@ -254,6 +254,12 @@ PhysZStatus physz_v1_replay_frames(uint32_t ticks, void *host, PhysZReplayFrame 
 PhysZStatus physz_v1_motion_create(PhysZHandle *out);
 PhysZStatus physz_v1_motion_stage(PhysZHandle id, const double *rows, uint32_t length,
     uint32_t hz, double *out, uint32_t capacity);
+/* Same staging contract with per-tick frictionless horizontal supports.
+   beds contains count doubles in triples (zero-based row index, signed
+   integer elevation mm, radius m), strictly increasing by row. NULL,0
+   disables support. Failure discards pending motion and thermal stages. */
+PhysZStatus physz_v1_motion_stage_beds(PhysZHandle id, const double *rows, uint32_t length,
+    uint32_t hz, const double *beds, uint32_t count, double *out, uint32_t capacity);
 /* Stage isolated pairs after motion, before the same commit. Rows contain
    K, K, J/K, J/K, W/K. NULL,0 reuses committed pairs and non-null,0 clears.
    Required each tick while pairs exist. Failure invalidates both stages. */

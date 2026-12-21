@@ -278,24 +278,26 @@ fn bed_contact() {
     row[3] = 2.;
     row[9] = 1.;
     row[13] = -10.;
-    let bed = [0., 2000., 0.125];
-    let below = [0., 1000., 0.125];
-    assert_eq!(
-        m.stage_beds(Some(&row), 2, &bed).unwrap()[..6],
-        [1., 2.125, 0., 2., 0., 0.]
-    );
-    assert!(m.commit());
-    assert!(m.stage_beds(None, 2, &[0., 3000., 0.125]).is_none());
-    assert!(!m.commit());
-    assert_eq!(
-        m.stage_beds(None, 4, &below).unwrap()[..6],
-        [1.5, 1.8125, 0., 2., -2.5, 0.]
-    );
-    assert!(m.commit());
-    assert_eq!(
-        m.stage_beds(None, 4, &below).unwrap()[..6],
-        [2., 1.125, 0., 2., 0., 0.]
-    );
+    let cases = include_str!("../../../benchmarks/fixtures/bed-contact-v1.txt");
+    assert_eq!(cases.lines().count(), 4);
+    for (i, line) in cases.lines().enumerate() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|w| w.parse().unwrap())
+            .collect();
+        let result = m.stage_beds(
+            (i == 0).then_some(&row[..]),
+            v[0] as u32,
+            &[0., v[1], 0.125],
+        );
+        if v.len() == 2 {
+            assert!(result.is_none());
+            assert!(!m.commit());
+        } else {
+            assert_eq!(result.unwrap()[..6], [v[2], v[3], 0., 2., v[4], 0.]);
+            assert!(m.commit());
+        }
+    }
 }
 
 #[test]

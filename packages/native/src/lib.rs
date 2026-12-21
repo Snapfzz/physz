@@ -729,7 +729,32 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: the exported function requires the same buffer contract.
-        unsafe { stage_buffer(id, rows, length, hz, out, capacity, false) }
+        unsafe {
+            stage_buffer(
+                id,
+                rows,
+                length,
+                hz,
+                out,
+                capacity,
+                Some((std::ptr::null(), 0)),
+            )
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_motion_stage_beds(
+        id: u64,
+        rows: *const f64,
+        length: u32,
+        hz: u32,
+        beds: *const f64,
+        count: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: the exported function requires the same buffer contract.
+        unsafe { stage_buffer(id, rows, length, hz, out, capacity, Some((beds, count))) }
     }
 
     #[unsafe(no_mangle)]
@@ -741,7 +766,7 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: the exported function requires the same buffer contract.
-        unsafe { stage_buffer(id, rows, length, 0, out, capacity, true) }
+        unsafe { stage_buffer(id, rows, length, 0, out, capacity, None) }
     }
 
     unsafe fn stage_buffer(
@@ -751,7 +776,7 @@ mod ffi {
         hz: u32,
         out: *mut f64,
         capacity: u32,
-        thermal: bool,
+        beds: Option<(*const f64, u32)>,
     ) -> i32 {
         boundary(|| {
             MOTION.with_borrow_mut(|all| {
@@ -772,7 +797,7 @@ mod ffi {
                     };
                     let required = replacement.map_or_else(
                         || {
-                            if thermal {
+                            if beds.is_none() {
                                 motion.pair_words()
                             } else {
                                 motion.len_words()
@@ -786,10 +811,20 @@ mod ffi {
                     if required > 0 {
                         check(out)?;
                     }
-                    let result = (if thermal {
-                        motion.stage_pairs(replacement)
+                    let result = (if let Some((data, count)) = beds {
+                        let contacts = if count == 0 {
+                            &[][..]
+                        } else {
+                            check(data)?;
+                            if count as usize > isize::MAX as usize / 8 {
+                                return Err(Error::Limit);
+                            }
+                            // SAFETY: caller supplies count initialized doubles.
+                            unsafe { std::slice::from_raw_parts(data, count as usize) }
+                        };
+                        motion.stage_beds(replacement, hz, contacts)
                     } else {
-                        motion.stage(replacement, hz)
+                        motion.stage_pairs(replacement)
                     })
                     .ok_or(Error::Step)?;
                     if !result.is_empty() {

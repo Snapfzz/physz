@@ -594,6 +594,34 @@ for (const [path, changes] of [
 			links: [],
 		}),
 	);
+{
+	const motion = createMotion();
+	const body = new Float64Array(14);
+	body[1] = 2.125;
+	body[3] = 2;
+	body[9] = 1;
+	body[13] = -10;
+	try {
+		const cases = readFileSync("benchmarks/fixtures/bed-contact-v1.txt", "utf8")
+			.trim()
+			.split("\n");
+		assert.equal(cases.length, 4);
+		for (const [i, line] of cases.entries()) {
+			const [hz, bed, x, y, vy] = line.split(" ").map(Number);
+			const stage = () =>
+				motion.stage_beds(
+					i === 0 ? body : undefined,
+					hz,
+					new Float64Array([0, bed, 0.125]),
+				);
+			if (x === undefined) assert.throws(stage);
+			else assert.deepEqual([...stage().slice(0, 6)], [x, y, 0, 2, vy, 0]);
+			assert.equal(motion.commit(), x !== undefined);
+		}
+	} finally {
+		motion.free();
+	}
+}
 const splitSource = createMotion();
 const unsplit = createMotion();
 const splitRows = new Float64Array(84);

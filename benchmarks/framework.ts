@@ -128,7 +128,7 @@ assert.throws(
 		]),
 	{ message: "Invalid phase dependency: force -> hit" },
 );
-assert.deepEqual(trace, []);
+assert.equal(trace.length, 0);
 assert.throws(() =>
 	createApplication(60, [
 		probe("b", ["a"]),
@@ -142,6 +142,65 @@ assert.throws(() =>
 	]),
 );
 assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
+{
+	const valid = { initial: 0, update: () => 1 };
+	for (const invalid of [
+		null,
+		undefined,
+		{ ...valid, dispose: 42 },
+		{ ...valid, shareUnchanged: "true" },
+		{ ...valid, update: null },
+	]) {
+		trace.length = 0;
+		let broken = false;
+		const build = () =>
+			createApplication(60, [
+				probe("parent"),
+				{
+					...probe("child", ["parent"]),
+					create: () => (broken ? (invalid as never) : valid),
+				},
+				probe("view", ["child"]),
+			]);
+		const app = build();
+		broken = true;
+		trace.length = 0;
+		const expected = { name: "TypeError", message: "Invalid system: child" };
+		assert.throws(() => app.reset(), expected);
+		assert.throws(() => app.readState(), /Disposed/);
+		app.dispose();
+		assert.deepEqual(trace, ["-view", "-parent", "parent", "-parent"]);
+		trace.length = 0;
+		assert.throws(build, expected);
+		assert.deepEqual(trace, ["parent", "-parent"]);
+	}
+	trace.length = 0;
+	const cleanup = Error("child cleanup");
+	assert.throws(
+		() =>
+			createApplication(60, [
+				probe("parent"),
+				{
+					...probe("child", ["parent"]),
+					create: () => ({
+						...valid,
+						update: null as never,
+						dispose() {
+							trace.push("-child");
+							throw cleanup;
+						},
+					}),
+				},
+			]),
+		(error) =>
+			error instanceof AggregateError &&
+			error.errors[0] instanceof TypeError &&
+			error.errors[0].message === "Invalid system: child" &&
+			error.errors[1] instanceof AggregateError &&
+			error.errors[1].errors[0] === cleanup,
+	);
+	assert.deepEqual(trace, ["parent", "-child", "-parent"]);
+}
 {
 	let duringReset = () => {};
 	const base = probe("owner");

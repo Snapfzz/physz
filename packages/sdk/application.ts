@@ -304,8 +304,18 @@ export function createApplication(
 			const initial: Record<string, Value> = Object.create(null);
 			for (const p of plan) {
 				const s = p.create(hz);
+				if (
+					s == null ||
+					(s.dispose !== undefined && typeof s.dispose !== "function")
+				)
+					throw TypeError("Invalid system: " + p.id);
+				// A valid disposer owns resources even if later validation fails.
 				systems.set(p.id, s);
-				if (typeof s.update !== "function")
+				if (
+					typeof s.update !== "function" ||
+					(s.shareUnchanged !== undefined &&
+						typeof s.shareUnchanged !== "boolean")
+				)
 					throw TypeError("Invalid system: " + p.id);
 				initial[p.id] = copy(s.initial);
 			}

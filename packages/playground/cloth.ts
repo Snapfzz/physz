@@ -173,11 +173,12 @@ function step() {
 	wet = false;
 	if (!replaying) record.push(pose);
 	world.enqueue({ target: "cloth", tick: i + 1, value: fabricPose(pose) });
-	show(world.step(), pose);
+	const frame = world.step();
 	if (replaying && i + 1 === record.length) {
 		replaying = false;
 		play(false);
 	}
+	show(frame, pose);
 }
 ui("step").onclick = () => {
 	play(false);

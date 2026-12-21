@@ -172,7 +172,7 @@ The [comparison](results/visual-v1-062a9d6-2f4a6b0.json) covers 062a9d6 and 2f4a
 
 Fire and Water matched at tick zero only. The denim cape at tick 30 changed in 44,984 of 165,321 pixels at 375 px and 113,918 of 553,488 pixels at 1280 px. Compare the desktop [before](results/cloth-1280-062a9d6.png) and [after](results/cloth-1280-2f4a6b0.png) frames. Counts include text and overlays. Browser animation intervals are not GPU execution times. Physical hardware timing and independent realism review remain open.
 
-The visual suite also advances Fire and Water by eight deterministic 250 ms browser frames at 60× speed and 5,000 W. At 120 simulated seconds require 600 kJ delivered for Fire and boiling with partial mass loss for Water. A central crop must differ from the starting image and repeat exactly after reset. This tests motion and displayed quantities separately from perceived realism.
+The visual suite also advances Fire and Water by eight deterministic 250 ms browser frames at 60× speed and 5,000 W. Repeat with the appearance slider at 100%. Require a changed center crop and identical unrounded power, mass, temperature, energy and time at every sampled frame. At 120 simulated seconds require 600 kJ delivered for Fire and boiling with partial mass loss for Water. A central crop must differ from the starting image and repeat exactly after reset. This tests motion and displayed quantities separately from perceived realism.
 
 ### Unreal packaged player gate
 

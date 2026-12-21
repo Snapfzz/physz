@@ -1293,3 +1293,25 @@ a physical tolerance. The offset sweep is not a confidence interval.
 Pinch-off timing for each repeat and measurement errors remain unresolved.
 Keep test-only pending raw trajectory and cavity timing review by channel
 maintainers in 2027 Q1.
+
+## 2026-12-21 · F86 · Matched entry traces
+
+[Raw test output and guest build](../../benchmarks/results/entry-v1-d441b2d.txt)
+at d441b2d. Reproduce with `cargo test -p physz-core guided_aristoff_entry --lib -- --nocapture`.
+The versioned Rust test fixes both datasets described above. For Billa
+the guided solver uses the same assumed basin as the Aristoff run.
+It starts at first touch and interpolates center crossing. The alternative
+starts at that crossing with the assumed impulse. Both use the same
+incident speed, radius, density ratio, elapsed times and coordinate sign.
+Guided depth changes by less than 0.001 D between 2 and 4 kHz.
+
+| Time | Plot estimate | Guided at 4 kHz | Cavity at 240 steps | Smaller nominal absolute error |
+| --- | --- | --- | --- | --- |
+| 3 | 2.7 | 3.025 | 2.321 | Guided |
+| 6 | 3.8 | 6.061 | 4.236 | Cavity |
+| 9 | 4.9 | 9.110 | 5.581 | Cavity |
+
+All depths use sphere diameters. The first ranking differs by only
+0.054 D in absolute error and is sensitive to plot reading and timing.
+Keep the existing runtime. Uncertainty, independent review, coupled
+reaction accounting and matched resource measurements remain open.

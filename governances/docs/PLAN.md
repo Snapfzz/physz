@@ -191,7 +191,7 @@ These recurring tasks apply across all simulation features, including existing m
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
 | F85 | Refresh primary research and identify model gaps | — | SCI-1 | Dated [research register](RESEARCH.md) entry with sources, applicability and conflicts |
-| F86 | Reproduce and compare candidate methods | F85 | SCI-2 | Independent references, matched baseline, raw results and failure cases |
+| F86 | Reproduce and compare candidate methods | F85 | SCI-2 | [Matched sphere entry traces](../../benchmarks/results/entry-v1-d441b2d.txt) and [failure analysis](RESEARCH.md#2026-12-21--f86--matched-entry-traces). Independent acceptance remains open. |
 | F87 | Review adoption and reopen affected decisions | F86 | SCI-3 | [Quarterly inventory](MODELS.md), independent verdict, rollback, release inventory and next trigger per [RB-003](../runbooks/RB-003-scientific-review.md) |
 
 ## Playground · reference before runtime integration
@@ -246,6 +246,9 @@ PhysZ maintainers own the engineering checks below. Each row extends the existin
 | Physical GPU timing and independent review | F46 | Run `bun run visual` on both revisions with identical scene inputs and camera. Record hardware, renderer, frame timing and independent review of the same frames. Keep numerical checks separate. |
 | Mesh convergence, contact and interaction | F48–F52 | Run both [gravity controls](../../benchmarks/README.md#gravity-only-panel-regression) before the wind workload. Compare peak and spatial strain, pins, seam separation and penetration at fixed physical times. Verify the proposed settings in the moving garment and measure their cost before changing defaults. |
 | Reviewed material and thermal evidence | F53–F54 | Reconcile mass and energy per interval. Require material revision, sample conditions, uncertainty and independent measurements of ignition and damage. Check boundaries and out-of-domain rejection before enabling each transition. |
+| Scale and coupling | F74–F78 | Compare serial and parallel traces, memory, conservation and latency under uneven load. Require physical validation of impact and bed response separately from numerical convergence. |
+| Regional feedback | F79–F84 | Exercise coupled providers over the same forcing interval. Reconcile water, energy and momentum across region boundaries and compare refined runs with independent observations. Report prescribed inputs separately from feedback. |
+| Scientific review | F85–F87 | Archive matched baseline and candidate runs with the frozen evaluation inputs. Review per-case failures before promotion. Record independent verdicts, rollback conditions and next review in the research register. |
 
 ## Engineering acceptance gates
 

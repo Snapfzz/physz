@@ -847,8 +847,7 @@ fn guided_aristoff_entry() {
         let mut target = None;
         for _ in 1..=rate / 10 {
             let before = 0.4 - groups[0][0].sphere[1];
-            let step =
-                guided_bed(&[[0.4, 0.]], &groups, [0.3, 0.5, 0.6], 1000., 9.81, hz).unwrap();
+            let step = guided_bed(&[[0.4, 0.]], &groups, [0.3, 0.5, 0.6], 1000., 9.81, hz).unwrap();
             groups = step.bodies;
             let after = 0.4 - groups[0][0].sphere[1];
             if before < 0. && after >= 0. {

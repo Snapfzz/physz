@@ -192,7 +192,8 @@ pub fn coupled(
             return None;
         }
         impulses[i] += impulse;
-        loss += impulse * (slip - du) + 0.5 * impulse * dv;
+        // Implicit relative work plus the discrete kinetic correction.
+        loss += impulse * ((slip - du) - 0.5 * dv);
     }
     let water = advance(cells, &impulses, dx_m, width_m, density_kg_m3, gravity_mps2, hz)?;
     for (&j, &[h, _]) in impulses.iter().zip(cells) {
@@ -226,4 +227,25 @@ fn shared_cell_drag() {
     assert_eq!(run(&[Particle {velocity_mps:0.,..a}]).unwrap().loss_j,0.);
     assert!(run(&[Particle {drag_kg_s:-1.,..b}]).is_none());
     assert!(run(&[Particle {x_m:2.99,..a}]).is_none());
+}
+
+#[test]
+fn drag_refinement() {
+    // Isolate exchange from channel transport by carrying only pre-flux momentum.
+    let mut previous = f64::INFINITY;
+    for rate in [10,20,40] {
+        let hz = NonZeroU32::new(rate).unwrap();
+        let mut p = Particle {x_m:0.1, velocity_mps:1., mass_kg:1., drag_kg_s:1.};
+        let mut u = 0.;
+        for _ in 0..rate {
+            let step = coupled(&[[1.,u]], &[p], 1.,1.,1.,1.,hz).unwrap();
+            u += step.water_impulses_ns[0];
+            p = step.particles[0];
+        }
+        let error = (p.velocity_mps - u - (-2_f64).exp()).abs();
+        eprintln!("{rate} Hz slip error {error:e} m/s");
+        assert!(error < previous);
+        previous = error;
+    }
+    assert!(previous < 0.007);
 }

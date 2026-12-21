@@ -332,7 +332,7 @@ loading policy remain separate.
 
 ### Guided spheres v1
 
-Experimental Rust `channel::guided(cells, bodies, dx, width, rim, density,
+Experimental Rust `channel::guided(cells, bodies, [dx, width, rim], density,
 gravity, hz)` accepts a fully wet rectangular channel. Each cell stores
 water volume divided by bed area in metres and horizontal discharge per
 unit width in m²/s. Supply one vector of vertically guided `Heave` spheres

@@ -346,9 +346,7 @@ pub struct GuidedStep {
 pub fn guided(
     cells: &[Cell],
     bodies: &[Vec<crate::hydrostatic::Heave>],
-    dx: f64,
-    width: f64,
-    rim: f64,
+    [dx, width, rim]: [f64; 3],
     density: f64,
     gravity: f64,
     hz: NonZeroU32,
@@ -434,7 +432,7 @@ fn guided_entry() {
     let mut left_peak = 0.0_f64;
     let mut reaction = 0.;
     for _ in 0..60 {
-        let step = guided(&cells, &groups, 1., 1., 4., 1000., 9.81, hz).unwrap();
+        let step = guided(&cells, &groups, [1., 1., 4.], 1000., 9.81, hz).unwrap();
         let volume = step.cells.iter().map(|c| c[0]).sum::<f64>();
         assert!((volume - 18.).abs() < 1e-10);
         assert!((step.levels_m[3] - step.levels_m[5]).abs() < 1e-12);
@@ -459,7 +457,7 @@ fn guided_controls() {
         velocity_mps: 0.,
     };
     let input = [vec![b]];
-    let run = |h| guided(&[[h, 0.]], &input, 1., 1., 3., 1000., 9.81, hz);
+    let run = |h| guided(&[[h, 0.]], &input, [1., 1., 3.], 1000., 9.81, hz);
     let single = run(1.).unwrap();
     let isolated = heave([1., 1., 3., 1., 1000., 9.81], &[b], 60).unwrap();
     assert_eq!(
@@ -469,7 +467,7 @@ fn guided_controls() {
     assert_eq!(single.levels_m[0], isolated.level_m);
     assert!(run(3.).is_none());
     let water = [[1., 0.], [1.2, 0.]];
-    let empty = guided(&water, &[vec![], vec![]], 1., 1., 3., 1000., 9.81, hz).unwrap();
+    let empty = guided(&water, &[vec![], vec![]], [1., 1., 3.], 1000., 9.81, hz).unwrap();
     assert_eq!(
         empty.cells,
         advance(&water, &[0.; 2], 1., 1., 1000., 9.81, hz)
@@ -489,8 +487,8 @@ fn guided_feedback() {
     let groups = [vec![b], vec![b]];
     let trial = |depth| {
         let cells = [[1., 0.], [depth, 0.]];
-        let first = guided(&cells, &groups, 1., 1., 3., 1000., 9.81, hz).unwrap();
-        let second = guided(&first.cells, &first.bodies, 1., 1., 3., 1000., 9.81, hz).unwrap();
+        let first = guided(&cells, &groups, [1., 1., 3.], 1000., 9.81, hz).unwrap();
+        let second = guided(&first.cells, &first.bodies, [1., 1., 3.], 1000., 9.81, hz).unwrap();
         assert!((second.cells[0][0] + second.cells[1][0] - 1. - depth).abs() < 1e-10);
         (
             first.bodies[0][0].velocity_mps,
@@ -502,6 +500,6 @@ fn guided_feedback() {
     assert_eq!(control.0, incoming.0);
     assert!(incoming.1 > control.1);
     let cells = [[1., 0.]; 2];
-    assert!(guided(&cells, &[vec![b], vec![b, b]], 1., 1., 3., 1000., 9.81, hz).is_none());
-    assert!(guided(&cells, &groups, 1., 1., 3., 1000., 9.81, NonZeroU32::MIN).is_none());
+    assert!(guided(&cells, &[vec![b], vec![b, b]], [1., 1., 3.], 1000., 9.81, hz).is_none());
+    assert!(guided(&cells, &groups, [1., 1., 3.], 1000., 9.81, NonZeroU32::MIN).is_none());
 }

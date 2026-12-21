@@ -361,8 +361,11 @@ thermal entities and the thermal-pairs@1 module. Tick zero corresponds
 to startUnixS. The supplied source revision, location, local east-north-up
 directions, irradiance, losses and terrain apply through endUnixS (exclusive).
 The grid runs east by column and north by row. Direction vectors are local to
-the site, independent of the scene's Y-up coordinates. The caller supplies
-the sun position for that site and time.
+the site, independent of the scene's Y-up coordinates. Supply an explicit vector or set
+`towardSunENU: "usno@1"` to compute the geometric direction at the interval
+midpoint from UTC Unix seconds and east-positive longitude. Automatic intervals
+must last 1–60 seconds within 1970–2099. Split near sunrise and shadow edges.
+Irradiance remains an external input.
 
 Rust computes the uniform per-tick budget once during preparation. After pair
 conduction, each step applies storedDeltaJ divided by constant heat capacity
@@ -373,5 +376,4 @@ cover the same time range. Within a target, provide consecutive intervals
 in chronological order without overlap. Targets can switch at different times.
 The tick ending at an interval boundary uses the outgoing interval. Events
 follow the order in which targets first appear. Conditions remain constant
-within each interval. Supply changes in direction and irradiance explicitly.
-Live source updates, phase changes and automatic sun tracking remain open.
+within each interval. Live source updates and phase changes remain open.

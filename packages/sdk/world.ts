@@ -539,7 +539,7 @@ function prepare(input: Simulation) {
 			a.longitudeDeg,
 			a.startUnixS,
 			a.endUnixS,
-			...(automatic ? [0, 0, 0] : a.towardSunENU),
+			...(a.towardSunENU === "usno@1" ? [0, 0, 0] : a.towardSunENU),
 			a.directNormalWm2,
 			a.diffuseHorizontalWm2,
 			...a.normalENU,

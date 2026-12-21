@@ -208,3 +208,15 @@ At 5556376 on gumpbox-dev the World test applied 400 J per half second to
 100 J/K, reaching 366 K from 350 K after four steps. Replay matched all four
 frames. A fifth step faulted and preserved the last frame. This isolated
 test exercises the Rust to WASM path with fixed source geometry.
+
+## 2026-12-21 · F80 · Geometric sun
+
+Reviewed [USNO approximate solar coordinates](https://aa.usno.navy.mil/faq/sun_approx)
+and searched “Reda Andreas solar position algorithm Table A5 corrigendum”.
+Used the [revised NREL report, Appendix A](https://www.redrok.com/solar_position_algorithm.pdf#page=37)
+as a separate reference calculation. Recheck corrections in 2027 Q1.
+At 8fe37b1 the Rust example at 2003-10-17 19:30:30 UTC matched the report
+within 0.03 degrees azimuth and 0.05 degrees zenith. The report includes
+refraction. PhysZ omits refraction, parallax and UT1 corrections. This
+single comparison provides no global error bound. The 60-second cap is a
+sampling choice. Horizon crossings still require shorter intervals.

@@ -1,4 +1,3 @@
-import { observe, type Frame } from "../dist/sdk/systems.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -9,6 +8,7 @@ import {
 	spherePairs,
 } from "../dist/sdk/bindings.js";
 import { flightStep } from "../dist/sdk/supports.js";
+import { type Frame, observe } from "../dist/sdk/systems.js";
 import {
 	assessWorld,
 	createWorld,
@@ -1703,25 +1703,67 @@ try {
 	rechargeWorld.dispose();
 }
 
-for (const hz of [1,2]){
-const forcing={...day,startUnixS:0,endUnixS:43200,areaM2:1,directNormalWm2:200,diffuseHorizontalWm2:0,albedo:0,outgoingWm2:100};
-const definition:Simulation={...irradiated,clock:{hz,dispatch:"fixed"},entities:[{...sample,thermal:{temperatureK:300,heatCapacityJPerK:409600}}],solar:[forcing,{...forcing,startUnixS:43200,endUnixS:86400,towardSunENU:[0,0,-1],directNormalWm2:0}]};
-const live=createWorld(definition);
-const temperature=(frame:Frame)=>(frame.state.entities as {bodies:{temperatureK:number}[]}).bodies[0].temperatureK;
-const transitions:string[]=[];
-const stop=observe(live,{id:"warm",scope:"a",revision:1,test:f=>temperature(f)>=305},e=>transitions.push(e.kind+e.tick));
-try{
-for(let i=1;i<=86400*hz;i++){const t=i/hz;assert.equal(temperature(live.step()),300+Math.min(t,86400-t)/4096);}
-const record=live.recording();
-stop();
-assert.deepEqual(transitions,["enter"+20480*hz,"exit"+(65920*hz+1)]);
-live.reset();
-const end=replayWorld(definition,record,frame=>{
-const t=frame.tick/hz;
-assert.equal(temperature(frame),300+Math.min(t,86400-t)/4096);
-assert.deepEqual(frame,live.step());
-});
-assert.equal(temperature(end),300);
-assert.equal(transitions.length,2);
-}finally{live.dispose();}
+for (const hz of [1, 2]) {
+	const forcing = {
+		...day,
+		startUnixS: 0,
+		endUnixS: 43200,
+		areaM2: 1,
+		directNormalWm2: 200,
+		diffuseHorizontalWm2: 0,
+		albedo: 0,
+		outgoingWm2: 100,
+	};
+	const definition: Simulation = {
+		...irradiated,
+		clock: { hz, dispatch: "fixed" },
+		entities: [
+			{ ...sample, thermal: { temperatureK: 300, heatCapacityJPerK: 409600 } },
+		],
+		solar: [
+			forcing,
+			{
+				...forcing,
+				startUnixS: 43200,
+				endUnixS: 86400,
+				towardSunENU: [0, 0, -1],
+				directNormalWm2: 0,
+			},
+		],
+	};
+	const live = createWorld(definition);
+	const temperature = (frame: Frame) =>
+		(frame.state.entities as { bodies: { temperatureK: number }[] }).bodies[0]
+			.temperatureK;
+	const transitions: string[] = [];
+	const stop = observe(
+		live,
+		{ id: "warm", scope: "a", revision: 1, test: (f) => temperature(f) >= 305 },
+		(e) => transitions.push(e.kind + e.tick),
+	);
+	try {
+		for (let i = 1; i <= 86400 * hz; i++) {
+			const t = i / hz;
+			assert.equal(
+				temperature(live.step()),
+				300 + Math.min(t, 86400 - t) / 4096,
+			);
+		}
+		const record = live.recording();
+		stop();
+		assert.deepEqual(transitions, [
+			"enter" + 20480 * hz,
+			"exit" + (65920 * hz + 1),
+		]);
+		live.reset();
+		const end = replayWorld(definition, record, (frame) => {
+			const t = frame.tick / hz;
+			assert.equal(temperature(frame), 300 + Math.min(t, 86400 - t) / 4096);
+			assert.deepEqual(frame, live.step());
+		});
+		assert.equal(temperature(end), 300);
+		assert.equal(transitions.length, 2);
+	} finally {
+		live.dispose();
+	}
 }

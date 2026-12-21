@@ -1266,3 +1266,30 @@ Plot resolution limits this comparison. The source trajectories informed
 the coefficients. No independent validation, cavity closure, reaction
 transfer or post-pinch model. No imported code. Channel maintainers
 revisit in 2027 Q1 with independent crossing velocities and trajectories.
+
+## 2026-12-21 · F77 SCALE-4 · Independent small sphere check
+
+[Billa, Tropea and Mahapatra, arXiv:2509.03928v1, Table I and Fig. 15(f)](https://arxiv.org/pdf/2509.03928v1#page=29)
+show repeated superhydrophobic sphere entries. Read approximate downward
+depths near three early marker clusters from the plot. No raw coordinates,
+figure assets or code imported. With diameter D = 10 mm, density ratio
+1.12, Re = 31500 and kinematic viscosity 0.89 mm²/s, infer impact speed
+U = 2.8035 m/s. Keep Cm = 0.25 and Cd = 0.07 from the prior comparison.
+Run the same guided_aristoff_entry test at 57f064b. Time units are D/U,
+depth units are D. Assume the plot origin coincides with center crossing
+and perturb elapsed time by half a unit either way as a sensitivity check.
+
+| Time | Approx. plot | Earlier | Nominal | Later |
+| --- | --- | --- | --- | --- |
+| 3 | 2.7 | 1.957 | 2.321 | 2.674 |
+| 6 | 3.8 | 3.953 | 4.236 | 4.503 |
+| 9 | 4.9 | 5.402 | 5.581 | 5.742 |
+
+The early underestimate becomes an overestimate. Even the earlier sample
+at time 9 overshoots by about half a diameter. Doubling midpoint steps
+from 120 to 240 changes each depth by less than 0.001 D. The 0.7 D
+regression ceiling rounds up the largest nominal discrepancy. It is not
+a physical tolerance. The offset sweep is not a confidence interval.
+Pinch-off timing for each repeat and measurement errors remain unresolved.
+Keep test-only pending raw trajectory and cavity timing review by channel
+maintainers in 2027 Q1.

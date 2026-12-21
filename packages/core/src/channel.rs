@@ -898,6 +898,7 @@ fn guided_aristoff_entry() {
             assert!((z - depth(offset, 120)).abs() < 0.001);
             z
         });
+        assert!((samples[1] - observed).abs() < 0.7);
         println!("Billa t*={t}: {samples:?} diameters, observed ~{observed}");
         assert!(samples[0] < samples[1] && samples[1] < samples[2]);
     }

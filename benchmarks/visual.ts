@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { advance } from "./water-reference.ts";
+
 const host = process.env.PLAYWRIGHT_HOST;
 if (!host) throw Error("Set PLAYWRIGHT_HOST to an installed Playwright host");
 const require = createRequire(resolve(host, "package.json"));
@@ -174,6 +176,13 @@ try {
 						Reflect.get(document.querySelector("canvas")!, "physicalSnapshot"),
 					);
 					assert.equal(state.seconds, 15 * (frame + 1));
+					assert.equal(state.power, 5000);
+					if (scene === "fire") assert.equal(state.energy, 5000 * state.seconds);
+					else {
+						const expected = advance({ kg: 1, c: 20 }, 5000, 20, state.seconds);
+						assert.ok(Math.abs(state.c - expected.c) < 1e-9);
+						assert.ok(Math.abs(state.kg - expected.kg) < 1e-9);
+					}
 					trace.push(state);
 				}
 				if (reference) assert.deepEqual(trace, reference);
@@ -201,6 +210,20 @@ try {
 					motionChecks.push({ scene, width, reading, seconds: 120, trace });
 			}
 		}
+		const snapshot = (scene: string) =>
+			motion.evaluate((id: string) => {
+				document.getElementById(id)!.click();
+				return Reflect.get(document.querySelector("canvas")!, "physicalSnapshot");
+			}, scene);
+		const water = await snapshot("water");
+		const fire = await snapshot("fire");
+		assert.equal(fire.energy, 600000);
+		await motion.evaluate(() => document.getElementById("reset")!.click());
+		assert.equal((await snapshot("fire")).energy, 0);
+		assert.deepEqual(await snapshot("water"), water);
+		await motion.evaluate(() => document.getElementById("reset")!.click());
+		assert.equal((await snapshot("water")).seconds, 0);
+		assert.equal((await snapshot("fire")).seconds, 0);
 		await motion.close();
 	}
 	writeFileSync(

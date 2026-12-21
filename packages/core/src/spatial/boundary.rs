@@ -1,10 +1,12 @@
 use super::{Query, Sphere, build, invalid_sphere};
+use std::hash::{DefaultHasher, Hasher};
 
 /// One committed seam between two disjoint, generation-sorted sphere sets.
 /// The host assigns the seam once and supplies complete neighboring pages.
 pub struct BoundaryScan<'a> {
     pub(super) tick: u64,
     remote_bound: Option<Sphere>,
+    verification: Option<(u64, DefaultHasher)>,
     remaining: u32,
     last: u32,
     pub(super) generations: &'a [u32],
@@ -36,6 +38,7 @@ impl<'a> BoundaryScan<'a> {
         Some(Self {
             tick,
             remote_bound: None,
+            verification: None,
             remaining: expected_remote,
             last: 0,
             generations,
@@ -57,6 +60,7 @@ impl<'a> BoundaryScan<'a> {
         if tick != self.tick || count == 0 || count > self.remaining {
             return None;
         }
+        let mut verification = self.verification.clone();
         let mut last = self.last;
         for &(id, ref sphere) in page {
             if id <= last || invalid_sphere(sphere) || self.generations.binary_search(&id).is_ok() {
@@ -68,7 +72,17 @@ impl<'a> BoundaryScan<'a> {
             {
                 return None;
             }
+            if let Some((_, hash)) = &mut verification {
+                record_row(hash, id, sphere);
+            }
             last = id;
+        }
+        if count == self.remaining
+            && verification
+                .as_ref()
+                .is_some_and(|(expected, hash)| hash.finish() != *expected)
+        {
+            return None;
         }
         let start = self.query.pairs.len();
         for &(id, sphere) in page {
@@ -81,6 +95,7 @@ impl<'a> BoundaryScan<'a> {
                 return None;
             }
         }
+        self.verification = verification;
         self.last = last;
         self.remaining -= count;
         Some(())
@@ -170,6 +185,15 @@ pub struct SpherePage {
     key: u32,
     rows: u32,
     bound: Sphere,
+    fingerprint: Option<u64>,
+}
+
+// Local consistency check only. Never persist or authenticate with this hash.
+fn record_row(hash: &mut DefaultHasher, id: u32, sphere: &Sphere) {
+    hash.write_u32(id);
+    for v in sphere {
+        hash.write_u64(v.to_bits());
+    }
 }
 
 fn required_radius(sphere: &Sphere, bound: Sphere) -> f64 {
@@ -213,7 +237,25 @@ impl SpherePage {
             key,
             rows: u32::try_from(spheres.len()).ok()?,
             bound,
+            fingerprint: None,
         })
+    }
+
+    /// Bind this in-process summary to the ordered generation and geometry rows.
+    pub fn committed(tick: u64, key: u32, generations: &[u32], spheres: &[Sphere]) -> Option<Self> {
+        let mut page = Self::new(tick, key, spheres)?;
+        if generations.len() != spheres.len()
+            || generations[0] == 0
+            || generations.windows(2).any(|p| p[0] >= p[1])
+        {
+            return None;
+        }
+        let mut hash = DefaultHasher::new();
+        for (&id, sphere) in generations.iter().zip(spheres) {
+            record_row(&mut hash, id, sphere);
+        }
+        page.fingerprint = Some(hash.finish());
+        Some(page)
     }
 
     /// Return candidate page keys once, in ascending order, before any page I/O.
@@ -243,11 +285,22 @@ impl SpherePage {
         if self.tick != neighbor.tick
             || self.key >= neighbor.key
             || local.len() != self.rows as usize
-            || Self::new(self.tick, self.key, local)?.bound != self.bound
+            || self.fingerprint.is_some() != neighbor.fingerprint.is_some()
         {
             return None;
         }
+        let actual = if self.fingerprint.is_some() {
+            Self::committed(self.tick, self.key, generations, local)?
+        } else {
+            Self::new(self.tick, self.key, local)?
+        };
+        if actual.bound != self.bound || actual.fingerprint != self.fingerprint {
+            return None;
+        }
         let mut scan = BoundaryScan::new(self.tick, generations, local, neighbor.rows, limit)?;
+        scan.verification = neighbor
+            .fingerprint
+            .map(|expected| (expected, DefaultHasher::new()));
         scan.remote_bound = Some(neighbor.bound);
         Some(scan)
     }
@@ -418,4 +471,23 @@ fn motion_pages_refine_mixed_rows() {
     let wrong = MotionPage::new(5, 1, 2, &remote).unwrap();
     assert!(query(&wrong, 1).is_none());
     assert!(MotionPage::candidates(5, 1, &[a, wrong], 1).is_none());
+}
+
+#[test]
+fn committed_rows_reject_substitution_before_publication() {
+    let ball = |x| [x, 0., 0., 1.];
+    let rows = [ball(-4.), ball(0.), ball(4.)];
+    let a = SpherePage::committed(7, 1, &[1, 3, 5], &rows).unwrap();
+    let b = SpherePage::committed(7, 2, &[2, 4, 6], &rows).unwrap();
+    assert!(a.scan(&[1, 3, 7], &rows, &b, 3).is_none());
+    assert!(
+        a.scan(&[1, 3, 5], &rows, &SpherePage::new(7, 2, &rows).unwrap(), 3)
+            .is_none()
+    );
+    let mut scan = a.scan(&[1, 3, 5], &rows, &b, 3).unwrap();
+    scan.push(7, &[(2, rows[0])]).unwrap();
+    assert!(scan.push(7, &[(4, ball(1.)), (6, rows[2])]).is_none());
+    assert!(scan.push(7, &[(4, rows[1]), (8, rows[2])]).is_none());
+    scan.push(7, &[(4, rows[1]), (6, rows[2])]).unwrap();
+    assert_eq!(scan.finish().unwrap(), [[1, 2], [3, 4], [5, 6]]);
 }

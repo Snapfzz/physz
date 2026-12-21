@@ -225,15 +225,15 @@ fn shared_body_frame() {
 #[test]
 fn directory_to_worker_frame() {
     use crate::spatial::SpherePage;
+    let ids = [[3], [1], [2]];
     let rows = [-2., 0., 2.].map(|x| [[x, 0., 0., 1.]]);
     let pages: Vec<_> = rows
         .iter()
         .enumerate()
-        .map(|(i, row)| SpherePage::new(4, i as u32, row).unwrap())
+        .map(|(i, row)| SpherePage::committed(4, i as u32, &ids[i], row).unwrap())
         .collect();
     let schedule = SpherePage::candidates(4, &pages, 2).unwrap();
     assert_eq!(schedule, [[0, 1], [1, 2]]);
-    let ids = [[3], [1], [2]];
     let workers = [20, 40, 10];
     let mut slots = std::thread::scope(|scope| {
         let jobs: Vec<_> = schedule

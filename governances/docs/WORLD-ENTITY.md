@@ -320,6 +320,17 @@ The candidate budget counts page pairs, including false positives.
 The separate contact budget applies per scan. Rebuild metadata whenever
 membership or geometry changes. The directory cannot detect missing pages.
 
+For in-process consistency checks, build both summaries with
+`SpherePage::committed(tick, key, generations, spheres)`. Use ascending
+nonzero generations. Mixed summary modes fail at scan creation. A 64-bit
+fingerprint covers each ID and all four floating-point bit patterns in
+order. Local rows are checked at scan creation. Remote rows are checked
+incrementally, independent of batch width, with a comparison on the final
+push before contacts can be published. Retry the final batch if it was
+incorrect. Restart the scan if an earlier accepted batch was incorrect.
+The fingerprint can collide and depends on the Rust implementation.
+Never persist it or use it to authenticate another worker.
+
 For a pair already selected by the host, skip the directory. Build
 `physz_core::spatial::BoundaryScan::new(tick, ids, local, expected_remote, limit)`
 from ascending nonzero generations and matching [x, y, z, radius] rows in metres.

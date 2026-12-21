@@ -961,3 +961,14 @@ rejected the frame. Unequal convergence rates can change rounding relative
 to global projection. Retain as experimental pending independent review,
 latency and memory measurements by spatial maintainers in 2027 Q1.
 Use solve_resident to disable parallel scheduling.
+
+## 2026-12-21 · F76 · Island profile v1
+
+Before timing at fca838c, fix 12,288 dynamic 1 kg spheres in identical
+chains of 3 or 12, four worker IDs, radius 1 m, tangent along X, 4 m
+between chains. The first body moves at the chain length in m/s.
+Require 1 m/s within 1e-8 m/s for every output and exact zero transverse
+impulses. Limit to 512 sweeps at 1e-9 m/s residual. Compare central,
+one-lane and four-lane projection. One warmup and seven measured calls
+per process including indexing, scheduling and inbox assembly. Exclude
+scene setup and validation. Report median, nearest-rank p95 and peak RSS.

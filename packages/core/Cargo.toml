@@ -15,3 +15,7 @@ path = "../../benchmarks/spatial-profile.rs"
 [[example]]
 name = "rest-profile"
 path = "../../benchmarks/rest-profile.rs"
+
+[[example]]
+name = "island-profile"
+path = "../../benchmarks/island-profile.rs"

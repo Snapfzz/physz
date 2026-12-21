@@ -69,3 +69,12 @@ Search query `Mirtich fast accurate computation polyhedral mass properties paper
 At a83e1f0, [Rust quadrature](../../packages/core/tests/mass.rs) integrates squared distance from each centroidal axis at eight Gauss points for a uniform rectangular solid. Three disk slices with Gauss weights integrate a sphere's quartic axial moment. On gumpbox-dev, `bun run candidate` passed all twelve combinations of geometry and mass authority at relative error below 1e-12 for volume, mass and moments. [Shared fixtures](../../benchmarks/fixtures/mass-v1.txt) additionally permute three unequal box dimensions across Rust, WASM World and C at absolute tolerance 1e-12 in SI units.
 
 Retain the analytic implementation. Reopen before adding off-center, composite or nonuniform bodies. Independent review remains pending. World reports body-frame moments. Its prescribed angular velocity does not model torque-driven evolution.
+
+## 2026-12-21 · F64 · APP-10 · Projectile contact baseline
+
+At b4a162d, [two Rust tests](../../packages/core/tests/projectile.rs) passed on gumpbox-dev at 29, 60, 119 and 240 Hz under `bun run candidate`. A 2 kg uniform sphere of radius 0.5 m travels horizontally at 7 m/s from 1 m clearance under 8 m/s² gravity. The first strike occurs at 0.5 s and 3.5 m, with downward speed 4 m/s. Odd rates force a split tick.
+
+- At zero restitution and friction coefficient 0.25 the impact removes 1 m/s horizontally. Sliding ends at 1 s with speed 5 m/s at 6.25 m. Rolling deceleration of 1 m/s² adds 12.5 m. The final position is 18.75 m while the scored range remains 3.5 m.
+- At restitution 0.5 and friction coefficient 0.5 the first rebound starts at 2 m/s vertically. The no-slip impulse leaves 5 m/s horizontally and 10 rad/s spin. Compare the trajectory until just before the second impact.
+
+Retain as equation-level regression evidence. The synthetic coefficients do not calibrate sand. Revisit with measured spin and surface response before claiming material accuracy. The sub-tick rebound cutoff, other bindings and independent review remain open.

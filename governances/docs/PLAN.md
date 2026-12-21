@@ -44,7 +44,7 @@ Owner: PhysZ maintainers. Implementation bdd6a13 and lifecycle checks d77e36a. S
 | F61 | Replay inputs across domains | F58 | APP-7 | Same inputs across frame schedules, first divergent tick |
 | F62 | Observe state and failures | F61 | APP-8 | Energy, validation failure, tick timing, event counts |
 | F63 | Connect breakable supports to the SDK | F26,F59 | APP-9 | Alternate anchors and duplicate hits through the Rust bridge |
-| F64 | Verify material and mechanics responses | F57,F62 | APP-10 | Shot and bag fixtures, independent checks and timing |
+| F64 | Verify material and mechanics responses | F57,F62 | APP-10 | Shot and bag fixtures, independent checks and timing. Verify [impact, rebound, sliding and rolling](../../packages/core/tests/projectile.rs) before material calibration. |
 
 The clock-free model track uses F28 and F29 independently of the simulation tick. F30 consumes annotated references. F31 measures decisions separately from solver performance. F25 remains an independent host gate.
 

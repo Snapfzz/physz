@@ -352,7 +352,7 @@ pub fn guided(
     gravity: f64,
     hz: NonZeroU32,
 ) -> Option<GuidedStep> {
-    guided_step(cells, bodies, dimensions, density, gravity, hz, false)
+    guided_step(cells, bodies, dimensions, density, gravity, hz, (false, 1))
 }
 
 /// Opt-in rigid, perfectly inelastic bed. Signed bed reaction is downward.
@@ -364,7 +364,49 @@ pub fn guided_bed(
     gravity: f64,
     hz: NonZeroU32,
 ) -> Option<GuidedStep> {
-    guided_step(cells, bodies, dimensions, density, gravity, hz, true)
+    guided_step(cells, bodies, dimensions, density, gravity, hz, (true, 1))
+}
+
+/// Native bounded execution. Reductions and intercolumn transport stay ordered.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn guided_bed_parallel(
+    cells: &[Cell],
+    bodies: &[Vec<crate::hydrostatic::Heave>],
+    dimensions: [f64; 3],
+    density: f64,
+    gravity: f64,
+    hz: NonZeroU32,
+    threads: NonZeroU32,
+) -> Option<GuidedStep> {
+    let lanes = (threads.get() as usize).min(std::thread::available_parallelism().ok()?.get());
+    guided_step(cells, bodies, dimensions, density, gravity, hz, (true, lanes))
+}
+
+fn columns<T: Send>(
+    output: &mut [T],
+    lanes: usize,
+    update: impl Fn(usize, &mut T) -> Option<()> + Sync,
+) -> Option<()> {
+    if lanes == 1 || output.len() < 2 {
+        return output.iter_mut().enumerate().try_for_each(|(i, row)| update(i, row));
+    }
+    let size = output.len().div_ceil(lanes);
+    std::thread::scope(|scope| {
+        let mut chunks = output.chunks_mut(size);
+        let first = chunks.next()?;
+        let mut tasks = Vec::new();
+        for (index, chunk) in chunks.enumerate() {
+            let update = &update;
+            tasks.push(std::thread::Builder::new().spawn_scoped(scope, move || {
+                chunk.iter_mut().enumerate().try_for_each(|(j, row)| update((index+1)*size+j, row))
+            }).ok()?);
+        }
+        first.iter_mut().enumerate().try_for_each(|(i, row)| update(i, row))?;
+        for task in tasks {
+            task.join().ok()??;
+        }
+        Some(())
+    })
 }
 
 fn guided_step(
@@ -374,7 +416,7 @@ fn guided_step(
     density: f64,
     gravity: f64,
     hz: NonZeroU32,
-    bed: bool,
+    (bed, lanes): (bool, usize),
 ) -> Option<GuidedStep> {
     use crate::hydrostatic::{equilibrium, vertical};
     let area = dx * width;
@@ -390,40 +432,49 @@ fn guided_step(
     let mut next = Vec::with_capacity(cells.len());
     let mut bed_reaction_ns = 0.;
     let mut reaction = 0.;
-    for (cell, group) in surface.iter_mut().zip(bodies) {
-        if cell[0] <= 0. || cell[0] > rim {
+    let mut staged = vec![(0.,0.,0.,Vec::new()); cells.len()];
+    columns(&mut staged, lanes, |i, row| {
+        let depth = cells[i][0];
+        if depth <= 0. || depth > rim {
             return None;
         }
-        if group.is_empty() {
-            next.push(Vec::new());
-            continue;
+        if bodies[i].is_empty() {
+            row.0 = depth;
+        } else {
+            let (step, support) = vertical(
+                [dx, width, rim, area * depth, density, gravity],
+                &bodies[i], hz.get(), bed,
+            )?;
+            *row = (step.level_m, support, step.water_reaction_ns, step.bodies);
         }
-        let (step, support) = vertical(
-            [dx, width, rim, area * cell[0], density, gravity],
-            group,
-            hz.get(),
-            bed,
-        )?;
+        Some(())
+    })?;
+    for (cell, (level, support, water, group)) in surface.iter_mut().zip(staged) {
         bed_reaction_ns += support;
-        cell[0] = step.level_m;
-        reaction += step.water_reaction_ns;
-        next.push(step.bodies);
+        cell[0] = level;
+        reaction += water;
+        next.push(group);
     }
     if !reaction.is_finite() || !bed_reaction_ns.is_finite() {
         return None;
     }
     let loads = vec![0.; cells.len()];
     let mut flow = advance(&surface, &loads, dx, width, density, gravity, hz)?;
-    let mut levels = Vec::with_capacity(cells.len());
+    let mut levels = vec![0.; cells.len()];
     for (i, cell) in flow.cells.iter_mut().enumerate() {
+        if !next[i].is_empty() {
+            cell[0] = cells[i][0] + (cell[0] - surface[i][0]);
+        }
+    }
+    columns(&mut levels, lanes, |i, level| {
+        let cell = flow.cells[i];
         if next[i].is_empty() {
             if cell[0] > rim {
                 return None;
             }
-            levels.push(cell[0]);
-            continue;
+            *level = cell[0];
+            return Some(());
         }
-        cell[0] = cells[i][0] + (cell[0] - surface[i][0]);
         if cell[0] <= 0. {
             return None;
         }
@@ -435,8 +486,9 @@ fn guided_step(
         if closure[3] != 0. {
             return None;
         }
-        levels.push(closure[0]);
-    }
+        *level = closure[0];
+        Some(())
+    })?;
     Some(GuidedStep {
         cells: flow.cells,
         levels_m: levels,

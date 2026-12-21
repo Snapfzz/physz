@@ -11,6 +11,7 @@ fn main() {
     );
     let mut arg = || args.next().unwrap().parse::<usize>().unwrap();
     let (n, columns, stride, hz) = (arg(), arg(), arg(), arg());
+    let threads: NonZeroU32 = args.next().map_or(NonZeroU32::MIN, |v| v.parse().unwrap());
     assert!(args.next().is_none());
     assert!(
         (1..=1_200_000).contains(&n) && (1..=n).contains(&columns) && n.is_multiple_of(columns),
@@ -49,8 +50,12 @@ fn main() {
             .collect();
         for tick in 0..5 {
             let now = Instant::now();
-            let step =
-                guided_bed(&cells, &bodies, [1., per as f64, 4.], 1000., 9.81, rate).unwrap();
+            let dims = [1., per as f64, 4.];
+            let step = if threads.get() == 1 {
+                guided_bed(&cells, &bodies, dims, 1000., 9.81, rate)
+            } else {
+                physz_core::channel::guided_bed_parallel(&cells, &bodies, dims, 1000., 9.81, rate, threads)
+            }.unwrap();
             let elapsed = now.elapsed().as_micros();
             if pass == 0 {
                 samples.push(elapsed);

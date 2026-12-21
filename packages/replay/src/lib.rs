@@ -34,13 +34,17 @@ pub fn replay(scenario: &str, inputs: &[f64]) -> Option<Vec<f64>> {
                 trace.extend(world.temperatures());
             }
         }
-        "campfire-v1" => {
+        "campfire-v1" | "campfire-v2" => {
             let mut water = Water {
                 kg: 1.0,
                 celsius: 20.0,
             };
             for &watts in inputs {
-                water = water.advance(watts, 20.0, 1.0)?;
+                water = if scenario == "campfire-v2" {
+                    water.advance_v2(watts, 20.0, 1.0)?
+                } else {
+                    water.advance(watts, 20.0, 1.0)?
+                };
                 trace.extend([water.celsius, water.kg]);
             }
         }

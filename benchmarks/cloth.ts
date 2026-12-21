@@ -412,6 +412,61 @@ assert.equal(
 	false,
 );
 legacy.dispose();
+// Two faces leave a 10 mm deficit at the predicted endpoint.
+for (const shift of [0, 0.125])
+	for (const reverse of [false, true]) {
+		const first: Pattern["positions"] = [
+			[0, -1, -1],
+			[0, 1, -1],
+			[0, 0, 1],
+		];
+		const second: Pattern["positions"] = [
+			[-0.8, -0.6, -1],
+			[0.8, 0.6, -1],
+			[0, 0, 1],
+		];
+		const wedge: Pattern = {
+			...layers,
+			sweepPinnedFaces: "rounded",
+			substeps: 1,
+			positions: [
+				...(reverse ? second : first),
+				...(reverse ? first : second),
+				[0.01 + shift, 0.02 + 2 * shift, 0],
+				[0.2, 0.4, -0.2],
+				[0.2, 0.4, 0.2],
+			],
+			triangles: [
+				[0, 1, 2],
+				[3, 4, 5],
+				[6, 7, 8],
+			],
+			pins: [0, 1, 2, 3, 4, 5],
+		};
+		const factory = () => createApplication(60, [fabricSystem(wedge)]);
+		const app = factory();
+		if (shift) {
+			const pins: Pattern["positions"] = wedge.positions
+				.slice(0, 6)
+				.map(([x, y, z]) => [x + shift, y + 2 * shift, z]);
+			app.enqueue({
+				tick: 1,
+				target: "cloth",
+				value: fabricPose({ pins, sphere: null, windMps: null }),
+			});
+		}
+		const frame = app.step();
+		const [x, y, z] = state(frame).positions[6];
+		assert.ok(
+			Math.abs(x - 0.02 - shift) < 1e-10 &&
+				Math.abs(y - 0.04 - 2 * shift) < 1e-10 &&
+				Math.abs(z) < 1e-10,
+			JSON.stringify([x, y, z]),
+		);
+		assert.equal(state(frame).pinErrorM, 0);
+		verifyReplay(factory, app.recording(), [frame]);
+		app.dispose();
+	}
 for (const sign of [-1, 1]) {
 	const embedded = structuredClone(layers);
 	embedded.sweepPinnedFaces = "rounded";

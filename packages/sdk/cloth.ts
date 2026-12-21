@@ -6,6 +6,7 @@ import {
 	clothMoisture,
 	clothProject,
 	contactFriction,
+	contactPlanes,
 	surfaceDepth,
 	sweepRadius,
 	sweepSphere,
@@ -316,7 +317,7 @@ export function fabricSystem(input: Pattern): Plugin {
 		phase: "deformation",
 		revision:
 			spec.sweepPinnedFaces === "rounded"
-				? "19"
+				? "20"
 				: spec.sweepPinnedFaces
 					? "17"
 					: spec.measureSelfSurface
@@ -361,14 +362,19 @@ export function fabricSystem(input: Pattern): Plugin {
 					: translatingFace;
 			function sweepPinned(before: Vec[]) {
 				const size = 2 * thicknessM;
-				for (const tri of fixedFaces) {
+				const obstacles = fixedFaces.map((tri) => {
 					const [a, b, c] = tri;
 					const ab = sub(before[b], before[a]),
 						ac = sub(before[c], before[a]);
 					const low = ab.map((v, k) => Math.min(0, v, ac[k]) - size);
 					const high = ab.map((v, k) => Math.max(0, v, ac[k]) + size);
-					for (let i = 0; i < count; i++) {
-						if (!inverse[i] || tri.some((j) => adjacent[i].has(j))) continue;
+					return { tri, a, ab, ac, low, high };
+				});
+				for (let i = 0; i < count; i++) {
+					if (!inverse[i]) continue;
+					const contacts: number[] = [];
+					for (const { tri, a, ab, ac, low, high } of obstacles) {
+						if (tri.some((j) => adjacent[i].has(j))) continue;
 						const start = sub(before[i], before[a]),
 							end = sub(positions[i], positions[a]);
 						if (
@@ -381,7 +387,16 @@ export function fabricSystem(input: Pattern): Plugin {
 						const correction = projectPinned(
 							new Float64Array([size, ...start, ...end, ...ab, ...ac]),
 						);
-						for (let k = 0; k < 3; k++) positions[i][k] += correction[k];
+						if (spec.sweepPinnedFaces === "rounded") {
+							if (correction.some((x) => x !== 0)) contacts.push(...correction);
+						} else for (let k = 0; k < 3; k++) positions[i][k] += correction[k];
+					}
+					if (contacts.length) {
+						const delta =
+							contacts.length === 3
+								? contacts
+								: contactPlanes(new Float64Array(contacts));
+						for (let k = 0; k < 3; k++) positions[i][k] += delta[k];
 					}
 				}
 			}

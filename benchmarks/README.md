@@ -242,7 +242,11 @@ Use `sweepPinnedFaces: "rounded"` with the same translation restriction. Run the
 
 ### Initial boundary overlap
 
-Rounded sweeps now select revision 19. Use 012b2ed to replay revision 18 recordings. With the same commands as the translating face controls, place the vertex 18 mm beyond an edge and 24 mm above or below its plane. At 50 mm clearance the initial residual is 20 mm. Require another 12 mm outward and 16 mm away from the plane while preserving motion along the edge. The SDK checks residual depth, pin error and replay on both sides. Rust also checks a corner, a separating endpoint and a nearby face-interior contact that must remain normal to the face.
+Revision 19 introduced initial boundary correction. Use 012b2ed to replay revision 18 recordings. With the same commands as the translating face controls, place the vertex 18 mm beyond an edge and 24 mm above or below its plane. At 50 mm clearance the initial residual is 20 mm. Require another 12 mm outward and 16 mm away from the plane while preserving motion along the edge. The SDK checks residual depth, pin error and replay on both sides. Rust also checks a corner, a separating endpoint and a nearby face-interior contact that must remain normal to the face.
+
+### Paired contact planes
+
+Rounded sweeps select revision 20. Use 4d2bc16 for revision 19 recordings. Run `cargo test -p physz-core --lib contact_planes` and `node benchmarks/cloth.ts` after building the SDK. Two pinned triangles have inward normals (1, 0, 0) and (−0.6, 0.8, 0). In their final local frame the predicted tip at (10, 20, 0) mm needs 20 mm clearance on each side. Require (20, 40, 0) mm after projection. Exchange the triangles and repeat with both moving by (125, 250, 0) mm over one tick. Rust also checks a redundant constraint, three axes and an incompatible pair.
 
 ### Gravity-only panel regression
 

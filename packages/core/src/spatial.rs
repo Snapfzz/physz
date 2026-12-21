@@ -1087,3 +1087,60 @@ fn translating_face_initial_boundary() {
     let [x, y, z] = translating_triangle(inside).unwrap();
     assert!(x.abs() < 1e-12 && y.abs() < 1e-12 && (z - 0.02).abs() < 1e-12);
 }
+
+/// Minimum displacement satisfying contact planes from one predicted point.
+/// Each nonzero correction c encodes the half-space c·x >= c·c.
+pub fn contact_planes(input: &[f64]) -> Option<[f64; 3]> {
+    let (rows, tail) = input.as_chunks::<3>();
+    if rows.is_empty() || !tail.is_empty() || rows.len() > 8192 {
+        return None;
+    }
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let mut planes = Vec::with_capacity(rows.len());
+    for &c in rows {
+        let d = c[0].hypot(c[1]).hypot(c[2]);
+        if !d.is_finite() || d == 0. {
+            return None;
+        }
+        planes.push((c.map(|v| v / d), d, 0.));
+    }
+    let mut x = [0.; 3];
+    // Coordinate ascent on nonnegative multipliers. A previously active
+    // plane can release its correction when a stronger plane supersedes it.
+    for _ in 0..128 {
+        let mut largest = 0_f64;
+        for (n, d, lambda) in &mut planes {
+            let next = (*lambda + (*d - dot(*n, x))).max(0.);
+            let step = next - *lambda;
+            *lambda = next;
+            largest = largest.max(step.abs());
+            for k in 0..3 {
+                x[k] += step * n[k];
+            }
+        }
+        if !x.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        if largest <= 1e-12 && planes.iter().all(|&(n, d, _)| dot(n, x) >= d - 1e-12) {
+            return Some(x);
+        }
+    }
+    None
+}
+
+#[test]
+fn contact_planes_controls() {
+    for row in [
+        [0.01, 0., 0., -0.006, 0.008, 0.],
+        [-0.006, 0.008, 0., 0.01, 0., 0.],
+    ] {
+        let [x, y, z] = contact_planes(&row).unwrap();
+        assert!((x - 0.01).abs() < 1e-10 && (y - 0.02).abs() < 1e-10 && z == 0.);
+    }
+    let d = contact_planes(&[1., 0., 0., 2., 0., 0., 0., 1., 0., 0., 0., 3.]).unwrap();
+    assert_eq!(d, [2., 1., 3.]);
+    assert!(contact_planes(&[1., 0., 0., -1., 0., 0.]).is_none());
+    assert!(contact_planes(&[0.; 3]).is_none());
+    assert!(contact_planes(&[1., 2.]).is_none());
+    assert!(contact_planes(&[f64::NAN, 1., 0.]).is_none());
+}

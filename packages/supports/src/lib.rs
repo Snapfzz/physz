@@ -617,3 +617,10 @@ pub fn translating_triangle(row: &[f64]) -> Result<Vec<f64>, String> {
         .ok_or("Invalid translating triangle")?
         .to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn contact_planes(input: &[f64]) -> Result<Vec<f64>, String> {
+    Ok(physz_core::spatial::contact_planes(input)
+        .ok_or("Invalid or unresolved contact planes")?
+        .to_vec())
+}

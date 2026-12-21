@@ -1355,6 +1355,14 @@ int main(void) {
     }
     fclose(rows);
     {
+        double bins[]={1000,0.009,1,1,2,1}, spectrum[]={0,0,0,0};
+        assert(physz_v1_rain_spectrum(bins,6,spectrum,3)==PHYSZ_SHORT_BUFFER);
+        assert(physz_v1_rain_spectrum(bins,5,spectrum,4)==PHYSZ_STEP);
+        for(int i=0;i<4;i++) assert(spectrum[i]==0);
+        assert(physz_v1_rain_spectrum(bins,6,spectrum,4)==PHYSZ_OK);
+        assert(fabs(spectrum[1]-12000000/acos(-1))<1e-8);
+        assert(fabs(spectrum[2]-9*spectrum[0])<1e-12);
+        assert(spectrum[3]>4.5*spectrum[0]*spectrum[0]);
         double rain[]={2,1000,0.001}, out[]={1,1,1,1};
         assert(physz_v1_still_rain(rain,3,out,3)==PHYSZ_SHORT_BUFFER);
         for(int i=0;i<4;i++) assert(out[i]==1);

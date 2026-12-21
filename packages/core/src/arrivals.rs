@@ -103,11 +103,69 @@ pub fn still_rain(input: &[f64]) -> Option<Vec<f64>> {
     if !(1.0..=3.0).contains(&diameter) || !density.is_normal() || density <= 0. || volume < 0. {
         return None;
     }
-    let speed = 9.65 - 10.3 * (-0.6 * diameter).exp();
-    let drop = std::f64::consts::PI / 6. * (diameter * 0.001).powi(3);
+    let (speed, drop) = terminal_drop(diameter);
     let count = volume / drop;
     let momentum = volume * density * speed;
     let energy = 0.5 * momentum * speed;
+    if volume != 0. && ![count, momentum, energy].iter().all(|v| v.is_normal()) {
+        return None;
+    }
+    Some(vec![speed, count, momentum, energy])
+}
+
+fn terminal_drop(diameter: f64) -> (f64, f64) {
+    let speed = 9.65 - 10.3 * (-0.6 * diameter).exp();
+    let drop = std::f64::consts::PI / 6. * (diameter * 0.001).powi(3);
+    (speed, drop)
+}
+
+/// Density, direct volume, then increasing (diameter mm, relative arrival count)
+/// pairs. Counts are measured at the surface, not airborne concentrations.
+/// As in still_rain, but speed is the mass-weighted mean across classes.
+pub fn rain_spectrum(input: &[f64]) -> Option<Vec<f64>> {
+    let &[density, volume, ref bins @ ..] = input else {
+        return None;
+    };
+    let (classes, tail) = bins.as_chunks::<2>();
+    if !density.is_normal()
+        || density <= 0.
+        || volume < 0.
+        || !tail.is_empty()
+        || classes.is_empty()
+    {
+        return None;
+    }
+    let mut previous = 0.;
+    let mut drops = 0.;
+    let mut water = 0.;
+    let mut first = 0.;
+    let mut second = 0.;
+    for &[diameter, weight] in classes {
+        if !(1.0..=3.0).contains(&diameter)
+            || diameter <= previous
+            || !weight.is_normal()
+            || weight <= 0.
+        {
+            return None;
+        }
+        previous = diameter;
+        let (speed, drop) = terminal_drop(diameter);
+        let share = weight * drop;
+        if !share.is_normal() {
+            return None;
+        }
+        drops += weight;
+        water += share;
+        first += share * speed;
+        second += share * speed * speed;
+    }
+    if ![water, drops, first, second].iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let speed = first / water;
+    let count = volume / (water / drops);
+    let momentum = volume * density * speed;
+    let energy = 0.5 * volume * density * (second / water);
     if volume != 0. && ![count, momentum, energy].iter().all(|v| v.is_normal()) {
         return None;
     }
@@ -136,5 +194,29 @@ fn reference_air_speeds() {
         [2., 1000., f64::MAX],
     ] {
         assert!(still_rain(&bad).is_none());
+    }
+}
+
+#[test]
+fn surface_count_spectrum() {
+    let a = still_rain(&[1., 1000., 0.001]).unwrap();
+    let b = still_rain(&[2., 1000., 0.008]).unwrap();
+    for weight in [0.5, 1., 256.] {
+        let r = rain_spectrum(&[1000., 0.009, 1., weight, 2., weight]).unwrap();
+        for i in 1..4 {
+            assert!((r[i] / (a[i] + b[i]) - 1.).abs() < 1e-12);
+        }
+        assert!((r[0] - r[2] / 9.).abs() < 1e-12);
+        assert!(r[3] > 4.5 * r[0].powi(2));
+    }
+    for bad in [
+        &[1000., 0.][..],
+        &[1000., 0., 1., 1., 2.],
+        &[1000., 0., 1., 0.],
+        &[1000., 0., 1., f64::NAN],
+        &[1000., 0., 2., 1., 2., 1.],
+        &[1000., 0., 2., 1., 1., 1.],
+    ] {
+        assert!(rain_spectrum(bad).is_none());
     }
 }

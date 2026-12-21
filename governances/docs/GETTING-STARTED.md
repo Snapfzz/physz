@@ -336,5 +336,18 @@ inside the `hillside` provider's `arrivals` configuration. The committed
 lake state then includes `incomingRain`. Its `speedMps` describes terminal
 fall at reference air density. The interval totals `equivalentDrops`,
 `downwardKgMps` and `energyJ` cover direct rainfall only. Equivalent count
-can be fractional. The calculation assumes one diameter from 1 to 3 mm.
+can be fractional. Each diameter must be between 1 and 3 mm. For multiple classes replace
+`diameterMm` in `stillAir` with the following array.
+
+```ts
+const bins = [
+  { diameterMm: 1, relativeCount: 1 },
+  { diameterMm: 2, relativeCount: 1 },
+]
+```
+
+Use increasing diameters and positive relative counts measured at the
+surface. Equal counts here allocate eight ninths of the water to the
+larger class. Read `energyJ` directly. Squaring the mass-weighted
+`speedMps` would underestimate the energy of a mixture.
 Omit this option for turbulent conditions. The diagnostic applies no force.

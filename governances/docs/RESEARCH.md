@@ -2695,3 +2695,20 @@ report broader, skewed distributions in strong gusts. Defer application
 to the windy valley pending independent size and speed records, density
 correction and a qualified impact source. Omit the option to recover
 the existing provider output. No water, impulse or wave work is applied.
+
+### F93 · Rain spectrum v1 · 2026-12-22
+
+Environment owner, revisit 2027-Q1. Searched HESS and AMT for disdrometer
+kinetic energy by diameter class. [HESS 24, 5407 (2020)](https://hess.copernicus.org/articles/24/5407/2020/)
+sums incident energy over drops. Retain the previous speed law and use
+relative arrival counts per surface interval. The count-weighted cubic
+diameter gives each class its share of the direct receipt. Exclude runoff.
+Compute momentum and energy with the first and second mass-weighted speed
+moments respectively. No inferred airborne concentration or impact force.
+
+Against 5fb9214, compare a 9 L mixture with separate 1 L and 8 L calls
+at 1 and 2 mm. The Rust f64 control checks relative error below 1e-12
+for count, momentum and energy with weights 0.5, 1 and 256 per class.
+SDK storage is identical at three sampling budgets. This is an analytical
+check. Defer turbulent exposure pending measured joint size and speed
+records. Omit bins and use the original diameter to restore the prior path.

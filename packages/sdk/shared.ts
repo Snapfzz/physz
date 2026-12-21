@@ -40,6 +40,7 @@ import {
 	ParcelLedger,
 	pressure,
 	profile_gravity,
+	rain_spectrum,
 	registry_edit,
 	replay_frames,
 	ripple,
@@ -430,6 +431,8 @@ export const runoffStep: (input: Float64Array) => Float64Array = runoff;
 export const erosionStep: (input: Float64Array) => Float64Array = erosion;
 export const wavesStep: (input: Float64Array) => Float64Array = waves;
 export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;
+export const rainSpectrum: (input: Float64Array) => Float64Array =
+	rain_spectrum;
 export const stillRain: (input: Float64Array) => Float64Array = still_rain;
 export const rainArrivals: (input: Float64Array) => Float64Array = arrivals;
 export const rippleProfile: (input: Float64Array) => Float64Array = ripple;

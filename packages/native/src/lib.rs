@@ -1352,6 +1352,24 @@ mod ffi {
         unsafe { packed_buffer::<6>(input, length, out, capacity, physz_core::waves::pressure) }
     }
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_rain_spectrum(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<4>(
+                input,
+                length,
+                out,
+                capacity,
+                physz_core::arrivals::rain_spectrum,
+            )
+        }
+    }
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_still_rain(
         input: *const f64,
         length: u32,

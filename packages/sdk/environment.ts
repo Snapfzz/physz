@@ -5,6 +5,7 @@ import {
 	fieldStep,
 	observedElevation,
 	rainArrivals,
+	rainSpectrum,
 	runoffStep,
 	sampleField,
 	soilStep,
@@ -737,8 +738,13 @@ export function soilPatch(config: {
 export function hillside(options: {
 	/** Optional planar receiver for passive arrivals-v1 records. */
 	arrivals?: {
-		/** Monodisperse terminal fall at reference air density, diagnostic only. */
-		stillAir?: { diameterMm: number; liquidKgM3: number };
+		/** Terminal fall at reference air density, diagnostic only. */
+		stillAir?:
+			| { diameterMm: number; liquidKgM3: number }
+			| {
+					bins: { diameterMm: number; relativeCount: number }[];
+					liquidKgM3: number;
+			  };
 		seed: number;
 		receiver: number;
 		budget: number;
@@ -842,11 +848,28 @@ export function hillside(options: {
 	}
 	function incoming(volumeM3: number): Record<string, Record<string, number>> {
 		if (receiver?.stillAir === undefined) return {};
-		const { diameterMm, liquidKgM3 } = receiver.stillAir;
-		numbers(diameterMm, liquidKgM3);
-		const [speedMps, equivalentDrops, downwardKgMps, energyJ] = stillRain(
-			new Float64Array([diameterMm, liquidKgM3, volumeM3]),
-		);
+		const air = receiver.stillAir;
+		numbers(air.liquidKgM3);
+		let result: Float64Array;
+		if ("bins" in air) {
+			requireValue(
+				Array.isArray(air.bins) && !("diameterMm" in air),
+				"rain bins",
+			);
+			const data = new Float64Array(2 + 2 * air.bins.length);
+			data.set([air.liquidKgM3, volumeM3]);
+			for (const [i, bin] of air.bins.entries()) {
+				numbers(bin.diameterMm, bin.relativeCount);
+				data.set([bin.diameterMm, bin.relativeCount], 2 + 2 * i);
+			}
+			result = rainSpectrum(data);
+		} else {
+			numbers(air.diameterMm);
+			result = stillRain(
+				new Float64Array([air.diameterMm, air.liquidKgM3, volumeM3]),
+			);
+		}
+		const [speedMps, equivalentDrops, downwardKgMps, energyJ] = result;
 		return {
 			incomingRain: { speedMps, equivalentDrops, downwardKgMps, energyJ },
 		};

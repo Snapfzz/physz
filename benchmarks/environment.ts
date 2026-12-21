@@ -819,6 +819,42 @@ for (const budget of [0, 2, 64]) {
 		probe.dispose();
 	}
 }
+const bins = [
+	{ diameterMm: 1, relativeCount: 1 },
+	{ diameterMm: 2, relativeCount: 1 },
+];
+for (const budget of [0, 2, 64]) {
+	const probe = createApplication(60, [
+		hillside({
+			...plotConfig,
+			arrivals: {
+				...receiverConfig,
+				budget,
+				stillAir: { bins, liquidKgM3: 1000 },
+			},
+		}),
+	]);
+	try {
+		probe.enqueue({ tick: 1, target: "lake", value: 1 });
+		const { incomingRain, arrivals, ...rest } = probe.step().state.lake as {
+			incomingRain: Record<string, number>;
+			arrivals: number[];
+		};
+		assert.deepEqual(rest, receipt);
+		assert.equal(arrivals[1], budget);
+		const [a, b] = [1, 2].map((d) => 9.65 - 10.3 * Math.exp(-0.6 * d));
+		assert(Math.abs(incomingRain.speedMps - (a + 8 * b) / 9) < 1e-12);
+		assert(Math.abs(incomingRain.energyJ - (a * a + 8 * b * b) / 9) < 1e-12);
+		assert.equal(incomingRain.downwardKgMps, 2 * incomingRain.speedMps);
+		probe.enqueue({ tick: 2, target: "lake", value: 0 });
+		const dry = probe.step().state.lake as {
+			incomingRain: Record<string, number>;
+		};
+		assert.equal(dry.incomingRain.energyJ, 0);
+	} finally {
+		probe.dispose();
+	}
+}
 const lakeCheckpoint = sampled.readState();
 const restoredLake = restoreApplication(
 	sampledLake,

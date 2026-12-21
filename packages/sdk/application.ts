@@ -329,6 +329,7 @@ export function createApplication(
 		}
 		let source: Plugin | undefined;
 		let active: Plugin | undefined;
+		let emitting = false;
 		running = true;
 		try {
 			for (const p of plan) {
@@ -347,9 +348,14 @@ export function createApplication(
 						return state[id];
 					},
 					emit(event) {
-						if (active !== p || staged.length >= 65536)
+						if (active !== p || emitting || staged.length >= 65536)
 							throw Error("Invalid event");
-						staged.push({ source: p.id, event: copy(event) });
+						emitting = true;
+						try {
+							staged.push({ source: p.id, event: copy(event) });
+						} finally {
+							emitting = false;
+						}
 					},
 				});
 				active = undefined;

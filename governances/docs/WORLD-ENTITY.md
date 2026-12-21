@@ -455,6 +455,19 @@ followed by X and Z velocity in m/s.
 
 Each tick holds the static elastic target constant. Without a canopy command
 the target returns to zero and the crown continues moving. The solver checks
-the 10% displacement limit at tick boundaries. The motion is a one-way
+the 10% displacement limit at tick boundaries. By default motion is a one-way
 response to the load. Drag still uses a stationary support. The overload flag
 uses the static moment and cannot establish dynamic fracture.
+
+### Wind feedback
+
+Set `windFeedback: true` on a registered stand with at least one sway mode.
+Submit a canopy update on every coupled tick, including dry ticks. The air
+parcel sees the previous committed X/Z crown velocities averaged by relative
+drag area. Fixed trees contribute zero velocity. A positive drag area needs
+positive total weight. The reaction on the stand and the air impulse share
+one ledger transaction. Reporting detail does not control this calculation.
+
+This explicit model holds stand velocity constant during each step. It
+cannot resolve individual wakes or opposing motions within a stand. Use
+separate stands for different airflow and check convergence under finer steps.

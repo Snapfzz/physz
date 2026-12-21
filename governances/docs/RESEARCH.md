@@ -298,3 +298,17 @@ matched quarter-period and critically damped responses. The synthetic
 60 and 240 Hz runs agreed within 1e-13 after 0.25 s. The World fixture
 applied one gust then 120 unforced ticks. Motion continued, changed sign,
 decayed, replayed and reset. Field calibration and feedback remain open.
+
+## 2026-12-21 · F81 · Stand velocity feedback
+
+Searched “Dupont modelling waving crops turbulent wind canopies two way
+coupling corrigendum”. [Dupont et al.](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/modelling-waving-crops-using-largeeddy-simulation-comparison-with-experiments-and-a-linear-stability-analysis/5362233D71E2866819F611F9C14607CE)
+study vegetation motion coupled through drag. This crop study motivates
+the interaction. It does not validate a forest represented by one mean
+velocity. No correction surfaced in this screen. Recheck 2027 Q1.
+
+At 32de2df on gumpbox-dev the 2 m/s air control transferred zero impulse
+at equal speed and reversed at 4 m/s crown speed. The two World runs
+agreed at rest. With feedback the air retained more momentum on tick two.
+Air and support totals stayed at 2000000 micro N·s and replay matched.
+Individual wake effects, long-run stability and field data remain open.

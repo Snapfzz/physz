@@ -321,6 +321,49 @@ assert.deepEqual(
 	simulate([aboveElevation("gap", "reach", "river", 1, 0.015)]).events,
 	[],
 );
+for (const row of readFileSync("benchmarks/fixtures/observation-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [a, b, level, tolerance, before, after, edge] = row.split(" ").map(Number);
+	const rule = aboveElevation("bank", "reach", "river", level, tolerance);
+	const frame = (surfaceM: number, tick: number) => ({
+		tick,
+		state: { reach: { datum: "river", surfaceM } },
+		events: [],
+	});
+	const previous = frame(a, 0);
+	const current = frame(b, 1);
+	assert.equal(rule.test(previous), before < 0 ? null : before === 1);
+	assert.equal(rule.test(current), after < 0 ? null : after === 1);
+	const events: string[] = [];
+	observe(
+		{
+			onCommit(listener) {
+				listener(current, previous);
+				return () => {};
+			},
+		},
+		rule,
+		(event) => events.push(event.kind),
+	);
+	assert.deepEqual(events, edge ? [edge === 1 ? "enter" : "exit"] : []);
+}
+const attributed = create();
+let idReads = 0;
+attributed.enqueue({
+	target: "reach",
+	tick: 2,
+	value: interval(0),
+	cause: {
+		...both.events[0],
+		get id() {
+			return ++idReads === 1 ? "bank" : "";
+		},
+	},
+});
+assert.equal(attributed.recording().commands[0].cause?.id, "bank");
+assert.equal(idReads, 1);
+attributed.dispose();
 const controlled = create();
 observe(controlled, low, (cause) => {
 	if (cause.kind === "enter")

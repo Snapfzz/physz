@@ -623,6 +623,16 @@ static void check_motion_split(void) {
         assert(physz_v1_motion_pairs(h[i],pairs,10,heat,10)==PHYSZ_OK);
         assert(physz_v1_motion_commit(h[i])==PHYSZ_OK);
     }
+    FILE *bad=fopen("benchmarks/fixtures/thermal-abort-v1.txt","r");
+    assert(bad);
+    double invalid[10];
+    for(int i=0;i<10;i++) assert(fscanf(bad,"%lf",&invalid[i])==1);
+    fclose(bad);
+    assert(physz_v1_motion_stage(h[0],NULL,0,60,full,84)==PHYSZ_OK);
+    for(int i=0;i<10;i++) heat[i]=-1;
+    assert(physz_v1_motion_pairs(h[0],invalid,10,heat,10)==PHYSZ_STEP);
+    for(int i=0;i<10;i++) assert(heat[i]==-1);
+    assert(physz_v1_motion_commit(h[0])==PHYSZ_STEP);
     FILE *file=fopen("benchmarks/fixtures/motion-split-v1.txt","r");
     assert(file);
     unsigned valid;

@@ -353,7 +353,14 @@ impl WorldState {
     }
     /// Rows contain K, K, J/K, J/K, W/K. None preserves the existing topology.
     pub fn stage_pairs(&mut self, rows: Option<&[f64]>) -> Option<&[f64]> {
-        self.ready = false;
+        if self.prepare_pairs(rows).is_none() {
+            self.discard();
+            return None;
+        }
+        self.ready = true;
+        Some(&self.staged)
+    }
+    fn prepare_pairs(&mut self, rows: Option<&[f64]>) -> Option<()> {
         let hz = self.hz.take()?;
         let source = rows.unwrap_or(&self.pairs);
         let (pairs, tail) = source.as_chunks::<5>();
@@ -366,8 +373,7 @@ impl WorldState {
             let [x, y] = step_pair([a, b], [ca, cb], g, hz)?;
             self.staged.extend([x, y, ca, cb, g]);
         }
-        self.ready = true;
-        Some(&self.staged)
+        Some(())
     }
     pub fn commit(&mut self) -> bool {
         if self.tick == u64::MAX || !self.ready || !self.motion.commit() {
@@ -496,6 +502,15 @@ fn motion_split_v1() {
         ]))
         .unwrap();
     assert!(state.commit());
+    let before = state.checkpoint(1).unwrap();
+    let invalid: Vec<f64> = include_str!("../../../benchmarks/fixtures/thermal-abort-v1.txt")
+        .split_whitespace()
+        .map(|word| word.parse().unwrap())
+        .collect();
+    state.stage(None, 60).unwrap();
+    assert!(state.stage_pairs(Some(&invalid)).is_none());
+    assert!(!state.commit());
+    assert_eq!(state.checkpoint(1).as_ref(), Some(&before));
     assert!(state.split(0, &plan).is_none());
     assert!(state.split(1, &plan[..9]).is_none());
     for line in include_str!("../../../benchmarks/fixtures/motion-split-v1.txt").lines() {

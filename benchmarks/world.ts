@@ -785,6 +785,17 @@ for (const buffer of [splitSource, unsplit]) {
 	);
 	assert.ok(buffer.commit());
 }
+const boundary = splitSource.checkpoint(1);
+const invalidPairs = new Float64Array(
+	readFileSync("benchmarks/fixtures/thermal-abort-v1.txt", "utf8")
+		.trim()
+		.split(" ")
+		.map(Number),
+);
+splitSource.stage(undefined, 60);
+assert.throws(() => splitSource.pairs(invalidPairs));
+assert.equal(splitSource.commit(), false);
+assert.deepEqual(splitSource.checkpoint(1), boundary);
 for (const line of readFileSync(
 	"benchmarks/fixtures/motion-split-v1.txt",
 	"utf8",

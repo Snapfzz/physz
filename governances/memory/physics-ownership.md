@@ -21,3 +21,11 @@ earlier result, event or scene update escapes the failed tick. Verify replay
 at different render rates and trace the same operation through Rust, WASM
 and native hosts. A single SDK step alone proves neither native parity nor
 physical coupling between independent systems.
+
+## 2026-12-21 · Check the boundary after a rejected stage
+
+A failed thermal pair blocked commit but left motion staged. The native wrapper
+already discarded failed stages, masking the Rust and WASM checkpoint failure.
+WorldState now discards the candidate at the shared boundary. After injection,
+check that the previous tick can be exported or split immediately. Starting a
+new motion step first would clear the fault and hide this regression.

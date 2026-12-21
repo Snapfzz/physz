@@ -10,6 +10,7 @@
 - [x] Route lake storage, guided bed, pot, cloth, shot and bag through one application step. Check the displayed values after 15 ticks, replay and camera changes in Chrome with `benchmarks/valley.ts`.
 - [x] Reject negative rain without changing displayed values or extending the replay. Repeat on the extracted offline ZIP in Chrome.
 - [x] Inject a publication failure at tick 16 after a replacement throw and strike. Recreate WASM handles from committed commands and compare the next serialized SDK frame with replay in Chrome and offline. Recovery cost grows with elapsed ticks.
+- [x] F74 · Reject an invalid second thermal pair after staging motion. Verify the previous boundary remains available for partition transfer in Rust, WASM and C with the shared thermal-abort-v1 fixture.
 - [ ] Verify failed ticks leave all state, events, geometry and recording unchanged, including private solver handles after a late failure. Test recovery.
 - [ ] Compare complete headless and Three.js frames at 30, 60 and 120 Hz render rates with one input log. Include the extracted offline ZIP and the published SDK.
 - [ ] Move shared scheduling, transactions and cloth physics into Rust. Verify swappable contact to thermal coupling through Rust, WASM and native C. Keep independent systems labelled until measured interaction exists.

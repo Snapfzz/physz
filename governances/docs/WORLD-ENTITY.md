@@ -461,6 +461,36 @@ compares a round trip with uninterrupted rotation, translation and heat
 exchange. This transfer excludes collision caches and the rest of World.
 It provides no process restart, remote transport or browser worker support.
 
+### Splitting motion buffers
+
+Use Rust `WorldState::split(tick, words)`, WASM `buffer.split(tick, words)`
+or C `physz_v1_motion_split(id, tick, words, length, &moved)` at a committed
+boundary. The result is a second local buffer. The original retains unselected
+rows. In C, park the returned handle and send its token to the other thread.
+Free both buffers after use. No clock advances during the split.
+
+For six flight rows and thermal pairs (0, 4) and (1, 3), the following
+plan moves bodies 0, 4 and 5 with the first pair. Bodies 1, 2 and 3 remain
+with the second pair.
+
+```ts
+const moved = buffer.split(tick, new Uint32Array([
+  1, 0, 0, 0, 1, 1,
+  0, 4, 1, 3,
+]))
+```
+
+Use one flag per flight row and append the endpoint indices in current
+thermal row order. Both partitions preserve relative order. Reindex the
+host’s entity, contact and thermal mappings before the next operation.
+A rejected request leaves the original buffer untouched.
+
+The host must supply the actual topology. The compact thermal rows contain
+no entity IDs, so the engine can check the indices and isolation but cannot
+detect a plausible yet incorrect mapping. Use whole-buffer handoff if an
+endpoint lacks a flight row. This API does not distribute contact constraints
+or move WASM state across browser workers.
+
 ### Regional worker transfer
 
 Rust hosts can wrap a committed `Region` and a provider-ID map in

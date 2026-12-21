@@ -1,5 +1,6 @@
 import { bytes } from "./linkbytes.js";
 import {
+    solar_tick, apply_energy,
 	CommandTimeline,
 	dispatch,
 	flight_batch,
@@ -176,3 +177,5 @@ export function createParcelLedger(initial: BigInt64Array) {
 		free: () => ledger.free(),
 	};
 }
+export const solarTick: (input:Float64Array, heights:Float64Array,hz:number)=>Float64Array = solar_tick;
+export const applyEnergy: (k:number,capacity:number,joules:number)=>number = apply_energy;

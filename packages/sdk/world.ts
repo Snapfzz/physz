@@ -8,7 +8,7 @@ import {
 	verifyReplay,
 } from "./application.js";
 import {
-	createMotion,
+	createMotion, solarTick, applyEnergy,
 	createParcelLedger,
 	massProperties,
 	registryEdit,
@@ -59,6 +59,7 @@ export type Simulation = Header & {
 	links?: Link[];
 	parcelLedger?: string[];
 	region?: string[];
+solar?: { target:string; source:number; revision:number; latitudeDeg:number; longitudeDeg:number; startUnixS:number; endUnixS:number; towardSunENU:Vec; directNormalWm2:number; diffuseHorizontalWm2:number; normalENU:Vec; areaM2:number; albedo:number; outgoingWm2:number; width:number; spacingM:number; column:number; row:number; sectors:number; heightsM:number[] };
 };
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
@@ -445,7 +446,7 @@ function prepare(input: Simulation) {
 	keys(
 		w,
 		"$",
-		"schemaVersion id profile mode entities modules clock links parcelLedger region",
+		"schemaVersion id profile mode entities modules clock links parcelLedger region solar",
 	);
 	requireAt(w.mode === "simulation", "mode");
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
@@ -482,6 +483,21 @@ function prepare(input: Simulation) {
 		],
 		true,
 	);
+const solar = w.solar;
+function prepareSolar(a:NonNullable<Simulation["solar"]>) {
+keys(a,"solar","target source revision latitudeDeg longitudeDeg startUnixS endUnixS towardSunENU directNormalWm2 diffuseHorizontalWm2 normalENU areaM2 albedo outgoingWm2 width spacingM column row sectors heightsM");
+const target=initial.bodies.find(b=>b.id===a.target);
+requireAt(target && target.source.role==="thermal" && target.temperatureK!==null,"solar.target");
+vector(a.towardSunENU,"solar.towardSunENU");
+vector(a.normalENU,"solar.normalENU");
+const values=[a.source,a.revision,a.latitudeDeg,a.longitudeDeg,a.startUnixS,a.endUnixS,...a.towardSunENU,a.directNormalWm2,a.diffuseHorizontalWm2,...a.normalENU,a.areaM2,a.albedo,a.outgoingWm2,a.width,a.spacingM,a.column,a.row,a.sectors];
+requireAt(values.every(Number.isFinite)&&Array.isArray(a.heightsM)&&Array.from(a.heightsM).every(Number.isFinite),"solar");
+const ticks=(a.endUnixS-a.startUnixS)*hz;
+requireAt(Number.isSafeInteger(ticks)&&ticks>0,"solar.interval");
+const [directJ,diffuseJ,incidentJ,reflectedJ,outgoingJ,storedDeltaJ]=solarTick(new Float64Array(values),new Float64Array(a.heightsM),hz);
+return {generation:target.generation,ticks,energy:{directJ,diffuseJ,incidentJ,reflectedJ,outgoingJ,storedDeltaJ}};
+}
+const forcing=solar===undefined?undefined:prepareSolar(solar);
 	const packed =
 		w.parcelLedger === undefined ? null : ledgerWords(w.parcelLedger);
 	const region = w.region === undefined ? null : ledgerWords(w.region);
@@ -662,7 +678,7 @@ function prepare(input: Simulation) {
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: schedule ? "6" : packed ? "5" : "4",
+			revision: forcing ? "7" : schedule ? "6" : packed ? "5" : "4",
 			phase: "integration",
 			config,
 			create() {
@@ -691,7 +707,14 @@ function prepare(input: Simulation) {
 											: { ...b },
 									),
 								};
-						integrate(s, gravity, hz, motion, tick === 1 || edits.length > 0);
+						integrate(s, gravity, hz, motion, tick === 1 || edits.length > 0 || !!forcing);
+if(forcing && solar){
+requireAt(tick<=forcing.ticks,"solar.coverage");
+const b=s.bodies.find(body=>body.id===solar.target);
+requireAt(b && b.generation===forcing.generation,"solar.target");
+b.temperatureK=applyEnergy(b.temperatureK!,b.heatCapacityJPerK!,forcing.energy.storedDeltaJ);
+emit({kind:"solar",target:b.id,...forcing.energy});
+}
 						if (ledger) {
 							const rows = (changes as Edit[]).flatMap((edit) => {
 								if ("convert" in edit) return [edit.convert];

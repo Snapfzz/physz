@@ -7,8 +7,6 @@ const run = (name: string, ...args: string[]) =>
 const out = "dist/sdk";
 mkdirSync(out, { recursive: true });
 run(
-	"env",
-	"CARGO_PROFILE_RELEASE_LTO=fat",
 	"cargo",
 	"build",
 	"--locked",
@@ -39,6 +37,9 @@ for (const [crate, name, entry] of [
 		"--out-dir",
 		out,
 	);
+	const bridge = out + "/" + name + ".js";
+	const compact = new Bun.Transpiler({ loader: "js", minifyWhitespace: true });
+	writeFileSync(bridge, compact.transformSync(readFileSync(bridge, "utf8")));
 	writeFileSync(
 		out + "/" + entry + ".ts",
 		'export const bytes:string="' +

@@ -338,7 +338,10 @@ export function fabricSystem(input: Pattern): Plugin {
 					if (d > 0) maxStrain = Math.max(maxStrain, Math.abs(gap / d - 1));
 				}
 				for (const [i, j] of seams)
-					seamGapM = Math.max(seamGapM, length(sub(positions[i], positions[j])));
+					seamGapM = Math.max(
+						seamGapM,
+						length(sub(positions[i], positions[j])),
+					);
 				const sphere = pose.sphere;
 				if (sphere)
 					for (const p of positions)

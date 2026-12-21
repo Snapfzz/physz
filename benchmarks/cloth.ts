@@ -212,13 +212,21 @@ const overlap: Pattern = {
 for (const sewn of [false, true]) {
 	const pattern: Pattern = sewn
 		? { ...overlap, seams: [[0, 3]] }
-		: { ...overlap, positions: overlap.positions.slice(0, 4), triangles: [[0, 1, 2], [3, 2, 1]] };
+		: {
+				...overlap,
+				positions: overlap.positions.slice(0, 4),
+				triangles: [
+					[0, 1, 2],
+					[3, 2, 1],
+				],
+			};
 	pattern.pins = pattern.positions.map((_, i) => i);
 	const app = createApplication(60, [fabricSystem(pattern)]);
 	const pins = structuredClone(pattern.positions);
 	pins[3][2] = 0.05;
 	app.enqueue({
-		tick: 1, target: "cloth",
+		tick: 1,
+		target: "cloth",
 		value: fabricPose({ pins, windMps: null, sphere: null }),
 	});
 	const result = state(app.step());

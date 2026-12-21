@@ -91,6 +91,7 @@ try {
 					for (let i = 0; i < 30; i++) document.getElementById("step")?.click();
 				});
 				assert.equal(await page.innerText("#tick"), "TICK 30");
+				assert.match(await page.innerText("#status"), /Pin error 0\.00 mm/);
 			} else {
 				await page.click("#" + scene);
 				assert.equal(await page.innerText("#elapsed"), "0:00");

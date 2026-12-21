@@ -1,6 +1,6 @@
 # Quarterly model inventory
 
-Snapshot of 9d852e8, 2026-12-21. The date records a scope audit.
+Scope audit at fbbd7f6, 2026-12-21. The date records a scope audit.
 Only entries marked reviewed have completed scientific review. A gap
 requires work this quarter. A pending entry has partial evidence in the
 [register](RESEARCH.md) and still needs an independent verdict. A failed
@@ -21,7 +21,7 @@ current index. Keep previous evidence in the register and Git history.
 | Normal projection | core/src/spatial/exchange/normal.rs | pending | 2027-Q1 | F76 normal impulse projection v1, independent review pending |
 | Contact transport | core/src/spatial/exchange.rs | infrastructure | 2027-Q1 | Solver-owned impulse routing only |
 | Spatial | core/src/spatial.rs core/src/spatial/boundary.rs | pending | 2027-Q1 | F50 distant crossings and integer pairs, independent review pending |
-| Channel | core/src/channel.rs | pending | 2027-Q1 | F77 flat wet channel, standing mode and reaction balance |
+| Channel | core/src/channel.rs | pending | 2027-Q1 | F77 entry depth discrepancy, cavity alternative remains experimental |
 | Hydrostatics | core/src/hydrostatic.rs | pending | 2027-Q1 | F77, independent immersion and overflow data |
 | Regional | core/src/ledger.rs core/src/region.rs | pending | 2027-Q1 | F75, F79, F82 and F83, transfer conservation and catchment calibration |
 | Vegetation | core/src/canopy.rs | pending | 2027-Q1 | F81 stem response and canopy water storage |

@@ -21,3 +21,16 @@ independently if a preceding release check fails. Preserve model-review-v1.
 An empty list still requires checking the register for dated revisions,
 evidence, independent verdicts and changes within existing files. Classify
 new physical laws as models even if implemented inside an adapter.
+
+### Source revisions
+
+Run `node benchmarks/requirements.ts --review-revisions` from the root.
+After independent approval, put the group's 64-character SHA-256 value,
+a space, a middle dot, a space and the exact dated level-two RESEARCH.md
+heading without its Markdown prefix in the reviewed row's evidence cell.
+The digest includes sorted relative paths, byte lengths and file contents.
+Any source edit, including embedded tests, or a missing heading reopens
+the group in model-review-v1 and blocks strict review. Reassess the diff
+before replacing the recorded digest. Inspect external dependencies,
+fixtures, evidence text and reviewer independence manually. A matching
+digest alone cannot establish approval.

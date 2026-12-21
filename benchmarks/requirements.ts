@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -110,9 +111,34 @@ function quarter(date: Date) {
 assert.equal(quarter(new Date("2026-12-31T23:59:59Z")), "2026-Q4");
 assert.equal(quarter(new Date("2027-01-01T00:00:00Z")), "2027-Q1");
 const current = quarter(new Date());
+const groups: string[][] = [];
 const inventory = new Set<string>();
 const open: string[] = [];
 const overdue: string[] = [];
+const research = read("RESEARCH.md");
+function reviewDigest(paths: string[]) {
+	const hash = createHash("sha256");
+	for (const path of [...paths].sort()) {
+		const bytes = readFileSync(resolve("packages", path));
+		hash.update(JSON.stringify([path, bytes.length])).update(bytes);
+	}
+	return hash.digest("hex");
+}
+
+function currentReview(evidence: string, digest: string, register: string) {
+	const [revision, title] = evidence.split(" · ");
+	return (
+		revision === digest &&
+		Boolean(title) &&
+		register.split("\n").includes("## " + title)
+	);
+}
+const sample = "abc · Dated decision";
+assert(currentReview(sample, "abc", "## Dated decision"));
+assert(!currentReview(sample, "def", "## Dated decision"));
+assert(!currentReview(sample, "abc", "## Dated decision amended"));
+const revisions: Record<string, string> = {};
+const stale: string[] = [];
 for (const line of read("MODELS.md").split("\n")) {
 	if (
 		!line.startsWith("| ") ||
@@ -127,7 +153,7 @@ for (const line of read("MODELS.md").split("\n")) {
 	assert.match(status, /^(gap|pending|failed|reviewed|infrastructure)$/);
 	assert.match(due, /^\d{4}-Q[1-4]$/);
 	if (due < current) overdue.push(owner);
-	if (status !== "reviewed" && status !== "infrastructure") open.push(owner);
+	groups.push([owner, paths, status, evidence]);
 	for (const path of paths.split(" ")) {
 		assert(!inventory.has(path), "Duplicate review assignment " + path);
 		inventory.add(path);
@@ -146,6 +172,17 @@ assert.deepEqual(
 	sources.sort(),
 	"Update the scientific inventory in MODELS.md",
 );
+for (const [owner, paths, status, evidence] of groups) {
+	assert(!Object.hasOwn(revisions, owner), "Duplicate review owner " + owner);
+	const digest = reviewDigest(paths.split(" "));
+	revisions[owner] = digest;
+	if (status === "infrastructure") continue;
+	if (status === "reviewed") {
+		if (currentReview(evidence, digest, research)) continue;
+		stale.push(owner);
+	}
+	open.push(owner);
+}
 console.log(
 	JSON.stringify({
 		protocol: "model-review-v1",
@@ -155,6 +192,10 @@ console.log(
 		overdue,
 	}),
 );
+if (stale.length || process.argv.includes("--review-revisions"))
+	console.log(
+		JSON.stringify({ protocol: "review-sources-v1", stale, revisions }),
+	);
 if (process.argv.includes("--require-review")) {
 	assert.deepEqual(overdue, []);
 	assert.deepEqual(open, []);

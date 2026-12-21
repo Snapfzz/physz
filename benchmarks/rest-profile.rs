@@ -29,7 +29,12 @@ fn main() {
     }
     let result = m.stage(None, 60).unwrap();
     assert_eq!(result.len(), rows.len());
-    for (row, actual) in rows.as_chunks::<14>().0.iter().zip(result.as_chunks::<14>().0) {
+    for (row, actual) in rows
+        .as_chunks::<14>()
+        .0
+        .iter()
+        .zip(result.as_chunks::<14>().0)
+    {
         let mut expected = row[..13].try_into().unwrap();
         for _ in 0..37 {
             expected = step(expected, row[13], 60).unwrap();

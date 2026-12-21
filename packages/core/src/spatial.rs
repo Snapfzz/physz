@@ -120,18 +120,21 @@ pub fn sweep(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<[f64; 3]> {
     if b >= 0.0 || c < -1e-12 * r2 {
         return Some([0.; 3]);
     }
-    let disc = b * b - dot(delta, delta) * c.max(0.);
-    if !disc.is_finite() {
-        return None;
-    }
-    if disc <= 0.0 {
-        return Some([0.; 3]);
-    }
-    let t = c.max(0.) / (disc.sqrt() - b);
-    if t >= 1.0 {
-        return Some([0.; 3]);
-    }
-    let entry = std::array::from_fn(|i| start[i] + t * delta[i]);
+    // Compute the chord from closest approach. The quadratic discriminant
+    // loses the radius when the starting distance dwarfs the sphere.
+    let length=delta[0].hypot(delta[1]).hypot(delta[2]);
+    if !length.is_finite() || length==0. {return None;}
+    let axis=delta.map(|v|v/length);
+    let finish=dot(end,axis);
+    let origin=if dot(end,end)<dot(start,start){end}else{start};
+    let projection=dot(origin,axis);
+    let closest=std::array::from_fn(|i|origin[i]-projection*axis[i]);
+    let chord2=r2-dot(closest,closest);
+    if !chord2.is_finite() || !finish.is_finite(){return None;}
+    if chord2<=0. {return Some([0.;3]);}
+    let half=chord2.sqrt();
+    if finish<=-half{return Some([0.;3]);}
+    let entry=std::array::from_fn(|i|closest[i]-half*axis[i]);
     let depth = r2 - dot(entry, end);
     if !depth.is_finite() {
         return None;
@@ -163,4 +166,22 @@ fn sweep_v1() {
             }
         }
     }
+}
+
+#[test]
+fn exhaustive_integer_pairs(){
+for n in 0..=64_u32{
+let scene:Vec<[i32;4]>=(0..n as i32).map(|i|[(i*7)%17-8,(i*i)%11-5,i%3,1+i%4]).collect();
+let data:Vec<_>=scene.iter().flatten().copied().map(f64::from).collect();
+let mut expected=Vec::new();
+for (i,a) in scene.iter().enumerate(){
+for (j,b) in scene.iter().enumerate().skip(i+1){
+let squared:i32=(0..3).map(|k|(a[k]-b[k]).pow(2)).sum();
+if squared<=(a[3]+b[3]).pow(2){expected.extend([i as u32,j as u32]);}
+}
+}
+let count=(expected.len()/2) as u32;
+assert_eq!(overlaps(&data,count),Some(expected));
+if count>0{assert!(overlaps(&data,count-1).is_none());}
+}
 }

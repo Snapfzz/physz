@@ -985,7 +985,7 @@ assert.throws(
 	/ephemeris/,
 );
 
-const grove: Simulation = {
+const canopyWorld: Simulation = {
 	...input,
 	clock: { hz: 1, dispatch: "fixed" },
 	parcelLedger: [
@@ -1025,7 +1025,7 @@ const canopy = {
 	densityKgM3: 1,
 	dragAreaM2: 1,
 };
-const forest = createWorld(grove);
+const forest = createWorld(canopyWorld);
 try {
 	const frames = [];
 	for (const [wet, ground, vapor, air] of [
@@ -1043,7 +1043,7 @@ try {
 		assert.equal((frame.events[0].event as { kind: string }).kind, "canopy");
 		frames.push(frame);
 	}
-	verifyWorldReplay(grove, forest.recording(), frames);
+	verifyWorldReplay(canopyWorld, forest.recording(), frames);
 	const last = forest.readState();
 	assert.throws(() => forest.step([{ canopy }]), /Fault/);
 	assert.equal(forest.readState(), last);

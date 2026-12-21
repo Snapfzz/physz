@@ -312,6 +312,10 @@ At commit, retain a `SpherePage::new(tick, key, spheres)` summary per
 nonempty page. Pass the complete directory in increasing key order to
 `SpherePage::candidates(tick, pages, limit)`. Load each returned pair once.
 The lower key calls `scan(generations, local, neighbor, contact_limit)`.
+Each push checks the incoming spheres against the neighbor summary using
+the same outward-rounded L1 distance plus radius as directory construction.
+A failed push consumes no generations or pair budget. This check cannot
+identify a substituted sphere that still fits inside the summary.
 The candidate budget counts page pairs, including false positives.
 The separate contact budget applies per scan. Rebuild metadata whenever
 membership or geometry changes. The directory cannot detect missing pages.

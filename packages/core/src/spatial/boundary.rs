@@ -4,6 +4,7 @@ use super::{Query, Sphere, build, invalid_sphere};
 /// The host assigns the seam once and supplies complete neighboring pages.
 pub struct BoundaryScan<'a> {
     pub(super) tick: u64,
+    remote_bound: Option<Sphere>,
     remaining: u32,
     last: u32,
     pub(super) generations: &'a [u32],
@@ -34,6 +35,7 @@ impl<'a> BoundaryScan<'a> {
         build(&mut ids, &mut bounds, local, axes[2], &axes);
         Some(Self {
             tick,
+            remote_bound: None,
             remaining: expected_remote,
             last: 0,
             generations,
@@ -58,6 +60,12 @@ impl<'a> BoundaryScan<'a> {
         let mut last = self.last;
         for &(id, ref sphere) in page {
             if id <= last || invalid_sphere(sphere) || self.generations.binary_search(&id).is_ok() {
+                return None;
+            }
+            if self
+                .remote_bound
+                .is_some_and(|bound| required_radius(sphere, bound) > bound[3])
+            {
                 return None;
             }
             last = id;
@@ -164,6 +172,18 @@ pub struct SpherePage {
     bound: Sphere,
 }
 
+fn required_radius(sphere: &Sphere, bound: Sphere) -> f64 {
+    // L1 dominates Euclidean distance. Round each nonzero term out.
+    let mut radius = sphere[3];
+    for k in 0..3 {
+        let offset = (sphere[k] - bound[k]).abs();
+        if offset > 0.0 {
+            radius = (radius + offset.next_up()).next_up();
+        }
+    }
+    radius
+}
+
 impl SpherePage {
     /// Build at commit time. Empty pages are omitted from the directory.
     pub fn new(tick: u64, key: u32, spheres: &[Sphere]) -> Option<Self> {
@@ -183,15 +203,7 @@ impl SpherePage {
             bound[k] = lo[k].midpoint(hi[k]);
         }
         for sphere in spheres {
-            // L1 dominates Euclidean distance. Round each nonzero term out.
-            let mut radius = sphere[3];
-            for k in 0..3 {
-                let offset = (sphere[k] - bound[k]).abs();
-                if offset > 0.0 {
-                    radius = (radius + offset.next_up()).next_up();
-                }
-            }
-            bound[3] = bound[3].max(radius);
+            bound[3] = bound[3].max(required_radius(sphere, bound));
         }
         if invalid_sphere(&bound) {
             return None;
@@ -235,7 +247,9 @@ impl SpherePage {
         {
             return None;
         }
-        BoundaryScan::new(self.tick, generations, local, neighbor.rows, limit)
+        let mut scan = BoundaryScan::new(self.tick, generations, local, neighbor.rows, limit)?;
+        scan.remote_bound = Some(neighbor.bound);
+        Some(scan)
     }
 }
 
@@ -261,6 +275,8 @@ fn page_directory() {
     gap.push(7, &[(3, ball(0.))]).unwrap();
     assert!(gap.finish().unwrap().is_empty());
     let mut hit = a.scan(&[1, 2], &local, &c, 1).unwrap();
+    assert!(hit.push(7, &[(4, [6., 0., 1., 1.])]).is_none());
+    assert!(hit.push(7, &[(4, [6., 0., 0., 2.])]).is_none());
     hit.push(7, &[(4, ball(6.))]).unwrap();
     assert_eq!(hit.finish().unwrap(), [[2, 4]]);
 }

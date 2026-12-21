@@ -18,7 +18,11 @@ fn main() {
         let x = 2. * f64::from(j);
         let y = 4. * f64::from(i / width % 64);
         let z = 4. * f64::from(i / width / 64);
-        let vx = if j == 0 && active(i) { f64::from(width) } else { 0. };
+        let vx = if j == 0 && active(i) {
+            f64::from(width)
+        } else {
+            0.
+        };
         bodies.insert(
             i + 1,
             SphereState {

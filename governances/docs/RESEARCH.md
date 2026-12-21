@@ -488,3 +488,10 @@ and 8 (four 3 mg forward samples and one 2 mg reverse sample). Require
 zero overlaps and vertical position within 1e-12 m of vacuum flight.
 This tests prescribed transfers alongside canopy and motion, without
 inferring hydrodynamic forces or a distributed execution topology.
+
+On gumpbox-dev at 1d9e3e4, bun run candidate passed all nine combinations
+in benchmarks/world.ts. The 54 paired frames matched, including events,
+and replay passed for each configuration. Each owner pair transferred 60 mg
+net over six ticks. Visibility here means issuing sphere overlap queries.
+Tree counts represent canopy shares. No renderer, distributed worker,
+million-body throughput or field calibration claim follows.

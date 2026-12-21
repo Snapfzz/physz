@@ -288,3 +288,14 @@ model's 2256000 J/kg. Check the boiling instant and offsets of 1, 2256,
 4512 and 4513 s. Keep mass nonnegative throughout. This verifies the
 integration of declared coefficients. The independent NIST comparison
 still governs property acceptance.
+
+### Paired water SDK timing
+
+Run `bun run benchmark:water`. Read `dist/water-sdk-latest.json` after
+a successful run. Protocol 1 for node-wasm-water uses the 600-step
+js-campfire inputs above. Each profile starts first in half of the 10
+warmups and 100 measured pairs. Even pairs (starting at zero) run water@1
+first. The raw arrays pair by index. Times include SDK calls and WASM
+execution. Initialization, reference checks and rendering are excluded.
+Compare matching hardware and Node versions. This workload ends before
+depletion and measures no cooling phase.

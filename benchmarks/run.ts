@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pairStep } from "./thermal.ts";
-import { advance } from "./water-reference.ts";
+import { advance, campfireV2 } from "./water-reference.ts";
 
 const root = new URL("../", import.meta.url);
 const { version } = JSON.parse(
@@ -109,3 +109,49 @@ writeFileSync(
 	new URL("campfire-latest.json", import.meta.url),
 	JSON.stringify(campfire, null, 2) + "\n",
 );
+
+if (process.argv.includes("--water-sdk")) {
+	const { initializeThermal } = await import("../dist/sdk/runtime.js");
+	const sdk = await initializeThermal();
+	const profiles = ["water@1", "water@2"] as const;
+	const batches = { "water@1": [] as number[], "water@2": [] as number[] };
+	const initial = { kg: 1, c: 20 };
+	const endpoints = profiles.map((profile) => {
+		let expected = initial;
+		let actual = initial;
+		for (let tick = 1; tick <= steps; tick++) {
+			expected = profile === "water@1" ? advance(expected, 2400, 20, 1) : campfireV2(expected, 2400);
+			actual = sdk.sample(actual, 2400, 20, 1, profile);
+			for (const key of ["kg", "c"] as const) {
+				const tolerance = 1e-9 + 1e-12 * Math.abs(expected[key]);
+				if (!(Math.abs(actual[key] - expected[key]) <= tolerance))
+					throw Error(`${profile} drift at tick ${tick} in ${key}`);
+			}
+		}
+		return actual;
+	});
+	for (let i = 0; i < warmup + count; i++) {
+		for (const index of i % 2 ? [1, 0] : [0, 1]) {
+			const profile = profiles[index];
+			let state = initial;
+			const start = performance.now();
+			for (let j = 0; j < steps; j++)
+				state = sdk.sample(state, 2400, 20, 1, profile);
+			const ms = (performance.now() - start) / steps;
+			if (state.c !== endpoints[index].c || state.kg !== endpoints[index].kg)
+				throw Error(profile + " endpoint drift");
+			if (i >= warmup) batches[profile].push(ms);
+		}
+	}
+	const results = profiles.map((profile) => {
+		const raw = batches[profile];
+		const sorted = [...raw].sort((a, b) => a - b);
+		return {
+			profile,
+			p50BatchMeanMsPerStep: sorted[Math.ceil(count * 0.5) - 1],
+			p95BatchMeanMsPerStep: sorted[Math.ceil(count * 0.95) - 1],
+			batchMeansMsPerStep: raw,
+		};
+	});
+	writeFileSync("dist/water-sdk-latest.json", JSON.stringify({ ...campfire, backend: "node-wasm-water", results }));
+}

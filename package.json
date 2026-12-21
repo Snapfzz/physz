@@ -24,6 +24,7 @@
     "sdk": "bun packages/sdk/build.ts",
     "playground": "bun run sdk && bun packages/playground/build.ts",
     "benchmark": "bun run eval && node benchmarks/run.ts",
+    "benchmark:water": "bun run eval && bun run sdk && node benchmarks/run.ts --water-sdk",
     "benchmark:cloth": "node benchmarks/cloth-profile.ts",
     "format": "cargo fmt --all && biome format --write packages/sdk packages/playground/*.ts benchmarks/*.ts",
     "lint": "bun benchmarks/sources.ts && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk packages/playground/*.ts benchmarks/*.ts",

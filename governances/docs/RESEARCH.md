@@ -341,3 +341,19 @@ remained 150 mg. Reversing commands preserved each state. Replay matched.
 Duplicate export and inconsistent bed elevations rejected the batch.
 These are synthetic single-World owner boundaries. Independent process
 transport and comparison with observed discharge remain unverified.
+
+## 2026-12-21 · F82 · Rectangular channel
+
+Searched “Lighthill Whitham kinematic waves flood long rivers corrigendum”
+and “HEC Manning hydraulic radius kinematic wave routing”.
+[Lighthill and Whitham](https://courses.physics.ucsd.edu/2018/Fall/physics218a/Whitham_Lighthill_Kinematic%20Waves%201.pdf)
+develop the kinematic approximation. The [HEC-1 manual §3.4.1](https://www.hec.usace.army.mil/publications/ComputerProgramDocumentation/HEC-1_UsersManual_%28CPD-1a%29.pdf#page=41)
+describes its slope assumption. Use the SI form. No correction surfaced
+in this screen. Revisit 2027 Q1.
+
+At 47902ff on gumpbox-dev the [analytic check](../../packages/core/tests/channel.rs)
+used a 4 m wide, 100 m long, 2 m deep reach with n = 0.05. Initial flow
+was 16 m³/s at 1% slope and 8 m³/s at 0.25%. In World the accumulated
+outlet crossed 40 m³ after 3 and 6 one-second steps respectively. Replay,
+mass balance and rejection of an unstable step passed. These synthetic
+checks leave independent hydrograph validation and mesh convergence open.

@@ -504,3 +504,19 @@ Each reach exports from its starting balance. Imports become available at
 the next step. Individual catchment events report gross flows in command
 order. Conversion events report one net change per parcel. Shared storage
 already includes the imports. See the [two-tributary fixture](../../benchmarks/world.ts).
+
+### Rectangular channel
+
+For a fixed clock, replace flowMg with
+`channel: { lengthM: 100, widthM: 4, manningN: 0.05 }`.
+Submit each coupled reach every tick. Use freshwater at 1000 kg/m³.
+Rust divides committed volume by length for wetted area A. Hydraulic
+radius R is A divided by wetted perimeter P. Bed slope S is the elevation
+drop divided by length. Discharge is A R^(2/3) √S / n in m³/s.
+
+The explicit update rejects a Courant number above one, computed with
+celerity (Q/A)(1 + 2 width/(3 P)). Increase tick frequency for that case.
+Wet masses above 2^53 mg and positive exports rounding to zero mg are
+unresolved. Dry reaches export zero. A reach represents one storage cell.
+Outlet accumulation time differs from particle transit time. The approximation
+excludes backwater, flow reversal and overbank spreading.

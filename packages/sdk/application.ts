@@ -250,7 +250,7 @@ export function createApplication(
 		if (disposed || running)
 			throw Error(disposed ? "Disposed" : "Reentrant call");
 	}
-	function release() {
+	function release(resetting: boolean) {
 		if (disposed) return;
 		if (delivering) throw Error("Reentrant dispose");
 		idle();
@@ -264,13 +264,17 @@ export function createApplication(
 			}
 		systems.clear();
 
-		queue.free();
+		try {
+			queue.free();
+		} catch (e) {
+			errors.push(e);
+		}
 		log.length = 0;
+		if (!resetting || errors.length) listeners.clear();
 		if (errors.length) throw new AggregateError(errors, "Disposal failed");
 	}
 	function dispose() {
-		release();
-		listeners.clear();
+		release(false);
 	}
 	function construct() {
 		running = true;
@@ -406,8 +410,13 @@ export function createApplication(
 		},
 		reset() {
 			idle();
-			release();
-			queue = createTimeline();
+			release(true);
+			try {
+				queue = createTimeline();
+			} catch (e) {
+				listeners.clear();
+				throw e;
+			}
 			disposed = false;
 			paused = false;
 			pausedBy = null;

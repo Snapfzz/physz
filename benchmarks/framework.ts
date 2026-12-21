@@ -742,12 +742,14 @@ guarded.dispose();
 {
 	let nestedDispose = () => {};
 	const owner = probe("nested");
-	const app = createApplication(60, [{
-		...owner,
-		create(hz) {
-			return { ...owner.create(hz), dispose: () => nestedDispose() };
+	const app = createApplication(60, [
+		{
+			...owner,
+			create(hz) {
+				return { ...owner.create(hz), dispose: () => nestedDispose() };
+			},
 		},
-	}]);
+	]);
 	nestedDispose = () => app.dispose();
 	const ticks: number[] = [];
 	const unsubscribe = app.onCommit((frame) => ticks.push(frame.tick));
@@ -777,9 +779,15 @@ guarded.dispose();
 			},
 		};
 	};
-	const app = createApplication(60, [failing("child", ["parent"]), failing("parent")]);
-	assert.throws(() => app.reset(), (e) =>
-		e instanceof AggregateError && e.errors.map((x) => x.message).join() === "child,parent",
+	const app = createApplication(60, [
+		failing("child", ["parent"]),
+		failing("parent"),
+	]);
+	assert.throws(
+		() => app.reset(),
+		(e) =>
+			e instanceof AggregateError &&
+			e.errors.map((x) => x.message).join() === "child,parent",
 	);
 	assert.throws(() => app.step(), /Disposed/);
 	app.dispose();

@@ -391,6 +391,12 @@ fn motion_sample_oracle() {
                         let mut data = vec![0., 0., 0., 0.25, 0., 0., 0., 0.];
                         data.extend([x as f64, 1., 0., 0.25, vx as f64, vy as f64, 0., g as f64]);
                         assert_eq!(motion_pairs(&data, 1, 1).unwrap(), [0, 1]);
+                        let rows = data.as_chunks::<8>().0;
+                        let a = MotionPage::new(5, 3, 1, &rows[..1]).unwrap();
+                        let b = MotionPage::new(5, 7, 1, &rows[1..]).unwrap();
+                        assert_eq!(MotionPage::candidates(5, 1, &[a, b], 1).unwrap(), [[3, 7]]);
+                        let found = a.dependencies((&[9], &rows[..1]), &b, (&[4], &rows[1..]), 1);
+                        assert_eq!(found.unwrap(), [[4, 9]]);
                     }
                 }
             }

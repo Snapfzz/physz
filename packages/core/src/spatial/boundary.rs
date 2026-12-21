@@ -356,11 +356,17 @@ impl MotionPage {
 #[test]
 fn motion_pages_v1() {
     for line in include_str!("../../../../benchmarks/fixtures/motion-wake-v1.txt").lines() {
-        let v: Vec<f64> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
         let hz = v[0] as u32;
         let rows = v[5..].as_chunks::<8>().0;
         if rows.len() != 2 {
-            assert_eq!(MotionPage::new(9, 0, hz, rows).is_some(), v[4] == 1. && !rows.is_empty());
+            assert_eq!(
+                MotionPage::new(9, 0, hz, rows).is_some(),
+                v[4] == 1. && !rows.is_empty()
+            );
             continue;
         }
         let a = MotionPage::new(9, 0, hz, &rows[..1]).unwrap();

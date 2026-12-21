@@ -22,7 +22,7 @@
     "visual": "node benchmarks/visual.ts",
     "water:check": "bun run sdk && node benchmarks/release.ts --water-only",
     "release:check": "bun run candidate && node benchmarks/release.ts",
-    "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/sdk-load.ts && node benchmarks/budget.ts",
+    "candidate": "bun run check && bun run native --mixed && bun run parity && bun benchmarks/candidate.ts && node benchmarks/sdk-load.ts && node benchmarks/budget.ts",
     "sdk": "bun packages/sdk/build.ts",
     "playground": "bun run sdk && bun packages/playground/build.ts",
     "benchmark": "bun run eval && node benchmarks/run.ts",

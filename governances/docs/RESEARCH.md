@@ -2556,7 +2556,13 @@ are 13 m apart along (13, 0, 0), (0, 13, 0) and (5, 0, 12) m for spheres
 of radius 6.5 m. The first and third directions couple through their shared
 x component. Each fixture requires a contact with both x and z components.
 At the same tolerances ordinary projection accepted 22 cases and late
-relaxation accepted all 40. Adapter parity remains open.
+relaxation accepted all 40.
+
+Run `bun run sdk` then `bun run native --mixed`. The Rust test exports all
+80 inputs and full reference rows after a 60 Hz step across three owners.
+The WASM SDK and native C ABI matched every field within 1e-10 absolute
+error on gumpbox-dev. These checks exercise the packed contact boundary.
+Unity, Godot and Unreal host paths remain open.
 
 ### F93 measured propagation protocol
 

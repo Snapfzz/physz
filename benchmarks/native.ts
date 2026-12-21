@@ -23,3 +23,36 @@ run(
 	binary,
 );
 run(binary);
+
+if (process.argv.includes("--mixed")) {
+	const { contactStep } = await import("../dist/sdk/bindings.js");
+	const output = execFileSync(
+		"cargo",
+		[
+			"test",
+			"-p",
+			"physz-core",
+			"--lib",
+			"export_mixed_rows",
+			"--",
+			"--ignored",
+			"--nocapture",
+		],
+		{ encoding: "utf8", maxBuffer: 8 * 1024 * 1024 },
+	);
+	const cases = output.split("\n").filter((line) => line.startsWith("MIXED "));
+	if (cases.length !== 80) throw new Error("Missing mixed contact fixtures");
+	const input = cases.map((line, i) => {
+		const [rows, expected]: [number[], number[]] = JSON.parse(line.slice(6));
+		const actual = new Float64Array(rows);
+		contactStep(actual, 60, 65536);
+		if (
+			actual.length !== expected.length ||
+			!actual.every((x, j) => Math.abs(x - expected[j]) < 1e-10)
+		)
+			throw new Error(`WASM mixed contact mismatch at case ${i}`);
+		return [rows.length, ...rows, ...expected].join(" ");
+	});
+	execFileSync(binary, ["--mixed"], { input: input.join("\n") });
+	console.log("80 mixed contact networks matched Rust, WASM and C");
+}

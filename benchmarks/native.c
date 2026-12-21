@@ -672,7 +672,21 @@ static void check_motion_split(void) {
     for(int i=0;i<2;i++) assert(physz_v1_motion_destroy(h[i])==PHYSZ_OK);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--mixed")) {
+        double input[1620], expected;
+        for (int i = 0; i < 80; i++) {
+            unsigned len;
+            assert(scanf("%u", &len) == 1 && len <= 1620 && len && len % 10 == 0);
+            for (unsigned j = 0; j < len; j++) assert(scanf("%lf", &input[j]) == 1);
+            assert(physz_v1_contact_step(input, len, 60, 65536) == PHYSZ_OK);
+            for (unsigned j = 0; j < len; j++) {
+                assert(scanf("%lf", &expected) == 1);
+                assert(fabs(input[j] - expected) < 1e-10);
+            }
+        }
+        return 0;
+    }
     check_motion_split();
     check_motion_transfer();
     check_shot();

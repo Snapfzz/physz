@@ -2,15 +2,22 @@ use super::{Constraint, normal, project, unresolved};
 
 #[test]
 fn mixed_projection() {
-    check_projection(false);
+    check_projection(false, false);
 }
 
 #[test]
 fn mixed_oblique_projection() {
-    check_projection(true);
+    check_projection(true, false);
 }
 
-fn check_projection(oblique: bool) {
+#[test]
+#[ignore = "exports rows for the native and WASM parity benchmark"]
+fn export_mixed_rows() {
+    check_projection(false, true);
+    check_projection(true, true);
+}
+
+fn check_projection(oblique: bool, export: bool) {
     let mut counts = [0; 4];
     for seed in 1..=40_u32 {
         let mut state = seed;
@@ -63,6 +70,23 @@ fn check_projection(oblique: bool) {
         }
         if oblique {
             assert!(bonds.iter().any(|(_, n)| n[0] != 0. && n[2] != 0.));
+        }
+        if export {
+            let mut rows = Vec::new();
+            for (i, site) in sites.iter().enumerate() {
+                rows.extend([(i + 1) as f64, (i % 3) as f64]);
+                rows.extend(site);
+                rows.push(masses[i]);
+                rows.extend(initial[i]);
+            }
+            let input = rows.clone();
+            super::ContactExchange::step_rows(&mut rows, 60, 65536).unwrap();
+            for (row, expected) in rows.chunks_exact(10).zip(&target) {
+                for k in 0..3 {
+                    assert!((row[7 + k] - expected[k]).abs() < 1e-7);
+                }
+            }
+            println!("MIXED [{input:?},{rows:?}]");
         }
         let solve = |accelerate: bool| {
             let mut v = initial.clone();

@@ -575,11 +575,11 @@ export function replay(
 
 /** Rebuild a fixed-step application from tick zero, including pending
  * commands. Caller owns the returned instance and must dispose it. */
-export function restoreApplication(
-	create: () => Application,
+export function restoreApplication<T extends Application>(
+	create: () => T,
 	record: Recording,
 	committed: Frame,
-): Application {
+): T {
 	const expected = JSON.stringify(copy(committed));
 	return rebuild(create, record, undefined, undefined, expected);
 }
@@ -598,8 +598,8 @@ function runReplay(
 	}
 }
 
-function rebuild(
-	create: () => Application,
+function rebuild<T extends Application>(
+	create: () => T,
 	{ ticks, identity, commands }: Recording,
 	observe?: (frame: Frame) => void,
 	expected?: readonly Frame[],

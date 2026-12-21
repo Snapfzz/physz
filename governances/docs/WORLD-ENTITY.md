@@ -20,7 +20,7 @@ The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executa
 
 ## Portable description v2
 
-Import `resolveWorld`, `createWorld`, `replayWorld`, `verifyWorldReplay` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
+Import `resolveWorld`, `createWorld`, `restoreWorld`, `replayWorld`, `verifyWorldReplay` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
 
 - Both modes require schemaVersion 2, id, profile, mode and entities. The two immutable profiles are `earth-vacuum@1` and `zero-gravity@1`. They provide SI units, right-handed Y-up coordinates, vacuum, unbounded space and gravity of −9.81 or 0 m/s² on Y. Normalize host coordinates before calling the decoder. The SDK passes the exact revision to Rust `physz_core::profile_gravity` through WASM for both modes. Native hosts can call `physz_v1_profile_gravity` with 1–64 bytes excluding the string terminator. On success the output is signed Y acceleration in m/s². On rejection the output stays unchanged. The complete v2 document decoder remains in TypeScript.
 - Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. `free-flight@1` and `thermal-pairs@1` use empty configs. For dynamic spheres, [sphere-contact@1](#world-sphere-contact) accepts a pair limit. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
@@ -1203,3 +1203,33 @@ acceleration in m/s² as the final argument to `step_islands_accelerated`,
 `step_rows_accelerated`, `physz_v1_contact_step_accelerated` or the
 optional fourth argument of `contactStep`. Existing calls default to zero.
 Contacts are sampled only at tick start, so fast objects may tunnel.
+
+## Recover a fixed-step world
+
+Save the exact definition, recording and committed frame together between steps.
+Use the same SDK build and field revisions when resuming. After SDK initialization:
+
+```ts
+import { restoreWorld } from "./dist/sdk/world.js";
+
+const saved = JSON.stringify({
+  definition: input,
+  log: world.recording(),
+  frame: world.readState(),
+});
+const { definition, log, frame } = JSON.parse(saved);
+const resumed = restoreWorld(definition, log, frame);
+try {
+  const shot = resumed.handle("shot"); // For the flight example
+  console.log(resumed.read(shot));
+} finally {
+  resumed.dispose();
+}
+```
+
+The original world remains owned by the caller. Reacquire handles even for
+unchanged generations. Recovery rebuilds providers and replays the log from
+tick zero, then compares the complete frame before returning. Commands beyond
+that tick remain queued. Do not resubmit them. The replay bounds are 1,000,000
+ticks and 65,536 recorded commands. Elapsed dispatch is unsupported because
+a committed frame does not capture the fractional clock remainder.

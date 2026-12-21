@@ -4,6 +4,7 @@ import {
 	type Plugin,
 	type Recording,
 	replay,
+	restoreApplication,
 	type Value,
 	verifyReplay,
 } from "./application.js";
@@ -1729,8 +1730,28 @@ export function verifyWorldReplay(
 }
 
 export function createWorld(input: Simulation) {
+	return openWorld(input);
+}
+
+/** Replay a fixed-step log into a live world. Reacquire handles on the result. */
+export function restoreWorld(
+	input: Simulation,
+	record: Recording,
+	committed: Frame,
+) {
+	return openWorld(input, { record, committed });
+}
+
+function openWorld(
+	input: Simulation,
+	recovery?: { record: Recording; committed: Frame },
+) {
 	const { config, apply, create, partition, feedback } = prepare(input);
-	const app = create();
+	if (recovery)
+		requireAt(config.definition.clock.dispatch === "fixed", "clock.dispatch");
+	const app = recovery
+		? restoreApplication(create, recovery.record, recovery.committed)
+		: create();
 	let handles = new WeakSet<Handle>();
 	const state = () => app.readState().state.entities as Snapshot;
 	function read(handle: Handle) {

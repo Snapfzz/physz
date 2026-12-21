@@ -32,6 +32,7 @@ import {
 	type Entity,
 	replayWorld,
 	resolveWorld,
+	restoreWorld,
 	type Simulation,
 	verifyWorldReplay,
 	WorldInputError,
@@ -301,6 +302,49 @@ assert.deepEqual(
 );
 const persisted = JSON.parse(JSON.stringify(registry.recording()));
 assert.deepEqual(replayWorld(input, persisted), registry.readState());
+{
+	const snapshot = JSON.parse(JSON.stringify(registry.readState()));
+	const original = registry.handle("shot");
+	const resumed = restoreWorld(input, persisted, snapshot);
+	assert.throws(() => resumed.read(original));
+	assert.equal(resumed.handle("shot").generation, 2);
+	const reference = createWorld(input);
+	reference.step([{ remove: reference.handle("shot") }, { insert: sphere }]);
+	reference.step([{ remove: reference.handle("shot") }]);
+	const pending = restoreWorld(
+		input,
+		{ ...reference.recording(), ticks: 1 },
+		snapshot,
+	);
+	assert.deepEqual(pending.step(), reference.readState());
+	assert.throws(() => pending.handle("shot"));
+	assert.deepEqual(
+		resumed.step([{ remove: resumed.handle("shot") }]),
+		reference.readState(),
+	);
+	assert.deepEqual(resumed.recording(), reference.recording());
+	assert.throws(
+		() => restoreWorld(input, persisted, { ...snapshot, tick: 0 }),
+		/diverged/,
+	);
+	assert.throws(
+		() =>
+			restoreWorld(
+				{ ...input, profile: "zero-gravity@1" },
+				persisted,
+				snapshot,
+			),
+		/mismatch/,
+	);
+	invalidAt("clock.dispatch", () =>
+		restoreWorld(
+			{ ...input, clock: { hz: 120, dispatch: "elapsed" } },
+			persisted,
+			snapshot,
+		),
+	);
+	for (const world of [resumed, pending, reference]) world.dispose();
+}
 for (const value of [null, [], false, {}, [null]]) {
 	const damaged = structuredClone(persisted);
 	damaged.commands[0].value = value;
@@ -1490,6 +1534,10 @@ try {
 		expected,
 	);
 	assert.deepEqual(replayWorld(parcelWorld, coupled.recording()), next);
+	const recoveredLedger = restoreWorld(parcelWorld, coupled.recording(), next);
+	assert.deepEqual(recoveredLedger.parcelCounts(), coupled.parcelCounts());
+	assert.deepEqual(recoveredLedger.step(), coupled.step());
+	recoveredLedger.dispose();
 	coupled.reset();
 	assert.deepEqual(coupled.readState(), initial);
 	assert.deepEqual(coupled.parcelCounts(), counts);

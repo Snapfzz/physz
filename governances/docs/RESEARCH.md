@@ -801,3 +801,15 @@ were −22.662 (dra173), −21.524 (dra180), −20.340 (gwn173) and −16.624
 alone cannot resolve these failures. These shared-input comparisons cannot
 identify instrument error. Keep the measured global reference and original
 thresholds pending independent calibration and timing evidence.
+
+## 2026-12-21 · F71 · Interval balance ownership
+
+Retain the existing constant-area arithmetic and operation order from d0784b6.
+This migration changes the implementation owner only. No calibration or new
+physical model was introduced. The [ten reference rows](../../benchmarks/fixtures/storage-v1.txt)
+passed the TypeScript baseline at 662ca2e and the shared Rust implementation
+at 3ad17e0 via Rust, WASM and C on gumpbox-dev. Compare final and signed
+change in m³ within 1e-12. Rejections cover overdraw, negative rain, zero
+area and intermediate or final overflow. Reproduce with `bun run candidate`.
+These are arithmetic checks. Field validation, gauge representativeness and
+independent scientific review remain open under Environment in [MODELS](MODELS.md).

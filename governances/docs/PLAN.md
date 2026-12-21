@@ -149,7 +149,7 @@ Future research includes full fluid dynamics, soft bodies, optics, electromagnet
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
-| F71 | Integrate regional water storage over successive intervals | F32,F36,F58 | OBS-1, WEATHER-2 | [Manual and gauge budgets, threshold crossing and replay](../../benchmarks/environment.ts) |
+| F71 | Integrate regional water storage over successive intervals | F32,F36,F58 | OBS-1, WEATHER-2 | [Rust, WASM and C interval balance](../../benchmarks/fixtures/storage-v1.txt), [SDK gauge coverage, rollback and replay](../../benchmarks/environment.ts) |
 | F72 | Detect transitions between committed measurements | F12,F55 | OBS-2, OBS-3 | [Observer independence](../../benchmarks/environment.ts) |
 | F73 | Compare elevations across the same recorded world | F33,F61,F71,F72 | OBS-4 | [Threshold, intervention provenance, replay, reset and datum checks](../../benchmarks/environment.ts) |
 

@@ -186,6 +186,8 @@ console.log(simulation.readState().state.reach);
 simulation.dispose();
 ```
 
+The SDK selects the station and integrates rainfall for each interval. Rust computes the final volume and signed change. Native callers can use `physz_v1_storage_balance` with seven doubles in order — area (m²), initial volume (m³), rain (mm), upstream inflow, runoff, infiltration and evaporation (all m³). Supply positive loss magnitudes. On success the two outputs are final volume and signed change in m³. A rejected interval leaves both outputs untouched.
+
 Each half-second uses only its share of the rate. The final volume is 99.0002 m³. A `totalMm` reading must fit wholly within one tick because its timing inside the accumulation period is unknown. For coarse historical totals use `rainfall` and `waterBalance` over the full measurement interval.
 
 ### Compare a temperature with an empirical climate range

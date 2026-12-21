@@ -106,3 +106,24 @@ fn block_accelerates_then_stops_inside_the_step() {
     let rest = ledger.slide(&ids, &[3., 4., 1.75, 10.], 1).unwrap();
     assert_eq!(rest[..2], [0, 0]);
 }
+
+#[test]
+fn shared_slope_layout() {
+    let cases = include_str!("../../../benchmarks/fixtures/slope-v1.txt");
+    assert_eq!(cases.lines().count(), 6);
+    for line in cases.lines() {
+        let row: Vec<f64> = line
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let actual = physz_core::slope::balance(row[..10].try_into().unwrap());
+        if row.len() == 10 {
+            assert!(actual.is_none());
+            continue;
+        }
+        assert_eq!(row.len(), 14);
+        for (i, v) in actual.unwrap().iter().enumerate() {
+            assert!((v - row[10 + i]).abs() <= if i == 3 { 1e-12 } else { 1e-9 });
+        }
+    }
+}

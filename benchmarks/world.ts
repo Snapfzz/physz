@@ -8,6 +8,7 @@ import {
 	motionPairs,
 	registryEdit,
 	routeRegions,
+	slopeBalance,
 	spherePairs,
 	thermalPair,
 	wakeRegions,
@@ -2037,6 +2038,23 @@ function arrivalAtFortyCubicMetres(dropMm: string) {
 }
 assert.equal(arrivalAtFortyCubicMetres("1000"), 3);
 assert.equal(arrivalAtFortyCubicMetres("250"), 6);
+
+const slopeCases = readFileSync("benchmarks/fixtures/slope-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(slopeCases.length, 6);
+for (const line of slopeCases) {
+	const values = Float64Array.from(line.split(" ").map(Number));
+	const solve = () => slopeBalance(values.slice(0, 10));
+	if (values.length === 10) assert.throws(solve, /Unresolved slope/);
+	else {
+		const result = solve();
+		assert.equal(result.length, 4);
+		result.forEach((v, i) =>
+			assert(Math.abs(v - values[10 + i]) <= (i === 3 ? 1e-12 : 1e-9)),
+		);
+	}
+}
 
 const hillside = createWorld(input);
 try {

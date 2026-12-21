@@ -1160,6 +1160,23 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_slope_balance(
+        input: *const [f64; 10],
+        out: *mut [f64; 4],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller provides ten initialized input doubles.
+            let row = unsafe { input.read() };
+            let result = physz_core::slope::balance(row).ok_or(Error::Step)?;
+            // SAFETY: caller provides four writable doubles.
+            unsafe { out.write(result) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_sweep_radius(
         input: *const [f64; 8],
         out: *mut [f64; 3],

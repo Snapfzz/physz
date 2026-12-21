@@ -71,3 +71,36 @@ impl Slope {
         })
     }
 }
+
+/// Shared slope-v1 layout for the WASM and native bindings.
+pub fn balance(values: [f64; 10]) -> Option<[f64; 4]> {
+    let [
+        rise_m,
+        run_m,
+        vertical_depth_m,
+        bulk_density_kg_m3,
+        friction_deg,
+        cohesion_pa,
+        root_cohesion_pa,
+        surcharge_pa,
+        gravity,
+        pressure,
+    ] = values;
+    let b = Slope {
+        rise_m,
+        run_m,
+        vertical_depth_m,
+        bulk_density_kg_m3,
+        friction_deg,
+        cohesion_pa,
+        root_cohesion_pa,
+        surcharge_pa,
+    }
+    .evaluate(gravity, pressure)?;
+    Some([
+        b.effective_normal_pa,
+        b.driving_pa,
+        b.resistance_pa,
+        b.factor,
+    ])
+}

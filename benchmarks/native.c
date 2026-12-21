@@ -1064,6 +1064,24 @@ int main(void) {
     }
     assert(feof(rows) && count==11);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/slope-v1.txt","r");
+    assert(rows);
+    count = 0;
+    while(fgets(line,sizeof line,rows)){
+        double data[64], result[4]={999,999,999,999};
+        unsigned size=0;
+        int used=0;
+        for(char *p=line;size<64 && sscanf(p,"%lf%n",&data[size],&used)==1;p+=used) size++;
+        assert(size==10 || size==14);
+        assert(physz_v1_slope_balance(NULL,result)==PHYSZ_POINTER);
+        assert(physz_v1_slope_balance(data,NULL)==PHYSZ_POINTER);
+        assert(physz_v1_slope_balance(data,result)==(size==10 ? PHYSZ_STEP : PHYSZ_OK));
+        for(int i=0;i<4;i++)
+            assert(size==10 ? result[i]==999 : fabs(result[i]-data[10+i])<=(i==3 ? 1e-12 : 1e-9));
+        count++;
+    }
+    assert(count==6);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/hydrostatic-v1.txt","r");
     assert(rows);
     count = 0;

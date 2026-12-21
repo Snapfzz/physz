@@ -163,6 +163,11 @@ PhysZStatus physz_v1_route_regions(const uint32_t *data, uint32_t length,
 PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
 /* Relative start XYZ, end XYZ, start and end radii in metres. */
 PhysZStatus physz_v1_sweep_radius(const double input[8], double out[3]);
+/* Infinite slope: rise, run, vertical depth (m), bulk density (kg/m3),
+   friction angle (deg), cohesion, root cohesion, surcharge (Pa), gravity
+   (m/s2), pore pressure (Pa). Output: effective normal, driving shear,
+   resistance (Pa), then dimensionless factor. PHYSZ_STEP preserves out. */
+PhysZStatus physz_v1_slope_balance(const double input[10], double out[4]);
 /* Relative displacement XYZ, normal correction XYZ (m), friction coefficient. */
 PhysZStatus physz_v1_friction(const double input[7], double out[3]);
 /* N, XYZ metres, inverse kg, then (i,j,rest metres,stiffness). Output 3N doubles. */

@@ -15,6 +15,17 @@ enum {
 /* Pointers must be aligned, live, non-overlapping and valid for the call.
    Handles belong to the creating thread. Zero is never a live handle. */
 PhysZStatus physz_negotiate(uint32_t minimum, uint32_t maximum, uint32_t *selected);
+/* Suspended bag. Mass 15..100 kg, spring (0,10000] /s^2, damping (0,200] /s.
+   Strike impulse (0,60] N s, height 0.92..1.48 m below pivot, offset +/-0.09 m.
+   Advance 0..240 ticks at 240 Hz, zero reads state. Output swing and twist (rad),
+   dent, peak dent, center x/y, strike height and offset (m). Displacement returns
+   local x offset in m for a local point in m. Errors leave state and outputs intact.
+   Destroy on the creating thread. */
+PhysZStatus physz_v1_bag_create(double mass, double spring, double damping, PhysZHandle *out);
+PhysZStatus physz_v1_bag_strike(PhysZHandle id, double impulse, double height, double offset);
+PhysZStatus physz_v1_bag_advance(PhysZHandle id, uint32_t ticks, double out[8]);
+PhysZStatus physz_v1_bag_displacement(PhysZHandle id, double x, double y, double z, double *out);
+PhysZStatus physz_v1_bag_destroy(PhysZHandle id);
 /* 1 sphere (radius,0,0), 2 box (full lengths). Source 0 none (value=0),
    1 kg, 2 kg/m^3. spin 0/1. Output m^3, kg, Ixx/Iyy/Izz in kg m^2.
    Unrequested outputs are zero. Invalid inputs return PHYSZ_PRESET without writing. */

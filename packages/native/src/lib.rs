@@ -1,4 +1,4 @@
-//! Thread-affine native thermal worlds. Only the C boundary handles raw pointers.
+//! Thread-affine native simulations. Only the C boundary handles raw pointers.
 use physz_replay::world::ThermalWorld;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -20,6 +20,7 @@ enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 thread_local! {
+    static BAGS: RefCell<HashMap<u64, physz_core::bag::Bag>> = RefCell::new(HashMap::new());
     static MOTION:RefCell<HashMap<u64,physz_thermal::WorldState>>=RefCell::new(HashMap::new());
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
     static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
@@ -47,6 +48,83 @@ fn check<T>(p: *const T) -> Result<()> {
 #[allow(unsafe_code)]
 mod ffi {
     use super::*;
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_bag_create(
+        mass: f64,
+        spring: f64,
+        damping: f64,
+        out: *mut u64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let bag = physz_core::bag::Bag::new(mass, spring, damping).map_err(|_| Error::Preset)?;
+            let id = NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+                .map_err(|_| Error::Limit)?;
+            BAGS.with_borrow_mut(|all| all.insert(id, bag));
+            // SAFETY: caller provides a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_bag_strike(id: u64, impulse: f64, height: f64, offset: f64) -> i32 {
+        boundary(|| {
+            BAGS.with_borrow_mut(|all| {
+                all.get_mut(&id)
+                    .ok_or(Error::Handle)?
+                    .strike(impulse, height, offset)
+                    .map_err(|_| Error::Step)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_bag_advance(id: u64, ticks: u32, out: *mut f64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            BAGS.with_borrow_mut(|all| {
+                let state = all
+                    .get_mut(&id)
+                    .ok_or(Error::Handle)?
+                    .advance(ticks)
+                    .ok_or(Error::Limit)?;
+                // SAFETY: caller provides eight writable doubles.
+                unsafe { out.cast::<[f64; 8]>().write(state) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_bag_displacement(
+        id: u64,
+        x: f64,
+        y: f64,
+        z: f64,
+        out: *mut f64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            BAGS.with_borrow(|all| {
+                let dx = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .displacement(x, y, z)
+                    .ok_or(Error::Step)?;
+                // SAFETY: caller provides a writable double.
+                unsafe { out.write(dx) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_bag_destroy(id: u64) -> i32 {
+        boundary(|| BAGS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
+    }
 
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_motion_create(out: *mut u64) -> i32 {

@@ -16,7 +16,49 @@ static int32_t compare_frame(void *opaque, uint32_t tick) {
     return tick == check->fault ? -1 : tick != check->mismatch;
 }
 
+static void *foreign_bag(void *handle) {
+    PhysZHandle id = *(PhysZHandle *)handle;
+    double state[8];
+    assert(physz_v1_bag_advance(id, 1, state) == PHYSZ_INVALID_HANDLE);
+    assert(physz_v1_bag_destroy(id) == PHYSZ_INVALID_HANDLE);
+    return NULL;
+}
+
+static void check_bag(void) {
+    PhysZHandle id = 0, other = 0;
+    double state[8] = {-1}, dx = -1;
+    assert(physz_v1_bag_create(35, NAN, 46, &id) == PHYSZ_PRESET && id == 0);
+    assert(physz_v1_bag_create(35, 900, 46, NULL) == PHYSZ_POINTER);
+    assert(physz_v1_bag_create(35, 900, 46, &id) == PHYSZ_OK);
+    assert(physz_v1_bag_create(35, 900, 46, &other) == PHYSZ_OK && id != other);
+    pthread_t thread;
+    assert(pthread_create(&thread, NULL, foreign_bag, &id) == 0);
+    assert(pthread_join(thread, NULL) == 0);
+    assert(physz_v1_step(id) == PHYSZ_INVALID_HANDLE);
+    assert(physz_v1_bag_strike(id, 36, 1.2, 0.04) == PHYSZ_OK);
+    assert(physz_v1_bag_strike(id, 36, 1.2, 0.1) == PHYSZ_STEP);
+    assert(physz_v1_bag_advance(id, 1, NULL) == PHYSZ_POINTER);
+    assert(physz_v1_bag_advance(id, 241, state) == PHYSZ_LIMIT && state[0] == -1);
+    assert(physz_v1_bag_advance(id, 1, state) == PHYSZ_OK);
+    double angle = 36*1.2/(35*1.5681)*(1-0.58/240)/240;
+    double twist = 36*0.04/(35*0.0162)*(1-3.0/240)/240;
+    double dent = 3.6*(1-46.0/240)/240;
+    double expected[] = {angle, twist, dent, dent, 1.2*sin(angle), -1.2*cos(angle), 1.2, 0.04};
+    for (int i = 0; i < 8; i++) assert(fabs(state[i] - expected[i]) < 1e-12);
+    assert(physz_v1_bag_displacement(id, NAN, 0, 0, &dx) == PHYSZ_STEP && dx == -1);
+    assert(physz_v1_bag_displacement(id, -0.18, -1.2, 0.04, &dx) == PHYSZ_OK);
+    assert(fabs(dx - dent) < 1e-12);
+    assert(physz_v1_bag_advance(other, 0, state) == PHYSZ_OK && state[2] == 0);
+    assert(physz_v1_bag_destroy(other) == PHYSZ_OK);
+    for (int i = 0; i < 20; i++) assert(physz_v1_bag_advance(id, 240, state) == PHYSZ_OK);
+    assert(fabs(state[0]) < 0.01 && fabs(state[2]) < 0.0001);
+    assert(physz_v1_bag_destroy(id) == PHYSZ_OK);
+    assert(physz_v1_bag_destroy(id) == PHYSZ_INVALID_HANDLE);
+    assert(physz_v1_bag_strike(id, 36, 1.2, 0) == PHYSZ_INVALID_HANDLE);
+}
+
 int main(void) {
+    check_bag();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);
     double v[11], out[5];

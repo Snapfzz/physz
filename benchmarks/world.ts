@@ -997,6 +997,10 @@ assert.deepEqual(bridge.advance(zones, start, 2), {
 		{ a: "2", b: "3", owner: 2 },
 	],
 });
+linked.step([{ disconnect: "bridge" }]);
+const separated = [true, true, false, false, false];
+assert.deepEqual(bridge.advance(zones, start, 2).active, separated);
+assert.deepEqual(linked.sphereWakePlan(zones, start, 2).active, separated);
 linked.dispose();
 const seam = createWorld({
 	...input,

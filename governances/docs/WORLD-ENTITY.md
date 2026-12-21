@@ -266,7 +266,15 @@ boolean seed per region. For example, a host can seed regions affected by
 an external load. The result contains `contacts` in the same order as
 `sphereOverlaps` and an `active` mask in region order. A contact chain
 from A through B to C activates all three if A is seeded. Recompute after
-changes to membership, geometry or loads.
+changes to membership, geometry, links or loads.
+
+The SDK supplies current thermal links alongside contact edges to Rust
+`wake_regions` for both queries and the resident router. A thermal endpoint
+outside the sphere partition maps to an always-active external region.
+Thermal edges consume no contact budget and receive no collision owner.
+Seed regions with changing internal heat sources explicitly. A removed
+link stops transmitting activation on the next committed snapshot.
+The low-level `route_regions` call alone only sees its supplied contacts.
 
 The query includes static spheres, so a shared static fixture may activate
 extra regions. It does not advance the world or disable any solver. An

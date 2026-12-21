@@ -806,7 +806,10 @@ guarded.dispose();
 	target.app.reset();
 	assert.deepEqual(punch(), first);
 	target.dispose();
-	assert.throws(() => mechanics(sdk, () => source).bag(35, "test@2"), /Unknown material/);
+	assert.throws(
+		() => mechanics(sdk, () => source).bag(35, "test@2"),
+		/Unknown material/,
+	);
 	const sand = { ...materials()("loose@1") };
 	if (sand.kind !== "sand") throw Error("Expected sand");
 	const shot = mechanics(sdk, () => sand).shot(42, 98, "loose@1");
@@ -831,6 +834,9 @@ guarded.dispose();
 	assert.deepEqual(trace, ["-consumer", "-owner", "owner", "consumer"]);
 	app.dispose();
 	trace.length = 0;
-	assert.throws(() => createApplication(60, [consumer, probe("owner")]), /Missing provider/);
+	assert.throws(
+		() => createApplication(60, [consumer, probe("owner")]),
+		/Missing provider/,
+	);
 	assert.deepEqual(trace, []);
 }

@@ -135,7 +135,7 @@ export function thermal(sdk: Pick<SDK, "create">, json: string): Plugin {
 
 export function mechanics(sdk: SDK, resolve = materials()) {
 	function shot(angleDegrees: number, impulseNs: number, key: string) {
-		const material = resolve(key);
+		const material = materials([resolve(key)])(key);
 		if (material.kind !== "sand") throw Error("Expected sand");
 		const surface = material;
 		let model: ReturnType<SDK["launchOnSand"]>;
@@ -173,7 +173,7 @@ export function mechanics(sdk: SDK, resolve = materials()) {
 		};
 	}
 	function bag(massKg: number, key = "leather@1") {
-		const material = resolve(key);
+		const material = materials([resolve(key)])(key);
 		if (material.kind !== "bag") throw Error("Expected padding");
 		const padding = material;
 		let model: ReturnType<SDK["suspendedBag"]>;

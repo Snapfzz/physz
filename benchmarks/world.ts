@@ -2405,6 +2405,7 @@ for (const [index, spacingM] of [1, 0.5, 0.25, 0.125].entries()) {
 }
 
 const strictClosure = process.argv.includes("--require-solar-closure");
+const timing = process.argv.includes("--solar-timing");
 const results = [];
 const limits = { minimumSamples: 40, absoluteBiasWm2: 20, maeWm2: 35 };
 const baselineBias = new Map<string, number>([
@@ -2439,6 +2440,7 @@ for (const [site, source, ordinal, start, stride] of [
 	const net = readFileSync(`${prefix}-net.txt`, "utf8").trim().split("\n");
 	assert.equal(net.length, readings.length);
 	const stationResiduals: number[] = [];
+	const timingRows: number[][] = [];
 	assert.equal(zenith.length, readings.length);
 	const differences: number[] = [];
 	let maxDelta = 0;
@@ -2480,29 +2482,40 @@ for (const [site, source, ordinal, start, stride] of [
 			albedo: 0,
 			outgoingWm2: 0,
 		};
-		const app = createWorld({
-			...irradiated,
-			clock: { hz: 1, dispatch: "fixed" },
-			solar,
-		});
-		try {
-			const { incidentJ } = app.step().events[0].event as { incidentJ: number };
-			residuals.push(incidentJ - global);
-			const [h, m, up, qu, shortwave, qs] = net[index].split(" ").map(Number);
-			assert.equal(h, hour);
-			assert.equal(m, minute);
-			if (qu === 0 && qs === 0)
-				differences.push(Math.abs(incidentJ - up - shortwave));
-			const angle = zenith[index];
-			assert(angle >= 0 && angle <= 90);
-			const projected =
-				directNormalWm2 * Math.cos((angle * Math.PI) / 180) +
-				diffuseHorizontalWm2;
-			stationResiduals.push(projected - global);
-			maxDelta = Math.max(maxDelta, Math.abs(incidentJ - projected));
-		} finally {
-			app.dispose();
-		}
+		const incident = (offset: number) => {
+			const app = createWorld({
+				...irradiated,
+				clock: { hz: 1, dispatch: "fixed" },
+				solar: {
+					...solar,
+					startUnixS: solar.startUnixS + offset,
+					endUnixS: endUnixS + offset,
+				},
+			});
+			try {
+				const { incidentJ } = app.step().events[0].event as { incidentJ: number };
+				assert.ok(Number.isFinite(incidentJ));
+				return incidentJ;
+			} finally {
+				app.dispose();
+			}
+		};
+		const incidentJ = incident(0);
+		if (timing)
+			timingRows.push([incident(-60) - global, incident(60) - global]);
+		residuals.push(incidentJ - global);
+		const [h, m, up, qu, shortwave, qs] = net[index].split(" ").map(Number);
+		assert.equal(h, hour);
+		assert.equal(m, minute);
+		if (qu === 0 && qs === 0)
+			differences.push(Math.abs(incidentJ - up - shortwave));
+		const angle = zenith[index];
+		assert(angle >= 0 && angle <= 90);
+		const projected =
+			directNormalWm2 * Math.cos((angle * Math.PI) / 180) +
+			diffuseHorizontalWm2;
+		stationResiduals.push(projected - global);
+		maxDelta = Math.max(maxDelta, Math.abs(incidentJ - projected));
 	}
 	assert.equal(residuals.length + excluded.length, 49);
 	const mean = (values: number[]) =>
@@ -2510,6 +2523,23 @@ for (const [site, source, ordinal, start, stride] of [
 	const bias = mean(residuals);
 	const mae = mean(residuals.map(Math.abs));
 	const id = site + ordinal;
+	if (timing) {
+		assert.equal(timingRows.length, residuals.length);
+		assert.ok(timingRows.length > 0);
+		console.log(
+			JSON.stringify({
+				protocol: "solar-timing-v1",
+				id,
+				samples: timingRows.length,
+				offsetSeconds: [-60, 0, 60],
+				biasWm2: [
+					mean(timingRows.map((row) => row[0])),
+					bias,
+					mean(timingRows.map((row) => row[1])),
+				],
+			}),
+		);
+	}
 	const status =
 		residuals.length < limits.minimumSamples
 			? "insufficient"

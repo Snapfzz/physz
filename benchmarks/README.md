@@ -201,3 +201,9 @@ clock as campfire-v1. Its parity reference is the SDK sample path.
 Run `cargo test -p physz-thermal --lib water_v2_properties -- --nocapture`
 for the separate enthalpy check. Use the SDK suite for composition and
 vaporization. The original water:check still evaluates the legacy profile.
+
+In dist/playground.html both versions share a one-second input timeline.
+Displayed model selects the scene, chart and summary. The Conditions
+panel retains both readings. Reset preserves settings and restarts both.
+The shared clock stops once both samples are dry. The comparison is
+experimental. A model difference is not a measured error.

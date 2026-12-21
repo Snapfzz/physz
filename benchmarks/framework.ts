@@ -840,3 +840,34 @@ guarded.dispose();
 	);
 	assert.deepEqual(trace, []);
 }
+
+{
+	const decorated = Object.assign([1], { extra: { n: 1 } });
+	const owner = probe("data");
+	const app = createApplication(60, [owner]);
+	for (const value of [decorated, cyclic, Array(2)])
+		assert.throws(() => app.enqueue({ tick: 1, target: "data", value }), TypeError);
+	assert.equal(app.recording().commands.length, 0);
+	const shared = [1, 2];
+	app.enqueue({ tick: 1, target: "data", value: [shared, shared] });
+	assert.equal(app.step().tick, 1);
+	app.dispose();
+	for (const mode of ["event", "snapshot", "shared"]) {
+		const world = createApplication(60, [{
+			...owner,
+			create: () => ({
+				initial: null,
+				shareUnchanged: mode === "shared",
+				update({ emit }) {
+					emit(mode === "event" ? decorated : 1);
+					return mode === "event" ? 1 : decorated;
+				},
+			}),
+		}]);
+		const prior = world.readState();
+		assert.throws(() => world.step(), /Fault in data/);
+		assert.equal(world.readState(), prior);
+		assert.equal(world.metrics().events, 0);
+		world.dispose();
+	}
+}

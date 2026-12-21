@@ -314,9 +314,11 @@ same immutable tick. Supply the authoritative ascending live generation
 iterator and one sorted nonempty ID slice per page. Exclude ghost copies.
 Stop on None. The merge needs one cursor per page and reads no geometry.
 For N IDs across P pages it takes O(N log(P + 1)) time and O(P) additional
-space beyond the supplied slices. The host still owns the assignment to
-specific pages. A permutation preserving the ID union requires separate
-routing checks. Candidate queries alone cannot check inventory coverage.
+space beyond the supplied slices. When the host assigns specific pages, use
+`physz_core::spatial::validate_routing(assignments, &page_ids)` instead.
+Supply ascending `(generation, zero_based_page_index)` entries from the
+authoritative assignment for that tick. Indices refer to the directory
+sorted by page key. This also catches swaps that preserve the ID union. Candidate queries alone cannot check inventory coverage.
 
 At commit, retain a `SpherePage::new(tick, key, spheres)` summary per
 nonempty page. Pass the complete directory in increasing key order to

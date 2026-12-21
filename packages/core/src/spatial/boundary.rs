@@ -1,48 +1,6 @@
 use super::{Query, Sphere, build, invalid_sphere};
 use std::hash::{DefaultHasher, Hasher};
 
-/// Check all nonempty page ID lists against the ordered live inventory
-/// before spatial pruning. Keep one cursor per page, independent of body count.
-pub fn validate_ownership(expected: impl IntoIterator<Item = u32>, pages: &[&[u32]]) -> Option<()> {
-    use std::cmp::Reverse;
-    use std::collections::BinaryHeap;
-    let mut heads = BinaryHeap::with_capacity(pages.len());
-    for (page, ids) in pages.iter().enumerate() {
-        heads.push(Reverse((*ids.first()?, page, 0usize)));
-    }
-    let mut last = 0;
-    for id in expected {
-        let Reverse((actual, page, index)) = heads.pop()?;
-        if id <= last || actual != id {
-            return None;
-        }
-        last = id;
-        if let Some(&next) = pages[page].get(index + 1) {
-            heads.push(Reverse((next, page, index + 1)));
-        }
-    }
-    heads.is_empty().then_some(())
-}
-
-#[test]
-fn ownership_precedes_spatial_pruning() {
-    let ball = |x| [x, 0., 0., 1.];
-    let pages = [
-        SpherePage::committed(7, 1, &[1, 5], &[ball(0.), ball(3.)]).unwrap(),
-        SpherePage::committed(7, 2, &[2, 5], &[ball(100.), ball(103.)]).unwrap(),
-    ];
-    assert_eq!(SpherePage::candidates(7, &pages, 0), Some(vec![]));
-    assert!(validate_ownership([1, 2, 5, 7], &[&[1, 5], &[2, 5]]).is_none());
-    assert!(validate_ownership([1, 2, 5, 7], &[&[1, 5], &[2, 7]]).is_some());
-    assert!(validate_ownership([1, 2, 5, 7], &[&[1, 5], &[2]]).is_none());
-    assert!(validate_ownership([1, 2, 5], &[&[1, 5], &[2, 7]]).is_none());
-    assert!(validate_ownership([1, 2], &[&[2, 1]]).is_none());
-    assert!(validate_ownership([1, 1], &[&[1], &[1]]).is_none());
-    assert!(validate_ownership([0], &[&[0]]).is_none());
-    assert!(validate_ownership([], &[&[]]).is_none());
-    assert!(validate_ownership([], &[]).is_some());
-}
-
 /// One committed seam between two disjoint, generation-sorted sphere sets.
 /// The host assigns the seam once and supplies complete neighboring pages.
 pub struct BoundaryScan<'a> {
@@ -573,18 +531,4 @@ fn committed_rows_reject_substitution_before_publication() {
     assert!(scan.push(7, &[(4, rows[1]), (8, rows[2])]).is_none());
     scan.push(7, &[(4, rows[1]), (6, rows[2])]).unwrap();
     assert_eq!(scan.finish().unwrap(), [[1, 2], [3, 4], [5, 6]]);
-}
-
-#[test]
-fn million_interleaved_owners() {
-    let mut pages: Vec<Vec<u32>> = (1..=256)
-        .map(|first| (first..=1_000_000).step_by(256).collect())
-        .collect();
-    let valid = |pages: &[Vec<u32>]| {
-        let ids: Vec<_> = pages.iter().map(Vec::as_slice).collect();
-        validate_ownership(1..=1_000_000, &ids).is_some()
-    };
-    assert!(valid(&pages));
-    *pages[63].last_mut().unwrap() = 999_999;
-    assert!(!valid(&pages));
 }

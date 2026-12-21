@@ -226,7 +226,11 @@ fn shared_body_frame() {
 fn directory_to_worker_frame() {
     use crate::spatial::SpherePage;
     let ids = [[3], [1], [2]];
-    crate::spatial::validate_ownership(1..=3, &ids.each_ref().map(|row| row.as_slice())).unwrap();
+    crate::spatial::validate_routing(
+        [(1, 1), (2, 2), (3, 0)],
+        &ids.each_ref().map(|row| row.as_slice()),
+    )
+    .unwrap();
     let rows = [-2., 0., 2.].map(|x| [[x, 0., 0., 1.]]);
     let pages: Vec<_> = rows
         .iter()

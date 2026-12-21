@@ -172,6 +172,9 @@ static void check_supports(void) {
     assert(physz_v1_support_query(graph,1,NULL,1,&flag) == PHYSZ_POINTER && flag == 99);
     assert(physz_v1_support_query(graph,1,NULL,65537,&flag) == PHYSZ_LIMIT && flag == 99);
     assert(physz_v1_support_query(graph,1,NULL,0,&flag) == PHYSZ_OK && flag == 0);
+    PhysZHandle other;
+    assert(physz_v1_support_create(&other) == PHYSZ_OK && other != graph);
+    assert(physz_v1_support_connect(other,1,2,5,&link) == PHYSZ_OK && link == 0);
     FILE *rows = fopen("benchmarks/fixtures/supports-v1.txt","r");
     assert(rows);
     unsigned id, broken, supported, count = 0;
@@ -184,6 +187,8 @@ static void check_supports(void) {
     assert(feof(rows) && count == 6);
     fclose(rows);
     assert(physz_v1_support_destroy(graph) == PHYSZ_OK);
+    assert(physz_v1_support_query(other,1,anchors,2,&flag) == PHYSZ_OK && flag == 1);
+    assert(physz_v1_support_destroy(other) == PHYSZ_OK);
     assert(physz_v1_support_query(graph,1,anchors,2,&flag) == PHYSZ_INVALID_HANDLE);
     assert(physz_v1_support_destroy(graph) == PHYSZ_INVALID_HANDLE);
 }

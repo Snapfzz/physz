@@ -499,18 +499,21 @@ queued.dispose();
 const fanout = () =>
 	createApplication(
 		60,
-		Array.from({ length: 256 }, (_, index): Plugin => ({
-			...probe(String(index)),
-			create: () => ({
-				initial: 0,
-				update({ commands }) {
-					assert.equal(commands.length, 256);
-					for (let i = 0; i < commands.length; i++)
-						assert.equal(commands[i], i * 256 + index);
-					return commands.length;
-				},
+		Array.from(
+			{ length: 256 },
+			(_, index): Plugin => ({
+				...probe(String(index)),
+				create: () => ({
+					initial: 0,
+					update({ commands }) {
+						assert.equal(commands.length, 256);
+						for (let i = 0; i < commands.length; i++)
+							assert.equal(commands[i], i * 256 + index);
+						return commands.length;
+					},
+				}),
 			}),
-		})),
+		),
 	);
 const full = fanout();
 for (let i = 0; i < 65536; i++)

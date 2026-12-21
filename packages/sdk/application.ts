@@ -291,8 +291,15 @@ export function createApplication(
 		const next = frame.tick + 1;
 		const state: Record<string, Value> = Object.create(null);
 		const staged: { source: string; event: Value }[] = [];
-		const batch = Array.from(queue.due(), (i) => log[i]);
 		const start = performance.now();
+		const batch = queue.due();
+		const inputs = new Map<string, Value[]>();
+		for (const index of batch) {
+			const { target, value } = log[index];
+			const values = inputs.get(target);
+			if (values) values.push(value);
+			else inputs.set(target, [value]);
+		}
 		let source = "";
 		let active: Plugin | undefined;
 		running = true;
@@ -305,7 +312,7 @@ export function createApplication(
 					tick: next,
 					dt: 1 / hz,
 					previous: frame.state,
-					commands: batch.filter((c) => c.target === p.id).map((c) => c.value),
+					commands: Object.freeze(inputs.get(p.id) ?? []),
 					input(id) {
 						if (active !== p) throw Error("Expired input");
 						if (!p.requires?.includes(id))

@@ -1910,3 +1910,18 @@ Require maximum multiplier change and maximum violation at most 1e-12 m after a 
 At 1e03f65 the [secondary control](../../benchmarks/README.md#secondary-pinned-contacts) stopped at (20, 35, 0) mm, leaving a 4 mm deficit. Extend the shared endpoint calculation above. For a correction of magnitude d along n detected after displacement s, impose n·x ≥ d + n·s relative to the original prediction. The right side may be negative. In the control it is −2 mm. Dropping that plane would reproduce the miss. Retain earlier planes and rescan the original start to the corrected endpoint.
 
 Allow 16 projection rounds and at most 8192 accumulated planes per vertex, with the existing 128-pass inner limit. These are computational guards. Failure to converge does not prove geometric infeasibility. Retaining tangent planes can overconstrain curved contacts. The controls cover translating pinned faces only. Revisit for deforming obstacles and roll back to 1e03f65 to reproduce revision 20.
+
+## F78 · Reuse validated column levels
+
+Vertical integration already solves the hydrostatic equilibrium at the final sphere positions and rejects overflow. When the subsequent channel step leaves stored depth exactly unchanged, all equilibrium inputs are identical. Reuse that level only in this case. The guided feedback test compares levels against fresh solves with both equal and unequal starting depths. Revert to 31cfb52 if checksums or mass and impulse residuals change.
+
+Run the release channel-profile example with arguments `rust-cpu 1000000 125000 1 120 T` for T = 1 and 8. The VM used an Apple M3 Max virtual CPU, 8 vCPUs, 16 GiB and rustc 1.99.1. Each process measured five steps without warmup and replayed all five. All one million guided spheres were resident, moving and active, with none rendered. Peak RSS from /usr/bin/time -l includes replay.
+
+| Build | Threads | Step samples (µs) | Median (µs) | Peak RSS (bytes) |
+|---|---:|---|---:|---:|
+| 31cfb52 | 1 | 719387, 700604, 709468, 710055, 709417 | 709468 | 169164800 |
+| Reuse | 1 | 543752, 533341, 517002, 516219, 517259 | 517259 | 169181184 |
+| 31cfb52 | 8 | 123786, 114665, 115906, 113583, 111532 | 114665 | 122077184 |
+| Reuse | 8 | 105238, 106490, 93705, 100709, 95075 | 100709 | 170852352 |
+
+All four runs reported zero volume drift and peak aggregate impulse residual 1.3242015484138392e-8 N·s. Ordered checksums were 1685993558006484255, 9905500302668873258, 3591116124348527826, 15554606109468676322 and 4526708834362210748. Eight-thread peak memory rose in this sample. Repeat before attributing that difference to the change. Every step exceeded 8.33 ms. This guided workload does not establish real-time or unconstrained impact performance.

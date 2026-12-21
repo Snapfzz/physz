@@ -501,6 +501,11 @@ fn guided_step(
         if cell[0] <= 0. {
             return None;
         }
+        // Vertical integration already validated this volume at the final sphere positions.
+        if cell[0] == cells[i][0] {
+            *level = surface[i][0];
+            return Some(());
+        }
         let mut input = vec![dx, width, rim, area * cell[0], density, gravity];
         for body in &next[i] {
             input.extend(body.sphere);
@@ -592,6 +597,14 @@ fn guided_feedback() {
     let trial = |depth| {
         let cells = [[1., 0.], [depth, 0.]];
         let first = guided(&cells, &groups, [1., 1., 3.], 1000., 9.81, hz).unwrap();
+        for (i, cell) in first.cells.iter().enumerate() {
+            let mut input = vec![1., 1., 3., cell[0], 1000., 9.81];
+            input.extend(first.bodies[i][0].sphere);
+            assert_eq!(
+                first.levels_m[i],
+                crate::hydrostatic::solve(&input).unwrap()[0]
+            );
+        }
         let second = guided(&first.cells, &first.bodies, [1., 1., 3.], 1000., 9.81, hz).unwrap();
         assert!((second.cells[0][0] + second.cells[1][0] - 1. - depth).abs() < 1e-10);
         (

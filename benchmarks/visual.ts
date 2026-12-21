@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { advance } from "./water-reference.ts";
+import { advance, campfireV2 } from "./water-reference.ts";
 
 const baseline = process.env.VISUAL_BASELINE
 	? JSON.parse(readFileSync(process.env.VISUAL_BASELINE, "utf8"))
@@ -251,6 +251,28 @@ try {
 		await motion.evaluate(() => document.getElementById("reset")!.click());
 		assert.equal((await snapshot("water")).seconds, 0);
 		assert.equal((await snapshot("fire")).seconds, 0);
+		assert.equal(await motion.inputValue("#model"), "water@1");
+		assert.equal(await motion.isVisible("#model"), false);
+		await snapshot("water");
+		await motion.evaluate(() => document.getElementById("play")!.click());
+		await motion.clock.fastForward(250);
+		assert.equal((await snapshot("water")).seconds, 15);
+		await motion.selectOption("#model", "water@2");
+		assert.equal((await snapshot("water")).seconds, 0);
+		let expected = { kg: 1, c: 20 };
+		for (let tick = 1; tick <= 8; tick++) {
+			await motion.clock.fastForward(250);
+			for (let second = 0; second < 15; second++)
+				expected = campfireV2(expected, 5000);
+			const actual = await snapshot("water");
+			assert.equal(actual.seconds, tick * 15);
+			assert.ok(Math.abs(actual.c - expected.c) < 1e-9);
+			assert.ok(Math.abs(actual.kg - expected.kg) < 1e-9);
+		}
+		assert.ok(expected.kg < 1 && expected.kg > 0);
+		assert.equal((await snapshot("fire")).seconds, 0);
+		await snapshot("water");
+		assert.equal(await motion.inputValue("#model"), "water@2");
 		await motion.close();
 	}
 	const report = {

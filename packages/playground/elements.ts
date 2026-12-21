@@ -23,6 +23,7 @@ const make = (power: number, motion: number) => ({
 	playing: !matchMedia("(prefers-reduced-motion: reduce)").matches,
 });
 const scenes = { fire: make(2800, 62), water: make(0, 42) };
+let waterModel: "water@1" | "water@2" = "water@1";
 let key: keyof typeof scenes = "fire",
 	active = scenes.fire,
 	last = performance.now();
@@ -65,6 +66,7 @@ function select(id: keyof typeof scenes) {
 		element(name).setAttribute("aria-pressed", String(name === id));
 	for (const input of ["power", "motion", "speed", "amount"] as const)
 		(element(input) as HTMLInputElement).value = String(active[input]);
+	element("modelRow").hidden = !water;
 	element("amountRow").hidden = !water;
 	text("chapter", water ? "02　/　LIQUID" : "01　/　ENERGY");
 	text("title", water ? "Water" : "Fire");
@@ -74,7 +76,7 @@ function select(id: keyof typeof scenes) {
 	text(
 		"description",
 		water
-			? "A 20 °C sample heated in 20 °C air. Mass controls the illustrated water level. Waves and reflections are procedural. Changing initial mass restarts the sample."
+			? "A 20 °C sample heated in 20 °C air. Mass controls the illustrated water level. Waves and reflections are procedural. Changing mass or heat capacity restarts the sample."
 			: "Power is prescribed heat output. Energy accumulates over simulation time. The flame and sparks illustrate that output without modelling fuel chemistry.",
 	);
 	last = performance.now();
@@ -91,6 +93,13 @@ function reset() {
 	last = performance.now();
 	controls();
 }
+const model = element("model") as HTMLSelectElement;
+model.onchange = () => {
+	if (key !== "water" || model.value === waterModel) return;
+	if (model.value !== "water@1" && model.value !== "water@2") return;
+	waterModel = model.value;
+	reset();
+};
 element("fire").onclick = () => select("fire");
 element("water").onclick = () => select("water");
 element("reset").onclick = reset;
@@ -117,7 +126,10 @@ function frame(now: number) {
 
 		active.seconds += seconds;
 		if (key === "water") {
-			Object.assign(active, sample(active, active.power, 20, seconds));
+			Object.assign(
+				active,
+				sample(active, active.power, 20, seconds, waterModel),
+			);
 			if (!active.kg) active.playing = false;
 		} else active.energy += sample(active, active.power, 20, seconds).joules;
 		render();

@@ -23,6 +23,7 @@ aside{padding:26px 22px;display:flex;flex-direction:column;gap:22px}h2{font-size
 <aside><h2>Simulation</h2>
 <div class="row"><button id="play">Pause</button><button id="reset">Reset</button><select id="speed" aria-label="Simulation speed"><option value="1">1×</option><option value="10">10×</option><option value="60">60×</option></select></div>
 <div><label for="power">Thermal power <output id="watts"></output></label><input id="power" type="range" min="0" max="5000" step="100"></div>
+<div id="modelRow" hidden><label for="model">Heat capacity<select id="model"><option value="water@1">Constant · water@1</option><option value="water@2">Variable · water@2</option></select></label></div>
 <div id="amountRow"><label for="amount">Initial mass <output id="kg"></output></label><input id="amount" type="range" min=".25" max="3" step=".25"></div>
 <hr><h2>Appearance</h2>
 <div><label for="motion"><span id="effect"></span><output id="level"></output></label><input id="motion" type="range" min="0" max="100"></div>

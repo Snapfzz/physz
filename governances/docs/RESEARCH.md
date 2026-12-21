@@ -2568,3 +2568,34 @@ the signed profile against a stationary copy of (a) on the common support.
 Report sensitivity to timing and discretization separately. Even a successful
 transfer only checks propagation after the impact transient. Retain the
 failed Gaussian impulse as a separate source-generation control.
+
+#### F93 transfer diagnostic
+
+Run `cargo run --locked -p physz-core --example ring-transfer` and
+`cargo test --locked -p physz-core --example ring-transfer`. The
+[reference calculation](../../benchmarks/ring-transfer.rs) uses manual
+centreline estimates from the linked Fig. 3, PDF page 4, in a 632 × 780
+pixel crop. The 60–200 mm horizontal spans are x = 69–505 and 69–504.
+Zero slope runs from y = 181 to 182 and 427 to 428 respectively. A 0.05
+slope increment spans about 39 pixels upwards. One pixel represents about
+0.32 mm or 0.00128 slope. Resolution alone cannot bound tracing error.
+Interpolate linearly between picks, including nearly flat tails. No missing
+interior spans were identified. These are estimates, not instrument samples.
+
+Use the outgoing far-field approximation motivated by Appendix III.
+Transform sqrt(r) times slope on 60–200 mm with a rectangular window,
+zero outside. Advance positive spatial frequencies by exp(−iωΔt − 2νk²Δt)
+and reconstruct the conjugate half by symmetry before dividing by sqrt(r).
+Use deep-water ω² = 9.81k + 0.072k³/1000 in SI units with ν = 1e-6 m²/s.
+The approximation is weak at small kr. No claim of exact Hankel inversion.
+
+At 141 points spaced 1 mm apart the stationary RMSE was 0.0089803.
+For 120 ms, midpoint quadrature at 0.5 mm and 4 rad/m gave 0.0064725.
+Halving both steps gave 0.0064739. Lowering the cutoff from 1200 to
+800 rad/m gave 0.0064610. All three placed the trough at 131 mm against
+128 mm from the traced curve. The earlier 127 mm was a visual estimate.
+At 80 and 160 ms the trough moved to 121 and 140 mm with RMSE 0.0130553
+and 0.0146303. These are sensitivity probes. A shared impact-time offset
+can cancel in a frame difference. The interframe uncertainty, trace error
+and surface film properties remain unresolved. The numerical regression
+does not establish physical acceptance or change the browser simulation.

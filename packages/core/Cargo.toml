@@ -39,3 +39,7 @@ path = "../../benchmarks/chain-profile.rs"
 [[example]]
 name = "dense-profile"
 path = "../../benchmarks/dense-profile.rs"
+
+[[example]]
+name = "ring-transfer"
+path = "../../benchmarks/ring-transfer.rs"

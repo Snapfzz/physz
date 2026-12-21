@@ -12,7 +12,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
 ### Next work in dependency order
 
-- [ ] F93 / RAIN-1 · Digitize the [720 ms slope profile](RESEARCH.md#f93-measured-propagation-protocol), freeze the propagation inputs and score the 840 ms observation. Reserve another event for independent validation. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
+- [x] F93 / RAIN-1 · Trace the 720 and 840 ms observations and [compare propagation with stationary slopes](RESEARCH.md#f93-transfer-diagnostic).
+- [ ] F93 / RAIN-1 · Obtain independent centreline picks and frame timing bounds. Check another event before adopting a source model. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
 - [ ] F98 / PROCESS-1 · Combine independent components with a declared spatial spectrum. Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.
 - [ ] F101 / PROCESS-4 · Exercise actual tile eviction and reload across engine adapters and compare whole-world restoration, including pending commands.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.

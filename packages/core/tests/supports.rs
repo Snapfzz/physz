@@ -42,45 +42,51 @@ fn invalid_inputs_leave_links_intact() {
 
 #[test]
 fn all_four_node_graphs() {
-    let edges = [(0,1),(0,2),(0,3),(1,2),(1,3),(2,3)];
+    let edges = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
     for mask in 0..64 {
         let mut graph = Supports::default();
-        let mut paths = [[false;4];4];
-        for (i,row) in paths.iter_mut().enumerate(){row[i]=true;}
-        for (i,(a,b)) in edges.into_iter().enumerate(){
-            let id=graph.connect(a,b,5.).unwrap();
-            if mask&(1<<i)==0{
-                assert!(graph.apply_impulse(id,[3.,4.,0.]).unwrap().is_some());
-                assert!(graph.apply_impulse(id,[3.,4.,0.]).unwrap().is_none());
-            }else{
-                paths[a as usize][b as usize]=true;
-                paths[b as usize][a as usize]=true;
+        let mut paths = [[false; 4]; 4];
+        for (i, row) in paths.iter_mut().enumerate() {
+            row[i] = true;
+        }
+        for (i, (a, b)) in edges.into_iter().enumerate() {
+            let id = graph.connect(a, b, 5.).unwrap();
+            if mask & (1 << i) == 0 {
+                assert!(graph.apply_impulse(id, [3., 4., 0.]).unwrap().is_some());
+                assert!(graph.apply_impulse(id, [3., 4., 0.]).unwrap().is_none());
+            } else {
+                paths[a as usize][b as usize] = true;
+                paths[b as usize][a as usize] = true;
             }
         }
-        for k in 0..4{
-            for a in 0..4{
-                for b in 0..4{paths[a][b]|=paths[a][k]&&paths[k][b];}
+        for k in 0..4 {
+            for a in 0..4 {
+                for b in 0..4 {
+                    paths[a][b] |= paths[a][k] && paths[k][b];
+                }
             }
         }
-        for (a,row) in paths.iter().enumerate(){
-            for (b,&expected) in row.iter().enumerate(){
-                assert_eq!(graph.supported(a as u32,&[b as u32]),expected);
+        for (a, row) in paths.iter().enumerate() {
+            for (b, &expected) in row.iter().enumerate() {
+                assert_eq!(graph.supported(a as u32, &[b as u32]), expected);
             }
         }
     }
 }
 
 #[test]
-fn chain_query(){
-    let mut graph=Supports::default();
-    for i in 0..10000 {graph.connect(i,i+1,1.).unwrap();}
-    for _ in 0..5{
-        let started=std::time::Instant::now();
-        assert!(graph.supported(0,&[10000]));
-        println!("10000 links {} us",started.elapsed().as_micros());
+fn chain_query() {
+    let mut graph = Supports::default();
+    for i in 0..10000 {
+        graph.connect(i, i + 1, 1.).unwrap();
     }
-    graph.apply_impulse(5000,[1.,0.,0.]).unwrap();
-    assert!(!graph.supported(0,&[10000]));
-    graph.connect(5000,u32::MAX,1.).unwrap();
-    assert!(graph.supported(0,&[10000,u32::MAX]));
+    for _ in 0..5 {
+        let started = std::time::Instant::now();
+        assert!(graph.supported(0, &[10000]));
+        println!("10000 links {} us", started.elapsed().as_micros());
+    }
+    graph.apply_impulse(5000, [1., 0., 0.]).unwrap();
+    assert!(!graph.supported(0, &[10000]));
+    graph.connect(5000, u32::MAX, 1.).unwrap();
+    assert!(graph.supported(0, &[10000, u32::MAX]));
 }

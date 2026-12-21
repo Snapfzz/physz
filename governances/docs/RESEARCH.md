@@ -577,7 +577,7 @@ within 1 W/m² for both affected dates. Cross-site acceptance remains failed.
 Baseline 5d6fd0c. Reserve 2023 day 180 (one week later) at dra and gwn,
 same 16:00–20:00 UTC five-minute protocol and thresholds as day 173.
 Compare both dates against NOAA net shortwave plus measured upwelling
-(columns 35 and 11 with zero flags). Require at least 40 pairs and
+(columns 33 and 11 with zero flags). Require at least 40 pairs and
 maximum absolute discrepancy ≤1 W/m² for this processing diagnostic.
 The [NOAA format notes](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/README_SURFRAD.txt)
 describe forming net shortwave from the component sum where available.

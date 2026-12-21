@@ -133,6 +133,40 @@ assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
 	rebuild.dispose();
 	assert.deepEqual(trace, ["-dependent", "-owner", "owner", "-owner"]);
 }
+{
+	let checkExpired = () => {};
+	const consumer: Plugin = {
+		...probe("consumer", ["allowed"]),
+		create() {
+			Reflect.set(this.requires!, "1", "private");
+			Reflect.set(this, "requires", ["allowed", "private"]);
+			return {
+				initial: 0,
+				update({ input, emit }) {
+					checkExpired();
+					assert.throws(() => input("private"), /Undeclared/);
+					checkExpired = () => {
+						assert.throws(() => input("allowed"), /Expired/);
+						assert.throws(() => emit(0), /Invalid event/);
+					};
+					emit(input("allowed"));
+					return input("allowed");
+				},
+			};
+		},
+	};
+	const isolated = createApplication(60, [
+		probe("allowed"),
+		probe("private"),
+		consumer,
+	]);
+	assert.equal(isolated.step().state.consumer, 1);
+	checkExpired();
+	isolated.reset();
+	assert.deepEqual(isolated.step().events, [{ source: "consumer", event: 1 }]);
+	isolated.dispose();
+	checkExpired();
+}
 const fault = createApplication(
 	60,
 	[

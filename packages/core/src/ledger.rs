@@ -403,6 +403,41 @@ impl PackedLedger {
         Some(result)
     }
 
+    /// Six parcel/owner pairs, then rain, capacity, cover ppm and evaporation demand.
+    pub fn canopy(&self, words: &[i64], hz:u32, density:f64, area:f64) -> Option<Vec<i64>> {
+        use crate::region::{Provider,Region,Exchange};
+        let &[rain,capacity,cover,demand] = words.get(12..)? else {return None};
+        let mut parcels=BTreeMap::new();
+        let mut ids=[0;6];
+        for (id,pair) in ids.iter_mut().zip(words[..12].chunks_exact(2)){
+            *id=u64::try_from(pair[0]).ok()?;
+            let record=self.0.read(*id)?;
+            if record.owner!=u64::try_from(pair[1]).ok()? || parcels.insert(*id,record).is_some(){return None;}
+        }
+        let [cloud,wet,ground,vapor,air,anchor]=ids;
+        let stored=parcels[&wet].inventory.mass;
+        let w=crate::canopy::water(stored,capacity,rain,cover.try_into().ok()?,demand)?;
+        let links=[(cloud,wet),(cloud,ground),(wet,ground),(wet,vapor),(air,anchor)];
+        let providers:Vec<_>=links.into_iter().enumerate().map(|(i,(from,to))|Provider{id:i as u64+1,revision:1,from,to,period:1,stability_limit:1}).collect();
+        let subset=Ledger{tick:self.0.tick,budget:self.0.budget,parcels};
+        let mut region=Region::new(hz.try_into().ok()?,1,subset,&providers,5).ok()?;
+        let plan=region.plan().ok()?;
+        let masses=[w.intercepted,w.throughfall,w.drainage,w.evaporation];
+        let mut batch:Vec<_>=plan.iter().zip(masses).map(|(&window,mass)|Exchange{window,converged:true,amount:Inventory{mass,..Inventory::default()}}).collect();
+        let drag=crate::canopy::wind(&region,plan[4],density,area)?;
+        batch.push(drag);
+        let mut result=masses.to_vec();
+        result.push(w.retained);
+        result.extend(drag.amount.momentum);
+        for receipt in region.commit(&batch).ok()? {
+            let c=receipt.change;
+            result.extend([c.parcel as i64,c.from_owner as i64]);
+            result.extend(Self::encode(c.next));
+            result.extend(c.flux.components());
+        }
+        Some(result)
+    }
+
     /// Propose an external mass export from a stationary, isothermal cell.
     /// Input: width, depth, rim, density, gravity magnitude, then XYZR spheres.
     /// Energy is relative sensible heat at the reference temperature.

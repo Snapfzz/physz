@@ -1,7 +1,7 @@
 import type { Plugin, Value } from "./application.js";
 import {
-	clothExposure,
 	clothEndpointBatch,
+	clothExposure,
 	clothFaceBatch,
 	clothMass,
 	clothMoisture,

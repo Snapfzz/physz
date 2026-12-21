@@ -88,7 +88,7 @@ try {
 							if (!rejected) throw Error("Invalid artifact accepted");
 						}
 						const sdk = await init();
-						const world = sdk.create(json);
+						const world = sdk.create(json, checkOffline ? 1 : 0);
 						if (checkOffline) {
 							const events: unknown[] = [];
 							world.onEvent((event: unknown) => events.push(event));

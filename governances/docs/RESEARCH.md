@@ -1660,3 +1660,29 @@ On gumpbox-dev, all 60 paired states agreed and both recordings replayed.
 Both invalid batches left the initial frame and recording intact. Retain
 the existing scheduling order and repeat when stand membership or
 per-anchor feedback changes.
+
+## 2026-12-21 · F84 · Regional scale
+
+At b02dce1 extend the concurrent inventory control with 4096 on each
+axis. Keep its six ticks, reference limits, owner transfers and replay.
+Cycle a host view through zero, ceil(rocks/2) and all spheres twice by
+clipping at x < count metres. Require exact counts, unchanged frames
+against an unread world and unchanged replay. Report six-step elapsed
+time for the unread world, separate overlap query time and cumulative
+process peak RSS. These single-run diagnostics exclude rendering and
+carry no throughput threshold.
+
+On gumpbox-dev with Node 26.14.0, run
+`node benchmarks/world.ts --regional-scale` after building the workspace.
+All 16 combinations passed 96 paired frames and replay. Regional rows
+give tree shares, spheres, step ms, query ms and peak KiB respectively.
+
+| Tree shares | Spheres | Six steps (ms) | Six queries (ms) | Peak (KiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 4096 | 66.04 | 61.16 | 381120 |
+| 4096 | 1 | 13.46 | 0.04 | 709904 |
+| 4096 | 4096 | 90.32 | 60.29 | 731552 |
+
+Peak includes prior cases and replay. The host filters already published
+positions. This does not measure renderer culling, tree rigid bodies,
+dense collisions, distributed processing or sustained real-time capacity.

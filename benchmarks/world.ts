@@ -2840,8 +2840,12 @@ for (const hz of [1, 2]) {
 	}
 }
 
-for (const trees of [1, 16, 128]) {
-	for (const rocks of [1, 16, 128]) {
+const profileRegion = process.argv.includes("--regional-scale");
+const inventory = profileRegion ? [1, 16, 128, 4096] : [1, 16, 128];
+for (const trees of inventory) {
+	for (const rocks of inventory) {
+		let stepMs = 0;
+		let queryMs = 0;
 		const definition: Simulation = {
 			...regionalInput,
 			entities: Array.from(
@@ -2877,8 +2881,13 @@ for (const trees of [1, 16, 128]) {
 					{ canopy: { ...canopy, rainMg: "50", refine: true } },
 				];
 				const frame = visible.step(commands);
-				assert.deepEqual(visible.sphereOverlaps(rocks), []);
-				assert.deepEqual(frame, hidden.step(commands));
+				const start = performance.now();
+				const overlaps = visible.sphereOverlaps(rocks);
+				const afterQuery = performance.now();
+				const reference = hidden.step(commands);
+				stepMs += performance.now() - afterQuery;
+				queryMs += afterQuery - start;
+				assert.deepEqual(overlaps, []);
 				const state = frame.state.entities as {
 					parcels: Record<string, string[]>;
 					bodies: { positionM: number[] }[];
@@ -2887,6 +2896,12 @@ for (const trees of [1, 16, 128]) {
 				assert.equal(state.parcels[9][5], String(48000000000 - 10 * tick));
 				assert.equal(state.parcels[10][5], String(100000000 + 10 * tick));
 				assert.equal(state.bodies.length, rocks);
+				const count = [0, Math.ceil(rocks / 2), rocks][(tick - 1) % 3];
+				assert.equal(
+					state.bodies.filter((b) => b.positionM[0] < count).length,
+					count,
+				);
+				assert.deepEqual(frame, reference);
 				for (const b of state.bodies)
 					assert(
 						Math.abs(b.positionM[1] - (1.96 - 4.905 * (tick / 30) ** 2)) <
@@ -2899,6 +2914,15 @@ for (const trees of [1, 16, 128]) {
 				frames.push(frame);
 			}
 			verifyWorldReplay(definition, visible.recording(), frames);
+			if (profileRegion)
+				console.log(
+					"Regional",
+					trees,
+					rocks,
+					stepMs,
+					queryMs,
+					process.resourceUsage().maxRSS,
+				);
 		} finally {
 			visible.dispose();
 			hidden.dispose();

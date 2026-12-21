@@ -208,6 +208,24 @@ const overlap: Pattern = {
 	pins: [],
 	gravityMps2: 0,
 };
+// Both samples open a zero-length constraint by 5 cm. Only one is sewn.
+for (const sewn of [false, true]) {
+	const pattern: Pattern = sewn
+		? { ...overlap, seams: [[0, 3]] }
+		: { ...overlap, positions: overlap.positions.slice(0, 4), triangles: [[0, 1, 2], [3, 2, 1]] };
+	pattern.pins = pattern.positions.map((_, i) => i);
+	const app = createApplication(60, [fabricSystem(pattern)]);
+	const pins = structuredClone(pattern.positions);
+	pins[3][2] = 0.05;
+	app.enqueue({
+		tick: 1, target: "cloth",
+		value: fabricPose({ pins, windMps: null, sphere: null }),
+	});
+	const result = state(app.step());
+	assert.ok(result.pinErrorM < 1e-12);
+	assert.ok(Math.abs(result.seamGapM - (sewn ? 0.05 : 0)) < 1e-12);
+	app.dispose();
+}
 const fold = createApplication(60, [fabricSystem(overlap)]);
 const depth = (f: Frame) =>
 	(f.state.cloth as { selfPenetrationM: number }).selfPenetrationM;

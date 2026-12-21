@@ -306,7 +306,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "14",
+		revision: "15",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -336,8 +336,9 @@ export function fabricSystem(input: Pattern): Plugin {
 				for (const [i, j, d] of constraints) {
 					const gap = length(sub(positions[i], positions[j]));
 					if (d > 0) maxStrain = Math.max(maxStrain, Math.abs(gap / d - 1));
-					else seamGapM = Math.max(seamGapM, gap);
 				}
+				for (const [i, j] of seams)
+					seamGapM = Math.max(seamGapM, length(sub(positions[i], positions[j])));
 				const sphere = pose.sphere;
 				if (sphere)
 					for (const p of positions)

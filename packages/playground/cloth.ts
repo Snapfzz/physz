@@ -78,6 +78,7 @@ function show(frame: Frame, pose?: Pose) {
 		maxStrain: number;
 		wetKg: number;
 		seamGapM: number;
+		pinErrorM: number;
 		surfacePenetrationM: number;
 	};
 	const attribute = cloth.geometry.attributes.position;
@@ -105,6 +106,8 @@ function show(frame: Frame, pose?: Pose) {
 		(replaying ? "Replay · " : "") +
 			"Seam " +
 			(1000 * s.seamGapM).toFixed(2) +
+			" mm · Pin error " +
+			(1000 * s.pinErrorM).toFixed(2) +
 			" mm · Surface clip " +
 			(1000 * s.surfacePenetrationM).toFixed(2) +
 			" mm",

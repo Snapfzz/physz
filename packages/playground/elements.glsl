@@ -24,17 +24,20 @@ uniform bool camp;
 
 vec3 lake(vec2 p,float x){
   float d=.46+.12*fill-p.y;
-  if(d<=0.) return texture2D(alpine,vec2(x,.035-d*1.65)).rgb;
+  // Sample the same forest edge on both sides of the reflection plane.
+  vec2 bank=vec2(x,.055+1.65*abs(d));
+  vec3 horizon=texture2D(alpine,bank).rgb;
+  if(d<=0.) return horizon;
   vec2 q=vec2(p.x*7.,17.)/(d+.08);
   float a=fbm(q+vec2(t*.8,t*2.))-.5;
   float b=noise(q*2.7-t)-.5;
   vec2 slope=vec2(b*.08,a*.65+b*.09)*(.08+motion)*smoothstep(0.,.15,d);
-  vec3 sky=texture2D(alpine,vec2(x,.035+1.65*d)+slope).rgb;
+  vec3 sky=texture2D(alpine,bank+slope).rgb;
   float glint=exp(-abs(x+slope.x-.728)*48.-abs(d+slope.y-.11)*7.);
   vec3 surface=mix(sky,vec3(.025,.105,.14),clamp(d*1.35-a*.3,.04,.86));
   float mist=fbm(p*6.-vec2(t*.18,t*.32));
   vec3 reflected=surface+vec3(1.,.65,.29)*glint*max(0.,a*7.)+heat*heat*mist*.22;
-  return mix(sky,reflected,smoothstep(0.,.018,d));
+  return mix(horizon,reflected,smoothstep(0.,.018,d));
 }
 
 vec3 hearth(vec2 p,float x){
@@ -51,12 +54,15 @@ vec3 hearth(vec2 p,float x){
     for(int i=0;i<5;i++){
       float z=float(i)*.25-.5;
       vec2 v=uv+vec2(bend*6.+z*9.,z*23.);
-      float n=fbm(v+noise(v*2.));
+      vec2 ribbon=v*vec2(1.85,.85)+noise(v*2.);
+      float n=fbm(ribbon);
       float edge=length(vec3((q.x+bend)*2.55,h,z));
-      density+=smoothstep(.0,.19,n*1.5-.16-edge);
+      density+=smoothstep(-.06,.32,n*1.55-.21-edge)*(.4+n);
     }
     density*=(1.-smoothstep(.42,.7,abs(q.x)))*sqrt(power)*smoothstep(.01,.22,h+.15*(noise(p*26.)-.5)+.09*col.r)*(1.-smoothstep(.72,1.3,h));
-    vec3 light=vec3(1.)-exp(-vec3(5.,1.12,.19)*density);
+    // Dark foreground bark occludes the roots of the flame.
+    density*=smoothstep(.0,.13,q.y+.065*col.r);
+    vec3 light=vec3(1.)-exp(-vec3(3.1,.92,.23)*density);
     col=1.-(1.-col)*(1.-light);
   }
   if(camp){

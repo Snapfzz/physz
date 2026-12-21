@@ -531,10 +531,10 @@ int main(void) {
             assert(n<=2 && expected<=1);
             for(unsigned i=0;i<n*8;i++) assert(fscanf(rows,"%lf",&input[i])==1);
             if(expected) {
-                assert(physz_v1_motion_pairs(input,n*8,hz,limit,out,1,&written)==PHYSZ_SHORT_BUFFER);
+                assert(physz_v1_sphere_motion_pairs(input,n*8,hz,limit,out,1,&written)==PHYSZ_SHORT_BUFFER);
                 assert(written==2 && out[0]==99);
             }
-            int status=physz_v1_motion_pairs(input,n*8,hz,limit,out,2,&written);
+            int status=physz_v1_sphere_motion_pairs(input,n*8,hz,limit,out,2,&written);
             if(!ok) assert(status==PHYSZ_STEP && written==99 && out[0]==99);
             else {
                 assert(status==PHYSZ_OK && written==expected*2);

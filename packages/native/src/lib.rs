@@ -874,7 +874,7 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn physz_v1_motion_pairs(
+    pub unsafe extern "C" fn physz_v1_sphere_motion_pairs(
         data: *const f64,
         length: u32,
         hz: u32,

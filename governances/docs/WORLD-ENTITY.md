@@ -27,7 +27,7 @@ Import `resolveWorld`, `createWorld`, `replayWorld`, `verifyWorldReplay` and `as
 - Assessment accepts claim and zero or more evidence entities with the evidence capability and an evidence array of fact, assumption or sound observation IDs. Use a SceneRequest for bank elevation or a SoundRequest for excitation, propagation or hearing. Sound scope is a host-resolved string. Season alone supplies no evidence of movement or audibility. It has no simulation clock. A live world's assess method associates an explicit claim with the current tick. It cannot infer a measurement from unrelated fields.
 - Other roles, materials, bounds, spatial fields, stochastic solvers and contact providers in the dependency matrix are outside this decoder. Use the corresponding standalone entry points where available. Unrecognized physical fields are rejected.
 
-For verification, collect each committed frame starting at tick 1. Call `verifyWorldReplay(input, world.recording(), frames)` with the original frame order and property order. Verification runs in a fresh application. A truncated trace fails before comparison. A mismatched frame reports its one-based tick even if the final frame matches.
+For verification, collect each committed frame starting at tick 1. Call `verifyWorldReplay(input, world.recording(), frames)` with the original frame order and property order. Verification runs in a fresh application. Frame index zero represents tick one. Verification reads the indexed frames directly, ignoring custom iterators. A truncated trace or a missing index fails before provider creation. A mismatched frame reports its one-based tick even if the final frame matches.
 
 ### Presence and provenance
 

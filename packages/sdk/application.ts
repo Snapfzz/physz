@@ -533,7 +533,10 @@ function runReplay(
 	const reference =
 		expected === undefined
 			? undefined
-			: Array.from(expected, (f) => JSON.stringify(copy(f)));
+			: Array.from({ length: ticks }, (_, index) => {
+					if (!Object.hasOwn(expected, index)) throw Error("Incomplete trace");
+					return JSON.stringify(copy(expected[index]));
+				});
 	const app = create();
 	let result: Frame;
 	try {

@@ -1517,3 +1517,19 @@ an invalid second row. Rust and Math.hypot can round differently on
 general trajectories. These checks establish neither convergence nor
 fabric calibration. Fabric maintainers should revisit mesh refinement
 in Q1 2027. For a regression, restore the matching SDK and core at 8732d49.
+
+## 2026-12-21 · F80 · Solar timing sensitivity
+
+Run `node benchmarks/world.ts --solar-timing` after the SDK build.
+At 737f1e8 on gumpbox-dev, the [paired results](../../benchmarks/results/solar-timing-v1-737f1e8.jsonl)
+cover 342 accepted samples across seven site-days. Shift only the solar
+geometry window by −60 or +60 seconds. Preserve its duration, the station
+components, measured global irradiance and quality mask. Each 1 m² surface
+receives a one-second step, so incident joules are numerically equal to
+mean W/m². Bias is predicted minus measured global irradiance.
+
+Even the smaller absolute bias among the two shifts and the original
+exceeds 20 W/m² for dra173 (21.757), dra180 (20.361) and gwn173 (20.323).
+Retain the original window and failed verdict. The test cannot identify
+sensor synchronization or calibration errors. Reopen with independently
+documented instrument timing and calibration before changing the model.

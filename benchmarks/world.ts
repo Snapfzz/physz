@@ -2493,7 +2493,9 @@ for (const [site, source, ordinal, start, stride] of [
 				},
 			});
 			try {
-				const { incidentJ } = app.step().events[0].event as { incidentJ: number };
+				const { incidentJ } = app.step().events[0].event as {
+					incidentJ: number;
+				};
 				assert.ok(Number.isFinite(incidentJ));
 				return incidentJ;
 			} finally {

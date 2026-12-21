@@ -352,6 +352,9 @@ ordered. A failed column rejects the complete step.
 
 ### Packed guided bed v1
 
+The [Three.js adapter](../../packages/playground/guided-bed.ts) advances one tick in place. Supply one surface origin and an ordered sphere list per cell, all relative to the cell bed. The returned frame includes the four impulses. The Node check uses nine cells and two spheres at 120 Hz. It covers transforms only. Browser rendering remains unverified.
+
+
 Use `channel::guided_bed_v1`, C `physz_v1_guided_bed` or
 `guidedBedStep` from the SDK environment entry. The serial Rust solver
 owns validation and motion. Pass doubles in the following order.

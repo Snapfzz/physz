@@ -588,7 +588,10 @@ const columns = Array.from({ length: 9 }, (_, i) => {
 	return { surface: new Object3D(), spheres };
 });
 const bedState = new Float64Array(packed);
-assert.throws(() => advanceGuidedBed(bedState, columns.slice(0, 8)), RangeError);
+assert.throws(
+	() => advanceGuidedBed(bedState, columns.slice(0, 8)),
+	RangeError,
+);
 assert.deepEqual([...bedState], packed);
 let supported = false;
 for (let tick = 0; tick < 240; tick++) {
@@ -598,14 +601,22 @@ for (let tick = 0; tick < 240; tick++) {
 	let offset = 4;
 	for (const [index, cell] of columns.entries()) {
 		volume += frame[offset];
+		assert.equal(bedState[offset + 2], frame[offset]);
+		assert.equal(bedState[offset + 3], frame[offset + 1]);
 		assert.equal(cell.surface.position.y, frame[offset + 2]);
 		assert.ok(
-			Math.abs(cell.surface.position.y - columns[8 - index].surface.position.y) <
-				1e-9,
+			Math.abs(
+				cell.surface.position.y - columns[8 - index].surface.position.y,
+			) < 1e-9,
 		);
 		offset += 3;
 		for (const sphere of cell.spheres) {
-			assert.deepEqual(sphere.position.toArray(), [0.5, frame[offset + 1], 0.5]);
+			assert.equal(bedState[offset + 7], frame[offset + 5]);
+			assert.deepEqual(sphere.position.toArray(), [
+				0.5,
+				frame[offset + 1],
+				0.5,
+			]);
 			offset += 6;
 		}
 	}

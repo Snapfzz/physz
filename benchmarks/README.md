@@ -156,6 +156,17 @@ After both gravity controls run `node benchmarks/cloth-refinement.ts`. The cotto
 
 Use the common 17×17 lattice for trajectory RMS in metres. For each of its 256 square cells, measure the four chord lengths divided by 0.0625 m minus one. Compare these signed fractional changes across grids using RMS over all cell sides and ticks. Shared sides count once per incident cell. Report the two upper 2×2 corner patches together (8 cells) and the remaining 248 cells separately. Chords include folding effects and do not measure local material stress. Report the provider peak separately. No contact or seam is present.
 
+[Revision 15 measurements](results/cloth-refinement-v1-6c7b4c1.jsonl) reproduce both gravity controls in phase zero. During reversal, the 33→65 trajectory discrepancy falls from 89.07 mm with fixed substeps to 26.63 mm with proportional refinement. Pin error is zero throughout.
+
+| Proportional schedule | Trajectory RMS (mm) | Corner strain RMS (percentage points) | Other strain RMS (percentage points) |
+|---|---:|---:|---:|
+| Reversal 17→33 | 27.32 | 1.59 | 0.70 |
+| Reversal 33→65 | 26.63 | 4.33 | 1.62 |
+| Recovery 17→33 | 23.14 | 1.49 | 0.81 |
+| Recovery 33→65 | 21.60 | 4.16 | 1.78 |
+
+The larger grid pair disagrees more on chord strain in both zones even as the position discrepancy decreases. The effect persists with wind switched off after reversal. Keep convergence open. Isolate folding from stretch by comparing paths along the underlying edges against the endpoint chords before changing solver settings.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

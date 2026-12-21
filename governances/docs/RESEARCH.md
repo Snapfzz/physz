@@ -993,3 +993,12 @@ velocity error remained below 4.26e-9 m/s. Peak RSS for the four-lane
 These synthetic independent chains exclude integration, rendering and
 transport. Even the optimized 12-body case exceeds 16.67 ms. No claim
 about a single large pile, release acceptance or hardware outside this VM.
+
+## 2026-12-21 · F76 · Exact zero contact profile v1
+
+Baseline 8b44c6a. Repeat island profile v1 for chains of 12 on four
+lanes with all quiet, every sixteenth chain active and all active.
+Require exactly zero impulse for every quiet row, unchanged routing and
+the existing error bound on active rows. Include indexing and reporting
+in both revisions. Reject degenerate normals even at rest. Review
+all-active cost before enabling any shortcut by default.

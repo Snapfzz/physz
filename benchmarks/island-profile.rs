@@ -8,6 +8,8 @@ fn main() {
     let width: u32 = args.next().unwrap().parse().unwrap();
     let lanes: usize = args.next().unwrap().parse().unwrap();
     assert!(matches!(width, 3 | 12));
+    let stride: u32 = args.next().map_or(1, |s| s.parse().unwrap());
+    let active = |i: u32| stride != 0 && (i / width).is_multiple_of(stride);
     let total = 12288;
     let mut bodies = BTreeMap::new();
     let mut owners = BTreeMap::new();
@@ -16,7 +18,7 @@ fn main() {
         let x = 2. * f64::from(j);
         let y = 4. * f64::from(i / width % 64);
         let z = 4. * f64::from(i / width / 64);
-        let vx = if j == 0 { f64::from(width) } else { 0. };
+        let vx = if j == 0 && active(i) { f64::from(width) } else { 0. };
         bodies.insert(
             i + 1,
             SphereState {
@@ -49,7 +51,11 @@ fn main() {
                 assert_eq!(owners[&id], inbox.worker);
                 assert!(!std::mem::replace(&mut seen[id as usize - 1], true));
                 assert_eq!(impulse[1..], [0., 0.]);
-                let error = (bodies[&id].velocity_mps[0] + impulse[0] - 1.).abs();
+                let target = if active(id - 1) { 1. } else { 0. };
+                let error = (bodies[&id].velocity_mps[0] + impulse[0] - target).abs();
+                if target == 0. {
+                    assert_eq!(impulse, [0.; 3]);
+                }
                 assert!(error <= 1e-8);
                 worst = worst.max(error);
             }

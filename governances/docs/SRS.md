@@ -84,7 +84,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 ### MECH · F20, F26
 
 - MECH-1. Use meters, kilograms, seconds, radians and newtons. Require finite positive dynamic mass. Give each body one motion authority. Test constant acceleration against the analytical trajectory with separately documented integration error, buoyancy at equilibrium and momentum in isolated collisions.
-- MECH-2. Break a link once when impulse magnitude reaches its positive threshold in N·s. Test below, at and above threshold. Preserve alternate support paths and suppress duplicate break events. This is a gameplay model for connectivity.
+- MECH-2. Break a link once when impulse magnitude reaches its positive threshold in N·s. Test below, at and above threshold. Preserve alternate support paths and suppress duplicate break events. This is a gameplay model for connectivity. Verify all ordered body and anchor pairs across all simple undirected four-node graphs against transitive closure. Connectivity alone shall not imply load capacity.
 
 ### ABI · F22–F25
 

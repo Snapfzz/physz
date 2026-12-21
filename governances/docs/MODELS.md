@@ -16,7 +16,7 @@ current index. Keep previous evidence in the register and Git history.
 | Owner | Sources | Status | Next | Evidence or outstanding check |
 | --- | --- | --- | --- | --- |
 | Motion | core/src/flight.rs core/src/mass.rs | pending | 2027-Q1 | Flight and ENTITY-3 controls, F83 support, independent pose and inertia checks |
-| Mechanics | core/src/mechanics.rs | gap | 2026-Q4 | Solved load paths and failure thresholds |
+| Mechanics | core/src/mechanics.rs | gap | 2026-Q4 | F26 connectivity checked. Solved load paths and failure thresholds |
 | Impact | core/src/projectile.rs core/src/bag.rs | pending | 2027-Q1 | F64, measured spin, restitution and suspended bag response |
 | Spatial | core/src/spatial.rs | pending | 2027-Q1 | F50 distant crossings and integer pairs, independent review pending |
 | Hydrostatics | core/src/hydrostatic.rs | pending | 2027-Q1 | F77, independent immersion and overflow data |

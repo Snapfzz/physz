@@ -767,3 +767,18 @@ on all 64 undirected four-node graphs, single events at threshold, and
 a 10000-link chain with a broken midpoint and a new sparse anchor.
 Time five release queries excluding setup on gumpbox-dev. Require a lower
 median. No runtime threshold in CI. This is graph traversal only.
+
+At 493e9db and 2d78fc5 run
+`cargo test --release -p physz-core --test supports -- --nocapture`.
+[Raw timings](../../benchmarks/results/support-query-v1-2d78fc5.json)
+show median 54193 versus 838 µs on this chain. Both passed all 1024
+ordered queries, post-break checks and insertion after failure. The
+candidate also passed bun run candidate. Each endpoint stores a link
+index, including broken links. Expected traversal work scales with
+visited vertices, incident edges and supplied anchors. Peak memory and
+construction costs remain unmeasured. No generalized speedup claim.
+
+Searched CMU for Shun, Dhulipala and Blelloch on parallel connectivity.
+The paper was inaccessible. The implementation retains sequential search.
+Keep the mechanics review open for force allocation and physical break
+criteria. No structural failure prediction follows from this graph.

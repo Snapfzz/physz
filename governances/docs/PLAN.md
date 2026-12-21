@@ -114,7 +114,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | F23 | Drive Unity from C# | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [C# binding](../../packages/unity/ThermalWorld.cs) and [Player fixture](../../benchmarks/unity/PlayerCheck.cs) |
 | F24 | Drive Godot through GDExtension | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [thermal binding](../../packages/godot/thermal.cpp) and [exported game with unload check](../../benchmarks/godot/check.gd) |
 | F25 | Drive Unreal through a runtime plugin | F22 | ABI-1, ABI-2 | Partial · [Player procedure](../../benchmarks/README.md#unreal-packaged-player-gate) · [C++ checks](../../benchmarks/unreal.cpp) passed. Unreal build and packaged game remain unverified. |
-| F26 | Disconnect a breakable link once | F20 | MECH-2 | Implemented in Rust · [threshold, event and alternate anchor tests](../../packages/core/tests/supports.rs) |
+| F26 | Disconnect a breakable link once | F20 | MECH-2 | Implemented in Rust · [threshold, event and alternate anchor tests](../../packages/core/tests/supports.rs) · [Indexed traversal](RESEARCH.md#2026-12-21--f26--mech-2--support-reachability) |
 
 Future research includes full fluid dynamics, soft bodies, optics, electromagnetism and waves. Each needs an approved model, validity domain, reference case and performance budget before scheduling. Hosted services and billing stay outside this plan.
 

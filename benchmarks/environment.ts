@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Object3D } from "three";
 import {
 	climate,
 	climateRange,
@@ -12,6 +13,7 @@ import {
 	waterBalance,
 	weather,
 } from "../dist/sdk/environment.js";
+import { advanceGuidedBed } from "../packages/playground/guided-bed.ts";
 
 const period = { location: "crossing", heightM: 2, startS: 0, endS: 7200 };
 const rate = {
@@ -200,6 +202,7 @@ import {
 	verifyReplay,
 } from "../dist/sdk/application.js";
 import { aboveElevation, storage } from "../dist/sdk/environment.js";
+import { advanceGuidedBed } from "../packages/playground/guided-bed.ts";
 
 const site = {
 	id: "reach",
@@ -577,3 +580,37 @@ for (const line of readFileSync("benchmarks/fixtures/guided-bed-v1.txt", "utf8")
 	}
 	assert.deepEqual([...input], values.slice(0, n));
 }
+
+const packed = [1, 1, 4, 1000, 9.81, 120];
+const columns = Array.from({ length: 9 }, (_, i) => {
+	const spheres = i === 2 || i === 6 ? [new Object3D()] : [];
+	packed.push(2, 0, spheres.length);
+	if (spheres.length) packed.push(0.5, 2.5, 0.5, 0.2, 80, 0);
+	return { surface: new Object3D(), spheres };
+});
+const bedState = new Float64Array(packed);
+assert.throws(() => advanceGuidedBed(bedState, columns.slice(0, 8)), RangeError);
+assert.deepEqual([...bedState], packed);
+let supported = false;
+for (let tick = 0; tick < 240; tick++) {
+	const frame = advanceGuidedBed(bedState, columns);
+	supported ||= frame[3] < 0;
+	let volume = 0;
+	let offset = 4;
+	for (const [index, cell] of columns.entries()) {
+		volume += frame[offset];
+		assert.equal(cell.surface.position.y, frame[offset + 2]);
+		assert.ok(
+			Math.abs(cell.surface.position.y - columns[8 - index].surface.position.y) <
+				1e-9,
+		);
+		offset += 3;
+		for (const sphere of cell.spheres) {
+			assert.deepEqual(sphere.position.toArray(), [0.5, frame[offset + 1], 0.5]);
+			offset += 6;
+		}
+	}
+	assert.ok(Math.abs(volume - 18) < 1e-9);
+}
+assert.ok(supported);
+assert.ok(Math.abs(columns[2].spheres[0].position.y - 0.2) < 1e-9);

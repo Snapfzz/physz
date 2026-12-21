@@ -279,4 +279,20 @@ world.step([{ basin: {
 } }])
 ```
 
-This operation requires a stationary cell at its reference temperature with zero momentum and zero relative sensible heat. Mass in millionths of a kilogram must fit within the exact integer range of f64 (at most 2^53−1). The outgoing mass is the difference between the committed and rounded retained masses. An unresolved sub-unit spill requires at least one unit of uncertainty. The owner and representation stay unchanged. The export leaves the modeled domain. No receiving basin, momentum transport, gravitational energy balance or transient flow is inferred.
+This operation requires a stationary cell at its reference temperature with zero momentum and zero relative sensible heat. Mass in millionths of a kilogram must fit within the exact integer range of f64 (at most 2^53−1). The outgoing mass is the difference between the committed and rounded retained masses. An unresolved sub-unit spill requires at least one unit of uncertainty. The owner and representation stay unchanged. Without a receiver the export leaves the modeled domain. This operation does not infer momentum transport, gravitational energy balance or transient flow.
+
+### Paired static storage
+
+To keep exported water in the modeled domain, supply an existing receiver cell. For example, add parcel 10 owned by 8 with initial inventory 100 kg to the preceding setup. The [World test](../../benchmarks/world.ts) includes the full initial ledger.
+
+```ts
+const frame = world.step([{ basin: {
+  parcel: "9", owner: "7",
+  geometry: [4, 4, 3, 1000, 1, 1, 2, 0.5, 3, 1, 2, 0.5],
+  receiver: { parcel: "10", owner: "8", dimensionsM: [2, 1, 1] }
+} }])
+```
+
+The receiver is an unobstructed rectangular basin with width, depth and rim height in meters. Both cells contain the same stationary liquid at the reference temperature. The caller specifies the destination. Rust checks receiving capacity using the same density and gravity, retains the receiver's existing inventory and adds the source mass uncertainty to the receiver on positive transfer. One parcel may appear only once per tick. A full receiver that cannot accept the whole transfer faults the step. World publishes the source and receiver receipts in that order. Each receipt uses a signed flux relative to the individual parcel, and the pair sums to zero.
+
+For standalone use, pass source ID, source owner, target ID and target owner to `PackedLedger::route`, WASM `route` or C `physz_v1_ledger_route`. Prefix the source geometry with the three receiver dimensions. These calls only propose two rows. Commit both together against the same ledger interval. The raw commit interface also accepts external fluxes and cannot enforce pairing if a caller discards one proposal. This check models storage at a common boundary. Channel travel time, downstream head, backflow and cascading overflow require a routing solver.

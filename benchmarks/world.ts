@@ -630,6 +630,7 @@ const [initialLedger, conversion, receipt, committed] = readFileSync(
 const ledger = createParcelLedger(initialLedger);
 try {
 	const id = initialLedger[5];
+	assert.throws(() => ledger.read(id + (1n << 64n)), RangeError);
 	const before = ledger.read(id);
 	const bad = conversion.slice();
 	bad[23] = -(1n << 63n);

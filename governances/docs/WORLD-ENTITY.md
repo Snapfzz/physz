@@ -238,4 +238,15 @@ The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable par
 
 Mass, energy and XYZ momentum use signed 64-bit integers in millionths of kg, J and kg·m/s. All providers must agree on energy reference and coordinate frame. Reject out-of-range values before quantizing. Include rounding in the declared uncertainty. Each uncertainty and each absolute residual must independently fit the budget. Residuals use signed 128-bit arithmetic for new inventory minus old inventory minus external input. Exports have negative sign. Failure leaves the clock and all records unchanged.
 
-The [executable example](../../packages/core/tests/ledger.rs) supplies aggregate records. It does not sample droplets, validate the truth of provider fluxes, pair internal exchanges across regions or run a fluid solver. This API is currently Rust-only and separate from World v2.
+The [executable example](../../packages/core/tests/ledger.rs) supplies aggregate records. It does not sample droplets, validate the truth of provider fluxes, pair internal exchanges across regions or run a fluid solver. The ledger is separate from World v2.
+
+### Packed ledger v1
+
+Rust `PackedLedger`, WASM `createParcelLedger` from `@snapfzz/physz/bindings.js` and the [C ABI](../../packages/native/include/physz.h) share the [four-row example](../../benchmarks/fixtures/ledger-v1.txt). Each row represents a separate input or expected output. Validate values before constructing a BigInt64Array because storage wraps out-of-range integers. Use bigint literals or parse decimal strings directly. The binding restricts IDs to positive signed 64-bit integers.
+
+- Create with five budget words followed by one or more 16-word rows of parcel ID and record.
+- Commit with start and end ticks followed by 22-word rows of parcel ID, source owner, next record and five signed flux components.
+- Expect 20 words per conversion in input order, comprising the previous record and five signed residuals. Retain the request alongside this output to reconstruct the full receipt.
+- Read by ID to obtain the committed tick and current record. Release the WASM handle with `free()` or the native handle with `physz_v1_ledger_destroy` on its creating thread.
+
+A record consists of owner, revision, representation (0 body, 1 droplet, 2 particle, 3 mesh element, 4 cell), count, resolution, five inventory words and five uncertainty words. Each group of five uses mass, energy and XYZ momentum in that order. The fixture exercises ID 9007199254740993, a signed residual of −1 and rejection of stale input and extreme flux. Native checks also cover short and null output buffers before commit.

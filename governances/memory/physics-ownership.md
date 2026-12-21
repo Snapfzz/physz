@@ -41,3 +41,7 @@ a simulation step. Replay alone cannot detect a late tick.
 A matching committed frame cannot prove that pending inputs survived recovery.
 Compare the next frame and recording with uninterrupted execution, including
 a tick with required wind feedback. Check that reset releases the same tick.
+
+World v2 submits inline edits through an application queue. A failed step
+can preserve the frame while the queue retains the rejected input. Compare
+the exported log too, then restore it and advance with corrected input.

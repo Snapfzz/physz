@@ -2079,7 +2079,14 @@ function openWorld(
 		parcelCounts: app.parcelCounts,
 		readState: app.readState,
 		onCommit: app.onCommit,
-		recording: () => freeze(app.recording()),
+		recording() {
+			const record = app.recording();
+			// Only restored commands were accepted before their step committed.
+			const last = record.commands.at(-1);
+			if (last && last.tick > record.ticks && !queued.has(last.tick))
+				return freeze({ ...record, commands: record.commands.slice(0, -1) });
+			return freeze(record);
+		},
 		dispose: app.dispose,
 		assess(claim: Claim) {
 			const evidence = snapshotClaim(claim);

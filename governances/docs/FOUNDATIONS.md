@@ -28,6 +28,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F93 · Compare the [bound WebGL positions](../../benchmarks/valley.ts) in Lakeshore → Contact against the headless frame on the browser and extracted ZIP. Confirm no sample draw in Cinematic or after a dry tick. Check the 64 sample positions, tick and represented volume on wet frames. Keep the overlay out of Cinematic.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
+- [x] F99 / PROCESS-2 · [World v2 regional replay](../../benchmarks/world.ts) checks two opposing providers over 30 ticks, zero energy residuals, duplicate and stale windows, and recovery after rejection.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.
 - [x] F100 / PROCESS-3 · Check supplied boundary heat, mass flow, equilibrium phase change and missing inputs in Rust (`control_volume_entropy`).
 - [x] F100 / PROCESS-3 · Read cumulative isolated-world production from committed Rust state. Check disconnected contacts, failed steps, replay, reset and zero kelvin in [Rust](../../packages/replay/tests/world.rs) and the [SDK](../../benchmarks/sdk.ts).

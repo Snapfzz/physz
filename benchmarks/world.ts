@@ -1694,7 +1694,7 @@ function seamBatch(world: ReturnType<typeof createWorld>) {
 			...stamp,
 			"1",
 			stamp[1] === "1" ? "3" : "2",
-			"0",
+			stamp[1] === "1" ? "250000" : "125000",
 			"0",
 			"0",
 			"0",
@@ -1711,6 +1711,13 @@ try {
 		const { parcels } = frame.state.entities as {
 			parcels: Record<string, string[]>;
 		};
+		const net = 875000n * BigInt(i + 1);
+		assert.equal(BigInt(parcels["9"][6]), -net);
+		assert.equal(BigInt(parcels["10"][6]), net);
+		for (const { event } of frame.events) {
+			const { residual } = event as { residual: string[] };
+			assert.equal(residual[1], "0");
+		}
 		assert.equal(BigInt(parcels["9"][5]), 48000000000n - 10n * BigInt(i + 1));
 		assert.equal(BigInt(parcels["10"][5]), 100000000n + 10n * BigInt(i + 1));
 		assert.equal(frame.events.length, 2);
@@ -1718,19 +1725,30 @@ try {
 	}
 	verifyWorldReplay(regionalInput, regionalWorld.recording(), frames);
 	const last = regionalWorld.readState();
+	const accepted = regionalWorld.recording();
 	assert.throws(() => regionalWorld.step([{ exchanges: first }]), /Fault/);
 	assert.deepEqual(regionalWorld.readState(), last);
+	assert.deepEqual(regionalWorld.recording(), accepted);
+	const resumed = restoreWorld(regionalInput, regionalWorld.recording(), last);
+	try {
+		const next = resumed.step([{ exchanges: seamBatch(resumed) }]);
+		verifyWorldReplay(regionalInput, resumed.recording(), [...frames, next]);
+	} finally {
+		resumed.dispose();
+	}
 	const failed = first.slice();
 	failed[69] = "0";
 	for (const commands of [
 		[],
 		[{ exchanges: failed }],
 		[{ exchanges: first.slice(15) }],
+		[{ exchanges: first.slice().copyWithin(15, 0, 15) }],
 		[{ exchanges: first }, { exchanges: first }],
 	]) {
 		regionalWorld.reset();
 		assert.throws(() => regionalWorld.step(commands), /Fault/);
 		assert.deepEqual(regionalWorld.readState(), initial);
+		assert.equal(regionalWorld.recording().commands.length, 0);
 	}
 	regionalWorld.reset();
 	assert.deepEqual(regionalWorld.step([{ exchanges: first }]), frames[0]);

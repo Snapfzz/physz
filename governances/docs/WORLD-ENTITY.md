@@ -1230,7 +1230,9 @@ try {
 The original world remains owned by the caller. Reacquire handles even for
 unchanged generations. Recovery rebuilds providers and replays the log from
 tick zero, then compares the complete frame before returning. Commands beyond
-that tick remain queued. Call `resumed.step()` without arguments for each queued
+that tick remain queued. A failed inline `step(edits)` leaves the exported
+recording unchanged. Restore the last committed frame and its recording
+to retry with corrected edits. Preaccepted commands retain their slots. Call `resumed.step()` without arguments for each queued
 tick, even when the world requires wind feedback. Extra edits fail with
 `edit.batch`. Reset discards the queue. Matching a frame cannot establish
 whether future inputs were omitted. State-dependent checks run at execution.

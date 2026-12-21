@@ -264,5 +264,8 @@ fn reject_transient_overflow_and_crossing() {
     let mut other = b;
     other.sphere[1] = 2.;
     other.velocity_mps = 12.;
-    assert!(heave(basin, &[b, other], 5).is_none());
+    let dry = [10., 10., 2., 0., 1000., 10.];
+    assert!(heave(dry, &[b], 5).is_some());
+    assert!(heave(dry, &[other], 5).is_some());
+    assert!(heave(dry, &[b, other], 5).is_none());
 }

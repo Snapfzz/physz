@@ -1029,3 +1029,10 @@ provide free-decay experiments and numerical comparisons. The horizontal
 equilibrium surface excludes wave radiation, added mass and drag.
 Use this only for internal force accounting. Physical decay validation
 and independent review remain open. No external code or data imported.
+
+At 3e83872 position errors were 0.00024316835, 0.00006035956 and
+0.00001487962 m respectively. Dry acceleration, neutral buoyancy and
+two-body impulse closure passed. Run `cargo test -p physz-core hydrostatic
+--lib -- --nocapture`. Keep experimental. Revisit with the hydrostatics
+maintainers in 2027 Q1 before claiming dynamic water response. Use the
+static solve alone for prescribed positions.

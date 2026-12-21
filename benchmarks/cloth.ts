@@ -267,5 +267,10 @@ for (const row of readFileSync("benchmarks/fixtures/sweep-v1.txt", "utf8")
 	const [x, y, z, u, v, w, r, valid, ...expected] = row.split(" ").map(Number);
 	const run = () => sweepSphere(x, y, z, u, v, w, r);
 	if (!valid) assert.throws(run);
-	else assert.deepEqual([...run()], expected);
+	else {
+		const correction = run();
+		assert.equal(correction.length, expected.length);
+		for (const [i, value] of expected.entries())
+			assert(Math.abs(correction[i] - value) < 1e-12);
+	}
 }

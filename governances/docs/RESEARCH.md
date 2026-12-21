@@ -1202,3 +1202,33 @@ At cf51981 the absolute residuals at 30, 60, 120 and 240 Hz were
 relative limit is a numerical regression budget for this case. The
 reference assumes instantaneous hydrostatic adjustment and omits water
 kinetic energy, impact and drag. Physical entry validation remains open.
+
+## 2026-12-21 · F77 SCALE-4 · Sphere entry discrepancy
+
+[Aristoff et al., Physics of Fluids 22, 032102 (2010), Figs. 3–4](https://thales.mit.edu/bush/wp-content/uploads/2012/04/Aristoff-PoF.pdf#page=4)
+report mean center trajectories for cavity-forming spheres. Read the
+markers near 60 ms against the axes, ignoring fitted lines. These are
+approximate manual readings, without raw samples or uncertainty bounds.
+No figures or source code are redistributed.
+
+Run `cargo test -p physz-core guided_aristoff --lib -- --nocapture`.
+Start at first touch with radius 12.7 mm and speed 2.17 m/s. Interpolate
+both the center crossing of the undisturbed surface and the observation
+60 ms later. Assume 0.4 m fill in a 0.3 × 0.5 m closed column, water
+density 1000 kg/m³ and gravity 9.81 m/s². Fill is a modeling assumption.
+
+| Density ratio | Approximate depth (cm) | Guided v1 at 2 kHz (cm) |
+| --- | --- | --- |
+| 0.86 | 7.3 | 13.07 |
+| 1.14 | 8.4 | 13.57 |
+| 2.30 | 10.8 | 14.36 |
+| 7.86 | 14.2 | 14.90 |
+
+At 1f2883 doubling 1 kHz changed each depth by less than 0.00002 cm.
+All central estimates overshoot. The regression guard permits 0.01 cm
+rounding margin on baseline absolute errors. This is numerical bookkeeping,
+not experimental precision. Hydrostatics omit fluid inertia, drag and
+cavitation or air entrainment. This comparison cannot isolate their effects.
+Keep physical acceptance open. Channel maintainers should compare added
+mass and drag models on independent trajectories before promotion in the
+next review (2027 Q1). No solver change.

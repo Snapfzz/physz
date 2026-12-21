@@ -2352,3 +2352,26 @@ bands in the old gain model. The environment owner must qualify pressure
 inputs and repeat spatial and temporal convergence with measured spectra
 before replacing that baseline. Treat the visible rectangular soil boundary
 at 10 s as the extent of the numerical plot, not an observed wetting front.
+
+### 2026-12-21 · F93 single pressure impulse
+
+**Reject the current Gaussian source as a calibrated rain model.** Extend
+the pressure control at d58d0f8 with an instantaneous axisymmetric pressure
+impulse. The assumed spatial Gaussian gives initial vertical velocity
+−k I exp(−σ²k²/2)/ρ in Fourier space. Integrate the radial inverse transform
+with k dk/(2π) weights and angular averages. Omit the mean mode. The solver
+does not credit water or schedule drops. Before impact the response is zero.
+
+[Craeye et al., Fig. 3(a,c), pp. 325–326](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+show observed radial slopes. Read the deepest negative trough over 60–200 mm
+at approximately 102 and 127 mm at 720 and 840 ms. These are visual estimates.
+The paper reports 40 ms timing uncertainty. Do not use panel (b) as data.
+
+[The control](../../benchmarks/environment.ts) assumes 10 µN s, σ = 4 mm
+and ν = 10⁻⁶ m²/s. It places troughs at 140 and 169 mm. Sampling ±40 ms
+gives 131/150 and 159/178 mm. Halving dk from 4 to 2 rad/m and increasing
+angular samples from 96 to 128 changes slopes by less than 1e-9 at these
+nominal times with cutoff fixed at 1200 rad/m. Numerical agreement does
+not resolve the physical discrepancy. Compare a measured initial profile,
+surface tension and film damping before superposing impacts in the viewer.
+Do not mask this discrepancy with random phase jitter.

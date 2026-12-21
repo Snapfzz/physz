@@ -1345,7 +1345,23 @@ int main(void) {
         for(int i=0;i<10;i++) assert(fscanf(rows,"%lf",input+i)==1);
         assert(physz_v1_pressure(input,10,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
         assert(physz_v1_pressure(input,9,out,4)==PHYSZ_STEP && out[0]==999);
+        assert(physz_v1_pressure(input,6,out,2)==PHYSZ_OK);
+        assert(fabs(out[0]+0.002)<1e-13 && fabs(out[1])<1e-13);
         assert(physz_v1_pressure(input,10,out,4)==PHYSZ_OK);
+        for(int i=0;i<4;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-13);
+        }
+    }
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/ripple-v1.txt","r");
+    assert(rows);
+    {
+        double input[9],out[4]={999},expected;
+        for(int i=0;i<9;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_ripple(input,9,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_ripple(input,8,out,4)==PHYSZ_PRESET && out[0]==999);
+        assert(physz_v1_ripple(input,9,out,4)==PHYSZ_OK);
         for(int i=0;i<4;i++){
             assert(fscanf(rows,"%lf",&expected)==1);
             assert(fabs(out[i]-expected)<1e-13);

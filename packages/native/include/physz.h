@@ -273,6 +273,8 @@ PhysZStatus physz_v1_runoff(const double *input, uint32_t length, double *out, u
 PhysZStatus physz_v1_erosion(const double *input, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Age s, viscosity m²/s, impulse N s, width m, dr m, count, dk rad/m, bands, angles. Output height m and slope per radius. */
+PhysZStatus physz_v1_ripple(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Area m², depth m, porosity, film/pore/rain m³, intake/drain m/s, evaporation demand m³, seconds.
    Returns film, pore, infiltration, recharge, evaporation in m³ and pore saturation. */
 PhysZStatus physz_v1_soil_step(const double input[10], double out[6]);

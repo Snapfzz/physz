@@ -39,6 +39,7 @@ import {
 	profile_gravity,
 	registry_edit,
 	replay_frames,
+	ripple,
 	route_regions,
 	runoff,
 	schedule,
@@ -425,3 +426,4 @@ export const runoffStep: (input: Float64Array) => Float64Array = runoff;
 export const erosionStep: (input: Float64Array) => Float64Array = erosion;
 export const wavesStep: (input: Float64Array) => Float64Array = waves;
 export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;
+export const rippleProfile: (input: Float64Array) => Float64Array = ripple;

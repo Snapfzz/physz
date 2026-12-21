@@ -1270,7 +1270,7 @@ mod ffi {
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
         unsafe {
-            packed_buffer(
+            packed_buffer::<9>(
                 input,
                 length,
                 out,
@@ -1288,7 +1288,7 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
-        unsafe { packed_buffer(input, length, out, capacity, physz_core::fabric::predict) }
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::fabric::predict) }
     }
 
     #[unsafe(no_mangle)]
@@ -1300,7 +1300,7 @@ mod ffi {
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
         unsafe {
-            packed_buffer(
+            packed_buffer::<9>(
                 input,
                 length,
                 out,
@@ -1318,7 +1318,7 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
-        unsafe { packed_buffer(input, length, out, capacity, physz_core::storage::runoff) }
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::storage::runoff) }
     }
 
     #[unsafe(no_mangle)]
@@ -1329,7 +1329,7 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
-        unsafe { packed_buffer(input, length, out, capacity, physz_core::storage::erosion) }
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::storage::erosion) }
     }
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_waves(
@@ -1339,7 +1339,7 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
-        unsafe { packed_buffer(input, length, out, capacity, physz_core::waves::waves) }
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::waves::waves) }
     }
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_pressure(
@@ -1349,7 +1349,17 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
-        unsafe { packed_buffer(input, length, out, capacity, physz_core::waves::pressure) }
+        unsafe { packed_buffer::<6>(input, length, out, capacity, physz_core::waves::pressure) }
+    }
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ripple(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::waves::ripple) }
     }
 
     #[unsafe(no_mangle)]
@@ -1360,7 +1370,7 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
-        unsafe { packed_buffer(input, length, out, capacity, physz_core::fabric::velocity) }
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::fabric::velocity) }
     }
 
     #[unsafe(no_mangle)]
@@ -1371,7 +1381,7 @@ mod ffi {
         capacity: u32,
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
-        unsafe { packed_buffer(input, length, out, capacity, physz_core::mass::cloth_mass) }
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::mass::cloth_mass) }
     }
 
     #[unsafe(no_mangle)]
@@ -1383,7 +1393,7 @@ mod ffi {
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
         unsafe {
-            packed_buffer(
+            packed_buffer::<9>(
                 input,
                 length,
                 out,
@@ -1402,7 +1412,7 @@ mod ffi {
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
         unsafe {
-            packed_buffer(
+            packed_buffer::<9>(
                 input,
                 length,
                 out,
@@ -1412,7 +1422,7 @@ mod ffi {
         }
     }
 
-    unsafe fn packed_buffer(
+    unsafe fn packed_buffer<const MIN: u32>(
         input: *const f64,
         length: u32,
         out: *mut f64,
@@ -1422,7 +1432,7 @@ mod ffi {
         boundary(|| {
             check(input)?;
             check(out)?;
-            if length < 9 || length as usize > isize::MAX as usize / 8 {
+            if length < MIN || length as usize > isize::MAX as usize / 8 {
                 return Err(Error::Preset);
             }
             // SAFETY: caller provides length initialized doubles.

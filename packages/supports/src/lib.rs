@@ -536,6 +536,10 @@ pub fn waves(input: &[f64]) -> Result<Vec<f64>, String> {
 pub fn pressure(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::waves::pressure(input).ok_or_else(|| "Invalid pressure".into())
 }
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn ripple(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::ripple(input).ok_or_else(|| "Invalid ripple".into())
+}
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_velocity(input: &[f64]) -> Result<Vec<f64>, String> {

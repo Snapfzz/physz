@@ -173,3 +173,77 @@ fn pressure_control() {
         assert!((a - b).abs() < 1e-13);
     }
 }
+
+/// Axisymmetric response to a Gaussian pressure impulse in deep water.
+/// [age s, viscosity m²/s, impulse N s, width σ m, radius step m, count,
+/// spectral step rad/m, bands, angular samples]. Returns [height m, radial
+/// slope] pairs from r=0. Input impulse is prescribed, not drop momentum.
+/// No k=0 coefficient: the caller accounts for precipitation separately.
+pub fn ripple(input: &[f64]) -> Option<Vec<f64>> {
+    let &[age, nu, impulse, width, dr, count, dk, bands, angles] = input else {
+        return None;
+    };
+    if !input.iter().all(|v| v.is_finite())
+        || nu < 0.
+        || impulse < 0.
+        || width <= 0.
+        || dr <= 0.
+        || dk <= 0.
+        || [count, bands, angles]
+            .iter()
+            .any(|v| v.fract() != 0. || *v < 1. || *v > 4096.)
+        || count * bands * angles > 32_000_000.
+        || dk * bands * dr >= TAU / 2.
+        || angles * 4. <= dk * bands * dr * (count - 1.)
+    {
+        return None;
+    }
+    let mut out = vec![0.; 2 * count as usize];
+    if age <= 0. || impulse == 0. {
+        return Some(out);
+    }
+    let mut data = vec![age, nu];
+    // Inverse radial Fourier transform. Integrate k with midpoint weights.
+    for i in 0..bands as usize {
+        let k = (i as f64 + 0.5) * dk;
+        let velocity = -impulse * k * k * dk / (TAU * 1000.) * (-0.5 * (width * k).powi(2)).exp();
+        data.extend([k, 0., 0., velocity]);
+    }
+    let solution = pressure(&data)?;
+    for (i, state) in solution.as_chunks::<2>().0.iter().enumerate() {
+        let k = (i as f64 + 0.5) * dk;
+        let h = state[0] / angles;
+        // J0 and its derivative by symmetric angular quadrature.
+        for j in 0..angles as usize {
+            let q = k * ((j as f64 + 0.5) * TAU / (4. * angles)).cos();
+            let (ds, dc) = (dr * q).sin_cos();
+            let (mut s, mut c) = (0., 1.);
+            for p in out.as_chunks_mut::<2>().0 {
+                p[0] += h * c;
+                p[1] -= h * q * s;
+                (s, c) = (s * dc + c * ds, c * dc - s * ds);
+            }
+        }
+    }
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+#[test]
+fn ripple_control() {
+    let v: Vec<f64> = include_str!("../../../benchmarks/fixtures/ripple-v1.txt")
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    let result = ripple(&v[..9]).unwrap();
+    assert_eq!(result.len(), 4);
+    for (a, b) in result.iter().zip(&v[9..]) {
+        assert!((a - b).abs() < 1e-13);
+    }
+    let mut input = v[..9].to_vec();
+    for age in [-1., 0.] {
+        input[0] = age;
+        assert_eq!(ripple(&input).unwrap(), [0.; 4]);
+    }
+    input[4] = 2.;
+    assert!(ripple(&input).is_none());
+}

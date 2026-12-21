@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
 	erosionStep,
 	pressureWaveStep,
+	rippleProfile,
 	runoffStep,
 	soilStep,
 	wavesStep,
@@ -841,3 +842,61 @@ for (const rate of [60, 120, 240, 480]) {
 	previousError = peakError;
 }
 assert.ok(previousError < 0.001);
+
+const dropCase = readFileSync("benchmarks/fixtures/ripple-v1.txt", "utf8")
+	.trim()
+	.split(" ")
+	.map(Number);
+const singleBand = rippleProfile(new Float64Array(dropCase.slice(0, 9)));
+assert.equal(singleBand.length, 4);
+for (let i = 0; i < 4; i++)
+	assert.ok(Math.abs(singleBand[i] - dropCase[9 + i]) < 1e-13);
+assert.throws(() => rippleProfile(new Float64Array(dropCase.slice(0, 8))));
+function ring(age: number, dk: number, angles: number) {
+	return rippleProfile(
+		new Float64Array([
+			age,
+			1e-6,
+			0.00001,
+			0.004,
+			0.001,
+			201,
+			dk,
+			1200 / dk,
+			angles,
+		]),
+	);
+}
+for (const age of [0.72, 0.84]) {
+	const a = ring(age, 4, 96),
+		b = ring(age, 2, 128);
+	let peak = 0,
+		deviation = 0,
+		radius = 0;
+	for (let i = 60; i <= 200; i++) {
+		const slope = Math.abs(b[2 * i + 1]);
+		if (slope > peak) {
+			peak = slope;
+			radius = i;
+		}
+		deviation = Math.max(deviation, Math.abs(a[2 * i + 1] - b[2 * i + 1]));
+	}
+	console.log({ age, peak, radius, deviation });
+	assert.ok(peak > 0 && deviation / peak < 0.01);
+}
+
+// Craeye et al. Fig. 3(a,c), visual estimates only. Compare the negative
+// trough, not the largest absolute slope or the fitted prediction in (b).
+for (const [age, observedMm] of [
+	[0.72, 102],
+	[0.84, 127],
+]) {
+	const troughs = [-0.04, 0, 0.04].map((offset) => {
+		const profile = ring(age + offset, 4, 96);
+		let mm = 60;
+		for (let i = 61; i <= 200; i++)
+			if (profile[2 * i + 1] < profile[2 * mm + 1]) mm = i;
+		return [mm, profile[2 * mm + 1]];
+	});
+	console.log(JSON.stringify({ age, observedMm, troughs }));
+}

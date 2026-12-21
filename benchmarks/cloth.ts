@@ -6,6 +6,7 @@ import {
 	verifyReplay,
 } from "../dist/sdk/application.js";
 import {
+clothFaces,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -454,3 +455,10 @@ assert.equal(edgeTravel.length, 4);
 assert.equal(edgeTravel[0], edgeTravel[2]);
 assert.equal(edgeTravel[1], edgeTravel[3]);
 assert(Math.max(...edgeTravel) - Math.min(...edgeTravel) < 1e-4);
+
+for(const line of readFileSync("benchmarks/fixtures/cloth-faces-v1.txt","utf8").trim().split("\n")){
+const [n,valid,...words]=line.split(" ").map(Number);
+const order=()=>clothFaces(new Uint32Array(words.slice(0,n)));
+if(valid)assert.deepEqual([...order()],words.slice(n));
+else assert.throws(order);
+}

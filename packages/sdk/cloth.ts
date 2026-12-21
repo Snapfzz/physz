@@ -1,5 +1,6 @@
 import type { Plugin, Value } from "./application.js";
 import {
+	clothFaces,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -218,26 +219,19 @@ export function fabricSystem(input: Pattern): Plugin {
 	valid(pins.every(index) && new Set(pins).size === pins.length);
 	const pinned = new Set(pins);
 	// Normalize the copied mesh before mass accumulation, constraints and replay.
-	for (const tri of triangles) {
-		valid(tri.length === 3 && tri.every(index));
-		const first = tri.indexOf(Math.min(...tri));
-		tri.push(...tri.splice(0, first));
-	}
-	triangles.sort(([a, b, c], [x, y, z]) => a - x || b - y || c - z);
+	for (const tri of triangles) valid(tri.length === 3 && index(tri[0]) && index(tri[1]) && index(tri[2]));
+	const ordered = clothFaces(new Uint32Array([rest.length, ...triangles.flat()]));
+	for(let i=0;i<triangles.length;i++)triangles[i]=[ordered[3*i],ordered[3*i+1],ordered[3*i+2]];
 	const mass = rest.map(() => 0);
 	const constraints: [number, number, number, number][] = [];
 	const adjacent = rest.map(() => new Set<number>());
 	const opposites = new Map<number, number>();
-	const faces = new Set<string>();
 	function connect(a: number, b: number, d: number, k: number) {
 		constraints.push([a, b, d, k]);
 		adjacent[a].add(b);
 		adjacent[b].add(a);
 	}
 	for (const tri of triangles) {
-		const key = [...tri].sort((a, b) => a - b).join(",");
-		valid(!faces.has(key));
-		faces.add(key);
 		const [a, b, c] = tri;
 		const area = length(normal(rest[a], rest[b], rest[c])) * 0.5;
 		valid(Number.isFinite(area) && area > 1e-12);

@@ -107,6 +107,11 @@ pub fn route_regions(words: &[u32]) -> Result<Vec<u32>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_faces(words: &[u32]) -> Result<Vec<u32>, String> {
+    physz_core::spatial::cloth_faces(words).ok_or_else(|| "Invalid cloth faces".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn wake_regions(words: &[u32]) -> Result<Vec<u32>, String> {
     physz_core::spatial::wake_regions(words).ok_or_else(|| "Invalid region graph".into())
 }

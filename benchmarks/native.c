@@ -781,6 +781,30 @@ int main(void) {
     }
     assert(feof(rows) && count>=7);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/cloth-faces-v1.txt","r");
+    assert(rows);
+    unsigned words, valid_faces;
+    count=0;
+    while(fscanf(rows,"%u%u",&words,&valid_faces)==2){
+        uint32_t faces[7], ordered[6]={99}, expected;
+        assert(words>0 && words<=7);
+        for(unsigned i=0;i<words;i++) assert(fscanf(rows,"%" SCNu32,&faces[i])==1);
+        if(valid_faces){
+            assert(physz_v1_cloth_faces(faces,words,ordered,words-2)==PHYSZ_SHORT_BUFFER);
+            assert(ordered[0]==99);
+            assert(physz_v1_cloth_faces(faces,words,ordered,6)==PHYSZ_OK);
+            for(unsigned i=0;i<words-1;i++){
+                assert(fscanf(rows,"%" SCNu32,&expected)==1);
+                assert(ordered[i]==expected);
+            }
+        } else {
+            assert(physz_v1_cloth_faces(faces,words,ordered,6)==PHYSZ_STEP);
+            assert(ordered[0]==99);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==7);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/face-sweep-v1.txt","r");
     assert(rows);
     count=0;

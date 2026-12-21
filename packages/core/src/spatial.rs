@@ -791,3 +791,33 @@ fn oblique_face_entry() {
     assert!(correction[0] > 0.);
     assert!(correction[2] >= 3. - 1e-12);
 }
+
+/// Vertex count followed by oriented triples. Preserve winding and vertex IDs.
+pub fn cloth_faces(input: &[u32]) -> Option<Vec<u32>> {
+    let (&count, ids) = input.split_first()?;
+    if !(3..=4225).contains(&count) || !(3..=8192 * 3).contains(&ids.len()) || !ids.len().is_multiple_of(3) {
+        return None;
+    }
+    let mut faces = ids.as_chunks::<3>().0.to_vec();
+    let mut seen = std::collections::BTreeSet::new();
+    for face in &mut faces {
+        let mut key = *face;
+        key.sort_unstable();
+        if key[2] >= count || key[0]==key[1] || key[1]==key[2] || !seen.insert(key) {
+            return None;
+        }
+        let first = face.iter().position(|&v| v == key[0])?;
+        face.rotate_left(first);
+    }
+    faces.sort_unstable();
+    Some(faces.into_flattened())
+}
+
+#[test]
+fn cloth_faces_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/cloth-faces-v1.txt").lines() {
+        let v: Vec<u32> = line.split_whitespace().map(|s| s.parse().unwrap()).collect();
+        let (input,expected)=v[2..].split_at(v[0] as usize);
+        assert_eq!(cloth_faces(input).as_deref(),(v[1]==1).then_some(expected));
+    }
+}

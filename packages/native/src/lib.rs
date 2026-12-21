@@ -1015,6 +1015,25 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_faces(
+        data: *const u32,
+        length: u32,
+        out: *mut u32,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: both queries use the same word buffer contract.
+        unsafe {
+            region_query(
+                data,
+                length,
+                out,
+                capacity,
+                physz_core::spatial::cloth_faces,
+            )
+        }
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_wake_regions(
         data: *const u32,
         length: u32,

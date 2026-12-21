@@ -14,5 +14,5 @@ physz-core = { path = "packages/core" }
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
-[profile.release.package.physz-replay]
-opt-level = "s"
+[profile.release.package.physz-thermal]
+opt-level = "z"

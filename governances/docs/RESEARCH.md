@@ -96,3 +96,10 @@ Retain the illustrative model pending measured swing, torsion and indentation tr
 At f7fbc32, `bun run candidate` on gumpbox-dev exercised the [C ABI](../../packages/native/include/physz.h) through [check_bag](../../benchmarks/native.c). Create with 35 kg, 900 s⁻² and 46 s⁻¹. Apply 36 N·s at 1.2 m below the pivot and 0.04 m off center. After one 240 Hz tick, all eight outputs and local displacement at the strike agree with the discrete reference within 1e-12 in SI units. After another 20 s, swing magnitude is below 0.01 rad and dent magnitude below 0.0001 m. Separate instances remain isolated. Tests reject invalid arguments, cross-thread access and repeated destruction.
 
 The C entry points extend the existing Rust and WASM evidence. Unity, Godot and Unreal integration, measured calibration and visual review remain open.
+
+## 2026-12-21 · F64 · Packaged players
+
+- Godot 4.4.1, e302fbc, `bash benchmarks/godot/run.sh` with GODOT_EDITOR, GODOT_CPP and GODOT_TEMPLATE. The exported macOS arm64 player reported `PHYSZ_BAG_PASS mirrored strikes and recovery` and `PHYSZ_GODOT_PASS 100 worlds 30000 steps unloaded`. Both classes unloaded. The GDExtension rejects negative and oversized tick counts before conversion to uint32.
+- Unity 6000.3.29f1, 9d3c55a, `bun benchmarks/unity.ts` with UNITY_EDITOR. The macOS arm64 player reported `PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags`. The C# adapter checked out-of-range advancement and disposal.
+
+Each player exercised both signs of a 0.04 m strike offset with the preceding C fixture. Swing stayed positive and twist followed the offset at tick one. Dent and displacement at the strike matched the first-step reference within 1e-12 m. Each bag met the preceding decay thresholds after 20 additional simulated seconds. Inputs and results use PhysZ local axes. These headless checks on gumpbox-dev leave visual deformation, host mesh conversion, Unreal and calibration open.

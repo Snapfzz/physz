@@ -101,7 +101,7 @@ The original checklist above covers the thermal path. This register separates ex
 | Scope | Evidence | Boundary |
 |---|---|---|
 | F16–F22 | [Consumer runbook](../runbooks/RB-002-candidate.md), [solver checks](../../benchmarks/solver-parity.ts), [native lifecycle](../../benchmarks/native.c) | Consumer and external solver runs are separate from the default candidate. |
-| F23–F25 | [Unity](../../benchmarks/unity/PlayerCheck.cs), [Godot](../../benchmarks/godot/check.gd), [Unreal adapter](../../benchmarks/unreal.cpp) | Unity and Godot runs cover thermal worlds on macOS arm64. C++ adapter evidence does not establish Unreal compatibility. |
+| F23–F25 | [Unity](../../benchmarks/unity/PlayerCheck.cs), [Godot](../../benchmarks/godot/check.gd), [Unreal adapter](../../benchmarks/unreal.cpp) | Packaged Unity 6000.3.29f1 and Godot 4.4.1 players cover thermal worlds and [suspended bags](RESEARCH.md#2026-12-21--f64--packaged-players) on macOS arm64 without graphics. C++ adapter evidence does not establish Unreal compatibility. |
 | F26–F31 | [Links](../../packages/core/tests/supports.rs), [direct claims](../../benchmarks/scene.ts), [branch and sound fixtures](../../benchmarks/evidence.ts) | Synthetic book annotations and development labels only. No independent accuracy claim. |
 | F32–F40 | [Environment checks](../../benchmarks/environment.ts) at a6c0ecf and later | Supplied observations and explicit assumptions. No historical data ingestion or hydrodynamic solver. |
 | F41–F46 | [Campfire](../../benchmarks/campfire.test.ts), [repeat captures](../../benchmarks/visual.ts) | [Six matched comparisons](../../benchmarks/results/visual-v1-062a9d6-2f4a6b0.json) across revisions on a virtual GPU. Physical hardware and independent review remain open. |

@@ -2012,3 +2012,23 @@ Only gwn173 changes sides of the 20 W/m² threshold. Both Desert Rock
 failures persist between fixture timestamps. The additional observations
 share instruments and weather with the originals. This retrospective
 diagnostic cannot change acceptance or establish calibration error.
+
+## F84 · Regional recording size
+
+With schema 2 from 0607b85, run `node benchmarks/world.ts --regional-scale`
+after building the SDK. For each independent combination of 1, 16, 128
+and 4096 canopy entries and moving rocks, serialize the visible world's
+recording, parse it and verify six committed frames. All 16 cases passed
+on gumpbox-dev. Keep the matching world definition available to replay.
+
+| Trees | 1 rock | 16 rocks | 128 rocks | 4096 rocks |
+|---:|---:|---:|---:|---:|
+| 1 | 9077 | 33348 | 215688 | 6748460 |
+| 16 | 9377 | 33648 | 215988 | 6748760 |
+| 128 | 11617 | 35888 | 218228 | 6751000 |
+| 4096 | 94173 | 118444 | 300784 | 6833556 |
+
+Values are uncompressed UTF-8 bytes including configuration, initial
+public state and commands. They exclude expected frames and runtime
+memory. Trees use canopy shares, rocks have individual motion state.
+These measurements do not establish capacity for larger worlds.

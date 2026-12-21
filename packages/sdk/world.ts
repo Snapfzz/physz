@@ -1292,8 +1292,12 @@ function prepare(input: Simulation) {
 					initial,
 					update({ previous, commands, tick, emit }) {
 						requireAt(commands.length <= 1, "edit.batch");
-						const changes = commands[0] ?? [];
-						requireAt(Array.isArray(changes), "edit");
+						const [changes = []] = commands;
+						requireAt(
+							Array.isArray(changes) &&
+								(!commands.length || changes.length > 0),
+							"edit",
+						);
 						const prior = previous.entities as Snapshot;
 						const targets = modes.size
 							? new Map<string, Float64Array>()

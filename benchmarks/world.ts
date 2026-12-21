@@ -298,6 +298,21 @@ assert.deepEqual(
 	replayWorld(input, registry.recording()),
 	registry.readState(),
 );
+const persisted = JSON.parse(JSON.stringify(registry.recording()));
+assert.deepEqual(replayWorld(input, persisted), registry.readState());
+for (const value of [null, [], false, {}, [null]]) {
+	const damaged = structuredClone(persisted);
+	damaged.commands[0].value = value;
+	let observed = 0;
+	assert.throws(
+		() => replayWorld(input, damaged, () => observed++),
+		(error) =>
+			error instanceof Error &&
+			error.cause instanceof WorldInputError &&
+			error.cause.path === "edit",
+	);
+	assert.equal(observed, 0);
+}
 const stale = structuredClone(registry.recording());
 const [removal] = stale.commands[0].value as {
 	remove: { generation: number };
@@ -3069,7 +3084,15 @@ for (const trees of inventory) {
 				assert.equal(shares?.rows.length, 5 * trees);
 				frames.push(frame);
 			}
-			verifyWorldReplay(definition, visible.recording(), frames);
+			const serialized = JSON.stringify(visible.recording());
+			verifyWorldReplay(definition, JSON.parse(serialized), frames);
+			if (profileRegion)
+				console.log(
+					"Regional recording bytes",
+					trees,
+					rocks,
+					Buffer.byteLength(serialized),
+				);
 			if (profileRegion)
 				console.log(
 					"Regional",

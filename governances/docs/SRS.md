@@ -175,7 +175,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 
 ### APP · F55–F64
 
-- APP-1. Construct isolated applications from versioned module descriptions. Validate the complete dependency graph before running factories. Release owned resources in reverse order on failure and shutdown. Repeated disposal is safe.
+- APP-1. Construct isolated applications from versioned module descriptions. Validate the complete dependency graph before running factories. Release owned resources in reverse order on failure and shutdown. Repeated disposal is safe. During reset, reject reentrant application calls from factories before they can read prior state or advance a partially built graph. If reconstruction fails, dispose the new resources once and leave the application closed.
 - APP-2. Bind a capability to exactly one provider per world. Resolve dependencies before consumers. Reject missing or ambiguous providers, cycles and dependencies on later phases. Preserve registration order for equal priority.
 - APP-3. Select explicit material IDs and revisions. Validate dimensionless contact coefficients, stopping acceleration in m/s² and spring and damping rates in s⁻² and s⁻¹. Keep illustrative data distinguishable from measured data. Reject missing profiles before starting a model.
 - APP-4. Apply ordered commands before loads, integration, contact, deformation and observation. A solver may own several stages atomically. Publish finite snapshots and events only after all systems succeed. Suspend a failed world at its last committed tick.

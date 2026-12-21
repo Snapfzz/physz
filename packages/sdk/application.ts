@@ -265,6 +265,7 @@ export function createApplication(
 		listeners.clear();
 	}
 	function construct() {
+		running = true;
 		try {
 			const initial: Record<string, Value> = Object.create(null);
 			for (const p of plan) {
@@ -275,7 +276,9 @@ export function createApplication(
 				initial[p.id] = copy(s.initial);
 			}
 			frame = copy({ tick: 0, state: initial, events: [] });
+			running = false;
 		} catch (e) {
+			running = false;
 			try {
 				dispose();
 			} catch (cleanup) {

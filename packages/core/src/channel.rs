@@ -500,6 +500,7 @@ fn guided_feedback() {
     assert_eq!(control.0, incoming.0);
     assert!(incoming.1 > control.1);
     let cells = [[1., 0.]; 2];
-    assert!(guided(&cells, &[vec![b], vec![b, b]], [1., 1., 3.], 1000., 9.81, hz).is_none());
+    let overlapping = [vec![b], vec![b, b]];
+    assert!(guided(&cells, &overlapping, [1., 1., 3.], 1000., 9.81, hz).is_none());
     assert!(guided(&cells, &groups, [1., 1., 3.], 1000., 9.81, NonZeroU32::MIN).is_none());
 }

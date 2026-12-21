@@ -659,3 +659,14 @@ Compare empty and half-a-million-pair output at one million. One warmup
 and five timed rebuilds per case. Include indexing, traversal and sorting.
 Exclude scene construction and result verification. Report raw samples
 and process peak RSS. No timestep, fluids or acceleration claim.
+
+At 5350dbb, [raw measurements](../../benchmarks/results/spatial-profile-v1-5350dbb.json)
+include peak RSS for the whole process from Darwin time -l. Reproduce
+with `cargo build --locked -p physz-core --release --example spatial-profile`
+then `/usr/bin/time -l target/release/examples/spatial-profile 1000000 500000 5`
+substituting total, pair count and sample count per case. All exact
+checks passed. Five samples make nearest-rank p95 the maximum, inadequate
+for a tail guarantee. The 273.258 ms median for one million spheres with
+500000 contacts exceeds a 60 Hz frame even before response or integration.
+This is a regular lattice with bounded neighbors. No dense swarm, water
+entry, streaming or cross-backend performance claim follows.

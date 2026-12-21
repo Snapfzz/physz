@@ -1,0 +1,16 @@
+{
+	"protocol": "spatial-profile-v1",
+	"revision": "5350dbb",
+	"guest": "Darwin arm64 Apple M3 Max (Virtual), 8 vCPU, 16 GiB",
+	"build": "rustc 1.99.1 release",
+	"backend": "rust-cpu",
+	"threads": 1,
+	"warmups": 1,
+	"visible": 0,
+	"cases": [
+		{"total":100000,"resident":100000,"active":100000,"pairs":50000,"medianUs":32217,"p95Us":32645,"samplesUs":[32217,32645,32393,31835,31954],"peakRssBytes":6602752},
+		{"total":1000000,"resident":1000000,"active":1000000,"pairs":0,"medianUs":247246,"p95Us":255196,"samplesUs":[248771,255196,246523,247246,245652],"peakRssBytes":45694976},
+		{"total":1000000,"resident":1000000,"active":1000000,"pairs":500000,"medianUs":273258,"p95Us":278531,"samplesUs":[272499,273258,278531,277801,272921],"peakRssBytes":51970048},
+		{"total":1200000,"resident":1200000,"active":1200000,"pairs":600000,"medianUs":336418,"p95Us":336974,"samplesUs":[335874,336600,336974,335189,336418],"peakRssBytes":90423296}
+	]
+}

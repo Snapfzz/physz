@@ -515,3 +515,18 @@ to 1 out of 33 directions. The finest grid still delayed first light
 by one prescribed sample. This is a geometry test, not a measured
 sunrise prediction. The sweep does not establish convergence for other
 ridge orientations, grid offsets or coupled catchments.
+
+## 2026-12-21 · F84 / REGION-2, REGION-6 · Table Mountain holdout
+
+Baseline 4cc7276. After inspecting June 21 only, reserve June 22 2023,
+14:00–22:00 UTC, Table Mountain, Colorado (40.125, −105.237 per the June 22 file header). Sample every
+tenth minute including endpoints. From NOAA GML [SURFRAD](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/2023/tbl23173.dat)
+retain UTC hour and minute, global, direct normal and diffuse irradiances
+with flags (columns 5,6,9,10,13–16). Follow the [station guide](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/README_SURFRAD.txt).
+Use only zero flags and nonnegative readings. Require at least 40 of 49
+samples. Predict global on an unobstructed horizontal 1 m² surface from
+the two components at 1 Hz with USNO midpoint geometry for the preceding
+minute. Hold out global pyranometer readings. Before scoring set engineering
+limits of 35 W/m² mean absolute error and 20 W/m² absolute bias. No tuning.
+This measures component closure including instrument differences, without
+validating atmospheric forecasts or independent sites.

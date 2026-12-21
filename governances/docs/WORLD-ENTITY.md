@@ -434,6 +434,24 @@ The PHYSZRG1 little-endian format records tick, clock rate, synchronization peri
 
 The [executable example](../../packages/core/tests/region.rs) uses prescribed rates. It covers scheduling and accounting only. The engine does not yet derive stability limits or run coupled solver iterations.
 
+### Browser motion handoff
+
+At a committed tick, call `sendMotion(buffer, tick, worker)`. The SDK releases
+the source after a successful post detaches the packet. A synchronous failure
+before transfer leaves the source available. In the worker, call
+`receiveMotion(event.data, tick)` with the independently expected tick.
+Rust validates the version, tick, row counts and physical values before
+restoring state without advancing time. Success consumes the supplied packet.
+
+Version 1 carries committed flight and thermal rows only. The host retains
+entity mappings and supplies future inputs. Use trusted endpoints. Copies
+can be replayed and a successful post cannot guarantee delivery or recovery
+after worker failure.
+
+After `bun run sdk`, run
+`PLAYWRIGHT_HOST=/path/to/host bun benchmarks/browser-motion.ts`
+with a host containing Playwright and matching installed browsers.
+
 ### Native motion handoff
 
 The [C ABI](../../packages/native/include/physz.h) moves one complete flight

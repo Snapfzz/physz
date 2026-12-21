@@ -72,6 +72,10 @@ try {
 						}),
 					);
 					const packet = source.checkpoint(1).buffer as ArrayBuffer;
+					const invalid = packet.slice(0);
+					new Float64Array(invalid)[20] = 0; // First heat capacity
+					reject(() => sdk.receiveMotion(invalid, 1));
+					if (!invalid.byteLength) throw Error("Rejected packet consumed");
 					reject(() => sdk.receiveMotion(packet, 2));
 					reject(() => sdk.receiveMotion(packet.slice(0, -8), 1));
 					const restored = sdk.receiveMotion(packet, 1);

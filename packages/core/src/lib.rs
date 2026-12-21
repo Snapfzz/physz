@@ -14,6 +14,7 @@ pub mod mass;
 pub mod mechanics;
 pub mod modules;
 pub mod projectile;
+pub mod region;
 pub mod registry;
 pub mod spatial;
 pub mod timeline;

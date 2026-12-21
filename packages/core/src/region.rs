@@ -1,0 +1,137 @@
+//! Synchronize prescribed internal transfers on a common integer time grid.
+use crate::ledger::{Change, Fault, Inventory, Ledger, Receipt};
+use std::collections::BTreeMap;
+use std::num::NonZeroU32;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Provider {
+    pub id: u64,
+    pub revision: u64,
+    pub from: u64,
+    pub to: u64,
+    pub period: u32,
+    pub stability_limit: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Window {
+    pub provider: u64,
+    pub revision: u64,
+    pub start: u64,
+    pub end: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Exchange {
+    pub window: Window,
+    /// Integrated over this interval, in the fixed-point units of Inventory.
+    pub amount: Inventory,
+    pub converged: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RegionError {
+    Schedule,
+    Interval,
+    Missing,
+    Unresolved(Window),
+    Overflow,
+    Ledger(Fault),
+}
+
+/// Clone only at a committed boundary for an in-memory checkpoint.
+#[derive(Clone)]
+pub struct Region {
+    hz: NonZeroU32,
+    ledger: Ledger,
+    period: u32,
+    providers: BTreeMap<u64, Provider>,
+    steps: usize,
+}
+
+impl Region {
+    pub fn new(hz: NonZeroU32, period: u32, ledger: Ledger, providers: &[Provider], max_steps: usize) -> Result<Self, RegionError> {
+        let mut by_id = BTreeMap::new();
+        let mut steps = 0usize;
+        if period == 0 || providers.is_empty() { return Err(RegionError::Schedule); }
+        for &p in providers {
+            if p.id == 0 || p.revision == 0 || p.from == p.to || p.period == 0
+                || p.period > p.stability_limit || !period.is_multiple_of(p.period)
+                || by_id.insert(p.id, p).is_some() {
+                return Err(RegionError::Schedule);
+            }
+            for parcel in [p.from, p.to] {
+                if ledger.read(parcel).is_none() { return Err(RegionError::Missing); }
+            }
+            steps = steps.checked_add((period / p.period) as usize).ok_or(RegionError::Overflow)?;
+            if steps > max_steps { return Err(RegionError::Schedule); }
+        }
+        Ok(Self { hz, ledger, period, providers: by_id, steps })
+    }
+
+    pub fn hz(&self) -> NonZeroU32 { self.hz }
+
+    pub fn ledger(&self) -> &Ledger { &self.ledger }
+
+    pub fn plan(&self) -> Result<Vec<Window>, RegionError> {
+        let start = self.ledger.tick();
+        start.checked_add(u64::from(self.period)).ok_or(RegionError::Overflow)?;
+        let mut windows = Vec::with_capacity(self.steps);
+        for p in self.providers.values() {
+            for i in 0..self.period / p.period {
+                let t = start + u64::from(i * p.period);
+                windows.push(Window { provider: p.id, revision: p.revision, start: t, end: t + u64::from(p.period) });
+            }
+        }
+        windows.sort_unstable_by_key(|w| (w.end, w.provider));
+        Ok(windows)
+    }
+
+    /// Simultaneous arrivals are netted before checking nonnegative mass.
+    /// A later arrival cannot repair an earlier overdraw.
+    pub fn commit(&mut self, exchanges: &[Exchange]) -> Result<Vec<Receipt>, RegionError> {
+        if exchanges.len() != self.steps { return Err(RegionError::Interval); }
+        let windows = self.plan()?;
+        let mut net = BTreeMap::<u64, [i128; 5]>::new();
+        let mut index = 0;
+        for group in exchanges.chunk_by(|a,b| a.window.end == b.window.end) {
+            for exchange in group {
+                let window = windows[index];
+                index += 1;
+                if exchange.window != window { return Err(RegionError::Interval); }
+                if !exchange.converged || exchange.amount.mass < 0 {
+                    return Err(RegionError::Unresolved(window));
+                }
+                let p = self.providers[&window.provider];
+                for (id, sign) in [(p.from, -1_i128), (p.to, 1)] {
+                    let delta = net.entry(id).or_default();
+                    for (slot, value) in delta.iter_mut().zip(exchange.amount.components()) {
+                        *slot += sign * i128::from(value);
+                    }
+                }
+            }
+            for exchange in group {
+                let p = self.providers[&exchange.window.provider];
+                let initial = self.ledger.read(p.from).ok_or(RegionError::Missing)?;
+                if i128::from(initial.inventory.mass) + net[&p.from][0] < 0 {
+                    return Err(RegionError::Unresolved(exchange.window));
+                }
+            }
+        }
+        let mut changes = Vec::with_capacity(net.len());
+        for (parcel, delta) in net {
+            let mut next = self.ledger.read(parcel).ok_or(RegionError::Missing)?;
+            let before = next.inventory.components();
+            let mut flux = [0;5];
+            let mut after = [0;5];
+            for i in 0..5 {
+                flux[i] = i64::try_from(delta[i]).map_err(|_| RegionError::Overflow)?;
+                after[i] = before[i].checked_add(flux[i]).ok_or(RegionError::Overflow)?;
+            }
+            next.inventory = Inventory::from(after);
+            changes.push(Change { parcel, from_owner: next.owner, next, flux: Inventory::from(flux) });
+        }
+        let start = self.ledger.tick();
+        self.ledger.commit(start, start + u64::from(self.period), &changes).map_err(RegionError::Ledger)
+    }
+}

@@ -21,8 +21,14 @@ pub struct Inventory {
     pub momentum: [i64; 3],
 }
 
+impl From<[i64; 5]> for Inventory {
+    fn from([mass, energy, x, y, z]: [i64; 5]) -> Self {
+        Self { mass, energy, momentum: [x, y, z] }
+    }
+}
+
 impl Inventory {
-    fn components(self) -> [i64; 5] {
+    pub(crate) fn components(self) -> [i64; 5] {
         let [x, y, z] = self.momentum;
         [self.mass, self.energy, x, y, z]
     }
@@ -66,6 +72,7 @@ pub struct Receipt {
     pub residual: [i128; 5],
 }
 
+#[derive(Clone)]
 pub struct Ledger {
     tick: u64,
     budget: Inventory,

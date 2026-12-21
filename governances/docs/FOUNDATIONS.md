@@ -51,7 +51,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F76 / SCALE-3 · Verify [mixed Cartesian and oblique networks](RESEARCH.md#f76-mixed-contact-regression) against known velocities in Rust.
 - [x] F76 / SCALE-3 · Compare all 80 mixed networks through Rust, WASM and C with `bun run native --mixed` after building the SDK.
 - [x] F76 / SCALE-3 · Unity 6000.3.29f1 macOS arm64 packaged player verified 80 mixed networks after zero-budget rejection using [SphereContacts.Step](../../packages/unity/SphereContacts.cs).
-- [ ] F76 / SCALE-3 · Verify mixed networks inside Godot and Unreal.
+- [x] F76 / SCALE-3 · [Godot 4.4.1 player](../../benchmarks/godot/check.gd) and [standalone C++](../../benchmarks/PhysZPlayerCheck.h) passed 80 mixed networks including rejected steps and retry.
+- [ ] F76 / SCALE-3 · Verify mixed networks inside a packaged Unreal player.
 - [ ] F76 · Test a working set larger than physical RAM, dense connected groups and actual I/O failure. Measure allocator, solver and directory costs separately.
 
 ### Verified controls

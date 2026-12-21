@@ -5,6 +5,7 @@ mkdir -p dist
 out=$(mktemp -d "$PWD/dist/godot.XXXXXX")
 project="$out/project"
 mkdir "$project"
+bun benchmarks/mixed.ts > "$project/mixed.txt"
 cp benchmarks/godot/{project.godot,main.tscn,check.gd,export_presets.cfg} benchmarks/fixtures/{world.json,field-v1.txt} packages/godot/physz.gdextension "$project"
 cargo build --locked --release -p physz-native
 clang++ -std=c++17 -dynamiclib -arch arm64 -fvisibility=hidden -O2 -Ipackages/native/include \
@@ -30,3 +31,4 @@ grep -Fxq 'PHYSZ_BAG_PASS mirrored strikes and recovery' "$out/player.log"
 grep -Fxq 'PHYSZ_SCHEDULE_PASS' "$out/player.log"
 grep -Fxq 'PHYSZ_FIELD_PASS' "$out/player.log"
 grep -Fxq 'PHYSZ_FIELD_RELOAD_PASS' "$out/player.log"
+grep -Fxq 'PHYSZ_CONTACT_PASS 80 networks' "$out/player.log"

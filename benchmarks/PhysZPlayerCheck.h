@@ -1,5 +1,6 @@
 #pragma once
 #include "PhysZField.h"
+#include "PhysZContacts.h"
 #include <algorithm>
 #include <limits>
 #include "PhysZBag.h"
@@ -12,6 +13,21 @@
 inline int PhysZPlayerCheck()
 {
     using namespace PhysZ;
+    const double* cursor = PhysZContactFixture;
+    const double* end = cursor + sizeof(PhysZContactFixture) / sizeof(double);
+    for (int i = 0; i < 80; ++i) {
+        PHYSZ_REQUIRE(cursor < end);
+        const auto count = static_cast<int>(*cursor++);
+        PHYSZ_REQUIRE(count > 0 && count <= (end - cursor) / 2);
+        std::vector<double> bodies(cursor, cursor + count);
+        PHYSZ_REQUIRE(StepSphereContacts(bodies, 60, 0) == PHYSZ_STEP);
+        PHYSZ_REQUIRE(std::equal(bodies.begin(), bodies.end(), cursor));
+        cursor += count;
+        PHYSZ_REQUIRE(StepSphereContacts(bodies, 60, 65536) == PHYSZ_OK);
+        for (double value : bodies)
+            PHYSZ_REQUIRE(std::abs(value - *cursor++) < 1e-10);
+    }
+    PHYSZ_REQUIRE(cursor == end);
     static_assert(sizeof(PhysZFieldFixture) == 20 * sizeof(double));
     const auto& row = PhysZFieldFixture;
     std::array<double, 12> header;

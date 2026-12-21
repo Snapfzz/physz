@@ -128,8 +128,34 @@ func check_field() -> bool:
     print("PHYSZ_FIELD_PASS")
     return true
 
+func check_contacts() -> bool:
+    var contacts = ClassDB.instantiate("PhysZSphereContacts")
+    var cases := FileAccess.get_file_as_string("res://mixed.txt").split("\n", false)
+    if cases.size() != 80:
+        return false
+    for line in cases:
+        var fields := line.split(" ")
+        var n := fields[0].to_int()
+        if n <= 0 or fields.size() != 1 + 2 * n:
+            return false
+        var rows := PackedFloat64Array()
+        for j in n:
+            rows.append(fields[j + 1].to_float())
+        var original := rows.to_byte_array()
+        var rejected = contacts.step(rows, 60, 0)
+        if not rejected.status or rejected.rows.to_byte_array() != original:
+            return false
+        var result = contacts.step(rows, 60, 65536)
+        if result.status or result.rows.size() != n or rows.to_byte_array() != original:
+            return false
+        for j in n:
+            if not (abs(result.rows[j] - fields[n + j + 1].to_float()) < 1e-10):
+                return false
+    print("PHYSZ_CONTACT_PASS 80 networks")
+    return true
+
 func _ready():
-    if not check_worlds() or not check_bags() or not check_schedule() or not check_field():
+    if not check_worlds() or not check_bags() or not check_schedule() or not check_field() or not check_contacts():
         get_tree().quit(1)
         return
     var result := GDExtensionManager.unload_extension("res://physz.gdextension")

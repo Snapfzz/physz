@@ -27,3 +27,5 @@ export function mixedRows(
 		})
 		.join("\n");
 }
+
+if (import.meta.main) console.log(mixedRows());

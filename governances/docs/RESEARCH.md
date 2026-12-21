@@ -2564,8 +2564,11 @@ The WASM SDK and native C ABI matched every field within 1e-10 absolute
 error on gumpbox-dev. These checks exercise the packed contact boundary.
 With UNITY_EDITOR set, `bun run unity` stages the same rows in a player.
 Unity 6000.3.29f1 on macOS arm64 rejected a zero pair budget without
-mutating any input, then matched all 80 references on retry. Godot and
-Unreal host paths remain open.
+mutating any input, then matched all 80 references on retry. Godot 4.4.1
+on macOS arm64 passed the same cases via `bun run godot`. The returned
+rows contain the new state and the caller retains the original buffer.
+`bun run unreal:adapter` passed the shared player check in standalone C++17.
+Execution inside packaged Unreal remains open.
 
 ### F93 measured propagation protocol
 

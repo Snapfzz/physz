@@ -135,6 +135,25 @@ public:
     }
 };
 
+class PhysZSphereContacts : public RefCounted {
+    GDCLASS(PhysZSphereContacts, RefCounted)
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_method(D_METHOD("step", "rows", "hz", "max_pairs"), &PhysZSphereContacts::step);
+    }
+public:
+    Dictionary step(PackedFloat64Array rows, int64_t hz, int64_t limit) {
+        Dictionary result;
+        int status = PHYSZ_PRESET;
+        if (hz > 0 && hz <= UINT32_MAX && limit >= 0 && limit <= UINT32_MAX &&
+            !rows.is_empty() && rows.size() <= UINT32_MAX && rows.size() % 10 == 0)
+            status = physz_v1_contact_step(rows.ptrw(), rows.size(), hz, limit);
+        result["status"] = status;
+        result["rows"] = rows;
+        return result;
+    }
+};
+
 class PhysZFieldFrame : public RefCounted {
     GDCLASS(PhysZFieldFrame, RefCounted)
     PackedFloat64Array parameters;
@@ -189,6 +208,7 @@ static void start(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(PhysZThermal);
         GDREGISTER_CLASS(PhysZBag);
         GDREGISTER_CLASS(PhysZSchedule);
+        GDREGISTER_CLASS(PhysZSphereContacts);
         GDREGISTER_CLASS(PhysZFieldFrame);
     }
 }

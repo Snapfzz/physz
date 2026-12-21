@@ -406,44 +406,66 @@ impl PackedLedger {
     /// Surface, soil, aquifer, reach and outlet parcel/owner pairs followed by
     /// interval mass limits (mg) and bed elevations (mm on one datum).
     pub fn catchment(&self, words: &[i64]) -> Option<Vec<i64>> {
-        let (basins,tail)=words.as_chunks::<18>();
-        if basins.is_empty() || !tail.is_empty(){return None;}
-        let mut result=Vec::new();
-        let mut exclusive=BTreeSet::new();
-        let mut reaches=BTreeSet::new();
-        let mut elevations=BTreeMap::new();
-        let mut fluxes=BTreeMap::<i64,i128>::new();
-        let mut order=Vec::new();
+        let (basins, tail) = words.as_chunks::<18>();
+        if basins.is_empty() || !tail.is_empty() {
+            return None;
+        }
+        let mut result = Vec::new();
+        let mut exclusive = BTreeSet::new();
+        let mut reaches = BTreeSet::new();
+        let mut elevations = BTreeMap::new();
+        let mut fluxes = BTreeMap::<i64, i128>::new();
+        let mut order = Vec::new();
         for basin in basins {
-            let pairs=basin[..10].as_chunks::<2>().0;
-            for &[id,_] in &pairs[..3]{
-                if !exclusive.insert(id) || elevations.contains_key(&id){return None;}
+            let pairs = basin[..10].as_chunks::<2>().0;
+            for &[id, _] in &pairs[..3] {
+                if !exclusive.insert(id) || elevations.contains_key(&id) {
+                    return None;
+                }
             }
-            if !reaches.insert(basin[6]){return None;}
-            for (id,height) in [(basin[6],basin[16]),(basin[8],basin[17])]{
-                if exclusive.contains(&id) || elevations.insert(id,height).is_some_and(|old|old!=height){return None;}
+            if !reaches.insert(basin[6]) {
+                return None;
             }
-            let [infiltration,recharge,runoff,export]=self.catchment_balance(basin)?;
-            result.extend([infiltration,recharge,runoff,export]);
-            let flux=[-infiltration-runoff,infiltration-recharge,recharge,runoff-export,export];
-            for (&[id,_],delta) in pairs.iter().zip(flux){
-                *fluxes.entry(id).or_default()+=i128::from(delta);
-                if basins.len()==1{order.push(id);}
+            for (id, height) in [(basin[6], basin[16]), (basin[8], basin[17])] {
+                if exclusive.contains(&id)
+                    || elevations
+                        .insert(id, height)
+                        .is_some_and(|old| old != height)
+                {
+                    return None;
+                }
+            }
+            let [infiltration, recharge, runoff, export] = self.catchment_balance(basin)?;
+            result.extend([infiltration, recharge, runoff, export]);
+            let flux = [
+                -infiltration - runoff,
+                infiltration - recharge,
+                recharge,
+                runoff - export,
+                export,
+            ];
+            for (&[id, _], delta) in pairs.iter().zip(flux) {
+                *fluxes.entry(id).or_default() += i128::from(delta);
+                if basins.len() == 1 {
+                    order.push(id);
+                }
             }
         }
-        if basins.len()>1{order.extend(fluxes.keys().copied());}
-        for id in order{
-            let delta=i64::try_from(fluxes[&id]).ok()?;
-            let mut next=self.0.read(id.try_into().ok()?)?;
-            next.inventory.mass=next.inventory.mass.checked_add(delta)?;
-            result.extend([id,next.owner as i64]);
+        if basins.len() > 1 {
+            order.extend(fluxes.keys().copied());
+        }
+        for id in order {
+            let delta = i64::try_from(fluxes[&id]).ok()?;
+            let mut next = self.0.read(id.try_into().ok()?)?;
+            next.inventory.mass = next.inventory.mass.checked_add(delta)?;
+            result.extend([id, next.owner as i64]);
             result.extend(Self::encode(next));
-            result.extend([delta,0,0,0,0]);
+            result.extend([delta, 0, 0, 0, 0]);
         }
         Some(result)
     }
 
-    fn catchment_balance(&self,words:&[i64;18])->Option<[i64;4]> {
+    fn catchment_balance(&self, words: &[i64; 18]) -> Option<[i64; 4]> {
         let (pairs, limits) = words.split_at_checked(10)?;
         let &[
             capacity,
@@ -488,7 +510,7 @@ impl PackedLedger {
         let runoff = surface - infiltration;
         // Only previously committed reach water may leave this interval.
         let export = reach.min(flow);
-        Some([infiltration,recharge,runoff,export])
+        Some([infiltration, recharge, runoff, export])
     }
 
     /// Six parcel/owner pairs, then rain, capacity, cover ppm and evaporation demand.

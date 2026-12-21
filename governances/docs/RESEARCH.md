@@ -1104,3 +1104,11 @@ Require 1e-10 m³ volume closure, 1e-8 N·s vertical impulse balance and
 symmetric neighboring elevation during centered immersion over 60 ticks.
 Compare one cell with isolated heave and the empty channel with advance.
 Reject contact, overtopping and unstable steps before publication.
+
+At 7adc08b the nine-column fixture retained 18 m³ over 60 ticks at
+120 Hz. The computed neighboring rise was 0.01204337 m and summed
+vertical reaction was -199.52266 N·s. These are regression observations,
+not measured data. Reproduce via `cargo test -p physz-core guided_
+--lib -- --nocapture`. Keep experimental. Channel maintainers revisit
+in 2027 Q1 after independent review and physical data comparison.
+Use the separate heave and channel solvers to disable coupling.

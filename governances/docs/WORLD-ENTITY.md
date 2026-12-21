@@ -330,6 +330,26 @@ cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.
 
+### Guided spheres v1
+
+Experimental Rust `channel::guided(cells, bodies, dx, width, rim, density,
+gravity, hz)` accepts a fully wet rectangular channel. Each cell stores
+water volume divided by bed area in metres and horizontal discharge per
+unit width in m²/s. Supply one vector of vertically guided `Heave` spheres
+per cell, with X and Z measured from its corner. Each sphere must fit
+strictly within its column. Return both `cells` and `bodies` as next inputs.
+Render `levels_m` as elevation above the bed. Using it as water depth
+would count displaced volume twice.
+
+Advance vertical motion first. Transfer horizontal flux using displaced
+levels, apply only volume changes to the water inventory and solve the
+new levels. Incoming flow affects buoyancy at the next tick. Wall impulses
+are horizontal. The signed vertical reaction is a diagnostic for the
+unresolved vertical water momentum. The algorithm approximates flow
+through occupied columns using the entire depth. Reject overtopping,
+possible contacts or excessive Courant number together. Avoid using
+this model for slamming forces, splashes or measured peak predictions.
+
 ### Horizontal drag v1
 
 Rust `channel::coupled` takes the same arguments as `advance` with

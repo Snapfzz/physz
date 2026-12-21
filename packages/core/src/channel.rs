@@ -355,7 +355,12 @@ pub fn guided(
 ) -> Option<GuidedStep> {
     use crate::hydrostatic::{heave, solve};
     let area = dx * width;
-    if cells.len() != bodies.len() || !rim.is_normal() || rim <= 0. || !area.is_normal() || area <= 0. {
+    if cells.len() != bodies.len()
+        || !rim.is_normal()
+        || rim <= 0.
+        || !area.is_normal()
+        || area <= 0.
+    {
         return None;
     }
     let mut surface = cells.to_vec();
@@ -369,7 +374,11 @@ pub fn guided(
             next.push(Vec::new());
             continue;
         }
-        let step = heave([dx,width,rim,area*cell[0],density,gravity],group,hz.get())?;
+        let step = heave(
+            [dx, width, rim, area * cell[0], density, gravity],
+            group,
+            hz.get(),
+        )?;
         cell[0] = step.level_m;
         reaction += step.water_reaction_ns;
         next.push(step.bodies);
@@ -378,22 +387,28 @@ pub fn guided(
         return None;
     }
     let loads = vec![0.; cells.len()];
-    let mut flow = advance(&surface,&loads,dx,width,density,gravity,hz)?;
+    let mut flow = advance(&surface, &loads, dx, width, density, gravity, hz)?;
     let mut levels = Vec::with_capacity(cells.len());
     for (i, cell) in flow.cells.iter_mut().enumerate() {
         if next[i].is_empty() {
-            if cell[0] > rim { return None; }
+            if cell[0] > rim {
+                return None;
+            }
             levels.push(cell[0]);
             continue;
         }
         cell[0] = cells[i][0] + (cell[0] - surface[i][0]);
-        if cell[0] <= 0. { return None; }
-        let mut input = vec![dx,width,rim,area*cell[0],density,gravity];
+        if cell[0] <= 0. {
+            return None;
+        }
+        let mut input = vec![dx, width, rim, area * cell[0], density, gravity];
         for body in &next[i] {
             input.extend(body.sphere);
         }
         let closure = solve(&input)?;
-        if closure[3] != 0. { return None; }
+        if closure[3] != 0. {
+            return None;
+        }
         levels.push(closure[0]);
     }
     Some(GuidedStep {
@@ -409,19 +424,23 @@ pub fn guided(
 fn guided_entry() {
     use crate::hydrostatic::Heave;
     let hz = NonZeroU32::new(120).unwrap();
-    let mut cells = vec![[2.,0.];9];
-    let mut groups = vec![vec![];9];
-    groups[4].push(Heave { sphere:[0.5,2.3,0.5,0.25],mass_kg:100.,velocity_mps:-0.5 });
+    let mut cells = vec![[2., 0.]; 9];
+    let mut groups = vec![vec![]; 9];
+    groups[4].push(Heave {
+        sphere: [0.5, 2.3, 0.5, 0.25],
+        mass_kg: 100.,
+        velocity_mps: -0.5,
+    });
     let mut left_peak = 0.0_f64;
     let mut reaction = 0.;
     for _ in 0..60 {
-        let step = guided(&cells,&groups,1.,1.,4.,1000.,9.81,hz).unwrap();
+        let step = guided(&cells, &groups, 1., 1., 4., 1000., 9.81, hz).unwrap();
         let volume = step.cells.iter().map(|c| c[0]).sum::<f64>();
-        assert!((volume-18.).abs()<1e-10);
-        assert!((step.levels_m[3]-step.levels_m[5]).abs()<1e-12);
-        left_peak = left_peak.max(step.levels_m[3]-2.);
+        assert!((volume - 18.).abs() < 1e-10);
+        assert!((step.levels_m[3] - step.levels_m[5]).abs() < 1e-12);
+        left_peak = left_peak.max(step.levels_m[3] - 2.);
         let dv = step.bodies[4][0].velocity_mps - groups[4][0].velocity_mps;
-        assert!((100.*(dv + 9.81/120.) + step.vertical_reaction_ns).abs()<1e-8);
+        assert!((100. * (dv + 9.81 / 120.) + step.vertical_reaction_ns).abs() < 1e-8);
         reaction += step.vertical_reaction_ns;
         cells = step.cells;
         groups = step.bodies;
@@ -432,17 +451,57 @@ fn guided_entry() {
 
 #[test]
 fn guided_controls() {
-    use crate::hydrostatic::{Heave,heave};
+    use crate::hydrostatic::{Heave, heave};
     let hz = NonZeroU32::new(60).unwrap();
-    let b = Heave {sphere:[0.5,1.,0.5,0.2],mass_kg:50.,velocity_mps:0.};
+    let b = Heave {
+        sphere: [0.5, 1., 0.5, 0.2],
+        mass_kg: 50.,
+        velocity_mps: 0.,
+    };
     let input = [vec![b]];
-    let run = |h| guided(&[[h,0.]],&input,1.,1.,3.,1000.,9.81,hz);
+    let run = |h| guided(&[[h, 0.]], &input, 1., 1., 3., 1000., 9.81, hz);
     let single = run(1.).unwrap();
-    let isolated = heave([1.,1.,3.,1.,1000.,9.81],&[b],60).unwrap();
-    assert_eq!(single.bodies[0][0].velocity_mps,isolated.bodies[0].velocity_mps);
-    assert_eq!(single.levels_m[0],isolated.level_m);
+    let isolated = heave([1., 1., 3., 1., 1000., 9.81], &[b], 60).unwrap();
+    assert_eq!(
+        single.bodies[0][0].velocity_mps,
+        isolated.bodies[0].velocity_mps
+    );
+    assert_eq!(single.levels_m[0], isolated.level_m);
     assert!(run(3.).is_none());
-    let water = [[1.,0.],[1.2,0.]];
-    let empty = guided(&water,&[vec![],vec![]],1.,1.,3.,1000.,9.81,hz).unwrap();
-    assert_eq!(empty.cells,advance(&water,&[0.;2],1.,1.,1000.,9.81,hz).unwrap().cells);
+    let water = [[1., 0.], [1.2, 0.]];
+    let empty = guided(&water, &[vec![], vec![]], 1., 1., 3., 1000., 9.81, hz).unwrap();
+    assert_eq!(
+        empty.cells,
+        advance(&water, &[0.; 2], 1., 1., 1000., 9.81, hz)
+            .unwrap()
+            .cells
+    );
+}
+
+#[test]
+fn guided_feedback() {
+    let hz = NonZeroU32::new(60).unwrap();
+    let b = crate::hydrostatic::Heave {
+        sphere: [0.5, 1., 0.5, 0.2],
+        mass_kg: 50.,
+        velocity_mps: 0.,
+    };
+    let groups = [vec![b], vec![b]];
+    let trial = |depth| {
+        let cells = [[1., 0.], [depth, 0.]];
+        let first = guided(&cells, &groups, 1., 1., 3., 1000., 9.81, hz).unwrap();
+        let second = guided(&first.cells, &first.bodies, 1., 1., 3., 1000., 9.81, hz).unwrap();
+        assert!((second.cells[0][0] + second.cells[1][0] - 1. - depth).abs() < 1e-10);
+        (
+            first.bodies[0][0].velocity_mps,
+            second.bodies[0][0].velocity_mps,
+        )
+    };
+    let control = trial(1.);
+    let incoming = trial(1.2);
+    assert_eq!(control.0, incoming.0);
+    assert!(incoming.1 > control.1);
+    let cells = [[1., 0.]; 2];
+    assert!(guided(&cells, &[vec![b], vec![b, b]], 1., 1., 3., 1000., 9.81, hz).is_none());
+    assert!(guided(&cells, &groups, 1., 1., 3., 1000., 9.81, NonZeroU32::MIN).is_none());
 }

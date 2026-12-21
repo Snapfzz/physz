@@ -1590,3 +1590,35 @@ Lowering the outlet gives a 3 m drop and another 26,670,825,672 mg.
 Require exact conservation, cumulative outlet mass and replay in all four
 runs. This checks coupling order under prescribed geometry. Field
 validation of channel hydraulics and slope failure remains open.
+
+## 2026-12-21 · F82 · Recession convergence
+
+Before running, prescribe a uniform 80 m reach, width 4 m, initial depth
+2 m, grade 0.01 and n = 0.05. Shut off inflow at t = 0. No lateral flux.
+Compare 5, 10, 20 and 40 cells at 1, 2, 4 and 8 Hz respectively.
+Require exact mg closure every tick, decreasing maximum absolute cumulative
+outflow error at 40, 50 and 60 s and under 3% of initial storage on the
+finest grid. This numerical criterion does not establish field accuracy.
+
+Use the [scalar rarefaction construction](https://www.clawpack.org/riemann_book/html/Nonconvex_scalar.html)
+with the rectangular discharge Q(A) above. The leading characteristic
+reaches the outlet at 80/Q'(8) = 30 s. Thereafter solve t Q'(A) = 80
+by bisection on [0,8]. Integrating the fan gives remaining storage
+80 A − t Q(A). A separate 40-digit decimal calculation gives cumulative
+outflows 560.196536491, 588.310863396 and 602.690648395 m³.
+The [compound flume](https://doi.org/10.57745/RMMZY7) includes floodplain
+exchange. The [Bari experiment](https://www.iahr.org/library/infor?pid=10828)
+describes discharge estimation from stage. Neither abstract establishes a
+matched pair of measured boundary fluxes for this case.
+
+The original four-grid run missed the 19.2 m³ limit at 40 cells
+(20.003811 m³). Keep that failure and extend to 80 cells at 16 Hz
+with the same bound and checkpoints. This is a follow-up resolution
+study, not a pass for the original 40-cell target.
+
+On gumpbox-dev the [Rust ledger test](../../packages/core/tests/channel.rs)
+measured maximum absolute errors of 77.031341, 50.642184, 32.296168,
+20.003811 and 12.061318 m³ respectively. All 1,860 ticks conserved
+640,000,000,000 mg. Only 80 cells passed the volume threshold among
+tested grids. Retain the solver and rerun after changes to discharge,
+rounding or reach scheduling. A measured hydrograph remains required.

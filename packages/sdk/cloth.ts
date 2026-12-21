@@ -1,6 +1,7 @@
 import type { Plugin, Value } from "./application.js";
 import {
 	contactFriction,
+faceSweep,
 	surfaceDepth,
 	sweepRadius,
 	sweepSphere,
@@ -291,7 +292,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "9",
+		revision: "10",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -512,6 +513,23 @@ export function fabricSystem(input: Pattern): Plugin {
 									: [0, 0, 0];
 							for (const [a, b, d, k] of constraints) project(a, b, d, k);
 							if (iteration === 3) selfContact();
+if(sphere&&previousSphere){
+const row=new Float64Array(23);
+row[0]=previousSphere.radiusM+thicknessM;
+row[1]=sphere.radiusM+thicknessM;
+for(const tri of triangles){
+for(let j=0;j<3;j++){
+const i=tri[j];
+row[2+j]=inverse[i];
+for(let k=0;k<3;k++){
+row[5+3*j+k]=before[i][k]-previousSphere.center[k];
+row[14+3*j+k]=positions[i][k]-sphere.center[k];
+}
+}
+const correction=faceSweep(row);
+for(let j=0;j<9;j++) positions[tri[Math.floor(j/3)]][j%3]+=correction[j];
+}
+}
 							if (sphere)
 								for (let i = 0; i < positions.length; i++)
 									if (inverse[i]) {

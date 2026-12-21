@@ -7,6 +7,7 @@ import {
 	canopy_sway,
 	dispatch,
 	entity_providers,
+	face_sweep,
 	flight_batch,
 	flight_step,
 	friction,
@@ -155,6 +156,7 @@ export const sweepSphere: (
 export const sweepRadius: (row: Float64Array) => Float64Array = sweep_radius;
 export const contactFriction: (row: Float64Array) => Float64Array = friction;
 export const surfaceDepth: (row: Float64Array) => number = surface_depth;
+export const faceSweep: (row: Float64Array) => Float64Array = face_sweep;
 
 export function observedElevation(
 	surface: number,

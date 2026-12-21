@@ -7,6 +7,7 @@ import {
 } from "../dist/sdk/application.js";
 import {
 	contactFriction,
+faceSweep,
 	surfaceDepth,
 	sweepRadius,
 	sweepSphere,
@@ -376,3 +377,24 @@ for (const tick of [1, 2, 3]) {
 	assert.equal(result.overlapSeconds, result.surfaceOverlapSeconds);
 }
 face.dispose();
+
+for(const line of readFileSync("benchmarks/fixtures/face-sweep-v1.txt","utf8").trim().split("\n")){
+ const v=new Float64Array(line.split(" ").map(Number));
+ const run=()=>faceSweep(v.subarray(0,23));
+ if(!v[23]) assert.throws(run);
+ else {
+ const out=run();
+ assert.equal(out.length,9);
+ for(let i=0;i<9;i++)assert(Math.abs(out[i]-v[i+24])<1e-12);
+ }
+}
+for(const direction of [1,-1]){
+const moving=createApplication(60,[fabricSystem({...patch,pins:[],gravityMps2:0,substeps:1})]);
+for(const tick of [1,2]){
+moving.enqueue({tick,target:"cloth",value:fabricPose({pins:[],windMps:null,sphere:{center:[-0.1,1.4,direction*(tick===1?-0.1:0.1)],radiusM:0.05}})});
+moving.step();
+}
+const positions=state(moving.readState()).positions;
+assert(direction*(positions[0][2]+positions[1][2]+positions[2][2])/3>=0.16-1e-9);
+moving.dispose();
+}

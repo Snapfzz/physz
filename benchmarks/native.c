@@ -781,6 +781,23 @@ int main(void) {
     }
     assert(feof(rows) && count>=7);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/face-sweep-v1.txt","r");
+    assert(rows);
+    count=0;
+    double face[33], delta[9];
+    while(fscanf(rows,"%lf",face)==1){
+        for(int i=1;i<33;i++) assert(fscanf(rows,"%lf",&face[i])==1);
+        delta[0]=999;
+        int status=physz_v1_face_sweep(face,delta);
+        if(!face[23]) assert(status==PHYSZ_STEP && delta[0]==999);
+        else {
+            assert(status==PHYSZ_OK);
+            for(int i=0;i<9;i++) assert(fabs(delta[i]-face[24+i])<1e-12);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==6);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/surface-depth-v1.txt", "r");
     assert(rows);
     count = 0;

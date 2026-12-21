@@ -622,3 +622,11 @@ pub fn friction(row: &[f64]) -> Result<Vec<f64>, String> {
 pub fn surface_depth(row: &[f64]) -> Result<f64, String> {
     physz_core::spatial::surface_depth(row).ok_or_else(|| "Invalid surface".into())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn face_sweep(row: &[f64]) -> Result<Vec<f64>, String> {
+    let input = row.try_into().map_err(|_| "Invalid face_sweep row")?;
+    Ok(physz_core::spatial::face_sweep(input)
+        .ok_or("Invalid face_sweep")?
+        .to_vec())
+}

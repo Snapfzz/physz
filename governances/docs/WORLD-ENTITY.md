@@ -293,6 +293,44 @@ per region and zero-based undirected endpoint pairs to `wakeRegions`
 and self-links are harmless. C callers supply room for one output word
 per region. Errors leave the output untouched.
 
+### Resident contact handoff
+
+Create one router per resident sphere partition. Supply exactly one region
+index for each positioned sphere. The host determines membership from the
+committed positions. This example splits the world at x = 0.
+
+```ts
+const membership = () => new Map(sphereIds.map((id: string) => {
+  const x = world.read(world.handle(id)).positionM![0]
+  return [id, Number(x >= 0)] as const
+}))
+const router = world.createSphereRouter(membership(), 2)
+world.step()
+const { tick, active, contacts } = router.advance(membership(), [false, false], 100)
+```
+
+Each move activates its old and new regions. Current contacts propagate
+activation. Each contact has one owner, the new region of the endpoint
+with the lower generation. Contact order follows the snapshot query.
+The active mask and contacts describe a routing decision. The router
+neither applies impulses nor pauses integration. It excludes contacts
+that happened only between frames. Use the motion plan before the tick
+to identify potential crossings.
+
+Advance once after each commit. A rejected call leaves the routing cursor
+unchanged. Correct the map or pair limit before stepping again. Recreate
+the router after a skipped tick, reset, replacement or membership change.
+The host owns this routing history and must retain assignments for replay.
+
+The [shared fixture](../../benchmarks/fixtures/handoff-v1.txt) exercises
+Rust `route_regions`, WASM `routeRegions` and C `physz_v1_route_regions`.
+Use unsigned 32-bit words for region count, body count, binary region
+seeds, one row per body (previous generation, source region, current
+generation, destination region), then strictly increasing lexicographic
+pairs of zero-based body indices with i < j. Generations must be unique
+and nonzero. Output contains one flag per region then one owner per pair.
+Low-level callers supply adjacent frames and match body rows themselves.
+
 ## Representation ownership in Rust
 
 The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable parcel of physical inventory independently of its discretization. A parcel has one owner and one representation at a time. The owner and model revision are nonzero registry keys supplied by the caller. Resolution is expressed in micrometers. A conversion can change the owner, representation, sample count and resolution together.

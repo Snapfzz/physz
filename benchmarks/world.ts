@@ -841,6 +841,43 @@ for (const row of readFileSync("benchmarks/fixtures/handoff-v1.txt", "utf8")
 	if (valid) assert.deepEqual([...query()], v.slice(length));
 	else assert.throws(query);
 }
+// Cross the x=0 seam and meet a stationary sphere at x=3 on tick one.
+const transit = createWorld({
+	...input,
+	profile: "zero-gravity@1",
+	clock: { hz: 1, dispatch: "fixed" },
+	entities: [-1, 3].map(
+		(x, i): Entity => ({
+			...sphere,
+			id: String(i),
+			positionM: [x, 0, 0],
+			motion: { linearMps: [i ? 0 : 2, 0, 0], angularRadps: [0, 0, 0] },
+			shape: { kind: "sphere", radiusM: 1 },
+		}),
+	),
+});
+const membership = () =>
+	new Map(
+		["0", "1"].map((id) => [
+			id,
+			Number(transit.read(transit.handle(id)).positionM![0] >= 0),
+		]),
+	);
+const transitRouter = transit.createSphereRouter(membership(), 2);
+assert.deepEqual(transit.sphereOverlaps(0), []);
+transit.step();
+assert.deepEqual(transitRouter.advance(membership(), [false, false], 1), {
+	tick: 1,
+	active: [true, true],
+	contacts: [{ a: "0", b: "1", owner: 1 }],
+});
+transit.step();
+transit.step();
+assert.throws(
+	() => transitRouter.advance(membership(), [false, false], 1),
+	/region.tick/,
+);
+transit.dispose();
 const seam = createWorld({
 	...input,
 	entities: [0, 2, 4, 10].map(

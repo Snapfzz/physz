@@ -391,9 +391,8 @@ fn motion_pages_refine_mixed_rows() {
     let b = MotionPage::new(5, 1, 1, &remote).unwrap();
     let ids = [1, 4];
     let other = [2, 3];
-    let query = |page: &MotionPage, limit| {
-        a.dependencies((&ids, &local), page, (&other, &remote), limit)
-    };
+    let query =
+        |page: &MotionPage, limit| a.dependencies((&ids, &local), page, (&other, &remote), limit);
     assert_eq!(MotionPage::candidates(5, 1, &[a, b], 1).unwrap(), [[0, 1]]);
     assert_eq!(query(&b, 1).unwrap(), [[2, 4]]);
     assert!(query(&b, 0).is_none());

@@ -520,6 +520,11 @@ pub fn cloth_reach(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn runoff(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::storage::runoff(input).ok_or_else(|| "Invalid runoff".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_velocity(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::fabric::velocity(input).ok_or_else(|| "Invalid cloth velocity".into())
 }

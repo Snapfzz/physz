@@ -263,6 +263,10 @@ int32_t physz_v1_observed_transition(int32_t before, int32_t after);
 /* Area (m2), initial volume (m3), rain (mm), upstream, runoff, infiltration,
    evaporation (m3). Output final volume and signed change (m3), unchanged on failure. */
 PhysZStatus physz_v1_storage_balance(const double input[7], double out[2]);
+/* SI: columns, pitch, dt, Manning n, lake stage, rain depth, soil depth, porosity,
+   intake, drain, evaporation rates, then (bed, film m³, pore m³) triples.
+   Returns lake receipt, recharge, evaporation, saturation and updated triples. */
+PhysZStatus physz_v1_runoff(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Area m², depth m, porosity, film/pore/rain m³, intake/drain m/s, evaporation demand m³, seconds.
    Returns film, pore, infiltration, recharge, evaporation in m³ and pore saturation. */
 PhysZStatus physz_v1_soil_step(const double input[10], double out[6]);

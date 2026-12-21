@@ -2241,3 +2241,31 @@ WASM and C within 1e-12 for valid outputs. Run the SDK at 60 Hz for one
 minute at 60 mm/h then one dry minute. Include recharge and evaporation
 in the 0.04 m³ balance with maximum residual 1e-9 m³. Defer adoption
 pending measured infiltration, spatial routing and independent review.
+
+#### 2026-12-21 · F95 · RAIN-3 · hillside-v1
+
+Compare [3345f1b bare storage](../../packages/core/src/storage.rs) with
+downhill transfer after vertical exchange. [USACE HEC-RAS, Diffusive Wave Equation](https://www.hec.usace.army.mil/confluence/rasdocs/hecras/latest/technical-reference/hydraulic-equations/diffusive-wave-equation)
+describes Manning velocity under gravity and friction balance. This candidate
+uses independent face slopes, a shallow sheet hydraulic radius approximation
+and a one-way lake outlet at the previous water level. It omits inertia and
+backwater inflow. A local limiter caps each export depth at one quarter of
+the face head difference. Reject a summed velocity Courant number over 0.6.
+This guard alone does not establish diffusion stability.
+
+On the synthetic 4 × 10 m plot, the [SDK test](../../benchmarks/environment.ts)
+used 60 mm/h over 60 seconds, roughness 0.035 SI and a 1% longitudinal and
+transverse fall toward the central drain line. The final row receives rain
+directly, hence first discharge is at the first step. It does not measure
+travel time from the upstream edge.
+
+| Pitch (m) | Step and first export (s) | Final L/s | Export (L) | Absolute residual (m³) |
+|---|---|---|---|---|
+| 0.2 | 0.1 | 0.03306 | 0.837 | 5.25e-16 |
+| 0.1 | 0.05 | 0.03290 | 0.755 | 3.11e-17 |
+| 0.05 | 0.025 | 0.03212 | 0.705 | 4.04e-16 |
+
+Defer calibrated use. The environment owner must revisit outlet sensitivity
+and temporal convergence separately before adoption. The viewer uses a
+coarser 0.5 m prescribed grid and mean shading. It does not sample the
+rendered terrain. Retain the isolated soil provider for comparison.

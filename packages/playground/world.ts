@@ -1,7 +1,7 @@
 import { initialize } from "@snapfzz/physz";
 import { createApplication } from "@snapfzz/physz/application.js";
 import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
-import { soilPatch, storage } from "@snapfzz/physz/environment.js";
+import { hillside } from "@snapfzz/physz/environment.js";
 import { simulateBed } from "./guided-bed.ts";
 export type Bed = { state: number[]; frame: number[] };
 export type Pot = { kg: number; c: number };
@@ -32,22 +32,24 @@ export function createValley(surface: boolean) {
 	let body: ReturnType<typeof physz.suspendedBag>;
 	const create = () =>
 		createApplication(hz, [
-			soilPatch({
-				id: "soil",
-				areaM2: 40,
+			hillside({
+				id: "lake",
+				columns: 8,
+				pitchM: 0.5,
+				roughness: 0.035,
+				bedM: Array.from(
+					{ length: 160 },
+					(_, i) => 0.005 * (19 - Math.floor(i / 8) + Math.abs((i % 8) - 3.5)),
+				),
+
 				depthM: 0.002,
 				porosity: 0.4,
-				initialPoreM3: 0,
 				intakeMps: 0.00001,
 				drainMps: 0.0000002,
 				evaporationMps: 0.0000001,
-			}),
-			storage({
-				id: "lake",
-				datum: "valley",
-				bedM: -2.25,
-				areaM2: 100,
-				initialM3: 200,
+				lakeBedM: -2.25,
+				lakeAreaM2: 100,
+				initialLakeM3: 200,
 			}),
 			{
 				id: "pot",
@@ -161,7 +163,7 @@ export function createValley(surface: boolean) {
 		const tick = app.readState().tick;
 		const next = tick + 1;
 		const rainMm = input.rain / hz / 3600;
-		app.enqueue({ tick: next, target: "soil", value: rainMm });
+		app.enqueue({ tick: next, target: "lake", value: rainMm });
 		for (const action of input.actions) {
 			if (action !== "gust")
 				app.enqueue({
@@ -170,18 +172,6 @@ export function createValley(surface: boolean) {
 					value: action,
 				});
 		}
-		app.enqueue({
-			tick: next,
-			target: "lake",
-			value: {
-				rainMm,
-				upstreamM3: 0,
-				runoffM3: 0,
-				infiltrationM3: 0,
-				evaporationM3: 0,
-				source: "slider",
-			},
-		});
 		app.enqueue({ tick: next, target: "pot", value: input.heat });
 		app.enqueue({
 			tick: tick + 1,

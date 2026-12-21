@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { soilStep } from "../dist/sdk/bindings.js";
+import { runoffStep, soilStep } from "../dist/sdk/bindings.js";
 import {
 	climate,
 	climateRange,
 	flood,
 	guidedBedStep,
+	hillside,
 	hydrostaticBasin,
 	phaseChange,
 	rainfall,
@@ -653,3 +654,87 @@ for (let tick = 1; tick <= 7200; tick++) {
 	if (tick === 3601) assert.ok(cell.poreM3 > 0 && cell.filmM3 > 0);
 }
 patch.dispose();
+
+for (const row of readFileSync("benchmarks/fixtures/runoff-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const v = row.split(" ").map(Number);
+	const run = () => runoffStep(new Float64Array(v.slice(0, 17)));
+	if (v.length === 17) assert.throws(run);
+	else {
+		const out = run();
+		for (const [i, j] of [0, 5, 8].entries())
+			assert.ok(Math.abs(out[j] - v[17 + i]) < 1e-12);
+	}
+}
+for (const dx of [0.2, 0.1, 0.05]) {
+	const columns = 4 / dx;
+	const dt = dx / 2;
+	const data = new Float64Array(11 + 3 * columns * (10 / dx));
+	data.set([
+		columns,
+		dx,
+		dt,
+		0.035,
+		-0.25,
+		dt / 60000,
+		0.002,
+		0.4,
+		0.00001,
+		0.0000002,
+		0.0000001,
+	]);
+	for (let i = 0; i < columns * (10 / dx); i++)
+		data[11 + 3 * i] =
+			dx *
+			0.01 *
+			(10 / dx -
+				1 -
+				Math.floor(i / columns) +
+				Math.abs((i % columns) - (columns - 1) / 2));
+	let exported = 0,
+		loss = 0,
+		arrival = 0,
+		flow = 0;
+	for (let tick = 1; tick <= 60 / dt; tick++) {
+		const out = runoffStep(data);
+		data.set(out.subarray(4), 11);
+		if (!arrival && out[0] > 0) arrival = tick * dt;
+		flow = out[0] / dt;
+		exported += out[0];
+		loss += out[1] + out[2];
+	}
+	let residual = 0.04 - exported - loss;
+	for (let i = 11; i < data.length; i += 3)
+		residual -= data[i + 1] + data[i + 2];
+	assert.ok(Math.abs(residual) < 1e-9 && flow > 0 && arrival > 0);
+	console.log(JSON.stringify({ dx, dt, arrival, flow, exported, residual }));
+}
+
+const slope = createApplication(60, [
+	hillside({
+		id: "lake",
+		columns: 1,
+		pitchM: 1,
+		bedM: [1, 0],
+		roughness: 1,
+		depthM: 1,
+		porosity: 0,
+		intakeMps: 0,
+		drainMps: 0,
+		evaporationMps: 0,
+		lakeAreaM2: 2,
+		lakeBedM: -1,
+		initialLakeM3: 2,
+	}),
+]);
+slope.enqueue({ tick: 1, target: "lake", value: 1 });
+const receipt = slope.step().state.lake as {
+	outletM3: number;
+	volumeM3: number;
+	filmM3: number;
+};
+assert.ok(receipt.outletM3 > 0);
+assert.ok(Math.abs(receipt.volumeM3 - 2.002 - receipt.outletM3) < 1e-12);
+assert.ok(Math.abs(receipt.volumeM3 + receipt.filmM3 - 2.004) < 1e-12);
+slope.dispose();

@@ -38,6 +38,7 @@ import {
 	registry_edit,
 	replay_frames,
 	route_regions,
+	runoff,
 	schedule,
 	shifted_contact_planes,
 	slope_balance,
@@ -415,3 +416,5 @@ export const validPadding: (spring: number, damping: number) => boolean =
 export const guidedBedStep: (input: Float64Array) => Float64Array = guided_bed;
 
 export const soilStep: (input: Float64Array) => Float64Array = soil_step;
+
+export const runoffStep: (input: Float64Array) => Float64Array = runoff;

@@ -115,3 +115,127 @@ fn soil_v1() {
         );
     }
 }
+
+/// Square cells, row major. Closed sides, one-way lake along the final row.
+/// Header: columns, pitch, seconds, Manning n, lake stage, rain depth,
+/// soil depth, porosity, intake, drainage and evaporation rates (SI).
+/// Cells: bed elevation, film and pore volumes. Output: lake receipt,
+/// recharge, evaporation, mean saturation then updated cell triples.
+pub fn runoff(input: &[f64]) -> Option<Vec<f64>> {
+    let (
+        &[
+            width,
+            dx,
+            dt,
+            n,
+            lake,
+            rain,
+            depth,
+            porosity,
+            intake,
+            drain,
+            evap,
+        ],
+        rows,
+    ) = input.split_first_chunk::<11>()?;
+    let (cells, tail) = rows.as_chunks::<3>();
+    let w = width as usize;
+    if !tail.is_empty()
+        || cells.is_empty()
+        || w == 0
+        || w as f64 != width
+        || !cells.len().is_multiple_of(w)
+        || !input.iter().all(|x| x.is_finite())
+        || dx <= 0.
+        || dt <= 0.
+        || n <= 0.
+        || rain < 0.
+        || evap < 0.
+    {
+        return None;
+    }
+    let area = dx * dx;
+    let mut result = vec![0.; 4 + rows.len()];
+    let mut levels = Vec::with_capacity(cells.len());
+    for (i, &[bed, film, pore]) in cells.iter().enumerate() {
+        let [water, stored, _, recharge, lost, sat] = soil([
+            area,
+            depth,
+            porosity,
+            film,
+            pore,
+            rain * area,
+            intake,
+            drain,
+            evap * area * dt,
+            dt,
+        ])?;
+        result[1] += recharge;
+        result[2] += lost;
+        result[3] += sat;
+        result[4 + 3 * i..7 + 3 * i].copy_from_slice(&[bed, water, stored]);
+        levels.push(bed + water / area);
+    }
+    result[3] /= cells.len() as f64;
+    if !levels.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    for (i, &head) in levels.iter().enumerate() {
+        let mut fraction = 0.;
+        let mut transfer = |j: usize| -> Option<()> {
+            let downstream = levels.get(j).copied().unwrap_or(lake);
+            let dh = head - downstream;
+            let h = head - cells[i][0].max(cells.get(j).map_or(lake, |c| c[0]));
+            if dh <= 0. || h <= 0. {
+                return Some(());
+            }
+            let courant = h.powf(2. / 3.) * (dh / dx).sqrt() * dt / (n * dx);
+            // Limit each face to one quarter of the head gap to prevent overshoot.
+            if !courant.is_finite() {
+                return None;
+            }
+            fraction += courant;
+            let volume = area * (h * courant).min(dh * 0.25);
+            result[5 + 3 * i] -= volume;
+            if j < cells.len() {
+                result[5 + 3 * j] += volume;
+            } else {
+                result[0] += volume;
+            }
+            Some(())
+        };
+        if i % w > 0 {
+            transfer(i - 1)?;
+        }
+        if i % w + 1 < w {
+            transfer(i + 1)?;
+        }
+        if i >= w {
+            transfer(i - w)?;
+        }
+        transfer(i + w)?;
+        if fraction > 0.6 || result[5 + 3 * i] < 0. {
+            return None;
+        }
+    }
+    result.iter().all(|x| x.is_finite()).then_some(result)
+}
+
+#[test]
+fn runoff_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/runoff-v1.txt").lines() {
+        let data: Vec<f64> = line
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let actual = runoff(&data[..17]);
+        if data.len() == 17 {
+            assert!(actual.is_none());
+            continue;
+        }
+        let out = actual.unwrap();
+        for (i, k) in [0, 5, 8].into_iter().enumerate() {
+            assert!((out[k] - data[17 + i]).abs() < 1e-12);
+        }
+    }
+}

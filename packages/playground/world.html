@@ -21,7 +21,7 @@
 <p>Changing the solver restarts the world. Drag to orbit, scroll to zoom.</p>
 <details id="models"><summary>Models · GLB</summary><p>Download the assets used by the Three.js demos.</p><!-- models --></details>
 <!-- download -->
-<details><summary>Model limits</summary><p>Wind and rain are prescribed. Rain feeds separate cloth, lake and bare soil areas. Ground shading represents one uncalibrated 40 m² patch with a 2 mm skin. No lateral flow or erosion yet. Rock entry uses guided columns. Mountains, ripples, flame and rain streaks are illustrative. The pot uses water@2. The sand, bag and cloth have separate contact domains. Contact view shows the cape collider and seam endpoints.</p></details><p id="error" role="alert"></p>
+<details><summary>Model limits</summary><p>Wind and rain are prescribed. Rain feeds separate cloth, lake and bare soil areas. Ground shading represents one uncalibrated 40 m² patch with a 2 mm skin. Runoff uses a prescribed 4 × 10 m sloping grid feeding the lake. Shading shows the mean. No erosion yet. Rock entry uses guided columns. Mountains, ripples, flame and rain streaks are illustrative. The pot uses water@2. The sand, bag and cloth have separate contact domains. Contact view shows the cape collider and seam endpoints.</p></details><p id="error" role="alert"></p>
 </aside></main>
 <footer><section><button id="play">Pause</button><button id="step">Step</button><button id="reset">Reset</button><button id="replay">Replay</button></section><time id="clock">00:00</time><small>0.0.1　 /　EXPERIMENTAL</small></footer>
 <style>
@@ -33,7 +33,7 @@
 #files{flex:1;min-width:120px}#editor{min-width:0;overflow:auto;white-space:pre}
 </style>
 <dialog id="source" aria-label="PhysZ SDK in Three.js">
-<form method="dialog"><b>PhysZ × Three.js · READ ONLY</b><select id="files" aria-label="Source file"></select><select id="jump" aria-label="PhysZ integration"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="storage({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>
+<form method="dialog"><b>PhysZ × Three.js · READ ONLY</b><select id="files" aria-label="Source file"></select><select id="jump" aria-label="PhysZ integration"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="hillside({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>
 <div id="editor"></div></dialog>
 <script id="snapshot" type="application/json"><!-- sources --></script>
 <!-- app --></html>

@@ -2,6 +2,7 @@ import type { ObservationRule, Plugin } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
 	observedElevation,
+	runoffStep,
 	soilStep,
 	solveBasin,
 	storageBalance,
@@ -714,6 +715,131 @@ export function soilPatch(config: {
 					rechargeM3: prior.rechargeM3 + rechargeM3,
 					evaporatedM3: prior.evaporatedM3 + evaporatedM3,
 					infiltratedM3: prior.infiltratedM3 + infiltratedM3,
+				};
+			},
+		}),
+	};
+}
+
+/** Bare square cells with a common vertical datum and a one-way lake boundary. */
+export function hillside(options: {
+	id: string;
+	columns: number;
+	pitchM: number;
+	bedM: number[];
+	roughness: number;
+	depthM: number;
+	porosity: number;
+	intakeMps: number;
+	drainMps: number;
+	evaporationMps: number;
+	lakeAreaM2: number;
+	lakeBedM: number;
+	initialLakeM3: number;
+}): Plugin {
+	const config = structuredClone(options);
+	const {
+		id,
+		columns,
+		pitchM,
+		bedM,
+		roughness,
+		depthM,
+		porosity,
+		intakeMps,
+		drainMps,
+		evaporationMps,
+		lakeAreaM2,
+		lakeBedM,
+		initialLakeM3,
+	} = config;
+	positive(
+		pitchM,
+		roughness,
+		depthM,
+		porosity,
+		intakeMps,
+		drainMps,
+		evaporationMps,
+		lakeAreaM2,
+		initialLakeM3,
+	);
+	requireValue(
+		Number.isInteger(columns) &&
+			columns > 0 &&
+			bedM.length > 0 &&
+			bedM.length % columns === 0 &&
+			Array.from(bedM).every(Number.isFinite) &&
+			pitchM > 0 &&
+			roughness > 0 &&
+			depthM > 0 &&
+			porosity <= 1 &&
+			lakeAreaM2 > 0,
+		"hillside",
+	);
+	const initial = {
+		cells: bedM.flatMap((z) => [z, 0, 0]),
+		volumeM3: initialLakeM3,
+		surfaceM: lakeBedM + initialLakeM3 / lakeAreaM2,
+		saturation: 0,
+		filmM3: 0,
+		outletM3: 0,
+		rechargeM3: 0,
+		evaporatedM3: 0,
+	};
+	numbers(initial.surfaceM);
+	return {
+		id,
+		revision: "hillside-v1",
+		phase: "integration",
+		config: { ...config, bedM: [...bedM] },
+		create: () => ({
+			initial,
+			update({ commands, previous, dt }) {
+				const rainMm = commands[0];
+				if (commands.length !== 1 || typeof rainMm !== "number")
+					throw RangeError("Expected a single rainfall depth");
+				const prior = previous[id] as typeof initial;
+				const data = new Float64Array(11 + prior.cells.length);
+				data.set([
+					columns,
+					pitchM,
+					dt,
+					roughness,
+					prior.surfaceM,
+					rainMm / 1000,
+					depthM,
+					porosity,
+					intakeMps,
+					drainMps,
+					evaporationMps,
+				]);
+				data.set(prior.cells, 11);
+				const result = runoffStep(data);
+				const [outletM3, recharge, evaporation, saturation] = result;
+				const [volumeM3] = storageBalance(
+					new Float64Array([
+						lakeAreaM2,
+						prior.volumeM3,
+						rainMm,
+						outletM3,
+						0,
+						0,
+						0,
+					]),
+				);
+				const cells = Array.from(result.subarray(4));
+				let filmM3 = 0;
+				for (let i = 1; i < cells.length; i += 3) filmM3 += cells[i];
+				return {
+					cells,
+					volumeM3,
+					surfaceM: lakeBedM + volumeM3 / lakeAreaM2,
+					saturation,
+					filmM3,
+					outletM3,
+					rechargeM3: prior.rechargeM3 + recharge,
+					evaporatedM3: prior.evaporatedM3 + evaporation,
 				};
 			},
 		}),

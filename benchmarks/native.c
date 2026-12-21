@@ -1338,6 +1338,22 @@ int main(void) {
         load[4]=-1;
         assert(physz_v1_cloth_moisture(load,out)==PHYSZ_STEP && out[0]==0.25);
     }
+    rows=fopen("benchmarks/fixtures/runoff-v1.txt","r");
+    assert(rows);
+    count=0;
+    while(fgets(line,sizeof line,rows)){
+        double input[17],expected[3],out[10]={999};
+        char *pos=line,*next;
+        for(int i=0;i<17;i++){input[i]=strtod(pos,&next);assert(next!=pos);pos=next;}
+        int status=physz_v1_runoff(input,17,out,10);
+        if(sscanf(pos,"%lf%lf%lf",expected,expected+1,expected+2)==3){
+            assert(status==PHYSZ_OK);
+            assert(fabs(out[0]-expected[0])<1e-12 && fabs(out[5]-expected[1])<1e-12 && fabs(out[8]-expected[2])<1e-12);
+        }else assert(status==PHYSZ_STEP && out[0]==999);
+        count++;
+    }
+    assert(count==5);
+    fclose(rows);
     rows=fopen("benchmarks/fixtures/soil-v1.txt","r");
     assert(rows);
     count=0;

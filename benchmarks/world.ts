@@ -1335,3 +1335,30 @@ try {
 	river.dispose();
 	reversedRiver.dispose();
 }
+
+const channelInput:Simulation={...input,clock:{hz:1,dispatch:"fixed"},parcelLedger:[
+...Array(5).fill("0"),...[3,7,8,9,10].flatMap(id=>[id,7,1,4,1,1000,id===9?800000000000:0,...Array(9).fill(0)].map(String))]};
+const channelWorld=createWorld(channelInput);
+try{
+const {flowMg,...base}=catchment;
+const channel={lengthM:100,widthM:4,manningN:0.05};
+const routing={...base,reachMm:"1000",channel};
+assert.throws(()=>channelWorld.step([{catchment:{...routing,flowMg}}]),/catchment.flow/);
+const frames=[];
+let previous=0n;
+for(let i=0;i<4;i++){
+const frame=channelWorld.step([{catchment:routing}]);
+const {parcels:p}=frame.state.entities as {parcels:Record<string,string[]>};
+const outlet=BigInt(p[10][5]);
+assert.equal(BigInt(p[9][5])+outlet,800000000000n);
+if(i===0)assert.equal(outlet,16000000000n);
+else assert(outlet>previous && outlet-previous<16000000000n);
+previous=outlet;
+frames.push(frame);
+}
+verifyWorldReplay(channelInput,channelWorld.recording(),frames);
+channelWorld.reset();
+const before=channelWorld.readState();
+assert.throws(()=>channelWorld.step([{catchment:{...routing,channel:{...channel,manningN:0.001}}}]),/Fault/);
+assert.equal(channelWorld.readState(),before);
+}finally{channelWorld.dispose();}

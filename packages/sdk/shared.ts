@@ -26,6 +26,7 @@ import {
 	face_sweep,
 	field,
 	field_sample,
+	field_spectrum,
 	flight_batch,
 	flight_step,
 	friction,
@@ -436,5 +437,7 @@ export const rainSpectrum: (input: Float64Array) => Float64Array =
 export const stillRain: (input: Float64Array) => Float64Array = still_rain;
 export const rainArrivals: (input: Float64Array) => Float64Array = arrivals;
 export const rippleProfile: (input: Float64Array) => Float64Array = ripple;
+export const fieldSpectrum: (input: Float64Array) => Float64Array =
+	field_spectrum;
 export const fieldStep: (input: Float64Array) => Float64Array = field;
 export const sampleField: (input: Float64Array) => Float64Array = field_sample;

@@ -19,7 +19,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
 - [x] F93 / RAIN-1 · Trace the 720 and 840 ms observations and [compare propagation with stationary slopes](RESEARCH.md#f93-transfer-diagnostic).
 - [ ] F93 / RAIN-1 · Obtain independent centreline picks and frame timing bounds. Check another event before adopting a source model. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
-- [ ] F98 / PROCESS-1 · Combine independent components with a declared spatial spectrum. Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.
+- [x] F98 / PROCESS-1 · Combine ordered independent components and verify two-band spatial and temporal covariance over 16,384 seeds.
+- [ ] F98 / PROCESS-1 · Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.
 - [x] F101 · Verify [SDK tile reload after application recovery](../../benchmarks/environment.ts) with pending water and wind commands. Reject invalid field metadata before sampling.
 - [x] F101 · Unity 6000.3.29f1 macOS arm64 batch player on gumpbox-dev passed [field-v1](../../benchmarks/fixtures/field-v1.txt) with replaced sample arrays, rejected nonfinite coordinates and reversed reads. Run `bun run unity` with UNITY_EDITOR set. This covers a caller-owned tile, without whole-world persistence.
 - [x] F101 · Godot 4.4.1 exported macOS arm64 player on gumpbox-dev passed [field-v1 reload](../../benchmarks/godot/check.gd), invalid input and extension unload via `bun run godot`. Coefficients stay resident while the caller replaces samples.

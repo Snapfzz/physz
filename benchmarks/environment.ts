@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
 	erosionStep,
+	fieldSpectrum,
 	fieldStep,
 	pressureWaveStep,
 	rainArrivals,
@@ -1045,6 +1046,18 @@ const fieldCase = readFileSync("benchmarks/fixtures/field-v1.txt", "utf8")
 	.map(Number);
 const fieldInput = new Float64Array(fieldCase.slice(0, 16));
 const fieldResult = fieldStep(fieldInput);
+const bands = new Float64Array([
+	...[613, 1, 0, 0.25, 2, 2],
+	...[7, 1, Math.PI / 2, 0, 3, 1, 0],
+	...[8, 1, 0, 1, 2, 0, 0],
+	...fieldInput.slice(12),
+]);
+const combined = fieldSpectrum(bands);
+assert.deepEqual(combined.slice(0, 2), fieldResult.slice(0, 2));
+for (const i of [0, 1])
+	assert.equal(combined[4 + i], fieldResult[2 + i] + 2 * combined[2]);
+bands[13] = 7;
+assert.throws(() => fieldSpectrum(bands));
 assert.equal(fieldResult.length, 4);
 for (let i = 0; i < 4; i++)
 	assert.ok(Math.abs(fieldResult[i] - fieldCase[16 + i]) < 1e-12);

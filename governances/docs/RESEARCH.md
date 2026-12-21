@@ -2712,3 +2712,15 @@ for count, momentum and energy with weights 0.5, 1 and 256 per class.
 SDK storage is identical at three sampling budgets. This is an analytical
 check. Defer turbulent exposure pending measured joint size and speed
 records. Omit bins and use the original diameter to restore the prior path.
+
+### F98 · Field spectrum v1 · 2026-12-22
+
+Environment owner, next review 2027-Q1. Reuse field-v1 for each independent
+stream. Following the [sum rule in GPML §4.2.4](https://gaussianprocess.org/gpml/chapters/RW4.pdf),
+add component covariances. The Rust regression uses 16,384 seeds, mean 2,
+orthogonal 4 m wavelengths, standard deviations 0.6 and 0.8, and decay
+times 1 and 0.5 s. At 1 m along x expect covariance 0.64. At 0.25 s
+expect 0.36 exp(−0.25) + 0.64 exp(−0.5). Both and the centered first
+two moments passed within 0.05 absolute on gumpbox-dev. This deterministic
+regression bound is not a confidence interval. Keep field-v1 available.
+Defer empirical wind and pressure claims pending measured spectra.

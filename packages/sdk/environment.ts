@@ -633,6 +633,7 @@ export function hydrostaticBasin(tank: {
 }
 
 export {
+	fieldSpectrum,
 	fieldStep,
 	guidedBedStep,
 	pressureWaveStep,

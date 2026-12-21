@@ -1412,6 +1412,11 @@ int main(void) {
         assert(physz_v1_field(input,16,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
         assert(physz_v1_field(input,15,out,4)==PHYSZ_STEP && out[0]==999);
         assert(physz_v1_field(input,16,out,4)==PHYSZ_OK);
+        double bands[]={613,1,0,0.25,2,2,7,1,input[6],0,3,1,0,8,1,0,1,2,0,0,0,0,1,0};
+        double sum[6]={999};
+        assert(physz_v1_field_spectrum(bands,24,sum,5)==PHYSZ_SHORT_BUFFER && sum[0]==999);
+        assert(physz_v1_field_spectrum(bands,24,sum,6)==PHYSZ_OK);
+        for(int i=0;i<2;i++) assert(sum[i]==out[i] && sum[i+4]==out[i+2]+2*sum[2]);
         double tile[10]={input[6],input[7],input[8],input[9],out[0],out[1],input[12],input[13],input[14],input[15]},values[2]={999};
         assert(physz_v1_field_sample(tile,9,values,2)==PHYSZ_STEP && values[0]==999);
         assert(physz_v1_field_sample(tile,10,values,2)==PHYSZ_OK);

@@ -285,6 +285,9 @@ PhysZStatus physz_v1_still_rain(const double *input, uint32_t length, double *ou
    Returns unsampled m3, count, then [receiver,tick,index,seconds,x,y,z,m3].
    Capacity in doubles. Allocate 2 + 8*budget. No mutation on failure. */
 PhysZStatus physz_v1_arrivals(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* seed,tick,substep,dt,mean,N then N ordered [stream,tau,kx,kz,sd,a,b] and x,z pairs.
+   Returns N coefficient pairs then one total per point. Capacity in doubles. */
+PhysZStatus physz_v1_field_spectrum(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* seed, stream, tick, substep, dt, tau, kx, kz, mean, sd, prior a,b then x,z pairs. Output a,b and samples. */
 PhysZStatus physz_v1_field(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* kx, kz, mean, sd, a, b then x,z pairs. Output one value per point. */

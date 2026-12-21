@@ -351,3 +351,15 @@ surface. Equal counts here allocate eight ninths of the water to the
 larger class. Read `energyJ` directly. Squaring the mass-weighted
 `speedMps` would underestimate the energy of a mixture.
 Omit this option for turbulent conditions. The diagnostic applies no force.
+
+### Multiple correlated field components
+
+Call `fieldSpectrum` from the SDK environment module with a Float64Array.
+Start with seed, tick, substep, interval seconds, mean and band count.
+Append one row per strictly increasing stream ID containing that ID,
+decay seconds, x and z wavenumbers in rad/m, standard deviation and the
+two previous normalized coefficients. Finish with x,z pairs in metres.
+At tick and substep zero supply zero coefficients. The result starts with
+one updated coefficient pair per band, followed by one scalar per point.
+Use identical prior coefficients for every tile and commit once per step.
+The native equivalent is `physz_v1_field_spectrum`.

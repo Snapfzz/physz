@@ -64,14 +64,18 @@ pub fn sample(input: &[f64]) -> Option<Vec<f64>> {
     }
     evaluate(params, points, Vec::with_capacity(points.len()))
 }
+fn harmonic(kx: f64, kz: f64, sd: f64, a: f64, b: f64, x: f64, z: f64) -> f64 {
+    let (s, c) = (kx * x + kz * z).sin_cos();
+    sd * (a * c + b * s)
+}
+
 fn evaluate(
     [kx, kz, mean, sd, a, b]: [f64; 6],
     points: &[[f64; 2]],
     mut out: Vec<f64>,
 ) -> Option<Vec<f64>> {
     for &[x, z] in points {
-        let (s, c) = (kx * x + kz * z).sin_cos();
-        out.push(mean + sd * (a * c + b * s));
+        out.push(mean + harmonic(kx, kz, sd, a, b, x, z));
     }
     out.iter().all(|x| x.is_finite()).then_some(out)
 }
@@ -144,4 +148,68 @@ fn field_v1() {
     let input = [&v[6..10], &out[..2], &v[12..16]].concat();
     assert_eq!(sample(&input).unwrap(), out[2..]);
     assert!(sample(&input[..9]).is_none());
+}
+
+/// seed, tick, substep, dt, mean, band count, then ordered bands
+/// [stream, tau, kx, kz, sd, prior a, prior b], then x,z pairs.
+/// Returns one updated a,b pair per band followed by summed samples.
+pub fn spectrum(input: &[f64]) -> Option<Vec<f64>> {
+    let (&[seed, tick, sub, dt, mean, n], data) = input.split_first_chunk::<6>()?;
+    if !mean.is_finite() || n < 1. || n.fract() != 0. || n > (data.len() / 7) as f64 {
+        return None;
+    }
+    let (bands, coords) = data.split_at(n as usize * 7);
+    let (points, tail) = coords.as_chunks::<2>();
+    if !tail.is_empty() {
+        return None;
+    }
+    let mut prior = -1.;
+    let mut out = vec![mean; 2 * n as usize + points.len()];
+    let (coeffs, values) = out.split_at_mut(2 * n as usize);
+    for (pair, &[stream, tau, kx, kz, sd, a, b]) in coeffs
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(bands.as_chunks::<7>().0)
+    {
+        if stream <= prior {
+            return None;
+        }
+        prior = stream;
+        let next = field(&[seed, stream, tick, sub, dt, tau, kx, kz, 0., sd, a, b])?;
+        pair.copy_from_slice(&next);
+        for (value, &[x, z]) in values.iter_mut().zip(points) {
+            *value += harmonic(kx, kz, sd, pair[0], pair[1], x, z);
+        }
+    }
+    out.iter().all(|x| x.is_finite()).then_some(out)
+}
+
+#[test]
+fn spectrum_covariance() {
+    let k = TAU / 4.;
+    let mut p = [
+        0., 0., 0., 0.25, 2., 2., 1., 1., k, 0., 0.6, 0., 0., 2., 0.5, 0., k, 0.8, 0., 0., 0., 0.,
+        1., 0.,
+    ];
+    let mut sums = [0.; 4];
+    for seed in 0..16384 {
+        p[0] = seed as f64;
+        let first = spectrum(&p).unwrap();
+        let mut next = p;
+        next[1] = 1.;
+        next[11..13].copy_from_slice(&first[..2]);
+        next[18..20].copy_from_slice(&first[2..4]);
+        let x = first[4] - 2.;
+        sums[0] += x;
+        sums[1] += x * x;
+        sums[2] += x * (first[5] - 2.);
+        sums[3] += x * (spectrum(&next).unwrap()[4] - 2.);
+    }
+    let lag = 0.36 * (-0.25_f64).exp() + 0.64 * (-0.5_f64).exp();
+    for (sum, expected) in sums.into_iter().zip([0., 1., 0.64, lag]) {
+        assert!((sum / 16384. - expected).abs() < 0.05);
+    }
+    p[13] = p[6];
+    assert!(spectrum(&p).is_none());
 }

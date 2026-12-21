@@ -1511,29 +1511,50 @@ try {
 		[true, false, true],
 	);
 	verifyWorldReplay(rechargeInput, rechargeWorld.recording(), frames);
-	const bankInput={...rechargeInput,parcelLedger:[...rechargeInput.parcelLedger!,..."11 7 1 4 12 1000 2000000000 321 40 -50 60 0 0 0 0 0".split(" ")]};
-const bank=createWorld(bankInput);
-try{
-const detach={parcel:"11",owner:"7",revision:"1",bodyOwner:"12"};
-const candidate={...slope,detach};
-const dry=bank.step([{slope:candidate},{catchment:recharge}]);
-const reinforced=bank.step([{slope:{...candidate,rootCohesionPa:6000}}]);
-const failure=bank.step([{slope:candidate}]);
-const record=(frame:typeof dry)=>(frame.state.entities as {parcels:Record<string,string[]>}).parcels["11"];
-assert.equal(record(dry)[2],"4");
-assert.deepEqual(record(dry),record(reinforced));
-assert.deepEqual(record(failure).slice(0,4),["12","2","0","1"]);
-assert.deepEqual(record(failure).slice(4),record(dry).slice(4));
-assert.equal(failure.events.filter(e=>(e.event as {kind:string}).kind==="detachment").length,1);
-verifyWorldReplay(bankInput,bank.recording(),[dry,reinforced,failure]);
-assert.throws(()=>bank.step([{slope:candidate}]),/Fault/);
-assert.equal(bank.readState(),failure);
-bank.reset();
-const wet=bank.step([{catchment:recharge}]);
-assert.throws(()=>bank.step([{slope:candidate},{slope:candidate}]),/Fault/);
-assert.equal(bank.readState(),wet);
-}finally{bank.dispose();}
-const last = rechargeWorld.readState();
+	const bankInput = {
+		...rechargeInput,
+		parcelLedger: [
+			...rechargeInput.parcelLedger!,
+			..."11 7 1 4 12 1000 2000000000 321 40 -50 60 0 0 0 0 0".split(" "),
+		],
+	};
+	const bank = createWorld(bankInput);
+	try {
+		const detach = { parcel: "11", owner: "7", revision: "1", bodyOwner: "12" };
+		const candidate = { ...slope, detach };
+		const dry = bank.step([{ slope: candidate }, { catchment: recharge }]);
+		const reinforced = bank.step([
+			{ slope: { ...candidate, rootCohesionPa: 6000 } },
+		]);
+		const failure = bank.step([{ slope: candidate }]);
+		const record = (frame: typeof dry) =>
+			(frame.state.entities as { parcels: Record<string, string[]> }).parcels[
+				"11"
+			];
+		assert.equal(record(dry)[2], "4");
+		assert.deepEqual(record(dry), record(reinforced));
+		assert.deepEqual(record(failure).slice(0, 4), ["12", "2", "0", "1"]);
+		assert.deepEqual(record(failure).slice(4), record(dry).slice(4));
+		assert.equal(
+			failure.events.filter(
+				(e) => (e.event as { kind: string }).kind === "detachment",
+			).length,
+			1,
+		);
+		verifyWorldReplay(bankInput, bank.recording(), [dry, reinforced, failure]);
+		assert.throws(() => bank.step([{ slope: candidate }]), /Fault/);
+		assert.equal(bank.readState(), failure);
+		bank.reset();
+		const wet = bank.step([{ catchment: recharge }]);
+		assert.throws(
+			() => bank.step([{ slope: candidate }, { slope: candidate }]),
+			/Fault/,
+		);
+		assert.equal(bank.readState(), wet);
+	} finally {
+		bank.dispose();
+	}
+	const last = rechargeWorld.readState();
 	assert.throws(
 		() =>
 			rechargeWorld.step([

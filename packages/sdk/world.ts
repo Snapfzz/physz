@@ -120,8 +120,13 @@ export type Edit =
 				cohesionPa: number;
 				rootCohesionPa: number;
 				surchargePa: number;
-				detach?:{parcel:string;owner:string;revision:string;bodyOwner:string};
- porePressurePa?: number;
+				detach?: {
+					parcel: string;
+					owner: string;
+					revision: string;
+					bodyOwner: string;
+				};
+				porePressurePa?: number;
 				groundwater?: {
 					parcel: string;
 					owner: string;
@@ -850,12 +855,20 @@ function prepare(input: Simulation) {
 				);
 				label(a.id, "slope.id");
 				label(a.evidence, "slope.evidence");
-				if(a.detach!==undefined){
-keys(a.detach,"slope.detach","parcel owner revision bodyOwner");
-requireAt(packed && a.detach.parcel!==a.groundwater?.parcel,"slope.detach");
-ledgerWords([a.detach.parcel,a.detach.owner,a.detach.revision,a.detach.bodyOwner]);
-}
-const g = a.groundwater;
+				if (a.detach !== undefined) {
+					keys(a.detach, "slope.detach", "parcel owner revision bodyOwner");
+					requireAt(
+						packed && a.detach.parcel !== a.groundwater?.parcel,
+						"slope.detach",
+					);
+					ledgerWords([
+						a.detach.parcel,
+						a.detach.owner,
+						a.detach.revision,
+						a.detach.bodyOwner,
+					]);
+				}
+				const g = a.groundwater;
 				if (g !== undefined) {
 					keys(
 						g,
@@ -1114,9 +1127,9 @@ const g = a.groundwater;
 								emit({ kind: "solar", target: b.id, ...forcing.energy });
 							}
 						}
-						const detached:string[][]=[];
-const evaluated=new Set<string>();
-for (const edit of edits) {
+						const detached: string[][] = [];
+						const evaluated = new Set<string>();
+						for (const edit of edits) {
 							if (!("slope" in edit)) continue;
 							const a = edit.slope;
 							const g = a.groundwater;
@@ -1147,17 +1160,26 @@ for (const edit of edits) {
 										pressure,
 									]),
 								);
-							if(a.detach){
-const d=a.detach;
-requireAt(!evaluated.has(d.parcel),"slope.duplicate");
-evaluated.add(d.parcel);
-const proposal=ledger!.detach(ledgerWords([d.parcel,d.owner,d.revision,d.bodyOwner]),factor);
-if(proposal.length){
-detached.push(Array.from(proposal,String));
-emit({kind:"detachment",id:a.id,parcel:d.parcel,bodyOwner:d.bodyOwner,evidence:a.evidence});
-}
-}
-emit({
+							if (a.detach) {
+								const d = a.detach;
+								requireAt(!evaluated.has(d.parcel), "slope.duplicate");
+								evaluated.add(d.parcel);
+								const proposal = ledger!.detach(
+									ledgerWords([d.parcel, d.owner, d.revision, d.bodyOwner]),
+									factor,
+								);
+								if (proposal.length) {
+									detached.push(Array.from(proposal, String));
+									emit({
+										kind: "detachment",
+										id: a.id,
+										parcel: d.parcel,
+										bodyOwner: d.bodyOwner,
+										evidence: a.evidence,
+									});
+								}
+							}
+							emit({
 								kind: "slopeBalance",
 								...(g ? { porePressurePa: pressure, parcel: g.parcel } : {}),
 								id: a.id,
@@ -1351,8 +1373,8 @@ emit({
 									),
 								];
 							});
-							for(const row of detached)rows.push(row);
-if (schedule) {
+							for (const row of detached) rows.push(row);
+							if (schedule) {
 								requireAt(batches.length === 1, "region.batch");
 								const net = ledger.regional(schedule, ledgerWords(batches[0]));
 								for (let i = 0; i < net.length; i += 22)

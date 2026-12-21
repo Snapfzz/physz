@@ -1,6 +1,10 @@
 //! Periodic linear gravity-capillary modes on freshwater at constant depth.
 use std::f64::consts::TAU;
 
+fn restoring(k: f64) -> f64 {
+    9.81 * k + 0.072 * k * k * k / 1000.
+}
+
 /// Header: dt (s), depth (m), wind along x (m/s), relaxation time (s),
 /// tile side (m), sample count per axis (0 for state only).
 /// Modes: signed cycles x,z, prescribed gain (s), phase (rad), amplitude (m).
@@ -38,7 +42,7 @@ pub fn waves(input: &[f64]) -> Option<Vec<f64>> {
         let kx = TAU * x / span;
         let kz = TAU * z / span;
         let k = kx.hypot(kz);
-        let omega = ((9.81 * k + 0.072 * k * k * k / 1000.) * (k * depth).tanh()).sqrt();
+        let omega = (restoring(k) * (k * depth).tanh()).sqrt();
         // shortcut: prescribed directional response, replace after freshwater fetch calibration.
         let target = gain * (wind * kx / k).max(0.);
         m[3] = (phase - omega * dt).rem_euclid(TAU);
@@ -100,4 +104,72 @@ fn sample_grid() {
         assert!((a - b).abs() < 1e-12);
     }
     assert!(waves(&v[..10]).is_none());
+}
+
+/// Pressure-only, weakly viscous deep-water limit of Perrard et al. (3.20–22).
+/// Header: step (s), kinematic viscosity (m²/s). For each real Fourier
+/// coefficient: k (rad/m), imposed pressure (Pa), elevation (m), velocity
+/// (m/s). Returns pairs of elevation and velocity. No mean-volume mode.
+pub fn pressure(input: &[f64]) -> Option<Vec<f64>> {
+    let (&[dt, nu], data) = input.split_first_chunk::<2>()?;
+    let (modes, tail) = data.as_chunks::<4>();
+    if dt < 0.
+        || nu < 0.
+        || modes.is_empty()
+        || !tail.is_empty()
+        || !input.iter().all(|x| x.is_finite())
+    {
+        return None;
+    }
+    let mut out = Vec::with_capacity(2 * modes.len());
+    for &[k, p, h, v] in modes {
+        let w2 = restoring(k);
+        let decay = 2. * nu * k * k;
+        if k <= 0. || w2 <= decay * decay {
+            return None;
+        }
+        let frequency = (w2 - decay * decay).sqrt();
+        let angle = frequency * dt;
+        let attenuation = (-decay * dt).exp();
+        let sinc = if angle == 0. {
+            dt
+        } else {
+            angle.sin() / frequency
+        };
+        // Exact constant-pressure step. Avoid subtracting nearly equal heights
+        // when a short pressure pulse starts on a flat surface.
+        let acceleration = -k * p / 1000. - w2 * h;
+        let offset = -(-decay * dt).exp_m1()
+            + attenuation * (2. * (angle * 0.5).sin().powi(2) - decay * sinc);
+        let next = h + acceleration / w2 * offset + attenuation * v * sinc;
+        let speed = attenuation * (v * angle.cos() + (acceleration - decay * v) * sinc);
+        if !next.is_finite() || !speed.is_finite() {
+            return None;
+        }
+        out.extend([next, speed]);
+    }
+    Some(out)
+}
+
+#[test]
+fn pressure_control() {
+    let v: Vec<f64> = include_str!("../../../benchmarks/fixtures/pressure-v1.txt")
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    let out = pressure(&v[..10]).unwrap();
+    for (a, b) in out.iter().zip(&v[10..]) {
+        assert!((a - b).abs() < 1e-13);
+    }
+    assert!(pressure(&v[..9]).is_none());
+    assert!(pressure(&[1., 0., 0., 1., 0., 0.]).is_none());
+    let mut state = [0.001, 1e-6, 370., 1., 0., 0.];
+    for _ in 0..100 {
+        let step = pressure(&state).unwrap();
+        state[4..].copy_from_slice(&step);
+    }
+    let exact = pressure(&[0.1, 1e-6, 370., 1., 0., 0.]).unwrap();
+    for (a, b) in state[4..].iter().zip(exact) {
+        assert!((a - b).abs() < 1e-13);
+    }
 }

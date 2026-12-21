@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
 	erosionStep,
+	pressureWaveStep,
 	runoffStep,
 	soilStep,
 	wavesStep,
@@ -786,3 +787,57 @@ for (let i = 1; i <= 40; i++) {
 	);
 }
 console.log({ wavelength, speed, ripplePeriod, cycles });
+
+const pressureCase = readFileSync("benchmarks/fixtures/pressure-v1.txt", "utf8")
+	.trim()
+	.split(" ")
+	.map(Number);
+const responseModes = pressureWaveStep(
+	new Float64Array(pressureCase.slice(0, 10)),
+);
+assert.equal(responseModes.length, 4);
+for (let i = 0; i < 4; i++)
+	assert.ok(Math.abs(responseModes[i] - pressureCase[10 + i]) < 1e-13);
+assert.throws(() =>
+	pressureWaveStep(new Float64Array(pressureCase.slice(0, 9))),
+);
+
+// Maintain a sinusoidal elevation at resonance by replacing viscous losses.
+// Compare with the continuous solution while holding midpoint pressure.
+const omegaRipple = (2 * Math.PI) / ripplePeriod;
+const amplitudeM = 0.0001;
+const viscosity = 1e-6;
+let previousError = Infinity;
+for (const rate of [60, 120, 240, 480]) {
+	const a = new Float64Array([
+		1 / rate,
+		viscosity,
+		criticalK,
+		0,
+		amplitudeM,
+		0,
+	]);
+	let peakError = 0;
+	for (let i = 0; i < rate; i++) {
+		a[3] =
+			4000 *
+			viscosity *
+			criticalK *
+			amplitudeM *
+			omegaRipple *
+			Math.sin((omegaRipple * (i + 0.5)) / rate);
+		a.set(pressureWaveStep(a), 4);
+		const theta = (omegaRipple * (i + 1)) / rate;
+		peakError = Math.max(
+			peakError,
+			Math.hypot(
+				a[4] / amplitudeM - Math.cos(theta),
+				a[5] / (omegaRipple * amplitudeM) + Math.sin(theta),
+			),
+		);
+	}
+	console.log({ rate, peakError });
+	assert.ok(peakError < previousError / 3);
+	previousError = peakError;
+}
+assert.ok(previousError < 0.001);

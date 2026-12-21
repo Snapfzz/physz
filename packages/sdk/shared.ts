@@ -35,6 +35,7 @@ import {
 	observed_elevation,
 	observed_transition,
 	ParcelLedger,
+	pressure,
 	profile_gravity,
 	registry_edit,
 	replay_frames,
@@ -423,3 +424,4 @@ export const runoffStep: (input: Float64Array) => Float64Array = runoff;
 
 export const erosionStep: (input: Float64Array) => Float64Array = erosion;
 export const wavesStep: (input: Float64Array) => Float64Array = waves;
+export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;

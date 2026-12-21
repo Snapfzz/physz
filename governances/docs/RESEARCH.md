@@ -2329,3 +2329,26 @@ on a finer patch, filter scales below pixel resolution and prevent overlap
 with the long-wave band. Require independent onset, peak shift, decay and
 resolution checks before adoption. Rain impulses remain separate. Retain
 the baseline build for rollback and exclude this experiment from release.
+
+### 2026-12-21 · F93 imposed pressure control
+
+Against 16e0eeb, isolate the transfer from pressure to surface elevation.
+[Perrard et al., equations 3.20–3.22](https://arxiv.org/pdf/1809.07387#page=11)
+give a linear spectral response below onset. Use the deep-water limit,
+zero tangential stress and weak bulk viscosity. For each real coefficient,
+solve h'' + 4νk² h' + (gk + σk³/ρ)h = −kp/ρ with constant pressure per step.
+The zero mode is excluded. The operator requires prescribed pressure in Pa.
+It neither estimates the pressure spectrum from wind nor injects rain volume.
+
+[Half-period controls](../../benchmarks/fixtures/pressure-v1.txt) compare
+a loaded and free mode in Rust, WASM and C. For the 17.02 mm control,
+a sinusoidal pressure replaces viscous losses over one second. The peak
+norm of the displacement and velocity errors scaled by A and Aω was
+1.978%, 0.503%, 0.126% and 0.032% at 60, 120, 240 and 480 Hz respectively
+with midpoint forcing. This is a manufactured solution, not field validation.
+
+Defer viewer adoption. Matched camera captures at 3 s still show coherent
+bands in the old gain model. The environment owner must qualify pressure
+inputs and repeat spatial and temporal convergence with measured spectra
+before replacing that baseline. Treat the visible rectangular soil boundary
+at 10 s as the extent of the numerical plot, not an observed wetting front.

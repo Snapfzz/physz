@@ -1338,6 +1338,20 @@ int main(void) {
         load[4]=-1;
         assert(physz_v1_cloth_moisture(load,out)==PHYSZ_STEP && out[0]==0.25);
     }
+    rows=fopen("benchmarks/fixtures/pressure-v1.txt","r");
+    assert(rows);
+    {
+        double input[10],out[4]={999},expected;
+        for(int i=0;i<10;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_pressure(input,10,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_pressure(input,9,out,4)==PHYSZ_STEP && out[0]==999);
+        assert(physz_v1_pressure(input,10,out,4)==PHYSZ_OK);
+        for(int i=0;i<4;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-13);
+        }
+    }
+    fclose(rows);
     rows=fopen("benchmarks/fixtures/waves-v1.txt","r");
     assert(rows);
     {

@@ -627,7 +627,7 @@ export function hydrostaticBasin(tank: {
 	}
 }
 
-export { guidedBedStep, wavesStep } from "./shared.js";
+export { guidedBedStep, pressureWaveStep, wavesStep } from "./shared.js";
 
 /** Bare patch with one direct rainfall input per tick. No canopy or lateral exchange. */
 export function soilPatch(config: {

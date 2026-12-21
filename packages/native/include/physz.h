@@ -272,6 +272,7 @@ PhysZStatus physz_v1_runoff(const double *input, uint32_t length, double *out, u
    plus exported, detached, deposited kg and N (bed, suspended) kg pairs. */
 PhysZStatus physz_v1_erosion(const double *input, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
+PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Area m², depth m, porosity, film/pore/rain m³, intake/drain m/s, evaporation demand m³, seconds.
    Returns film, pore, infiltration, recharge, evaporation in m³ and pore saturation. */
 PhysZStatus physz_v1_soil_step(const double input[10], double out[6]);

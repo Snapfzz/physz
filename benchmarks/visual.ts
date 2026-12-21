@@ -11,7 +11,10 @@ const baseline = process.env.VISUAL_BASELINE
 	? JSON.parse(readFileSync(process.env.VISUAL_BASELINE, "utf8"))
 	: undefined;
 if (process.env.VISUAL_BASELINE)
-	assert.notEqual(dirname(resolve(process.env.VISUAL_BASELINE)), resolve("dist/visual"));
+	assert.notEqual(
+		dirname(resolve(process.env.VISUAL_BASELINE)),
+		resolve("dist/visual"),
+	);
 const host = process.env.PLAYWRIGHT_HOST;
 if (!host) throw Error("Set PLAYWRIGHT_HOST to an installed Playwright host");
 const require = createRequire(resolve(host, "package.json"));

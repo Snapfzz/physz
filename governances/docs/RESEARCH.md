@@ -715,3 +715,14 @@ temperature after 100 s of zero-power cooling into 0 °C air at 1 kg
 and the prescribed 5 W/K conductance. For vaporization require ≤0.05%
 relative discrepancy at 100 °C from 400 W surplus for 564 s. Run both
 Rust and TypeScript paths. No changes to constants or fitted parameters.
+
+At fde8e7f the regression run reproduced 4184 J/(kg·K). Compared with
+the four tabulated secant values, relative discrepancies from low to high
+temperature were +0.0718%, +0.0359%, −0.1789% and −0.5703%. The last
+interval implies 4208 J/(kg·K). Both strict paths failed that interval.
+Latent heat passed at −0.0177%. Retain the historical reference only.
+Thermal maintainers should evaluate a separate temperature-dependent
+enthalpy model against fixed-pressure held-out data this quarter.
+The 100 s probe infers a constant coefficient and does not measure
+cooling across a complete interval. A variable-property candidate needs
+a full enthalpy difference check. Independent review remains open.

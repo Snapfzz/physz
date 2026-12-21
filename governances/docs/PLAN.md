@@ -196,7 +196,7 @@ These recurring tasks apply across all simulation features, including existing m
 
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
-| F41 | Heat, cool and evaporate water | F03 | LAB-1 | TypeScript reference · [analytical checks](../../benchmarks/campfire.test.ts) |
+| F41 | Heat, cool and evaporate water | F03 | LAB-1 | TypeScript reference · [analytical checks](../../benchmarks/campfire.test.ts) · [Water properties](RESEARCH.md#2026-12-21--f41--lab-1--water-property-check) fail at 80–100 °C |
 | F42 | Interact with a campfire offline | F41 | LAB-2 | [Playground](../../packages/playground) · browser checks at 375 and 1280 px |
 | F43 | Gate timing on correctness | F41,F05 | LAB-3 | [Combined suite](../../benchmarks/README.md) · separate protocol per workload |
 | F44 | Replay Campfire in Rust and browser WASM | F06,F41,F43 | LAB-4 | Done · [campfire-v1 replay](../../packages/replay/src/lib.rs) through heating, boiling, cooling and dry state |

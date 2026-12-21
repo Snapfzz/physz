@@ -55,3 +55,10 @@ The [first-step inventory](../../benchmarks/results/sdk-load-v1-115a63c.json) co
 ## Browser verification at 472f117
 
 [Six browser cases](../../benchmarks/results/sdk-browser-load-v1-472f117.json) using the [HTTP protocol](../../benchmarks/README.md#browser-delivery-through-the-first-thermal-step) on macOS arm64 reproduced the Node module totals. Chromium, Firefox and WebKit each requested 194814 gzip body bytes across eight modules with `initialize()` and 97125 across five modules with `initializeThermal()`. Both paths produced identical first-step temperatures in each engine. This headless loopback check covers the unbundled SDK. It leaves production network and mobile device evidence open.
+
+For water property review run `bun run water:check`. If Rust fails, also
+run `PHYSZ_REQUIRE_WATER=1 node --test benchmarks/campfire.test.ts` to
+record the TypeScript verdict. Release checks stop at the first failure.
+To retain solar and review evidence independently after a water failure,
+run `node benchmarks/world.ts --require-solar-closure` and
+`node benchmarks/requirements.ts --require-review` after the candidate build.

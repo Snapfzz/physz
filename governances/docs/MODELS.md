@@ -24,7 +24,7 @@ current index. Keep previous evidence in the register and Git history.
 | Vegetation | core/src/canopy.rs | pending | 2027-Q1 | F81 stem response and canopy water storage |
 | Terrain | core/src/slope.rs | pending | 2027-Q1 | F83 measured slope response |
 | Radiation | core/src/solar.rs | failed | 2027-Q1 | F84 summer field bias remains outside limits |
-| Thermal | thermal/src/lib.rs thermal/src/preset.rs sdk/preset.ts | pending | 2026-Q4 | F02 relaxation checked, water properties and preset calibration still due |
+| Thermal | thermal/src/lib.rs thermal/src/preset.rs sdk/preset.ts | failed | 2026-Q4 | F02 relaxation checked, F41 upper interval failed, preset calibration still due |
 | Fabric | sdk/cloth.ts | gap | 2026-Q4 | Measured stretch, drape and contact |
 | Environment | sdk/environment.ts | gap | 2026-Q4 | Audit weather and material assumptions |
 | Evidence | sdk/evidence.ts sdk/scene.ts | gap | 2026-Q4 | Independent labels for crossing and sound judgments |

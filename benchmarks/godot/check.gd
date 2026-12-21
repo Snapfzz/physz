@@ -85,6 +85,7 @@ func check_field() -> bool:
     var tile = field.sample(points)
     if tile.status or not (abs(tile.values[0]-row[18]) <= 1e-12) or not (abs(tile.values[1]-row[19]) <= 1e-12):
         return false
+    var original: PackedByteArray = tile.values.to_byte_array()
     var first: float = tile.values[0]
     tile = field.sample(PackedFloat64Array([-2, 1]))
     if tile.status or not field.sample(PackedFloat64Array([NAN, 0])).status:
@@ -92,6 +93,38 @@ func check_field() -> bool:
     tile = field.sample(PackedFloat64Array([points[2], points[3], points[0], points[1]]))
     if tile.status or tile.values[1] != first or not (abs(tile.values[0]-row[19]) <= 1e-12):
         return false
+    # Preserve the input header so reopening replays exactly one transition.
+    var saved := row.slice(0, 12).to_byte_array()
+    var next := row.slice(0, 12)
+    next[2] += 1
+    next[10] = frame.a
+    next[11] = frame.b
+    var control = ClassDB.instantiate("PhysZFieldFrame")
+    if control.open(next).status:
+        return false
+    var expected = control.sample(points)
+    var released: WeakRef = weakref(field)
+    field = null
+    tile = null
+    frame = null
+    if released.get_ref() != null:
+        return false
+    field = ClassDB.instantiate("PhysZFieldFrame")
+    var header := saved.to_float64_array()
+    frame = field.open(header)
+    tile = field.sample(points)
+    if frame.status or tile.status or tile.values.to_byte_array() != original:
+        return false
+    header[2] += 1
+    header[10] = frame.a
+    header[11] = frame.b
+    var resumed = ClassDB.instantiate("PhysZFieldFrame")
+    if resumed.open(header).status:
+        return false
+    var actual = resumed.sample(points)
+    if expected.status or actual.status or actual.values != expected.values:
+        return false
+    print("PHYSZ_FIELD_RELOAD_PASS")
     print("PHYSZ_FIELD_PASS")
     return true
 

@@ -604,7 +604,8 @@ pub fn guided_bed(input: &[f64]) -> Result<Vec<f64>, String> {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn sweep_radius(row: &[f64]) -> Result<Vec<f64>, String> {
-    Ok(physz_core::spatial::sweep_radius(row.try_into().map_err(|_| "Invalid sweep row")?)
+    let input = row.try_into().map_err(|_| "Invalid sweep row")?;
+    Ok(physz_core::spatial::sweep_radius(input)
         .ok_or("Invalid sweep")?
         .to_vec())
 }

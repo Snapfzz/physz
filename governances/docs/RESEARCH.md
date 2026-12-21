@@ -1345,3 +1345,28 @@ The [seven-case report](../../benchmarks/results/surfrad-closure-v1-55fad36.json
 bounds angle substitution below 0.452 W/m² and net reconstruction error
 below 0.461 W/m². The June bias failures persist with station angles.
 No calibration correction is justified from these shared inputs.
+
+## 2026-12-21 · F50 · Linear radius changes
+
+Baseline 5eee14c skips the sweep on radius changes. A sphere moving
+from −0.2 to +0.2 m across a stationary free vertex while growing from
+0.08 to 0.12 m misses both endpoints even with 0.01 m thickness.
+[Bridson et al. (2002)](https://graphics.stanford.edu/papers/cloth-sig02/)
+motivate continuous cloth collision checks. The following reduction
+is derived here for a single point. No external code was imported.
+
+For positive linear radius r(t) and linear relative position p(t),
+scale the path by r(1)/r(t). This maps contact to a fixed sphere of
+radius r(1). The transformed segment starts at p(0)r(1)/r(0) and ends
+at p(1). Its parameter t r(1)/r(t) increases strictly. Entry normals
+and the final tangent-plane correction are preserved. Keep the original
+fixed-radius call for equal radii. Reject unrepresentable scale factors.
+
+At 8fcb84e Rust, C and WASM ran the [nine cases](../../benchmarks/fixtures/sweep-radius-v1.txt)
+with 1e-12 m absolute tolerance and rejection controls. The oblique case
+has entry normal (−0.8, 0.6, 0) and final normal deficit 4.48 m.
+The SDK exercises both directions in one substep. Replay revision 6
+with the baseline checkout. Keep revision 7 experimental pending
+independent review and timing by fabric maintainers in 2027 Q1.
+Initial overlap remains discrete. No triangle, curved-path or friction
+validation follows from these controls.

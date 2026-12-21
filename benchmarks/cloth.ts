@@ -278,7 +278,10 @@ for (const row of readFileSync("benchmarks/fixtures/sweep-v1.txt", "utf8")
 }
 
 assert.throws(() => sweepRadius(new Float64Array(7)));
-for (const row of readFileSync("benchmarks/fixtures/sweep-radius-v1.txt", "utf8")
+for (const row of readFileSync(
+	"benchmarks/fixtures/sweep-radius-v1.txt",
+	"utf8",
+)
 	.trim()
 	.split("\n")) {
 	const data = new Float64Array(row.split(" ").map(Number));

@@ -939,3 +939,14 @@ try {
 } finally {
 	daylight.dispose();
 }
+
+const coupledSun = createWorld({...cycle, links:[{id:"ab",from:"a",to:"b",conductanceWPerK:10}]});
+try {
+for(let tick=1;tick<=6;tick++){
+const {bodies}=coupledSun.step().state.entities as {bodies:{temperatureK:number}[]};
+const [a,b]=bodies.map(body=>body.temperatureK);
+const expected=700+3.5*Math.min(4,tick)-Math.max(0,tick-4);
+assert(Math.abs(a+b-expected)<1e-10);
+if(tick===2)assert(b>349);
+}
+}finally{coupledSun.dispose();}

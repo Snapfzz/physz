@@ -27,7 +27,7 @@ import {
 	spherePairs,
 	thermalProperties,
 	wakeRegions,
-} from "./bindings.js";
+} from "./shared.js";
 import { assessClaim, type Claim } from "./evidence.js";
 
 type Vec = [number, number, number];

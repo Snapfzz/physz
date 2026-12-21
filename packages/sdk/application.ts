@@ -4,7 +4,7 @@ import {
 	observedTransition,
 	providerOrder,
 	replayFrames,
-} from "./bindings.js";
+} from "./shared.js";
 // Synchronous world orchestration. Factories own resources, never the host clock.
 export type Value =
 	| number

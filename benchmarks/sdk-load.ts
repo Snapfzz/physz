@@ -61,8 +61,12 @@ if (workload === "world") {
 	}
 }
 hooks.deregister();
-if (workload === "thermal-only") {
-	for (const file of ["bindings.js", "links.js", "linkbytes.js"])
+if (workload !== "world") {
+	for (const file of ["shared.js", "bindings.js", "links.js", "linkbytes.js"])
+		assert.ok(!loaded.has(file), file);
+}
+if (workload === "thermal-only" || workload === "world") {
+	for (const file of ["bag.js", "bagbridge.js", "bagbytes.js"])
 		assert.ok(!loaded.has(file), file);
 }
 assert.ok(loaded.has(workload === "world" ? "world.js" : "runtime.js"));

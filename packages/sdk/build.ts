@@ -15,6 +15,8 @@ run(
 	"physz-replay",
 	"-p",
 	"physz-supports",
+	"-p",
+	"physz-bag",
 	"--lib",
 	"--target",
 	"wasm32-unknown-unknown",
@@ -22,6 +24,7 @@ run(
 for (const [crate, name, entry] of [
 	["replay", "bridge", "embedded"],
 	["supports", "links", "linkbytes"],
+	["bag", "bagbridge", "bagbytes"],
 ]) {
 	run(
 		"wasm-bindgen",
@@ -54,6 +57,8 @@ for (const file of [
 	"scene",
 	"application",
 	"bindings",
+	"bag",
+	"shared",
 	"world",
 	"evidence",
 	"environment",
@@ -89,6 +94,7 @@ run(
 	"--skipLibCheck",
 	"--declaration",
 	out + "/runtime.ts",
+	out + "/bindings.ts",
 	out + "/scene.ts",
 	out + "/world.ts",
 	out + "/evidence.ts",

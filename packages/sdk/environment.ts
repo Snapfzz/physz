@@ -1,5 +1,5 @@
 import type { ObservationRule, Plugin } from "./application.js";
-import { observedElevation, solveBasin, storageBalance } from "./bindings.js";
+import { observedElevation, solveBasin, storageBalance } from "./shared.js";
 import { assessScene } from "./scene.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
@@ -620,4 +620,4 @@ export function hydrostaticBasin(tank: {
 	}
 }
 
-export { guidedBedStep } from "./bindings.js";
+export { guidedBedStep } from "./shared.js";

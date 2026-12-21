@@ -60,9 +60,9 @@ try {
 				if (offline) {
 					await page.evaluate(async (method: string) => {
 						const runtime = "/runtime.js",
-							bindings = "/bindings.js";
+							bag = "/bag.js";
 						await import(runtime);
-						if (method === "initialize") await import(bindings);
+						if (method === "initialize") await import(bag);
 					}, entry);
 					await page.context().setOffline(true);
 					page.on("request", (req: { url(): string }) =>
@@ -132,7 +132,15 @@ try {
 				if (reference) {
 					assert.deepEqual(values, reference);
 					assert.ok(bytes < full);
-					for (const file of ["links", "linkbytes", "bindings"])
+					for (const file of [
+						"links",
+						"linkbytes",
+						"bindings",
+						"shared",
+						"bag",
+						"bagbridge",
+						"bagbytes",
+					])
 						assert.ok(!files.includes("/" + file + ".js"));
 				} else {
 					reference = values;

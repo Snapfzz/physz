@@ -9,7 +9,7 @@ import {
 	surfaceDepth,
 	sweepRadius,
 	sweepSphere,
-} from "./bindings.js";
+} from "./shared.js";
 
 type Vec = [number, number, number];
 export type Fabric = "cotton" | "silk" | "denim" | "leather";

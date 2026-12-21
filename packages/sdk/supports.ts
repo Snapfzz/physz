@@ -1,5 +1,5 @@
 import type { Plugin } from "./application.js";
-import "./bindings.js";
+import "./shared.js";
 import { SupportGraph } from "./links.js";
 import { tuple } from "./systems.js";
 
@@ -8,7 +8,7 @@ export {
 	massProperties,
 	thermalPair,
 	thermalProperties,
-} from "./bindings.js";
+} from "./shared.js";
 export function supports(
 	body: number,
 	anchors: readonly number[],

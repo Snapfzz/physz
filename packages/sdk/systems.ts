@@ -1,5 +1,5 @@
 import { createApplication, type Plugin, type Value } from "./application.js";
-import { validPadding, validSand } from "./bindings.js";
+import { validPadding, validSand } from "./shared.js";
 import type { initialize } from "./runtime.js";
 
 export * from "./application.js";

@@ -19,7 +19,7 @@ type Command = { tick: number; link: string } & (
 type Event = { tick: number; link: string; kind: Command["kind"] };
 export async function initialize(signal?: AbortSignal, artifact?: Uint8Array) {
 	const thermal = await initializeThermal(signal, artifact);
-	const { suspendedBag } = await import("./bindings.js");
+	const { suspendedBag } = await import("./bag.js");
 	signal?.throwIfAborted();
 	return { ...thermal, submitLoads, launchSphere, suspendedBag, launchOnSand };
 }

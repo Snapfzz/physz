@@ -110,13 +110,25 @@ impl ContactExchange {
         if !tail.is_empty() || rows.is_empty() {
             return None;
         }
-        if rows.len() >= 3
-            && rows
+        if rows.len() >= 3 && rows[0][5] > 0. && rows.iter().all(|r| r[3..6] == rows[0][3..6]) {
+            let mut order: Vec<_> = (0..rows.len()).collect();
+            order.sort_unstable_by(|&i, &j| rows[i][2].total_cmp(&rows[j][2]));
+            if order
                 .windows(2)
-                .all(|p| p[0][3..6] == p[1][3..6] && p[1][2] - p[0][2] == 2. * p[0][5])
-        {
-            return step_chain(rows, hz, limit, acceleration_y);
+                .all(|p| rows[p[1]][2] - rows[p[0]][2] == 2. * rows[0][5])
+            {
+                return step_chain(rows, &order, hz, limit, acceleration_y);
+            }
         }
+        Self::step_general(rows, hz, limit, acceleration_y)
+    }
+
+    fn step_general(
+        rows: &mut [[f64; 10]],
+        hz: u32,
+        limit: u32,
+        acceleration_y: f64,
+    ) -> Option<()> {
         let mut bodies = BTreeMap::new();
         let mut owners = BTreeMap::new();
         for &[id, owner, x, y, z, r, mass_kg, vx, vy, vz] in rows.iter() {
@@ -883,14 +895,21 @@ fn migrate_contact_pages() {
 
 // For equal-radius spheres touching in increasing x order the contact
 // constraints are vx[i] <= vx[i+1]. Project by mass-weighted adjacent pooling.
-fn step_chain(rows: &mut [[f64; 10]], hz: u32, limit: u32, gravity: f64) -> Option<()> {
+fn step_chain(
+    rows: &mut [[f64; 10]],
+    order: &[usize],
+    hz: u32,
+    limit: u32,
+    gravity: f64,
+) -> Option<()> {
     if limit > u32::MAX / 2 || rows.len() - 1 > limit as usize {
         return None;
     }
     let mut ids = Vec::with_capacity(rows.len());
     let mut blocks: Vec<(usize, f64, f64)> = Vec::new();
     let mut next = Vec::with_capacity(rows.len());
-    for (i, &[id, owner, x, y, z, r, m, v, u, w]) in rows.iter().enumerate() {
+    for (i, &index) in order.iter().enumerate() {
+        let [id, owner, x, y, z, r, m, v, u, w] = rows[index];
         let body = SphereState {
             sphere: [x, y, z, r],
             mass_kg: m,
@@ -939,7 +958,8 @@ fn step_chain(rows: &mut [[f64; 10]], hz: u32, limit: u32, gravity: f64) -> Opti
         }
         start = end;
     }
-    for (row, b) in rows.iter_mut().zip(next) {
+    for (&index, b) in order.iter().zip(next) {
+        let row = &mut rows[index];
         row[2..5].copy_from_slice(&b.sphere[..3]);
         row[7..].copy_from_slice(&b.velocity_mps);
     }
@@ -965,11 +985,16 @@ fn chain_vs_general() {
                 ]
             })
             .collect();
+        let mut shuffled = rows.clone();
         let mut other = rows.clone();
         other.reverse();
         ContactExchange::step_rows_accelerated(rows.as_flattened_mut(), 60, 3, -9.81).unwrap();
-        ContactExchange::step_rows_accelerated(other.as_flattened_mut(), 60, 3, -9.81).unwrap();
+        ContactExchange::step_general(&mut other, 60, 3, -9.81).unwrap();
         other.reverse();
+        shuffled.swap(0, 2);
+        ContactExchange::step_rows_accelerated(shuffled.as_flattened_mut(), 60, 3, -9.81).unwrap();
+        shuffled.swap(0, 2);
+        assert_eq!(rows, shuffled);
         for (a, b) in rows.as_flattened().iter().zip(other.as_flattened()) {
             assert!((a - b).abs() < 1e-8);
         }

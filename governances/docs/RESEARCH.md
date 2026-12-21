@@ -2499,3 +2499,19 @@ on the guest took 37.68, 31.99 and 31.28 ms inside the single step, with
 in one chain at 1 Hz, first velocity 4 m/s, others zero. Every final speed
 matched 4/1048576 m/s within 1e-15. Excludes fixture setup, output checks,
 disk I/O and rendering. This sparse chain has no branching contacts.
+
+### 2026-12-22 · F76 chain order
+
+The cddd3fa dispatch depended on input order. Sort indices by x for
+collinear equal-radius candidates and scatter only validated results.
+The projection law is unchanged. Keep the iterative solver as a direct
+reference in the 81 short-chain cases. A reordered weighted fixture runs
+through Rust, WASM and C. The large native profile checks all generation
+IDs in place, speeds within 1e-15 m/s and positions within 1e-12 m.
+
+Pass sorted, reverse or shuffle to chain-profile, one release process each.
+For 1,048,576 bodies, single steps took 37.42, 38.44 and 131.60 ms,
+respectively. Process peak RSS was 173735936, 173735936 and 173752320
+bytes including saved benchmark IDs. The shuffle uses seed 613. No timing
+distribution or real-time claim. The specialization still requires exact
+x-axis contact spacing. Branched networks use the general solver.

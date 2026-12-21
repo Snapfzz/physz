@@ -1081,7 +1081,7 @@ int main(void) {
         for (unsigned i=0;i<len;i++) assert(falling[i]==input[i]);
         count++;
     }
-    assert(feof(rows) && count==11);
+    assert(feof(rows) && count==12);
     fclose(rows);
     rows = fopen("benchmarks/fixtures/spatial-v1.txt", "r");
     assert(rows);

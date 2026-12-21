@@ -18,13 +18,28 @@ fn main() {
             ]
         })
         .collect();
+    let order = std::env::args().nth(1).unwrap_or_else(|| "sorted".into());
+    match order.as_str() {
+        "sorted" => {}
+        "reverse" => rows.reverse(),
+        "shuffle" => {
+            let mut seed = 613_u64;
+            for i in (1..rows.len()).rev() {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                rows.swap(i, (seed >> 32) as usize % (i + 1));
+            }
+        }
+        _ => panic!("expected sorted, reverse or shuffle"),
+    }
+    let ids: Vec<_> = rows.iter().map(|r| r[0]).collect();
     let start = Instant::now();
     ContactExchange::step_rows(rows.as_flattened_mut(), 1, n - 1).unwrap();
     let elapsed = start.elapsed();
     let speed = 4. / f64::from(n);
-    for (i, row) in rows.iter().enumerate() {
+    for (id, row) in ids.iter().zip(&rows) {
+        assert_eq!(*id, row[0]);
         assert!((row[7] - speed).abs() < 1e-15);
-        assert!((row[2] - (2. * i as f64 + speed)).abs() < 1e-12);
+        assert!((row[2] - (2. * (id - 1.) + speed)).abs() < 1e-12);
     }
-    println!("bodies={n} speed={speed} step={elapsed:?}");
+    println!("order={order} bodies={n} speed={speed} step={elapsed:?}");
 }

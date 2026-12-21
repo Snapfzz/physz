@@ -3,7 +3,15 @@
 /// Area (m²), initial volume (m³), rain (mm), upstream, runoff, infiltration
 /// and evaporation (m³). Return final volume and signed change (m³).
 pub fn balance(input: [f64; 7]) -> Option<[f64; 2]> {
-    let [area, initial, rain, upstream, runoff, infiltration, evaporation] = input;
+    let [
+        area,
+        initial,
+        rain,
+        upstream,
+        runoff,
+        infiltration,
+        evaporation,
+    ] = input;
     if area == 0. || input.iter().any(|v| !v.is_finite() || *v < 0.) {
         return None;
     }
@@ -15,10 +23,7 @@ pub fn balance(input: [f64; 7]) -> Option<[f64; 2]> {
 #[test]
 fn storage_v1() {
     for row in include_str!("../../../benchmarks/fixtures/storage-v1.txt").lines() {
-        let v: Vec<f64> = row
-            .split_whitespace()
-            .map(|x| x.parse().unwrap())
-            .collect();
+        let v: Vec<f64> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
         let result = balance(v[..7].try_into().unwrap());
         if v[7] == 0. {
             assert_eq!(result, None);

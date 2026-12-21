@@ -259,6 +259,20 @@ for (const bad of [
 	assert.equal(invalid.readState().tick, 0);
 	invalid.dispose();
 }
+// A late gap, duplicate or partial total cannot publish a partially updated reach.
+for (const rain of [
+	[{ ...sample, startS: 10.75, value: 0 }],
+	[sample, sample],
+	[{ ...sample, kind: "totalMm" }],
+]) {
+	const late = measured();
+	late.enqueue({ target: "reach", tick: 1, value: forcing });
+	const committed = late.step();
+	late.enqueue({ target: "reach", tick: 2, value: { ...forcing, rain } });
+	assert.throws(() => late.step(), /Fault in reach/);
+	assert.equal(late.readState(), committed);
+	late.dispose();
+}
 const series = [
 	interval(2),
 	interval(2),

@@ -167,6 +167,7 @@ pub(crate) fn vertical(
     }
     let mut next = bodies.to_vec();
     let mut paths = Vec::with_capacity(8 * bodies.len());
+    let mut free_flight = true;
     let mut peak_displaced = 0.;
     for (i, b) in next.iter_mut().enumerate() {
         let [x, y, z, r] = b.sphere;
@@ -187,6 +188,7 @@ pub(crate) fn vertical(
                 return None;
             }
             b.sphere[1] = b.sphere[1].max(r);
+            free_flight = false;
             lowest = r;
         }
         // Conservative even when bodies reach their lowest points at different times.
@@ -196,7 +198,7 @@ pub(crate) fn vertical(
     if basin[3] > basin[0] * basin[1] * basin[2] - peak_displaced {
         return None;
     }
-    crate::spatial::vertical_clear(&paths, hz)?;
+    crate::spatial::vertical_clear(&paths, hz, free_flight)?;
     let end = equilibrium(&input, bed)?;
     if end[3] != 0. {
         return None;
@@ -301,6 +303,17 @@ fn reject_transient_overflow_and_crossing() {
     assert!(heave(dry, &[b], 5).is_some());
     assert!(heave(dry, &[other], 5).is_some());
     assert!(heave(dry, &[b, other], 5).is_none());
+    let mut upper = b;
+    upper.sphere[1] = 6.;
+    for speed in [-12., -10.] {
+        upper.velocity_mps = speed;
+        let pair = heave(dry, &[upper, b], 5).unwrap();
+        for (actual, body) in pair.bodies.iter().zip([upper, b]) {
+            let single = heave(dry, &[body], 5).unwrap();
+            assert_eq!(actual.sphere, single.bodies[0].sphere);
+            assert_eq!(actual.velocity_mps, single.bodies[0].velocity_mps);
+        }
+    }
     other.sphere[0] = 3.;
     assert!(heave(dry, &[b, other], 5).is_none());
     other.sphere[0] = 3.25;

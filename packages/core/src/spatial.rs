@@ -32,7 +32,7 @@ fn touching(a: Sphere, b: Sphere) -> bool {
 }
 
 struct Query<'a> {
-    vertical: Option<&'a [[f64; 8]]>,
+    vertical: Option<(&'a [[f64; 8]], bool)>,
     spheres: &'a [Sphere],
     limit: usize,
     pairs: Vec<[u32; 2]>,
@@ -54,7 +54,7 @@ impl Query<'_> {
         let b = self.spheres[j as usize];
         if (CROSS || i < j)
             && touching(a, b)
-            && same_footprint(self.vertical, i as usize, j as usize)
+            && potential_contact(self.vertical, i as usize, j as usize)
         {
             if self.pairs.len() >= self.limit {
                 return None;
@@ -84,10 +84,19 @@ pub use boundary::{BoundaryScan, MotionPage, SpherePage};
 pub use exchange::IslandBudget;
 pub use exchange::{ContactExchange, Inbox, SphereState};
 
-fn same_footprint(vertical: Option<&[[f64; 8]]>, i: usize, j: usize) -> bool {
-    let Some(rows) = vertical else {
+fn potential_contact(vertical: Option<(&[[f64; 8]], bool)>, i: usize, j: usize) -> bool {
+    let Some((rows, free_flight)) = vertical else {
         return true;
     };
+    let (mut lo, mut hi) = (&rows[i], &rows[j]);
+    if lo[1] > hi[1] {
+        std::mem::swap(&mut lo, &mut hi);
+    }
+    // Without a bed clamp, a nondecreasing vertical gap is smallest at t = 0.
+    if free_flight && hi[5] >= lo[5] && hi[7] >= lo[7] {
+        let start = |r: &[f64; 8]| [r[0], r[1], r[2], r[3]];
+        return touching(start(lo), start(hi));
+    }
     let disk = |r: &[f64; 8]| [r[0], 0., r[2], r[3]];
     touching(disk(&rows[i]), disk(&rows[j]))
 }
@@ -104,7 +113,7 @@ pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
 fn overlap_pairs(
     spheres: &[Sphere],
     limit: u32,
-    vertical: Option<&[[f64; 8]]>,
+    vertical: Option<(&[[f64; 8]], bool)>,
 ) -> Option<Vec<u32>> {
     if spheres.len() > u32::MAX as usize
         || limit > u32::MAX / 2
@@ -118,7 +127,7 @@ fn overlap_pairs(
             if spheres[..i]
                 .iter()
                 .enumerate()
-                .any(|(j, &b)| touching(a, b) && same_footprint(vertical, i, j))
+                .any(|(j, &b)| touching(a, b) && potential_contact(vertical, i, j))
             {
                 return None;
             }
@@ -393,12 +402,12 @@ pub fn motion_pairs(data: &[f64], hz: u32, limit: u32) -> Option<Vec<u32>> {
 }
 
 /// Vertical travel cannot close a gap between disjoint horizontal footprints.
-pub(crate) fn vertical_clear(data: &[f64], hz: u32) -> Option<()> {
+pub(crate) fn vertical_clear(data: &[f64], hz: u32, free_flight: bool) -> Option<()> {
     let (rows, tail) = data.as_chunks::<8>();
     if !tail.is_empty() || rows.iter().any(|r| r[4] != 0. || r[6] != 0.) {
         return None;
     }
-    overlap_pairs(&motion_bounds(rows, hz)?, 0, Some(rows))?;
+    overlap_pairs(&motion_bounds(rows, hz)?, 0, Some((rows, free_flight)))?;
     Some(())
 }
 
@@ -408,20 +417,27 @@ fn vertical_clear_requires_the_same_pair() {
         let mut rows: Vec<_> = (0..n)
             .map(|i| [0., 10. * i as f64, 0., 0.5, 0., 0., 0., 0.])
             .collect();
+        rows[1] = [0., 2., 0., 0.5, 0., -3., 0., 0.];
+        rows[0][5] = -3.;
+        assert!(vertical_clear(rows.as_flattened(), 1, true).is_some());
+        assert!(vertical_clear(rows.as_flattened(), 1, false).is_none());
+        rows[1][1] = 1.;
+        assert!(vertical_clear(rows.as_flattened(), 1, true).is_none());
+        rows[0][5] = 0.;
         rows[1] = [1.25, 2., 0., 0.5, 0., -4., 0., 0.];
-        assert!(vertical_clear(rows.as_flattened(), 1).is_some());
+        assert!(vertical_clear(rows.as_flattened(), 1, true).is_some());
         rows[1][0] = 1.;
-        assert!(vertical_clear(rows.as_flattened(), 1).is_none());
+        assert!(vertical_clear(rows.as_flattened(), 1, true).is_none());
     }
 }
 
 #[test]
 fn vertical_clear_rejects_invalid_envelopes() {
     let mut row = [0., 1., 0., 0.2, 0., f64::MAX, 0., 0.];
-    assert!(vertical_clear(&row, 1).is_none());
+    assert!(vertical_clear(&row, 1, true).is_none());
     row[5] = 0.;
     row[4] = 1.;
-    assert!(vertical_clear(&row, 1).is_none());
+    assert!(vertical_clear(&row, 1, true).is_none());
 }
 
 fn motion_bounds(rows: &[[f64; 8]], hz: u32) -> Option<Vec<Sphere>> {

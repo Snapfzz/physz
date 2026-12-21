@@ -343,3 +343,13 @@ capacity query returns the required word count through `written` on
 the current ledger tick and the next tick. Publish once through
 `physz_v1_ledger_commit`. Discard proposals if the ledger advances.
 See the [C example](../../benchmarks/native.c) and [ABI](../../packages/native/include/physz.h).
+
+### Terrain sky visibility
+
+For static terrain compute `facet.sky_visibility = terrain.sky_visibility(cell, facet.normal, 128)?`
+before calling `terrain.budget(cell, request, radiation, facet)`. Cache the fraction
+by terrain revision, cell, normal and sector count. Recompute after erosion or
+other elevation changes. The fraction is relative to the unobstructed tilted
+sky. The budget already accounts for tilt. Direct shadows follow the sun on
+each call. Refine the sector count in multiples of eight starting at 64 and
+compare the resulting energy against the application tolerance.

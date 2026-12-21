@@ -178,3 +178,19 @@ due to rounding. The comparison now includes one representable step above the
 projected column height. A 3.99 m rise remains clear. The host still supplies
 diffuse sky visibility and partial beam transmission. This model excludes
 penumbra, Earth curvature and subcell geometry.
+
+## 2026-12-21 · F80 · Diffuse sky obstruction
+
+Searched “sky view factor inclined terrain horizon integral HORAYZON corrigendum”.
+No correction surfaced in results reviewed. Revisit 2027 Q1.
+[Steger et al., 2022, section 3.3](https://gmd.copernicus.org/articles/15/6817/2022/)
+and [MeteoSwiss HelioMont, section 9.5](https://www.meteosvizzera.admin.ch/dam/jcr%3A1285aa41-b298-4ba7-bd00-c4300560042e/heliomont_scientific_report.pdf#page=57)
+inform the tilted horizon calculation. Integrate the positive cosine projection
+over elevation analytically above both terrain and facet horizons. Approximate
+azimuth by midpoint sectors and normalize by the open tilted sky integral.
+
+At 7668b9e on gumpbox-dev the horizontal receiver centered one metre below
+a two-metre square opening matched 4 atan(1/√2)/(π√2) within 1e-5 at 512
+sectors and improved over 64. Narrow ridges can fall between sampled directions.
+This bound applies only to that geometry. Independent measured validation,
+anisotropic radiance and ground bounce remain open.

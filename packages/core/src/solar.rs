@@ -130,7 +130,8 @@ impl<'a> Terrain<'a> {
     ) -> Option<Energy> {
         let clear = budget(request, source, facet)?;
         if clear.direct_j == 0.0 {
-            return (cell[0] < self.width && cell[1] < self.heights_m.len() / self.width).then_some(clear);
+            return (cell[0] < self.width && cell[1] < self.heights_m.len() / self.width)
+                .then_some(clear);
         }
         let [east, north, up] = source.toward_sun;
         let blocked = self.trace(cell, east, north, |top, distance| {
@@ -175,7 +176,13 @@ impl<'a> Terrain<'a> {
         Some((visible / open).clamp(0.0, 1.0))
     }
 
-    fn trace(&self, cell: [usize; 2], east: f64, north: f64, mut stop: impl FnMut(f64, f64) -> Option<bool>) -> Option<bool> {
+    fn trace(
+        &self,
+        cell: [usize; 2],
+        east: f64,
+        north: f64,
+        mut stop: impl FnMut(f64, f64) -> Option<bool>,
+    ) -> Option<bool> {
         let [mut x, mut y] = cell;
         let rows = self.heights_m.len() / self.width;
         if x >= self.width || y >= rows {

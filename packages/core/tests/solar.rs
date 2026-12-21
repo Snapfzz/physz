@@ -33,11 +33,14 @@ fn interval_balance_visibility_and_coverage() {
     assert_eq!(shade.direct_j, 0.0);
     assert_eq!(shade.diffuse_j, 2000.0);
     let mut shaded = surface;
-    shaded.sky_visibility = ridge.sky_visibility([0,0], surface.normal, 128).unwrap();
-    let energy = ridge.budget([0,0], request, sun, shaded).unwrap();
+    shaded.sky_visibility = ridge.sky_visibility([0, 0], surface.normal, 128).unwrap();
+    let energy = ridge.budget([0, 0], request, sun, shaded).unwrap();
     assert!(energy.diffuse_j > 0.0 && energy.diffuse_j < shade.diffuse_j);
     assert_eq!(energy.incident_j, energy.diffuse_j);
-    assert_eq!(energy.stored_delta_j, energy.incident_j - energy.reflected_j - energy.outgoing_j);
+    assert_eq!(
+        energy.stored_delta_j,
+        energy.incident_j - energy.reflected_j - energy.outgoing_j
+    );
     let low = Terrain::new(3, 6.0, &[0.0, 3.99, 0.0]).unwrap();
     let flat = budget(request, sun, surface).unwrap();
     assert_eq!(low.budget([0, 0], request, sun, surface).unwrap(), flat);
@@ -100,15 +103,15 @@ fn projected_sky_matches_square_opening_and_directional_wall() {
     use physz_core::solar::Terrain;
     use std::f64::consts::{FRAC_1_SQRT_2, PI};
     let up = [0.0, 0.0, 1.0];
-    let well = Terrain::new(3, 2.0, &[1.,1.,1.,1.,0.,1.,1.,1.,1.]).unwrap();
+    let well = Terrain::new(3, 2.0, &[1., 1., 1., 1., 0., 1., 1., 1., 1.]).unwrap();
     let exact = 4.0 / PI * FRAC_1_SQRT_2 * FRAC_1_SQRT_2.atan();
-    let error = |n| (well.sky_visibility([1,1], up, n).unwrap() - exact).abs();
+    let error = |n| (well.sky_visibility([1, 1], up, n).unwrap() - exact).abs();
     assert!(error(512) < error(64));
     assert!(error(512) < 0.00001);
-    assert!(well.sky_visibility([1,1], up, 0).is_none());
-    assert!(well.sky_visibility([3,1], up, 64).is_none());
+    assert!(well.sky_visibility([1, 1], up, 0).is_none());
+    assert!(well.sky_visibility([3, 1], up, 64).is_none());
     let wall = Terrain::new(2, 2.0, &[0., 10.]).unwrap();
-    assert_eq!(wall.sky_visibility([0,0], [-1.,0.,0.], 128), Some(1.0));
-    assert!(wall.sky_visibility([0,0], [1.,0.,0.], 128).unwrap() < 0.4);
-    assert_eq!(wall.sky_visibility([1,0], up, 64), Some(1.0));
+    assert_eq!(wall.sky_visibility([0, 0], [-1., 0., 0.], 128), Some(1.0));
+    assert!(wall.sky_visibility([0, 0], [1., 0., 0.], 128).unwrap() < 0.4);
+    assert_eq!(wall.sky_visibility([1, 0], up, 64), Some(1.0));
 }

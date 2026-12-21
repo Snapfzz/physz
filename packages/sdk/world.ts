@@ -1735,7 +1735,12 @@ export function createWorld(input: Simulation) {
 			seeds: readonly boolean[],
 			maxPairs: number,
 		) {
-			const { contacts: candidates, active } = plan(regions, seeds, maxPairs, true);
+			const { contacts: candidates, active } = plan(
+				regions,
+				seeds,
+				maxPairs,
+				true,
+			);
 			return { candidates, active };
 		},
 		handle(id: string) {

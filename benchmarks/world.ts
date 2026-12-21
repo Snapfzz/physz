@@ -61,6 +61,36 @@ for (const row of readFileSync("benchmarks/fixtures/mass-v1.txt", "utf8")
 		});
 	}
 }
+for (const hz of [30, 60, 120, 240]) {
+	const h = Math.SQRT1_2;
+	const state = new Float64Array([1, 20000, -4, 3, 8, -2, h, 0, 0, h, 3, 4, 0]);
+	for (let tick = 1; tick <= 60 * hz; tick++) {
+		flightStep(state, -9.81, hz);
+		const t = tick / hz;
+		const [px, py, pz, vx, vy, vz, x, y, z, w, ax, ay, az] = state;
+		const s = Math.sin(5 * t);
+		const c = Math.cos(5 * t);
+		const dx = px - (1 + 3 * t);
+		const dy = py - (20000 + 8 * t - 4.905 * t * t);
+		assert.ok(Math.hypot(dx, dy, pz + 4 + 2 * t) < 1e-7);
+		assert.ok(Math.abs(vy - (8 - 9.81 * t)) < 1e-8);
+		assert.deepEqual([vx, vz, ax, ay, az], [3, -2, 3, 4, 0]);
+		assert.ok(Math.abs(x * x + y * y + z * z + w * w - 1) < 1e-12);
+		// Rodrigues reference for local X and Y, as in core/tests/flight.rs.
+		const localX = Math.hypot(
+			1 - 2 * (y * y + z * z) - (0.36 + 0.64 * c),
+			2 * (x * y + z * w) - 0.48 * (1 - c),
+			2 * (x * z - y * w) + 0.8 * s,
+		);
+		const localY = Math.hypot(
+			2 * (x * y - z * w) - 0.8 * s,
+			1 - 2 * (x * x + z * z) + 0.6 * s,
+			2 * (y * z + x * w) - c,
+		);
+		assert.ok(localX < 1e-10 && localY < 1e-10);
+	}
+}
+
 for (const row of readFileSync("benchmarks/fixtures/flight-v1.txt", "utf8")
 	.trim()
 	.split("\n")) {

@@ -20,6 +20,10 @@ fn constant_acceleration_and_world_spin_over_sixty_seconds() {
             let direction = (2. * (x * y - z * w) - 0.8 * s)
                 .hypot(1. - 2. * (x * x + z * z) + 0.6 * s)
                 .hypot(2. * (y * z + x * w) - c);
+            let local_x = (1. - 2. * (y * y + z * z) - (0.36 + 0.64 * c))
+                .hypot(2. * (x * y + z * w) - 0.48 * (1. - c))
+                .hypot(2. * (x * z - y * w) + 0.8 * s);
+            assert!(local_x.is_finite() && local_x < 1e-10);
             let speed = (vy - (8. - 9.81 * t)).abs();
             let norm = (x * x + y * y + z * z + w * w - 1.).abs();
             for (max, error) in peak.iter_mut().zip([position, speed, direction, norm]) {

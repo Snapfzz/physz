@@ -70,6 +70,25 @@ int main(void) {
     fclose(rows);
     out[0] = -1;
     assert(physz_v1_thermal_pair(300, 250, 100, 100, 10, 0, out) == PHYSZ_STEP && out[0] == -1);
+    // Match core/tests/flight.rs across the C ABI, including both rotated axes.
+    for (uint32_t hz = 30; hz <= 240; hz *= 2) {
+        const double h = sqrt(0.5);
+        double a[13] = {1, 20000, -4, 3, 8, -2, h, 0, 0, h, 3, 4, 0};
+        for (uint32_t tick = 1; tick <= 60 * hz; tick++) {
+            assert(physz_v1_flight_step(a, -9.81, hz) == PHYSZ_OK);
+            double t = (double)tick / hz, s = sin(5*t), c = cos(5*t);
+            double x = a[6], y = a[7], z = a[8], w = a[9];
+            double dx = a[0] - (1+3*t), dy = a[1] - (20000+8*t-4.905*t*t);
+            assert(hypot(hypot(dx, dy), a[2]+4+2*t) < 1e-7);
+            assert(fabs(a[4] - (8-9.81*t)) < 1e-8);
+            assert(a[3]==3 && a[5]==-2 && a[10]==3 && a[11]==4 && a[12]==0);
+            assert(fabs(x*x+y*y+z*z+w*w-1) < 1e-12);
+            double xx = 1-2*(y*y+z*z)-(0.36+0.64*c), xy = 2*(x*y+z*w)-0.48*(1-c);
+            double yx = 2*(x*y-z*w)-0.8*s, yy = 1-2*(x*x+z*z)+0.6*s;
+            assert(hypot(hypot(xx, xy), 2*(x*z-y*w)+0.8*s) < 1e-10);
+            assert(hypot(hypot(yx, yy), 2*(y*z+x*w)-c) < 1e-10);
+        }
+    }
     rows = fopen("benchmarks/fixtures/flight-v1.txt", "r");
     assert(rows);
     count = 0;

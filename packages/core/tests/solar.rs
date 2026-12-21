@@ -1,0 +1,52 @@
+use physz_core::solar::{Coverage, Facet, Radiation, budget};
+
+#[test]
+fn interval_balance_visibility_and_coverage() {
+    let request = Coverage {
+        source: 1,
+        revision: 2,
+        latitude_deg: 0.0,
+        longitude_deg: 0.0,
+        start_unix_s: 100,
+        end_unix_s: 110,
+    };
+    let mut sun = Radiation {
+        coverage: request,
+        toward_sun: [0.6, 0.0, 0.8],
+        direct_normal_w_m2: 500.0,
+        diffuse_horizontal_w_m2: 100.0,
+    };
+    let mut surface = Facet {
+        normal: [0.0, 0.0, 1.0],
+        area_m2: 2.0,
+        albedo: 0.25,
+        beam_visibility: 1.0,
+        sky_visibility: 1.0,
+        outgoing_w_m2: 50.0,
+    };
+    let flat = budget(request, sun, surface).unwrap();
+    assert_eq!(flat.direct_j, 8000.0);
+    assert_eq!(flat.diffuse_j, 2000.0);
+    assert_eq!(flat.incident_j, 10000.0);
+    assert_eq!(flat.reflected_j, 2500.0);
+    assert_eq!(flat.outgoing_j, 1000.0);
+    assert_eq!(flat.stored_delta_j, 6500.0);
+    surface.beam_visibility = 0.0;
+    assert_eq!(budget(request, sun, surface).unwrap().stored_delta_j, 500.0);
+    surface.beam_visibility = 1.0;
+    surface.normal = [-1.0, 0.0, 0.0];
+    let back = budget(request, sun, surface).unwrap();
+    assert_eq!(back.direct_j, 0.0);
+    assert_eq!(back.diffuse_j, 1000.0);
+    sun.toward_sun = [-0.6, 0.0, -0.8];
+    sun.diffuse_horizontal_w_m2 = 0.0;
+    assert_eq!(budget(request, sun, surface).unwrap().stored_delta_j, -1000.0);
+    let mut missing = request;
+    missing.end_unix_s += 1;
+    assert!(budget(missing, sun, surface).is_none());
+    missing = request;
+    missing.longitude_deg += 1.0;
+    assert!(budget(missing, sun, surface).is_none());
+    sun.direct_normal_w_m2 = f64::NAN;
+    assert!(budget(request, sun, surface).is_none());
+}

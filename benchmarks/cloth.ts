@@ -121,6 +121,16 @@ function run(m: Pattern, wind: number, move: boolean) {
 		console.log("Cape 60 ticks", elapsedMs, "ms; seam gap m", last.seamGapM);
 	}
 	verifyReplay(factory, app.recording(), frames);
+	const triangles = m.triangles
+		.map(([a, b, c]): [number, number, number] => [b, c, a])
+		.reverse();
+	const original = structuredClone(triangles);
+	verifyReplay(
+		() => createApplication(60, [fabricSystem({ ...m, triangles })]),
+		app.recording(),
+		frames,
+	);
+	assert.deepEqual(triangles, original);
 	app.dispose();
 	return last.positions.at(-1)![2];
 }
@@ -441,4 +451,6 @@ for (const [direction, x, y, reverse] of [
 	moving.dispose();
 }
 assert.equal(edgeTravel.length, 4);
+assert.equal(edgeTravel[0], edgeTravel[2]);
+assert.equal(edgeTravel[1], edgeTravel[3]);
 assert(Math.max(...edgeTravel) - Math.min(...edgeTravel) < 1e-4);

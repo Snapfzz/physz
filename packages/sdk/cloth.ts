@@ -217,6 +217,13 @@ export function fabricSystem(input: Pattern): Plugin {
 	rest.forEach(vec);
 	valid(pins.every(index) && new Set(pins).size === pins.length);
 	const pinned = new Set(pins);
+	// Normalize the copied mesh before mass accumulation, constraints and replay.
+	for (const tri of triangles) {
+		valid(tri.length === 3 && tri.every(index));
+		const first = tri.indexOf(Math.min(...tri));
+		tri.push(...tri.splice(0, first));
+	}
+	triangles.sort(([a, b, c], [x, y, z]) => a - x || b - y || c - z);
 	const mass = rest.map(() => 0);
 	const constraints: [number, number, number, number][] = [];
 	const adjacent = rest.map(() => new Set<number>());
@@ -228,7 +235,6 @@ export function fabricSystem(input: Pattern): Plugin {
 		adjacent[b].add(a);
 	}
 	for (const tri of triangles) {
-		valid(tri.length === 3 && tri.every(index));
 		const key = [...tri].sort((a, b) => a - b).join(",");
 		valid(!faces.has(key));
 		faces.add(key);
@@ -292,7 +298,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "11",
+		revision: "12",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),

@@ -1871,6 +1871,99 @@ try {
 	auto.dispose();
 }
 
+const forced = createWorld(autoInput);
+try {
+	const first = forced.step();
+	const reverse = { pressureCoefficients: [-0.5, 1] };
+	const reversed = forced.step([reverse]);
+	const log = JSON.parse(JSON.stringify(forced.recording()));
+	const restored = restoreWorld(
+		autoInput,
+		{ ...log, ticks: 1 },
+		JSON.parse(JSON.stringify(first)),
+	);
+	try {
+		const before = restored.recording();
+		assert.throws(() => restored.step([reverse]));
+		assert.deepEqual(restored.recording(), before);
+		assert.deepEqual(restored.step(), reversed);
+		for (const invalid of [
+			[reverse, reverse],
+			[{ pressureCoefficients: [1] }],
+			[{ pressureCoefficients: [1, NaN] }],
+		]) {
+			const accepted = restored.recording();
+			assert.throws(() => restored.step(invalid));
+			assert.deepEqual(restored.readState(), reversed);
+			assert.deepEqual(restored.recording(), accepted);
+		}
+		const free = restored.step([{ pressureCoefficients: [0, 0] }]);
+		const again = restored.step();
+		const budget = (frame: typeof first) =>
+			(frame.state.entities as { pressure: number[] }).pressure;
+		const side = 2 * Math.PI;
+		for (const [previous, next, a, b] of [
+			[first, reversed, -0.5, 1],
+			[reversed, free, 0, 0],
+			[free, again, 0.5, -1],
+		] as const) {
+			const p = budget(previous);
+			assert.deepEqual(
+				budget(next),
+				Array.from(
+					periodicPressure(
+						new Float64Array([
+							side,
+							side,
+							p[13],
+							1 / 30,
+							1e-6,
+							3,
+							4,
+							2,
+							a,
+							b,
+							p[0],
+							p[1],
+							p[6],
+							p[7],
+						]),
+					),
+				),
+			);
+		}
+		verifyWorldReplay(autoInput, restored.recording(), [
+			first,
+			reversed,
+			free,
+			again,
+		]);
+		const committed = restored.recording();
+		assert.throws(
+			() => restored.step([{ pressureCoefficients: [Number.MAX_VALUE, 0] }]),
+			/Fault/,
+		);
+		assert.deepEqual(restored.recording(), committed);
+		assert.deepEqual(restored.readState(), again);
+		const recovered = restoreWorld(
+			autoInput,
+			restored.recording(),
+			restored.readState(),
+		);
+		try {
+			assert.deepEqual(forced.step([{ pressureCoefficients: [0, 0] }]), free);
+			assert.deepEqual(forced.step(), again);
+			assert.deepEqual(recovered.step(), forced.step());
+		} finally {
+			recovered.dispose();
+		}
+	} finally {
+		restored.dispose();
+	}
+} finally {
+	forced.dispose();
+}
+
 const irradiated: Simulation = {
 	...input,
 	clock: { hz: 2, dispatch: "fixed" },

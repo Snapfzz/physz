@@ -49,6 +49,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F99 / PROCESS-2 · Restore pressureWaves with pending reversal, verify free decay and preserve state and pending commands on invalid input.
 - [x] F99 · Check 60 signed periodic pressure transfers, fractional carry, zero net ledger change and replay in [World](../../benchmarks/world.ts).
 - [x] F99 / PROCESS-2 · Compare automatic pressure ownership against 60 manual transfers, restore at tick 17 and reject a second writer without changing state or recording.
+- [x] F99 · Restore pending pressure reversal, free decay and default forcing. Verify late overflow preserves the exported recording and recovery matches uninterrupted execution.
 - [x] F98–F99 · Compare spectral pressure with direct per-mode budgets, changed mean, point sampling and restored application frames. One-way forcing only.
 - [x] F99 / PROCESS-2 · Verify [pressure work](RESEARCH.md#f99-pressure-work) and viscous loss on two WASM modes through reversal and free decay.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.

@@ -132,6 +132,7 @@ export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
 	| { exchanges: string[] }
+	| { pressureCoefficients: number[] }
 	| {
 			slide: {
 				parcel: string;
@@ -971,7 +972,7 @@ function prepare(input: Simulation) {
 		}
 	}
 	const pressure = w.pressure;
-	function waveBudget(prior?: number[]) {
+	function waveBudget(prior?: number[], coefficients?: number[]) {
 		const { widthM, lengthM, viscosityM2s, bands } = pressure!;
 		const data = new Float64Array(5 + bands.length * 9);
 		data.set([
@@ -984,6 +985,10 @@ function prepare(input: Simulation) {
 		for (const [j, band] of bands.entries()) {
 			const i = 12 * j;
 			data.set(band, 5 + 9 * j);
+			if (coefficients) {
+				data[8 + 9 * j] = coefficients[2 * j];
+				data[9 + 9 * j] = coefficients[2 * j + 1];
+			}
 			if (prior)
 				data.set(
 					[prior[i], prior[i + 1], prior[i + 6], prior[i + 7]],
@@ -1024,6 +1029,7 @@ function prepare(input: Simulation) {
 	function partition(changes: readonly Edit[]) {
 		const edits: Edit[] = [];
 		const batches: string[][] = [];
+		let coefficients: number[] | undefined;
 		for (const change of changes) {
 			if (change && typeof change === "object" && "exchanges" in change) {
 				keys(change, "edit", "exchanges");
@@ -1032,6 +1038,22 @@ function prepare(input: Simulation) {
 					"edit.exchanges",
 				);
 				batches.push(change.exchanges);
+			} else if (
+				change &&
+				typeof change === "object" &&
+				"pressureCoefficients" in change
+			) {
+				keys(change, "edit", "pressureCoefficients");
+				const values = change.pressureCoefficients;
+				requireAt(
+					pressure &&
+						!coefficients &&
+						Array.isArray(values) &&
+						values.length === 2 * pressure.bands.length &&
+						Array.from(values).every(Number.isFinite),
+					"edit.pressureCoefficients",
+				);
+				coefficients = values;
 			} else edits.push(change);
 		}
 		if (feedback.size) {
@@ -1044,7 +1066,7 @@ function prepare(input: Simulation) {
 			}
 			requireAt(!missing.size, "stand.windFeedback");
 		}
-		return { edits, batches };
+		return { edits, batches, coefficients };
 	}
 	function apply(
 		previous: Snapshot,
@@ -1353,7 +1375,9 @@ function prepare(input: Simulation) {
 						const targets = modes.size
 							? new Map<string, Float64Array>()
 							: undefined;
-						const { edits, batches } = partition(changes as Edit[]);
+						const { edits, batches, coefficients } = partition(
+							changes as Edit[],
+						);
 						const s = edits.length
 							? apply(prior, edits)
 							: {
@@ -1691,7 +1715,7 @@ function prepare(input: Simulation) {
 							for (const row of detached) rows.push(row);
 							if (schedule) {
 								if (pressure) {
-									s.pressure = waveBudget(prior.pressure);
+									s.pressure = waveBudget(prior.pressure, coefficients);
 									batches.push([
 										...prior.regionPlan!,
 										"1",

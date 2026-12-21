@@ -1261,5 +1261,20 @@ without an exchanges edit. Rust computes the [periodic budget](GETTING-STARTED.m
 once per tick. The application stages the corresponding signed energy
 transfer and rejects manual exchanges. The flat budget, including the
 whole transfer and fractional carry, lives at `frame.state.entities.pressure`.
-Save the frame and recording for restoreWorld. External pressure history
-and atmospheric feedback are outside this fixed-forcing control.
+Save the frame and recording for restoreWorld. Atmospheric feedback
+remains outside this prescribed forcing model.
+
+For a single tick, override the normalized cosine and sine coefficients
+in band order. The scale in Pa and the spatial frequencies remain fixed.
+
+```ts
+world.step([{ pressureCoefficients: [-0.5, 1] }]);
+world.step([{ pressureCoefficients: [0, 0] }]);
+world.step();
+```
+
+The example reverses the configured forcing, allows free decay and
+returns to the configured coefficients. Supply exactly two finite numbers
+per band and at most one override. A restored pending command owns its
+tick. On a solver fault, restore from the last committed frame and
+recording before resuming. The rejected override is excluded from replay.

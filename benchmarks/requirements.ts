@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const root = "governances/docs";
@@ -102,32 +102,60 @@ console.log(
 	"requirements, no missing mappings or cycles",
 );
 
-function quarter(date:Date){
-return date.getUTCFullYear()+"-Q"+(1+Math.floor(date.getUTCMonth()/3));
+function quarter(date: Date) {
+	return (
+		date.getUTCFullYear() + "-Q" + (1 + Math.floor(date.getUTCMonth() / 3))
+	);
 }
-assert.equal(quarter(new Date("2026-12-31T23:59:59Z")),"2026-Q4");
-assert.equal(quarter(new Date("2027-01-01T00:00:00Z")),"2027-Q1");
-const current=quarter(new Date());
-const inventory=new Set<string>();
-const open:string[]=[];
-const overdue:string[]=[];
-for(const line of read("MODELS.md").split("\n")){
-if(!line.startsWith("| ")||line.startsWith("| Owner |")||line.startsWith("| ---"))continue;
-const [,owner,paths,status,due,evidence]=line.split("|").map(v=>v.trim());
-assert(owner&&paths&&evidence,line);
-assert.match(status,/^(gap|pending|failed|reviewed|infrastructure)$/);
-assert.match(due,/^\d{4}-Q[1-4]$/);
-if(due<current)overdue.push(owner);
-if(status!=="reviewed"&&status!=="infrastructure")open.push(owner);
-for(const path of paths.split(" ")){
-assert(!inventory.has(path),"Duplicate review assignment "+path);
-inventory.add(path);
+assert.equal(quarter(new Date("2026-12-31T23:59:59Z")), "2026-Q4");
+assert.equal(quarter(new Date("2027-01-01T00:00:00Z")), "2027-Q1");
+const current = quarter(new Date());
+const inventory = new Set<string>();
+const open: string[] = [];
+const overdue: string[] = [];
+for (const line of read("MODELS.md").split("\n")) {
+	if (
+		!line.startsWith("| ") ||
+		line.startsWith("| Owner |") ||
+		line.startsWith("| ---")
+	)
+		continue;
+	const [, owner, paths, status, due, evidence] = line
+		.split("|")
+		.map((v) => v.trim());
+	assert(owner && paths && evidence, line);
+	assert.match(status, /^(gap|pending|failed|reviewed|infrastructure)$/);
+	assert.match(due, /^\d{4}-Q[1-4]$/);
+	if (due < current) overdue.push(owner);
+	if (status !== "reviewed" && status !== "infrastructure") open.push(owner);
+	for (const path of paths.split(" ")) {
+		assert(!inventory.has(path), "Duplicate review assignment " + path);
+		inventory.add(path);
+	}
 }
-}
-const sources=readdirSync("packages",{recursive:true,encoding:"utf8"}).filter(path=>/^(?:[^/]+\/src\/.+\.rs|sdk\/.+\.ts)$/.test(path)&&!path.includes("node_modules/"));
-assert.deepEqual([...inventory].sort(),sources.sort(),"Update the scientific inventory in MODELS.md");
-console.log(JSON.stringify({protocol:"model-review-v1",current,sources:sources.length,open,overdue}));
-if(process.argv.includes("--require-review")){
-assert.deepEqual(overdue,[]);
-assert.deepEqual(open,[]);
+const sources = readdirSync("packages", {
+	recursive: true,
+	encoding: "utf8",
+}).filter(
+	(path) =>
+		/^(?:[^/]+\/src\/.+\.rs|sdk\/.+\.ts)$/.test(path) &&
+		!path.includes("node_modules/"),
+);
+assert.deepEqual(
+	[...inventory].sort(),
+	sources.sort(),
+	"Update the scientific inventory in MODELS.md",
+);
+console.log(
+	JSON.stringify({
+		protocol: "model-review-v1",
+		current,
+		sources: sources.length,
+		open,
+		overdue,
+	}),
+);
+if (process.argv.includes("--require-review")) {
+	assert.deepEqual(overdue, []);
+	assert.deepEqual(open, []);
 }

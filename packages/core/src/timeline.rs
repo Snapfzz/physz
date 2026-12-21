@@ -96,14 +96,18 @@ fn replay_v1() {
             .map(|s| s.parse().unwrap())
             .collect();
         let mut calls = 0;
-        let result = replay_bounded(v[0], || 3, |tick| {
-            calls += 1;
-            assert_eq!(tick, calls);
-            if tick == v[2] {
-                return Err(2);
-            }
-            Ok(tick != v[1])
-        });
+        let result = replay_bounded(
+            v[0],
+            || 3,
+            |tick| {
+                calls += 1;
+                assert_eq!(tick, calls);
+                if tick == v[2] {
+                    return Err(2);
+                }
+                Ok(tick != v[1])
+            },
+        );
         assert_eq!(result, if v[3] >= 2 { Err(v[3]) } else { Ok(v[4]) });
         assert_eq!(calls, v[5]);
     }

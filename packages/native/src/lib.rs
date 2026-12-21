@@ -479,14 +479,18 @@ mod ffi {
         boundary(|| {
             check(first)?;
             let callback = frame.ok_or(Error::Pointer)?;
-            let result = physz_core::timeline::replay_bounded(ticks, || Error::Limit, |tick| {
-                // SAFETY: synchronous callback and context stay live throughout replay.
-                match unsafe { callback(host, tick) } {
-                    1 => Ok(true),
-                    0 => Ok(false),
-                    _ => Err(Error::Step),
-                }
-            })?;
+            let result = physz_core::timeline::replay_bounded(
+                ticks,
+                || Error::Limit,
+                |tick| {
+                    // SAFETY: synchronous callback and context stay live throughout replay.
+                    match unsafe { callback(host, tick) } {
+                        1 => Ok(true),
+                        0 => Ok(false),
+                        _ => Err(Error::Step),
+                    }
+                },
+            )?;
             // SAFETY: caller supplies one writable result outside callback storage.
             unsafe { first.write(result) };
             Ok(())

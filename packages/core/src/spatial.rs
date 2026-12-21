@@ -215,3 +215,64 @@ fn exhaustive_integer_pairs() {
         }
     }
 }
+
+/// Snapshot plan: region count, one binary seed per region, then undirected
+/// region index pairs. A seed activates its entire connected component.
+pub fn wake_regions(words: &[u32]) -> Option<Vec<u32>> {
+    let (&count, rest) = words.split_first()?;
+    let (seeds, edges) = rest.split_at_checked(count as usize)?;
+    let (pairs, tail) = edges.as_chunks::<2>();
+    if !tail.is_empty() || seeds.iter().any(|&s| s > 1) {
+        return None;
+    }
+    let mut parent: Vec<u32> = (0..count).collect();
+    let mut size = vec![1u32; seeds.len()];
+    fn root(parent: &mut [u32], mut i: u32) -> u32 {
+        while parent[i as usize] != i {
+            let next = parent[i as usize];
+            parent[i as usize] = parent[next as usize];
+            i = parent[i as usize];
+        }
+        i
+    }
+    for &[a, b] in pairs {
+        if a >= count || b >= count {
+            return None;
+        }
+        let mut x = root(&mut parent, a);
+        let mut y = root(&mut parent, b);
+        if x == y {
+            continue;
+        }
+        if size[x as usize] < size[y as usize] {
+            std::mem::swap(&mut x, &mut y);
+        }
+        parent[y as usize] = x;
+        size[x as usize] += size[y as usize];
+    }
+    let mut active = seeds.to_vec();
+    for (i, &seed) in seeds.iter().enumerate() {
+        active[root(&mut parent, i as u32) as usize] |= seed;
+    }
+    for i in 0..count {
+        active[i as usize] = active[root(&mut parent, i) as usize];
+    }
+    Some(active)
+}
+
+#[test]
+fn wake_v1() {
+    for row in include_str!("../../../benchmarks/fixtures/wake-v1.txt").lines() {
+        let v: Vec<u32> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let (input, expected) = v[2..].split_at(v[0] as usize);
+        assert_eq!(wake_regions(input).as_deref(), (v[1] == 1).then_some(expected));
+    }
+    let n = 65536;
+    let mut chain = vec![0; n + 1];
+    chain[0] = n as u32;
+    chain[n] = 1;
+    for i in 1..n as u32 {
+        chain.extend([i - 1, i]);
+    }
+    assert_eq!(wake_regions(&chain).unwrap(), vec![1; n]);
+}

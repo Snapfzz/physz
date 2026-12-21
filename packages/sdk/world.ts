@@ -22,6 +22,7 @@ import {
 	solarTick,
 	spherePairs,
 	thermalProperties,
+	wakeRegions,
 } from "./bindings.js";
 import { assessClaim, type Claim } from "./evidence.js";
 
@@ -1646,36 +1647,68 @@ export function createWorld(input: Simulation) {
 		requireAt(handles.has(handle) && b, "stale handle");
 		return b;
 	}
+	function sphereOverlaps(maxPairs: number) {
+		requireAt(
+			Number.isInteger(maxPairs) && maxPairs >= 0 && maxPairs <= 0x7fffffff,
+			"maxPairs",
+		);
+		const bodies = state().bodies.filter(
+			(b) => b.positionM && b.source.shape?.kind === "sphere",
+		);
+		const data = new Float64Array(4 * bodies.length);
+		for (const [i, b] of bodies.entries()) {
+			const shape = b.source.shape;
+			if (shape?.kind === "sphere") {
+				data.set(b.positionM!, 4 * i);
+				data[4 * i + 3] = shape.radiusM;
+			}
+		}
+		try {
+			const pairs = spherePairs(data, maxPairs);
+			return Array.from(
+				{ length: pairs.length / 2 },
+				(_, i) =>
+					[bodies[pairs[2 * i]].id, bodies[pairs[2 * i + 1]].id] as const,
+			);
+		} catch (error) {
+			if (typeof error !== "string") throw error;
+			throw RangeError(error);
+		}
+	}
 	return {
 		config,
 		/** Snapshot only. Includes touching spheres, excludes other shapes. */
-		sphereOverlaps(maxPairs: number) {
-			requireAt(
-				Number.isInteger(maxPairs) && maxPairs >= 0 && maxPairs <= 0x7fffffff,
-				"maxPairs",
-			);
-			const bodies = state().bodies.filter(
-				(b) => b.positionM && b.source.shape?.kind === "sphere",
-			);
-			const data = new Float64Array(4 * bodies.length);
-			for (const [i, b] of bodies.entries()) {
-				const shape = b.source.shape;
-				if (shape?.kind === "sphere") {
-					data.set(b.positionM!, 4 * i);
-					data[4 * i + 3] = shape.radiusM;
-				}
-			}
-			try {
-				const pairs = spherePairs(data, maxPairs);
-				return Array.from(
-					{ length: pairs.length / 2 },
-					(_, i) =>
-						[bodies[pairs[2 * i]].id, bodies[pairs[2 * i + 1]].id] as const,
+		sphereOverlaps,
+		sphereWakePlan(
+			regions: ReadonlyMap<string, number>,
+			seeds: readonly boolean[],
+			maxPairs: number,
+		) {
+			requireAt(Array.isArray(seeds), "region.seeds");
+			const flags = Array.from(seeds);
+			requireAt(flags.every((v) => typeof v === "boolean"), "region.seed");
+			const assignments = new Map(regions);
+			for (const b of state().bodies) {
+				if (!b.positionM || b.source.shape?.kind !== "sphere") continue;
+				const index = assignments.get(b.id);
+				requireAt(
+					typeof index === "number" &&
+						Number.isInteger(index) &&
+						index >= 0 &&
+						index < flags.length,
+					"region.index",
 				);
-			} catch (error) {
-				if (typeof error !== "string") throw error;
-				throw RangeError(error);
 			}
+			const contacts = sphereOverlaps(maxPairs);
+			const words = new Uint32Array(1 + flags.length + 2 * contacts.length);
+			words[0] = flags.length;
+			words.set(flags.map(Number), 1);
+			let offset = 1 + flags.length;
+			for (const [a, b] of contacts) {
+				words[offset++] = assignments.get(a)!;
+				words[offset++] = assignments.get(b)!;
+			}
+			return { contacts, active: Array.from(wakeRegions(words), Boolean) };
 		},
 		handle(id: string) {
 			const b = state().bodies.find((b) => b.id === id);

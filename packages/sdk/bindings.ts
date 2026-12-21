@@ -30,6 +30,7 @@ import {
 	thermal_properties,
 	valid_padding,
 	valid_sand,
+	wake_regions,
 } from "./links.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
@@ -118,6 +119,8 @@ export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
 
 export const flightBatch: (data: Float64Array, hz: number) => void =
 	flight_batch;
+
+export const wakeRegions: (words: Uint32Array) => Uint32Array = wake_regions;
 
 export const spherePairs: (data: Float64Array, limit: number) => Uint32Array =
 	sphere_pairs;

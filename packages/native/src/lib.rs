@@ -834,6 +834,33 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_wake_regions(
+        data: *const u32,
+        length: u32,
+        out: *mut u32,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(data)?;
+            if length as usize > isize::MAX as usize / 4 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: the caller supplies length readable words.
+            let input = unsafe { std::slice::from_raw_parts(data, length as usize) };
+            let plan = physz_core::spatial::wake_regions(input).ok_or(Error::Step)?;
+            if (capacity as usize) < plan.len() {
+                return Err(Error::Short);
+            }
+            if !plan.is_empty() {
+                check(out)?;
+                // SAFETY: the caller supplies capacity writable words.
+                unsafe { out.copy_from_nonoverlapping(plan.as_ptr(), plan.len()) };
+            }
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_sphere_pairs(
         data: *const f64,
         length: u32,

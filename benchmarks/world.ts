@@ -8,6 +8,7 @@ import {
 	registryEdit,
 	spherePairs,
 	thermalPair,
+	wakeRegions,
 } from "../dist/sdk/bindings.js";
 import {
 	flightStep,
@@ -778,6 +779,39 @@ for (const row of readFileSync("benchmarks/fixtures/spatial-v1.txt", "utf8")
 	if (valid) assert.deepEqual([...query()], v.slice(4 * count));
 	else assert.throws(query);
 }
+for (const row of readFileSync("benchmarks/fixtures/wake-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const [length, valid, ...v] = row.split(" ").map(Number);
+	const query = () => wakeRegions(new Uint32Array(v.slice(0, length)));
+	if (valid) assert.deepEqual([...query()], v.slice(length));
+	else assert.throws(query);
+}
+const seam = createWorld({
+	...input,
+	entities: [0, 2, 4, 10].map((x, i): Entity => ({
+		...sphere,
+		id: String(i),
+		positionM: [x, 0, 0],
+		shape: { kind: "sphere", radiusM: 1 },
+	})),
+});
+const owners = new Map([0, 1, 2, 3].map((id) => [String(id), id]));
+const seeds = [true, false, false, false];
+const seamBefore = seam.readState();
+assert.deepEqual(seam.sphereWakePlan(owners, seeds, 2), {
+	contacts: [["0", "1"], ["1", "2"]],
+	active: [true, true, true, false],
+});
+assert.throws(() => seam.sphereWakePlan(owners, seeds, 1));
+owners.set("1", 3);
+assert.deepEqual(seam.sphereWakePlan(owners, seeds, 2).active, [
+	true, false, true, true,
+]);
+owners.delete("3");
+assert.throws(() => seam.sphereWakePlan(owners, seeds, 2));
+assert.equal(seam.readState(), seamBefore);
+seam.dispose();
 const rocks = Array.from(
 	{ length: 193 },
 	(_, i): Entity => ({

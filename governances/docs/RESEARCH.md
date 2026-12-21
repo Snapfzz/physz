@@ -78,3 +78,9 @@ At b4a162d, [two Rust tests](../../packages/core/tests/projectile.rs) passed on 
 - At restitution 0.5 and friction coefficient 0.5 the first rebound starts at 2 m/s vertically. The no-slip impulse leaves 5 m/s horizontally and 10 rad/s spin. Compare the trajectory until just before the second impact.
 
 Retain as equation-level regression evidence. The synthetic coefficients do not calibrate sand. Revisit with measured spin and surface response before claiming material accuracy. The sub-tick rebound cutoff, other bindings and independent review remain open.
+
+## 2026-12-21 · F57/F64 · Sand imprint ownership
+
+Compared e7ecc58 and dbc59b3. The illustrative stopping-distance and radial surface profile now run in Rust through SphereFlight. No fitted constants changed. [Framework checks](../../benchmarks/framework.ts) on gumpbox-dev passed for loose and packed settings at 120 Hz, 42 degrees and 98 N·s. First contact agrees with ballistic range within 1e-9 m and remains behind the final position. The sampled profile agrees with the prior expression within 1e-12 m. Invalid coordinates now fail explicitly. The offset affects displayed height only. There is no feedback into the planar contact solver.
+
+Literature check for “depth” in [Katsuragi and Durian, arXiv manuscript, Eq. 1, Fig. 3 and Methods](https://arxiv.org/pdf/cond-mat/0703072). Vertical impacts into prepared glass beads show speed and depth dependence. Their geometry and medium differ from the oblique shot and sand here. Defer transferring coefficients or claiming calibrated penetration. Reopen with held-out trajectories and crater profiles for both sand states. Publication corrections and independent review remain unchecked. Revert dbc59b3 to restore SDK ownership if needed.

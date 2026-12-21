@@ -2,6 +2,7 @@ import type { ObservationRule, Plugin } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
 	erosionStep,
+	fieldStep,
 	observedElevation,
 	runoffStep,
 	soilStep,
@@ -900,5 +901,118 @@ export function hillside(options: {
 				};
 			},
 		}),
+	};
+}
+
+/** One Fourier component. Commands are flat x,z point pairs in metres.
+ * A checkpoint resumes this field only. Application ticks restart at one. */
+export function correlatedField(config: {
+	id: string;
+	unit: string;
+	seed: number;
+	stream: number;
+	tauS: number;
+	kxRadM: number;
+	kzRadM: number;
+	mean: number;
+	sd: number;
+	checkpoint?: { identity: string; tick: number; a: number; b: number };
+}): Plugin {
+	const { id, unit, seed, stream, tauS, kxRadM, kzRadM, mean, sd } = config;
+	labels(id, unit);
+	numbers(seed, stream, tauS, kxRadM, kzRadM, mean, sd);
+	const saved = config.checkpoint ? { ...config.checkpoint } : null;
+	if (saved) {
+		numbers(saved.tick, saved.a, saved.b);
+		requireValue(
+			Number.isInteger(saved.tick) &&
+				saved.tick >= 0 &&
+				saved.tick < 4294967295,
+			"field checkpoint",
+		);
+	}
+	const params = {
+		id,
+		unit,
+		seed,
+		stream,
+		tauS,
+		kxRadM,
+		kzRadM,
+		mean,
+		sd,
+		checkpoint: saved,
+	};
+	return {
+		id,
+		revision: "field-v1",
+		phase: "loads",
+		config: params,
+		create(hz) {
+			const identity = JSON.stringify([
+				"field-v1",
+				hz,
+				id,
+				unit,
+				seed,
+				stream,
+				tauS,
+				kxRadM,
+				kzRadM,
+				mean,
+				sd,
+			]);
+			if (saved)
+				requireValue(saved.identity === identity, "field checkpoint identity");
+			const sample = (
+				tick: number,
+				a: number,
+				b: number,
+				points: readonly number[],
+			) => {
+				const out = fieldStep(
+					new Float64Array([
+						seed,
+						stream,
+						tick,
+						0,
+						1 / hz,
+						tauS,
+						kxRadM,
+						kzRadM,
+						mean,
+						sd,
+						a,
+						b,
+						...points,
+					]),
+				);
+				return {
+					checkpoint: { identity, tick, a: out[0], b: out[1] },
+					values: Array.from(out.subarray(2)),
+				};
+			};
+			const base = sample(0, 0, 0, []);
+			return {
+				initial: saved ? { checkpoint: saved, values: [] } : base,
+				update({ previous, commands }) {
+					const prior = (previous[id] as typeof base).checkpoint;
+					const points: number[] = [];
+					for (const batch of commands) {
+						if (!Array.isArray(batch) || batch.length % 2)
+							throw RangeError("Expected coordinate pairs");
+						for (const coordinate of batch) {
+							if (
+								typeof coordinate !== "number" ||
+								!Number.isFinite(coordinate)
+							)
+								throw RangeError("Invalid coordinate");
+							points.push(coordinate);
+						}
+					}
+					return sample(prior.tick + 1, prior.a, prior.b, points);
+				},
+			};
+		},
 	};
 }

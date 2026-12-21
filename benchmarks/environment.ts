@@ -212,7 +212,11 @@ import {
 	type Transition,
 	verifyReplay,
 } from "../dist/sdk/application.js";
-import { aboveElevation, storage } from "../dist/sdk/environment.js";
+import {
+	aboveElevation,
+	correlatedField,
+	storage,
+} from "../dist/sdk/environment.js";
 
 const site = {
 	id: "reach",
@@ -929,3 +933,100 @@ assert.deepEqual(
 );
 fieldInput[9] = 0;
 assert.deepEqual(Array.from(fieldStep(fieldInput).slice(2)), [2, 2]);
+
+const gustConfig = {
+	id: "gust",
+	unit: "Pa",
+	seed: 613,
+	stream: 7,
+	tauS: 1,
+	kxRadM: 1,
+	kzRadM: -2,
+	mean: 0,
+	sd: 1,
+};
+const gustApp = () => createApplication(60, [correlatedField(gustConfig)]);
+const gustReference = gustApp();
+const gustTrace: Frame[] = [];
+for (let tick = 1; tick <= 60; tick++) {
+	gustReference.enqueue({ tick, target: "gust", value: [0, 0, 1, 2] });
+	gustTrace.push(gustReference.step());
+}
+verifyReplay(
+	gustApp,
+	JSON.parse(JSON.stringify(gustReference.recording())),
+	gustTrace,
+);
+gustReference.reset();
+assert.deepEqual(gustReference.step().state.gust, {
+	...(gustTrace[0].state.gust as object),
+	values: [],
+});
+gustReference.dispose();
+for (const fps of [30, 60, 120]) {
+	const app = gustApp();
+	const frames: Frame[] = [];
+	app.onCommit((frame) => frames.push(frame));
+	for (let tick = 1; tick <= 60; tick++)
+		app.enqueue({ tick, target: "gust", value: [0, 0, 1, 2] });
+	for (let i = 0; i < fps; i++) app.advance(1 / fps);
+	assert.deepEqual(frames, gustTrace);
+	app.dispose();
+}
+const checkpointAt = (frame: Frame) =>
+	JSON.parse(JSON.stringify(frame.state.gust)).checkpoint;
+const restoredField = createApplication(60, [
+	correlatedField({ ...gustConfig, checkpoint: checkpointAt(gustTrace[19]) }),
+]);
+for (let i = 0; i < 19; i++) restoredField.step();
+restoredField.enqueue({ tick: 20, target: "gust", value: [0, 0, 1, 2] });
+assert.deepEqual(restoredField.step().state.gust, gustTrace[39].state.gust);
+restoredField.dispose();
+const failedField = createApplication(60, [
+	correlatedField(gustConfig),
+	{
+		id: "fault",
+		phase: "observation",
+		revision: "1",
+		config: null,
+		create: () => ({
+			initial: null,
+			update({ tick }) {
+				if (tick === 3) throw Error("late failure");
+				return null;
+			},
+		}),
+	},
+]);
+failedField.step();
+const savedField = failedField.step();
+assert.throws(() => failedField.step(), /Fault in fault/);
+assert.deepEqual(failedField.readState(), savedField);
+const retried = createApplication(60, [
+	correlatedField({ ...gustConfig, checkpoint: checkpointAt(savedField) }),
+]);
+retried.enqueue({ tick: 1, target: "gust", value: [0, 0, 1, 2] });
+assert.deepEqual(retried.step().state.gust, gustTrace[2].state.gust);
+retried.dispose();
+failedField.dispose();
+for (const patch of [
+	{ seed: 614 },
+	{ stream: 8 },
+	{ unit: "K" },
+	{ tauS: 2 },
+	{ id: "other" },
+	{},
+]) {
+	const hz = Object.keys(patch).length ? 60 : 120;
+	assert.throws(
+		() =>
+			createApplication(hz, [
+				correlatedField({
+					...gustConfig,
+					...patch,
+					checkpoint: checkpointAt(savedField),
+				}),
+			]),
+		/checkpoint identity/,
+	);
+}

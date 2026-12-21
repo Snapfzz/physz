@@ -14,7 +14,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
 - [ ] F93 / RAIN-1 · Reconstruct a measured initial slope profile and test propagation on a held-out frame. The Gaussian source misses both observed troughs. Keep it out of the shipped lake.
 - [ ] F98 / PROCESS-1 · Combine independent components with a declared spatial spectrum. Compare measured wind histories, pressure covariance and short-wave resolution before changing the lake provider.
-- [ ] F101 / PROCESS-4 · Restore fields through application checkpoints. Reject a late transaction, retry, evict and reload tiles, then compare uninterrupted replay at 30, 60 and 120 Hz.
+- [ ] F101 / PROCESS-4 · Exercise actual tile eviction and reload across engine adapters and compare whole-world restoration, including pending commands.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.
@@ -27,7 +27,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F94–F97 · Check soil storage, runoff and sediment fixtures. Capture the 10 s dry and 90 mm/h runoff views. No calibrated erosion claim.
 - [x] F98 · Check one harmonic across 16,384 seeds and [one shared vector](../../benchmarks/fixtures/field-v1.txt) on Rust, WASM and C.
 - [x] F99–F100 · Check single-mode work balance and isolated-pair entropy in Rust.
-- [x] F101 · Check reordered point queries and restored field input in WASM. Application replay remains open.
+- [x] F101 · Check reordered point queries and restored field input in WASM. Replay one field through the SDK application at 30/60/120 Hz, restart from the last committed field after a late fault and reject incompatible checkpoints.
 
 ## Runtime and playground · APP-4 and LAB-7
 

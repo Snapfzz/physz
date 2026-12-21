@@ -2414,3 +2414,12 @@ Rust moment controls, the cross-runtime vector and WASM input restoration
 pass. Defer integration until the environment owner verifies a broadband
 spectrum, confidence limits, retries and checkpoint continuity. The viewer
 still uses its original forcing.
+
+### F101 · Single-field replay
+
+The SDK provider reuses the F98 transition unchanged. A 60 Hz application
+produces identical committed frames across 30, 60 and 120 Hz elapsed-time
+schedules. After a fault at tick three a fresh application restores only
+the field coefficients and field tick from the previous commit. The local
+application clock restarts. Skipping point requests still advances the
+coefficients. This does not test spatial eviction or engine scheduling.

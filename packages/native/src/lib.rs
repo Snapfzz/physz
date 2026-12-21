@@ -170,6 +170,34 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_manning(
+        id: u64,
+        ids: *const i64,
+        geometry: *const f64,
+        hz: u32,
+        out: *mut i64,
+    ) -> i32 {
+        boundary(|| {
+            check(ids)?;
+            check(geometry)?;
+            check(out)?;
+            // SAFETY: caller supplies three readable words and three doubles.
+            let ids = unsafe { std::slice::from_raw_parts(ids, 3) };
+            let geometry = unsafe { std::slice::from_raw_parts(geometry, 3) };
+            LEDGERS.with_borrow(|all| {
+                let flow = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .manning(ids, geometry, hz)
+                    .ok_or(Error::Step)?;
+                // SAFETY: caller supplies one writable word.
+                unsafe { out.write(flow) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_route(
         id: u64,
         ids: *const i64,

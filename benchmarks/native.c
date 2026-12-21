@@ -26,6 +26,31 @@ static void *foreign_bag(void *handle) {
     return NULL;
 }
 
+static void check_manning(void) {
+    FILE *rows = fopen("benchmarks/fixtures/manning-v1.txt", "r");
+    assert(rows);
+    int64_t words[21] = {[5]=1,1,1,4,1,1000}, ids[3] = {1}, expected;
+    double geometry[3] = {100,4};
+    uint32_t hz;
+    int count = 0;
+    while (fscanf(rows, "%" SCNd64 " %" SCNd64 " %lf %" SCNu32 " %" SCNd64,
+                  &words[11], &ids[1], &geometry[2], &hz, &expected) == 5) {
+        PhysZHandle id;
+        int64_t out = -1, state[16];
+        assert(physz_v1_ledger_create(words,21,&id) == PHYSZ_OK);
+        assert(physz_v1_ledger_manning(id,ids,geometry,hz,NULL) == PHYSZ_POINTER);
+        assert(physz_v1_ledger_manning(id,ids,geometry,hz,&out) ==
+               (expected < 0 ? PHYSZ_STEP : PHYSZ_OK));
+        assert(out == expected);
+        assert(physz_v1_ledger_read(id,1,state) == PHYSZ_OK && state[0] == 0 && state[6] == words[11]);
+        assert(physz_v1_ledger_destroy(id) == PHYSZ_OK);
+        assert(physz_v1_ledger_manning(id,ids,geometry,hz,&out) == PHYSZ_INVALID_HANDLE);
+        count++;
+    }
+    assert(feof(rows) && count == 10);
+    fclose(rows);
+}
+
 static void check_bag(void) {
     PhysZHandle id = 0, other = 0;
     double state[8] = {-1}, dx = -1;
@@ -419,6 +444,7 @@ int main(void) {
     check_region();
     check_basin_route();
     check_bag();
+    check_manning();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);
     double v[12], out[5];

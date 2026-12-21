@@ -1905,6 +1905,29 @@ try {
 	reversedRiver.dispose();
 }
 
+const channelCases = readFileSync("benchmarks/fixtures/manning-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(channelCases.length, 10);
+for (const line of channelCases) {
+	const [mass, drop, n, hz, expected] = line.split(" ").map(Number);
+	const words = new BigInt64Array(21);
+	words.set([1n, 1n, 1n, 4n, 1n, 1000n, BigInt(mass)], 5);
+	const reach = createParcelLedger(words);
+	try {
+		const flow = () =>
+			reach.manning(
+				new BigInt64Array([1n, BigInt(drop), 0n]),
+				new Float64Array([100, 4, n]),
+				hz,
+			);
+		if (expected < 0) assert.throws(flow);
+		else assert.equal(flow(), BigInt(expected));
+	} finally {
+		reach.free();
+	}
+}
+
 const channelInput: Simulation = {
 	...input,
 	clock: { hz: 1, dispatch: "fixed" },

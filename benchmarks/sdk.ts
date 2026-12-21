@@ -14,6 +14,15 @@ await assert.rejects(initializeThermal(controller.signal));
 await assert.rejects(initializeThermal(undefined, new Uint8Array()));
 const heat = await initializeThermal();
 const sdk = await initialize();
+const zero = heat.create(
+	json.replace('"temperatureK": 250', '"temperatureK": 0'),
+);
+try {
+	zero.step();
+	assert.equal(zero.entropyProductionJPerK(), undefined);
+} finally {
+	zero.dispose();
+}
 const pair = [heat.create(json), sdk.create(json)];
 try {
 	for (const w of pair)
@@ -66,11 +75,20 @@ replay.onEvent((e) => received.push(e));
 for (let i = 0; i < record.tick; i++) replay.step();
 assert.deepEqual(received, events);
 assert.deepEqual(replay.readState(), world.readState());
+const entropy = world.entropyProductionJPerK();
+const [hot, cold] = world.readState().temperaturesK;
+assert.ok(entropy !== undefined && entropy > 0);
+assert.ok(
+	Math.abs(entropy - 100 * Math.log((hot * cold) / (350 * 250))) < 1e-12,
+);
+assert.equal(replay.entropyProductionJPerK(), entropy);
 world.reset();
 assert.equal(world.readState().tick, 0);
+assert.equal(world.entropyProductionJPerK(), 0);
 world.dispose();
 world.dispose();
 assert.throws(() => world.step());
+assert.throws(() => world.entropyProductionJPerK());
 replay.dispose();
 console.log("SDK lifecycle, memory growth and replay passed");
 

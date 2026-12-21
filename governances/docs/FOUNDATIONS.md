@@ -30,6 +30,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.
 - [x] F100 / PROCESS-3 · Check supplied boundary heat, mass flow, equilibrium phase change and missing inputs in Rust (`control_volume_entropy`).
+- [x] F100 / PROCESS-3 · Read cumulative isolated-world production from committed Rust state. Check disconnected contacts, failed steps, replay, reset and zero kelvin in [Rust](../../packages/replay/tests/world.rs) and the [SDK](../../benchmarks/sdk.ts).
 - [ ] F100 / PROCESS-3 · Collect synchronized provider transfers, check entropy references and reconcile each transfer once. Keep production unknown for incomplete intervals.
 - [ ] F97 / RAIN-5 · Compare committed coordinates, normals and bed changes in fixed-camera captures. Recheck the offline ZIP, headless parity, failed ticks and hardware performance. Keep visual acceptance open while bands and plot seams remain.
 

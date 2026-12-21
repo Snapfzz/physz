@@ -42,6 +42,8 @@ fn separate_providers_and_ordered_inputs() {
     }
     assert!(a.temperatures()[0] < 350.);
     assert_eq!(b.temperatures(), [350., 250.]);
+    assert!(a.entropy_production_j_per_k().unwrap() > 0.);
+    assert_eq!(b.entropy_production_j_per_k(), Some(0.));
     a.enqueue(2., "ab", "contact", 0.).unwrap();
     a.reset();
     a.step().unwrap();
@@ -67,8 +69,10 @@ fn failed_second_tick_of_frame_keeps_first_commit() {
     assert_eq!(w.tick(), 119.);
     assert!(w.events().is_empty());
     let snapshot = w.temperatures();
+    let entropy = w.entropy_production_j_per_k().unwrap();
     assert_eq!(w.advance(1. / 60.).unwrap_err(), err);
     assert_eq!(w.temperatures(), snapshot);
+    assert_eq!(w.entropy_production_j_per_k(), Some(entropy));
     w.reset();
     assert_eq!(w.tick(), 0.);
     w.advance(1. / 60.).unwrap();

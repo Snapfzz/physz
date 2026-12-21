@@ -73,6 +73,9 @@ try {
   world.enqueue({ tick: 120, link: "ab", kind: "contact", value: false })
   for (let i = 0; i < 300; i++) world.step()
   console.log(world.readState())
+  // All bodies in this isolated thermal world, from reset to the last committed tick.
+  // The result is undefined if either endpoint includes zero kelvin.
+  console.log(world.entropyProductionJPerK())
 } finally {
   world.dispose()
 }

@@ -650,9 +650,20 @@ fn incident_heat_trace() {
 /// Entropy change (J/K) of two constant-capacity bodies. This equals
 /// production only when no entropy crosses their joint boundary.
 pub fn pair_entropy_change(before: [f64; 2], after: [f64; 2], capacity: [f64; 2]) -> Option<f64> {
+    constant_capacity_entropy_change(&before, &after, &capacity)
+}
+
+/// Stored entropy change (J/K) of the same fixed bodies at two instants.
+pub fn constant_capacity_entropy_change(
+    before: &[f64],
+    after: &[f64],
+    capacity: &[f64],
+) -> Option<f64> {
+    if before.len() != after.len() || before.len() != capacity.len() {
+        return None;
+    }
     let mut total = 0.;
-    for i in 0..2 {
-        let (a, b, c) = (before[i], after[i], capacity[i]);
+    for ((&a, &b), &c) in before.iter().zip(after).zip(capacity) {
         if ![a, b, c].iter().all(|v| v.is_finite() && *v > 0.) {
             return None;
         }
@@ -672,6 +683,7 @@ fn isolated_entropy() {
     let initial = [300., 500.];
     let end = step_pair(initial, c, 1000., NonZeroU32::MIN).unwrap();
     assert!((end[0] + end[1] - 800.).abs() < 1e-12);
+    assert_eq!(constant_capacity_entropy_change(&initial, &end, &[]), None);
     let ds = pair_entropy_change(initial, end, c).unwrap();
     assert!(ds > 0. && (ds - 2. * (16_f64 / 15.).ln()).abs() < 1e-13);
     assert_eq!(pair_entropy_change(end, end, c), Some(0.));

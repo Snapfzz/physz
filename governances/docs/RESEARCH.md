@@ -2654,3 +2654,10 @@ with no heat transfer. Preserve negative residuals. Missing fluxes invalidate
 the inference. Defer certification until providers share references and
 timing and an independent review checks closure under varying conditions.
 Removing the diagnostic leaves evolution unchanged.
+
+The isolated thermal runtime uses the constant-capacity reference above
+for every body once, including disconnected bodies. Contact changes only
+switch internal conduction. The SDK control compares the two-body result
+with 100 ln(Ta Tb / (350 × 250)) to 1e-12 J/K. Read committed temperatures
+on demand to avoid accumulating per-step rounding errors. Revisit this
+boundary before adding external heat, mass exchange or variable capacities.

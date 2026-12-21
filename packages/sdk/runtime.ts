@@ -149,6 +149,11 @@ function create(json: string, limit = 0) {
 					: { tick, link, kind: "conductance", value: command.value },
 			);
 		},
+		/** Isolated thermal world since reset. Undefined outside the positive-K domain. */
+		entropyProductionJPerK() {
+			check();
+			return raw.entropy_production_j_per_k();
+		},
 		readState() {
 			check();
 			return { tick: raw.tick(), temperaturesK: raw.temperatures() };

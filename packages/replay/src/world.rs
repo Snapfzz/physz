@@ -206,6 +206,15 @@ impl ThermalWorld {
     pub fn temperatures(&self) -> Vec<f64> {
         self.temperatures.clone()
     }
+    /// The contact provider only switches internal links. The entire world
+    /// is isolated, so stored entropy change equals production since reset.
+    pub fn entropy_production_j_per_k(&self) -> Option<f64> {
+        physz_thermal::constant_capacity_entropy_change(
+            &self.initial,
+            &self.temperatures,
+            &self.capacities,
+        )
+    }
     pub fn events(&mut self) -> Vec<f64> {
         std::mem::take(&mut self.events)
     }

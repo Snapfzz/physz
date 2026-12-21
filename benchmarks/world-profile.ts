@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { flightStep } from "../dist/sdk/bindings.js";
 import {
 	createWorld,
 	type Entity,
@@ -66,20 +67,40 @@ for (let i = 0; i < warmup + samples; i++) {
 	assert.equal(frame.tick, i + 1);
 	if (i >= warmup) ms.push(elapsed);
 }
-const last = app.read(app.handle(String(count - 1)));
+// Keep scalar verification out of the timed workload and its memory sample.
+const processPeakKiB = process.resourceUsage().maxRSS;
 const seconds = (warmup + samples) / hz;
-const expected = thermal
-	? 300 - 50 * Math.exp(-0.2 * seconds)
-	: 100 + seconds - 4.905 * seconds ** 2;
-assert.ok(
-	Math.abs((thermal ? last.temperatureK! : last.positionM![1]) - expected) <
-		1e-9,
-);
+const { bodies } = app.readState().state.entities as {
+	bodies: ReturnType<typeof app.read>[];
+};
+assert.equal(bodies.length, count);
+for (const [i, body] of bodies.entries()) {
+	assert.equal(body.id, String(i));
+	assert.equal(body.generation, i + 1);
+	if (thermal) {
+		const expected = 300 + (i % 2 ? -50 : 50) * Math.exp(-0.2 * seconds);
+		assert.ok(Math.abs(body.temperatureK! - expected) < 1e-9);
+		continue;
+	}
+	const scalar = new Float64Array([i, 100, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0]);
+	for (let tick = 0; tick < warmup + samples; tick++)
+		flightStep(scalar, -9.81, hz);
+	const actual = [
+		...body.positionM!,
+		...body.velocityMps,
+		...body.orientation!,
+		...body.angularRadps,
+	];
+	assert.equal(actual.length, 13);
+	for (const [k, value] of actual.entries())
+		assert.ok(Math.abs(value - scalar[k]) < 1e-12);
+	assert.ok(Math.abs(actual[1] - (100 + seconds - 4.905 * seconds ** 2)) < 1e-9);
+}
 app.dispose();
 ms.sort((a, b) => a - b);
 console.log(
 	JSON.stringify({
-		protocol: "world-v2-step-v1",
+		protocol: "world-v2-step-v2",
 		sha: execFileSync("git", ["rev-parse", "HEAD"], {
 			encoding: "utf8",
 		}).trim(),
@@ -92,6 +113,7 @@ console.log(
 		createMs,
 		medianMs: (ms[14] + ms[15]) / 2,
 		p95Ms: ms[28],
-		processPeakKiB: process.resourceUsage().maxRSS,
+		processPeakKiB,
+		verifiedBodies: bodies.length,
 	}),
 );

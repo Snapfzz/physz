@@ -310,7 +310,7 @@ Malformed graphs leave the last diagnostic intact. The shared player
 fixture checks this behavior and verifies that a later valid query clears
 the path. The standalone check provides no Unreal runtime evidence.
 
-In an isolated C++ game project install only the test variant as `Plugins/PhysZ`. Enable PhysZ, package a Development Mac player and launch the packaged executable with `-PhysZCheck -log`. Require the log line `PhysZ player passed provider diagnostics, 100 worlds x 300 ticks and 2 bag strikes`, normal shutdown and no plugin errors. Save engine and compiler versions, target architecture, revision, build and player logs. A missing marker is incomplete. A fixture error reports the failing line. The module omits the check in editor and shipping builds. Never distribute the test variant. Separately build and launch the regular plugin before claiming support.
+In an isolated C++ game project install only the test variant as `Plugins/PhysZ`. Enable PhysZ, package a Development Mac player and launch the packaged executable with `-PhysZCheck -log`. Require the log line `PhysZ player passed field-v1, provider diagnostics, 100 worlds x 300 ticks and 2 bag strikes`, normal shutdown and no plugin errors. Save engine and compiler versions, target architecture, revision, build and player logs. A missing marker is incomplete. A fixture error reports the failing line. The module omits the check in editor and shipping builds. Never distribute the test variant. Separately build and launch the regular plugin before claiming support.
 
 ### Browser delivery through the first thermal step
 

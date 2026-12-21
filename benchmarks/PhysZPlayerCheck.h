@@ -1,4 +1,7 @@
 #pragma once
+#include "PhysZField.h"
+#include <algorithm>
+#include <limits>
 #include "PhysZBag.h"
 #include "PhysZSchedule.h"
 #include "PhysZFixture.h"
@@ -9,6 +12,26 @@
 inline int PhysZPlayerCheck()
 {
     using namespace PhysZ;
+    static_assert(sizeof(PhysZFieldFixture) == 20 * sizeof(double));
+    const auto& row = PhysZFieldFixture;
+    FieldFrame field;
+    std::array<double, 12> header;
+    std::copy_n(row, header.size(), header.begin());
+    std::array<double, 2> pair;
+    std::vector<double> tile;
+    PHYSZ_REQUIRE(field.Sample({0,0}, tile) == PHYSZ_INVALID_HANDLE);
+    PHYSZ_REQUIRE(field.Open(header) == PHYSZ_OK);
+    PHYSZ_REQUIRE(field.Coefficients(pair) == PHYSZ_OK);
+    PHYSZ_REQUIRE(std::abs(pair[0]-row[16]) <= 1e-12 && std::abs(pair[1]-row[17]) <= 1e-12);
+    PHYSZ_REQUIRE(field.Sample({row[12],row[13],row[14],row[15]}, tile) == PHYSZ_OK);
+    PHYSZ_REQUIRE(std::abs(tile[0]-row[18]) <= 1e-12 && std::abs(tile[1]-row[19]) <= 1e-12);
+    const auto first = tile;
+    PHYSZ_REQUIRE(field.Sample({-2,1}, tile) == PHYSZ_OK);
+    const auto prior = tile;
+    PHYSZ_REQUIRE(field.Sample({std::numeric_limits<double>::quiet_NaN(),0}, tile) == PHYSZ_STEP);
+    PHYSZ_REQUIRE(tile == prior);
+    PHYSZ_REQUIRE(field.Sample({row[14],row[15],row[12],row[13]}, tile) == PHYSZ_OK);
+    PHYSZ_REQUIRE(tile[0] == first[1] && tile[1] == first[0]);
     ScheduleDiagnostic diag;
     PHYSZ_REQUIRE(DiagnoseSchedule({"view","wind","cloth"},
         {2,0,1,0, 1,0,0,1, 1,0,1,0}, diag) == PHYSZ_OK);

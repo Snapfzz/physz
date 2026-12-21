@@ -14,6 +14,9 @@ cp benchmarks/UnrealPlayer.cpp "$private/PhysZ.cpp"
     echo 'static constexpr unsigned char PhysZFixture[] = {'
     od -An -v -tu1 benchmarks/fixtures/world.json | awk '{for(i=1;i<=NF;i++) printf "%s,", $i}'
     echo '};'
+    echo 'static constexpr double PhysZFieldFixture[] = {'
+    awk '{for(i=1;i<=NF;i++) printf "%s,", $i}' benchmarks/fixtures/field-v1.txt
+    echo '};'
 } > "$private/PhysZFixture.h"
 clang++ -std=c++17 -DNDEBUG -I"$private" -Wall -Wextra -Werror -Idist/PhysZ/Source/PhysZ/Public -Idist/PhysZ/ThirdParty \
     benchmarks/unreal.cpp dist/PhysZ/ThirdParty/libphysz_native.a -framework Security -framework CoreFoundation -o dist/unreal-check

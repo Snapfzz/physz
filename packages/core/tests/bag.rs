@@ -22,3 +22,16 @@ fn centered_strike_and_rejected_inputs() {
         assert!((state[2]..=0.078).contains(&peak));
     }
 }
+
+#[test]
+fn repeated_strike_includes_existing_compression() {
+    let mut bag = Bag::new(35., 900., 46.).unwrap();
+    bag.strike(36., 1.2, 0.04).unwrap();
+    let before = bag.advance(12).unwrap();
+    assert!(before[3] > before[2] && before[2] > 0.);
+    bag.strike(1., 1.2, 0.04).unwrap();
+    let contact = bag.advance(0).unwrap();
+    assert_eq!(contact[2], before[2]);
+    assert_eq!(contact[3], before[2]);
+    assert_eq!(bag.advance(1).unwrap()[3], before[2]);
+}

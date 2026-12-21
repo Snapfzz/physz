@@ -366,12 +366,22 @@ for (const row of shots) {
 		impulseNs: 14,
 	});
 	try {
+		const depth = shot.sandDepth(200);
+		assert.equal(depth, 0.04);
+		assert.equal(shot.sandDepth(100), 0.049);
+		assert.equal(shot.sandOffset(depth, 3.5, 0), 0);
 		let remaining = ticks;
 		while (remaining > 120) {
 			shot.advance(1);
 			remaining -= 120;
 		}
 		const p = shot.advance(remaining / 120);
+		if (p.firstContact !== null) {
+			assert.throws(() => shot.sandDepth(200));
+			assert(Math.abs(shot.sandOffset(depth, 3.5, 0) + depth) < 1e-9);
+			const rim = shot.sandOffset(depth, 3.8, 0.3);
+			assert(Math.abs(rim - 0.024 * Math.exp(-6.5)) < 1e-9);
+		}
 		const pose = [
 			p.x,
 			p.y - 0.5,

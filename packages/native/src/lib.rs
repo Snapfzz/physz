@@ -313,6 +313,44 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_shot_depth(id: u64, stopping: f64, out: *mut f64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let depth = SHOTS.with_borrow(|all| {
+                all.get(&id)
+                    .ok_or(Error::Handle)?
+                    .sand_depth(stopping)
+                    .map_err(|_| Error::Step)
+            })?;
+            // SAFETY: caller supplies one writable double.
+            unsafe { out.write(depth) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_shot_offset(
+        id: u64,
+        depth: f64,
+        x: f64,
+        z: f64,
+        out: *mut f64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let offset = SHOTS.with_borrow(|all| {
+                all.get(&id)
+                    .ok_or(Error::Handle)?
+                    .sand_offset(depth, x, z)
+                    .map_err(|_| Error::Preset)
+            })?;
+            // SAFETY: caller supplies one writable double.
+            unsafe { out.write(offset) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn physz_v1_shot_destroy(id: u64) -> i32 {
         boundary(|| SHOTS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
     }

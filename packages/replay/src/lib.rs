@@ -200,12 +200,22 @@ fn shot_v1() {
             .collect();
         let mut shot =
             SphereFlight::launch(&[8., row[0], row[1], 0.125, 2., 0.5, 1., 1., 0., 14.]).unwrap();
+        let depth = shot.sand_depth(200.).unwrap();
+        assert_eq!(depth, 0.04);
+        assert_eq!(shot.sand_depth(100.).unwrap(), 0.049);
+        assert_eq!(shot.sand_offset(depth, 3.5, 0.).unwrap(), 0.);
         let mut ticks = row[2] as u32;
         while ticks > 120 {
             shot.advance(120).unwrap();
             ticks -= 120;
         }
         let pose = shot.advance(ticks).unwrap();
+        if pose[6] >= 0. {
+            assert!(shot.sand_depth(200.).is_err());
+            assert!((shot.sand_offset(depth, 3.5, 0.).unwrap() + depth).abs() < 1e-9);
+            let rim = shot.sand_offset(depth, 3.8, 0.3).unwrap();
+            assert!((rim - 0.024 * (-6.5_f64).exp()).abs() < 1e-9);
+        }
         assert_eq!(pose.len(), row.len() - 3);
         for (actual, expected) in pose.iter().zip(&row[3..]) {
             assert!(

@@ -57,6 +57,12 @@ PhysZStatus physz_v1_ledger_destroy(PhysZHandle id);
    range, launch speed, resting flag. Zero ticks reads the current snapshot. */
 PhysZStatus physz_v1_shot_create(const double input[10], PhysZHandle *out);
 PhysZStatus physz_v1_shot_advance(PhysZHandle id, uint32_t ticks, double out[11]);
+/* Cache depth in metres before first impact using positive stopping acceleration
+   (m/s^2). The signed offset in metres is zero before impact, then centered
+   at the first contact x and z=0. Depth must be in [0,0.049] m.
+   Both queries preserve the trajectory and leave output unchanged on error. */
+PhysZStatus physz_v1_shot_depth(PhysZHandle id, double stopping, double *out);
+PhysZStatus physz_v1_shot_offset(PhysZHandle id, double depth, double x, double z, double *out);
 PhysZStatus physz_v1_shot_destroy(PhysZHandle id);
 /* Suspended bag. Mass 15..100 kg, spring (0,10000] /s^2, damping (0,200] /s.
    Strike impulse (0,60] N s, height 0.92..1.48 m below pivot, offset +/-0.09 m.

@@ -211,6 +211,13 @@ static void check_shot(void) {
         pthread_t thread;
         assert(pthread_create(&thread,NULL,foreign_shot,&id)==0);
         assert(pthread_join(thread,NULL)==0);
+        double depth=-1, delta=-1;
+        assert(physz_v1_shot_depth(id,0,&depth)==PHYSZ_STEP && depth==-1);
+        assert(physz_v1_shot_depth(id,100,&depth)==PHYSZ_OK && depth==0.049);
+        assert(physz_v1_shot_depth(id,200,&depth)==PHYSZ_OK && depth==0.04);
+        assert(physz_v1_shot_offset(id,depth,NAN,0,&delta)==PHYSZ_PRESET && delta==-1);
+        assert(physz_v1_shot_offset(id,depth,3.5,0,NULL)==PHYSZ_POINTER);
+        assert(physz_v1_shot_offset(id,depth,3.5,0,&delta)==PHYSZ_OK && delta==0);
         pose[0]=-1;
         assert(physz_v1_shot_advance(id,121,pose)==PHYSZ_LIMIT && pose[0]==-1);
         assert(physz_v1_shot_advance(id,1,NULL)==PHYSZ_POINTER);
@@ -224,7 +231,15 @@ static void check_shot(void) {
             assert(fscanf(rows,"%lf",&expected)==1);
             assert(fabs(pose[i]-expected)<1e-9);
         }
+        if (pose[6]>=0) {
+            assert(physz_v1_shot_depth(id,200,&depth)==PHYSZ_STEP && depth==0.04);
+            assert(physz_v1_shot_offset(id,depth,3.5,0,&delta)==PHYSZ_OK);
+            assert(fabs(delta+depth)<1e-9);
+            assert(physz_v1_shot_offset(id,depth,3.8,0.3,&delta)==PHYSZ_OK);
+            assert(fabs(delta-0.024*exp(-6.5))<1e-9);
+        }
         assert(physz_v1_shot_destroy(id)==PHYSZ_OK);
+        assert(physz_v1_shot_offset(id,depth,0,0,&delta)==PHYSZ_INVALID_HANDLE);
         assert(physz_v1_shot_advance(id,1,pose)==PHYSZ_INVALID_HANDLE);
         count++;
     }

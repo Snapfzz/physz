@@ -238,5 +238,10 @@ height, so subtract the 0.5 m radius when comparing bottom clearance.
 Apply a horizontal impulse of 14 N·s to a 2 kg sphere 1 m above the plane
 under gravity 8 m/s² and rolling coefficient 0.125. Compare each value
 within 1e-9 against the [analytic cases](../packages/core/tests/projectile.rs).
-The sliding case first contacts at 3.5 m and stops at 18.75 m. This
-synthetic check excludes calibration and sand surface deformation.
+The sliding case first contacts at 3.5 m and stops at 18.75 m. For the
+illustrative sand imprint, the squared impact speed normal to the surface
+is 16 m²/s². Stopping at 200 m/s² gives 0.04 m depth. At 100 m/s² the
+model caps depth at 0.049 m. Check zero displacement before impact, the
+depression at (3.5, 0) and the raised rim at (3.8, 0.3) through rest.
+The rim check reproduces the shape function at q = 10. These synthetic
+checks establish interface agreement without experimental calibration.

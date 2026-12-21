@@ -427,7 +427,7 @@ five-word row gives tree ID, retained mg and XYZ impulse in millionths of N·s.
 The first tree in the example receives roughly one quarter of each total.
 Integer remainders follow cumulative shares in ID order. The report derives
 from the single committed stand exchange. Never feed it back as extra flux.
-Individual trees have no independent wetting or motion history yet.
+Water remains a stand inventory. Optional crown sway keeps per-tree motion history.
 
 ### Stem loads
 
@@ -443,3 +443,18 @@ Displacement stops at the elastic limit. The step fails if that displacement
 exceeds 10% of height. Overload leaves the tree attached. The model assumes
 a fixed base, uniform round section and point load at the top. It excludes
 gust peaks, axial loads, taper, root failure and post-fracture motion.
+
+### Crown sway
+
+Set `sway: { frequencyHz: 1, dampingRatio: 0.08 }` on a stem to enable the
+first bending mode. These example values are synthetic. Supply measured
+parameters for the tree and foliage condition. Frequency must be positive
+and below half the tick rate. Damping ranges from zero to critical (one).
+Read `frame.state.entities.sway[treeId]` for X and Z displacement in metres
+followed by X and Z velocity in m/s.
+
+Each tick holds the static elastic target constant. Without a canopy command
+the target returns to zero and the crown continues moving. The solver checks
+the 10% displacement limit at tick boundaries. The motion is a one-way
+response to the load. Drag still uses a stationary support. The overload flag
+uses the static moment and cannot establish dynamic fracture.

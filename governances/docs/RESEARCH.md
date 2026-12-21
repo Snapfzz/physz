@@ -282,3 +282,19 @@ The synthetic World case yielded 0.5 and 1.5 N·m against a shared 0.982 N·m
 limit. Only the second exceeded it. Replay matched. The Rust controls cover
 direction, equal forces across two tick rates and invalid stiffness.
 Species calibration and measured dynamic failure remain open.
+
+## 2026-12-21 · F81 · First-mode sway
+
+Searched “tree sway damped harmonic oscillator Jackson correction”.
+[Jackson et al. (2019)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6597771/)
+describe dominant frequencies in slender trees and the influence of crown
+architecture and foliage. No correction surfaced in the search. Review in
+2027 Q1. A single measured mode cannot capture complex branch interactions.
+For each horizontal axis solve the linear damped oscillator about the held
+equilibrium by its closed form, including the critical damping limit.
+
+At 2c98ccc on gumpbox-dev the [Rust checks](../../packages/core/tests/canopy.rs)
+matched quarter-period and critically damped responses. The synthetic
+60 and 240 Hz runs agreed within 1e-13 after 0.25 s. The World fixture
+applied one gust then 120 unforced ticks. Motion continued, changed sign,
+decayed, replayed and reset. Field calibration and feedback remain open.

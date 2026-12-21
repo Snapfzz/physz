@@ -337,8 +337,8 @@ in 0 °C air, infer capacity from one second of cooling and heating at
 each 10 K midpoint. Sum both band contributions per 20 K interval and
 compare with NIST saturation enthalpy. The sdk-water-v1 report records
 signed relative errors in ascending temperature order. The legacy failure
-at 80–100 °C is a regression expectation. The strict water:check still
-requires all intervals to pass in Rust and the TypeScript reference.
+at 80–100 °C is a regression expectation. The strict `bun run water:check` rebuilds the SDK and
+requires passing results in Rust, standalone TypeScript and SDK/WASM.
 
 Run `cargo test --locked -p physz-thermal --test schedules variable_water_enthalpy_intervals`
 for the native water@2 control. The [interval protocol](../governances/docs/RESEARCH.md#2026-12-21--f41--sdk-interval-energy)

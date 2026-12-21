@@ -56,13 +56,15 @@ The [first-step inventory](../../benchmarks/results/sdk-load-v1-115a63c.json) co
 
 [Six browser cases](../../benchmarks/results/sdk-browser-load-v1-472f117.json) using the [HTTP protocol](../../benchmarks/README.md#browser-delivery-through-the-first-thermal-step) on macOS arm64 reproduced the Node module totals. Chromium, Firefox and WebKit each requested 194814 gzip body bytes across eight modules with `initialize()` and 97125 across five modules with `initializeThermal()`. Both paths produced identical first-step temperatures in each engine. This headless loopback check covers the unbundled SDK. It leaves production network and mobile device evidence open.
 
-For water property review run `bun run water:check`. Both the Rust
-default and standalone TypeScript reference must meet the property limits.
+For water property review run `bun run water:check`. The Rust
+default, standalone TypeScript reference and rebuilt SDK must meet the property limits.
 In the release summary, `water.water-rust` reports liquid intervals by
 profile and `bothVaporization` requires both latent heat checks.
 `water.water-reference` combines liquid and vaporization checks per profile.
 A false value means the required passing test was absent or failed.
-The candidate separately checks SDK measurements for both profiles.
+`water.water-sdk` requires both pulse directions and latent heat per profile.
+Its `fullIntervals` field covers 26 directed water@2 energy intervals.
+The candidate also checks that the legacy miss stays confined to 80–100 °C.
 Passing the experimental profile does not waive the default profile failure.
 
 ### Browser recheck at 781c2f6

@@ -22,6 +22,7 @@ const checks = {
 		"--test-reporter=tap",
 		"benchmarks/campfire.test.ts",
 	],
+	"water-sdk": ["node", "benchmarks/sdk-water.ts"],
 	...(waterOnly
 		? {}
 		: {
@@ -57,7 +58,15 @@ ${stdout}${stderr}
 `,
 	);
 	let passed = result.status === 0;
-	if (name === "water-rust" || name === "water-reference") {
+	if (name === "water-sdk") {
+		const properties = {
+			"water@1": /^SDK saturation passed water@1$/m.test(stdout),
+			"water@2": /^SDK saturation passed water@2$/m.test(stdout),
+			fullIntervals: /^SDK full intervals passed water@2$/m.test(stdout),
+		};
+		water[name] = properties;
+		passed &&= Object.values(properties).every(Boolean);
+	} else if (name === "water-rust" || name === "water-reference") {
 		const properties: Record<string, boolean> =
 			name === "water-rust"
 				? {

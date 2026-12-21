@@ -403,6 +403,38 @@ impl PackedLedger {
         Some(result)
     }
 
+    /// Surface, soil, aquifer, reach and outlet parcel/owner pairs followed by
+    /// interval mass limits (mg) and bed elevations (mm on one datum).
+    pub fn catchment(&self, words:&[i64])->Option<Vec<i64>>{
+        let (pairs,limits)=words.split_at_checked(10)?;
+        let &[capacity,field,intake,percolation,aquifer_capacity,flow,source_mm,outlet_mm]=limits else{return None};
+        if limits[..6].iter().any(|v|*v<0) || field>capacity || source_mm<=outlet_mm{return None;}
+        let mut ids=BTreeSet::new();
+        let mut masses=[0;5];
+        for (mass,&[id,owner]) in masses.iter_mut().zip(pairs.as_chunks::<2>().0){
+            let record=self.0.read(id.try_into().ok()?)?;
+            if !ids.insert(id) || record.owner!=owner.try_into().ok()? || record.kind!=Representation::Cell || record.inventory.energy!=0 || record.inventory.momentum!=[0;3] || record.uncertainty!=Inventory::default(){return None;}
+            *mass=record.inventory.mass;
+        }
+        let [surface,soil,ground,reach,_]=masses;
+        if soil>capacity || ground>aquifer_capacity{return None;}
+        let infiltration=surface.min(intake).min(capacity-soil);
+        let recharge=(soil+infiltration-field).max(0).min(percolation).min(aquifer_capacity-ground);
+        let runoff=surface-infiltration;
+        // Only previously committed reach water may leave this interval.
+        let export=reach.min(flow);
+        let mut result=vec![infiltration,recharge,runoff,export];
+        let flux=[-surface,infiltration-recharge,recharge,runoff-export,export];
+        for (&[id,owner],delta) in pairs.as_chunks::<2>().0.iter().zip(flux){
+            let mut next=self.0.read(id.try_into().ok()?)?;
+            next.inventory.mass=next.inventory.mass.checked_add(delta)?;
+            result.extend([id,owner]);
+            result.extend(Self::encode(next));
+            result.extend([delta,0,0,0,0]);
+        }
+        Some(result)
+    }
+
     /// Six parcel/owner pairs, then rain, capacity, cover ppm and evaporation demand.
     pub fn canopy(&self, words: &[i64], hz: u32, density: f64, area: f64) -> Option<Vec<i64>> {
         self.moving_canopy(words, hz, density, area, &[])

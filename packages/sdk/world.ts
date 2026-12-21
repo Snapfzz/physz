@@ -106,6 +106,7 @@ export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
 	| { exchanges: string[] }
+| {catchment:{parcels:string[];capacityMg:string;fieldMg:string;intakeMg:string;percolationMg:string;aquiferCapacityMg:string;flowMg:string;reachMm:string;outletMm:string}}
 	| {
 			canopy: {
 				parcels: string[];
@@ -799,9 +800,15 @@ function prepare(input: Simulation) {
 			keys(
 				c,
 				"edit",
-				"insert connect disconnect remove replace with convert basin canopy",
+				"insert connect disconnect remove replace with convert basin canopy catchment",
 			);
-			if ("canopy" in c) {
+			if ("catchment" in c){
+keys(c,"edit","catchment");
+keys(c.catchment,"catchment","parcels capacityMg fieldMg intakeMg percolationMg aquiferCapacityMg flowMg reachMm outletMm");
+requireAt(packed&&Array.isArray(c.catchment.parcels)&&c.catchment.parcels.length===10,"catchment.parcels");
+continue;
+}
+if ("canopy" in c) {
 				keys(c, "edit", "canopy");
 				const a = c.canopy;
 				keys(
@@ -1001,7 +1008,14 @@ function prepare(input: Simulation) {
 						if (ledger) {
 							const rows = (changes as Edit[]).flatMap((edit) => {
 								if ("convert" in edit) return [edit.convert];
-								if ("canopy" in edit) {
+								if("catchment" in edit){
+const a=edit.catchment;
+const net=ledger.catchment(ledgerWords([...a.parcels,a.capacityMg,a.fieldMg,a.intakeMg,a.percolationMg,a.aquiferCapacityMg,a.flowMg,a.reachMm,a.outletMm]));
+const [infiltrationMg,rechargeMg,runoffMg,exportMg]=Array.from(net.subarray(0,4),String);
+emit({kind:"catchment",surface:a.parcels[0],outlet:a.parcels[8],infiltrationMg,rechargeMg,runoffMg,exportMg});
+return Array.from({length:5},(_,i)=>Array.from(net.subarray(4+22*i,26+22*i),String));
+}
+if ("canopy" in edit) {
 									const a = edit.canopy;
 									const members = feedback.has(a.parcels[10])
 										? stands.get(a.parcels[10])

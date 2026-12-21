@@ -156,6 +156,8 @@ After both gravity controls run `node benchmarks/cloth-refinement.ts`. The cotto
 
 Use the common 17×17 lattice for trajectory RMS in metres. For each of its 256 square cells, measure the four chord lengths divided by 0.0625 m minus one. Compare these signed fractional changes across grids using RMS over all cell sides and ticks. Shared sides count once per incident cell. Report the two upper 2×2 corner patches together (8 cells) and the remaining 248 cells separately. Chords include folding effects and do not measure local material stress. Report the provider peak separately. No contact or seam is present.
 
+Protocol `cloth-refinement-v2` retains the v1 measurements. Each gauge follows 1, 2 or 4 mesh edges depending on the grid. Let P be the sum of their deformed lengths divided by rest length minus one and C the chord strain. The normalized length lost in projection onto the chord is P − C. Compute adjacent-grid differences in P and in P − C at each gauge before taking RMS. The two entries of `pathAndFold` cover the corner patches and the other cells in that order. RMS values cannot be added or subtracted to apportion the discrepancy. A smooth bend can also shorten a chord. Validate the path calculation with a right angle at constant length and a straight 50% extension.
+
 [Revision 15 measurements](results/cloth-refinement-v1-6c7b4c1.jsonl) reproduce both gravity controls in phase zero. During reversal, the 33→65 trajectory discrepancy falls from 89.07 mm with fixed substeps to 26.63 mm with proportional refinement. Pin error is zero throughout.
 
 | Proportional schedule | Trajectory RMS (mm) | Corner strain RMS (percentage points) | Other strain RMS (percentage points) |

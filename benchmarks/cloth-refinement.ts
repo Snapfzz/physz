@@ -11,8 +11,43 @@ function rms(sum: number, count: number) {
 	assert.ok(Number.isFinite(result));
 	return result;
 }
+function pathStrain(
+	nodes: number[][],
+	first: number,
+	step: number,
+	count: number,
+) {
+	let length = 0;
+	for (let k = 0; k < count; k++) {
+		const j = first + k * step;
+		const a = nodes[j],
+			b = nodes[j + step];
+		length += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+	}
+	return cells * length - 1;
+}
+const half = 0.5 / cells;
+assert.equal(
+	pathStrain(
+		[
+			[0, 0, 0],
+			[half, 0, 0],
+			[half, half, 0],
+		],
+		0,
+		1,
+		2,
+	),
+	0,
+);
+assert.equal(
+	pathStrain([[0, 0, 0], [], [half, 0, 0], [], [3 * half, 0, 0]], 0, 2, 2),
+	0.5,
+);
 for (const refined of [false, true]) {
-	const previous: { xyz: number[]; strain: number[] }[] = [];
+	if (process.argv.includes("--fixed-only") && refined) continue;
+	if (process.argv.includes("--refined-only") && !refined) continue;
+	const previous: { xyz: number[]; strain: number[]; paths: number[] }[] = [];
 	for (const n of [17, 33, 65]) {
 		const stride = (n - 1) / cells;
 		const mesh = panel(n, n, "cotton", 1 / (n - 1));
@@ -22,7 +57,12 @@ for (const refined of [false, true]) {
 		const pins = mesh.pins.map((i) => mesh.positions[i]);
 		for (const [phase, z] of wind.entries()) {
 			const xyz: number[] = [],
-				strain: number[] = [];
+				strain: number[] = [],
+				paths: number[] = [];
+			const zones = [
+				{ path: 0, fold: 0, count: 0 },
+				{ path: 0, fold: 0, count: 0 },
+			];
 			const prior = previous[phase];
 			let displacement = 0,
 				near = 0,
@@ -73,6 +113,22 @@ for (const refined of [false, true]) {
 								if (y < 2 && (x < 2 || x >= cells - 2)) near += delta;
 								else far += delta;
 							}
+							const path = pathStrain(
+								positions,
+								i + start * stride,
+								end - start,
+								stride,
+							);
+							assert.ok(Number.isFinite(path) && path >= value - 1e-12);
+							if (prior) {
+								const zone = zones[y < 2 && (x < 2 || x >= cells - 2) ? 0 : 1];
+								const diff = path - prior.paths[paths.length];
+								zone.path += diff ** 2;
+								zone.fold +=
+									(diff - (value - prior.strain[strain.length])) ** 2;
+								zone.count++;
+							}
+							paths.push(path);
 							strain.push(value);
 						}
 					}
@@ -81,8 +137,17 @@ for (const refined of [false, true]) {
 			assert.equal(strain.length, ticks * cells * cells * 4);
 			assert.ok(xyz.every(Number.isFinite) && strain.every(Number.isFinite));
 			assert.ok(pinErrorM < 1e-10 && Number.isFinite(peak));
+			if (prior)
+				assert.deepEqual(
+					zones.map((zone) => zone.count),
+					[ticks * 8 * 4, ticks * 248 * 4],
+				);
 			const delta = prior
 				? {
+						pathAndFold: zones.map((zone) => ({
+							pathRms: rms(zone.path, zone.count),
+							foldRms: rms(zone.fold, zone.count),
+						})),
 						rmsM: rms(displacement, ticks * points),
 						pinZoneRms: rms(near, ticks * 8 * 4),
 						otherRms: rms(far, ticks * (cells * cells - 8) * 4),
@@ -90,7 +155,7 @@ for (const refined of [false, true]) {
 				: null;
 			console.log(
 				JSON.stringify({
-					protocol: "cloth-refinement-v1",
+					protocol: "cloth-refinement-v2",
 					revision: plugin.revision,
 					refined,
 					n,
@@ -102,7 +167,7 @@ for (const refined of [false, true]) {
 					delta,
 				}),
 			);
-			previous[phase] = { xyz, strain };
+			previous[phase] = { xyz, strain, paths };
 		}
 		app.dispose();
 	}

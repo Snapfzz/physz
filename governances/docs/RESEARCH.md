@@ -584,3 +584,16 @@ describe forming net shortwave from the component sum where available.
 That diagnostic shares inputs and must never replace global measurements.
 NOAA station descriptions and the format guide did not establish dated
 sensor calibration coefficients for these records.
+
+At 436253b, day 180 yielded 49 valid observations per site. Desert Rock
+bias was −21.593 W/m² (MAE 21.593), repeating the failure. Goodwin Creek
+bias was −16.639 W/m² (MAE 17.120), within limits. The first extraction
+mistakenly read net infrared column 35. Correcting to column 33 gave a
+maximum absolute discrepancy below 0.249 W/m² across 196 paired records.
+The discrepancy against the separate global instrument remains unexplained.
+
+On gumpbox-dev the strict run failed dra173, dra180 and gwn173. The
+candidate regression check passed after recording all three absolute
+bias baselines rounded upward to 0.001 W/m² as drift ceilings. These
+ceilings replace the previous two-site exception list for regression only.
+No solver changes or fitted offsets. Retain the 20 W/m² acceptance limit.

@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "physz.h"
 #include <assert.h>
 #include <math.h>
@@ -1337,6 +1338,22 @@ int main(void) {
         load[4]=-1;
         assert(physz_v1_cloth_moisture(load,out)==PHYSZ_STEP && out[0]==0.25);
     }
+    rows=fopen("benchmarks/fixtures/soil-v1.txt","r");
+    assert(rows);
+    count=0;
+    while(fgets(line,sizeof line,rows)){
+        double input[10],expected[6],out[6]={999};
+        char *pos=line,*next;
+        for(int i=0;i<10;i++){input[i]=strtod(pos,&next); assert(next!=pos);pos=next;}
+        int status=physz_v1_soil_step(input,out);
+        if(sscanf(pos,"%lf%lf%lf%lf%lf%lf",expected,expected+1,expected+2,expected+3,expected+4,expected+5)==6){
+            assert(status==PHYSZ_OK);
+            for(int i=0;i<6;i++)assert(fabs(expected[i]-out[i])<1e-12);
+        }else assert(status==PHYSZ_STEP && out[0]==999);
+        count++;
+    }
+    assert(count==7);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/storage-v1.txt","r");
     assert(rows);
     count = 0;

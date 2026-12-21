@@ -219,7 +219,7 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F91 | Resolve birch geometry and material detail | F88 | LAB-10 | [Mesh separation and two-sided leaf shader](../../packages/playground/birch.ts). Render-only prototype. [Attachment checks](../../benchmarks/birch.test.ts) cover disconnected fragments and UV seams. Physical response and independent visual acceptance remain open. |
 | F92 | Install the experimental SDK as a consumer | F14,F19 | LAB-11 | [Package manifest](../../packages/playground/package.json). [Registry installation, removal and reinstall](GETTING-STARTED.md#registry-verification) verified for 0.0.1. Stable release approval remains open. |
 | F93 | Resolve wind forcing and sampled drop impacts | F88,F81 | RAIN-1 | Planned. Compare calm, reversal, single impact and decay with [research controls](RESEARCH.md#2026-12-21--alpine-valley-rain-and-surface-response). |
-| F94 | Track soil wetting, surface storage and drying | F82,F88 | RAIN-2 | Planned. Compare dry sand, saturated soil and impermeable patches. |
+| F94 | Track soil wetting, surface storage and drying | F82,F88 | RAIN-2 | [Bare soil controls](../../benchmarks/fixtures/soil-v1.txt) and [SDK water budget](../../benchmarks/environment.ts). Spatial material calibration remains open. |
 | F95 | Route excess water across terrain to the lake | F94 | RAIN-3 | Planned. Verify still water, pond filling, spill and downstream receipts. |
 | F96 | Resolve detachment, transport and deposition | F95 | RAIN-4 | Planned. Check shear thresholds, sediment conservation and persistent bed changes. |
 | F97 | Render and replay a coupled storm | F93,F96 | RAIN-5 | Planned. Compare committed fields with camera views and offline replay. |

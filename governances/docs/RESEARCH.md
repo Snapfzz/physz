@@ -2223,3 +2223,21 @@ freshwater calibration, independent reproduction or correction audit completed.
 Environment and terrain maintainers must revisit before implementation sign-off.
 Retain the current build until closed water and sediment budgets, refinement,
 binding parity, timing, memory and visual evidence are recorded separately.
+
+#### F94 · Bare soil control volume v1
+
+Baseline e8aa530 had no local soil state in Alpine Valley. Evaluate the
+capacity bucket first. The Rust storage module takes direct rain once over
+a bare footprint. It limits infiltration by supply, intake and free pores,
+then consumes prescribed evaporation from surface and pores in order,
+then exports bounded drainage. This ignores suction and lateral gradients.
+The visual 40 m² patch assumes a 2 mm skin, porosity 0.4, intake 10 µm/s,
+drainage 0.2 µm/s and evaporation demand 0.1 µm/s. These illustrative
+values and shading response are uncalibrated. No canopy overlaps the patch
+in the budget. The surface film stays local until routing is implemented.
+
+Compare [seven controls](../../benchmarks/fixtures/soil-v1.txt) on Rust,
+WASM and C within 1e-12 for valid outputs. Run the SDK at 60 Hz for one
+minute at 60 mm/h then one dry minute. Include recharge and evaporation
+in the 0.04 m³ balance with maximum residual 1e-9 m³. Defer adoption
+pending measured infiltration, spatial routing and independent review.

@@ -11,6 +11,7 @@
 <select id="focus" aria-label="Camera"><option>Valley overview</option><option>Lakeshore</option><option>Campfire</option><option>Cloth rig</option><option>Training bag</option><option>Sand track</option></select>
 <label for="wind">Wind <output id="windOut"></output></label><input id="wind" type="range" min="-4" max="4" step=".25" value="1.5">
 <label for="rain">Rain <output id="rainOut"></output></label><input id="rain" type="range" min="0" max="90" step="5" value="0">
+<div>Surface soil <output id="soilOut"></output></div>
 <label for="heat">Pot heating <output id="heatOut"></output></label><input id="heat" type="range" min="0" max="5000" step="100" value="3200">
 <hr><h2>Interactions</h2>
 <div class="row"><button id="drop">Drop rocks</button><button id="throw">Throw shot</button></div>
@@ -20,7 +21,7 @@
 <p>Changing the solver restarts the world. Drag to orbit, scroll to zoom.</p>
 <details id="models"><summary>Models · GLB</summary><p>Download the assets used by the Three.js demos.</p><!-- models --></details>
 <!-- download -->
-<details><summary>Model limits</summary><p>Wind and rain are prescribed. Rain feeds separate cloth and lake areas. Rock entry uses guided columns. Mountains, ripples, flame and rain streaks are illustrative. The pot uses water@2. The sand, bag and cloth have separate contact domains. Contact view shows the cape collider and seam endpoints.</p></details><p id="error" role="alert"></p>
+<details><summary>Model limits</summary><p>Wind and rain are prescribed. Rain feeds separate cloth, lake and bare soil areas. Ground shading represents one uncalibrated 40 m² patch with a 2 mm skin. No lateral flow or erosion yet. Rock entry uses guided columns. Mountains, ripples, flame and rain streaks are illustrative. The pot uses water@2. The sand, bag and cloth have separate contact domains. Contact view shows the cape collider and seam endpoints.</p></details><p id="error" role="alert"></p>
 </aside></main>
 <footer><section><button id="play">Pause</button><button id="step">Step</button><button id="reset">Reset</button><button id="replay">Replay</button></section><time id="clock">00:00</time><small>0.0.1　 /　EXPERIMENTAL</small></footer>
 <style>

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { soilStep } from "../dist/sdk/bindings.js";
 import {
 	climate,
 	climateRange,
@@ -8,6 +9,7 @@ import {
 	hydrostaticBasin,
 	phaseChange,
 	rainfall,
+	soilPatch,
 	visible,
 	waterBalance,
 	weather,
@@ -617,3 +619,37 @@ for (let tick = 0; tick < 240; tick++) {
 }
 assert.ok(supported);
 assert.ok(Math.abs(columns[2].spheres[0].position.y - 0.2) < 1e-9);
+
+for (const row of readFileSync("benchmarks/fixtures/soil-v1.txt", "utf8")
+	.trim()
+	.split("\n")) {
+	const v = row.split(" ").map(Number);
+	const solve = () => soilStep(new Float64Array(v.slice(0, 10)));
+	if (v.length === 10) assert.throws(solve);
+	else {
+		const out = solve();
+		assert.equal(out.length, 6);
+		for (let i = 0; i < 6; i++) assert.ok(Math.abs(out[i] - v[10 + i]) < 1e-12);
+	}
+}
+
+const patch = createApplication(60, [
+	soilPatch({
+		id: "soil",
+		areaM2: 40,
+		depthM: 0.002,
+		porosity: 0.4,
+		initialPoreM3: 0,
+		intakeMps: 0.00001,
+		drainMps: 2e-7,
+		evaporationMps: 1e-7,
+	}),
+]);
+for (let tick = 1; tick <= 7200; tick++) {
+	patch.enqueue({ tick, target: "soil", value: tick <= 3600 ? 1 / 3600 : 0 });
+	const cell = patch.step().state.soil as Record<string, number>;
+	const total = cell.poreM3 + cell.filmM3 + cell.rechargeM3 + cell.evaporatedM3;
+	assert.ok(Math.abs(total - 0.04 * Math.min(tick / 3600, 1)) < 1e-9);
+	if (tick === 3601) assert.ok(cell.poreM3 > 0 && cell.filmM3 > 0);
+}
+patch.dispose();

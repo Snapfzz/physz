@@ -187,6 +187,16 @@ pub fn storage_balance(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn soil_step(input: &[f64]) -> Result<Vec<f64>, String> {
+    input
+        .try_into()
+        .ok()
+        .and_then(physz_core::storage::soil)
+        .map(|v| v.to_vec())
+        .ok_or_else(|| "Invalid soil input".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn hydrostatic(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::hydrostatic::solve(input)
         .ok_or_else(|| "Invalid or unresolved hydrostatic basin".into())

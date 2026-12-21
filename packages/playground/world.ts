@@ -1,7 +1,7 @@
 import { initialize } from "@snapfzz/physz";
 import { createApplication } from "@snapfzz/physz/application.js";
 import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
-import { storage } from "@snapfzz/physz/environment.js";
+import { soilPatch, storage } from "@snapfzz/physz/environment.js";
 import { simulateBed } from "./guided-bed.ts";
 export type Bed = { state: number[]; frame: number[] };
 export type Pot = { kg: number; c: number };
@@ -32,6 +32,16 @@ export function createValley(surface: boolean) {
 	let body: ReturnType<typeof physz.suspendedBag>;
 	const create = () =>
 		createApplication(hz, [
+			soilPatch({
+				id: "soil",
+				areaM2: 40,
+				depthM: 0.002,
+				porosity: 0.4,
+				initialPoreM3: 0,
+				intakeMps: 0.00001,
+				drainMps: 0.0000002,
+				evaporationMps: 0.0000001,
+			}),
 			storage({
 				id: "lake",
 				datum: "valley",
@@ -151,6 +161,7 @@ export function createValley(surface: boolean) {
 		const tick = app.readState().tick;
 		const next = tick + 1;
 		const rainMm = input.rain / hz / 3600;
+		app.enqueue({ tick: next, target: "soil", value: rainMm });
 		for (const action of input.actions) {
 			if (action !== "gust")
 				app.enqueue({

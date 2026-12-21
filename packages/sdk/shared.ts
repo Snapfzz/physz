@@ -41,6 +41,7 @@ import {
 	schedule,
 	shifted_contact_planes,
 	slope_balance,
+	soil_step,
 	solar_tick,
 	sphere_pairs,
 	storage_balance,
@@ -412,3 +413,5 @@ export const validPadding: (spring: number, damping: number) => boolean =
 	valid_padding;
 
 export const guidedBedStep: (input: Float64Array) => Float64Array = guided_bed;
+
+export const soilStep: (input: Float64Array) => Float64Array = soil_step;

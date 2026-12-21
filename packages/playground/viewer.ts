@@ -190,6 +190,15 @@ for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
 function present() {
 	const { state } = app.readState();
+	const soil = state.soil as { saturation: number; filmM3: number };
+	land.wetGround(soil.saturation, soil.filmM3);
+	text(
+		"soilOut",
+		Math.round(100 * soil.saturation) +
+			"% · " +
+			(soil.filmM3 * 25).toFixed(3) +
+			" mm film",
+	);
 	const water = state.pot as Pot;
 	const { volumeM3: volume } = state.lake as { volumeM3: number };
 	const s = state.cloth as {

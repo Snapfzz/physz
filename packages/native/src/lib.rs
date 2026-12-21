@@ -1220,6 +1220,23 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_soil_step(
+        input: *const [f64; 10],
+        out: *mut [f64; 6],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller provides ten initialized doubles and six writable doubles.
+            let data = unsafe { input.read() };
+            let result = physz_core::storage::soil(data).ok_or(Error::Step)?;
+            // SAFETY: only write after validation and a successful step.
+            unsafe { out.write(result) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_cloth_exposure(
         input: *const f64,
         length: u32,

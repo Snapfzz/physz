@@ -421,7 +421,15 @@ export function valley(
 		}),
 	);
 	scene.add(rain);
+	const drySand = sand.material.color.clone();
 	return {
+		wetGround(saturation: number, filmM3: number) {
+			const wet = Math.min(1, Math.sqrt(saturation) + filmM3 / 0.004);
+			ground.material.color.setScalar(1 - 0.45 * wet);
+			sand.material.color.copy(drySand).multiplyScalar(1 - 0.55 * wet);
+			ground.material.roughness = 1 - 0.68 * wet;
+			sand.material.roughness = 0.9 - 0.65 * wet;
+		},
 		lake,
 		sand,
 		sky,

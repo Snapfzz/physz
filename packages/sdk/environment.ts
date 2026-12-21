@@ -1,6 +1,11 @@
 import type { ObservationRule, Plugin } from "./application.js";
 import { assessScene } from "./scene.js";
-import { observedElevation, solveBasin, storageBalance } from "./shared.js";
+import {
+	observedElevation,
+	soilStep,
+	solveBasin,
+	storageBalance,
+} from "./shared.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
 	if (!ok) throw RangeError("Invalid " + name);
@@ -621,3 +626,96 @@ export function hydrostaticBasin(tank: {
 }
 
 export { guidedBedStep } from "./shared.js";
+
+/** Bare patch with one direct rainfall input per tick. No canopy or lateral exchange. */
+export function soilPatch(config: {
+	id: string;
+	areaM2: number;
+	depthM: number;
+	porosity: number;
+	intakeMps: number;
+	drainMps: number;
+	evaporationMps: number;
+	initialPoreM3: number;
+}): Plugin {
+	const {
+		id,
+		areaM2,
+		depthM,
+		porosity,
+		intakeMps,
+		drainMps,
+		evaporationMps,
+		initialPoreM3,
+	} = config;
+	positive(
+		areaM2,
+		depthM,
+		porosity,
+		intakeMps,
+		drainMps,
+		evaporationMps,
+		initialPoreM3,
+	);
+	const capacity = areaM2 * depthM * porosity;
+	requireValue(
+		areaM2 > 0 &&
+			depthM > 0 &&
+			porosity <= 1 &&
+			Number.isFinite(capacity) &&
+			initialPoreM3 <= capacity,
+		"soil capacity",
+	);
+	const initial = {
+		filmM3: 0,
+		poreM3: initialPoreM3,
+		saturation: capacity ? initialPoreM3 / capacity : 0,
+		rechargeM3: 0,
+		evaporatedM3: 0,
+		infiltratedM3: 0,
+	};
+	return {
+		id,
+		revision: "soil-v1",
+		phase: "integration",
+		config: { ...config },
+		create: () => ({
+			initial,
+			update({ previous, commands, dt }) {
+				const rain = commands[0];
+				if (commands.length !== 1 || typeof rain !== "number")
+					throw RangeError("Expected one direct rainfall depth in mm");
+				const prior = previous[id] as typeof initial;
+				const [
+					filmM3,
+					poreM3,
+					infiltratedM3,
+					rechargeM3,
+					evaporatedM3,
+					saturation,
+				] = soilStep(
+					new Float64Array([
+						areaM2,
+						depthM,
+						porosity,
+						prior.filmM3,
+						prior.poreM3,
+						(rain * areaM2) / 1000,
+						intakeMps,
+						drainMps,
+						evaporationMps * areaM2 * dt,
+						dt,
+					]),
+				);
+				return {
+					filmM3,
+					poreM3,
+					saturation,
+					rechargeM3: prior.rechargeM3 + rechargeM3,
+					evaporatedM3: prior.evaporatedM3 + evaporatedM3,
+					infiltratedM3: prior.infiltratedM3 + infiltratedM3,
+				};
+			},
+		}),
+	};
+}

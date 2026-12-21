@@ -590,7 +590,9 @@ fn friction_v1() {
 /// Effective sphere radius then triangles relative to the sphere center, in metres.
 pub fn surface_depth(input: &[f64]) -> Option<f64> {
     let (&radius, rows) = input.split_first()?;
-    if radius <= 0. || rows.is_empty() || !rows.len().is_multiple_of(9)
+    if radius <= 0.
+        || rows.is_empty()
+        || !rows.len().is_multiple_of(9)
         || !input.iter().all(|x| x.is_finite())
     {
         return None;
@@ -598,26 +600,38 @@ pub fn surface_depth(input: &[f64]) -> Option<f64> {
     type V = [f64; 3];
     let dot = |a: V, b: V| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let sub = |a: V, b: V| -> V { std::array::from_fn(|i| a[i] - b[i]) };
-    let cross = |[x,y,z]: V, [u,v,w]: V| [y*w-z*v,z*u-x*w,x*v-y*u];
+    let cross = |[x, y, z]: V, [u, v, w]: V| [y * w - z * v, z * u - x * w, x * v - y * u];
     let mut nearest = radius;
     for row in rows.chunks_exact(9) {
-        let [a,b,c]: [V;3] = std::array::from_fn(|i| row[3*i..3*i+3].try_into().unwrap());
-        let n = cross(sub(b,a),sub(c,a));
+        let [a, b, c]: [V; 3] = std::array::from_fn(|i| row[3 * i..3 * i + 3].try_into().unwrap());
+        let n = cross(sub(b, a), sub(c, a));
         let norm = n[0].hypot(n[1]).hypot(n[2]);
-        if !norm.is_finite() { return None; }
+        if !norm.is_finite() {
+            return None;
+        }
         let mut inside = norm > 0.;
-        for (p,q) in [(a,b),(b,c),(c,a)] {
-            let edge = sub(q,p);
-            inside &= dot(cross(p,q),n) >= 0.;
-            let length2 = dot(edge,edge);
-            let t = if length2 == 0. {0.} else {(-dot(p,edge)/length2).clamp(0.,1.)};
-            let [x,y,z] = sub(p,edge.map(|x| -t*x));
+        for (p, q) in [(a, b), (b, c), (c, a)] {
+            let edge = sub(q, p);
+            let side = dot(cross(p, q), n);
+            if !side.is_finite() {
+                return None;
+            }
+            inside &= side >= 0.;
+            let length2 = dot(edge, edge);
+            let t = if length2 == 0. {
+                0.
+            } else {
+                (-dot(p, edge) / length2).clamp(0., 1.)
+            };
+            let [x, y, z] = sub(p, edge.map(|x| -t * x));
             let distance = x.hypot(y).hypot(z);
-            if !distance.is_finite() { return None; }
+            if !distance.is_finite() {
+                return None;
+            }
             nearest = nearest.min(distance);
         }
         if inside {
-            nearest = nearest.min(dot(a,n.map(|x| x/norm)).abs());
+            nearest = nearest.min(dot(a, n.map(|x| x / norm)).abs());
         }
     }
     Some(radius - nearest)
@@ -629,6 +643,6 @@ fn surface_depth_v1() {
         let v: Vec<f64> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
         assert!((surface_depth(&v[..10]).unwrap_or(-1.) - v[10]).abs() < 1e-12);
     }
-    assert!(surface_depth(&[1.;9]).is_none());
-    assert!(surface_depth(&[f64::NAN;10]).is_none());
+    assert!(surface_depth(&[1.; 9]).is_none());
+    assert!(surface_depth(&[f64::NAN; 10]).is_none());
 }

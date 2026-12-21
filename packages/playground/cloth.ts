@@ -78,7 +78,7 @@ function show(frame: Frame, pose?: Pose) {
 		maxStrain: number;
 		wetKg: number;
 		seamGapM: number;
-		penetrationM: number;
+		surfacePenetrationM: number;
 	};
 	const attribute = cloth.geometry.attributes.position;
 	s.positions.forEach((p, i) => {
@@ -105,8 +105,8 @@ function show(frame: Frame, pose?: Pose) {
 		(replaying ? "Replay · " : "") +
 			"Seam " +
 			(1000 * s.seamGapM).toFixed(2) +
-			" mm · Clip " +
-			(1000 * s.penetrationM).toFixed(2) +
+			" mm · Surface clip " +
+			(1000 * s.surfacePenetrationM).toFixed(2) +
 			" mm",
 	);
 	renderer.render(scene, camera);

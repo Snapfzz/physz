@@ -1391,3 +1391,23 @@ both directions of SDK transport passed. Replay old scenes at e9a75ef.
 Keep experimental pending independent review by fabric maintainers in
 2027 Q1. No rotating collider, reciprocal sphere impulse, measured fabric
 coefficients or iteration-independent friction claim.
+
+## 2026-12-21 · F50 · Surface depth
+
+Revision 8 at 6b0ee2d reports only vertex depth. Revision 9 adds
+`surfacePenetrationM` and `surfaceOverlapSeconds`. The Playground
+uses surface depth. The aggregate overlap clock includes both metrics.
+For each triangle relative to the sphere, test the projected origin
+against all three oriented half-planes and minimize over its three
+closed segments. Include plane distance only for an interior projection
+on a nondegenerate face. Clamp effective radius minus minimum distance
+at zero. Compare the [point-triangle distance problem](https://github.com/davideberly/GeometricTools/blob/master/GTE/Mathematics/DistPointTriangle.h).
+Independent implementation, no third-party code imported.
+
+At 56d70f0 the [eight geometry controls](../../benchmarks/fixtures/surface-depth-v1.txt)
+passed Rust, C and WASM within 1e-12 m for valid rows. A pinned
+0.6 m grid with effective radius 0.06 m and center offset 0.04 m
+registers 0.02 m for two ticks while vertex depth stays zero. Removing
+the sphere clears the clock. This measures endpoint penetration only.
+No change to response, swept face detection or self-contact. Revisit
+cost and independent geometry checks with fabric maintainers in 2027 Q1.

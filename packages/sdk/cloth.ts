@@ -1,7 +1,7 @@
 import type { Plugin, Value } from "./application.js";
 import {
 	clothMass,
-clothProject,
+	clothProject,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -377,22 +377,38 @@ export function fabricSystem(input: Pattern): Plugin {
 					airKnown: pose.windMps !== null,
 				};
 			}
-const batch=new Float64Array(1+4*(positions.length+constraints.length));
-batch[0]=positions.length;
-batch.set(inverse,1+3*positions.length);
-batch.set(constraints.flat(),1+4*positions.length);
-function project(){
-for(let i=0;i<positions.length;i++)batch.set(positions[i],1+3*i);
-const out=clothProject(batch);
-for(let i=0;i<positions.length;i++)for(let k=0;k<3;k++) positions[i][k]=out[3*i+k];
-}
-function separate(i:number,j:number,size:number){
-const out=clothProject(new Float64Array([2,...positions[i],...positions[j],inverse[i],inverse[j],0,1,size,1]));
-for(let k=0;k<3;k++){
-positions[i][k]=out[k];
-positions[j][k]=out[3+k];
-}
-}
+			const batch = new Float64Array(
+				1 + 4 * (positions.length + constraints.length),
+			);
+			batch[0] = positions.length;
+			batch.set(inverse, 1 + 3 * positions.length);
+			batch.set(constraints.flat(), 1 + 4 * positions.length);
+			function project() {
+				for (let i = 0; i < positions.length; i++)
+					batch.set(positions[i], 1 + 3 * i);
+				const out = clothProject(batch);
+				for (let i = 0; i < positions.length; i++)
+					for (let k = 0; k < 3; k++) positions[i][k] = out[3 * i + k];
+			}
+			function separate(i: number, j: number, size: number) {
+				const out = clothProject(
+					new Float64Array([
+						2,
+						...positions[i],
+						...positions[j],
+						inverse[i],
+						inverse[j],
+						0,
+						1,
+						size,
+						1,
+					]),
+				);
+				for (let k = 0; k < 3; k++) {
+					positions[i][k] = out[k];
+					positions[j][k] = out[3 + k];
+				}
+			}
 			function selfContact(resolve = true) {
 				let depth = 0;
 				const bins = new Map<string, number[]>();
@@ -528,7 +544,7 @@ positions[j][k]=out[3+k];
 								sphere && previousSphere
 									? sub(sphere.center, previousSphere.center)
 									: [0, 0, 0];
-project();
+							project();
 							if (iteration === 3) selfContact();
 							if (sphere && previousSphere) {
 								const row = new Float64Array(23);

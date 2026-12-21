@@ -8,7 +8,7 @@ import {
 import {
 	clothFaces,
 	clothMass,
-clothProject,
+	clothProject,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -479,7 +479,10 @@ for (const line of readFileSync("benchmarks/fixtures/cloth-mass-v1.txt", "utf8")
 	if (!size) assert.throws(run);
 	else assert.deepEqual([...run()], words.slice(n));
 }
-for (const line of readFileSync("benchmarks/fixtures/cloth-project-v1.txt", "utf8")
+for (const line of readFileSync(
+	"benchmarks/fixtures/cloth-project-v1.txt",
+	"utf8",
+)
 	.trim()
 	.split("\n")) {
 	const [n, size, ...words] = line.split(" ").map(Number);

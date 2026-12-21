@@ -1086,3 +1086,12 @@ zero-based triangle triples. Supply 3–4225 vertices and 1–8192 faces.
 The output has 1 + N + 3F doubles for total dry kg, per-vertex kg in
 original order and canonical oriented faces. Pinning affects mobility
 only. Invalid sheets are rejected before a result is published.
+
+### Cloth distance projection
+
+Send finite doubles to `physz_v1_cloth_project` or SDK `clothProject`.
+Supply N (2–4225), N XYZ triples in metres, N nonnegative inverse masses
+in kg⁻¹ and one or more rows (i, j, rest length in metres, stiffness).
+Use distinct zero-based vertex indices, nonnegative lengths and stiffness
+in [0, 1]. Zero inverse mass pins a vertex. Each row sees the previous
+row's result. One pass returns 3N doubles in vertex order.

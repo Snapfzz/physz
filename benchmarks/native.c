@@ -804,6 +804,7 @@ int main(void) {
         count++;
     }
     assert(feof(rows) && count==10);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/cloth-mass-v1.txt","r");
     assert(rows);
     unsigned n_mass, n_out;

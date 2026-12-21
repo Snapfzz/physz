@@ -1502,3 +1502,18 @@ has area 6 m² and assigns 2 kg per vertex. The native short-buffer
 control preserves caller output. Run the candidate suite. These checks
 do not establish measured material properties. Fabric maintainers revisit
 calibration, timing and constraint assembly in 2027 Q1.
+
+## 2026-12-21 · F48 · Rust distance pass
+
+Revision 14 (1f7b91c) moves the ordered projection from SDK revision 13
+(8732d49) into Rust. The method follows [Müller et al., Position Based
+Dynamics](https://www.sciencedirect.com/science/article/pii/S1047320307000065).
+The coincident-point +Z fallback is a local convention. The SDK still
+assembles constraints, searches for contacts and advances the simulation.
+
+Ten [shared cases](../../benchmarks/fixtures/cloth-project-v1.txt) require
+exact outputs or rejection, including unequal masses, pins, seams and
+an invalid second row. Rust and Math.hypot can round differently on
+general trajectories. These checks establish neither convergence nor
+fabric calibration. Fabric maintainers should revisit mesh refinement
+in Q1 2027. For a regression, restore the matching SDK and core at 8732d49.

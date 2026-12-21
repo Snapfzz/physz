@@ -351,12 +351,35 @@ function reset(again = false) {
 	status();
 	present();
 }
-function advance() {
-	const input = replay ? record[tick] : inputs();
-	if (!input) return;
+// Recreate private WASM handles only on failure. The playground has no commit
+// listeners and schedules commands for the next tick only.
+function recover() {
+	const before = app.readState();
+	const log = app.recording();
+	const priorBody = body;
+	const restored = create();
+	try {
+		if (restored.recording().identity !== log.identity)
+			throw Error("World configuration changed");
+		let cursor = 0;
+		for (let i = 1; i <= before.tick; i++) {
+			while (log.commands[cursor]?.tick === i)
+				restored.enqueue(log.commands[cursor++]);
+			restored.step();
+		}
+		if (JSON.stringify(restored.readState()) !== JSON.stringify(before))
+			throw Error("Recovery diverged at tick " + before.tick);
+	} catch (error) {
+		body = priorBody;
+		restored.dispose();
+		throw error;
+	}
+	const failed = app;
+	app = restored;
+	failed.dispose();
+}
+function simulate(input: Input, wind: number, dx: number) {
 	const next = tick + 1;
-	const remaining = input.actions.includes("gust") ? 90 : gust;
-	const wind = remaining > 0 ? 4 : input.wind;
 	const rainMm = input.rain / hz / 3600;
 	for (const action of input.actions) {
 		if (action !== "gust")
@@ -379,7 +402,6 @@ function advance() {
 		},
 	});
 	app.enqueue({ tick: next, target: "pot", value: input.heat });
-	const dx = 0.14 * Math.sin(tick / 80);
 	app.enqueue({
 		tick: tick + 1,
 		target: "cloth",
@@ -393,7 +415,34 @@ function advance() {
 			exposure: { rainKg: rainMm, heatJ: 0 },
 		}),
 	});
-	const frame = app.step();
+	return app.step();
+}
+function advance() {
+	const input = replay ? record[tick] : inputs();
+	if (!input) return;
+	const remaining = input.actions.includes("gust") ? 90 : gust;
+	const wind = remaining > 0 ? 4 : input.wind;
+	const dx = 0.14 * Math.sin(tick / 80);
+	let frame: ReturnType<typeof simulate>;
+	try {
+		frame = simulate(input, wind, dx);
+	} catch (error) {
+		playing = false;
+		debt = 0;
+		actions = [];
+		status();
+		try {
+			recover();
+		} catch (recovery) {
+			throw new AggregateError(
+				[error, recovery],
+				"World recovery failed. Reset required.",
+			);
+		}
+		throw error;
+	}
+	text("error", "");
+
 	tick = frame.tick;
 	if (!replay) record.push(input);
 	actions = [];
@@ -515,7 +564,7 @@ renderer.setAnimationLoop((now) => {
 		playing = false;
 		status();
 		text("error", String(error));
-		throw error;
+		present();
 	}
 });
 audit(() => {

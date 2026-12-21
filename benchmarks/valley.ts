@@ -152,6 +152,73 @@ try {
 	);
 	assert.equal(await page.textContent("#error"), "");
 	assert.deepEqual(await snapshot(), first);
+	// Fail precisely at frame publication after both private handles advanced.
+	// Keep fault injection in the browser test, outside the shipped SDK.
+	const recovered = await page.evaluate(() => {
+		const click = (id: string) => document.getElementById(id)!.click();
+		const rain = document.getElementById("rain") as HTMLInputElement;
+		rain.value = "60";
+		const freeze = Object.freeze;
+		let injected = false;
+		try {
+			Object.freeze = new Proxy(freeze, {
+				apply(target, self, args) {
+					const candidate = args[0];
+					if (
+						!injected &&
+						candidate?.tick === 16 &&
+						candidate.state?.motion?.point &&
+						Array.isArray(candidate.events)
+					) {
+						injected = true;
+						throw Error("Injected publication fault");
+					}
+					return Reflect.apply(target, self, args);
+				},
+			});
+			click("throw");
+			click("hit");
+			click("step");
+		} finally {
+			Object.freeze = freeze;
+		}
+		return injected;
+	});
+	assert.equal(recovered, true);
+	assert.match(await page.textContent("#error"), /Fault in commit at tick 16/);
+	assert.deepEqual(await snapshot(), first);
+	const consistent = await page.evaluate(() => {
+		const click = (id: string) => document.getElementById(id)!.click();
+		const frames: string[] = [];
+		const freeze = Object.freeze;
+		try {
+			Object.freeze = new Proxy(freeze, {
+				apply(target, self, args) {
+					const candidate = args[0];
+					if (
+						candidate?.tick === 16 &&
+						candidate.state?.motion?.point &&
+						Array.isArray(candidate.events)
+					)
+						frames.push(JSON.stringify(candidate));
+					return Reflect.apply(target, self, args);
+				},
+			});
+			click("step");
+			click("replay");
+			for (let i = 0; i < 16; i++) click("step");
+		} finally {
+			Object.freeze = freeze;
+		}
+		return frames.length === 2 && frames[0] === frames[1];
+	});
+	assert.equal(
+		consistent,
+		true,
+		"Recovered frame differs from uninterrupted replay",
+	);
+	assert.equal(await page.textContent("#error"), "");
+	assert.match((await snapshot()).join(" "), /TICK 16 /);
 	assert.deepEqual(errors, []);
 } finally {
 	await browser.close();

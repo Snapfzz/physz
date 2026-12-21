@@ -1232,3 +1232,37 @@ cavitation or air entrainment. This comparison cannot isolate their effects.
 Keep physical acceptance open. Channel maintainers should compare added
 mass and drag models on independent trajectories before promotion in the
 next review (2027 Q1). No solver change.
+
+## 2026-12-21 · F77 SCALE-4 · Cavity pressure comparison
+
+At 97e6127 rerun the preceding Rust test. Following
+[Aristoff et al., equations 2–4 and Fig. 4](https://thales.mit.edu/bush/wp-content/uploads/2012/04/Aristoff-PoF.pdf#page=5),
+assume an air cavity attached at the equator and constant coefficients
+during descent. Integrate the depth-dependent pressure and signed
+quadratic resistance by explicit midpoint. Use the paper's plotted
+coefficients as switches. This comparison uses an alternative initial
+condition at center crossing, conserving downward momentum when a
+stationary fluid mass is picked up instantly, v = 2.17 D/(D + Cm).
+That assumption differs from their equation 8. The added-mass switch
+changes both crossing speed and subsequent inertia. The comparison
+does not identify those effects separately. The early force sensitivity
+reported in [The water entry of a sphere in a jet](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/water-entry-of-a-sphere-in-a-jet/B0B55BB4F28679B93BDB2952188B741C)
+motivates testing entry conditions separately. Its jet configuration
+provides no validation for these coefficients in still water.
+
+Depth in cm at 60 ms, 2 kHz. All four alternatives include cavity pressure.
+The 1 kHz and 2 kHz estimates differ by less than 0.01 cm per case.
+
+| D | Approx. measured | Guided | Pressure only | + Cm 0.25 | + Cd 0.07 | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.86 | 7.3 | 13.07 | 8.961 | 7.701 | 7.939 | 7.125 |
+| 1.14 | 8.4 | 13.57 | 10.247 | 8.918 | 9.303 | 8.330 |
+| 2.30 | 10.8 | 14.36 | 12.420 | 11.371 | 11.772 | 10.878 |
+| 7.86 | 14.2 | 14.90 | 14.069 | 13.653 | 13.829 | 13.434 |
+
+Keep test-only. Both terms reduce absolute error for three central
+estimates and increase it for steel by about 0.07 cm relative to guided.
+Plot resolution limits this comparison. The source trajectories informed
+the coefficients. No independent validation, cavity closure, reaction
+transfer or post-pinch model. No imported code. Channel maintainers
+revisit in 2027 Q1 with independent crossing velocities and trajectories.

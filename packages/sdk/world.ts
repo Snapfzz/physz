@@ -58,10 +58,12 @@ export type Simulation = Header & {
 	modules: { provider: Provider; config: Record<string, never> }[];
 	links?: Link[];
 	parcelLedger?: string[];
+	region?: string[];
 };
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
+	| { exchanges: string[] }
 	| {
 			basin: {
 				parcel: string;
@@ -321,6 +323,7 @@ type Snapshot = {
 	links: Link[];
 	serial: number;
 	parcels?: Record<string, string[]>;
+	regionPlan?: string[];
 };
 
 function ledgerWords(values: string[]) {
@@ -442,7 +445,7 @@ function prepare(input: Simulation) {
 	keys(
 		w,
 		"$",
-		"schemaVersion id profile mode entities modules clock links parcelLedger",
+		"schemaVersion id profile mode entities modules clock links parcelLedger region",
 	);
 	requireAt(w.mode === "simulation", "mode");
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
@@ -481,9 +484,17 @@ function prepare(input: Simulation) {
 	);
 	const packed =
 		w.parcelLedger === undefined ? null : ledgerWords(w.parcelLedger);
+	const region = w.region === undefined ? null : ledgerWords(w.region);
+	requireAt(!region || (packed && dispatch === "fixed"), "region");
+	const schedule = region && BigInt64Array.from([BigInt(hz), ...region]);
 	if (packed) {
 		try {
-			createParcelLedger(packed).free();
+			const ledger = createParcelLedger(packed);
+			try {
+				if (schedule) initial.regionPlan = Array.from(ledger.regional(schedule), String);
+			} finally {
+				ledger.free();
+			}
 		} catch (cause) {
 			throw TypeError("Invalid world input at parcelLedger", { cause });
 		}
@@ -537,8 +548,13 @@ function prepare(input: Simulation) {
 			keys(
 				c,
 				"edit",
-				"insert connect disconnect remove replace with convert basin",
+				"insert connect disconnect remove replace with convert basin exchanges",
 			);
+			if ("exchanges" in c) {
+				keys(c, "edit", "exchanges");
+				requireAt(schedule && ledgerWords(c.exchanges).length > 0, "edit.exchanges");
+				continue;
+			}
 			if ("basin" in c) {
 				keys(c, "edit", "basin");
 				keys(c.basin, "edit.basin", "parcel owner geometry receiver");
@@ -635,7 +651,7 @@ function prepare(input: Simulation) {
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: packed ? "5" : "4",
+			revision: schedule ? "6" : packed ? "5" : "4",
 			phase: "integration",
 			config,
 			create() {
@@ -697,12 +713,22 @@ function prepare(input: Simulation) {
 									),
 								];
 							});
+							if (schedule) {
+								const batches = (changes as Edit[]).flatMap((edit) =>
+									"exchanges" in edit ? [edit.exchanges] : [],
+								);
+								requireAt(batches.length === 1, "region.batch");
+								const net = ledger.regional(schedule, ledgerWords(batches[0]));
+								for (let i = 0; i < net.length; i += 22)
+									rows.push(Array.from(net.subarray(i, i + 22), String));
+							}
 							const words = ledgerWords([
 								String(tick - 1),
 								String(tick),
 								...rows.flat(),
 							]);
 							const result = ledger.commit(words);
+							if (schedule) s.regionPlan = Array.from(ledger.regional(schedule), String);
 							const parcels = prior.parcels!;
 							s.parcels = rows.length ? { ...parcels } : parcels;
 							for (const [i, row] of rows.entries()) {

@@ -159,6 +159,9 @@ export function createParcelLedger(initial: BigInt64Array) {
 		read(parcel: bigint): BigInt64Array {
 			return ledger.read(id(parcel));
 		},
+		regional(config: BigInt64Array, samples?: BigInt64Array): BigInt64Array {
+			return ledger.regional(config, samples);
+		},
 		route(ids: BigInt64Array, geometry: Float64Array): BigInt64Array {
 			return ledger.route(ids, geometry);
 		},

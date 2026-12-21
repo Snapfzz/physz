@@ -232,6 +232,10 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
+    pub fn regional(&self, config: &[i64], samples: Option<Vec<i64>>) -> Result<Vec<i64>, String> {
+        self.0.regional(config,samples.as_deref()).ok_or_else(|| "Unresolved regional exchange".into())
+    }
+
     pub fn route(&self, ids: &[i64], geometry: &[f64]) -> Result<Vec<i64>, String> {
         self.0
             .route(ids, geometry)

@@ -453,3 +453,19 @@ first. The surface starts at rest. Point queries do not apply forces.
 Use this state directly instead of applying the same field again via
 `pressureWaves`. This one-way forcing does not remove work from an
 atmospheric reservoir. Omitting the option preserves field-only replay.
+
+### Periodic pressure work
+
+Use `periodicPressure` from `@snapfzz/physz/bindings.js` for a rectangular
+periodic domain. Pass a Float64Array with width and length in metres,
+fractional carry in µJ (initially zero), step seconds and viscosity in m²/s.
+Append nine values per band. Supply signed integer x and z harmonic indices,
+pressure scale in Pa, normalized cosine and sine coefficients, then the
+cosine height and speed followed by the sine height and speed in SI units.
+
+After the two budget rows per band, read the last two values as signed
+whole µJ into water and next fractional carry. Submit the whole amount
+once in the energy slot of a matching regional window. Only advance
+the heights, velocities and carry after the ledger commits. Persist them
+alongside the recording to resume forcing. World replay reuses recorded
+transfers. It does not reconstruct the external field or its energy supply.

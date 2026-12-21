@@ -277,6 +277,8 @@ PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out,
 PhysZStatus physz_v1_pressure_budget(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* dt, nu, then kx,kz,sd Pa,a,b,cos h/v,sin h/v. Two budget rows per band. */
 PhysZStatus physz_v1_spectral_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Prefix width, length (m), carry (uJ). Integer harmonics replace kx,kz. Append net uJ and carry. */
+PhysZStatus physz_v1_periodic_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Age s, viscosity m²/s, impulse N s, width m, dr m, count, dk rad/m, bands, angles. Output height m and slope per radius. */
 PhysZStatus physz_v1_ripple(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Liquid kg/m3, direct m3, then increasing (diameter mm, relative arrival count)

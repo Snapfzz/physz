@@ -39,6 +39,7 @@ import {
 	observed_elevation,
 	observed_transition,
 	ParcelLedger,
+	periodic_pressure,
 	pressure,
 	pressure_budget,
 	profile_gravity,
@@ -449,3 +450,6 @@ export const sampleField: (input: Float64Array) => Float64Array = field_sample;
 
 export const spectralPressure: (input: Float64Array) => Float64Array =
 	spectral_pressure;
+
+export const periodicPressure: (input: Float64Array) => Float64Array =
+	periodic_pressure;

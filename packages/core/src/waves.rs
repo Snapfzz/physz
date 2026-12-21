@@ -199,6 +199,53 @@ pub fn spectral_pressure(input: &[f64]) -> Option<Vec<f64>> {
     pressure_budget(&rows)
 }
 
+/// Width, length (m), prior fractional µJ, then spectral_pressure input
+/// with signed integer harmonics instead of rad/m. Append signed whole µJ
+/// into the water and the next fractional carry to the per-mode budgets.
+pub fn periodic_pressure(input: &[f64]) -> Option<Vec<f64>> {
+    let (&[width, length, carry], data) = input.split_first_chunk::<3>()?;
+    let area = width * length;
+    if width <= 0. || length <= 0. || !area.is_normal() || carry.abs() > 0.5 {
+        return None;
+    }
+    let mut modes = data.to_vec();
+    for band in modes.get_mut(2..)?.chunks_exact_mut(9) {
+        for (index, extent) in band[..2].iter_mut().zip([width, length]) {
+            if index.fract() != 0. || index.abs() > i32::MAX as f64 {
+                return None;
+            }
+            *index = TAU * *index / extent;
+        }
+    }
+    let mut result = spectral_pressure(&modes)?;
+    let work: f64 = result.chunks_exact(6).map(|row| row[4]).sum();
+    let amount = (work * area * 1e6) + carry;
+    if !amount.is_finite() || amount.abs() >= (1_u64 << 52) as f64 {
+        return None;
+    }
+    let whole = amount.round_ties_even();
+    result.extend([whole, amount - whole]);
+    Some(result)
+}
+
+#[test]
+fn periodic_work() {
+    let mut input = [
+        TAU, TAU, 0.25, 0.01, 1e-6, 3., 4., 2., 0.5, -1., 0., 0., 0., 0.,
+    ];
+    let out = periodic_pressure(&input).unwrap();
+    assert_eq!(out.len(), 14);
+    assert!(out[12] > 0. && out[13].abs() <= 0.5);
+    let expected = (out[6] - 0.5 * out[0]) * TAU * TAU * 1e6 + 0.25;
+    assert!((out[12] + out[13] - expected).abs() < 1e-10);
+    for (i, bad) in [(0, 0.), (2, 0.51), (5, 1.5), (6, f64::NAN)] {
+        let old = input[i];
+        input[i] = bad;
+        assert!(periodic_pressure(&input).is_none());
+        input[i] = old;
+    }
+}
+
 #[test]
 fn spectral_pressure_control() {
     let mut rows = vec![0.01, 1e-6, 3., 4., 2., 0.5, -1., 0., 0., 0., 0.];

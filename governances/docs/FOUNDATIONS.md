@@ -47,6 +47,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F99 / PROCESS-2 · [C ABI regional control](../../benchmarks/native.c) rejects duplicate windows and repeated commits, preserves receipts and checks ±875,000 µJ per tick for 30 ticks.
 - [x] F99 / PROCESS-2 · Compare pressureWaveBudget with separate work and loss integrals and check native short buffers.
 - [x] F99 / PROCESS-2 · Restore pressureWaves with pending reversal, verify free decay and preserve state and pending commands on invalid input.
+- [x] F99 · Check 60 signed periodic pressure transfers, fractional carry, zero net ledger change and replay in [World](../../benchmarks/world.ts).
 - [x] F98–F99 · Compare spectral pressure with direct per-mode budgets, changed mean, point sampling and restored application frames. One-way forcing only.
 - [x] F99 / PROCESS-2 · Verify [pressure work](RESEARCH.md#f99-pressure-work) and viscous loss on two WASM modes through reversal and free decay.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.

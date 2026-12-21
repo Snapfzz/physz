@@ -12,6 +12,7 @@ import {
 	entityProviders,
 	flightBatch,
 	motionPairs,
+	periodicPressure,
 	registryEdit,
 	routeRegions,
 	slopeBalance,
@@ -1754,6 +1755,61 @@ try {
 	assert.deepEqual(regionalWorld.step([{ exchanges: first }]), frames[0]);
 } finally {
 	regionalWorld.dispose();
+}
+
+// One air-to-water pressure work transfer per world tick.
+const pressureInput = {
+	...regionalInput,
+	region: "1 1 1 9 10 1 1".split(" "),
+};
+const pressureWorld = createWorld(pressureInput);
+try {
+	const side = 2 * Math.PI;
+	const data = new Float64Array([
+		side,
+		side,
+		0,
+		1 / 30,
+		1e-6,
+		3,
+		4,
+		2,
+		0.5,
+		-1,
+		0,
+		0,
+		0,
+		0,
+	]);
+	let joules = 0;
+	let returned = false;
+	const history = [];
+	for (let tick = 0; tick < 60; tick++) {
+		const plan = (
+			pressureWorld.readState().state.entities as { regionPlan: string[] }
+		).regionPlan;
+		assert.equal(plan.length, 9);
+		const step = periodicPressure(data);
+		const work = step[12];
+		returned ||= work < 0;
+		const exchanges = [...plan, "1", "0", String(work), "0", "0", "0"];
+		const frame = pressureWorld.step([{ exchanges }]);
+		history.push(frame);
+		joules += (step[4] + step[10]) * side * side;
+		const { parcels } = frame.state.entities as {
+			parcels: Record<string, string[]>;
+		};
+		const credit = Number(parcels["10"][6]);
+		assert.equal(Number(parcels["9"][6]) + credit, 0);
+		assert(Math.abs(credit + step[13] - joules * 1e6) < 1e-7);
+		assert(Math.abs(step[13]) <= 0.5);
+		data[2] = step[13];
+		data.set([step[0], step[1], step[6], step[7]], 10);
+	}
+	assert(returned);
+	verifyWorldReplay(pressureInput, pressureWorld.recording(), history);
+} finally {
+	pressureWorld.dispose();
 }
 
 const irradiated: Simulation = {

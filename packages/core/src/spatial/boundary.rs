@@ -258,3 +258,45 @@ fn page_directory() {
     hit.push(7, &[(4, ball(6.))]).unwrap();
     assert_eq!(hit.finish().unwrap(), [[2, 4]]);
 }
+
+#[test]
+fn page_directory_against_integer_grid() {
+    // Two spheres per page, with tangent neighbors on all three axes.
+    let point = |i: usize| [i % 12, i / 12 % 6, i / 72].map(|v| 2 * v as i32);
+    let rows: Vec<_> = (0..432)
+        .map(|i| {
+            let [x, y, z] = point(i).map(f64::from);
+            [x, y, z, 1.]
+        })
+        .collect();
+    let pages: Vec<_> = rows
+        .chunks_exact(2)
+        .enumerate()
+        .map(|(i, page)| SpherePage::new(3, i as u32, page).unwrap())
+        .collect();
+    let mut expected = Vec::new();
+    for i in 0..rows.len() {
+        for j in i + 1..rows.len() {
+            let d2: i32 = (0..3).map(|k| (point(i)[k] - point(j)[k]).pow(2)).sum();
+            if i / 2 != j / 2 && d2 <= 4 {
+                expected.push([i as u32 + 1, j as u32 + 1]);
+            }
+        }
+    }
+    let candidates = SpherePage::candidates(3, &pages, 3000).unwrap();
+    assert!(candidates.len() < pages.len() * (pages.len() - 1) / 2);
+    let mut actual = Vec::new();
+    for [a, b] in candidates {
+        let ids = [2 * a + 1, 2 * a + 2];
+        let i = 2 * a as usize;
+        let j = 2 * b as usize;
+        let mut scan = pages[a as usize]
+            .scan(&ids, &rows[i..i + 2], &pages[b as usize], 4)
+            .unwrap();
+        scan.push(3, &[(2 * b + 1, rows[j])]).unwrap();
+        scan.push(3, &[(2 * b + 2, rows[j + 1])]).unwrap();
+        actual.extend(scan.finish().unwrap());
+    }
+    actual.sort_unstable();
+    assert_eq!(actual, expected);
+}

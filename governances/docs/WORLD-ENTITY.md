@@ -308,7 +308,15 @@ per region. Errors leave the output untouched.
 
 ### Streamed sphere boundaries
 
-Rust hosts schedule each unordered region pair once. Build
+At commit, retain a `SpherePage::new(tick, key, spheres)` summary per
+nonempty page. Pass the complete directory in increasing key order to
+`SpherePage::candidates(tick, pages, limit)`. Load each returned pair once.
+The lower key calls `scan(generations, local, neighbor, contact_limit)`.
+The candidate budget counts page pairs, including false positives.
+The separate contact budget applies per scan. Rebuild metadata whenever
+membership or geometry changes. The directory cannot detect missing pages.
+
+For a pair already selected by the host, skip the directory. Build
 `physz_core::spatial::BoundaryScan::new(tick, ids, local, expected_remote, limit)`
 from ascending nonzero generations and matching [x, y, z, radius] rows in metres.
 Call `push(tick, page)` with (generation, sphere) entries in strictly increasing
@@ -317,7 +325,7 @@ to consume the scan. Incomplete scans return None. Each sorted pair names
 the lower generation first for routing. Only local indexing and accepted
 pairs persist between pages.
 
-The host supplies a complete neighbor list and accurate counts. A count
+Direct scans require a complete host neighbor list and accurate counts. A count
 cannot detect a substituted valid generation. This snapshot query covers
 cross-region contacts only. Local overlaps, swept motion, responses and
 loading policy remain separate.

@@ -889,3 +889,20 @@ against squared integer distances, with pages of 1, 17 and 171 rows.
 Require identical sorted output at exact capacity. Reproduce with
 `cargo test -p physz-core streamed_`. Spatial maintainers retain pending
 review for floating-point extremes, independent replication and host parity.
+
+## 2026-12-21 · F76 · Experimental sphere page discovery
+
+At 72c4935 hosts selected neighboring pages manually. Reviewed Hubbard,
+[Approximating Polyhedra with Spheres for Time-Critical Collision Detection](https://fab.cba.mit.edu/classes/865.18/design/optimization/spheres.pdf),
+1996, for hierarchical bounding spheres. Here one enclosing sphere per
+page filters I/O. Always refine candidates with the original geometry.
+No code or data imported. The midpoint of the center ranges anchors a
+bound in metres. Add each radius to the L1 center offset, rounding nonzero
+terms outward. Reject unrepresentable bounds. Long or sparse pages can
+overfetch. This bound covers only the committed instant.
+
+Run `cargo test -p physz-core page_directory`. Require exact cross-page
+contacts against squared integer distances on 432 spheres in 216 pages,
+including tangent pairs, and reject stale ticks and budget overflow.
+Spatial maintainers retain pending review for numerical extremes,
+corrections, independent replication and host parity in 2027 Q1.

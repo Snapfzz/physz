@@ -99,11 +99,11 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB-1, WEB-2, WEB-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Clean offline ESM consumer creates, steps, reads and disposes a world. Retry failed WASM initialization without a second loop |
+| F14 | Load the typed WASM package in a clean web app | F06,F13 | WEB-1, WEB-2, WEB-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Clean offline ESM consumer creates, steps, reads and disposes a world. [Offline retry](../../benchmarks/results/sdk-browser-offline-v1-781c2f6.json) passed both initializers on three engines after module preload. Cold navigation and WebGL remain separate. |
 | F15 | Render thermal state in Three.js | F14 | HOST-1 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Playground renders SDK snapshots. Verify parent transforms, axis round trips and headless replay equivalence |
 | F16 | Compare the Basic Science scene with theory | F15 | HOST-2 | [Locally verified](../runbooks/RB-002-candidate.md) · Static, paused and live modes, chart and cleanup |
 | F17 | Feed Orbit cargo contacts into PhysZ | F14 | HOST-3 | [Locally verified](../runbooks/RB-002-candidate.md) · Existing Cannon motion tests and heat-on-contact trace |
-| F18 | Enforce runtime and distribution budgets | F16,F17 | PERF-1, PERF-2, PERF-3 | [Delivery review open](../runbooks/RB-002-candidate.md#thermal-initialization-at-115a63c) · Full tick samples, memory, five-file thermal budget and [browser delivery](../../benchmarks/results/sdk-browser-load-v1-472f117.json). [Distribution inventory](../../benchmarks/results/sdk-distribution-v1-115a63c.json) awaits baseline review |
+| F18 | Enforce runtime and distribution budgets | F16,F17 | PERF-1, PERF-2, PERF-3 | [Delivery review open](../runbooks/RB-002-candidate.md#thermal-initialization-at-115a63c) · [Full SDK growth review](../runbooks/RB-002-candidate.md#browser-recheck-at-781c2f6) remains open. Full tick samples, memory, five-file thermal budget and [browser delivery](../../benchmarks/results/sdk-browser-load-v1-472f117.json). [Distribution inventory](../../benchmarks/results/sdk-distribution-v1-115a63c.json) awaits baseline review |
 | F19 | Validate a candidate distribution offline | F18 | REL-1, REL-2, REL-3, REL-4 | [Locally verified](../runbooks/RB-002-candidate.md) · Locked build, dependency notices, migration and rollback rehearsal. [Offline install and reinstall](../../benchmarks/candidate.ts) exercise thermal, World v2 and gauge-independent storage at e060f77 |
 
 ## Native hosts and mechanics

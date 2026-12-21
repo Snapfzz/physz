@@ -1,0 +1,144 @@
+{
+  "protocol": "sdk-browser-offline-v1",
+  "schema": 1,
+  "version": "0.0.1",
+  "sha": "781c2f68fe90bb1019f326e0213bd95fc2b0e15a",
+  "dirty": false,
+  "timestamp": "2026-12-21T11:07:51.224Z",
+  "runtime": "v26.14.0",
+  "playwright": "1.66.1",
+  "platform": "darwin",
+  "arch": "arm64",
+  "samples": 1,
+  "results": [
+    {
+      "engine": "chromium",
+      "offlineRequests": 0,
+      "recovered": true,
+      "version": "161.0.8219.4",
+      "entry": "initialize",
+      "files": [
+        "/bindings.js",
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/linkbytes.js",
+        "/links.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 323922,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "chromium",
+      "offlineRequests": 0,
+      "recovered": true,
+      "version": "161.0.8219.4",
+      "entry": "initializeThermal",
+      "files": [
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 97304,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "firefox",
+      "offlineRequests": 0,
+      "recovered": true,
+      "version": "162.0.1",
+      "entry": "initialize",
+      "files": [
+        "/bindings.js",
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/linkbytes.js",
+        "/links.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 323922,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "firefox",
+      "offlineRequests": 0,
+      "recovered": true,
+      "version": "162.0.1",
+      "entry": "initializeThermal",
+      "files": [
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 97304,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "webkit",
+      "offlineRequests": 0,
+      "recovered": true,
+      "version": "27.2",
+      "entry": "initialize",
+      "files": [
+        "/bindings.js",
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/linkbytes.js",
+        "/links.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 323922,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    },
+    {
+      "engine": "webkit",
+      "offlineRequests": 0,
+      "recovered": true,
+      "version": "27.2",
+      "entry": "initializeThermal",
+      "files": [
+        "/bridge.js",
+        "/embedded.js",
+        "/index.js",
+        "/preset.js",
+        "/runtime.js"
+      ],
+      "bytes": 97304,
+      "values": [
+        1,
+        349.8336108027262,
+        250.16638919727384
+      ]
+    }
+  ]
+}

@@ -60,3 +60,24 @@ For legacy water property review run `bun run water:check`. Both the Rust
 default and standalone TypeScript reference must meet the property limits.
 The candidate separately reports SDK measurements for both profiles.
 Passing the experimental profile does not waive the default profile failure.
+
+### Browser recheck at 781c2f6
+
+The [HTTP run](../../benchmarks/results/sdk-browser-load-v1-781c2f6.json)
+and [offline retry](../../benchmarks/results/sdk-browser-offline-v1-781c2f6.json)
+passed Chromium, Firefox and WebKit on Darwin arm64. Follow the
+[offline protocol](../../benchmarks/README.md#browser-offline-initialization).
+The first harness selected a fixed clock for elapsed calls and returned
+MixedMode. The corrected harness uses a one-tick elapsed cap throughout.
+No offline requests occurred after preload. This checks recovery from
+incompatible thermal bytes, not missing ESM modules or graphics support.
+
+Against the [historical sample](../../benchmarks/results/sdk-browser-load-v1-472f117.json),
+the identical full module set grew from 194814 to 323922 gzip bytes
+(+66.3%). Thermal-only grew from 97125 to 97304 (+0.18%). Subtracting
+the thermal path attributes 128929 of 129108 additional bytes to
+bindings.js, links.js and linkbytes.js together. The [file inventory](../../benchmarks/results/sdk-load-v1-781c2f6.json)
+measures linkbytes.js alone at 219213 gzip bytes in the new build.
+Keep distribution review open. The historical sample is unapproved.
+The five-file budget cannot certify this eight-file path. Evaluate
+separating mechanics bindings by consumer before setting ceilings.

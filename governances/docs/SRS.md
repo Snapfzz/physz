@@ -34,7 +34,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 ### WEB · F14
 
 - WEB-1. A consumer shall be able to load the ESM package with typed declarations and its matching WASM artifact, offline and without a Rust toolchain. Initialization shall resolve before use. Missing or incompatible artifacts shall produce a recoverable error.
-- WEB-2. The public surface shall support creation, command submission, elapsed-time or single-step advance, read-only state, event delivery, reset and disposal. Test a clean consumer build and a failed load followed by retry. No implicit network access or additional render loop.
+- WEB-2. The public surface shall support creation, command submission, elapsed-time or single-step advance, read-only state, event delivery, reset and disposal. Test a clean consumer build and a failed load followed by retry. In each [offline browser case](../../benchmarks/README.md#browser-offline-initialization), preload the module graph, disable network access, reject incompatible bytes and retry with embedded WASM in the same document. Verify contact event delivery, reset and first-step temperature parity without further requests. No implicit network access or additional render loop.
 - WEB-3. Host adapters shall batch state transfer, refresh stale memory views after WASM growth and release callbacks on teardown. A frame shall not require per-body JSON serialization.
 
 ## 3. Functional behavior

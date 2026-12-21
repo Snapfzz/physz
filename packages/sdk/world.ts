@@ -115,7 +115,7 @@ export type Edit =
 				percolationMg: string;
 				aquiferCapacityMg: string;
 				flowMg?: string;
- channel?:{lengthM:number;widthM:number;manningN:number};
+				channel?: { lengthM: number; widthM: number; manningN: number };
 				reachMm: string;
 				outletMm: string;
 			};
@@ -822,14 +822,22 @@ function prepare(input: Simulation) {
 					"catchment",
 					"parcels capacityMg fieldMg intakeMg percolationMg aquiferCapacityMg flowMg reachMm outletMm channel",
 				);
-				const channel=c.catchment.channel;
-requireAt((channel===undefined)!==(c.catchment.flowMg===undefined),"catchment.flow");
-if(channel!==undefined){
-keys(channel,"catchment.channel","lengthM widthM manningN");
-for(const value of [channel.lengthM,channel.widthM,channel.manningN])positive(value,"catchment.channel");
-requireAt(dispatch==="fixed","catchment.clock");
-}
-requireAt(
+				const channel = c.catchment.channel;
+				requireAt(
+					(channel === undefined) !== (c.catchment.flowMg === undefined),
+					"catchment.flow",
+				);
+				if (channel !== undefined) {
+					keys(channel, "catchment.channel", "lengthM widthM manningN");
+					for (const value of [
+						channel.lengthM,
+						channel.widthM,
+						channel.manningN,
+					])
+						positive(value, "catchment.channel");
+					requireAt(dispatch === "fixed", "catchment.clock");
+				}
+				requireAt(
 					packed &&
 						Array.isArray(c.catchment.parcels) &&
 						c.catchment.parcels.length === 10,
@@ -1053,7 +1061,23 @@ requireAt(
 												a.intakeMg,
 												a.percolationMg,
 												a.aquiferCapacityMg,
-												a.channel?String(ledger.manning(ledgerWords([a.parcels[6],a.reachMm,a.outletMm]),new Float64Array([a.channel.lengthM,a.channel.widthM,a.channel.manningN]),hz)):a.flowMg!,
+												a.channel
+													? String(
+															ledger.manning(
+																ledgerWords([
+																	a.parcels[6],
+																	a.reachMm,
+																	a.outletMm,
+																]),
+																new Float64Array([
+																	a.channel.lengthM,
+																	a.channel.widthM,
+																	a.channel.manningN,
+																]),
+																hz,
+															),
+														)
+													: a.flowMg!,
 												a.reachMm,
 												a.outletMm,
 											]),

@@ -232,8 +232,10 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
-    pub fn manning(&self,ids:&[i64],geometry:&[f64],hz:u32)->Result<i64,String>{
-        self.0.manning(ids,geometry,hz).ok_or_else(||"Unresolved Manning discharge".into())
+    pub fn manning(&self, ids: &[i64], geometry: &[f64], hz: u32) -> Result<i64, String> {
+        self.0
+            .manning(ids, geometry, hz)
+            .ok_or_else(|| "Unresolved Manning discharge".into())
     }
 
     pub fn catchment(&self, words: &[i64]) -> Result<Vec<i64>, String> {

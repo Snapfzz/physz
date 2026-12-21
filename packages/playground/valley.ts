@@ -361,8 +361,9 @@ export function valley(
 	}
 	for (const x of [-0.36, 0.36]) beam(x, 0.67, 0, 0.036, 1.34);
 	beam(0, 1.32, 0, 0.76, 0.035);
-	beam(0, 1.16, 0, 0.016, 0.32);
+	beam(0, 1.215, 0, 0.016, 0.21);
 	const pot = object(part("kettle"), 0x333b40, 0, 0.84, 0);
+	for (const id of ["handle", "spout"]) object(part(id), 0x34332f, 0, 0.84, 0);
 	pot.material.metalness = 0.55;
 	const rainGeo = new T.BufferGeometry();
 	const streaks = [];

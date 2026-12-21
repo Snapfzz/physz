@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 const dir = import.meta.dir;
 await mkdir("dist", { recursive: true });
 for (const [name, entry, template] of [
+	["world", "world", "world"],
 	["playground", "app", "index"],
 	["elements", "elements", "elements"],
 	["throw", "throw", "throw"],
@@ -28,7 +29,7 @@ for (const [name, entry, template] of [
 					).toString("base64"),
 			);
 	}
-	for (const asset of ["shot", "glove", "heavybag"]) {
+	for (const asset of ["alpine", "shot", "glove", "heavybag"]) {
 		const token = "bob:" + asset;
 		if (code.includes(token))
 			code = code.replaceAll(

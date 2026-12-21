@@ -248,3 +248,20 @@ but lack tick-zero evidence. To migrate, use the original initial conditions
 and build to recover a reference trace. Recreate the world with the current
 SDK, compare initial state and subsequent frames, then save a new recording.
 Retain the original if the starting conditions cannot be recovered.
+
+### Alpine Valley preview
+
+Open `dist/world.html` after `bun run playground`. Orbit with the pointer,
+choose a camera and switch the view while paused. The rain input feeds a
+100 m² lake budget and a separate 1 m² cloth exposure. The nine guided
+columns constrain rock entry independently of the lake budget. Fire,
+rain streaks and water reflections are visual effects. Trees are static.
+The counter reports renderer work including repeated instances.
+
+Export `models/alpine.pipe` from the playground directory with Bob
+`fbf9854ed4dabd3878961c0d22536ad9e3d58404` using
+`bob eval --scene --out models/alpine.glb models/alpine.pipe`.
+Bob supplies the meshes. Three.js shapes the shoreline, instances the
+vegetation, textures the surfaces and binds both cloth sheets to PhysZ.
+Run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/valley.ts` after
+building to capture the cameras and compare displayed metrics on replay.

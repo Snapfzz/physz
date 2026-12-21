@@ -555,6 +555,15 @@ pub fn cloth_exposure(input: &[f64]) -> Result<Vec<f64>, String> {
 /// and triangle index triples. Only publish world positions after all sweeps.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_face_batch(input: &[f64]) -> Result<Vec<f64>, String> {
+    face_batch(input, false)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_endpoint_batch(input: &[f64]) -> Result<Vec<f64>, String> {
+    face_batch(input, true)
+}
+
+fn face_batch(input: &[f64], endpoint: bool) -> Result<Vec<f64>, String> {
     let invalid = "Invalid cloth face batch";
     if input.len() < 6 || !input.iter().all(|v| v.is_finite()) {
         return Err(invalid.into());
@@ -572,25 +581,37 @@ pub fn cloth_face_batch(input: &[f64]) -> Result<Vec<f64>, String> {
     let mut out = current.to_vec();
     let mut row = [0.; 23];
     row[..2].copy_from_slice(&input[1..3]);
-    for face in faces.as_chunks::<3>().0 {
-        let mut indices = [0; 3];
-        for (j, &value) in face.iter().enumerate() {
-            let i = value as usize;
-            if i >= n || i as f64 != value || indices[..j].contains(&i) {
-                return Err(invalid.into());
+    for _ in 0..if endpoint { 8 } else { 1 } {
+        let mut changed = false;
+        for face in faces.as_chunks::<3>().0 {
+            let mut indices = [0; 3];
+            for (j, &value) in face.iter().enumerate() {
+                let i = value as usize;
+                if i >= n || i as f64 != value || indices[..j].contains(&i) {
+                    return Err(invalid.into());
+                }
+                indices[j] = i;
+                row[2 + j] = inverse[i];
+                for k in 0..3 {
+                    row[5 + 3 * j + k] = before[3 * i + k];
+                    row[14 + 3 * j + k] = out[3 * i + k] - input[3 + k];
+                }
             }
-            indices[j] = i;
-            row[2 + j] = inverse[i];
-            for k in 0..3 {
-                row[5 + 3 * j + k] = before[3 * i + k];
-                row[14 + 3 * j + k] = out[3 * i + k] - input[3 + k];
+            let correction = if endpoint {
+                physz_core::spatial::face_endpoint(row)
+            } else {
+                physz_core::spatial::face_sweep(row)
+            }
+            .ok_or(invalid)?;
+            changed |= correction.iter().any(|x| x.abs() > 1e-9);
+            for (j, i) in indices.into_iter().enumerate() {
+                for k in 0..3 {
+                    out[3 * i + k] += correction[3 * j + k];
+                }
             }
         }
-        let correction = physz_core::spatial::face_sweep(row).ok_or(invalid)?;
-        for (j, i) in indices.into_iter().enumerate() {
-            for k in 0..3 {
-                out[3 * i + k] += correction[3 * j + k];
-            }
+        if !changed {
+            break;
         }
     }
     if !out.iter().all(|x| x.is_finite()) {

@@ -1,6 +1,7 @@
 import type { Plugin, Value } from "./application.js";
 import {
 	clothExposure,
+	clothEndpointBatch,
 	clothFaceBatch,
 	clothMass,
 	clothMoisture,
@@ -94,6 +95,8 @@ export function fireExposure(
 	} as const;
 }
 export interface Pattern {
+	/** Experimental end-of-substep sphere clearance for triangle interiors and edges. */
+	projectSphereSurface?: boolean;
 	/** Measure nonadjacent vertex-to-surface residuals at committed ticks. */
 	measureSelfSurface?: boolean;
 	/** Project free vertices against translating, fully pinned triangles. */
@@ -193,6 +196,10 @@ export function cape(fabric: Fabric): Pattern {
 }
 export function fabricSystem(input: Pattern): Plugin {
 	const spec = structuredClone(input);
+	valid(
+		spec.projectSphereSurface === undefined ||
+			typeof spec.projectSphereSurface === "boolean",
+	);
 	valid(
 		spec.sweepPinnedFaces === undefined ||
 			spec.sweepPinnedFaces === "rounded" ||
@@ -315,8 +322,9 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision:
-			spec.sweepPinnedFaces === "rounded"
+		revision: spec.projectSphereSurface
+			? "22"
+			: spec.sweepPinnedFaces === "rounded"
 				? "21"
 				: spec.sweepPinnedFaces
 					? "17"
@@ -759,6 +767,16 @@ export function fabricSystem(input: Pattern): Plugin {
 									}
 						}
 						if (fixedFaces.length) sweepPinned(before);
+						if (spec.projectSphereSurface && sphere) {
+							faces[2] = sphere.radiusM + thicknessM;
+							faces.set(sphere.center, 3);
+							for (let i = 0; i < count; i++)
+								faces.set(positions[i], 6 + 4 * count + 3 * i);
+							const corrected = clothEndpointBatch(faces);
+							for (let i = 0; i < count; i++)
+								for (let k = 0; k < 3; k++)
+									positions[i][k] = corrected[3 * i + k];
+						}
 						previousSphere = sphere;
 						for (let i = 0; i < positions.length; i++) {
 							const scale = Math.exp(-damping * h) / h;

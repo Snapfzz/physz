@@ -7,6 +7,7 @@ import {
 	canopy_stem,
 	canopy_sway,
 	cloth_exposure,
+	cloth_endpoint_batch,
 	cloth_face_batch,
 	cloth_faces,
 	cloth_mass,
@@ -194,6 +195,8 @@ export const translatingTriangle: (row: Float64Array) => Float64Array =
 export const translatingFace: (row: Float64Array) => Float64Array =
 	translating_face;
 export const surfaceDepth: (row: Float64Array) => number = surface_depth;
+export const clothEndpointBatch: (input: Float64Array) => Float64Array =
+	cloth_endpoint_batch;
 export const clothFaceBatch: (input: Float64Array) => Float64Array =
 	cloth_face_batch;
 export const faceSweep: (row: Float64Array) => Float64Array = face_sweep;

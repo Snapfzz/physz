@@ -170,10 +170,12 @@ assert.equal(run(mesh, 0, false), 0);
 assert.ok(run(mesh, 2, false) > 0);
 assert.ok(run(mesh, -2, false) < 0);
 run(cape("denim"), 1, true);
-for (const substeps of process.argv.includes("--cape-poses")
-	? [3, 6, 12]
-	: [3]) {
-	const pattern = { ...cape("denim"), substeps };
+function capePoses(substeps: number, projectSphereSurface: boolean) {
+	const pattern = {
+		...cape("denim"),
+		substeps,
+		...(projectSphereSurface ? { projectSphereSurface } : {}),
+	};
 	const factory = () => createApplication(60, [fabricSystem(pattern)]);
 	const app = factory();
 	const frames: Frame[] = [];
@@ -208,6 +210,7 @@ for (const substeps of process.argv.includes("--cape-poses")
 				),
 			);
 			assert(Math.abs(gap - sample.seamGapM) < 1e-12);
+			if (projectSphereSurface) assert(sample.surfacePenetrationM <= 1e-6);
 			assert(sample.pinErrorM < 1e-10 && sample.penetrationM < 1e-6);
 			assert(sample.surfacePenetrationM + 1e-12 >= sample.penetrationM);
 			samples.push(sample);
@@ -225,7 +228,17 @@ for (const substeps of process.argv.includes("--cape-poses")
 	}
 	verifyReplay(factory, app.recording(), frames);
 	app.dispose();
-	console.log(JSON.stringify({ protocol: "cape-poses-v1", substeps, stages }));
+	console.log(
+		JSON.stringify({
+			protocol: projectSphereSurface ? "cape-poses-v2" : "cape-poses-v1",
+			substeps,
+			stages,
+		}),
+	);
+}
+for (const n of process.argv.includes("--cape-poses") ? [3, 6, 12] : [3]) {
+	capePoses(n, false);
+	capePoses(n, true);
 }
 if (process.argv.includes("--cape-balanced")) {
 	for (const substeps of [6, 12, 3, 6, 12, 6, 12, 3, 12, 3, 6])

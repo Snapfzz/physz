@@ -878,6 +878,82 @@ fn face_projection(row: &[f64; 23], endpoint: bool) -> Option<[f64; 9]> {
     result.iter().all(|x| x.is_finite()).then_some(result)
 }
 
+/// Endpoint-only projection for an interior face or its closest segment.
+pub fn face_endpoint(row: [f64; 23]) -> Option<[f64; 9]> {
+    if !row.iter().all(|x| x.is_finite()) || row[1] <= 0. || row[2..5].iter().any(|&x| x < 0.) {
+        return None;
+    }
+    let delta = face_projection(&row, true)?;
+    if delta != [0.; 9] {
+        return Some(delta);
+    }
+    let points = row[14..].as_chunks::<3>().0;
+    let mut nearest = row[1];
+    let mut correction = [0.; 9];
+    for (i, j) in [(0, 1), (1, 2), (2, 0)] {
+        let p = points[i];
+        let d: [f64; 3] = std::array::from_fn(|k| points[j][k] - p[k]);
+        let dot = |a: [f64; 3]| a[0] * d[0] + a[1] * d[1] + a[2] * d[2];
+        let len2 = dot(d);
+        let t = if len2 == 0. {
+            0.
+        } else {
+            (-dot(p) / len2).clamp(0., 1.)
+        };
+        let q: [f64; 3] = std::array::from_fn(|k| p[k] + t * d[k]);
+        let r = q[0].hypot(q[1]).hypot(q[2]);
+        if !r.is_finite() {
+            return None;
+        }
+        if r >= nearest {
+            continue;
+        }
+        let denom = (1. - t) * (1. - t) * row[i + 2] + t * t * row[j + 2];
+        if denom == 0. {
+            continue;
+        }
+        if r == 0. || !denom.is_finite() {
+            return None;
+        }
+        nearest = r;
+        correction.fill(0.);
+        for (v, b) in [(i, 1. - t), (j, t)] {
+            for k in 0..3 {
+                correction[3 * v + k] = q[k] / r * (row[1] - r) * b * row[v + 2] / denom;
+            }
+        }
+    }
+    correction
+        .iter()
+        .all(|x| x.is_finite())
+        .then_some(correction)
+}
+
+#[test]
+fn endpoint_edge() {
+    let mut row = [0.; 23];
+    row[1..5].copy_from_slice(&[1., 1., 1., 1.]);
+    row[14..].copy_from_slice(&[-1., 0.5, 0., 1., 0.5, 0., 0., 2., 0.]);
+    assert_eq!(
+        face_endpoint(row),
+        Some([0., 0.5, 0., 0., 0.5, 0., 0., 0., 0.])
+    );
+    let mut centered = row;
+    centered[15] = 0.;
+    centered[18] = 0.;
+    centered[20] = 2.;
+    centered[21] = 0.;
+    assert!(face_endpoint(centered).is_none());
+    row[2] = 0.;
+    assert_eq!(
+        face_endpoint(row),
+        Some([0., 0., 0., 0., 1., 0., 0., 0., 0.])
+    );
+    row[3] = 0.;
+    row[4] = 0.;
+    assert_eq!(face_endpoint(row), Some([0.; 9]));
+}
+
 #[test]
 fn face_sweep_v1() {
     for line in include_str!("../../../benchmarks/fixtures/face-sweep-v1.txt").lines() {

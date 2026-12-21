@@ -1,11 +1,11 @@
 import type { Plugin, Value } from "./application.js";
 import {
 	clothExposure,
+	clothFaceBatch,
 	clothMass,
 	clothMoisture,
 	clothProject,
 	contactFriction,
-	faceSweep,
 	surfaceDepth,
 	sweepRadius,
 	sweepSphere,
@@ -320,6 +320,12 @@ export function fabricSystem(input: Pattern): Plugin {
 				sphereOverlapSeconds = 0,
 				surfaceOverlapSeconds = 0,
 				selfOverlapSeconds = 0;
+			const count = rest.length;
+			const faces = new Float64Array(6 + 7 * count + 3 * triangles.length);
+			faces[0] = count;
+			faces.set(inverse, 6);
+			for (const [i, tri] of triangles.entries())
+				faces.set(tri, 6 + 7 * count + 3 * i);
 			const surface = new Float64Array(1 + 9 * triangles.length);
 			let water = moisture(fabric, dryKg, 0, 20, { rainKg: 0, heatJ: 0 });
 
@@ -563,23 +569,21 @@ export function fabricSystem(input: Pattern): Plugin {
 							project();
 							if (iteration === 3) selfContact();
 							if (sphere && previousSphere) {
-								const row = new Float64Array(23);
-								row[0] = previousSphere.radiusM + thicknessM;
-								row[1] = sphere.radiusM + thicknessM;
-								for (const tri of triangles) {
-									for (let j = 0; j < 3; j++) {
-										const i = tri[j];
-										row[2 + j] = inverse[i];
-										for (let k = 0; k < 3; k++) {
-											row[5 + 3 * j + k] =
+								if (iteration === 0) {
+									faces[1] = previousSphere.radiusM + thicknessM;
+									faces[2] = sphere.radiusM + thicknessM;
+									faces.set(sphere.center, 3);
+									for (let i = 0; i < count; i++)
+										for (let k = 0; k < 3; k++)
+											faces[6 + count + 3 * i + k] =
 												before[i][k] - previousSphere.center[k];
-											row[14 + 3 * j + k] = positions[i][k] - sphere.center[k];
-										}
-									}
-									const correction = faceSweep(row);
-									for (let j = 0; j < 9; j++)
-										positions[tri[Math.floor(j / 3)]][j % 3] += correction[j];
 								}
+								for (let i = 0; i < count; i++)
+									faces.set(positions[i], 6 + 4 * count + 3 * i);
+								const corrected = clothFaceBatch(faces);
+								for (let i = 0; i < count; i++)
+									for (let k = 0; k < 3; k++)
+										positions[i][k] = corrected[3 * i + k];
 							}
 							if (sphere)
 								for (let i = 0; i < positions.length; i++)

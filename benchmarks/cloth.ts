@@ -8,6 +8,7 @@ import {
 } from "../dist/sdk/application.js";
 import {
 	clothExposure,
+	clothFaceBatch,
 	clothFaces,
 	clothMass,
 	clothMoisture,
@@ -523,12 +524,53 @@ for (const line of readFileSync("benchmarks/fixtures/face-sweep-v1.txt", "utf8")
 	.split("\n")) {
 	const v = new Float64Array(line.split(" ").map(Number));
 	const run = () => faceSweep(v.subarray(0, 23));
-	if (!v[23]) assert.throws(run);
-	else {
+	const batch = new Float64Array([
+		3,
+		v[0],
+		v[1],
+		0,
+		0,
+		0,
+		...v.slice(2, 23),
+		0,
+		1,
+		2,
+	]);
+	if (!v[23]) {
+		assert.throws(run);
+		assert.throws(() => clothFaceBatch(batch));
+	} else {
 		const out = run();
+		const expected = v.slice(14, 23).map((x, i) => x + out[i]);
+		assert.deepEqual(clothFaceBatch(batch), expected);
+		// A second sweep must consume the corrected world positions.
+		const second = faceSweep(
+			new Float64Array([...v.slice(0, 14), ...expected]),
+		);
+		assert.deepEqual(
+			clothFaceBatch(new Float64Array([...batch, 0, 1, 2])),
+			expected.map((x, i) => x + second[i]),
+		);
 		assert.equal(out.length, 9);
 		for (let i = 0; i < 9; i++) assert(Math.abs(out[i] - v[i + 24]) < 1e-12);
 	}
+}
+const header = [
+	3, 1, 1, 0, 0, 0, 1, 1, 1, -3, -3, 2, 3, -3, 2, 0, 6, 2, -3, -3, -2, 3, -3,
+	-2, 0, 6, -2,
+];
+for (const tail of [
+	[],
+	[0, 1],
+	[0, 1, 2, 0, 1, 3],
+	[0, 1, 2, 0, 1, 1],
+	[0, 1, 2, 0, 1, 0.5],
+	[0, 1, NaN],
+]) {
+	const bad = new Float64Array([...header, ...tail]);
+	const unchanged = bad.slice();
+	assert.throws(() => clothFaceBatch(bad));
+	assert.deepEqual(bad, unchanged);
 }
 const edgeTravel: number[] = [];
 for (const [direction, x, y, reverse] of [

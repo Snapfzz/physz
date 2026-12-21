@@ -7,6 +7,7 @@ import {
 	canopy_stem,
 	canopy_sway,
 	cloth_exposure,
+	cloth_face_batch,
 	cloth_faces,
 	cloth_mass,
 	cloth_moisture,
@@ -181,6 +182,8 @@ export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
 export const clothProject: (row: Float64Array) => Float64Array = cloth_project;
 export const surfaceDepth: (row: Float64Array) => number = surface_depth;
+export const clothFaceBatch: (input: Float64Array) => Float64Array =
+	cloth_face_batch;
 export const faceSweep: (row: Float64Array) => Float64Array = face_sweep;
 
 export function observedElevation(

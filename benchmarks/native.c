@@ -844,7 +844,7 @@ int main(void) {
         }
         count++;
     }
-    assert(feof(rows) && count==10);
+    assert(feof(rows) && count==11);
     fclose(rows);
     rows = fopen("benchmarks/fixtures/hydrostatic-v1.txt","r");
     assert(rows);

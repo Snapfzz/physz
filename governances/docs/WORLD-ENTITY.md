@@ -350,6 +350,29 @@ of lanes at available CPU parallelism. Both vertical motion and final
 surface closure split by column. Water transfer and reaction sums remain
 ordered. A failed column rejects the complete step.
 
+### Packed guided bed v1
+
+Use `channel::guided_bed_v1`, C `physz_v1_guided_bed` or
+`guidedBedStep` from the SDK environment entry. The serial Rust solver
+owns validation and motion. Pass doubles in the following order.
+
+| Block | Input | Output |
+| --- | --- | --- |
+| Header | dx, width, rim (m), density (kg/m³), gravity (m/s²), integer Hz | left and right wall impulses on water, vertical reaction on water and bed reaction (N·s) |
+| Each cell | water-only depth (m), discharge per width (m²/s), integer sphere count | updated depth, discharge and surface level (m) |
+| Immediately after each cell | count rows of local X, Y, Z, radius (m), mass (kg), vertical velocity (m/s) | same ordered rows with updated Y and velocity |
+
+Keep the original header and counts for subsequent calls. Output length
+is input length minus two. C capacity counts doubles. The SDK throws on
+rejection. The following TypeScript example advances one sphere in a cell.
+
+```ts
+const input = new Float64Array([2, 2, 4, 1000, 10, 10, 1, 0, 1, 1, 3, 1, 0.5, 1000, 0])
+const result = guidedBedStep(input)
+input.set(result.subarray(4, 6), 6)
+input.set(result.subarray(7), 9)
+```
+
 ### Guided spheres v1
 
 Experimental Rust `channel::guided(cells, bodies, [dx, width, rim], density,

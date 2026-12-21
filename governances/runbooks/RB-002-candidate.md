@@ -47,3 +47,7 @@ The Bun inventory covers 39 files totaling 376483 individually compressed bytes.
 ## Thermal initialization at 115a63c
 
 The [first-step inventory](../../benchmarks/results/sdk-load-v1-115a63c.json) compares the same fixture in fresh Node processes. The full initializer loads eight modules totaling 194814 individually gzipped bytes. The thermal-only initializer loads five totaling 97125 bytes. The 97689 byte saving applies to that entry path. Boxing uses the full path and the empty World v2 workload loads 110450 bytes. The [package inventory](../../benchmarks/results/sdk-distribution-v1-115a63c.json) totals 376695 bytes, up 212 bytes from b3759a9. Both baselines await review. The candidate rejects thermal-only loads of bindings.js, links.js or linkbytes.js. Browser bundling and network transfer require independent measurement.
+
+## Browser verification at 472f117
+
+[Six browser cases](../../benchmarks/results/sdk-browser-load-v1-472f117.json) using the [HTTP protocol](../../benchmarks/README.md#browser-delivery-through-the-first-thermal-step) on macOS arm64 reproduced the Node module totals. Chromium, Firefox and WebKit each requested 194814 gzip body bytes across eight modules with `initialize()` and 97125 across five modules with `initializeThermal()`. Both paths produced identical first-step temperatures in each engine. This headless loopback check covers the unbundled SDK. It leaves production network and mobile device evidence open.

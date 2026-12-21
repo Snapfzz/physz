@@ -18,7 +18,7 @@
     "godot": "bash benchmarks/godot/run.sh",
     "unreal:adapter": "bash benchmarks/unreal.sh",
     "visual": "node benchmarks/visual.ts",
-    "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/budget.ts",
+    "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/sdk-load.ts && node benchmarks/budget.ts",
     "sdk": "bun packages/sdk/build.ts",
     "playground": "bun run sdk && bun packages/playground/build.ts",
     "benchmark": "bun run eval && node benchmarks/run.ts",

@@ -1309,12 +1309,20 @@ assert.throws(() => seam.sphereWakePlan(owners, seeds, 2));
 assert.equal(seam.readState(), seamBefore);
 owners.set("3", 3);
 owners.set("1", 1);
+Object.defineProperty(owners, Symbol.iterator, {
+	value() {
+		throw Error("Unexpected membership iterator");
+	},
+});
 const router = seam.createSphereRouter(owners, 4);
 const quiet = [false, false, false, false];
 assert.throws(() => router.advance(owners, quiet, 2), /region.tick/);
 seam.step();
 const unchanged = seam.readState();
 assert.throws(() => router.advance(owners, missingSeed, 2), /region.seeds/);
+owners.set("extra", 1);
+assert.throws(() => router.advance(owners, quiet, 2), /region.membership/);
+owners.delete("extra");
 owners.set("0", 1);
 owners.set("1", 0);
 assert.throws(() => router.advance(owners, quiet, 1));

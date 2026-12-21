@@ -1860,7 +1860,10 @@ export function createWorld(input: Simulation) {
 				regionCount <= 0xffffffff,
 			"region.count",
 		);
-		function capture(assignments: Map<string, number>) {
+		function capture(
+			assignments: ReadonlyMap<string, number>,
+			owners?: Map<string, number>,
+		) {
 			const rows = new Map<
 				string,
 				{
@@ -1880,6 +1883,7 @@ export function createWorld(input: Simulation) {
 						region < regionCount,
 					"region.index",
 				);
+				owners?.set(b.id, region);
 				rows.set(b.id, {
 					generation: b.generation,
 					region,
@@ -1890,7 +1894,7 @@ export function createWorld(input: Simulation) {
 			requireAt(rows.size === assignments.size, "region.membership");
 			return rows;
 		}
-		let prior = capture(new Map(initial));
+		let prior = capture(initial);
 		let tick = app.readState().tick;
 		const epoch = handles;
 		return {
@@ -1899,11 +1903,11 @@ export function createWorld(input: Simulation) {
 				seeds: readonly boolean[],
 				maxPairs: number,
 			) {
-				const owners = new Map(assignments);
+				const owners = new Map<string, number>();
 				const flags = regionSeeds(seeds, regionCount);
 				const now = app.readState().tick;
 				requireAt(epoch === handles && now === tick + 1, "region.tick");
-				const next = capture(owners);
+				const next = capture(assignments, owners);
 				requireAt(next.size === prior.size, "region.membership");
 				const pairs = querySpheres(maxPairs, false);
 				const words = new Uint32Array(

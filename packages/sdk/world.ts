@@ -120,7 +120,8 @@ export type Edit =
 				cohesionPa: number;
 				rootCohesionPa: number;
 				surchargePa: number;
-				porePressurePa: number;
+				porePressurePa?: number;
+ groundwater?:{parcel:string;owner:string;areaM2:number;specificYield:number;zeroDepthM:number};
 			};
 	  }
 	| {
@@ -838,11 +839,17 @@ function prepare(input: Simulation) {
 				keys(
 					a,
 					"slope",
-					"id model evidence riseM runM verticalDepthM bulkDensityKgM3 frictionDeg cohesionPa rootCohesionPa surchargePa porePressurePa",
+					"id model evidence riseM runM verticalDepthM bulkDensityKgM3 frictionDeg cohesionPa rootCohesionPa surchargePa porePressurePa groundwater",
 				);
 				label(a.id, "slope.id");
 				label(a.evidence, "slope.evidence");
-				requireAt(
+				const g=a.groundwater;
+if(g!==undefined){
+keys(g,"slope.groundwater","parcel owner areaM2 specificYield zeroDepthM");
+requireAt(packed && a.porePressurePa===undefined && [g.areaM2,g.specificYield,g.zeroDepthM].every(Number.isFinite),"slope.groundwater");
+ledgerWords([g.parcel,g.owner]);
+}else requireAt(Number.isFinite(a.porePressurePa),"slope.porePressurePa");
+requireAt(
 					a.model === "infinite-slope@1" &&
 						[
 							a.riseM,
@@ -853,7 +860,6 @@ function prepare(input: Simulation) {
 							a.cohesionPa,
 							a.rootCohesionPa,
 							a.surchargePa,
-							a.porePressurePa,
 						].every(Number.isFinite),
 					"slope",
 				);
@@ -1089,7 +1095,9 @@ function prepare(input: Simulation) {
 						for (const edit of edits) {
 							if (!("slope" in edit)) continue;
 							const a = edit.slope;
-							const [effectiveNormalPa, drivingPa, resistancePa, factor] =
+							const g=a.groundwater;
+const pressure=g?ledger!.porePressure(ledgerWords([g.parcel,g.owner]),new Float64Array([g.areaM2,g.specificYield,g.zeroDepthM,a.verticalDepthM,-gravity])):a.porePressurePa!;
+const [effectiveNormalPa, drivingPa, resistancePa, factor] =
 								slopeBalance(
 									new Float64Array([
 										a.riseM,
@@ -1101,11 +1109,12 @@ function prepare(input: Simulation) {
 										a.rootCohesionPa,
 										a.surchargePa,
 										-gravity,
-										a.porePressurePa,
+										pressure,
 									]),
 								);
 							emit({
 								kind: "slopeBalance",
+ ...(g?{porePressurePa:pressure,parcel:g.parcel}:{}),
 								id: a.id,
 								model: a.model,
 								evidence: a.evidence,

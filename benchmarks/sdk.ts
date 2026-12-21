@@ -386,9 +386,8 @@ for (const row of shots) {
 			Number(p.resting),
 		];
 		assert.equal(pose.length, expected.length);
-		pose.forEach((value, i) =>
-			assert(Math.abs(value - expected[i]) < 1e-9, row),
-		);
+		for (const [i, value] of pose.entries())
+			assert(Math.abs(value - expected[i]) < 1e-9, row);
 	} finally {
 		shot.dispose();
 	}

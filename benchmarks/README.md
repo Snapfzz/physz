@@ -228,3 +228,15 @@ Three fresh Node processes on gumpbox-dev measured 135.16, 129.02 and
 127.44 ms at fad8b08 and 3.06, 3.39 and 5.23 ms at 1b2b3d5. This is a
 single-tick routing comparison with synthetic providers. It does not
 establish sustained frame time or solver throughput.
+
+### Shot snapshots · F64
+
+Each [shot-v1](fixtures/shot-v1.txt) row starts a new 120 Hz flight with
+restitution, friction and elapsed ticks followed by the eleven outputs in
+[ABI order](../packages/native/include/physz.h). The SDK reports center
+height, so subtract the 0.5 m radius when comparing bottom clearance.
+Apply a horizontal impulse of 14 N·s to a 2 kg sphere 1 m above the plane
+under gravity 8 m/s² and rolling coefficient 0.125. Compare each value
+within 1e-9 against the [analytic cases](../packages/core/tests/projectile.rs).
+The sliding case first contacts at 3.5 m and stops at 18.75 m. This
+synthetic check excludes calibration and sand surface deformation.

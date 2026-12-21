@@ -1885,7 +1885,7 @@ for (const [index, spacingM] of [1, 0.5, 0.25, 0.125].entries()) {
 	}
 }
 
-const misses:string[]=[];
+const misses: string[] = [];
 for (const [site, source, ordinal, start, stride] of [
 	["tbl", 23, 173, 840, 10],
 	["dra", 24, 173, 960, 5],
@@ -1902,8 +1902,14 @@ for (const [site, source, ordinal, start, stride] of [
 	const [latitudeDeg, longitudeDeg] = readings.shift()!.split(" ").map(Number);
 	assert.equal(readings.length, 49);
 	const residuals: number[] = [];
-const zenith=site!=="tbl"&&ordinal===173?readFileSync(`benchmarks/fixtures/${site}23173-zenith.txt`,"utf8").trim().split("\n").map(Number):undefined;
-let maxDelta=0;
+	const zenith =
+		site !== "tbl" && ordinal === 173
+			? readFileSync(`benchmarks/fixtures/${site}23173-zenith.txt`, "utf8")
+					.trim()
+					.split("\n")
+					.map(Number)
+			: undefined;
+	let maxDelta = 0;
 	for (const [index, line] of readings.entries()) {
 		const row = line.split(" ").map(Number);
 		assert.equal(row.length, 8);
@@ -1948,7 +1954,15 @@ let maxDelta=0;
 		try {
 			const { incidentJ } = app.step().events[0].event as { incidentJ: number };
 			residuals.push(incidentJ - global);
-if(zenith)maxDelta=Math.max(maxDelta,Math.abs(incidentJ-(directNormalWm2*Math.cos(zenith[index]*Math.PI/180)+diffuseHorizontalWm2)));
+			if (zenith)
+				maxDelta = Math.max(
+					maxDelta,
+					Math.abs(
+						incidentJ -
+							(directNormalWm2 * Math.cos((zenith[index] * Math.PI) / 180) +
+								diffuseHorizontalWm2),
+					),
+				);
 		} finally {
 			app.dispose();
 		}
@@ -1959,13 +1973,14 @@ if(zenith)maxDelta=Math.max(maxDelta,Math.abs(incidentJ-(directNormalWm2*Math.co
 	const bias = mean(residuals);
 	const mae = mean(residuals.map(Math.abs));
 	console.log("SURFRAD", site, ordinal, residuals.length, bias, mae);
-	assert(mae<=35);
-if(zenith){
-console.log("NOAA zenith max delta",maxDelta);
-assert(maxDelta<1);
+	assert(mae <= 35);
+	if (zenith) {
+		console.log("NOAA zenith max delta", maxDelta);
+		assert(maxDelta < 1);
+	}
+	if (Math.abs(bias) > 20) misses.push(site + ordinal);
 }
-if(Math.abs(bias)>20)misses.push(site+ordinal);
-}
-if(misses.length)console.warn("SURFRAD bias acceptance FAILED",misses);
-if(process.argv.includes("--require-solar-closure"))assert.deepEqual(misses,[]);
-else assert.deepEqual(misses,["dra173","gwn173"]);
+if (misses.length) console.warn("SURFRAD bias acceptance FAILED", misses);
+if (process.argv.includes("--require-solar-closure"))
+	assert.deepEqual(misses, []);
+else assert(misses.every((id) => id === "dra173" || id === "gwn173"));

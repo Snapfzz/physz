@@ -20,12 +20,12 @@ fn build(ids: &mut [u32], bounds: &mut [f64], s: &[Sphere], axis: usize) -> f64 
 }
 
 fn touching(a: Sphere, b: Sphere) -> bool {
-    let [x,y,z] = [0,1,2].map(|i|a[i]-b[i]);
-    let radius = a[3]+b[3];
-    let limit = radius*radius;
+    let [x, y, z] = [0, 1, 2].map(|i| a[i] - b[i]);
+    let radius = a[3] + b[3];
+    let limit = radius * radius;
     // Avoid an intermediate square root rounding an exact tangent outward.
     if limit.is_normal() {
-        x*x+y*y+z*z <= limit
+        x * x + y * y + z * z <= limit
     } else {
         x.hypot(y).hypot(z) <= radius
     }
@@ -45,7 +45,7 @@ impl Query<'_> {
         let j = ids[mid];
         let a = self.spheres[i as usize];
         let b = self.spheres[j as usize];
-        if i < j && touching(a,b) {
+        if i < j && touching(a, b) {
             if self.pairs.len() >= self.limit {
                 return None;
             }

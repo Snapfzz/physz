@@ -177,7 +177,8 @@ try {
 					);
 					assert.equal(state.seconds, 15 * (frame + 1));
 					assert.equal(state.power, 5000);
-					if (scene === "fire") assert.equal(state.energy, 5000 * state.seconds);
+					if (scene === "fire")
+						assert.equal(state.energy, 5000 * state.seconds);
 					else {
 						const expected = advance({ kg: 1, c: 20 }, 5000, 20, state.seconds);
 						assert.ok(Math.abs(state.c - expected.c) < 1e-9);
@@ -213,7 +214,10 @@ try {
 		const snapshot = (scene: string) =>
 			motion.evaluate((id: string) => {
 				document.getElementById(id)!.click();
-				return Reflect.get(document.querySelector("canvas")!, "physicalSnapshot");
+				return Reflect.get(
+					document.querySelector("canvas")!,
+					"physicalSnapshot",
+				);
 			}, scene);
 		const water = await snapshot("water");
 		const fire = await snapshot("fire");

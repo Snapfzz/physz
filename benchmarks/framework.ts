@@ -135,6 +135,7 @@ assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
 }
 {
 	let checkExpired = () => {};
+	let fail = false;
 	const consumer: Plugin = {
 		...probe("consumer", ["allowed"]),
 		create() {
@@ -150,6 +151,7 @@ assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
 						assert.throws(() => emit(0), /Invalid event/);
 					};
 					emit(input("allowed"));
+					if (fail) throw Error("Interrupted update");
 					return input("allowed");
 				},
 			};
@@ -164,6 +166,12 @@ assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
 	checkExpired();
 	isolated.reset();
 	assert.deepEqual(isolated.step().events, [{ source: "consumer", event: 1 }]);
+	const committedFrame = isolated.readState();
+	fail = true;
+	assert.throws(() => isolated.step(), /consumer at tick 2/);
+	checkExpired();
+	assert.equal(isolated.readState(), committedFrame);
+	assert.equal(isolated.metrics().events, 1);
 	isolated.dispose();
 	checkExpired();
 }

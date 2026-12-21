@@ -65,10 +65,19 @@ fn failure_boundary_preserves_inventory_without_duplicate_handoff() {
     words[5..16].copy_from_slice(&[11, 7, 1, 4, 12, 1000, 2000000000, 321, 40, -50, 60]);
     let mut ledger = PackedLedger::new(&words).unwrap();
     let ids = [11, 7, 1, 12];
-    assert_eq!(ledger.lowered_bed(11, 2000, 1., 2000., 1.), Some(1000));
-    assert_eq!(ledger.lowered_bed(11, 0, 2., 2000., 0.5), Some(-500));
-    assert!(ledger.lowered_bed(11, 0, 2., 2000., 1.).is_none());
-    assert!(ledger.lowered_bed(11, i64::MIN, 1., 2000., 1.).is_none());
+    let cases = include_str!("../../../benchmarks/fixtures/bed-removal-v1.txt");
+    assert_eq!(cases.lines().count(), 6);
+    for line in cases.lines() {
+        let v: Vec<_> = line.split_whitespace().collect();
+        let bed = ledger.lowered_bed(
+            11,
+            v[0].parse().unwrap(),
+            v[1].parse().unwrap(),
+            v[2].parse().unwrap(),
+            v[3].parse().unwrap(),
+        );
+        assert_eq!(bed, v[4].parse().ok());
+    }
     assert!(ledger.detach(&ids, 1.).unwrap().is_empty());
     assert!(ledger.detach(&ids, f64::NAN).is_none());
     assert!(ledger.detach(&[11, 7, 2, 12], 0.9).is_none());

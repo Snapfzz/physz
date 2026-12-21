@@ -63,6 +63,32 @@ static void check_confluence(void) {
     assert(physz_v1_ledger_destroy(id) == PHYSZ_OK);
 }
 
+static void check_lowered_bed(void) {
+    FILE *file=fopen("benchmarks/fixtures/bed-removal-v1.txt","r");
+    assert(file);
+    int64_t words[21] = {[5]=11,7,1,4,12,1000,2000000000}, state[16], bed;
+    PhysZHandle id;
+    assert(physz_v1_ledger_create(words,21,&id)==PHYSZ_OK);
+    double area,density,depth;
+    char value[32];
+    int count=0;
+    while(fscanf(file,"%" SCNd64 " %lf %lf %lf %31s",&bed,&area,&density,&depth,value)==5) {
+        int64_t out=99, expected;
+        assert(physz_v1_ledger_lowered_bed(id,11,bed,area,density,depth,NULL)==PHYSZ_POINTER);
+        PhysZStatus status=physz_v1_ledger_lowered_bed(id,11,bed,area,density,depth,&out);
+        if(strcmp(value,"reject")==0) assert(status==PHYSZ_STEP && out==99);
+        else {
+            assert(sscanf(value,"%" SCNd64,&expected)==1);
+            assert(status==PHYSZ_OK && out==expected);
+        }
+        count++;
+    }
+    assert(feof(file) && count==6);
+    fclose(file);
+    assert(physz_v1_ledger_read(id,11,state)==PHYSZ_OK && state[0]==0 && state[6]==words[11]);
+    assert(physz_v1_ledger_destroy(id)==PHYSZ_OK);
+}
+
 static void check_slide(void) {
     int64_t words[21] = {[5]=11,7,1,4,12,1000,1000000,321};
     const int64_t cell[4]={11,7,1,12}, body[3]={11,12,2};
@@ -545,6 +571,7 @@ int main(void) {
     check_manning();
     check_groundwater();
     check_slide();
+    check_lowered_bed();
     check_confluence();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);

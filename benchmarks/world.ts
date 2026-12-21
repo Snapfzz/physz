@@ -2072,6 +2072,43 @@ assert.equal(arrivalAtFortyCubicMetres("250"), 6);
 		cell.free();
 	}
 }
+{
+	const words = new BigInt64Array(21);
+	words.set([11n, 7n, 1n, 4n, 12n, 1000n, 2000000000n], 5);
+	const cell = createParcelLedger(words);
+	try {
+		const before = cell.read(11n);
+		assert.throws(
+			() => cell.loweredBed(11n + (1n << 64n), 2000n, 1, 2000, 1),
+			RangeError,
+		);
+		assert.throws(
+			() => cell.loweredBed(11n, 2000n + (1n << 64n), 1, 2000, 1),
+			RangeError,
+		);
+		const rows = readFileSync("benchmarks/fixtures/bed-removal-v1.txt", "utf8")
+			.trim()
+			.split("\n");
+		assert.equal(rows.length, 6);
+		for (const line of rows) {
+			const [bed, area, density, depth, expected] = line.split(" ");
+			const lower = () =>
+				cell.loweredBed(
+					11n,
+					BigInt(bed),
+					Number(area),
+					Number(density),
+					Number(depth),
+				);
+			if (expected === "reject")
+				assert.throws(lower, /Unresolved terrain removal/);
+			else assert.equal(lower(), BigInt(expected));
+		}
+		assert.deepEqual(cell.read(11n), before);
+	} finally {
+		cell.free();
+	}
+}
 const aquiferCases = readFileSync(
 	"benchmarks/fixtures/groundwater-v1.txt",
 	"utf8",

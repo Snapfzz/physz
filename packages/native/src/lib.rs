@@ -279,6 +279,31 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_lowered_bed(
+        id: u64,
+        parcel: i64,
+        bed_mm: i64,
+        area: f64,
+        density: f64,
+        depth: f64,
+        out: *mut i64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            LEDGERS.with_borrow(|all| {
+                let bed = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .lowered_bed(parcel, bed_mm, area, density, depth)
+                    .ok_or(Error::Step)?;
+                // SAFETY: caller supplies one writable elevation.
+                unsafe { out.write(bed) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_detach(
         id: u64,
         ids: *const [i64; 4],

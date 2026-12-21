@@ -346,7 +346,9 @@ export function createParcelLedger(initial: BigInt64Array) {
 			density: number,
 			depth: number,
 		) {
-			return ledger.lowered_bed(parcel, bed, area, density, depth);
+			if (typeof bed !== "bigint" || BigInt.asIntN(64, bed) !== bed)
+				throw RangeError("Invalid bed elevation");
+			return ledger.lowered_bed(id(parcel), bed, area, density, depth);
 		},
 		porePressure(ids: BigInt64Array, params: Float64Array): number {
 			return ledger.pore_pressure(ids, params);

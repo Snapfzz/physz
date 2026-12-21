@@ -50,6 +50,11 @@ PhysZStatus physz_v1_ledger_manning(PhysZHandle id, const int64_t ids[3],
    Commit both returned rows together. Receiver may contain stationary water. */
 PhysZStatus physz_v1_ledger_route(PhysZHandle id, const int64_t ids[4],
     const double *input, uint32_t length, int64_t out[44]);
+/* Read-only whole-cell removal. Signed elevations in mm, horizontal area
+   in m2, density in kg/m3 and vertical depth in m. Publish the result
+   only after the corresponding detachment commits. Errors preserve out. */
+PhysZStatus physz_v1_ledger_lowered_bed(PhysZHandle id, int64_t parcel, int64_t bed_mm,
+    double area, double density, double depth, int64_t *out);
 /* Read-only whole-cell handoff. ids = parcel, owner, revision, receiving owner.
    Factor >= 1 returns OK with zero words. Otherwise propose one 22-word
    commit row. Query with NULL out and zero capacity. written counts words. */

@@ -179,7 +179,9 @@ fn checkpoint_resumes_in_fresh_process() {
         for _ in 0..150 {
             resumed.commit(&transfers(&resumed)).unwrap();
         }
-        fs::File::create_new(path.join("after")).and_then(|mut file| std::io::Write::write_all(&mut file, &resumed.checkpoint())).unwrap();
+        fs::File::create_new(path.join("after"))
+            .and_then(|mut file| std::io::Write::write_all(&mut file, &resumed.checkpoint()))
+            .unwrap();
         return;
     }
     let dir = env::temp_dir().join(format!("physz-region-{}", std::process::id()));
@@ -192,7 +194,8 @@ fn checkpoint_resumes_in_fresh_process() {
     let status = Command::new(env::current_exe().unwrap())
         .args(["--exact", "checkpoint_resumes_in_fresh_process"])
         .env(CHILD, &dir)
-        .status().unwrap();
+        .status()
+        .unwrap();
     for _ in 0..150 {
         uninterrupted.commit(&transfers(&uninterrupted)).unwrap();
     }

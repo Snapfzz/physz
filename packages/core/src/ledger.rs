@@ -139,7 +139,14 @@ impl Ledger {
         }
         bytes.extend((self.parcels.len() as u64).to_le_bytes());
         for (&id, r) in &self.parcels {
-            for word in [id, r.owner, r.revision, r.kind as u64, r.count, r.resolution_um] {
+            for word in [
+                id,
+                r.owner,
+                r.revision,
+                r.kind as u64,
+                r.count,
+                r.resolution_um,
+            ] {
                 bytes.extend(word.to_le_bytes());
             }
             for value in r.uncertainty.components() {

@@ -129,13 +129,20 @@ impl Region {
 
     /// Restore against a trusted region definition and an independently supplied boundary.
     pub fn restore(&self, tick: u64, bytes: &[u8]) -> Result<Self, RegionError> {
-        let elapsed = tick.checked_sub(self.ledger.tick()).ok_or(RegionError::Interval)?;
+        let elapsed = tick
+            .checked_sub(self.ledger.tick())
+            .ok_or(RegionError::Interval)?;
         if !elapsed.is_multiple_of(u64::from(self.period)) {
             return Err(RegionError::Interval);
         }
         let header = self.checkpoint_header(tick);
-        let data = bytes.strip_prefix(header.as_slice()).ok_or(RegionError::Checkpoint)?;
-        let ledger = self.ledger.restored(tick, data).ok_or(RegionError::Checkpoint)?;
+        let data = bytes
+            .strip_prefix(header.as_slice())
+            .ok_or(RegionError::Checkpoint)?;
+        let ledger = self
+            .ledger
+            .restored(tick, data)
+            .ok_or(RegionError::Checkpoint)?;
         Ok(Self {
             hz: self.hz,
             ledger,

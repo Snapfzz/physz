@@ -81,3 +81,36 @@ measures linkbytes.js alone at 219213 gzip bytes in the new build.
 Keep distribution review open. The historical sample is unapproved.
 The five-file budget cannot certify this eight-file path. Evaluate
 separating mechanics bindings by consumer before setting ceilings.
+
+### Bag WASM at 7616be1
+
+The SDK now loads the suspended bag adapter separately from the World
+bindings. Keep using initialize() for the synchronous suspendedBag factory.
+The typed bindings.js entry still exports both groups. Direct consumers
+of the generated links.js glue must switch to bagbridge.js for SuspendedBag
+and initialize it with its matching bytes. Prefer the SDK factory.
+
+[Previous startup](../../benchmarks/results/sdk-load-v1-781c2f6.json)
+and [new startup](../../benchmarks/results/sdk-load-v1-7616be1.json)
+use sdk-load-v1 on Darwin arm64, Node 26.14.0. Each row measures the
+sum of individually gzipped modules through the first step.
+
+| Workload | Previous bytes | New bytes |
+| --- | ---: | ---: |
+| Full thermal | 323922 | 116727 |
+| Thermal only | 97304 | 97301 |
+| Bag | 323922 | 116727 |
+| Empty World | 248690 | 246267 |
+
+[HTTP measurements](../../benchmarks/results/sdk-browser-load-v1-7616be1.json)
+match the thermal rows on Chromium, Firefox and WebKit. All six
+[offline checks](../../benchmarks/results/sdk-browser-offline-v1-7616be1.json)
+passed after preloading the respective graphs. Browser tests exercise
+thermal initialization. The bag strike runs in Node.
+
+The entire [distribution before](../../benchmarks/results/sdk-distribution-v1-902f125.json)
+and [after](../../benchmarks/results/sdk-distribution-v1-7616be1.json)
+grew from 609900 to 639765 individually gzipped bytes (+4.9%).
+The split adds another generated bridge and WASM artifact. Use the
+complete inventory for vendoring decisions, including embedded and raw
+artifacts. Both samples remain unapproved pending consumer review.

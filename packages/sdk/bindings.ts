@@ -194,6 +194,7 @@ export function replayFrames(
 }
 
 export interface MotionState {
+	checkpoint(tick: number): Float64Array;
 	split(tick: number, words: Uint32Array): MotionState;
 	pairs(rows: Float64Array | undefined): Float64Array;
 	stage_beds(
@@ -206,6 +207,32 @@ export interface MotionState {
 	free(): void;
 }
 export const createMotion: () => MotionState = () => MotionBuffer.empty();
+
+/** Transfer a committed buffer. A synchronous posting error leaves the sender live. */
+export function sendMotion(
+	buffer: MotionState,
+	tick: number,
+	port: { postMessage(value: ArrayBuffer, transfer: ArrayBuffer[]): void },
+) {
+	const data = buffer.checkpoint(tick).buffer as ArrayBuffer;
+	port.postMessage(data, [data]);
+	if (data.byteLength !== 0) throw Error("Motion buffer was not transferred");
+	buffer.free();
+}
+
+/** Accept a dedicated transfer once. A rejected packet remains available for retry. */
+export function receiveMotion(data: ArrayBuffer, tick: number): MotionState {
+	if (!(data instanceof ArrayBuffer) || data.byteLength < 32 || data.byteLength % 8)
+		throw RangeError("Invalid motion packet");
+	const result = MotionBuffer.restore(tick, new Float64Array(data));
+	try {
+		structuredClone(data, { transfer: [data] });
+		return result;
+	} catch (error) {
+		result.free();
+		throw error;
+	}
+}
 
 export const createBag: (
 	mass: number,

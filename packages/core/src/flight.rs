@@ -1,18 +1,24 @@
 //! One free-flight tick with constant vertical acceleration and world angular velocity.
 use std::num::NonZeroU32;
 
+fn norm(q: [f64; 4]) -> f64 {
+    q.iter().map(|v| v * v).sum::<f64>().sqrt()
+}
+
+fn valid(state: &[f64], acceleration: f64) -> bool {
+    acceleration.is_finite()
+        && state.iter().all(|v| v.is_finite())
+        && (norm([state[6],state[7],state[8],state[9]]) - 1.).abs() <= 1e-9
+}
+
 /// Position (m), velocity (m/s), orientation (xyzw), angular velocity (rad/s).
 /// Acceleration is signed along +Y. A rejected tick leaves the caller's state intact.
 pub fn step(state: [f64; 13], acceleration: f64, hz: u32) -> Option<[f64; 13]> {
     let dt = crate::tick_seconds(NonZeroU32::new(hz)?);
-    if !acceleration.is_finite() || state.iter().any(|v| !v.is_finite()) {
+    if !valid(&state, acceleration) {
         return None;
     }
     let [_, _, _, _, _, _, x, y, z, w, ax, ay, az] = state;
-    let norm = |q: [f64; 4]| q.iter().map(|v| v * v).sum::<f64>().sqrt();
-    if (norm([x, y, z, w]) - 1.0).abs() > 1e-9 {
-        return None;
-    }
     let mut next = state;
     let dv = acceleration * dt;
     for axis in 0..3 {
@@ -100,6 +106,23 @@ pub struct Motion {
 }
 
 impl Motion {
+    pub fn committed_rows(&self) -> &[f64] {
+        &self.committed
+    }
+
+    /// Validate a previously committed snapshot without taking another step.
+    pub fn restore(rows: &[f64]) -> Option<Self> {
+        let (bodies, tail) = rows.as_chunks::<14>();
+        if !tail.is_empty() || bodies.iter().any(|row| !valid(&row[..13], row[13])) {
+            return None;
+        }
+        Some(Self {
+            committed: rows.to_vec(),
+            active: Self::active_rows(bodies),
+            ..Self::default()
+        })
+    }
+
     fn active_rows(rows: &[[f64; 14]]) -> Option<Vec<usize>> {
         let mut active = Vec::new();
         for (i, row) in rows.iter().enumerate() {

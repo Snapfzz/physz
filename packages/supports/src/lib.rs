@@ -596,3 +596,8 @@ pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
 pub fn entity_providers(role: u32, capabilities: u32) -> Option<u32> {
     physz_core::registry::entity_providers(role, capabilities)
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn guided_bed(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::channel::guided_bed_v1(input).ok_or_else(|| "Invalid guided channel".into())
+}

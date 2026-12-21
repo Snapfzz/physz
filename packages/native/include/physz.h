@@ -154,6 +154,13 @@ int32_t physz_v1_observed_transition(int32_t before, int32_t after);
 /* Area (m2), initial volume (m3), rain (mm), upstream, runoff, infiltration,
    evaporation (m3). Output final volume and signed change (m3), unchanged on failure. */
 PhysZStatus physz_v1_storage_balance(const double input[7], double out[2]);
+/* Guided bed v1, SI doubles. Input dx,width,rim,rho,g,hz then repeated
+   (water depth, discharge per width, count, count * [XYZR,mass,vertical speed]).
+   Output left/right wall, water and bed impulses then each input cell with
+   level replacing count and updated bodies. Requires length-2 doubles. */
+PhysZStatus physz_v1_guided_bed(const double *input, uint32_t length,
+                              double *out, uint32_t capacity);
+
 /* Static open tank, SI. Input width, depth, rim height, water volume,
    density, gravity magnitude, then N XYZR rows. Origin at lower corner, Y up.
    Output level, displaced, retained, spilled, retained mass, vertical reaction

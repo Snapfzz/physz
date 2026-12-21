@@ -619,3 +619,5 @@ export function hydrostaticBasin(tank: {
 		throw RangeError(error);
 	}
 }
+
+export { guidedBedStep } from "./bindings.js";

@@ -872,6 +872,34 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_guided_bed(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            if length < 9
+                || length as usize > isize::MAX as usize / 8
+            {
+                return Err(Error::Preset);
+            }
+            if capacity < length - 2 {
+                return Err(Error::Short);
+            }
+            // SAFETY: caller provides length initialized doubles.
+            let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
+            let result = physz_core::channel::guided_bed_v1(data).ok_or(Error::Step)?;
+            if result.len() != length as usize - 2 { return Err(Error::Step); }
+            // SAFETY: four totals replace the six header words.
+            unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_hydrostatic(
         input: *const f64,
         length: u32,

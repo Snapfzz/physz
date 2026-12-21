@@ -9,6 +9,7 @@ import {
 	entity_providers,
 	flight_batch,
 	flight_step,
+	guided_bed,
 	hydrostatic,
 	initSync,
 	MotionBuffer,
@@ -398,3 +399,5 @@ export const validSand: (
 ) => boolean = valid_sand;
 export const validPadding: (spring: number, damping: number) => boolean =
 	valid_padding;
+
+export const guidedBedStep: (input: Float64Array) => Float64Array = guided_bed;

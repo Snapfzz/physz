@@ -714,3 +714,62 @@ fn parallel_channel() {
     groups[10][0].mass_kg = -1.;
     assert!(run(&cells, &groups, 4).is_none());
 }
+
+/// Packed host boundary v1. Counts are validated before allocation.
+pub fn guided_bed_v1(input: &[f64]) -> Option<Vec<f64>> {
+    use crate::hydrostatic::Heave;
+    let &[dx, width, rim, rho, g, rate, ref rows @ ..] = input else {
+        return None;
+    };
+    let hz = NonZeroU32::new(rate as u32)?;
+    if f64::from(hz.get()) != rate {
+        return None;
+    }
+    let mut cells = Vec::new();
+    let mut groups = Vec::new();
+    let mut rest = rows;
+    while !rest.is_empty() {
+        let &[h, q, count, ref tail @ ..] = rest else {
+            return None;
+        };
+        let n = count as u32;
+        if f64::from(n) != count {
+            return None;
+        }
+        let (data, after) = tail.split_at_checked((n as usize).checked_mul(6)?)?;
+        cells.push([h, q]);
+        groups.push(data.as_chunks::<6>().0.iter().map(|&[x,y,z,r,m,v]| Heave {
+            sphere:[x,y,z,r], mass_kg:m, velocity_mps:v
+        }).collect());
+        rest = after;
+    }
+    let step = guided_bed(&cells,&groups,[dx,width,rim],rho,g,hz)?;
+    let mut out = Vec::with_capacity(input.len()-2);
+    out.extend(step.walls_ns);
+    out.extend([step.vertical_reaction_ns,step.bed_reaction_ns]);
+    for (i, group) in step.bodies.iter().enumerate() {
+        out.extend(step.cells[i]);
+        out.push(step.levels_m[i]);
+        for b in group {
+            out.extend(b.sphere);
+            out.extend([b.mass_kg,b.velocity_mps]);
+        }
+    }
+    Some(out)
+}
+
+#[test]
+fn guided_boundary_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/guided-bed-v1.txt").lines() {
+        let v: Vec<f64> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let (input, expected) = v[1..].split_at(v[0] as usize);
+        let result = guided_bed_v1(input);
+        if expected.is_empty() {
+            assert!(result.is_none());
+        } else {
+            let actual = result.unwrap();
+            assert_eq!(actual.len(),expected.len());
+            for (a,b) in actual.iter().zip(expected) {assert!((a-b).abs()<1e-9);}
+        }
+    }
+}

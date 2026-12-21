@@ -56,6 +56,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F48–F49 · Move wind and gravity prediction to Rust. Compare dry, wet, pinned, missing air, still air and rejected indices across WASM and C.
 - [x] F48 · Apply unilateral reach limits before distance constraints and reconstruct damped velocity in Rust. Compare nine shared cases across Rust, WASM and C.
 - [ ] Move shared scheduling, transactions and cloth physics into Rust. Verify swappable contact to thermal coupling through Rust, WASM and native C. Keep independent systems labelled until measured interaction exists.
+- [x] F87 / REL-1 · Verify [release report rejection](../../benchmarks/review-release.test.ts) on stale, malformed, incomplete and duplicate evidence. Run the F93 transfer regression in the default workspace test suite.
 - [ ] Recheck water and radiation gates, outstanding scientific reviews, packaged engine hosts and physical GPU evidence before release sign-off. Verify npm packaging and deployment provenance separately.
 
 ## Thermal baseline

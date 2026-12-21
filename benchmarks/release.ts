@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { verifyReviewRelease } from "./review-release.ts";
 import { verifySolarRelease } from "./solar-release.ts";
 import { verifyWaterIntervals, verifyWaterSamples } from "./water-release.ts";
 
@@ -125,16 +126,7 @@ ${stdout}${stderr}
 				.filter((line) => line.startsWith("{"))
 				.map((line) => JSON.parse(line));
 			if (name === "review") {
-				const reports = records.filter((r) => r.protocol === "model-review-v1");
-				if (reports.length !== 1)
-					throw new Error("Expected one model-review-v1");
-				const report = reports[0];
-				passed &&=
-					report.sources > 0 &&
-					Array.isArray(report.open) &&
-					report.open.length === 0 &&
-					Array.isArray(report.overdue) &&
-					report.overdue.length === 0;
+				verifyReviewRelease(records, new Date());
 			} else {
 				verifySolarRelease(records);
 			}

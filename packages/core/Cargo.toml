@@ -43,3 +43,4 @@ path = "../../benchmarks/dense-profile.rs"
 [[example]]
 name = "ring-transfer"
 path = "../../benchmarks/ring-transfer.rs"
+test = true

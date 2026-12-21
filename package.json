@@ -11,7 +11,7 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "build": "cargo build --workspace --locked && tsc --target es2022 --moduleResolution bundler --module esnext --strict --noEmit --skipLibCheck packages/sdk/index.ts",
-    "test": "cargo test --workspace --locked && bun test ./benchmarks/water-release.test.ts ./benchmarks/birch.test.ts ./benchmarks/preset.test.ts ./benchmarks/solar-release.test.ts",
+    "test": "cargo test --workspace --locked && bun test ./benchmarks/review-release.test.ts ./benchmarks/water-release.test.ts ./benchmarks/birch.test.ts ./benchmarks/preset.test.ts ./benchmarks/solar-release.test.ts",
     "eval": "node --test benchmarks/thermal.test.ts benchmarks/campfire.test.ts",
     "parity": "node benchmarks/parity.ts",
     "parity:solvers": "node benchmarks/solver-parity.ts",

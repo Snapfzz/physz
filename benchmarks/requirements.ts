@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { quarter, reviewSources } from "./review-release.ts";
 
 const root = "governances/docs";
 const read = (name: string) => readFileSync(resolve(root, name), "utf8");
@@ -103,11 +104,6 @@ console.log(
 	"requirements, no missing mappings or cycles",
 );
 
-function quarter(date: Date) {
-	return (
-		date.getUTCFullYear() + "-Q" + (1 + Math.floor(date.getUTCMonth() / 3))
-	);
-}
 assert.equal(quarter(new Date("2026-12-31T23:59:59Z")), "2026-Q4");
 assert.equal(quarter(new Date("2027-01-01T00:00:00Z")), "2027-Q1");
 const now = new Date();
@@ -179,15 +175,7 @@ for (const line of read("MODELS.md").split("\n")) {
 		inventory.add(path);
 	}
 }
-const sources = readdirSync("packages", {
-	recursive: true,
-	encoding: "utf8",
-}).filter(
-	(path) =>
-		/^(?:[^/]+\/src\/.+\.rs|sdk\/.+\.ts)$/.test(path) &&
-		!path.startsWith("sdk/dist/") &&
-		!path.includes("node_modules/"),
-);
+const sources = reviewSources();
 assert.deepEqual(
 	[...inventory].sort(),
 	sources.sort(),

@@ -135,11 +135,61 @@ public:
     }
 };
 
+class PhysZFieldFrame : public RefCounted {
+    GDCLASS(PhysZFieldFrame, RefCounted)
+    PackedFloat64Array parameters;
+
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_method(D_METHOD("open", "header"), &PhysZFieldFrame::open);
+        ClassDB::bind_method(D_METHOD("sample", "xz"), &PhysZFieldFrame::sample);
+    }
+
+public:
+    Dictionary open(const PackedFloat64Array &header) {
+        Dictionary result;
+        result["status"] = PHYSZ_PRESET;
+        if (!parameters.is_empty() || header.size() != 12) return result;
+        uint32_t abi = 0;
+        if (physz_negotiate(1, 1, &abi) || abi != 1) {
+            result["status"] = PHYSZ_VERSION;
+            return result;
+        }
+        double pair[2];
+        int status = physz_v1_field(header.ptr(), 12, pair, 2);
+        result["status"] = status;
+        if (status == PHYSZ_OK) {
+            parameters = header.slice(6, 10);
+            parameters.push_back(pair[0]);
+            parameters.push_back(pair[1]);
+            result["a"] = pair[0];
+            result["b"] = pair[1];
+        }
+        return result;
+    }
+
+    Dictionary sample(const PackedFloat64Array &xz) const {
+        Dictionary result;
+        result["status"] = PHYSZ_PRESET;
+        if (parameters.is_empty() || xz.is_empty() || xz.size() % 2 || xz.size() > UINT32_MAX - 6)
+            return result;
+        PackedFloat64Array input = parameters, values;
+        input.append_array(xz);
+        if (input.size() != xz.size() + 6 || values.resize(xz.size() / 2) != OK)
+            return result;
+        int status = physz_v1_field_sample(input.ptr(), input.size(), values.ptrw(), values.size());
+        result["status"] = status;
+        if (status == PHYSZ_OK) result["values"] = values;
+        return result;
+    }
+};
+
 static void start(ModuleInitializationLevel level) {
     if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(PhysZThermal);
         GDREGISTER_CLASS(PhysZBag);
         GDREGISTER_CLASS(PhysZSchedule);
+        GDREGISTER_CLASS(PhysZFieldFrame);
     }
 }
 static void stop(ModuleInitializationLevel) {}

@@ -69,12 +69,38 @@ func check_schedule() -> bool:
     print("PHYSZ_SCHEDULE_PASS")
     return true
 
+func check_field() -> bool:
+    var row := PackedFloat64Array()
+    for word in FileAccess.get_file_as_string("res://field-v1.txt").strip_edges().split(" "):
+        row.append(word.to_float())
+    if row.size() != 20:
+        return false
+    var field = ClassDB.instantiate("PhysZFieldFrame")
+    var points := row.slice(12, 16)
+    if not field.sample(points).status or not field.open(row).status:
+        return false
+    var frame = field.open(row.slice(0, 12))
+    if frame.status or not (abs(frame.a-row[16]) <= 1e-12) or not (abs(frame.b-row[17]) <= 1e-12):
+        return false
+    var tile = field.sample(points)
+    if tile.status or not (abs(tile.values[0]-row[18]) <= 1e-12) or not (abs(tile.values[1]-row[19]) <= 1e-12):
+        return false
+    var first: float = tile.values[0]
+    tile = field.sample(PackedFloat64Array([-2, 1]))
+    if tile.status or not field.sample(PackedFloat64Array([NAN, 0])).status:
+        return false
+    tile = field.sample(PackedFloat64Array([points[2], points[3], points[0], points[1]]))
+    if tile.status or tile.values[1] != first or not (abs(tile.values[0]-row[19]) <= 1e-12):
+        return false
+    print("PHYSZ_FIELD_PASS")
+    return true
+
 func _ready():
-    if not check_worlds() or not check_bags() or not check_schedule():
+    if not check_worlds() or not check_bags() or not check_schedule() or not check_field():
         get_tree().quit(1)
         return
     var result := GDExtensionManager.unload_extension("res://physz.gdextension")
-    if result != GDExtensionManager.LOAD_STATUS_OK or ClassDB.class_exists("PhysZThermal") or ClassDB.class_exists("PhysZBag") or ClassDB.class_exists("PhysZSchedule"):
+    if result != GDExtensionManager.LOAD_STATUS_OK or ClassDB.class_exists("PhysZThermal") or ClassDB.class_exists("PhysZBag") or ClassDB.class_exists("PhysZSchedule") or ClassDB.class_exists("PhysZFieldFrame"):
         push_error("Unload failed: " + str(result))
         get_tree().quit(2)
         return

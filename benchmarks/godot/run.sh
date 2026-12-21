@@ -5,7 +5,7 @@ mkdir -p dist
 out=$(mktemp -d "$PWD/dist/godot.XXXXXX")
 project="$out/project"
 mkdir "$project"
-cp benchmarks/godot/{project.godot,main.tscn,check.gd,export_presets.cfg} benchmarks/fixtures/world.json packages/godot/physz.gdextension "$project"
+cp benchmarks/godot/{project.godot,main.tscn,check.gd,export_presets.cfg} benchmarks/fixtures/{world.json,field-v1.txt} packages/godot/physz.gdextension "$project"
 cargo build --locked --release -p physz-native
 clang++ -std=c++17 -dynamiclib -arch arm64 -fvisibility=hidden -O2 -Ipackages/native/include \
     -I"$cpp/include" -I"$cpp/gen/include" -I"$cpp/gdextension" packages/godot/thermal.cpp \
@@ -28,3 +28,4 @@ echo "custom_template/debug=\"$GODOT_TEMPLATE\"" >> "$project/export_presets.cfg
 grep -Fxq 'PHYSZ_GODOT_PASS 100 worlds 30000 steps unloaded' "$out/player.log"
 grep -Fxq 'PHYSZ_BAG_PASS mirrored strikes and recovery' "$out/player.log"
 grep -Fxq 'PHYSZ_SCHEDULE_PASS' "$out/player.log"
+grep -Fxq 'PHYSZ_FIELD_PASS' "$out/player.log"

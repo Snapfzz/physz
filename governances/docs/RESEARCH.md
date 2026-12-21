@@ -1433,3 +1433,10 @@ Keep experimental. An initially exterior projection, edge crossing or
 a changing nearest point can still miss. No claim of complete continuous
 collision detection. Replay revision 9 at 73ed81b. Fabric maintainers
 revisit mesh refinement, timing and independent validation in 2027 Q1.
+
+The stricter surface test at 1cda7d7 exposed 3.3143e-6 m remaining
+after the tracked material point cleared the sphere. At 15cf19b retain
+endpoint contact when both projections are interior even if that point
+has separated. Both free patch directions now meet the 1e-6 m bound.
+Rust also checks one fixed vertex and a 0.2 m lateral component during
+a 4 m normal crossing. General oblique sliding across faces remains open.

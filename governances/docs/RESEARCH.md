@@ -1810,3 +1810,21 @@ and replay in Node. The first build flagged a test-only Clippy violation,
 corrected before the full run. Retain as experimental pending independent
 review. Select zero-gravity@1 to restore revision 15. Revisit before
 nonuniform loads or terrain coupling, or in 2027 Q1.
+
+## 2026-12-21 · F78 · Staggered contacts
+
+[Measurements](../../benchmarks/results/world-v2-contact-20385e3.json)
+on gumpbox-dev at 20385e3. Follow the [contact workload](../../benchmarks/README.md#f74--world-step-v3)
+with 4096 spheres, 2048 independent impacts and ten simulated seconds per
+rate. Node 26.14.0 used serial WASM in one fresh process per row.
+
+| Hz | Median ms | p95 ms | p99 ms | Worst ms | Over budget |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 14.05 | 18.54 | 19.96 | 29.53 | 0 / 300 |
+| 60 | 13.94 | 18.94 | 21.32 | 29.72 | 119 / 600 |
+| 120 | 13.25 | 17.03 | 18.08 | 23.68 | 1196 / 1200 |
+
+All 2109 replay ticks including warmups matched the analytical axial
+trajectory. Final snapshots matched and the maximum vertical residual
+was below 2.22e-12 m. The 60 and 120 Hz p95 limits failed even before
+rendering. Avoid extrapolating to connected piles or between-tick hits.

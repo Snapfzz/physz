@@ -20,6 +20,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F101 · Godot 4.4.1 exported macOS arm64 player on gumpbox-dev passed [field-v1 reload](../../benchmarks/godot/check.gd), invalid input and extension unload via `bun run godot`. Coefficients stay resident while the caller replaces samples.
 - [x] F101 · Run `bun run unreal:adapter` against [field-v1](../../benchmarks/fixtures/field-v1.txt). Standalone C++17 passed on macOS arm64. Require the [Development player marker](../../benchmarks/README.md) separately.
 - [x] F101 · Recover a live World v2 by replay. Compare pending removal, handle generations and parcel counts with uninterrupted execution. Reject configuration changes, divergent frames and elapsed dispatch.
+- [x] F101 / PROCESS-4 · [World recovery](../../benchmarks/world.ts) consumes saved wind feedback once, rejects duplicate batches without changing the log and clears queued ticks on reset.
 - [ ] F101 / PROCESS-4 · Exercise actual tile eviction and reload across engine adapters and compare whole-world restoration, including pending commands.
 - [x] F97 / RAIN-5 · Run `node benchmarks/valley-rain.ts` after building the SDK. Verify each receiver, nonzero outlet export, changed waves under wind and full-frame recovery from rejected rain.
 - [x] F93 / RAIN-1 · Check [arrival weights and time offsets](../../benchmarks/fixtures/arrivals-v1.txt) through Rust, WASM and C. Verify native short buffers preserve output.

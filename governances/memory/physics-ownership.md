@@ -37,3 +37,7 @@ floating-point seconds left the last tick just below the threshold. Quantize
 absolute timestamps, carry the signed remainder and account for endpoint
 rounding. Compare tick counts at each callback, including callbacks without
 a simulation step. Replay alone cannot detect a late tick.
+
+A matching committed frame cannot prove that pending inputs survived recovery.
+Compare the next frame and recording with uninterrupted execution, including
+a tick with required wind feedback. Check that reset releases the same tick.

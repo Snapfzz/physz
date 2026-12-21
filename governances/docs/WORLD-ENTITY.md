@@ -1230,6 +1230,10 @@ try {
 The original world remains owned by the caller. Reacquire handles even for
 unchanged generations. Recovery rebuilds providers and replays the log from
 tick zero, then compares the complete frame before returning. Commands beyond
-that tick remain queued. Do not resubmit them. The replay bounds are 1,000,000
+that tick remain queued. Call `resumed.step()` without arguments for each queued
+tick, even when the world requires wind feedback. Extra edits fail with
+`edit.batch`. Reset discards the queue. Matching a frame cannot establish
+whether future inputs were omitted. State-dependent checks run at execution.
+The replay bounds are 1,000,000
 ticks and 65,536 recorded commands. Elapsed dispatch is unsupported because
 a committed frame does not capture the fractional clock remainder.

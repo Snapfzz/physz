@@ -1752,6 +1752,30 @@ function openWorld(
 	const app = recovery
 		? restoreApplication(create, recovery.record, recovery.committed)
 		: create();
+	const queued = new Set<number>();
+	if (recovery) {
+		try {
+			const { ticks, commands } = app.recording();
+			for (const { tick, value } of commands) {
+				if (tick <= ticks) continue;
+				requireAt(!queued.has(tick), "edit.batch");
+				requireAt(
+					Array.isArray(value) &&
+						value.length > 0 &&
+						value.every(
+							(item) =>
+								item && typeof item === "object" && !Array.isArray(item),
+						),
+					"edit",
+				);
+				partition(value as Edit[]);
+				queued.add(tick);
+			}
+		} catch (error) {
+			app.dispose();
+			throw error;
+		}
+	}
 	let handles = new WeakSet<Handle>();
 	const state = () => app.readState().state.entities as Snapshot;
 	function read(handle: Handle) {
@@ -2010,6 +2034,11 @@ function openWorld(
 		step(edits: readonly Edit[] = []) {
 			requireAt(config.definition.clock.dispatch === "fixed", "clock.dispatch");
 			requireAt(Array.isArray(edits), "edits");
+			const next = app.readState().tick + 1;
+			if (queued.has(next)) {
+				requireAt(!edits.length, "edit.batch");
+				return app.step();
+			}
 			requireAt(edits.length || !feedback.size, "stand.windFeedback");
 			if (edits.length) {
 				const entries = Array.from({ length: edits.length }, (_, i) => {
@@ -2028,7 +2057,7 @@ function openWorld(
 				const { edits: registry } = partition(changes);
 				if (registry.length) apply(state(), registry);
 				app.enqueue({
-					tick: app.readState().tick + 1,
+					tick: next,
 					target: "entities",
 					value: changes,
 				});
@@ -2044,6 +2073,7 @@ function openWorld(
 		},
 		reset() {
 			app.reset();
+			queued.clear();
 			handles = new WeakSet();
 		},
 		parcelCounts: app.parcelCounts,

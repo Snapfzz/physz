@@ -316,7 +316,33 @@ assert.deepEqual(replayWorld(input, persisted), registry.readState());
 		{ ...reference.recording(), ticks: 1 },
 		snapshot,
 	);
+	const pendingLog = pending.recording();
+	invalidAt("edit.batch", () =>
+		pending.step([{ remove: pending.handle("shot") }]),
+	);
+	assert.deepEqual(pending.recording(), pendingLog);
+	const future = pendingLog.commands[1];
+	invalidAt("edit.batch", () =>
+		restoreWorld(
+			input,
+			{ ...pendingLog, commands: [...pendingLog.commands, future] },
+			snapshot,
+		),
+	);
+	invalidAt("edit", () =>
+		restoreWorld(
+			input,
+			{
+				...pendingLog,
+				commands: [pendingLog.commands[0], { ...future, value: [null] }],
+			},
+			snapshot,
+		),
+	);
 	assert.deepEqual(pending.step(), reference.readState());
+	pending.reset();
+	pending.step();
+	pending.step([{ remove: pending.handle("shot") }]);
 	assert.throws(() => pending.handle("shot"));
 	assert.deepEqual(
 		resumed.step([{ remove: resumed.handle("shot") }]),
@@ -2175,6 +2201,17 @@ try {
 	}
 	verifyWorldReplay(reacting, flowing.recording(), frames);
 	const record = flowing.recording();
+	const restoredWind = restoreWorld(
+		reacting,
+		{ ...record, ticks: 1 },
+		frames[0],
+	);
+	try {
+		assert.deepEqual(restoredWind.step(), frames[1]);
+		assert.deepEqual(restoredWind.recording(), record);
+	} finally {
+		restoredWind.dispose();
+	}
 	assert.throws(
 		() =>
 			replayWorld(reacting, {

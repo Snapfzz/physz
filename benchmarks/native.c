@@ -781,6 +781,22 @@ int main(void) {
     }
     assert(feof(rows) && count>=7);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/friction-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while(fscanf(rows,"%lf",&v[0])==1){
+        for(int i=1;i<11;i++) assert(fscanf(rows,"%lf",&v[i])==1);
+        out[0]=999;
+        int status=physz_v1_friction(v,out);
+        if(!v[7]) assert(status==PHYSZ_STEP && out[0]==999);
+        else {
+            assert(status==PHYSZ_OK);
+            for(int i=0;i<3;i++) assert(fabs(out[i]-v[8+i])<1e-12);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==8);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/sweep-radius-v1.txt", "r");
     assert(rows);
     count = 0;

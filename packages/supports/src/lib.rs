@@ -609,3 +609,11 @@ pub fn sweep_radius(row: &[f64]) -> Result<Vec<f64>, String> {
         .ok_or("Invalid sweep")?
         .to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn friction(row: &[f64]) -> Result<Vec<f64>, String> {
+    let input = row.try_into().map_err(|_| "Invalid friction row")?;
+    Ok(physz_core::spatial::friction(input)
+        .ok_or("Invalid friction")?
+        .to_vec())
+}

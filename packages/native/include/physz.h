@@ -149,6 +149,8 @@ PhysZStatus physz_v1_route_regions(const uint32_t *data, uint32_t length,
 PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
 /* Relative start XYZ, end XYZ, start and end radii in metres. */
 PhysZStatus physz_v1_sweep_radius(const double input[8], double out[3]);
+/* Relative displacement XYZ, normal correction XYZ (m), friction coefficient. */
+PhysZStatus physz_v1_friction(const double input[7], double out[3]);
 /* Same datum, metres. Returns 1 above, 0 at/below, -1 unknown or invalid. */
 int32_t physz_v1_observed_elevation(double surface, double level, double tolerance);
 /* Adjacent endpoint codes. Returns 1 enter, -1 exit, 0 otherwise. */

@@ -946,6 +946,23 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_friction(
+        input: *const [f64; 7],
+        out: *mut [f64; 3],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller provides seven initialized input doubles.
+            let row = unsafe { input.read() };
+            let correction = physz_core::spatial::friction(row).ok_or(Error::Step)?;
+            // SAFETY: caller provides three writable doubles.
+            unsafe { out.write(correction) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_sweep_radius(
         input: *const [f64; 8],
         out: *mut [f64; 3],

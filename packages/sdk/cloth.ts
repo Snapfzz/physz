@@ -1,5 +1,5 @@
 import type { Plugin, Value } from "./application.js";
-import { sweepRadius, sweepSphere } from "./bindings.js";
+import { contactFriction, sweepRadius, sweepSphere } from "./bindings.js";
 
 type Vec = [number, number, number];
 export type Fabric = "cotton" | "silk" | "denim" | "leather";
@@ -286,7 +286,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "7",
+		revision: "8",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -487,11 +487,13 @@ export function fabricSystem(input: Pattern): Plugin {
 								const r = length(delta);
 								if (r > reach[i]) add(positions[i], delta, (r - reach[i]) / r);
 							}
+const motion: Vec = sphere && previousSphere ? sub(sphere.center, previousSphere.center) : [0,0,0];
 							for (const [a, b, d, k] of constraints) project(a, b, d, k);
 							if (iteration === 3) selfContact();
 							if (sphere)
 								for (let i = 0; i < positions.length; i++)
 									if (inverse[i]) {
+const prior: Vec = [...positions[i]];
 										let n = sub(positions[i], sphere.center);
 										if (previousSphere) {
 											sweep(
@@ -512,16 +514,17 @@ export function fabricSystem(input: Pattern): Plugin {
 												(sphere.radiusM + thicknessM - r) / (r || 1),
 											);
 										}
+const projection = sub(positions[i], prior);
+if (projection.some((x) => x !== 0)) {
+const slip = sub(sub(prior, before[i]), motion);
+const drag = contactFriction(new Float64Array([...slip, ...projection, friction]));
+for (let axis = 0; axis < 3; axis++) positions[i][axis] += drag[axis];
+}
 									}
 						}
 						previousSphere = sphere;
 						for (let i = 0; i < positions.length; i++) {
-							const contact =
-								sphere &&
-								length(sub(positions[i], sphere.center)) <=
-									sphere.radiusM + thicknessM + 1e-8;
-							const scale =
-								(Math.exp(-damping * h) * (contact ? 1 - friction : 1)) / h;
+const scale = Math.exp(-damping * h) / h;
 							velocity[i] = sub(positions[i], before[i]).map(
 								(x) => x * scale,
 							) as Vec;

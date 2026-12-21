@@ -548,3 +548,41 @@ fn sweep_radius_v1() {
         }
     }
 }
+
+/// Relative displacement, outward projection (metres), Coulomb coefficient.
+pub fn friction(input: [f64; 7]) -> Option<[f64; 3]> {
+    let [x, y, z, a, b, c, mu] = input;
+    if mu < 0. || !input.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let depth = a.hypot(b).hypot(c);
+    if depth == 0. || mu == 0. {
+        return Some([0.; 3]);
+    }
+    let [i, j, k] = [a, b, c].map(|v| v / depth);
+    let normal = x * i + y * j + z * k;
+    let tangent = [x - normal * i, y - normal * j, z - normal * k];
+    let slip = tangent[0].hypot(tangent[1]).hypot(tangent[2]);
+    if !depth.is_finite() || !slip.is_finite() {
+        return None;
+    }
+    if slip == 0. {
+        return Some([0.; 3]);
+    }
+    Some(tangent.map(|v| -v * (mu * depth / slip).min(1.)))
+}
+
+#[test]
+fn friction_v1() {
+    for row in include_str!("../../../benchmarks/fixtures/friction-v1.txt").lines() {
+        let v: Vec<f64> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        assert_eq!(v.len(), 11);
+        let result = friction(v[..7].try_into().unwrap());
+        assert_eq!(result.is_some(), v[7] == 1.);
+        if let Some(actual) = result {
+            for (a, b) in actual.iter().zip(&v[8..]) {
+                assert!((a - b).abs() < 1e-12);
+            }
+        }
+    }
+}

@@ -541,6 +541,10 @@ pub fn pressure_budget(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::waves::pressure_budget(input).ok_or_else(|| "Invalid pressure_budget".into())
 }
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn spectral_pressure(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::spectral_pressure(input).ok_or_else(|| "Invalid spectral_pressure".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn rain_spectrum(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::arrivals::rain_spectrum(input).ok_or_else(|| "Invalid rain spectrum".into())
 }

@@ -173,6 +173,43 @@ pub fn pressure_budget(input: &[f64]) -> Option<Vec<f64>> {
     out.iter().all(|x| x.is_finite()).then_some(out)
 }
 
+/// dt, viscosity, then [kx, kz, sd Pa, a, b, cosine h/v, sine h/v].
+/// Opposite wavevectors share one real basis. The uniform mean has no mode.
+pub fn spectral_pressure(input: &[f64]) -> Option<Vec<f64>> {
+    let (header, data) = input.split_first_chunk::<2>()?;
+    let (bands, tail) = data.as_chunks::<9>();
+    if !tail.is_empty() || !input.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let mut rows = header.to_vec();
+    let mut seen = std::collections::BTreeSet::new();
+    for &[x, z, sd, a, b, h, v, s, u] in bands {
+        let sign = if x < 0. || (x == 0. && z < 0.) {
+            -1.
+        } else {
+            1.
+        };
+        let key = [x, z].map(|q| if q == 0. { 0 } else { (sign * q).to_bits() });
+        if sd < 0. || !seen.insert(key) {
+            return None;
+        }
+        let k = x.hypot(z);
+        rows.extend([k, sd * a, h, v, k, sd * b, s, u]);
+    }
+    pressure_budget(&rows)
+}
+
+#[test]
+fn spectral_pressure_control() {
+    let mut rows = vec![0.01, 1e-6, 3., 4., 2., 0.5, -1., 0., 0., 0., 0.];
+    assert_eq!(
+        spectral_pressure(&rows).unwrap(),
+        pressure_budget(&[0.01, 1e-6, 5., 1., 0., 0., 5., -2., 0., 0.]).unwrap()
+    );
+    rows.extend([-3., -4., 1., 0., 0., 0., 0., 0., 0.]);
+    assert!(spectral_pressure(&rows).is_none());
+}
+
 #[test]
 fn pressure_control() {
     assert!(pressure_budget(&[0., 0., 1., 0., 1e160, 0.]).is_none());

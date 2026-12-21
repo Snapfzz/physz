@@ -12,6 +12,7 @@ import {
 	sampleField,
 	soilStep,
 	solveBasin,
+	spectralPressure,
 	stillRain,
 	storageBalance,
 } from "./shared.js";
@@ -1216,6 +1217,7 @@ function fieldPoints(commands: readonly Value[]) {
 export function spectralField(options: {
 	id: string;
 	unit: string;
+	waveViscosityM2s?: number;
 	seed: number;
 	mean: number;
 	bands: {
@@ -1228,6 +1230,11 @@ export function spectralField(options: {
 }): Plugin {
 	const config = structuredClone(options);
 	const { id, unit, seed, mean, bands } = config;
+	const nu = config.waveViscosityM2s;
+	if (nu !== undefined) {
+		requireValue(unit === "Pa", "wave pressure unit");
+		positive(nu);
+	}
 	labels(id, unit);
 	numbers(seed, mean);
 	requireValue(Array.isArray(bands) && bands.length > 0, "field bands");
@@ -1241,11 +1248,16 @@ export function spectralField(options: {
 	}
 	return {
 		id,
-		revision: "field-spectrum-v1",
+		revision: nu === undefined ? "field-spectrum-v1" : "pressure-spectrum-v1",
 		phase: "loads",
-		config,
+		config: structuredClone(config),
 		create(hz) {
-			function sample(tick: number, prior: number[], points: number[]) {
+			function sample(
+				tick: number,
+				prior: number[],
+				points: number[],
+				waves?: number[],
+			) {
 				const input = new Float64Array(header + points.length);
 				input.set(params);
 				input[1] = tick;
@@ -1258,17 +1270,43 @@ export function spectralField(options: {
 				input.set(points, header);
 				const out = fieldSpectrum(input);
 				const split = 2 * bands.length;
-				return {
+				const field = {
 					coefficients: Array.from(out.subarray(0, split)),
 					values: Array.from(out.subarray(split)),
 				};
+				if (nu === undefined) return field;
+				const packed = new Float64Array(2 + 9 * bands.length);
+				packed.set([tick === 0 ? 0 : 1 / hz, nu]);
+				for (const [j, band] of bands.entries()) {
+					const offset = 12 * j;
+					packed.set(
+						[
+							band.kxRadM,
+							band.kzRadM,
+							band.sd,
+							out[2 * j],
+							out[2 * j + 1],
+							waves?.[offset] ?? 0,
+							waves?.[offset + 1] ?? 0,
+							waves?.[offset + 6] ?? 0,
+							waves?.[offset + 7] ?? 0,
+						],
+						2 + 9 * j,
+					);
+				}
+				return { ...field, waves: Array.from(spectralPressure(packed)) };
 			}
 			const initial = sample(0, [], []);
 			return {
 				initial,
 				update({ tick, commands, previous }) {
 					const prior = previous[id] as typeof initial;
-					return sample(tick, prior.coefficients, fieldPoints(commands));
+					return sample(
+						tick,
+						prior.coefficients,
+						fieldPoints(commands),
+						"waves" in prior ? (prior.waves as number[]) : undefined,
+					);
 				},
 			};
 		},

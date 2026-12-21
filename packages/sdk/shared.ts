@@ -53,6 +53,7 @@ import {
 	slope_balance,
 	soil_step,
 	solar_tick,
+	spectral_pressure,
 	sphere_pairs,
 	still_rain,
 	storage_balance,
@@ -445,3 +446,6 @@ export const fieldSpectrum: (input: Float64Array) => Float64Array =
 	field_spectrum;
 export const fieldStep: (input: Float64Array) => Float64Array = field;
 export const sampleField: (input: Float64Array) => Float64Array = field_sample;
+
+export const spectralPressure: (input: Float64Array) => Float64Array =
+	spectral_pressure;

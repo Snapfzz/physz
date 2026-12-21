@@ -438,3 +438,18 @@ try {
 
 The flat array uses the same six entries per mode as the direct call.
 Pressure is prescribed externally. The provider does not debit an air parcel.
+
+### Spectral pressure forcing
+
+Set `waveViscosityM2s` on a `spectralField` with `unit: "Pa"` to advance
+deep-water waves from its current pressure coefficients. For example,
+use `waveViscosityM2s: 1e-6` for a prescribed freshwater control. Each
+band needs a nonzero wavevector unique up to sign. Its two real
+coefficients drive cosine and sine modes separately. The spatially
+uniform mean affects pressure samples only.
+
+The frame adds `waves` with two six-value budget rows per band, cosine
+first. The surface starts at rest. Point queries do not apply forces.
+Use this state directly instead of applying the same field again via
+`pressureWaves`. This one-way forcing does not remove work from an
+atmospheric reservoir. Omitting the option preserves field-only replay.

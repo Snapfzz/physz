@@ -1433,3 +1433,67 @@ for (const batch of [
 		app.dispose();
 	}
 }
+
+const coupledPressure = (mean = 2, unit = "Pa") =>
+	createApplication(60, [
+		spectralField({
+			id: "air",
+			unit,
+			seed: 613,
+			mean,
+			waveViscosityM2s: 1e-6,
+			bands: [{ stream: 1, tauS: 1, kxRadM: 3, kzRadM: 4, sd: 2 }],
+		}),
+	]);
+assert.throws(() => coupledPressure(2, "m/s"));
+const air = coupledPressure();
+const shifted = coupledPressure(50);
+try {
+	const first = air.step();
+	const restored = restoreApplication(
+		() => coupledPressure(),
+		JSON.parse(JSON.stringify(air.recording())),
+		first,
+	);
+	try {
+		let prior = new Array(12).fill(0);
+		for (let i = 0; i < 5; i++) {
+			const frame = i ? air.step() : first;
+			if (i) assert.deepEqual(restored.step(), frame);
+			const {
+				coefficients: [a, b],
+				waves,
+			} = frame.state.air as { coefficients: number[]; waves: number[] };
+			shifted.enqueue({ tick: i + 1, target: "air", value: [0, 0, 1, 2] });
+			const sampled = shifted.step().state.air as {
+				waves: number[];
+				values: number[];
+			};
+			assert.deepEqual(sampled.waves, waves);
+			assert.equal(sampled.values.length, 2);
+			assert.equal(sampled.values[0], 50 + 2 * a);
+			const expected = pressureWaveBudget(
+				new Float64Array([
+					1 / 60,
+					1e-6,
+					5,
+					2 * a,
+					prior[0],
+					prior[1],
+					5,
+					2 * b,
+					prior[6],
+					prior[7],
+				]),
+			);
+			assert.deepEqual(waves, Array.from(expected));
+			assert(waves[3] + waves[9] > 0);
+			prior = waves;
+		}
+	} finally {
+		restored.dispose();
+	}
+} finally {
+	air.dispose();
+	shifted.dispose();
+}

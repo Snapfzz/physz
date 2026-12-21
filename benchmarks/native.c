@@ -1374,6 +1374,13 @@ int main(int argc, char **argv) {
         assert(physz_v1_pressure(input,9,out,4)==PHYSZ_STEP && out[0]==999);
         assert(physz_v1_pressure(input,6,out,2)==PHYSZ_OK);
         assert(fabs(out[0]+0.002)<1e-13 && fabs(out[1])<1e-13);
+        double field[]={0.01,1e-6,3,4,2,0.5,-1,0,0,0,0};
+        double pair[]={0.01,1e-6,5,1,0,0,5,-2,0,0};
+        double direct[12], mapped[12]={999};
+        assert(physz_v1_spectral_pressure(field,11,mapped,11)==PHYSZ_SHORT_BUFFER && mapped[0]==999);
+        assert(physz_v1_spectral_pressure(field,11,mapped,12)==PHYSZ_OK);
+        assert(physz_v1_pressure_budget(pair,10,direct,12)==PHYSZ_OK);
+        assert(!memcmp(mapped,direct,sizeof mapped));
         double budget[12]={999};
         assert(physz_v1_pressure_budget(input,10,budget,11)==PHYSZ_SHORT_BUFFER && budget[0]==999);
         assert(physz_v1_pressure_budget(input,9,budget,12)==PHYSZ_STEP && budget[0]==999);

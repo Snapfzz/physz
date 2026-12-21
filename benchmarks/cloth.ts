@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
 	createApplication,
@@ -134,7 +135,10 @@ function run(m: Pattern, wind: number, move: boolean) {
 		assert.ok(Number.isFinite(peakGap) && Number.isFinite(peak("maxStrain")));
 		console.log(
 			JSON.stringify({
-				protocol: "cape-cost-v1",
+				protocol: "cape-cost-v2",
+				traceSha256: createHash("sha256")
+					.update(JSON.stringify(frames.map(state)))
+					.digest("hex"),
 				substeps: m.substeps,
 				elapsedMs,
 				peakGap,
@@ -164,7 +168,10 @@ assert.equal(run(mesh, 0, false), 0);
 assert.ok(run(mesh, 2, false) > 0);
 assert.ok(run(mesh, -2, false) < 0);
 run(cape("denim"), 1, true);
-if (process.argv.includes("--cape-cost")) {
+if (process.argv.includes("--cape-balanced")) {
+	for (const substeps of [6, 12, 3, 6, 12, 6, 12, 3, 12, 3, 6])
+		run({ ...cape("denim"), substeps }, 1, true);
+} else if (process.argv.includes("--cape-cost")) {
 	for (const substeps of [6, 12]) run({ ...cape("denim"), substeps }, 1, true);
 }
 assert.deepEqual(

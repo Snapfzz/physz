@@ -409,14 +409,21 @@ export function fabricSystem(input: Pattern): Plugin {
 			}
 			function selfContact(resolve = true) {
 				let depth = 0;
-				const bins = new Map<string, number[]>();
+				// Skip empty slabs without changing the u/v/w or insertion order.
+				const bins = new Map<number, Map<number, Map<number, number[]>>>();
 				const size = 2 * thicknessM;
 				for (let i = 0; i < positions.length; i++) {
-					const [x, y, z] = positions[i].map((v) => Math.floor(v / size));
-					for (let u = -1; u <= 1; u++)
-						for (let v = -1; v <= 1; v++)
+					const x = Math.floor(positions[i][0] / size);
+					const y = Math.floor(positions[i][1] / size);
+					const z = Math.floor(positions[i][2] / size);
+					for (let u = -1; u <= 1; u++) {
+						const slab = bins.get(x + u);
+						if (!slab) continue;
+						for (let v = -1; v <= 1; v++) {
+							const column = slab.get(y + v);
+							if (!column) continue;
 							for (let w = -1; w <= 1; w++) {
-								const nearby = bins.get([x + u, y + v, z + w].join());
+								const nearby = column.get(z + w);
 								if (nearby)
 									for (const j of nearby)
 										if (
@@ -431,10 +438,21 @@ export function fabricSystem(input: Pattern): Plugin {
 												);
 										}
 							}
-					const key = [x, y, z].join();
-					const group = bins.get(key) ?? [];
-					group.push(i);
-					bins.set(key, group);
+						}
+					}
+					let slab = bins.get(x);
+					if (!slab) {
+						slab = new Map();
+						bins.set(x, slab);
+					}
+					let column = slab.get(y);
+					if (!column) {
+						column = new Map();
+						slab.set(y, column);
+					}
+					const group = column.get(z);
+					if (group) group.push(i);
+					else column.set(z, [i]);
 				}
 				return depth;
 			}

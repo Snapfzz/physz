@@ -194,3 +194,17 @@ a two-metre square opening matched 4 atan(1/√2)/(π√2) within 1e-5 at 512
 sectors and improved over 64. Narrow ridges can fall between sampled directions.
 This bound applies only to that geometry. Independent measured validation,
 anisotropic radiance and ground bounce remain open.
+
+## 2026-12-21 · F80 · World heat input
+
+Searched “EnergyPlus exterior surface heat balance absorbed solar radiation”.
+The [EnergyPlus Engineering Reference](https://energyplus.net/assets/nrel_custom/pdfs/pdfs_v25.1.0/EngineeringReference.pdf#page=389)
+separates absorbed radiation and other surface terms. Here the host prescribes
+outgoing losses. The constant-capacity energy balance applies a uniform input
+after pair conduction. Coupled timestep convergence, independent field data
+and review of errata remain open for 2027 Q1.
+
+At 5556376 on gumpbox-dev the World test applied 400 J per half second to
+100 J/K, reaching 366 K from 350 K after four steps. Replay matched all four
+frames. A fifth step faulted and preserved the last frame. This isolated
+test exercises the Rust to WASM path with fixed source geometry.

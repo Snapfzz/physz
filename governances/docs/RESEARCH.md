@@ -133,3 +133,12 @@ moved 300 mg net. Both parcel balances matched at every tick. Replay matched
 all frames. Stale, absent, incomplete, duplicate and unconverged batches left
 the published state unchanged. This tests scheduling and accounting only.
 State-dependent fluid fluxes and external solver recovery remain unverified.
+
+## 2026-12-21 · F79 · Provider restart
+
+At d35bab9 on gumpbox-dev all seven regional tests and the candidate suite passed.
+The [restart test](../../packages/core/tests/region.rs) uses two synthetic cyclic
+rates. A child process resumed both at tick 600 and produced the same bytes at
+tick 1200 as uninterrupted execution. Every truncated prefix failed. Invalid
+provider IDs, lengths and out-of-range rates also failed. Production solver
+payload validation and numerical convergence remain open.

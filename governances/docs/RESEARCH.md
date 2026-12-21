@@ -530,3 +530,12 @@ minute. Hold out global pyranometer readings. Before scoring set engineering
 limits of 35 W/m² mean absolute error and 20 W/m² absolute bias. No tuning.
 This measures component closure including instrument differences, without
 validating atmospheric forecasts or independent sites.
+
+At 7430f5e on gumpbox-dev, bun run candidate passed. The
+[fixture](../../benchmarks/fixtures/surfrad-tbl23173.txt) preserves all 49
+rows. The 21:10 reading had direct normal irradiance −0.4 W/m² and was
+excluded under the input rule despite its zero flag. Over 48 valid samples
+the predicted minus measured bias was −6.990 W/m² and MAE was 10.907 W/m².
+The one-second incident energy per square metre is numerically equal to
+the modelled mean flux because interval forcing is constant. These limits
+are project checks and do not express NOAA instrument uncertainty.

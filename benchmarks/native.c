@@ -1026,6 +1026,24 @@ int main(void) {
     }
     assert(feof(rows));
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/contact-step-v1.txt", "r");
+    assert(rows);
+    count = 0;
+    while (fgets(line, sizeof line, rows)) {
+        double data[64], input[64];
+        unsigned size = 0;
+        int used = 0;
+        for (char *p=line; size<64 && sscanf(p,"%lf%n",&data[size],&used)==1; p+=used) size++;
+        assert(size>3);
+        unsigned len = data[2] ? (size-3)/2 : size-3;
+        memcpy(input,data+3,len*sizeof(double));
+        int status=physz_v1_contact_step(input,len,(uint32_t)data[0],(uint32_t)data[1]);
+        assert(status==(data[2] ? PHYSZ_OK : PHYSZ_STEP));
+        assert(!memcmp(input,data+3+(data[2]?len:0),len*sizeof(double)));
+        count++;
+    }
+    assert(feof(rows) && count==9);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/spatial-v1.txt", "r");
     assert(rows);
     count = 0;

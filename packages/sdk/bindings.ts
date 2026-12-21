@@ -11,6 +11,7 @@ import {
 	cloth_mass,
 	cloth_moisture,
 	cloth_project,
+	contact_step,
 	dispatch,
 	entity_providers,
 	face_sweep,
@@ -132,6 +133,11 @@ export function providerOrder(count: number, graph: Uint8Array): Uint32Array {
 export const registryEdit: (serial: number, words: Uint32Array) => Uint32Array =
 	registry_edit;
 
+export const contactStep: (
+	data: Float64Array,
+	hz: number,
+	maxPairs: number,
+) => void = contact_step;
 export const flightBatch: (data: Float64Array, hz: number) => void =
 	flight_batch;
 

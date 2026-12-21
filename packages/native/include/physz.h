@@ -180,6 +180,9 @@ PhysZStatus physz_v1_registry_edit(uint32_t serial, const uint32_t *words,
 /* Nonempty rows of 13 flight values then signed Y acceleration. Length counts
    doubles. A rejected row leaves every row unchanged. */
 PhysZStatus physz_v1_flight_batch(double *data, uint32_t length, uint32_t hz);
+/* In-place contact step. Rows of ten doubles: generation, owner, xyz (m),
+   radius (m), mass (kg), velocity xyz (m/s). Length in doubles. No writes on error. */
+PhysZStatus physz_v1_contact_step(double *data, uint32_t length, uint32_t hz, uint32_t limit);
 /* Snapshot XYZR in metres. Length in doubles, limit in pairs, capacity
    and written in uint32 indices. Lexicographic i,j pairs with i<j.
    SHORT_BUFFER writes only the required count. STEP rejects invalid geometry

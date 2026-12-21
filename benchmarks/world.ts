@@ -4,6 +4,7 @@ import {
 	canopyShares,
 	canopyStem,
 	canopySway,
+	contactStep,
 	createMotion,
 	createParcelLedger,
 	entityProviders,
@@ -929,6 +930,24 @@ const snapshot = live.recording();
 assert.deepEqual(live.assess(complete).result, plausible.result);
 assert.deepEqual(live.recording(), snapshot);
 live.dispose();
+
+for (const row of readFileSync(
+	"benchmarks/fixtures/contact-step-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [hz, limit, valid, ...v] = row.split(" ").map(Number);
+	const n = valid ? v.length / 2 : v.length;
+	const data = new Float64Array(v.slice(0, n));
+	if (valid) contactStep(data, hz, limit);
+	else assert.throws(() => contactStep(data, hz, limit));
+	assert.deepEqual([...data], valid ? v.slice(n) : v);
+}
+for (const limit of [-1, 0.5, 2 ** 32, NaN])
+	assert.throws(() =>
+		contactStep(new Float64Array([1, 0, 0, 0, 0, 1, 1, 0, 0, 0]), 1, limit),
+	);
 
 for (const row of readFileSync("benchmarks/fixtures/spatial-v1.txt", "utf8")
 	.trim()

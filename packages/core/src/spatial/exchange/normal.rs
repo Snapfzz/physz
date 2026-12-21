@@ -8,8 +8,7 @@ pub struct SphereState {
     pub velocity_mps: Vector,
 }
 
-/// Limits for one native resident contact step.
-#[cfg(not(target_arch = "wasm32"))]
+/// Limits for one resident contact step.
 #[derive(Clone, Copy, Debug)]
 pub struct IslandBudget {
     pub max_pairs: u32,
@@ -50,6 +49,51 @@ fn speed(a: Vector, b: Vector, n: Vector) -> f64 {
 }
 
 impl ContactExchange {
+    /// One serial, stateless step in caller row order. Publish only after all rows pass.
+    pub fn step_rows(data: &mut [f64], hz: u32, limit: u32) -> Option<()> {
+        let (rows, tail) = data.as_chunks_mut::<10>();
+        if !tail.is_empty() || rows.is_empty() {
+            return None;
+        }
+        let mut bodies = BTreeMap::new();
+        let mut owners = BTreeMap::new();
+        for &[id, owner, x, y, z, r, mass_kg, vx, vy, vz] in rows.iter() {
+            let key = id as u32;
+            if f64::from(key) != id
+                || f64::from(owner as u32) != owner
+                || owners.insert(key, owner as u32).is_some()
+            {
+                return None;
+            }
+            bodies.insert(
+                key,
+                SphereState {
+                    sphere: [x, y, z, r],
+                    mass_kg,
+                    velocity_mps: [vx, vy, vz],
+                },
+            );
+        }
+        let next = Self::step_islands(
+            0,
+            hz,
+            &bodies,
+            &owners,
+            IslandBudget {
+                max_pairs: limit,
+                max_sweeps: 512,
+                tolerance_mps: 1e-9,
+                max_threads: 1,
+            },
+        )?;
+        for row in rows {
+            let body = next[&(row[0] as u32)];
+            row[2..5].copy_from_slice(&body.sphere[..3]);
+            row[7..].copy_from_slice(&body.velocity_mps);
+        }
+        Some(())
+    }
+
     /// Solve a complete resident snapshot, including contacts on the same worker.
     /// The single pair budget covers both local and cross-worker contacts.
     pub fn solve_resident(
@@ -107,7 +151,6 @@ impl ContactExchange {
     }
 
     /// Native opt-in scheduling. Each connected component converges independently.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn solve_islands(
         tick: u64,
         bodies: &BTreeMap<u32, SphereState>,
@@ -136,6 +179,7 @@ impl ContactExchange {
                 .push(edge);
         }
         let jobs: Vec<_> = groups.into_values().collect();
+        #[cfg(not(target_arch = "wasm32"))]
         let lanes = threads
             .min(jobs.len())
             .min(std::thread::available_parallelism().ok()?.get());
@@ -181,6 +225,9 @@ impl ContactExchange {
             }
             Some(results)
         };
+        #[cfg(target_arch = "wasm32")]
+        let results = run()?;
+        #[cfg(not(target_arch = "wasm32"))]
         let results = std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for _ in 1..lanes {
@@ -209,7 +256,6 @@ impl ContactExchange {
 
     /// Experimental force-free tick. Only contacts present at tick start participate.
     /// Returns a new snapshot so a late invalid translation cannot publish partial state.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn step_islands(
         tick: u64,
         hz: u32,
@@ -597,4 +643,26 @@ fn resident_contact_step() {
     let before = bodies.clone();
     assert!(step(0, 1, &bodies, 2, 4).is_none());
     assert_eq!(bodies, before);
+}
+
+#[test]
+fn contact_step_rows() {
+    for line in include_str!("../../../../../benchmarks/fixtures/contact-step-v1.txt").lines() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let valid = v[2] == 1.;
+        let n = if valid {
+            (v.len() - 3) / 2
+        } else {
+            v.len() - 3
+        };
+        let mut input = v[3..3 + n].to_vec();
+        assert_eq!(
+            ContactExchange::step_rows(&mut input, v[0] as u32, v[1] as u32).is_some(),
+            valid
+        );
+        assert_eq!(input, if valid { &v[3 + n..] } else { &v[3..] });
+    }
 }

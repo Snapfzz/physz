@@ -1775,3 +1775,10 @@ pair overflow and a late out-of-range center. The thread limits agree
 on this single connected group. Keep experimental pending independent
 review. Use solve_islands alone to revert to host integration. Recheck
 before introducing swept contact or external loads, or in 2027 Q1.
+
+The [serial boundary fixture](../../benchmarks/fixtures/contact-step-v1.txt)
+uses hz, pair limit, success flag and input rows. Successful cases append
+an equal number of expected output rows. Rust, WASM and C exercise the
+same nine cases including unsorted generations and isolated translation.
+The JS boundary additionally rejects fractional, negative, overflowing
+and NaN limits. The physics and review status are unchanged.

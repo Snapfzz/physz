@@ -1117,4 +1117,16 @@ The step projects contacts at the beginning of the tick, applies each
 net impulse divided by its receiving mass and advances every center for
 1/hz seconds with zero external acceleration. Separated bodies can pass
 through each other between samples. No penetration correction, spin,
-restitution or friction is included. This API has no SDK or C binding.
+restitution or friction is included. The Rust map API supports parallel execution on native targets.
+
+The serial binding uses `contactStep(data, hz, maxPairs)` from
+`@snapfzz/physz/bindings.js` or `physz_v1_contact_step(data, length, hz, maxPairs)`
+in C. Supply a nonempty Float64Array or writable double buffer. Length
+counts doubles. Each ten-number row contains a unique positive u32
+generation, u32 owner, center xyz in metres, radius in metres, mass in kg
+and velocity xyz in m/s. Frequency is a positive u32 and the pair limit
+is a u32 including zero. Each call uses one lane, up to 512 sweeps and
+1e-9 m/s tolerance. Success updates centers and velocities in input order.
+Failure throws in the SDK or returns a C error without partial writes.
+The binding retains no tick or owner state between calls. It runs outside
+World.step and does not register a World provider.

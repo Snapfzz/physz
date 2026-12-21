@@ -26,6 +26,42 @@ static void *foreign_bag(void *handle) {
     return NULL;
 }
 
+static void check_canopy(void) {
+    int64_t initial[101]={0}, plan[140], state[16], receipt[120];
+    const int64_t input[16]={1,7,2,7,3,7,4,7,5,7,6,7,150,100,600000,10};
+    const int64_t mass[6]={300,0,0,0,1000000,1000};
+    for(int i=0;i<6;i++) {
+        int64_t row[]={i+1,7,1,4,1,1000,mass[i],0,i==4?2000000:0};
+        memcpy(initial+5+16*i,row,sizeof row);
+    }
+    PhysZHandle id;
+    assert(physz_v1_ledger_create(initial,101,&id)==PHYSZ_OK);
+    const double crown[]={1,2,0};
+    assert(physz_v1_ledger_canopy(id,input,1,1,1,NULL,3,plan)==PHYSZ_POINTER);
+    assert(physz_v1_ledger_canopy(id,input,1,1,1,crown,2,plan)==PHYSZ_STEP);
+    assert(physz_v1_ledger_canopy(id,input,1,1,1,crown,3,plan)==PHYSZ_OK && plan[5]==0);
+    FILE *file=fopen("benchmarks/fixtures/canopy-exchange-v1.txt","r");
+    assert(file);
+    for(int tick=0;tick<2;tick++) {
+        int64_t expected[11], request[134]={tick,tick+1};
+        for(int i=0;i<11;i++) assert(fscanf(file,"%" SCNd64,&expected[i])==1);
+        assert(physz_v1_ledger_canopy(id,input,1,1,1,NULL,0,plan)==PHYSZ_OK);
+        assert(memcmp(expected,plan,8*sizeof *plan)==0);
+        memcpy(request+2,plan+8,132*sizeof *plan);
+        assert(physz_v1_ledger_commit(id,request,134,receipt,120)==PHYSZ_OK);
+        for(int i=3;i<=5;i++) {
+            assert(physz_v1_ledger_read(id,i,state)==PHYSZ_OK);
+            assert(state[i==5?8:6]==expected[i+5]);
+        }
+        assert(physz_v1_ledger_read(id,6,state)==PHYSZ_OK && state[8]==2000000-expected[10]);
+    }
+    fclose(file);
+    plan[0]=-1;
+    assert(physz_v1_ledger_canopy(id,input,1,1,1,NULL,0,plan)==PHYSZ_STEP && plan[0]==-1);
+    assert(physz_v1_ledger_read(id,1,state)==PHYSZ_OK && state[0]==2 && state[6]==0);
+    assert(physz_v1_ledger_destroy(id)==PHYSZ_OK);
+}
+
 static void check_confluence(void) {
     FILE *file = fopen("benchmarks/fixtures/confluence-v1.txt", "r");
     assert(file);
@@ -603,6 +639,7 @@ int main(void) {
     check_beds();
     check_lowered_bed();
     check_confluence();
+    check_canopy();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);
     double v[12], out[5];

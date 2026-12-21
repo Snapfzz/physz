@@ -161,3 +161,53 @@ fn sway_matches_quarter_period_critical_decay_and_step_refinement() {
     assert!(sway(&[0.; 4], &[0.; 2], 2., 30., 0., hz).is_none());
     assert!(sway(&[0.; 4], &[0.; 2], 2., 1., 1.1, hz).is_none());
 }
+
+#[test]
+fn coupled_canopy_exchange() {
+    let mut words = vec![0; 5];
+    for (i, mass) in [300, 0, 0, 0, 1000000, 1000].into_iter().enumerate() {
+        let px = if i == 4 { 2000000 } else { 0 };
+        words.extend([
+            i as i64 + 1,
+            7,
+            1,
+            4,
+            1,
+            1000,
+            mass,
+            0,
+            px,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        ]);
+    }
+    let mut ledger = physz_core::ledger::PackedLedger::new(&words).unwrap();
+    let input = [1, 7, 2, 7, 3, 7, 4, 7, 5, 7, 6, 7, 150, 100, 600000, 10];
+    let cases = include_str!("../../../benchmarks/fixtures/canopy-exchange-v1.txt");
+    assert_eq!(cases.lines().count(), 2);
+    for (i, line) in cases.lines().enumerate() {
+        let expected: Vec<i64> = line
+            .split_whitespace()
+            .map(|w| w.parse().unwrap())
+            .collect();
+        let plan = ledger.canopy(&input, 1, 1., 1.).unwrap();
+        assert_eq!(plan[..8], expected[..8]);
+        let mut request = vec![i as i64, i as i64 + 1];
+        request.extend_from_slice(&plan[8..]);
+        ledger.commit(&request).unwrap();
+        assert_eq!(
+            [
+                ledger.read(3).unwrap()[6],
+                ledger.read(4).unwrap()[6],
+                ledger.read(5).unwrap()[8]
+            ],
+            expected[8..]
+        );
+    }
+    assert!(ledger.canopy(&input, 1, 1., 1.).is_none());
+}

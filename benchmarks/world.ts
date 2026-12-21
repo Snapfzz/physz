@@ -1673,11 +1673,28 @@ const canopy = {
 const forest = createWorld(canopyWorld);
 try {
 	const frames = [];
-	for (const [wet, ground, vapor, air] of [
-		[80, 60, 10, 1000000],
-		[90, 190, 20, 666667],
-	]) {
+	const cases = readFileSync(
+		"benchmarks/fixtures/canopy-exchange-v1.txt",
+		"utf8",
+	)
+		.trim()
+		.split("\n");
+	assert.equal(cases.length, 2);
+	for (const line of cases) {
+		const expected = line.split(" ");
+		const wet = expected[4];
+		const [ground, vapor, air] = expected.slice(8).map(Number);
 		const frame = forest.step([{ canopy }]);
+		assert.deepEqual(frame.events[0].event, {
+			kind: "canopy",
+			anchor: "6",
+			interceptedMg: expected[0],
+			throughfallMg: expected[1],
+			drainageMg: expected[2],
+			evaporationMg: expected[3],
+			retainedMg: wet,
+			impulseMicroNs: expected.slice(5, 8),
+		});
 		const { parcels: p } = frame.state.entities as {
 			parcels: Record<string, string[]>;
 		};
@@ -1685,7 +1702,6 @@ try {
 			[p[2][5], p[3][5], p[4][5], p[5][7], p[6][7]],
 			[wet, ground, vapor, air, 2000000 - air].map(String),
 		);
-		assert.equal((frame.events[0].event as { kind: string }).kind, "canopy");
 		frames.push(frame);
 	}
 	verifyWorldReplay(canopyWorld, forest.recording(), frames);

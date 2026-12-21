@@ -64,6 +64,14 @@ PhysZStatus physz_v1_ledger_detach(PhysZHandle id, const int64_t ids[4], double 
    run m, friction, gravity m/s2. Output = dx, dy in um then one commit row. */
 PhysZStatus physz_v1_ledger_slide(PhysZHandle id, const int64_t ids[3],
     const double plane[4], uint32_t hz, int64_t out[24]);
+/* Read-only proposal. Six (parcel, owner) pairs for cloud, canopy water,
+   ground, vapor, air and support, then rain mg, capacity mg, cover ppm,
+   evaporation demand mg. Air density kg/m3, drag area m2. Optional crowns
+   contain count doubles in triples (weight, vx, vz in m/s), NULL,0 for fixed.
+   Output: intercepted, throughfall, drainage, evaporation, retained (mg),
+   XYZ impulse (micro N s), then six 22-word rows to commit together. */
+PhysZStatus physz_v1_ledger_canopy(PhysZHandle id, const int64_t words[16], uint32_t hz,
+    double density, double area, const double *crowns, uint32_t count, int64_t out[140]);
 /* Read-only proposal for 1..65536 reaches. Each 18-word input contains
    (parcel,owner) for surface, soil, aquifer, reach and outlet, then soil
    capacity, field storage, intake, percolation, aquifer capacity, flow cap

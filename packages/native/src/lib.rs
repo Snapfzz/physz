@@ -357,6 +357,45 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_ledger_canopy(
+        id: u64,
+        words: *const [i64; 16],
+        hz: u32,
+        density: f64,
+        area: f64,
+        crowns: *const f64,
+        count: u32,
+        out: *mut [i64; 140],
+    ) -> i32 {
+        boundary(|| {
+            check(words)?;
+            check(out)?;
+            let crowns = if count == 0 {
+                &[][..]
+            } else {
+                check(crowns)?;
+                if count as usize > isize::MAX as usize / 8 {
+                    return Err(Error::Limit);
+                }
+                // SAFETY: caller supplies count readable doubles.
+                unsafe { std::slice::from_raw_parts(crowns, count as usize) }
+            };
+            // SAFETY: caller supplies sixteen readable words.
+            let input = unsafe { words.read() };
+            LEDGERS.with_borrow(|all| {
+                let plan = all
+                    .get(&id)
+                    .ok_or(Error::Handle)?
+                    .moving_canopy(&input, hz, density, area, crowns)
+                    .ok_or(Error::Step)?;
+                // SAFETY: caller supplies eight diagnostics and six 22-word rows.
+                unsafe { out.write(plan.try_into().map_err(|_| Error::Internal)?) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_catchment(
         id: u64,
         words: *const i64,

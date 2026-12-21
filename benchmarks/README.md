@@ -279,6 +279,16 @@ tick budget. A p95 pass permits up to 5% overruns. Only zero overruns
 meets every measured deadline. No wall-clock pacing or rendering is
 included. Retain the same analytical limits and final replay check.
 
+For F78 run `node benchmarks/world-profile.ts contact 4096 60 --sustained`
+and repeat at 30 and 120 Hz. Schedule 2048 equal-mass pairs in separate
+lanes 2 m apart, closing along Z at 15 m/s per sphere. Centers reach
+±0.5 m at the end of tick 3 + floor(pairIndex × samples / 2048).
+Require zero Z velocity starting one tick later. Check every body on
+every replay tick, then require full final frame parity. These rates
+give exact binary displacements. Contacts persist after impact. The
+profile exercises discrete contacts under gravity and excludes ground,
+rendering and unsynchronized crossings.
+
 #### Historical v2 baseline
 
 The v2 results used separate flight and thermal processes.

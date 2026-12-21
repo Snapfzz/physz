@@ -11,13 +11,18 @@ import {
 
 const mode = process.argv[2] ?? "flight",
 	count = Number(process.argv[3] ?? 4096);
-assert.ok(mode === "flight" || mode === "thermal");
+const contact = mode === "contact";
+assert.ok(mode === "flight" || mode === "thermal" || contact);
 assert.ok(Number.isSafeInteger(count) && count > 0 && count % 2 === 0);
 const thermal = mode === "thermal",
 	hz = Number(process.argv[4] ?? 60),
 	warmup = 3,
 	samples = process.argv.includes("--sustained") ? 10 * hz : 30;
 assert.ok(Number.isSafeInteger(hz) && hz > 0);
+if (contact) assert.ok([30, 60, 120].includes(hz));
+const arrival = (i: number) =>
+	warmup + Math.floor((Math.floor(i / 2) * samples) / (count / 2));
+const sign = (i: number) => (i % 2 ? 1 : -1);
 const world: Simulation = {
 	schemaVersion: 2,
 	id: "profile",
@@ -25,7 +30,9 @@ const world: Simulation = {
 	profile: "earth-vacuum@1",
 	clock: { hz, dispatch: "fixed" },
 	modules: [
-		{ provider: thermal ? "thermal-pairs@1" : "free-flight@1", config: {} },
+		contact
+			? { provider: "sphere-contact@1", config: { maxPairs: count / 2 } }
+			: { provider: thermal ? "thermal-pairs@1" : "free-flight@1", config: {} },
 	],
 	entities: Array.from(
 		{ length: count },
@@ -44,10 +51,15 @@ const world: Simulation = {
 						id: String(i),
 						role: "dynamic",
 						capabilities: ["translation", "rotation"],
-						positionM: [i, 100, 0],
-						motion: { linearMps: [1, 1, 0], angularRadps: [0, 1, 0] },
-						shape: { kind: "sphere", radiusM: 0.06 },
-						massKg: 7.26,
+						positionM: contact
+							? [i - (i % 2), 100, sign(i) * (0.5 + (15 * arrival(i)) / hz)]
+							: [i, 100, 0],
+						motion: {
+							linearMps: contact ? [0, 1, -15 * sign(i)] : [1, 1, 0],
+							angularRadps: [0, 1, 0],
+						},
+						shape: { kind: "sphere", radiusM: contact ? 0.5 : 0.06 },
+						massKg: contact ? 1 : 7.26,
 					},
 	),
 	links: thermal
@@ -92,6 +104,11 @@ for (const [i, body] of bodies.entries()) {
 	const scalar = new Float64Array([i, 100, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0]);
 	for (let tick = 0; tick < warmup + samples; tick++)
 		flightStep(scalar, -9.81, hz);
+	if (contact) {
+		scalar[0] = i - (i % 2);
+		scalar[2] = sign(i) * 0.5;
+		scalar[3] = 0;
+	}
 	const actual = [
 		...body.positionM!,
 		...body.velocityMps,
@@ -107,7 +124,31 @@ for (const [i, body] of bodies.entries()) {
 	);
 }
 assert.ok(maxResidual < 1e-9);
-assert.deepEqual(replayWorld(world, app.recording()), app.readState());
+let checkedTicks = 0;
+const replayed = replayWorld(
+	world,
+	app.recording(),
+	contact
+		? (frame) => {
+				const rows = (frame.state.entities as { bodies: typeof bodies }).bodies;
+				assert.equal(rows.length, count);
+				assert.equal(frame.tick, ++checkedTicks);
+				for (let i = 0; i < count; i++) {
+					const remaining = arrival(i) - frame.tick;
+					assert.equal(
+						rows[i].positionM![2],
+						sign(i) * (0.5 + (15 * Math.max(0, remaining)) / hz),
+					);
+					assert.equal(
+						rows[i].velocityMps[2],
+						remaining >= 0 ? -15 * sign(i) : 0,
+					);
+				}
+			}
+		: undefined,
+);
+if (contact) assert.equal(checkedTicks, samples + warmup);
+assert.deepEqual(replayed, app.readState());
 app.dispose();
 assert.equal(ms.length, samples);
 ms.sort((a, b) => a - b);
@@ -132,6 +173,7 @@ console.log(
 		active: count,
 		visible: 0,
 		thermalPairs: world.links!.length,
+		...(contact ? { impactPairs: count / 2, checkedTicks } : {}),
 		finalReplayMatched: true,
 		maxResidual,
 		residualUnit: thermal ? "K" : "m",

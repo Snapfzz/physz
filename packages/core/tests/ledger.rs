@@ -7,7 +7,11 @@ fn water() -> Record {
         kind: Droplet,
         count: 1_000_000,
         resolution_um: 1000,
-        inventory: Inventory { mass: 500_000, energy: 10, momentum: [1, -2, 3] },
+        inventory: Inventory {
+            mass: 500_000,
+            energy: 10,
+            momentum: [1, -2, 3],
+        },
         uncertainty: Inventory::default(),
     }
 }
@@ -22,10 +26,18 @@ fn conversion(parcel: u64) -> Change {
             kind: Cell,
             count: 64,
             resolution_um: 20000,
-            inventory: Inventory { mass: 499_998, energy: 17, momentum: [-1, 2, 3] },
+            inventory: Inventory {
+                mass: 499_998,
+                energy: 17,
+                momentum: [-1, 2, 3],
+            },
             ..water()
         },
-        flux: Inventory { mass: -2, energy: 7, momentum: [-2, 4, 0] },
+        flux: Inventory {
+            mass: -2,
+            energy: 7,
+            momentum: [-2, 4, 0],
+        },
     }
 }
 
@@ -51,17 +63,20 @@ fn transfer_once_with_signed_flux_and_replay() {
 fn late_failure_never_publishes_partial_conversions() {
     let mut book = Ledger::new(Inventory::default(), &[(1, water()), (2, water())]).unwrap();
     let a = conversion(1);
-    assert_eq!(book.commit(0, 1, &[a,a]), Err(Fault::Duplicate(1)));
-    assert_eq!(book.commit(0, 1, &[a,conversion(3)]), Err(Fault::Missing(3)));
+    assert_eq!(book.commit(0, 1, &[a, a]), Err(Fault::Duplicate(1)));
+    assert_eq!(
+        book.commit(0, 1, &[a, conversion(3)]),
+        Err(Fault::Missing(3))
+    );
     for i in 0..6 {
         let mut bad = conversion(2);
         match i {
             0 => bad.flux.mass = i64::MIN,
             1 => bad.next.inventory.energy = i64::MAX,
-            2..=4 => bad.next.inventory.momentum[i-2] += 1,
+            2..=4 => bad.next.inventory.momentum[i - 2] += 1,
             _ => bad.next.uncertainty.mass = 1,
         }
-        assert_eq!(book.commit(0, 1, &[a,bad]), Err(Fault::Budget(2)));
+        assert_eq!(book.commit(0, 1, &[a, bad]), Err(Fault::Budget(2)));
         assert_eq!(book.tick(), 0);
         assert_eq!(book.read(1), Some(water()));
         assert_eq!(book.read(2), Some(water()));
@@ -71,10 +86,16 @@ fn late_failure_never_publishes_partial_conversions() {
 #[test]
 fn distinct_counts_and_budget_boundary() {
     let mut initial = Vec::new();
-    for (id, kind) in [Body, Droplet, Particle, MeshElement, Cell].into_iter().enumerate() {
-        initial.push((id as u64+1, Record { kind, ..water() }));
+    for (id, kind) in [Body, Droplet, Particle, MeshElement, Cell]
+        .into_iter()
+        .enumerate()
+    {
+        initial.push((id as u64 + 1, Record { kind, ..water() }));
     }
-    let budget = Inventory { mass: 1, ..Inventory::default() };
+    let budget = Inventory {
+        mass: 1,
+        ..Inventory::default()
+    };
     let mut book = Ledger::new(budget, &initial).unwrap();
     assert_eq!(book.counts().len(), 5);
     let mut change = conversion(2);

@@ -100,7 +100,12 @@ impl Ledger {
         {
             return Err(Fault::Invalid(id));
         }
-        for (error, limit) in record.uncertainty.components().into_iter().zip(self.budget.components()) {
+        for (error, limit) in record
+            .uncertainty
+            .components()
+            .into_iter()
+            .zip(self.budget.components())
+        {
             if !(0..=limit).contains(&error) {
                 return Err(Fault::Budget(id));
             }
@@ -126,19 +131,31 @@ impl Ledger {
 
     /// Untouched parcels carry forward unchanged with zero external flux.
     /// Return receipts in submission order only after every conversion validates.
-    pub fn commit(&mut self, start: u64, end: u64, changes: &[Change]) -> Result<Vec<Receipt>, Fault> {
+    pub fn commit(
+        &mut self,
+        start: u64,
+        end: u64,
+        changes: &[Change],
+    ) -> Result<Vec<Receipt>, Fault> {
         if start != self.tick || end <= start {
             return Err(Fault::Interval);
         }
         let mut seen = BTreeSet::new();
         let mut receipts = Vec::with_capacity(changes.len());
         for &change in changes {
-            let Change { parcel, from_owner, next, flux } = change;
+            let Change {
+                parcel,
+                from_owner,
+                next,
+                flux,
+            } = change;
             let previous = self.read(parcel).ok_or(Fault::Missing(parcel))?;
             if !seen.insert(parcel) {
                 return Err(Fault::Duplicate(parcel));
             }
-            if from_owner != previous.owner { return Err(Fault::WrongOwner(parcel)); }
+            if from_owner != previous.owner {
+                return Err(Fault::WrongOwner(parcel));
+            }
             self.validate(parcel, next)?;
             let before = previous.inventory.components();
             let after = next.inventory.components();
@@ -151,10 +168,17 @@ impl Ledger {
                     return Err(Fault::Budget(parcel));
                 }
             }
-            receipts.push(Receipt { start, end, change, previous, residual });
+            receipts.push(Receipt {
+                start,
+                end,
+                change,
+                previous,
+                residual,
+            });
         }
         for receipt in &receipts {
-            self.parcels.insert(receipt.change.parcel, receipt.change.next);
+            self.parcels
+                .insert(receipt.change.parcel, receipt.change.next);
         }
         self.tick = end;
         Ok(receipts)

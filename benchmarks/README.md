@@ -272,6 +272,13 @@ less than 1e-9 m or K respectively. All bodies are resident and active,
 with no renderer. The step count stays fixed, so simulated duration varies
 with frequency. Compare p95 with 1000 / hz ms for the step alone.
 
+Append `--sustained` after the frequency for ten simulated seconds of
+back-to-back measured steps instead of 30 samples. Keep three warmups.
+Report nearest-rank p95 and p99, maximum and count strictly above the
+tick budget. A p95 pass permits up to 5% overruns. Only zero overruns
+meets every measured deadline. No wall-clock pacing or rendering is
+included. Retain the same analytical limits and final replay check.
+
 #### Historical v2 baseline
 
 The v2 results used separate flight and thermal processes.

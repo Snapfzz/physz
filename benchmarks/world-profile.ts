@@ -16,7 +16,7 @@ assert.ok(Number.isSafeInteger(count) && count > 0 && count % 2 === 0);
 const thermal = mode === "thermal",
 	hz = Number(process.argv[4] ?? 60),
 	warmup = 3,
-	samples = 30;
+	samples = process.argv.includes("--sustained") ? 10 * hz : 30;
 assert.ok(Number.isSafeInteger(hz) && hz > 0);
 const world: Simulation = {
 	schemaVersion: 2,
@@ -109,7 +109,12 @@ for (const [i, body] of bodies.entries()) {
 assert.ok(maxResidual < 1e-9);
 assert.deepEqual(replayWorld(world, app.recording()), app.readState());
 app.dispose();
+assert.equal(ms.length, samples);
 ms.sort((a, b) => a - b);
+const budgetMs = 1000 / hz;
+const overruns = ms.filter((elapsed) => elapsed > budgetMs).length;
+const p95Ms = ms[Math.ceil(samples * 0.95) - 1];
+assert.equal(p95Ms <= budgetMs, overruns <= Math.floor(samples / 20));
 console.log(
 	JSON.stringify({
 		protocol: "world-v2-step-v3",
@@ -136,8 +141,12 @@ console.log(
 		warmup,
 		samples,
 		createMs,
-		medianMs: (ms[14] + ms[15]) / 2,
-		p95Ms: ms[28],
+		medianMs: (ms[samples / 2 - 1] + ms[samples / 2]) / 2,
+		p95Ms,
+		p99Ms: ms[Math.ceil(samples * 0.99) - 1],
+		maxMs: ms[samples - 1],
+		budgetMs,
+		overruns,
 		processPeakKiB,
 		verifiedBodies: bodies.length,
 	}),

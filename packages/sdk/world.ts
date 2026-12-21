@@ -418,6 +418,7 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 			? (e.orientation ?? ([0, 0, 0, 1] as Quaternion))
 			: null,
 		provenance: {
+			volume: shape ? `volume-${shape.kind}@1` : null,
 			mass:
 				e.densityKgM3 !== undefined
 					? "density-volume@1"

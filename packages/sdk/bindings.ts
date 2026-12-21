@@ -42,7 +42,12 @@ export const flightStep: (
 	acceleration: number,
 	hz: number,
 ) => void = flight_step;
-export const massProperties: (
+function propertyCode(code: number) {
+	if (!Number.isInteger(code) || code < 0 || code > 0xffffffff)
+		throw RangeError("Expected unsigned property code");
+	return code;
+}
+export function massProperties(
 	shape: number,
 	x: number,
 	y: number,
@@ -50,14 +55,36 @@ export const massProperties: (
 	source: number,
 	value: number,
 	spin: boolean,
-) => Float64Array = mass_properties;
-export const thermalProperties: (
+): Float64Array {
+	if (typeof spin !== "boolean" || ![x, y, z, value].every(Number.isFinite))
+		throw RangeError("Invalid solid properties");
+	return mass_properties(
+		propertyCode(shape),
+		x,
+		y,
+		z,
+		propertyCode(source),
+		value,
+		spin,
+	);
+}
+export function thermalProperties(
 	unit: number,
 	t: number,
 	source: number,
 	value: number,
 	mass: number,
-) => Float64Array = thermal_properties;
+): Float64Array {
+	if (![t, value, mass].every(Number.isFinite))
+		throw RangeError("Invalid thermal properties");
+	return thermal_properties(
+		propertyCode(unit),
+		t,
+		propertyCode(source),
+		value,
+		mass,
+	);
+}
 export const thermalPair: (
 	a: number,
 	b: number,

@@ -31,6 +31,13 @@ For verification, collect each committed frame starting at tick 1. Call `verifyW
 
 ### Presence and provenance
 
+Read `body.source` for the supplied entity and `body.provenance` for the
+origin of each initial property. Volume uses `volume-sphere@1` or
+`volume-box@1`. Density-derived mass uses `density-volume@1`. Inertia
+uses `uniform-sphere@1` or `uniform-box@1`. Temperature conversion uses
+`C-to-K@1` and derived heat capacity uses `mass-specific-heat@1`.
+Direct values use `explicit`. Unrequested properties have null provenance.
+
 | Class | Interpretation |
 |---|---|
 | Required | The caller supplies the field on every record of this type. |

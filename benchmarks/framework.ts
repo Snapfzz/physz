@@ -913,3 +913,19 @@ for (const elapsed of [false, true]) {
 	assert.equal(app.metrics().faultContext?.stage, "update");
 	app.dispose();
 }
+
+for (const operation of ["reset", "step"] as const) {
+	for (const at of [1, recording.ticks]) {
+		const target = makeQueue();
+		let observed = 0;
+		assert.throws(
+			() => replay(() => target, recording, (frame) => {
+				observed++;
+				if (frame.tick === at) target[operation]();
+			}),
+			new RegExp("Divergence at tick " + at),
+		);
+		assert.equal(observed, at);
+		assert.throws(() => target.readState(), /Disposed/);
+	}
+}

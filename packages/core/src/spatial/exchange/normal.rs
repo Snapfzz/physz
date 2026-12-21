@@ -778,3 +778,94 @@ fn isolated_pair_matches_seam_reduction() {
     bodies.get_mut(&2).unwrap().sphere = [0., 0., 0., 3.];
     assert!(ContactExchange::solve_islands(4, &bodies, &owners, 1, 32, 1e-9, 2).is_none());
 }
+
+/// One committed generation inventory. Pages are addressed by worker ID.
+/// The directory is supplied independently so missing entire pages are detected.
+pub type SpherePages = BTreeMap<u32, BTreeMap<u32, SphereState>>;
+
+impl ContactExchange {
+    /// Solve all resident pages together, then migrate the integrated bodies.
+    /// The host may release the old pages only after successful publication.
+    pub fn step_pages(
+        tick: u64,
+        hz: u32,
+        pages: &SpherePages,
+        directory: &BTreeMap<u32, u32>,
+        budget: IslandBudget,
+        mut destination: impl FnMut(u32, &SphereState) -> Option<u32>,
+    ) -> Option<SpherePages> {
+        let mut bodies = BTreeMap::new();
+        for (&worker, page) in pages {
+            if page.is_empty() {
+                return None;
+            }
+            for (&id, &body) in page {
+                if directory.get(&id) != Some(&worker) {
+                    return None;
+                }
+                bodies.insert(id, body);
+            }
+        }
+        let next = Self::step_islands(tick, hz, &bodies, directory, budget)?;
+        let mut output = SpherePages::new();
+        for (id, body) in next {
+            output
+                .entry(destination(id, &body)?)
+                .or_default()
+                .insert(id, body);
+        }
+        Some(output)
+    }
+}
+
+#[test]
+fn migrate_contact_pages() {
+    let ball = |x, v| SphereState {
+        sphere: [x, 0., 0., 1.],
+        mass_kg: 1.,
+        velocity_mps: [v, 0., 0.],
+    };
+    let original = SpherePages::from([
+        (10, BTreeMap::from([(1, ball(-1., 4.))])),
+        (20, BTreeMap::from([(2, ball(1., 0.))])),
+    ]);
+    let directory = BTreeMap::from([(1, 10), (2, 20)]);
+    let budget = IslandBudget {
+        max_pairs: 1,
+        max_sweeps: 8,
+        tolerance_mps: 1e-12,
+        max_threads: 2,
+    };
+    let step = ContactExchange::step_pages;
+    let route = |_: u32, b: &SphereState| Some(if b.sphere[0] >= 0. { 20 } else { 10 });
+    let mut pages = original.clone();
+    pages.remove(&10);
+    assert!(step(0, 1, &pages, &directory, budget, route).is_none());
+    pages.insert(10, original[&10].clone());
+    assert!(
+        ContactExchange::step_pages(0, 1, &pages, &directory, budget, |id, _| (id == 1)
+            .then_some(20))
+        .is_none()
+    );
+    assert_eq!(pages, original);
+    pages = step(0, 1, &pages, &directory, budget, route).unwrap();
+    assert!(!pages.contains_key(&10));
+    assert_eq!(
+        pages[&20],
+        BTreeMap::from([(1, ball(1., 2.)), (2, ball(3., 2.))])
+    );
+    assert!(step(1, 1, &pages, &directory, budget, route).is_none());
+    let reloaded = step(
+        1,
+        1,
+        &pages,
+        &BTreeMap::from([(1, 20), (2, 20)]),
+        budget,
+        route,
+    )
+    .unwrap();
+    assert_eq!(
+        reloaded[&20],
+        BTreeMap::from([(1, ball(3., 2.)), (2, ball(5., 2.))])
+    );
+}

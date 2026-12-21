@@ -95,7 +95,7 @@ mod exchange;
 pub use boundary::{BoundaryScan, MotionPage, SpherePage};
 mod ownership;
 pub use exchange::IslandBudget;
-pub use exchange::{ContactExchange, Inbox, SphereState};
+pub use exchange::{ContactExchange, Inbox, SpherePages, SphereState};
 pub use ownership::{validate_ownership, validate_routing};
 
 fn potential_contact(vertical: Option<(&[[f64; 8]], bool)>, i: usize, j: usize) -> bool {

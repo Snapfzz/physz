@@ -21,7 +21,11 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F100 / PROCESS-3 · Cover boundary heat, mass transport and phase change. Report unknown entropy production when inputs are insufficient.
 - [ ] F97 / RAIN-5 · Compare committed coordinates, normals and bed changes in fixed-camera captures. Recheck the offline ZIP, headless parity, failed ticks and hardware performance. Keep visual acceptance open while bands and plot seams remain.
 
+- [ ] F76 · Bound memory during migration and test streamed contacts beyond resident capacity.
+
 ### Verified controls
+
+- [x] F76 · Transfer two touching spheres between resident workers after a collision. Check missing pages, failed routing, stale ownership and the next tick.
 
 - [x] F93 · Test dispersion, pressure response, impact causality and quadrature refinement. Record the failed observation comparison separately.
 - [x] F94–F97 · Check soil storage, runoff and sediment fixtures. Capture the 10 s dry and 90 mm/h runoff views. No calibrated erosion claim.

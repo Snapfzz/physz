@@ -2423,3 +2423,13 @@ schedules. After a fault at tick three a fresh application restores only
 the field coefficients and field tick from the previous commit. The local
 application clock restarts. Skipping point requests still advances the
 coefficients. This does not test spatial eviction or engine scheduling.
+
+### F76 · Resident migration after contact
+
+Reuse the normal projection and force-free integration of 4303ed3.
+Two touching 1 kg spheres initially move at 4 and 0 m/s on the same axis.
+The perfectly inelastic solution gives 2 m/s each. Starting at −1 and 1 m,
+the first one-second step ends at 1 and 3 m on the same worker. The next
+step ends at 3 and 5 m. Failed routing preserves the source snapshot.
+This Rust control requires all bodies in memory and an independent owner
+directory. It does not test streaming, continuous collision or engine hosts.

@@ -1,7 +1,7 @@
 import { initialize } from "@snapfzz/physz";
 import { createApplication } from "@snapfzz/physz/application.js";
 import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
-import { hillside } from "@snapfzz/physz/environment.js";
+import { hillside, wavesStep } from "@snapfzz/physz/environment.js";
 import { simulateBed } from "./guided-bed.ts";
 export type Bed = { state: number[]; frame: number[] };
 export type Pot = { kg: number; c: number };
@@ -21,6 +21,34 @@ export type Input = {
 	actions: string[];
 };
 const physz = await initialize();
+// Prescribed response for a 6 m periodic patch, not a wind forecast.
+let seed = 613;
+function sample() {
+	seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+	return seed / 4294967296;
+}
+const modes = Array.from({ length: 30 }, (_, i) => {
+	const x = 3 + Math.floor(i * 1.55 + sample()),
+		z = Math.round((sample() - 0.5) * x * 1.6);
+	const gain = 0.015 / (x * Math.sqrt(1 + (x * x) / 140));
+	return [
+		x,
+		z,
+		gain,
+		sample() * Math.PI * 2,
+		0,
+		-x,
+		z,
+		gain,
+		sample() * Math.PI * 2,
+		0,
+	];
+}).flat();
+export function slopes(state: number[]) {
+	return wavesStep(new Float64Array([0, 2, 0, 1.2, 6, 128, ...state])).subarray(
+		state.length,
+	);
+}
 export function createValley(surface: boolean) {
 	let gust = 0;
 	const values = [1, 1, 4, 1000, 9.81, 120];
@@ -58,6 +86,32 @@ export function createValley(surface: boolean) {
 				lakeAreaM2: 100,
 				initialLakeM3: 200,
 			}),
+			{
+				id: "waves",
+				revision: "linear-v1",
+				phase: "integration",
+				config: [2, 1.2, 6, ...modes],
+				create: () => ({
+					initial: modes,
+					update({ previous, commands, dt }) {
+						const wind = commands[0];
+						if (typeof wind !== "number") throw Error("Missing wind");
+						return Array.from(
+							wavesStep(
+								new Float64Array([
+									dt,
+									2,
+									wind,
+									1.2,
+									6,
+									0,
+									...(previous.waves as number[]),
+								]),
+							),
+						);
+					},
+				}),
+			},
 			{
 				id: "pot",
 				revision: "1",
@@ -169,6 +223,7 @@ export function createValley(surface: boolean) {
 	function simulate(input: Input, wind: number, dx: number) {
 		const tick = app.readState().tick;
 		const next = tick + 1;
+		app.enqueue({ tick: next, target: "waves", value: wind });
 		const rainMm = input.rain / hz / 3600;
 		app.enqueue({ tick: next, target: "lake", value: rainMm });
 		for (const action of input.actions) {

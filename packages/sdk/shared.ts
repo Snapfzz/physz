@@ -57,6 +57,7 @@ import {
 	valid_padding,
 	valid_sand,
 	wake_regions,
+	waves,
 } from "./links.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
@@ -421,3 +422,4 @@ export const soilStep: (input: Float64Array) => Float64Array = soil_step;
 export const runoffStep: (input: Float64Array) => Float64Array = runoff;
 
 export const erosionStep: (input: Float64Array) => Float64Array = erosion;
+export const wavesStep: (input: Float64Array) => Float64Array = waves;

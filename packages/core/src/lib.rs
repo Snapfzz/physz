@@ -25,6 +25,7 @@ pub mod solar;
 pub mod spatial;
 pub mod storage;
 pub mod timeline;
+pub mod waves;
 
 /// Exact World v2 profile revision to signed Y acceleration in SI units.
 pub fn profile_gravity(profile: &[u8]) -> Option<f64> {

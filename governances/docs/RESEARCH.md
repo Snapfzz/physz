@@ -2297,3 +2297,35 @@ At 180 s cumulative detachment was 0.376067 kg and outlet export was
 slope. They do not establish a measured erosion rate or spatial match.
 The [browser check](../../benchmarks/valley.ts) separately verifies the
 short storm film readout. See [rain observability](../memory/rain-observability.md).
+
+### 2026-12-21 · F93 wind wave review
+
+**Experimental only. Reject the demo gain and single 1.2 s response time
+as a calibrated wind model.** The baseline at 0a0067f scrolls a normal map.
+The candidate advances linear modes in Rust and samples surface slopes.
+The [MIT dispersion reference](https://web.mit.edu/fluids-modules/waves/www/material/chap-3.pdf)
+constrains phase speed for prescribed modes. It cannot predict the forcing.
+The [water refractive index](https://www.pbr-book.org/3ed-2018/Reflection_Models/Specular_Reflection_and_Transmission)
+constrains reflectance separately. Neither proves a slope spectrum.
+
+[Phillips 1957, abstract](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/on-the-generation-of-waves-by-turbulent-wind/CB23DA6C399125ADB83A6625380420CB)
+identifies a minimum phase speed scale during initial generation. At
+9.81 m/s², 0.072 N/m and 1000 kg/m³ the benchmark computes 17.02 mm,
+0.23055 m/s and 73.83 ms. A 6 m tile with 128 samples per side has
+46.875 mm spacing. An axial mode near 352 cycles aliases and must be
+rejected. The [SDK control](../../benchmarks/environment.ts) checks
+quarter phases over ten periods on a separate 16-wavelength domain.
+This is an analytical control. The viewer lacks that short-wave band.
+
+[Uz et al. 2003, §§2–3](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2000JC000643)
+measured slopes at 13 m fetch and wind at 0.1 m height at 14 m fetch.
+Only three of the demo's 30 positive-x modes (seed 613, 3.78–57.17 rad/m)
+enter their 50–800 rad/m measurement band. Their 4.5 m/s fan ramp differs
+from a step command. Do not transfer the observed onset delay as a constant.
+
+The environment owner should compare pressure-driven growth with measured
+directional slope spectra under matched wind histories. Resolve short waves
+on a finer patch, filter scales below pixel resolution and prevent overlap
+with the long-wave band. Require independent onset, peak shift, decay and
+resolution checks before adoption. Rain impulses remain separate. Retain
+the baseline build for rollback and exclude this experiment from release.

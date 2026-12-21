@@ -38,10 +38,10 @@ export function valley(
 	});
 	key.shadow.normalBias = 0.012;
 	scene.add(key, new T.HemisphereLight(0xddefff, 0x997056, 1.55));
-	const normals = new Uint8Array(256 * 256 * 4);
-	for (let i = 0; i < 65536; i++)
-		normals.set([117 + rand() * 22, 117 + rand() * 22, 255, 255], i * 4);
-	const tex = new T.DataTexture(normals, 256, 256);
+	const normals = new Uint8Array(128 * 128 * 4);
+	const tex = new T.DataTexture(normals, 128, 128);
+	tex.generateMipmaps = true;
+	tex.minFilter = T.LinearMipmapLinearFilter;
 	tex.wrapS = tex.wrapT = T.RepeatWrapping;
 	tex.magFilter = T.LinearFilter;
 	tex.needsUpdate = true;
@@ -52,11 +52,31 @@ export function valley(
 		sunDirection: sun,
 		sunColor: 0xffead2,
 		waterColor: 0x07525b,
-		distortionScale: 0.13,
+		distortionScale: 0.65,
 		alpha: 1,
 	});
 	lake.rotation.x = -Math.PI / 2;
 	lake.material.transparent = true;
+	// Texels store signed PhysZ slopes. Sample at cell centres in world metres.
+	// Schlick normal-incidence reflectance for air and freshwater (n = 1.333).
+	const shader = lake.material.fragmentShader
+		.replace("float rf0 = 0.3;", "float rf0 = 0.02037;")
+		.replace(
+			"sunColor * diffuseLight * 0.3 + scatter",
+			"waterColor * (0.35 + diffuseLight)",
+		);
+	const start = shader.indexOf("vec4 noise = getNoise(");
+	const end = shader.indexOf(
+		";",
+		shader.indexOf("vec3 surfaceNormal =", start),
+	);
+	if (start < 0 || end < start)
+		throw Error("Incompatible Three.js Water shader");
+	lake.material.fragmentShader =
+		shader.slice(0, start) +
+		`vec2 slope = (texture2D(normalSampler,worldPosition.xz/6.0+0.5/128.0).rg*255.0-128.0)/256.0;
+vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
+		shader.slice(end);
 	scene.add(lake);
 	const terrain = part("ridge");
 	const levels = new Map<number, number>();
@@ -463,6 +483,17 @@ export function valley(
 	const damp = new T.Color(0x53412e);
 	const color = new T.Color();
 	return {
+		waterSlopes(field: Float64Array) {
+			for (let i = 0; i < field.length / 3; i++) {
+				for (let j = 0; j < 2; j++)
+					normals[4 * i + j] = T.MathUtils.clamp(
+						Math.round(128 + 256 * field[3 * i + j + 1]),
+						0,
+						255,
+					);
+			}
+			tex.needsUpdate = true;
+		},
 		wetGround(cells: number[]) {
 			const pos = plot.attributes.position;
 			filmMesh.visible = false;
@@ -505,7 +536,6 @@ export function valley(
 		sand,
 		sky,
 		animate(t: number, watts: number, mm: number, wind: number) {
-			lake.material.uniforms.time.value = t * 0.55;
 			light.intensity = watts * 0.003;
 			fire.visible = watts > 0;
 			for (const [i, f] of fire.children.entries()) {

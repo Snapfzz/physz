@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { erosionStep, runoffStep, soilStep } from "../dist/sdk/bindings.js";
+import {
+	erosionStep,
+	runoffStep,
+	soilStep,
+	wavesStep,
+} from "../dist/sdk/bindings.js";
 import {
 	climate,
 	climateRange,
@@ -750,3 +755,34 @@ for (const row of readFileSync("benchmarks/fixtures/erosion-v1.txt", "utf8")
 	input[2] = 0;
 	assert.throws(() => erosionStep(input));
 }
+
+const mode = readFileSync("benchmarks/fixtures/waves-v1.txt", "utf8")
+	.trim()
+	.split(" ")
+	.map(Number);
+const grid = wavesStep(new Float64Array(mode.slice(0, 11)));
+for (let i = 5; i < 11; i++) assert.ok(Math.abs(grid[i] - mode[i + 6]) < 1e-12);
+assert.throws(() => wavesStep(new Float64Array(mode.slice(0, 10))));
+
+// Phillips' minimum phase speed scale, independent of the lake's wind response.
+const criticalK = Math.sqrt((9.81 * 1000) / 0.072);
+const wavelength = (2 * Math.PI) / criticalK;
+const speed = ((4 * 9.81 * 0.072) / 1000) ** 0.25;
+assert.ok(Math.abs(wavelength - 0.017) < 0.0001);
+const cycles = Math.round(6 / wavelength);
+const ripple = new Float64Array([0, 2, 0, 1, 6, 128, cycles, 0, 0, 0, 0.0001]);
+assert.throws(() => wavesStep(ripple));
+ripple[4] = 16 * wavelength;
+ripple[6] = 16;
+const ripplePeriod = wavelength / speed;
+for (let i = 1; i <= 40; i++) {
+	ripple[0] = (i * ripplePeriod) / 4;
+	const sample = wavesStep(ripple);
+	const phase = (-Math.PI * i) / 2;
+	assert.ok(Math.abs(sample[4] - ripple[10] * Math.exp(-ripple[0])) < 1e-14);
+	assert.ok(Math.abs(sample[5] - sample[4] * Math.cos(phase)) < 1e-10);
+	assert.ok(
+		Math.abs(sample[6] + criticalK * sample[4] * Math.sin(phase)) < 1e-9,
+	);
+}
+console.log({ wavelength, speed, ripplePeriod, cycles });

@@ -12,6 +12,7 @@ import {
 	type Motion,
 	type Pot,
 	pattern,
+	slopes,
 	stones,
 } from "./world.ts";
 
@@ -50,7 +51,7 @@ focus.add(new Option("Runoff plot"));
 if (tree) focus.add(new Option("Birch · Tripo3D"));
 const cameras = [
 	[0, 2.05, 6.7, 0, 1.55, 0],
-	[0, 1.6, -3.3, 0, 0.05, -5.6],
+	[0, 1.05, -3.3, 0, 0.05, -7.3],
 	[1.45, 1.32, 1.86, 0, 0.62, 0],
 	[-1.46, 1.4, 2.4, -2.1, 0.91, 0],
 	[2.4, 1.52, 3.25, 2, 1.1, 0],
@@ -199,6 +200,7 @@ function present() {
 		filmM3: number;
 	};
 	land.wetGround(soil.cells);
+	land.waterSlopes(slopes(state.waves as number[]));
 	text(
 		"soilOut",
 		Math.round(100 * soil.saturation) +

@@ -133,3 +133,20 @@ fn worker_exchange() {
     assert_eq!(a.impulses, [(1, [-3., 0., 0.]), (3, [5., 0., 0.])]);
     assert_eq!(b.impulses, [(2, [-2., 0., 0.])]);
 }
+
+#[test]
+fn reject_overflow_and_missing_pages() {
+    let local = [[0., 0., 0., 1.]];
+    let open = |tick| BoundaryScan::new(tick, &[1], &local, 2, 2).unwrap();
+    assert!(open(0).exchange([1, 2]).is_none());
+    for tick in [0, u64::MAX] {
+        let mut scan = open(tick);
+        scan.push(tick, &[(2, local[0]), (3, local[0])]).unwrap();
+        let mut batch = scan.exchange([1, 2]).unwrap();
+        let value = if tick == 0 { f64::MAX } else { 0. };
+        for id in [3, 2] {
+            batch.submit(tick, 1, [1, id], [value; 3]).unwrap();
+        }
+        assert!(batch.commit().is_err());
+    }
+}

@@ -243,23 +243,29 @@ mod tests {
 /// Each row holds a phase followed by one dependency flag per provider.
 /// Registration indices are stable across the phase sort.
 pub fn schedule(count: usize, graph: &[u8]) -> Option<Vec<u32>> {
+    try_schedule(count, graph).ok()
+}
+
+/// Report registration indices so hosts can substitute world-local IDs.
+pub fn try_schedule(count: usize, graph: &[u8]) -> Result<Vec<u32>, String> {
     if !(1..=256).contains(&count) || graph.len() != count * (count + 1) {
-        return None;
+        return Err("Invalid provider graph".into());
     }
     let rows: Vec<_> = graph.chunks_exact(count + 1).collect();
     let names: Vec<_> = (0..count).map(|i| i.to_string()).collect();
     let ids: Vec<_> = names.iter().map(String::as_str).collect();
     let mut deps = Vec::with_capacity(count);
-    for row in &rows {
+    for (index, row) in rows.iter().enumerate() {
         if row[0] >= 5 {
-            return None;
+            return Err("Invalid provider graph".into());
         }
         let mut required = Vec::new();
         for (i, &flag) in row[1..].iter().enumerate() {
             match flag {
                 0 => (),
                 1 if rows[i][0] <= row[0] => required.push(ids[i]),
-                _ => return None,
+                1 => return Err(format!("Invalid phase dependency: #{index} -> #{i}")),
+                _ => return Err("Invalid provider flag".into()),
             }
         }
         deps.push(required);
@@ -274,13 +280,27 @@ pub fn schedule(count: usize, graph: &[u8]) -> Option<Vec<u32>> {
             requires: &deps[i],
         })
         .collect();
-    Some(
-        resolve(&modules)
-            .ok()?
-            .into_iter()
-            .map(|i| indices[i] as u32)
-            .collect(),
-    )
+    match resolve(&modules) {
+        Ok(order) => Ok(order.into_iter().map(|i| indices[i] as u32).collect()),
+        Err(ResolveError::Cycle(mut cycle)) => {
+            cycle.push(cycle[0]);
+            Err(format!("Provider cycle: #{}", cycle.join(" -> #")))
+        }
+        Err(_) => Err("Invalid provider graph".into()),
+    }
+}
+
+#[test]
+fn schedule_identifies_original_indices() {
+    // The first consumer is blocked by the cycle but does not participate.
+    assert_eq!(
+        try_schedule(3, &[2, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0]).unwrap_err(),
+        "Provider cycle: #1 -> #2 -> #1"
+    );
+    assert_eq!(
+        try_schedule(2, &[0, 0, 1, 1, 0, 0]).unwrap_err(),
+        "Invalid phase dependency: #0 -> #1"
+    );
 }
 
 #[test]

@@ -210,7 +210,8 @@ function order(plugins: readonly Plugin[]) {
 		graph[row] = phases.indexOf(p.phase);
 		for (const key of p.requires ?? []) {
 			const dep = ids.get(key);
-			if (dep === undefined) throw Error("Missing provider: " + key);
+			if (dep === undefined)
+				throw Error(`Missing provider: ${key} required by ${p.id}`);
 			graph[row + 1 + dep] = 1;
 		}
 	}
@@ -218,7 +219,12 @@ function order(plugins: readonly Plugin[]) {
 		return Array.from(providerOrder(n, graph), (i) => list[i]);
 	} catch (error) {
 		if (typeof error !== "string") throw error;
-		throw Error(error);
+		throw Error(
+			error.replace(
+				/#(\d+)/g,
+				(token, index) => list[Number(index)]?.id ?? token,
+			),
+		);
 	}
 }
 

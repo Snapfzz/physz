@@ -86,8 +86,7 @@ pub fn dispatch(hz: u32, limit: u32, fraction: f64, seconds: f64) -> Result<Vec<
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn schedule(count: u32, graph: &[u8]) -> Result<Vec<u32>, String> {
-    physz_core::modules::schedule(count as usize, graph)
-        .ok_or_else(|| "Provider cycle or invalid phase dependency".into())
+    physz_core::modules::try_schedule(count as usize, graph)
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]

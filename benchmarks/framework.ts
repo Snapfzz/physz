@@ -94,14 +94,34 @@ assert.equal(committed.metrics().skippedSeconds, 0.25);
 assert.equal(committed.advance(0.125).tick, 2);
 committed.dispose();
 trace.length = 0;
-for (const plan of [
-	[probe("a"), probe("a")],
-	[probe("a", ["b"])],
-	[probe("a", ["b"]), probe("b", ["a"])],
-	[probe("a", ["b"]), { ...probe("b"), phase: "contact" as const }],
-]) {
-	assert.throws(() => createApplication(60, plan));
-}
+assert.throws(
+	() => createApplication(60, [probe("a"), probe("a")]),
+	/duplicate provider: a/,
+);
+assert.throws(
+	() => createApplication(60, [probe("sink", ["missing"])]),
+	/Missing provider: missing required by sink/,
+);
+assert.throws(
+	() =>
+		createApplication(60, [
+			probe("view", ["wind"]),
+			probe("wind", ["cloth"]),
+			probe("cloth", ["wind"]),
+		]),
+	{ message: "Provider cycle: wind -> cloth -> wind" },
+);
+assert.throws(() => createApplication(60, [probe("loop", ["loop"])]), {
+	message: "Provider cycle: loop -> loop",
+});
+assert.throws(
+	() =>
+		createApplication(60, [
+			probe("force", ["hit"]),
+			{ ...probe("hit"), phase: "contact" },
+		]),
+	{ message: "Invalid phase dependency: force -> hit" },
+);
 assert.deepEqual(trace, []);
 assert.throws(() =>
 	createApplication(60, [

@@ -793,3 +793,44 @@ guarded.dispose();
 	app.dispose();
 	assert.deepEqual(calls, ["child", "parent"]);
 }
+
+{
+	const source = { ...leather };
+	const target = mechanics(sdk, () => source).bag(35, "test@1");
+	const punch = () => {
+		target.strike(36, 1.2, 0.04);
+		return target.advance(1 / 240);
+	};
+	const first = punch();
+	source.dampingPerS++;
+	target.app.reset();
+	assert.deepEqual(punch(), first);
+	target.dispose();
+	assert.throws(() => mechanics(sdk, () => source).bag(35, "test@2"), /Unknown material/);
+	const sand = { ...materials()("loose@1") };
+	if (sand.kind !== "sand") throw Error("Expected sand");
+	const shot = mechanics(sdk, () => sand).shot(42, 98, "loose@1");
+	const land = () => {
+		shot.advance(1);
+		shot.advance(1);
+		return shot.advance(1);
+	};
+	const landed = land();
+	sand.restitution = 0.28;
+	shot.app.reset();
+	assert.deepEqual(land(), landed);
+	shot.dispose();
+}
+{
+	const dependencies = ["owner"];
+	const consumer = probe("consumer", dependencies);
+	const app = createApplication(60, [consumer, probe("owner")]);
+	dependencies[0] = "missing";
+	trace.length = 0;
+	app.reset();
+	assert.deepEqual(trace, ["-consumer", "-owner", "owner", "consumer"]);
+	app.dispose();
+	trace.length = 0;
+	assert.throws(() => createApplication(60, [consumer, probe("owner")]), /Missing provider/);
+	assert.deepEqual(trace, []);
+}

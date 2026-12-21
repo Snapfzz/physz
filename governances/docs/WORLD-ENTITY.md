@@ -434,6 +434,34 @@ The PHYSZRG1 little-endian format records tick, clock rate, synchronization peri
 
 The [executable example](../../packages/core/tests/region.rs) uses prescribed rates. It covers scheduling and accounting only. The engine does not yet derive stability limits or run coupled solver iterations.
 
+### Regional worker transfer
+
+Rust hosts can wrap a committed `Region` and a provider-ID map in
+`ResidentRegion::new`. Supply one state for every registered provider.
+Call `advance(expected_tick, evaluate)` with the current boundary tick.
+The callback receives a scheduled window and the provider’s last state.
+Return an integrated transfer and a detached successor, or `None` if
+forcing is missing or the solver failed. Keep callbacks pure. Shared
+interior mutations and external side effects cannot be rolled back.
+
+1. At a committed boundary call `park(encode)`. Success consumes the live
+   owner and produces a move-only `RegionTransfer` containing PHYSZPS1
+   bytes. Encoding failure returns the original owner with the error.
+2. Send the bundle over a Rust channel. Recover it from the channel error
+   if the destination disconnected before delivery.
+3. Call `resume(&template, expected_tick, decode)` on the destination.
+   The receiving worker supplies its trusted definition and expected tick.
+   The ledger and provider revisions are checked before decoding.
+   Rejection returns the original bundle for retry.
+4. Resume from that exact boundary. Retain future forcing at the host
+   and supply every missed interval in order. No tick advances while parked.
+
+The [thread test](../../packages/core/tests/region.rs) compares every
+receipt and encoded boundary to uninterrupted execution. This API covers
+regional exchange inventories and provider payloads in Rust. It does not
+transfer a complete World, rigid contact state, queued inputs or observer
+callbacks. There is no worker crash recovery or distributed lease protocol.
+
 ### World v2 regional exchanges
 
 Use a fixed clock and a parcel ledger. Supply decimal integer strings in

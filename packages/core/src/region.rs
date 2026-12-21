@@ -178,7 +178,9 @@ impl Region {
         let mut data = bytes
             .strip_prefix(b"PHYSZPS1")
             .ok_or(RegionError::Checkpoint)?;
-        let mut states = BTreeMap::new();
+        // Provider revisions live in the trailing regional header. Check it
+        // before passing any payload to a potentially incompatible decoder.
+        let mut payloads = Vec::with_capacity(self.providers.len());
         for &provider in self.providers.values() {
             let rest = data
                 .strip_prefix(&provider.id.to_le_bytes())
@@ -189,13 +191,18 @@ impl Region {
             let len =
                 usize::try_from(u64::from_le_bytes(*size)).map_err(|_| RegionError::Overflow)?;
             let (payload, rest) = rest.split_at_checked(len).ok_or(RegionError::Checkpoint)?;
+            payloads.push((provider, payload));
+            data = rest;
+        }
+        let region = self.restore(tick, data)?;
+        let mut states = BTreeMap::new();
+        for (provider, payload) in payloads {
             states.insert(
                 provider.id,
                 decode(provider, tick, payload).ok_or(RegionError::Checkpoint)?,
             );
-            data = rest;
         }
-        Ok((self.restore(tick, data)?, states))
+        Ok((region, states))
     }
 
     pub fn plan(&self) -> Result<Vec<Window>, RegionError> {

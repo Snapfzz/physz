@@ -252,7 +252,10 @@ fn worker_handoff_preserves_every_boundary() {
 
     fn compute(window: Window, rate: &i64) -> Option<(Inventory, i64)> {
         let dt = (window.end - window.start) as i64;
-        Some((Inventory::from([rate * dt, dt, -dt, 2 * dt, 0]), rate % 7 + 1))
+        Some((
+            Inventory::from([rate * dt, dt, -dt, 2 * dt, 0]),
+            rate % 7 + 1,
+        ))
     }
     fn decode(_: Provider, _: u64, bytes: &[u8]) -> Option<i64> {
         let rate = i64::from_le_bytes(bytes.try_into().ok()?);
@@ -282,29 +285,65 @@ fn worker_handoff_preserves_every_boundary() {
     let bundle = source
         .park(|_, _, rate| Some(rate.to_le_bytes().to_vec()))
         .unwrap_or_else(|_| panic!("encode"));
+    let (closed, unreachable) = sync_channel(0);
+    drop(unreachable);
+    let bundle = closed.send(bundle).unwrap_err().0;
     let (sender, receiver) = sync_channel(0);
     let worker = std::thread::spawn(move || {
         let bundle: physz_core::region::RegionTransfer = receiver.recv().unwrap();
         let (error, bundle) = bundle.resume(&region(4), 36, decode).err().unwrap();
         assert_eq!(error, RegionError::Interval);
+        let mut changed = link(2, 4);
+        changed.revision += 1;
+        let incompatible = Region::new(
+            120.try_into().unwrap(),
+            4,
+            storage(100000),
+            &[link(1, 1), changed],
+            8,
+        )
+        .unwrap();
+        let (error, bundle) = bundle
+            .resume::<i64>(&incompatible, 32, |_, _, _| panic!("wrong decoder"))
+            .err()
+            .unwrap();
+        assert_eq!(error, RegionError::Checkpoint);
         let (_, bundle) = bundle.resume(&region(1), 32, decode).err().unwrap();
         let (_, bundle) = bundle
             .resume(&region(4), 32, |p, tick, data| {
-                if p.id == 2 { None } else { decode(p, tick, data) }
+                if p.id == 2 {
+                    None
+                } else {
+                    decode(p, tick, data)
+                }
             })
             .err()
             .unwrap();
-        let mut live = bundle.resume(&region(4), 32, decode).unwrap_or_else(|_| panic!("resume"));
+        let mut live = bundle
+            .resume(&region(4), 32, decode)
+            .unwrap_or_else(|_| panic!("resume"));
         assert_eq!(live.advance(28, compute), Err(RegionError::Interval));
         assert_eq!(live.advance(36, compute), Err(RegionError::Interval));
-        assert!(live.advance(32, |w, r| {
-            if w.provider.id == 2 { None } else { compute(w, r) }
-        }).is_err());
-        assert!(live.advance(32, |w, r| {
-            let (mut amount, state) = compute(w, r)?;
-            if w.provider.id == 2 { amount.mass = i64::MAX; }
-            Some((amount, state))
-        }).is_err());
+        assert!(
+            live.advance(32, |w, r| {
+                if w.provider.id == 2 {
+                    None
+                } else {
+                    compute(w, r)
+                }
+            })
+            .is_err()
+        );
+        assert!(
+            live.advance(32, |w, r| {
+                let (mut amount, state) = compute(w, r)?;
+                if w.provider.id == 2 {
+                    amount.mass = i64::MAX;
+                }
+                Some((amount, state))
+            })
+            .is_err()
+        );
         assert_eq!(save(live.region(), live.states()), expected[7].1);
         for (i, (receipts, bytes)) in expected.iter().enumerate().skip(8) {
             assert_eq!(&live.advance(4 * i as u64, compute).unwrap(), receipts);

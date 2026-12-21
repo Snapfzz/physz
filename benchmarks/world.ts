@@ -2050,9 +2050,8 @@ for (const line of slopeCases) {
 	else {
 		const result = solve();
 		assert.equal(result.length, 4);
-		result.forEach((v, i) =>
-			assert(Math.abs(v - values[10 + i]) <= (i === 3 ? 1e-12 : 1e-9)),
-		);
+		for (const [i, v] of result.entries())
+			assert(Math.abs(v - values[10 + i]) <= (i === 3 ? 1e-12 : 1e-9));
 	}
 }
 

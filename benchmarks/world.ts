@@ -87,7 +87,10 @@ for (const row of readFileSync("benchmarks/fixtures/mass-v1.txt", "utf8")
 		const solid = kind === 1 ? "sphere" : "box";
 		assert.equal(b.provenance.volume, `volume-${solid}@1`);
 		assert.equal(b.provenance.inertia, `uniform-${solid}@1`);
-		assert.equal(b.provenance.mass, source === 1 ? "explicit" : "density-volume@1");
+		assert.equal(
+			b.provenance.mass,
+			source === 1 ? "explicit" : "density-volume@1",
+		);
 		[b.volumeM3!, b.massKg!, ...b.inertiaKgM2!].forEach((a, i) => {
 			assert.ok(Math.abs(a - expected[i]) < 1e-12);
 		});
@@ -467,7 +470,10 @@ for (const row of readFileSync(
 	const provenance = test.read(a).provenance;
 	assert.equal(provenance.volume, null);
 	assert.equal(provenance.temperature, unit ? "C-to-K@1" : "explicit");
-	assert.equal(provenance.capacity, source ? "mass-specific-heat@1" : "explicit");
+	assert.equal(
+		provenance.capacity,
+		source ? "mass-specific-heat@1" : "explicit",
+	);
 	assert.ok(Math.abs(test.read(a).temperatureK! - k) < 1e-12);
 	assert.ok(Math.abs(test.read(a).heatCapacityJPerK! - c) < 1e-12);
 	test.step();
@@ -494,11 +500,21 @@ for (const module of combined.modules)
 	);
 for (const [path, changes] of [
 	["densityKgM3", { massKg: 2 }],
-	["thermal.temperatureK", { thermal: { ...sample.thermal, temperatureC: 30 } }],
-	["thermal.heatCapacityJPerK", { thermal: { ...sample.thermal, heatCapacityJPerK: 100 } }],
+	[
+		"thermal.temperatureK",
+		{ thermal: { ...sample.thermal, temperatureC: 30 } },
+	],
+	[
+		"thermal.heatCapacityJPerK",
+		{ thermal: { ...sample.thermal, heatCapacityJPerK: 100 } },
+	],
 ] as const)
 	invalidAt(`entities[0].${path}`, () =>
-		resolveWorld({ ...combined, entities: [{ ...sample, ...changes }], links: [] }),
+		resolveWorld({
+			...combined,
+			entities: [{ ...sample, ...changes }],
+			links: [],
+		}),
 	);
 const movingPair = createWorld(combined);
 const firstStep = movingPair.step();

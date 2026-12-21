@@ -823,20 +823,19 @@ fn guided_entry_energy() {
 fn guided_aristoff_entry() {
     // Experimental comparison only. Downward SI coordinates from center crossing.
     // Use an impulsive momentum transfer at crossing instead of fitting entry speed.
-    fn cavity_depth(d: f64, cm: f64, cd: f64, hz: u32) -> f64 {
-        let r = 0.0127;
-        let dt = 1. / f64::from(hz);
+    fn cavity_depth(d: f64, cm: f64, cd: f64, r: f64, speed: f64, time: f64, steps: u32) -> f64 {
+        let dt = time / f64::from(steps);
         let mut z = 0.;
-        let mut v = 2.17 * d / (d + cm);
+        let mut v = speed * d / (d + cm);
         let acceleration = |z: f64, v: f64| {
             (9.81 * (d - 0.5 - 0.75 * z / r) - 0.375 * cd * v.abs() * v / r) / (d + cm)
         };
-        for _ in 0..hz * 60 / 1000 {
+        for _ in 0..steps {
             let mid = v + 0.5 * dt * acceleration(z, v);
             v += dt * acceleration(z + 0.5 * dt * v, mid);
             z += dt * mid;
         }
-        100. * z
+        z
     }
     // Aristoff et al. (2010), Figs. 3–4. Approximate dots at 60 ms, in cm.
     let r = 0.0127_f64;
@@ -877,12 +876,29 @@ fn guided_aristoff_entry() {
         assert_eq!(depths.len(), 2);
         println!("density ratio {ratio}: {depths:?} cm, observed ~{observed} cm");
         for (cm, cd) in [(0., 0.), (0.25, 0.), (0., 0.07), (0.25, 0.07)] {
-            let depth = cavity_depth(ratio, cm, cd, 2000);
-            assert!((depth - cavity_depth(ratio, cm, cd, 1000)).abs() < 0.01);
+            let depth = 100. * cavity_depth(ratio, cm, cd, r, 2.17, 0.060, 120);
+            assert!((depth - 100. * cavity_depth(ratio, cm, cd, r, 2.17, 0.060, 60)).abs() < 0.01);
             println!("Cm={cm} Cd={cd} depth={depth:.3} cm");
         }
         assert!((depths[0] - depths[1]).abs() < 0.01);
         // Regression ceiling only. Physical acceptance remains open.
         assert!((depths[1] - observed).abs() <= (baseline - observed).abs() + 0.01);
+    }
+
+    // Billa et al., Fig. 15(f). No coefficient changes for the smaller sphere.
+    let diameter = 0.01;
+    let speed = 31500. * 0.89e-6 / diameter;
+    for (t, observed) in [(3., 2.7), (6., 3.8), (9., 4.9)] {
+        let depth = |offset: f64, steps| {
+            let time = (t + offset) * diameter / speed;
+            cavity_depth(1.12, 0.25, 0.07, diameter / 2., speed, time, steps) / diameter
+        };
+        let samples = [-0.5, 0., 0.5].map(|offset| {
+            let z = depth(offset, 240);
+            assert!((z - depth(offset, 120)).abs() < 0.001);
+            z
+        });
+        println!("Billa t*={t}: {samples:?} diameters, observed ~{observed}");
+        assert!(samples[0] < samples[1] && samples[1] < samples[2]);
     }
 }

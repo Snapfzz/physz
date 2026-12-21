@@ -128,6 +128,9 @@ fn spatial_v1() {
 /// Correction in metres for a point crossing a fixed-radius sphere in relative coordinates.
 /// Initial penetration is handled by the caller's endpoint contact pass.
 pub fn sweep(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<[f64; 3]> {
+    sweep_hit(start, end, radius).map(|(_, delta)| delta)
+}
+fn sweep_hit(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<(f64, [f64; 3])> {
     let r2 = radius * radius;
     if radius <= 0.0
         || r2 == 0.0
@@ -144,7 +147,7 @@ pub fn sweep(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<[f64; 3]> {
         return None;
     }
     if b >= 0.0 || c < -1e-12 * r2 {
-        return Some([0.; 3]);
+        return Some((1., [0.; 3]));
     }
     // Compute the chord from closest approach. The quadratic discriminant
     // loses the radius when the starting distance dwarfs the sphere.
@@ -166,11 +169,11 @@ pub fn sweep(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<[f64; 3]> {
         return None;
     }
     if chord2 <= 0. {
-        return Some([0.; 3]);
+        return Some((1., [0.; 3]));
     }
     let half = chord2.sqrt();
     if finish <= -half {
-        return Some([0.; 3]);
+        return Some((1., [0.; 3]));
     }
     let entry = std::array::from_fn(|i| closest[i] - half * axis[i]);
     let depth = r2 - dot(entry, end);
@@ -178,10 +181,10 @@ pub fn sweep(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<[f64; 3]> {
         return None;
     }
     let correction = entry.map(|v| v * (depth.max(0.) / r2));
-    correction
-        .iter()
-        .all(|v| v.is_finite())
-        .then_some(correction)
+    correction.iter().all(|v| v.is_finite()).then_some((
+        ((-dot(start, axis) - half) / length).clamp(0., 1.),
+        correction,
+    ))
 }
 
 #[test]
@@ -904,6 +907,9 @@ fn cloth_project_v1() {
 /// are relative to corner A at their respective times. AB and AC are fixed.
 /// Return the world-space correction on the free vertex, preserving slip.
 pub fn translating_face(input: [f64; 13]) -> Option<[f64; 3]> {
+    translating_face_hit(input).map(|(_, delta)| delta)
+}
+fn translating_face_hit(input: [f64; 13]) -> Option<(f64, [f64; 3])> {
     let radius = input[0];
     if radius <= 0. || !input.iter().all(|v| v.is_finite()) {
         return None;
@@ -917,7 +923,7 @@ pub fn translating_face(input: [f64; 13]) -> Option<[f64; 3]> {
         return None;
     }
     if norm == 0. {
-        return Some([0.; 3]);
+        return Some((1., [0.; 3]));
     }
     let unit = n.map(|v| v / norm);
     let dot = |v: [f64; 3]| v[0] * unit[0] + v[1] * unit[1] + v[2] * unit[2];
@@ -929,7 +935,7 @@ pub fn translating_face(input: [f64; 13]) -> Option<[f64; 3]> {
     let side = if h0 == 0. { h1.signum() } else { h0.signum() };
     let gap = radius - side * h1;
     if gap <= 0. {
-        return Some([0.; 3]);
+        return Some((1., [0.; 3]));
     }
     // For initial overlap evaluate the endpoint instead of extrapolating.
     let t = if h0.abs() < radius {
@@ -948,9 +954,9 @@ pub fn translating_face(input: [f64; 13]) -> Option<[f64; 3]> {
         return None;
     }
     if b < 0. || c < 0. || b + c > 1. {
-        return Some([0.; 3]);
+        return Some((1., [0.; 3]));
     }
-    Some(unit.map(|x| x * side * gap))
+    Some((t, unit.map(|x| x * side * gap)))
 }
 
 #[test]
@@ -965,4 +971,81 @@ fn translating_face_crossing() {
     assert_eq!(translating_face(row), Some([0.; 3]));
     row[0] = 0.;
     assert_eq!(translating_face(row), None);
+}
+
+/// Earliest entry into a translating triangle thickened by a ball.
+/// Each finite edge contributes a cylinder and each corner a sphere.
+pub fn translating_triangle(input: [f64; 13]) -> Option<[f64; 3]> {
+    let mut best = translating_face_hit(input)?;
+    let [start, end, b, c]: [[f64; 3]; 4] = input[1..].as_chunks::<3>().0.try_into().ok()?;
+    let sub = |a: [f64; 3], b: [f64; 3]| std::array::from_fn::<_, 3, _>(|k| a[k] - b[k]);
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let a = [0.; 3];
+    for (p, q) in [(a, b), (b, c), (c, a)] {
+        let u = sub(start, p);
+        let v = sub(end, p);
+        let corner = sweep_hit(u, v, input[0])?;
+        if corner.0 < best.0 {
+            best = corner;
+        }
+        let edge = sub(q, p);
+        let length = edge[0].hypot(edge[1]).hypot(edge[2]);
+        if !length.is_finite() {
+            return None;
+        }
+        if length == 0. {
+            continue;
+        }
+        let axis = edge.map(|x| x / length);
+        let (s0, s1) = (dot(u, axis), dot(v, axis));
+        let radial = |x, h: f64| sub(x, axis.map(|k| h * k));
+        let hit = sweep_hit(radial(u, s0), radial(v, s1), input[0])?;
+        let axial = (1. - hit.0) * s0 + hit.0 * s1;
+        if hit.0 < best.0 && (0.0..=length).contains(&axial) {
+            best = hit;
+        }
+    }
+    Some(best.1)
+}
+
+#[test]
+fn translating_face_boundary() {
+    let mut row = [
+        0.05, 0.5, -0.03, 0.1, 0.5, -0.03, -0.1, 1., 0., 0., 0., 1., 0.,
+    ];
+    assert_eq!(translating_face(row), Some([0.; 3]));
+    let d = translating_triangle(row).unwrap();
+    assert!(d[0].abs() < 1e-12 && (d[1] + 0.0672).abs() < 1e-12 && (d[2] - 0.0896).abs() < 1e-12);
+    row[1] = -0.2;
+    row[4] = -0.2;
+    assert_eq!(translating_triangle(row), Some([0.; 3]));
+    row[1] = -0.018;
+    row[4] = -0.018;
+    row[2] = -0.024;
+    row[5] = -0.024;
+    let d = translating_triangle(row).unwrap();
+    assert!(
+        (d[0] + 0.04032).abs() < 1e-12
+            && (d[1] + 0.05376).abs() < 1e-12
+            && (d[2] - 0.0896).abs() < 1e-12
+    );
+}
+
+#[test]
+fn translating_face_first_entry() {
+    // Parallel to the plane, crossing two edges. The first (AC) stops X
+    // travel at -0.05 m, even when the final projection is inside the face.
+    for end in [0.25, 1.2] {
+        let mut row = [0.05, -0.2, 0.25, 0., end, 0.25, 0., 1., 0., 0., 0., 1., 0.];
+        for _ in 0..2 {
+            let [x, y, z] = translating_triangle(row).unwrap();
+            assert!((x + end + 0.05).abs() < 1e-12 && y.abs() < 1e-12 && z.abs() < 1e-12);
+            row.swap(7, 10);
+            row.swap(8, 11);
+        }
+    }
+    let tangent = [
+        0.05, 0.5, -0.05, 0.1, 0.5, -0.05, -0.1, 1., 0., 0., 0., 1., 0.,
+    ];
+    assert_eq!(translating_triangle(tangent), Some([0.; 3]));
 }

@@ -412,6 +412,40 @@ assert.equal(
 	false,
 );
 legacy.dispose();
+for (const sign of [1, -1]) {
+	const edge = structuredClone(layers);
+	edge.sweepPinnedFaces = "rounded";
+	edge.pins = [0, 1, 2];
+	edge.substeps = 1;
+	edge.thicknessM = 0.025;
+	edge.positions.splice(
+		3,
+		3,
+		[0.5, -0.03, 0.1 * sign],
+		[0.4, -0.2, 0.1 * sign],
+		[0.6, -0.2, 0.1 * sign],
+	);
+	const factory = () => createApplication(60, [fabricSystem(edge)]);
+	const app = factory();
+	const pins = structuredClone(edge.positions.slice(0, 3));
+	for (const p of pins) p[2] = 0.2 * sign;
+	app.enqueue({
+		tick: 1,
+		target: "cloth",
+		value: fabricPose({ pins, sphere: null, windMps: null }),
+	});
+	const frame = app.step();
+	const s = state(frame);
+	assert.equal(s.pinErrorM, 0);
+	const [x, y, z] = s.positions[3];
+	assert.ok(
+		Math.abs(x - 0.5) < 1e-12 &&
+			Math.abs(y + 0.0972) < 1e-12 &&
+			Math.abs(z - 0.1896 * sign) < 1e-12,
+	);
+	verifyReplay(factory, app.recording(), [frame]);
+	app.dispose();
+}
 for (const direction of [-1, 1])
 	for (const substeps of [1, 4]) {
 		const moving = structuredClone(layers);

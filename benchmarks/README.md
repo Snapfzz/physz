@@ -236,6 +236,10 @@ Set `sweepPinnedFaces: true` on a cloth pattern to enable revision 17 and its su
 
 Run `cargo test -p physz-core --lib translating_face` and, after building the SDK, `node benchmarks/cloth.ts`. The pinned triangle moves from z = 0 to ±0.20 m in one tick. A free patch starts at ±0.10 m. Both endpoint distances would exceed the 0.02 m clearance without response. Require the patch to finish at ±0.22 m, preserve the pins and replay all positions. Repeat with four substeps and reject a subsequent pose that tilts the obstacle.
 
+### Rounded pinned faces
+
+Use `sweepPinnedFaces: "rounded"` with the same translation restriction. Run the preceding Rust and SDK checks. With 25 mm layer thickness and a 30 mm lateral offset from a finite edge, the entry height is 40 mm. Moving from +100 to −100 mm relative height gives 67.2 mm outward lateral and 89.6 mm upward correction. Reverse the motion to check the opposite side. The Rust corner case splits the lateral offset into 18 and 24 mm. Check the continuation beyond an endpoint, tangency at 50 mm, and travel through two edges in either winding. The first entered edge must stop the latter path at x = −50 mm.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

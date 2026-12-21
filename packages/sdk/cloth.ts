@@ -10,6 +10,7 @@ import {
 	sweepRadius,
 	sweepSphere,
 	translatingFace,
+	translatingTriangle,
 } from "./shared.js";
 
 type Vec = [number, number, number];
@@ -95,7 +96,7 @@ export interface Pattern {
 	/** Measure nonadjacent vertex-to-surface residuals at committed ticks. */
 	measureSelfSurface?: boolean;
 	/** Project free vertices against translating, fully pinned triangles. */
-	sweepPinnedFaces?: boolean;
+	sweepPinnedFaces?: boolean | "rounded";
 	positions: Vec[];
 	triangles: Vec[];
 	pins: number[];
@@ -193,6 +194,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	const spec = structuredClone(input);
 	valid(
 		spec.sweepPinnedFaces === undefined ||
+			spec.sweepPinnedFaces === "rounded" ||
 			typeof spec.sweepPinnedFaces === "boolean",
 	);
 	if (spec.sweepPinnedFaces) spec.measureSelfSurface = true;
@@ -312,11 +314,14 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: spec.sweepPinnedFaces
-			? "17"
-			: spec.measureSelfSurface
-				? "16"
-				: "15",
+		revision:
+			spec.sweepPinnedFaces === "rounded"
+				? "18"
+				: spec.sweepPinnedFaces
+					? "17"
+					: spec.measureSelfSurface
+						? "16"
+						: "15",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
@@ -350,6 +355,10 @@ export function fabricSystem(input: Pattern): Plugin {
 				? triangles.filter((face) => face.every((i) => pinned.has(i)))
 				: [];
 			const pinIndex = new Map(pins.map((i, j) => [i, j]));
+			const projectPinned =
+				spec.sweepPinnedFaces === "rounded"
+					? translatingTriangle
+					: translatingFace;
 			function sweepPinned(before: Vec[]) {
 				const size = 2 * thicknessM;
 				for (const tri of fixedFaces) {
@@ -369,7 +378,7 @@ export function fabricSystem(input: Pattern): Plugin {
 							)
 						)
 							continue;
-						const correction = translatingFace(
+						const correction = projectPinned(
 							new Float64Array([size, ...start, ...end, ...ab, ...ac]),
 						);
 						for (let k = 0; k < 3; k++) positions[i][k] += correction[k];

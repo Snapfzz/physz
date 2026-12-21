@@ -607,3 +607,13 @@ pub fn translating_face(row: &[f64]) -> Result<Vec<f64>, String> {
         .ok_or("Invalid translating face")?
         .to_vec())
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn translating_triangle(row: &[f64]) -> Result<Vec<f64>, String> {
+    let input = row
+        .try_into()
+        .map_err(|_| "Invalid translating triangle row")?;
+    Ok(physz_core::spatial::translating_triangle(input)
+        .ok_or("Invalid translating triangle")?
+        .to_vec())
+}

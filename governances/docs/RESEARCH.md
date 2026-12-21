@@ -550,3 +550,24 @@ five minutes from 16:00 through 20:00 UTC to cover daylight in both
 seasons. Keep all four strata separate. Require the same flags, at least
 40 of 49 usable samples, MAE ≤35 W/m² and absolute bias ≤20 W/m² per
 stratum. Mark insufficient coverage explicitly. No pooling or retuning.
+
+At f094998 all four new strata retained 49 samples each. Bias and MAE in W/m² follow.
+
+| Station | Day | Bias | MAE | Acceptance |
+|---|---:|---:|---:|---|
+| Desert Rock | 173 | −22.710 | 22.710 | Failed |
+| Desert Rock | 356 | 1.133 | 1.215 | Passed |
+| Goodwin Creek | 173 | −20.353 | 20.379 | Failed |
+| Goodwin Creek | 356 | 3.697 | 3.949 | Passed |
+
+The initial evaluation stopped at Desert Rock. Repeating both June projections
+with NOAA's computed zenith (column 8, same rows) changed individual predictions
+by at most 0.173 and 0.089 W/m² respectively. Geometry alone cannot explain
+the bias. Do not fit offsets. Review sensor calibration histories and additional
+held-out dates before changing the projection. The first line of each station
+fixture now contains latitude and longitude.
+
+Run `node benchmarks/world.ts --require-solar-closure` after building for
+acceptance. The regression suite reports both misses and rejects additional
+failed strata. It retains the MAE check and checks projection agreement to
+within 1 W/m² for both affected dates. Cross-site acceptance remains failed.

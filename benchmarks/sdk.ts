@@ -347,7 +347,8 @@ for (const rows of [isobar, saturation]) {
 		for (let i = 1; i < path.length; i++) {
 			const [c, h] = path[i - 1];
 			const [target, endH] = path[i];
-			const at = (t: number) => heat.sample({ kg: 1, c }, watts, 0, t, "water@2");
+			const at = (t: number) =>
+				heat.sample({ kg: 1, c }, watts, 0, t, "water@2");
 			// Approach from the liquid side, including the first arrival at 100 °C.
 			let low = 0;
 			let high = 2400;

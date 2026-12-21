@@ -1315,3 +1315,19 @@ All depths use sphere diameters. The first ranking differs by only
 0.054 D in absolute error and is sensitive to plot reading and timing.
 Keep the existing runtime. Uncertainty, independent review, coupled
 reaction accounting and matched resource measurements remain open.
+
+## 2026-12-21 · F41 · SDK interval energy
+
+[Raw relative errors](../../benchmarks/results/sdk-water-intervals-v1-38e5697.txt)
+at 38e5697 on gumpbox-dev. Run `node benchmarks/sdk.ts` after the SDK
+build. The log labels give heater watts then whether the table is the
+1.01325 bar holdout. False denotes the NIST saturation fixture. Traverse
+in cooling order at zero watts and heating order at 1000 W with 1 kg
+liquid and 0 °C air. Locate first arrival by bisection from the liquid
+side. Integrate reported net power by trapezoids over the complete
+interval and compare with tabulated enthalpy differences. Refining
+256 to 512 panels changes each integral by less than 0.001%.
+Maximum absolute discrepancies were 0.01074% for nine fixed-pressure
+intervals and 0.06035% for four saturation intervals across both directions.
+These are property checks. Apparatus validation and independent review
+remain open. The default water@1 strict release failure remains in force.

@@ -4,6 +4,7 @@ import {
 	erosionStep,
 	fieldStep,
 	observedElevation,
+	rainArrivals,
 	runoffStep,
 	sampleField,
 	soilStep,
@@ -733,6 +734,16 @@ export function soilPatch(config: {
 
 /** Bare square cells with a common vertical datum and a one-way lake boundary. */
 export function hillside(options: {
+	/** Optional planar receiver for passive arrivals-v1 records. */
+	arrivals?: {
+		seed: number;
+		receiver: number;
+		budget: number;
+		xM: number;
+		zM: number;
+		widthM: number;
+		lengthM: number;
+	};
 	sediment?: {
 		criticalPa: number;
 		erodibilitySpM: number;
@@ -805,7 +816,29 @@ export function hillside(options: {
 		);
 		requireValue(material.densityKgM3 > 0, "dry bulk density");
 	}
+	const receiver = config.arrivals;
+	if (receiver !== undefined) {
+		requireValue(
+			receiver !== null && typeof receiver === "object",
+			"arrival receiver",
+		);
+		const { seed, receiver: id, budget, xM, zM, widthM, lengthM } = receiver;
+		numbers(seed, id, budget, xM, zM, widthM, lengthM);
+		requireValue(
+			widthM * lengthM === lakeAreaM2 &&
+				widthM > 0 &&
+				lengthM > 0 &&
+				Number.isInteger(budget) &&
+				budget >= 0 &&
+				budget <= 4096 &&
+				[seed, id].every(
+					(n) => Number.isInteger(n) && n >= 0 && n <= 0xffffffff,
+				),
+			"arrival receiver",
+		);
+	}
 	const initial = {
+		...(receiver && { arrivals: [0, 0] }),
 		...(material && {
 			masses: bedM.flatMap(() => [material.availableKgPerCell, 0]),
 			exportedKg: 0,
@@ -829,7 +862,7 @@ export function hillside(options: {
 		config: { ...config, bedM: [...bedM] },
 		create: () => ({
 			initial,
-			update({ commands, previous, dt }) {
+			update({ commands, previous, dt, tick }) {
 				const rainMm = commands[0];
 				if (commands.length !== 1 || typeof rainMm !== "number")
 					throw RangeError("Expected a single rainfall depth");
@@ -887,14 +920,51 @@ export function hillside(options: {
 						0,
 					]),
 				);
+				const surfaceM = lakeBedM + volumeM3 / lakeAreaM2;
+				let samples = {};
+				if (receiver) {
+					// The outlet is already in storage. Only direct precipitation produces arrivals.
+					const [direct] = storageBalance(
+						new Float64Array([lakeAreaM2, 0, rainMm, 0, 0, 0, 0]),
+					);
+					const {
+						seed,
+						receiver: id,
+						budget,
+						xM,
+						zM,
+						widthM,
+						lengthM,
+					} = receiver;
+					samples = {
+						arrivals: Array.from(
+							rainArrivals(
+								new Float64Array([
+									seed,
+									id,
+									tick,
+									dt,
+									xM,
+									zM,
+									widthM,
+									lengthM,
+									surfaceM,
+									direct,
+									budget,
+								]),
+							),
+						),
+					};
+				}
 				const cells = Array.from(result.subarray(4));
 				let filmM3 = 0;
 				for (let i = 1; i < cells.length; i += 3) filmM3 += cells[i];
 				return {
 					...sediment,
+					...samples,
 					cells,
 					volumeM3,
-					surfaceM: lakeBedM + volumeM3 / lakeAreaM2,
+					surfaceM,
 					saturation,
 					filmM3,
 					outletM3,

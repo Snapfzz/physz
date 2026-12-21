@@ -726,23 +726,22 @@ for (const dx of [0.2, 0.1, 0.05]) {
 	console.log(JSON.stringify({ dx, dt, arrival, flow, exported, residual }));
 }
 
-const slope = createApplication(60, [
-	hillside({
-		id: "lake",
-		columns: 1,
-		pitchM: 1,
-		bedM: [1, 0],
-		roughness: 1,
-		depthM: 1,
-		porosity: 0,
-		intakeMps: 0,
-		drainMps: 0,
-		evaporationMps: 0,
-		lakeAreaM2: 2,
-		lakeBedM: -1,
-		initialLakeM3: 2,
-	}),
-]);
+const plotConfig = {
+	id: "lake",
+	columns: 1,
+	pitchM: 1,
+	bedM: [1, 0],
+	roughness: 1,
+	depthM: 1,
+	porosity: 0,
+	intakeMps: 0,
+	drainMps: 0,
+	evaporationMps: 0,
+	lakeAreaM2: 2,
+	lakeBedM: -1,
+	initialLakeM3: 2,
+};
+const slope = createApplication(60, [hillside(plotConfig)]);
 slope.enqueue({ tick: 1, target: "lake", value: 1 });
 const receipt = slope.step().state.lake as {
 	outletM3: number;
@@ -753,6 +752,49 @@ assert.ok(receipt.outletM3 > 0);
 assert.ok(Math.abs(receipt.volumeM3 - 2.002 - receipt.outletM3) < 1e-12);
 assert.ok(Math.abs(receipt.volumeM3 + receipt.filmM3 - 2.004) < 1e-12);
 slope.dispose();
+const receiverConfig = {
+	seed: 613,
+	receiver: 7,
+	budget: 2,
+	xM: 0,
+	zM: 0,
+	widthM: 2,
+	lengthM: 1,
+};
+assert.throws(() =>
+	hillside({ ...plotConfig, arrivals: { ...receiverConfig, widthM: 1 } }),
+);
+const sampledLake = () =>
+	createApplication(60, [
+		hillside({ ...plotConfig, arrivals: receiverConfig }),
+	]);
+const sampled = sampledLake();
+sampled.enqueue({ tick: 1, target: "lake", value: 1 });
+const { arrivals: arrivalRows, ...lakeState } = sampled.step().state.lake as {
+	arrivals: number[];
+	surfaceM: number;
+};
+assert.deepEqual(lakeState, receipt);
+assert.equal(arrivalRows.length, 18);
+assert.deepEqual(arrivalRows.slice(0, 6), [0, 2, 7, 1, 0, 1 / 240]);
+assert.equal(arrivalRows[7], lakeState.surfaceM);
+assert.equal(arrivalRows[9] + arrivalRows[17], 0.002);
+const lakeCheckpoint = sampled.readState();
+const restoredLake = restoreApplication(
+	sampledLake,
+	sampled.recording(),
+	lakeCheckpoint,
+);
+sampled.enqueue({ tick: 2, target: "lake", value: -1 });
+assert.throws(() => sampled.step());
+assert.deepEqual(sampled.readState(), lakeCheckpoint);
+restoredLake.enqueue({ tick: 2, target: "lake", value: 0 });
+assert.deepEqual(
+	(restoredLake.step().state.lake as { arrivals: number[] }).arrivals,
+	[0, 0],
+);
+restoredLake.dispose();
+sampled.dispose();
 
 for (const row of readFileSync("benchmarks/fixtures/erosion-v1.txt", "utf8")
 	.trim()

@@ -2628,3 +2628,12 @@ unsampled at budget zero. Prioritize replay and conservation over visual
 density. Defer coupling until committed publication, rollback, trajectory
 alignment and source calibration have independent evidence. Rollback removes
 the optional sampler from consumers without changing water balance.
+
+#### F93 hillside integration
+
+At ad2e561 the sampler was standalone. The optional hillside receiver now
+uses Rust storage balance with zero upstream input to isolate precipitation.
+At 60 Hz a 1 mm interval on 2 m² produces two 1 L weights despite positive
+plot inflow. Compare the complete remaining snapshot with sampling omitted.
+The planar end elevation is a reporting convention. It does not reconstruct
+the instantaneous wave height at contact. Retain the calibration limits above.

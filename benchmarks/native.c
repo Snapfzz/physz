@@ -353,6 +353,13 @@ int main(void) {
     }
     assert(feof(rows) && count == 6);
     fclose(rows);
+    const uint8_t exact[] = "earth-vacuum@1";
+    g = 42;
+    assert(physz_v1_profile_gravity(exact,sizeof exact,&g)==PHYSZ_PRESET && g==42);
+    assert(physz_v1_profile_gravity(exact,0,&g)==PHYSZ_PRESET && g==42);
+    assert(physz_v1_profile_gravity((const uint8_t *)profile,65,&g)==PHYSZ_PRESET && g==42);
+    assert(physz_v1_profile_gravity(NULL,1,&g)==PHYSZ_POINTER && g==42);
+    assert(physz_v1_profile_gravity(exact,sizeof exact-1,NULL)==PHYSZ_POINTER);
     // Match core/tests/flight.rs across the C ABI, including both rotated axes.
     for (uint32_t hz = 30; hz <= 240; hz *= 2) {
         const double h = sqrt(0.5);

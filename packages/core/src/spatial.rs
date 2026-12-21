@@ -766,3 +766,14 @@ fn face_pin() {
     assert_eq!(&delta[..3], &[0.; 3]);
     assert!(delta[5] >= 4.5 && delta[8] >= 4.5);
 }
+
+#[test]
+fn oblique_face_entry() {
+    let row = [
+        1., 1., 1., 1., 1., -3., -3., 2., 3., -3., 2., 0., 6., 2., -2.8, -3., -2., 3.2, -3., -2.,
+        0.2, 6., -2.,
+    ];
+    let correction = face_sweep(row).unwrap();
+    assert!(correction[0] > 0.);
+    assert!(correction[2] >= 3. - 1e-12);
+}

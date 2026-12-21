@@ -1411,3 +1411,25 @@ registers 0.02 m for two ticks while vertex depth stays zero. Removing
 the sphere clears the clock. This measures endpoint penetration only.
 No change to response, swept face detection or self-contact. Revisit
 cost and independent geometry checks with fabric maintainers in 2027 Q1.
+
+## 2026-12-21 · F50 · Interior sweep
+
+Revision 9 (73ed81b) only observes endpoint depth. A 0.06 m effective
+sphere crossing a free 0.6 m grid from −0.1 m to +0.1 m through a face
+centroid misses all vertices and both endpoints. Revision 10 tracks the
+initial interior projection using fixed barycentric weights b. Distribute
+its swept correction by inverse mass w using wᵢbᵢ / Σ(wⱼbⱼ²), following
+the constraint gradient approach in [Müller et al., Position Based Dynamics](https://www.sciencedirect.com/science/article/pii/S1047320307000065).
+No code imported. The sphere remains prescribed.
+
+At d8220a6 the deformed plane left 0.00119 m penetration. Recompute
+endpoint projection up to four times after a nonzero sweep. Unconditional
+refinement at 31218ac broke the vertex crossing control. Restricting
+it to active interior sweeps at 64252bb restored the suite. Check the
+[five rows](../../benchmarks/fixtures/face-sweep-v1.txt) across Rust, C and
+WASM to 1e-12 m, plus SDK travel in both directions. Inputs are radii,
+three inverse masses and two sphere-relative XYZ vertex triples in metres.
+Keep experimental. An initially exterior projection, edge crossing or
+a changing nearest point can still miss. No claim of complete continuous
+collision detection. Replay revision 9 at 73ed81b. Fabric maintainers
+revisit mesh refinement, timing and independent validation in 2027 Q1.

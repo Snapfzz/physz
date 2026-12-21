@@ -217,3 +217,14 @@ Displayed model selects the scene, chart and summary. The Conditions
 panel retains both readings. Reset preserves settings and restarts both.
 The shared clock stops once both samples are dry. The comparison is
 experimental. A model difference is not a measured error.
+
+### Interleaved commands · fanout-v1
+
+Run `node benchmarks/framework.ts` after the SDK build. Measure one step
+after queuing 65,536 scalar commands for 256 providers in round-robin
+order. The step includes per-command order assertions and publication.
+Enqueue, initialization and the subsequent replay check are outside timing.
+Three fresh Node processes on gumpbox-dev measured 135.16, 129.02 and
+127.44 ms at fad8b08 and 3.06, 3.39 and 5.23 ms at 1b2b3d5. This is a
+single-tick routing comparison with synthetic providers. It does not
+establish sustained frame time or solver throughput.

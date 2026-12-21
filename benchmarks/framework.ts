@@ -179,11 +179,15 @@ assert.deepEqual(trace, ["a", "b", "-b", "-a"]);
 	isolated.reset();
 	assert.deepEqual(isolated.step().events, [{ source: "consumer", event: 1 }]);
 	const committedFrame = isolated.readState();
+	isolated.enqueue({ tick: 2, target: "allowed", value: 11 });
+	isolated.enqueue({ tick: 2, target: "consumer", value: 22 });
 	fail = true;
 	assert.throws(() => isolated.step(), /consumer at tick 2/);
 	checkExpired();
 	assert.equal(isolated.readState(), committedFrame);
 	assert.equal(isolated.metrics().events, 1);
+	assert.equal(isolated.metrics().commands, 0);
+	assert.equal(isolated.recording().commands.length, 2);
 	isolated.dispose();
 	checkExpired();
 }
@@ -506,6 +510,7 @@ const fanout = () =>
 				create: () => ({
 					initial: 0,
 					update({ commands }) {
+						assert(Object.isFrozen(commands));
 						assert.equal(commands.length, 256);
 						for (let i = 0; i < commands.length; i++)
 							assert.equal(commands[i], i * 256 + index);

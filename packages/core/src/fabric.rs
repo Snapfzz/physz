@@ -1,4 +1,4 @@
-//! Free cloth prediction before constraints. SI units throughout.
+//! Cloth prediction, attachment limits and velocity reconstruction. SI units throughout.
 
 /// Header: vertex count, seconds, downward gravity, dry/wet mass ratio,
 /// wind present (0/1), air velocity xyz. Then inverse dry masses, positions,
@@ -44,26 +44,7 @@ pub fn predict(input: &[f64]) -> Option<Vec<f64>> {
         let [x, y, z] = edge(b);
         let [u, v, w] = edge(c);
         let normal = [y * w - z * v, z * u - x * w, x * v - y * u];
-        if !normal.iter().all(|x| x.is_finite()) {
-            return None;
-        }
-        let scale = normal.iter().fold(0_f64, |m, x| m.max(x.abs()));
-        if scale == 0. {
-            continue;
-        }
-        let mut sum = 0.;
-        let mut compensation = 0.;
-        for x in normal {
-            let q = x / scale;
-            let term = q * q - compensation;
-            let next = sum + term;
-            compensation = (next - sum) - term;
-            sum = next;
-        }
-        let size = scale * sum.sqrt();
-        if !size.is_finite() {
-            return None;
-        }
+        let size = norm(normal)?;
         if size < 1e-12 {
             continue;
         }
@@ -109,6 +90,110 @@ fn prediction_v1() {
             assert!(result.is_none());
         } else {
             assert_eq!(result.unwrap(), data[32..]);
+        }
+    }
+}
+
+fn norm(vector: [f64; 3]) -> Option<f64> {
+    if !vector.iter().all(|x| x.is_finite()) {
+        return None;
+    }
+    let scale = vector.iter().fold(0_f64, |m, x| m.max(x.abs()));
+    if scale == 0. {
+        return Some(0.);
+    }
+    let mut sum = 0.;
+    let mut compensation = 0.;
+    for x in vector {
+        let q = x / scale;
+        let term = q * q - compensation;
+        let next = sum + term;
+        compensation = (next - sum) - term;
+        sum = next;
+    }
+    let size = scale * sum.sqrt();
+    if !size.is_finite() {
+        return None;
+    }
+
+    Some(size)
+}
+
+/// Apply unilateral reach limits before local distance constraints.
+/// Each vertex has one fixed anchor or -1 for an unbound component.
+pub(crate) fn limit_reach(p: &mut [f64], inv: &[f64], limits: &[f64]) -> Option<()> {
+    for (i, &[anchor, reach]) in limits.as_chunks::<2>().0.iter().enumerate() {
+        if reach < 0. {
+            return None;
+        }
+        if anchor == -1. {
+            if reach != 0. {
+                return None;
+            }
+            continue;
+        }
+        let j = anchor as usize;
+        if j as f64 != anchor || *inv.get(j)? != 0. || inv[i] == 0. {
+            return None;
+        }
+        let delta: [f64; 3] = std::array::from_fn(|k| p[3 * j + k] - p[3 * i + k]);
+        let r = norm(delta)?;
+        if r > reach {
+            let factor = (r - reach) / r;
+            for k in 0..3 {
+                p[3 * i + k] += delta[k] * factor;
+            }
+        }
+    }
+    Some(())
+}
+
+/// N, substep seconds, damping per second, old XYZ, constrained XYZ.
+pub fn velocity(input: &[f64]) -> Option<Vec<f64>> {
+    let (&[n, h, damping], data) = input.split_first_chunk::<3>()?;
+    if !(1.0..=4225.).contains(&n)
+        || n.fract() != 0.
+        || h <= 0.
+        || damping < 0.
+        || !input.iter().all(|v| v.is_finite())
+        || data.len() != 6 * n as usize
+    {
+        return None;
+    }
+    let scale = (-damping * h).exp() / h;
+    let (before, after) = data.split_at(data.len() / 2);
+    after
+        .iter()
+        .zip(before)
+        .map(|(b, a)| {
+            let v = (b - a) * scale;
+            v.is_finite().then_some(v)
+        })
+        .collect()
+}
+
+#[test]
+fn correction_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/cloth-correct-v1.txt").lines() {
+        let data: Vec<f64> = line
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let (input, expected) = data[3..].split_at(data[1] as usize);
+        assert_eq!(expected.len(), data[2] as usize);
+        let result = if data[0] == 0. {
+            crate::spatial::cloth_reach(input)
+        } else {
+            velocity(input)
+        };
+        if expected.is_empty() {
+            assert!(result.is_none());
+            continue;
+        }
+        let result = result.unwrap();
+        assert_eq!(result.len(), expected.len());
+        for (a, b) in result.iter().zip(expected) {
+            assert!((a - b).abs() < 1e-12);
         }
     }
 }

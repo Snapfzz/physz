@@ -2136,3 +2136,34 @@ Defer performance acceptance and calibration. The fabric owner must repeat
 paired latency and memory measurements before release and revisit on trace
 divergence or new textile data. Independent review remains open. Restore the
 baseline build if required for earlier recordings.
+
+### 2026-12-21 · F48 · CLOTH-2 · cloth-correct-v1
+
+Retain the existing unilateral limit and damped reconstruction in the
+[Rust fabric module](../../packages/core/src/fabric.rs). The SDK supplies
+one pin and an edge-path bound per attached free vertex. It still constructs
+paths in traversal order. This gives an upper bound, with no shortest-path
+or continuum convergence claim.
+
+The source review searched for “Long Range Attachments” and “Position Based
+Dynamics”. [Kim, Chentanez and Müller-Fischer, SCA 2012](https://diglib.eg.org/items/909412a2-8791-41ce-acba-f084965a2633)
+describes the unilateral attachment principle in the authors' abstract.
+[Müller et al., Position Based Dynamics](https://matthias-research.github.io/pages/publications/posBasedDyn.pdf)
+provides the projected displacement velocity update in its simulation loop.
+PhysZ additionally multiplies by exponential decay using the profile rate.
+This damping remains uncalibrated. The secondary survey PDF was unavailable.
+
+Run `cargo test -p physz-core --lib correction_v1`, `bun run sdk`,
+`node benchmarks/cloth.ts` and `bun run native`. The [nine cases](../../benchmarks/fixtures/cloth-correct-v1.txt)
+check a taut and a slack attachment, disconnected motion, invalid limits and
+anchors, damped and undamped velocities and invalid time and damping. Match
+the prescribed results within 1e-12 m or m/s and leave C output untouched
+on rejection. Test inputs use f64 with no random sampling.
+
+The [arm64 VM candidate](../../benchmarks/results/cloth-correct-v1.jsonl)
+matched the [c46fdc3 baseline](../../benchmarks/results/cloth-predict-v1.jsonl)
+cape digest and both pose records. One p95 observation was 4.81 ms versus
+7.03 ms. Repeat paired measurements with memory profiling before any speed
+claim. Fabric maintainers retain the independent review and textile data
+gates. Revisit when topology or contact ordering changes. Restore c46fdc3
+for recordings predating the correction identity.

@@ -1129,6 +1129,32 @@ int main(void) {
     }
     assert(feof(rows) && count==10);
     fclose(rows);
+    rows=fopen("benchmarks/fixtures/cloth-correct-v1.txt","r");
+    assert(rows);
+    unsigned op,n_in,n_expected;
+    count=0;
+    while(fscanf(rows,"%u%u%u",&op,&n_in,&n_expected)==3){
+        double input[17],output[6]={99},expected;
+        assert(n_in<=17 && n_expected<=6 && op<=1);
+        for(unsigned i=0;i<n_in;i++) assert(fscanf(rows,"%lf",&input[i])==1);
+        PhysZStatus (*solve)(const double*,uint32_t,double*,uint32_t)=
+            op ? physz_v1_cloth_velocity : physz_v1_cloth_reach;
+        if(n_expected){
+            assert(solve(input,n_in,output,n_expected-1)==PHYSZ_SHORT_BUFFER);
+            assert(output[0]==99);
+            assert(solve(input,n_in,output,n_expected)==PHYSZ_OK);
+            for(unsigned i=0;i<n_expected;i++){
+                assert(fscanf(rows,"%lf",&expected)==1);
+                assert(fabs(output[i]-expected)<1e-12);
+            }
+        } else {
+            assert(solve(input,n_in,output,6)==PHYSZ_STEP);
+            assert(output[0]==99);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==9);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/cloth-predict-v1.txt","r");
     assert(rows);
     for(int test=0;test<6;test++){

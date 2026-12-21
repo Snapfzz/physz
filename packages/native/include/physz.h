@@ -240,11 +240,15 @@ PhysZStatus physz_v1_cloth_face_batch(const double *input, uint32_t length, doub
 PhysZStatus physz_v1_cloth_endpoint_batch(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Alternating W/m² and seconds. One cumulative J/m² per pair. Length and capacity count doubles. */
 PhysZStatus physz_v1_cloth_exposure(const double *input, uint32_t length, double *out, uint32_t capacity);
-/* kg/m2, vertex count N, XYZ metres, face IDs. Total kg, N masses, sorted face triples. */
 /* [N, dt seconds, gravity m/s^2, dry/wet ratio, wind flag, wind xyz m/s],
    N inverse dry masses (zero pins), 3N positions, 3N velocities, triangle triples.
    Output: 3N predicted positions in metres before constraints. */
 PhysZStatus physz_v1_cloth_predict(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* As cloth_project, with N (pinned index or -1, reach metres) pairs after masses. */
+PhysZStatus physz_v1_cloth_reach(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* N, substep seconds, damping per second, old XYZ, constrained XYZ. Output 3N m/s. */
+PhysZStatus physz_v1_cloth_velocity(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* kg/m2, vertex count N, XYZ metres, face IDs. Total kg, N masses, sorted face triples. */
 PhysZStatus physz_v1_cloth_mass(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Vertex count then oriented triples. Output has length - 1 words. */
 PhysZStatus physz_v1_cloth_faces(const uint32_t *data, uint32_t length, uint32_t *out, uint32_t capacity);

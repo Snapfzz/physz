@@ -14,6 +14,8 @@ import {
 	clothMoisture,
 	clothPredict,
 	clothProject,
+	clothReach,
+	clothVelocity,
 	contactFriction,
 	faceSweep,
 	surfaceDepth,
@@ -974,4 +976,24 @@ for (const line of readFileSync(
 	const run = () => clothProject(new Float64Array(words.slice(0, n)));
 	if (!size) assert.throws(run);
 	else assert.deepEqual([...run()], words.slice(n));
+}
+
+for (const line of readFileSync(
+	"benchmarks/fixtures/cloth-correct-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [op, n, size, ...words] = line.split(" ").map(Number);
+	const run = () =>
+		(op === 0 ? clothReach : clothVelocity)(
+			new Float64Array(words.slice(0, n)),
+		);
+	if (!size) assert.throws(run);
+	else {
+		const got = run();
+		assert.equal(got.length, size);
+		for (let i = 0; i < size; i++)
+			assert.ok(Math.abs(got[i] - words[n + i]) < 1e-12);
+	}
 }

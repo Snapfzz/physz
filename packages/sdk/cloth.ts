@@ -7,6 +7,8 @@ import {
 	clothMoisture,
 	clothPredict,
 	clothProject,
+	clothReach,
+	clothVelocity,
 	contactFriction,
 	shiftedContactPlanes,
 	surfaceDepth,
@@ -331,6 +333,7 @@ export function fabricSystem(input: Pattern): Plugin {
 			profile: fabricProfile(fabric),
 			iterations: 4,
 			predictor: "cloth-predict-v1",
+			correction: "cloth-correct-v1",
 		},
 		create(hz) {
 			valid(hz >= 30);
@@ -515,16 +518,21 @@ export function fabricSystem(input: Pattern): Plugin {
 					airKnown: pose.windMps !== null,
 				};
 			}
-			const batch = new Float64Array(
-				1 + 4 * (positions.length + constraints.length),
-			);
+			const batch = new Float64Array(1 + 6 * count + 4 * constraints.length);
 			batch[0] = positions.length;
 			batch.set(inverse, 1 + 3 * positions.length);
-			batch.set(constraints.flat(), 1 + 4 * positions.length);
+			for (let i = 0; i < count; i++) {
+				batch[1 + 4 * count + 2 * i] = pinned.has(i) ? -1 : anchors[i];
+				batch[2 + 4 * count + 2 * i] = reach[i];
+			}
+			batch.set(constraints.flat(), 1 + 6 * count);
+			const correctedVelocity = new Float64Array(3 + 6 * count);
+			correctedVelocity[0] = count;
+			correctedVelocity[2] = damping;
 			function project() {
 				for (let i = 0; i < positions.length; i++)
 					batch.set(positions[i], 1 + 3 * i);
-				const out = clothProject(batch);
+				const out = clothReach(batch);
 				for (let i = 0; i < positions.length; i++)
 					for (let k = 0; k < 3; k++) positions[i][k] = out[3 * i + k];
 			}
@@ -687,12 +695,6 @@ export function fabricSystem(input: Pattern): Plugin {
 							};
 						}
 						for (let iteration = 0; iteration < 4; iteration++) {
-							for (const i of queue) {
-								if (!inverse[i]) continue;
-								const delta = sub(positions[anchors[i]], positions[i]);
-								const r = length(delta);
-								if (r > reach[i]) add(positions[i], delta, (r - reach[i]) / r);
-							}
 							const motion: Vec =
 								sphere && previousSphere
 									? sub(sphere.center, previousSphere.center)
@@ -763,12 +765,14 @@ export function fabricSystem(input: Pattern): Plugin {
 									positions[i][k] = corrected[3 * i + k];
 						}
 						previousSphere = sphere;
-						for (let i = 0; i < positions.length; i++) {
-							const scale = Math.exp(-damping * h) / h;
-							velocity[i] = sub(positions[i], before[i]).map(
-								(x) => x * scale,
-							) as Vec;
+						correctedVelocity[1] = h;
+						for (let i = 0; i < count; i++) {
+							correctedVelocity.set(before[i], 3 + 3 * i);
+							correctedVelocity.set(positions[i], 3 + 3 * count + 3 * i);
 						}
+						const speeds = clothVelocity(correctedVelocity);
+						for (let i = 0; i < count; i++)
+							for (let k = 0; k < 3; k++) velocity[i][k] = speeds[3 * i + k];
 					}
 					const result = snapshot();
 					const faceDepth = result.selfSurfacePenetrationM ?? 0;

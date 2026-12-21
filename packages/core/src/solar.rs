@@ -244,3 +244,27 @@ impl Energy {
         })
     }
 }
+
+impl Coverage {
+    /// USNO approximate geometric sun at interval midpoint, east-positive longitude.
+    pub fn sun_enu(&self) -> Option<[f64; 3]> {
+        if self.start_unix_s < 0 || self.end_unix_s > 4102444800
+            || !(1..=60).contains(&self.end_unix_s.checked_sub(self.start_unix_s)?)
+            || !(-90.0..=90.0).contains(&self.latitude_deg)
+            || !(-180.0..=180.0).contains(&self.longitude_deg) {
+            return None;
+        }
+        let seconds = (self.start_unix_s + self.end_unix_s) as f64 * 0.5;
+        let days = (seconds - 946728000.0) / 86400.0;
+        let anomaly = (357.529 + 0.98560028 * days).to_radians();
+        let mean = 280.459 + 0.98564736 * days;
+        let lambda = (mean + 1.915 * anomaly.sin() + 0.020 * (2.0 * anomaly).sin()).to_radians();
+        let tilt = (23.439 - 0.00000036 * days).to_radians();
+        let ra = (tilt.cos() * lambda.sin()).atan2(lambda.cos());
+        let dec = (tilt.sin() * lambda.sin()).asin();
+        let hour = (seconds.rem_euclid(86400.0) / 240.0 - 180.0 + self.longitude_deg + mean).to_radians() - ra;
+        let (sin_lat,cos_lat) = self.latitude_deg.to_radians().sin_cos();
+        let meridian = dec.cos() * hour.cos();
+        Some([-dec.cos()*hour.sin(), cos_lat*dec.sin()-sin_lat*meridian, sin_lat*dec.sin()+cos_lat*meridian])
+    }
+}

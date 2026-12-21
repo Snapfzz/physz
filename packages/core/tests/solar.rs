@@ -115,3 +115,21 @@ fn projected_sky_matches_square_opening_and_directional_wall() {
     assert!(wall.sky_visibility([0, 0], [1., 0., 0.], 128).unwrap() < 0.4);
     assert_eq!(wall.sky_visibility([1, 0], up, 64), Some(1.0));
 }
+
+#[test]
+fn geometric_sun_matches_spa_example_and_local_day() {
+    let mut site=Coverage{source:1,revision:1,latitude_deg:39.742476,longitude_deg:-105.1786,start_unix_s:1066419029,end_unix_s:1066419031};
+    let [e,n,u]=site.sun_enu().unwrap();
+    assert!((e.atan2(n).to_degrees().rem_euclid(360.0)-194.34024).abs()<0.03);
+    // SPA reports apparent zenith including atmospheric refraction.
+    assert!((u.acos().to_degrees()-50.11162).abs()<0.05);
+    site.latitude_deg=0.0;
+    site.longitude_deg=0.0;
+    site.start_unix_s=946727999;
+    site.end_unix_s=946728001;
+    assert!(site.sun_enu().unwrap()[2]>0.9);
+    site.longitude_deg=180.0;
+    assert!(site.sun_enu().unwrap()[2]< -0.9);
+    site.end_unix_s+=59;
+    assert!(site.sun_enu().is_none());
+}

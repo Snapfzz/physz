@@ -957,3 +957,15 @@ try {
 } finally {
 	coupledSun.dispose();
 }
+
+const noon={...day,startUnixS:946727999,endUnixS:946728001,towardSunENU:"usno@1" as const,diffuseHorizontalWm2:0};
+const sky:Simulation={...cycle,solar:[noon,{...noon,target:"b",longitudeDeg:180}]};
+const globe=createWorld(sky);
+try{
+const frame=globe.step();
+const state=frame.state.entities as {bodies:{temperatureK:number}[]};
+assert(state.bodies[0].temperatureK>352);
+assert.equal(state.bodies[1].temperatureK,349.5);
+verifyWorldReplay(sky,globe.recording(),[frame]);
+}finally{globe.dispose();}
+assert.throws(()=>createWorld({...sky,solar:{...noon,endUnixS:noon.startUnixS+61}}),/ephemeris/);

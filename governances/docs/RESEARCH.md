@@ -90,3 +90,9 @@ Literature check for “depth” in [Katsuragi and Durian, arXiv manuscript, Eq.
 The [Rust owner](../../packages/core/src/bag.rs) preserves the 68c3151 SDK equations, 240 Hz velocity-first update, local Gaussian dent and 0.078 m compression ceiling. The host passes elapsed ticks and strike inputs. [Core checks](../../packages/core/tests/bag.rs) cover first-step angular response, zero centered torsion, fixed swivel radius, displacement and rejected inputs. SDK checks cover mirrored strikes, reset, replay, custom padding, decay and disposal. Direct SDK users should call bag.dispose() after use. The application releases its own instance.
 
 Retain the illustrative model pending measured swing, torsion and indentation traces. No material calibration, native C bag binding or visual acceptance is claimed. The thermal package size gate measures its historical file set and excludes the separate supports WASM artifact. Compare full package sizes before release.
+
+## 2026-12-21 · F64 · APP-10 · Native bag verification
+
+At f7fbc32, `bun run candidate` on gumpbox-dev exercised the [C ABI](../../packages/native/include/physz.h) through [check_bag](../../benchmarks/native.c). Create with 35 kg, 900 s⁻² and 46 s⁻¹. Apply 36 N·s at 1.2 m below the pivot and 0.04 m off center. After one 240 Hz tick, all eight outputs and local displacement at the strike agree with the discrete reference within 1e-12 in SI units. After another 20 s, swing magnitude is below 0.01 rad and dent magnitude below 0.0001 m. Separate instances remain isolated. Tests reject invalid arguments, cross-thread access and repeated destruction.
+
+The C entry points extend the existing Rust and WASM evidence. Unity, Godot and Unreal integration, measured calibration and visual review remain open.

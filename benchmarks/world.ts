@@ -1885,9 +1885,9 @@ for (const [index, spacingM] of [1, 0.5, 0.25, 0.125].entries()) {
 	}
 }
 
-const strictClosure=process.argv.includes("--require-solar-closure");
-const results=[];
-const limits={minimumSamples:40,absoluteBiasWm2:20,maeWm2:35};
+const strictClosure = process.argv.includes("--require-solar-closure");
+const results = [];
+const limits = { minimumSamples: 40, absoluteBiasWm2: 20, maeWm2: 35 };
 const baselineBias = new Map<string, number>([
 	["dra173", 22.711],
 	["dra180", 21.593],
@@ -1911,7 +1911,7 @@ for (const [site, source, ordinal, start, stride] of [
 	const [latitudeDeg, longitudeDeg] = readings.shift()!.split(" ").map(Number);
 	assert.equal(readings.length, 49);
 	const residuals: number[] = [];
-const excluded:number[]=[];
+	const excluded: number[] = [];
 	const zenith =
 		site !== "tbl" && ordinal === 173
 			? readFileSync(`benchmarks/fixtures/${site}23173-zenith.txt`, "utf8")
@@ -1947,7 +1947,10 @@ const excluded:number[]=[];
 			qd ||
 			qf ||
 			Math.min(global, directNormalWm2, diffuseHorizontalWm2) < 0
-		){excluded.push(hour*60+minute);continue;}
+		) {
+			excluded.push(hour * 60 + minute);
+			continue;
+		}
 		const endUnixS = Date.UTC(2023, 0, ordinal, hour, minute) / 1000;
 		const solar = {
 			...noon,
@@ -1990,30 +1993,59 @@ const excluded:number[]=[];
 			app.dispose();
 		}
 	}
-	assert.equal(residuals.length+excluded.length,49);
+	assert.equal(residuals.length + excluded.length, 49);
 	const mean = (values: number[]) =>
 		values.reduce((a, b) => a + b, 0) / values.length;
 	const bias = mean(residuals);
 	const mae = mean(residuals.map(Math.abs));
-	const id=site+ordinal;
-const status=residuals.length<limits.minimumSamples?"insufficient":Math.abs(bias)>limits.absoluteBiasWm2||mae>limits.maeWm2?"failed":"passed";
-results.push({id,site,ordinal,latitudeDeg,longitudeDeg,startMinuteUTC:start,strideMinutes:stride,samples:residuals.length,excludedMinutesUTC:excluded,biasWm2:bias,maeWm2:mae,status,netMaxDeltaWm2:net?Math.max(...differences):undefined,zenithMaxDeltaWm2:zenith?maxDelta:undefined});
+	const id = site + ordinal;
+	const status =
+		residuals.length < limits.minimumSamples
+			? "insufficient"
+			: Math.abs(bias) > limits.absoluteBiasWm2 || mae > limits.maeWm2
+				? "failed"
+				: "passed";
+	results.push({
+		id,
+		site,
+		ordinal,
+		latitudeDeg,
+		longitudeDeg,
+		startMinuteUTC: start,
+		strideMinutes: stride,
+		samples: residuals.length,
+		excludedMinutesUTC: excluded,
+		biasWm2: bias,
+		maeWm2: mae,
+		status,
+		netMaxDeltaWm2: net ? Math.max(...differences) : undefined,
+		zenithMaxDeltaWm2: zenith ? maxDelta : undefined,
+	});
 	if (net) {
-
 		assert(differences.length >= 40 && Math.max(...differences) <= 1);
 	}
 
 	if (zenith) {
-
 		assert(maxDelta < 1);
 	}
-	}
-const misses=results.filter(r=>r.status!=="passed").map(r=>r.id);
-assert.equal(new Set(results.map(r=>r.id)).size,7);
-console.log(JSON.stringify({protocol:"surfrad-closure-v1",year:2023,model:"usno@1",limits,results,accepted:misses.length===0}));
-if(misses.length) console.warn("SURFRAD acceptance FAILED",misses);
-if(strictClosure)assert.deepEqual(misses,[]);
-for(const r of results){
-assert(r.samples>=limits.minimumSamples&&r.maeWm2<=limits.maeWm2);
-assert(Math.abs(r.biasWm2)<=(baselineBias.get(r.id)??limits.absoluteBiasWm2));
+}
+const misses = results.filter((r) => r.status !== "passed").map((r) => r.id);
+assert.equal(new Set(results.map((r) => r.id)).size, 7);
+console.log(
+	JSON.stringify({
+		protocol: "surfrad-closure-v1",
+		year: 2023,
+		model: "usno@1",
+		limits,
+		results,
+		accepted: misses.length === 0,
+	}),
+);
+if (misses.length) console.warn("SURFRAD acceptance FAILED", misses);
+if (strictClosure) assert.deepEqual(misses, []);
+for (const r of results) {
+	assert(r.samples >= limits.minimumSamples && r.maeWm2 <= limits.maeWm2);
+	assert(
+		Math.abs(r.biasWm2) <= (baselineBias.get(r.id) ?? limits.absoluteBiasWm2),
+	);
 }

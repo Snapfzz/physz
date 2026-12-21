@@ -1,3 +1,4 @@
+import {show} from "./renderer.ts";
 import { loss } from "./model.ts";
 import { sample as advance } from "./runtime.ts";
 
@@ -10,35 +11,6 @@ const number = (id: string) => ($(id) as HTMLInputElement).valueAsNumber;
 const text = (id: string, value: string) => {
 	$(id).textContent = value;
 };
-const shapes = (id: string, count: number, fn: (i: number) => string) => {
-	$(id).innerHTML = Array.from({ length: count }, (_, i) => fn(i)).join("");
-	return [...$(id).children];
-};
-shapes(
-	"stars",
-	64,
-	(i) =>
-		`<circle cx="${(i * 197) % 800}" cy="${(i * i * 17) % 143}" r="${(i % 3) * 0.4 + 0.5}"/>`,
-);
-shapes(
-	"ripples",
-	45,
-	(i) =>
-		`<path d="M${(i * 97) % 800} ${225 + ((i * 23) % 65)}h${(i % 6) * 9 + 12}"/>`,
-);
-shapes("trees", 18, (i) => {
-	const x = i % 2 ? 800 - i * 12 : i * 12;
-	const s = 1.65 - i * 0.06 + ((i * 17) % 7) * 0.07;
-	return `<use href="#pine" transform="translate(${x} ${270 + i * 2 - 140 * s}) scale(${s})"/>`;
-});
-const flames = shapes(
-	"flames",
-	13,
-	(i) =>
-		`<path fill="${["#fa5828", "#ff9626", "#ffe882"][Math.floor(i / 5)]}"/>`,
-);
-const steam = shapes("steam", 3, () => "<path/>");
-const bubbles = shapes("bubbles", 10, () => '<circle r="3"/>');
 const models = ["water@1", "water@2"] as const;
 const selector = $("profile") as HTMLSelectElement;
 let samples: { kg: number; c: number; trace: number[] }[];
@@ -119,34 +91,7 @@ function draw() {
 		"points",
 		trace.map((v, i) => `${i},${105 - v}`).join(" "),
 	);
-	$("water").style.opacity = String(kg ? 1 : 0);
-	$("water").setAttribute("transform", `translate(0 ${250 - kg * 25})`);
-	$("bubbles").style.opacity = String(boiling ? 1 : 0);
-	$("steam").style.opacity = String(boiling ? 0.7 : 0);
-	$("fire").style.opacity = String(power ? 0.5 + power / 10000 : 0);
-	animate(elapsed);
-}
-function animate(t: number) {
-	const strength = Math.sqrt(number("power") / 5000);
-	flames.forEach((f, i) => {
-		const x = 400 + ((i % 5) - 2) * 24 + (i > 9 ? 24 : 0);
-		const h =
-			(135 - 27 * Math.floor(i / 5) + 20 * Math.sin(t * 6 + i * 8)) * strength;
-		f.setAttribute(
-			"d",
-			`M${x - 22} 328 q-4 -28 22 -${h} q44 ${h * 0.78} 22 ${h}Z`,
-		);
-	});
-	steam.forEach((p, i) => {
-		p.setAttribute(
-			"d",
-			`M${360 + i * 40} 145 q${17 * Math.sin(t * 3 + i)} -17 0 -35 t0 -35`,
-		);
-	});
-	bubbles.forEach((b, i) => {
-		b.setAttribute("cx", String(i * 14 - 63));
-		b.setAttribute("cy", String((i * 7 + 30 - ((t * 12) % 30)) % 30));
-	});
+	show("camp",elapsed+fraction,power,62,kg,c);
 }
 $("play").onclick = () => {
 	running = !running;
@@ -170,8 +115,7 @@ function frame(now: number) {
 			const n = Math.floor(fraction);
 			fraction -= n;
 			tick(n);
-		}
-		animate(now / 1000);
+		} else {const {kg,c}=samples[selector.selectedIndex];show("camp",elapsed+fraction,number("power"),62,kg,c);}
 	}
 	last = now;
 	requestAnimationFrame(frame);

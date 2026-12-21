@@ -287,6 +287,12 @@ try {
 
 Each fixed step accepts zero or more conversions alongside entity edits. Published records live in `state.entities.parcels` keyed by decimal parcel ID. Each conversion event contains the input row, previous record and signed residuals for the interval ending at the frame tick. An empty step carries records forward without repeating events. The Rust ledger is private. A fault during the tick suspends the world at the previous published frame. Reset reconstructs the ledger and motion from the definition. Ledger-enabled recordings use entity plugin revision 5. Existing worlds retain revision 4. The elapsed API carries balances forward and accepts no edits. The static basin solver proposes overflow exports. Dynamic exchanges remain open.
 
+### Committed representation counts
+
+Call `world.parcelCounts()` to read an immutable snapshot of the most recent committed ledger totals. It returns `null` without a ledger. Fields are `bodies`, `droplets`, `particles`, `meshElements` and `cells`, all JavaScript `bigint` values. Convert them to decimal strings before JSON export. Counts describe ledger parcels only. Scene entities outside the ledger are excluded. A conversion from one million droplets to 64 cells changes those two totals without simulating individual droplets.
+
+The packed ledger initializes totals once and adjusts them from successful conversion receipts. Reading all five totals takes constant time. The WASM adapter exposes `ledger.counts()`. Rust `PackedLedger::counts` and C `physz_v1_ledger_counts` return ten unsigned 64-bit words in the field order above. Each adjacent pair stores the low word followed by the high word. Reconstruct the total as `low + (high << 64)` using a 128-bit or wider accumulator. The [shared fixture](../../benchmarks/fixtures/ledger-counts-v1.txt) includes 2⁶⁴ + 3 numerical particles.
+
 ### Packed ledger v1
 
 Rust `PackedLedger`, WASM `createParcelLedger` from `@snapfzz/physz/bindings.js` and the [C ABI](../../packages/native/include/physz.h) share the [four-row example](../../benchmarks/fixtures/ledger-v1.txt). Each row represents a separate input or expected output. Validate values before constructing a BigInt64Array because storage wraps out-of-range integers. Use bigint literals or parse decimal strings directly. The binding restricts IDs to positive signed 64-bit integers.

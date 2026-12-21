@@ -120,8 +120,23 @@ fn packed_counts_v1() {
         .split_whitespace()
         .map(|v| v.parse().unwrap())
         .collect();
-    let ledger = physz_core::ledger::PackedLedger::new(&input).unwrap();
+    let mut ledger = physz_core::ledger::PackedLedger::new(&input).unwrap();
     assert_eq!(ledger.counts().as_slice(), expected);
+    let mut edits = vec![0, 1];
+    for id in [3, 4] {
+        let mut record = ledger.read(id).unwrap();
+        record[3] = 4;
+        record[4] = 10;
+        edits.extend([id, 1]);
+        edits.extend(&record[1..]);
+        edits.extend([0; 5]);
+    }
+    edits[25] = 2;
+    assert!(ledger.commit(&edits).is_none());
+    assert_eq!(ledger.counts().as_slice(), expected);
+    edits[25] = 1;
+    ledger.commit(&edits).unwrap();
+    assert_eq!(ledger.counts(), [1, 0, 1000000, 0, 5, 0, 12, 0, 84, 0]);
 }
 
 #[test]

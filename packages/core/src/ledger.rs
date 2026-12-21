@@ -280,7 +280,7 @@ fn decode(words: &[i64]) -> Option<Record> {
 }
 
 /// The private inner ledger only holds records representable by the binding.
-pub struct PackedLedger(Ledger);
+pub struct PackedLedger(Ledger, [u128; 5]);
 
 impl PackedLedger {
     pub fn new(words: &[i64]) -> Option<Self> {
@@ -293,14 +293,19 @@ impl PackedLedger {
             .iter()
             .map(|row| Some((row[0].try_into().ok()?, decode(&row[1..])?)))
             .collect::<Option<Vec<_>>>()?;
-        Some(Self(Ledger::new(inventory(budget), &initial).ok()?))
+        let ledger = Ledger::new(inventory(budget), &initial).ok()?;
+        let mut totals = [0; 5];
+        for (kind, count) in ledger.counts() {
+            totals[kind as usize] = count;
+        }
+        Some(Self(ledger, totals))
     }
 
     /// Low then high 64-bit limbs per representation, in discriminant order.
     pub fn counts(&self) -> [u64; 10] {
         let mut words = [0; 10];
-        for (kind, count) in self.0.counts() {
-            let index = 2 * kind as usize;
+        for (kind, count) in self.1.iter().copied().enumerate() {
+            let index = 2 * kind;
             words[index] = count as u64;
             words[index + 1] = (count >> 64) as u64;
         }
@@ -912,6 +917,11 @@ impl PackedLedger {
             )
             .ok()?;
         for receipt in receipts {
+            // Only accepted rows reach this loop. At most usize::MAX parcels
+            // each contribute at most i64::MAX samples, so the sum fits u128.
+            let next = receipt.change.next;
+            self.1[receipt.previous.kind as usize] -= u128::from(receipt.previous.count);
+            self.1[next.kind as usize] += u128::from(next.count);
             output.extend(Self::encode(receipt.previous));
             // The validated absolute residual is bounded by the signed i64 budget.
             output.extend(receipt.residual.map(|v| v as i64));

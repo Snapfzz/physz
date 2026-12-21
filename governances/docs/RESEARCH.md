@@ -119,3 +119,7 @@ At 6a105ab on gumpbox-dev, the existing hydrostatic solver supplied the static o
 ## 2026-12-21 · F79 · Regional exchange clock
 
 At 99b2feb, `cargo test -p physz-core --test region` passed on gumpbox-dev. The prescribed transfer case compared two 120 Hz links against 120 Hz and 30 Hz links over 300 synchronization intervals of four base ticks. Five exchange windows replaced eight per interval. All three parcel inventories and receipts matched exactly at each boundary, including restart from the previous in-memory clone. A separate case rejected temporary mass deficits despite sufficient later inflow. This test establishes accounting equivalence for constant rates. It provides no convergence evidence for state-dependent solvers.
+
+## 2026-12-21 · F79 · Regional restart
+
+At cea0eea on gumpbox-dev, `cargo test -p physz-core --test region` passed six tests. The [restart fixture](../../packages/core/tests/region.rs) restored serialized state at all 300 boundaries and compared receipts to the fine-grid run. A separate process read a file at tick 600 and produced byte-identical checkpoint output at tick 1200 relative to uninterrupted execution. Rejection tests covered every truncated prefix, toggling the low bit at each byte position, trailing data, changed period and wrong tick. Evidence covers the prescribed exchange model on macOS arm64. External solver state and cross-platform portability remain open.

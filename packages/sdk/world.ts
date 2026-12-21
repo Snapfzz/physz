@@ -1778,18 +1778,28 @@ export function createWorld(input: Simulation) {
 			throw RangeError(error);
 		}
 	}
+	function regionSeeds(seeds: readonly boolean[], expected?: number) {
+		requireAt(Array.isArray(seeds), "region.seeds");
+		const count = seeds.length;
+		requireAt(expected === undefined || count === expected, "region.seeds");
+		const flags: boolean[] = [];
+		for (let i = 0; i < count; i++) {
+			const flag = Object.hasOwn(seeds, i) ? seeds[i] : undefined;
+			requireAt(
+				typeof flag === "boolean",
+				expected === undefined ? "region.seed" : "region.seeds",
+			);
+			flags.push(flag);
+		}
+		return flags;
+	}
 	function plan(
 		regions: ReadonlyMap<string, number>,
 		seeds: readonly boolean[],
 		maxPairs: number,
 		predict: boolean,
 	) {
-		requireAt(Array.isArray(seeds), "region.seeds");
-		const flags = Array.from(seeds);
-		requireAt(
-			flags.every((v) => typeof v === "boolean"),
-			"region.seed",
-		);
+		const flags = regionSeeds(seeds);
 		const assignments = new Map<string, number>();
 		for (const b of state().bodies) {
 			if (!b.positionM || b.source.shape?.kind !== "sphere") continue;
@@ -1890,12 +1900,7 @@ export function createWorld(input: Simulation) {
 				maxPairs: number,
 			) {
 				const owners = new Map(assignments);
-				const flags = Array.from(seeds);
-				requireAt(
-					flags.length === regionCount &&
-						flags.every((v) => typeof v === "boolean"),
-					"region.seeds",
-				);
+				const flags = regionSeeds(seeds, regionCount);
 				const now = app.readState().tick;
 				requireAt(epoch === handles && now === tick + 1, "region.tick");
 				const next = capture(owners);

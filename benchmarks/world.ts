@@ -1279,6 +1279,15 @@ const seam = createWorld({
 });
 const owners = new Map([0, 1, 2, 3].map((id) => [String(id), id]));
 const seeds = [true, false, false, false];
+Object.defineProperty(seeds, Symbol.iterator, {
+	value() {
+		throw Error("Unexpected seed iterator");
+	},
+});
+const missingSeed = [true, false, false, false];
+Reflect.deleteProperty(missingSeed, "1");
+Object.setPrototypeOf(missingSeed, { 1: false });
+assert.throws(() => seam.sphereWakePlan(owners, missingSeed, 2), /region.seed/);
 const seamBefore = seam.readState();
 assert.deepEqual(seam.sphereWakePlan(owners, seeds, 2), {
 	contacts: [
@@ -1305,6 +1314,7 @@ const quiet = [false, false, false, false];
 assert.throws(() => router.advance(owners, quiet, 2), /region.tick/);
 seam.step();
 const unchanged = seam.readState();
+assert.throws(() => router.advance(owners, missingSeed, 2), /region.seeds/);
 owners.set("0", 1);
 owners.set("1", 0);
 assert.throws(() => router.advance(owners, quiet, 1));

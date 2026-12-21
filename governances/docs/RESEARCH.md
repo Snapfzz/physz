@@ -1440,3 +1440,25 @@ endpoint contact when both projections are interior even if that point
 has separated. Both free patch directions now meet the 1e-6 m bound.
 Rust also checks one fixed vertex and a 0.2 m lateral component during
 a 4 m normal crossing. General oblique sliding across faces remains open.
+
+## 2026-12-21 · F50 · Shared edge
+
+Baseline a541da9 rejected every nonpositive barycentric weight, so
+both faces could discard a shared edge. Following the contact coverage
+concern in [Bridson et al.](https://visionsystems.stanford.edu/papers/cloth-sig02/),
+extend the preceding material-point control to the common diagonal.
+Snap dimensionless weights within 32 machine epsilons of zero and
+renormalize. Leave a single positive weight to the vertex sweep.
+The second triangle sees the first correction in its endpoint positions.
+No external code imported.
+
+At d0835f0 the [expanded geometry rows](../../benchmarks/fixtures/face-sweep-v1.txt)
+passed Rust, C and WASM. Run `node benchmarks/cloth.ts` after SDK build.
+On the 0.6 m patch with 0.06 m effective radius, signed midpoint travel
+was 0.16435553575439676 m in both directions and 0.16440614063315145 m
+with reversed triangle order. All four endpoint residuals were zero.
+The 0.1 mm spread limit is a regression ceiling selected after observing
+the 0.0506 mm difference. Sequential constraints remain order dependent.
+This control does not cover exterior approaches, changing closest points
+or near-degenerate geometry. Replay revision 10 at a541da9. Fabric
+maintainers revisit order sensitivity and timing in 2027 Q1.

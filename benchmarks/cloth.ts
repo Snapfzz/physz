@@ -390,6 +390,7 @@ for (const line of readFileSync("benchmarks/fixtures/face-sweep-v1.txt", "utf8")
 		for (let i = 0; i < 9; i++) assert(Math.abs(out[i] - v[i + 24]) < 1e-12);
 	}
 }
+const edgeTravel: number[] = [];
 for (const [direction, x, y, reverse] of [
 	[1, -0.1, 1.4],
 	[-1, -0.1, 1.4],
@@ -400,7 +401,13 @@ for (const [direction, x, y, reverse] of [
 ]) {
 	const triangles = reverse ? [...patch.triangles].reverse() : patch.triangles;
 	const moving = createApplication(60, [
-		fabricSystem({ ...patch, triangles, pins: [], gravityMps2: 0, substeps: 1 }),
+		fabricSystem({
+			...patch,
+			triangles,
+			pins: [],
+			gravityMps2: 0,
+			substeps: 1,
+		}),
 	]);
 	for (const tick of [1, 2]) {
 		moving.enqueue({
@@ -424,7 +431,7 @@ for (const [direction, x, y, reverse] of [
 	assert(surface.surfacePenetrationM < 1e-6);
 	if (x === 0) {
 		const z = (direction * (positions[1][2] + positions[2][2])) / 2;
-		console.log("edge", z, surface.surfacePenetrationM);
+		edgeTravel.push(z);
 		assert(z >= 0.16 - 1e-9 && z < 0.2);
 	} else
 		assert(
@@ -433,3 +440,5 @@ for (const [direction, x, y, reverse] of [
 		);
 	moving.dispose();
 }
+assert.equal(edgeTravel.length, 4);
+assert(Math.max(...edgeTravel) - Math.min(...edgeTravel) < 1e-4);

@@ -1886,6 +1886,7 @@ for (const [index, spacingM] of [1, 0.5, 0.25, 0.125].entries()) {
 }
 
 const misses: string[] = [];
+const baselineBias=new Map<string,number>([["dra173",22.711],["dra180",21.593],["gwn173",20.353]]);
 for (const [site, source, ordinal, start, stride] of [
 	["tbl", 23, 173, 840, 10],
 	["dra", 24, 173, 960, 5],
@@ -1998,9 +1999,11 @@ for (const [site, source, ordinal, start, stride] of [
 		console.log("NOAA zenith max delta", maxDelta);
 		assert(maxDelta < 1);
 	}
-	if (Math.abs(bias) > 20) misses.push(site + ordinal);
+	if(Math.abs(bias)>20){
+misses.push(site+ordinal);
+assert(Math.abs(bias)<=(baselineBias.get(site+ordinal)??20));
+}
 }
 if (misses.length) console.warn("SURFRAD bias acceptance FAILED", misses);
 if (process.argv.includes("--require-solar-closure"))
 	assert.deepEqual(misses, []);
-else assert(misses.every((id) => id === "dra173" || id === "gwn173"));

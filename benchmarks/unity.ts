@@ -70,7 +70,7 @@ const result = readFileSync(log, "utf8")
 	.split("\n")
 	.find((line) =>
 		line.includes(
-			"PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1",
+			"PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload",
 		),
 	);
 if (!result) throw Error("Player did not confirm completion");

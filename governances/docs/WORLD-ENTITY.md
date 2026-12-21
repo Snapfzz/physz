@@ -8,11 +8,13 @@ Select the entry point by the operation the caller needs. Each interface has a d
 
 | Operation | Entry point | Minimum caller input |
 |---|---|---|
-| Run one thermal body | `sdk.create(json)` after `initializeThermal()` or `initialize()` | Version 1, positive integer Hz, Y or Z up, a thermal module with bodies and links arrays. Each body needs a unique ID, exactly one temperature and positive heat capacity. |
+| Run one thermal body | `sdk.create(json)` after `initializeThermal()` or `initialize()` | Version 1, explicit integer hz from 1 through 4,294,967,295, explicit upAxis Y or Z, a thermal module with bodies and links arrays. Each body needs a unique ID, exactly one temperature and positive heat capacity. |
 | Compose local systems | `createApplication(hz, plugins)` | Integer 1–3600 Hz, 1–256 providers. Each supplies ID, revision, phase, finite configuration and factory. Every dependency must have one compatible provider. |
 | Assess a sound claim | `assessSound(request)` | Claim ID, nonblank host scope, model, version and evidence array. An empty array allows a missing-evidence verdict. |
 | Assess a partial scene | `assessScene(request)` | Claim ID, location, story time, vertical datum, model and version, comparison tolerance in m, facts and assumptions arrays. They can both be empty. |
 | Create a hanging panel | `fabricSystem(pattern)` in an application | Rest vertices and triangles, pins and seams arrays, fabric key, gravity, thickness and substeps. `panel` generates these. The cloth provider requires at least 30 Hz. |
+
+Thermal v1 and portable v2 have different clock limits. In v1 the optional second argument of `sdk.create(json, limit)` selects fixed dispatch at zero or omission. Values 1–3600 set the elapsed catch-up limit in ticks per call. That limit is independent of the thermal frequency. In v2 both frequency and catch-up limit are bounded by 3600. The profile supplies the axes. A v1 preset cannot be passed directly to the v2 decoder.
 
 The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executable example. Its body persists at 293.15 K because no link transfers energy. A second body and a conductance link are needed to observe exchange. Adding mass, gravity or geometry to a thermal v1 body is a schema error.
 

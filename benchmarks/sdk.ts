@@ -254,6 +254,58 @@ const singleSource = readFileSync(
 	"benchmarks/fixtures/single-body.json",
 	"utf8",
 );
+for (const initializer of [heat, sdk]) {
+	const input = JSON.parse(singleSource);
+	for (const hz of [1, 3600, 3601, 0xffffffff]) {
+		for (const upAxis of ["Y", "Z"]) {
+			const source = JSON.stringify({ ...input, hz, upAxis });
+			const fixed = initializer.create(source);
+			try {
+				assert.throws(() => fixed.advance(0));
+				assert.equal(fixed.readState().tick, 0);
+				fixed.step();
+				assert.equal(fixed.readState().tick, 1);
+				assert.deepEqual([...fixed.readState().temperaturesK], [293.15]);
+			} finally {
+				fixed.dispose();
+			}
+		}
+	}
+	for (const hz of [0, 1.5, 0x100000000]) {
+		assert.throws(
+			() => initializer.create(JSON.stringify({ ...input, hz })),
+			/at hz/,
+		);
+	}
+	for (const key of ["type", "bodies", "links"]) {
+		const invalid = JSON.parse(singleSource);
+		delete invalid.modules[0][key];
+		assert.throws(
+			() => initializer.create(JSON.stringify(invalid)),
+			(e: Error) => e.message.endsWith("at modules[0]." + key),
+		);
+	}
+	for (const limit of [-1, 0.5, 3601, Number.NaN]) {
+		assert.throws(() => initializer.create(singleSource, limit), RangeError);
+	}
+	const elapsed = initializer.create(singleSource, 2);
+	try {
+		assert.throws(() => elapsed.step());
+		assert.throws(() => elapsed.advance(-1));
+		assert.throws(() => elapsed.advance(2 ** 53 / 60));
+		assert.equal(elapsed.advance(0.5 / 60), 0);
+		assert.equal(elapsed.readState().tick, 0);
+		elapsed.pause(true);
+		assert.equal(elapsed.advance(1), 0);
+		elapsed.pause(false);
+		assert.equal(elapsed.advance(3 / 60), 1 / 60);
+		assert.equal(elapsed.readState().tick, 2);
+		assert.equal(elapsed.advance(0.5 / 60), 0);
+		assert.equal(elapsed.readState().tick, 3);
+	} finally {
+		elapsed.dispose();
+	}
+}
 const single = sdk.create(singleSource);
 try {
 	for (let tick = 0; tick < 300; tick++) single.step();

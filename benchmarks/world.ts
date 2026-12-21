@@ -332,6 +332,29 @@ assert.equal(body.positionM![1], 1.96);
 assert.equal(app.read(handle).source, body.source);
 assert.notEqual(app.read(handle).positionM, body.positionM);
 assert.ok(Object.isFrozen(app.read(handle).positionM));
+for (const dispatch of ["fixed", "elapsed"] as const) {
+	for (const hz of [1, 3600]) {
+		const clock = { hz, dispatch, maxCatchUp: hz };
+		assert.doesNotThrow(() => resolveWorld({ ...input, clock }));
+	}
+	for (const field of ["hz", "maxCatchUp"] as const) {
+		for (const value of [
+			0,
+			1.5,
+			3601,
+			0xffffffff,
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+		]) {
+			const clock = { hz: 60, dispatch, [field]: value };
+			assert.throws(
+				() => resolveWorld({ ...input, clock }),
+				(error: unknown) =>
+					error instanceof WorldInputError && error.path === "clock." + field,
+			);
+		}
+	}
+}
 const noMotion = createWorld({
 	...input,
 	profile: "zero-gravity@1",
@@ -500,17 +523,19 @@ invalidAt("claim", () => app.assess({ ...claim, claimId: "" }));
 const uncloneable = { ...claim, extra: () => 1 };
 invalidAt("claim", () => app.assess(uncloneable));
 assert.deepEqual(app.recording(), recorded);
-assert.equal(
-	assessWorld({
-		id: "w",
-		profile: input.profile,
-		mode: "assessment",
-		schemaVersion: 2,
-		entities: [],
-		claim,
-	}).result.verdict,
-	"insufficient_evidence",
-);
+const partialWorld = {
+	id: "w",
+	profile: input.profile,
+	mode: "assessment" as const,
+	schemaVersion: 2 as const,
+	entities: [],
+	claim,
+};
+assert.equal(assessWorld(partialWorld).result.verdict, "insufficient_evidence");
+for (const field of ["clock", "modules"] as const) {
+	const mixed = { ...partialWorld, [field]: input[field] };
+	invalidAt("$." + field, () => assessWorld(mixed));
+}
 app.reset();
 assert.throws(() => app.read(handle));
 assert.equal(app.readState().tick, 0);

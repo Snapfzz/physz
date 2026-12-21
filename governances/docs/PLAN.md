@@ -58,7 +58,7 @@ The [input specification](WORLD-ENTITY.md) lists the supported v2 subset. The [T
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F65 | Identify the smallest executable world and body | F07,F14 | WORLD-1 | Thermal v1 verified with [one body](../../benchmarks/fixtures/single-body.json), 300 ticks and seven missing-field rejections in [SDK checks](../../benchmarks/sdk.ts) |
+| F65 | Identify the smallest executable world and body | F07,F14 | WORLD-1 | Thermal v1 verified with [one body](../../benchmarks/fixtures/single-body.json), 300 ticks and missing world, module and body fields in [SDK checks](../../benchmarks/sdk.ts). Compare thermal v1 clock boundaries with the stricter [portable v2 decoder](../../benchmarks/world.ts) |
 | F66 | Resolve the portable world description | F55,F65 | WORLD-2, WORLD-3 | [Rust profile resolution across WASM and C](../../benchmarks/fixtures/world-profile-v1.txt), provider validation and [required fields and assessment error paths](../../benchmarks/world.ts) |
 | F67 | Validate a capability-specific entity | F66 | ENTITY-1, ENTITY-2 | [Shared role matrix](../../benchmarks/fixtures/entity-providers-v1.txt) and [moving thermal pair replay](../../benchmarks/world.ts) |
 | F68 | Derive mass, inertia and thermal properties | F57,F67 | ENTITY-3 | [Solid](../../benchmarks/fixtures/mass-v1.txt) and [thermal](../../benchmarks/fixtures/thermal-entity-v1.txt) properties · [source conflicts and provenance](../../benchmarks/world.ts) |

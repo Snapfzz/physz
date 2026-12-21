@@ -66,6 +66,23 @@ A profile must pin its transitive revisions. Never fall back to the newest profi
 
 ### Entity schema
 
+The v2 [Rust registry](../../packages/core/src/registry.rs) resolves provider
+requirements for the five supported roles. The SDK translates names to
+the same flags as [native C](../../packages/native/include/physz.h).
+The [shared cases](../../benchmarks/fixtures/entity-providers-v1.txt)
+encode role, capability mask and required provider mask. The test value
+255 means rejection. Zero means a valid evidence entity without a solver.
+
+| Supported role | Required | Optional | Provider |
+|---|---|---|---|
+| Static or kinematic | pose | thermal | free-flight@1 |
+| Dynamic | translation | rotation, thermal | free-flight@1 |
+| Thermal | thermal | none | thermal-pairs@1 |
+| Evidence | evidence | none | none |
+
+Any spatial role with thermal capability also needs thermal-pairs@1.
+Fields in the broader schema below remain outside the v2 decoder.
+
 A physical entity needs identity, a role and at least one capability. The role determines who can change it. Its world is inherited from containment. The initial lifecycle state is active after a successful world commit.
 
 | Field | Class | Type, unit and validation |

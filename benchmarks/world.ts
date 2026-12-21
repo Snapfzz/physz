@@ -455,6 +455,31 @@ for (const row of readFileSync(
 	assert.ok(Math.abs(test.read(b).temperatureK! - tb) < 1e-10);
 	test.dispose();
 }
+const combined: Simulation = {
+	...input,
+	modules: [...input.modules, { provider: "thermal-pairs@1", config: {} }],
+	entities: [
+		{
+			...sphere,
+			capabilities: ["thermal", "rotation", "translation"],
+			thermal: { temperatureK: 250, heatCapacityJPerK: 100 },
+		},
+		sample,
+	],
+	links: [{ id: "contact", from: "shot", to: "a", conductanceWPerK: 10 }],
+};
+for (const module of combined.modules)
+	invalidAt("entities[0].provider", () =>
+		resolveWorld({ ...combined, modules: [module] }),
+	);
+const movingPair = createWorld(combined);
+const firstStep = movingPair.step();
+const movingBody = movingPair.read(movingPair.handle("shot"));
+assert(movingBody.positionM![1] < 1.96);
+assert(movingBody.temperatureK! > 250);
+assert(movingPair.read(movingPair.handle("a")).temperatureK! < 350);
+assert.deepEqual(replayWorld(combined, movingPair.recording()), firstStep);
+movingPair.dispose();
 const failureWorld = createWorld({
 	...input,
 	modules: [...input.modules, { provider: "thermal-pairs@1", config: {} }],

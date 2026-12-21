@@ -2488,22 +2488,18 @@ for (const [site, source, ordinal, start, stride] of [
 		try {
 			const { incidentJ } = app.step().events[0].event as { incidentJ: number };
 			residuals.push(incidentJ - global);
-			{
-				const [h, m, up, qu, shortwave, qs] = net[index].split(" ").map(Number);
-				assert.equal(h, hour);
-				assert.equal(m, minute);
-				if (qu === 0 && qs === 0)
-					differences.push(Math.abs(incidentJ - up - shortwave));
-			}
-			{
-				const angle = zenith[index];
-				assert(angle >= 0 && angle <= 90);
-				const projected =
-					directNormalWm2 * Math.cos((angle * Math.PI) / 180) +
-					diffuseHorizontalWm2;
-				stationResiduals.push(projected - global);
-				maxDelta = Math.max(maxDelta, Math.abs(incidentJ - projected));
-			}
+			const [h, m, up, qu, shortwave, qs] = net[index].split(" ").map(Number);
+			assert.equal(h, hour);
+			assert.equal(m, minute);
+			if (qu === 0 && qs === 0)
+				differences.push(Math.abs(incidentJ - up - shortwave));
+			const angle = zenith[index];
+			assert(angle >= 0 && angle <= 90);
+			const projected =
+				directNormalWm2 * Math.cos((angle * Math.PI) / 180) +
+				diffuseHorizontalWm2;
+			stationResiduals.push(projected - global);
+			maxDelta = Math.max(maxDelta, Math.abs(incidentJ - projected));
 		} finally {
 			app.dispose();
 		}
@@ -2537,13 +2533,8 @@ for (const [site, source, ordinal, start, stride] of [
 		stationZenithBiasWm2: mean(stationResiduals),
 		zenithMaxDeltaWm2: maxDelta,
 	});
-	{
-		assert(differences.length >= 40 && Math.max(...differences) <= 1);
-	}
-
-	{
-		assert(maxDelta < 1);
-	}
+	assert(differences.length >= 40 && Math.max(...differences) <= 1);
+	assert(maxDelta < 1);
 }
 const misses = results.filter((r) => r.status !== "passed").map((r) => r.id);
 assert.equal(new Set(results.map((r) => r.id)).size, 7);

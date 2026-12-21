@@ -1331,3 +1331,17 @@ Maximum absolute discrepancies were 0.01074% for nine fixed-pressure
 intervals and 0.06035% for four saturation intervals across both directions.
 These are property checks. Apparatus validation and independent review
 remain open. The default water@1 strict release failure remains in force.
+
+## 2026-12-21 · F84 · Complete station diagnostics
+
+At 55fad36 run `node benchmarks/world.ts --require-solar-closure`.
+Extend the previous paired protocol to NOAA SURFRAD
+[Table Mountain](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/2023/tbl23173.dat),
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/dra23356.dat)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/gwn23356.dat).
+Match columns 5, 6, 9, 10 and 13–16 against all 147 existing rows,
+then retain column 8 and columns 5, 6, 11, 12, 33 and 34 separately.
+The [seven-case report](../../benchmarks/results/surfrad-closure-v1-55fad36.json)
+bounds angle substitution below 0.452 W/m² and net reconstruction error
+below 0.461 W/m². The June bias failures persist with station angles.
+No calibration correction is justified from these shared inputs.

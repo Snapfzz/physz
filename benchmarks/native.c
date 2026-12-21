@@ -340,7 +340,12 @@ static void check_region(void) {
             for (int j = 0; j < 9; j++) samples[15*i+j] = plan[9*i+j];
             samples[15*i+9] = 1;
             samples[15*i+10] = plan[9*i+1] == 1 ? 3 : 2;
+            samples[15*i+11] = plan[9*i+1] == 1 ? 250000 : 125000;
         }
+        int64_t duplicate[75];
+        memcpy(duplicate, samples, sizeof duplicate);
+        memcpy(duplicate+15, samples, 15*sizeof(int64_t));
+        assert(physz_v1_ledger_regional(handle, config, 14, duplicate, 75, request+2, 44, &n) == PHYSZ_STEP);
         request[0] = tick;
         request[1] = tick+1;
         request[2] = -1;
@@ -353,9 +358,17 @@ static void check_region(void) {
         assert(physz_v1_ledger_regional(handle, config, 14, samples, 75, request+2, 44, &n) == PHYSZ_OK);
         assert(n == 44);
         assert(physz_v1_ledger_commit(handle, request, 46, receipt, 40) == PHYSZ_OK);
+        int64_t saved[40];
+        memcpy(saved, receipt, sizeof saved);
+        assert(physz_v1_ledger_commit(handle, request, 46, receipt, 40) == PHYSZ_STEP);
+        assert(!memcmp(saved, receipt, sizeof saved));
         assert(physz_v1_ledger_regional(handle, config, 14, samples, 75, request+2, 44, &n) == PHYSZ_STEP);
+        // Four forward windows minus one reverse window, in microjoules.
+        int64_t net = 875000 * (tick+1);
+        assert(physz_v1_ledger_read(handle, 9, state) == PHYSZ_OK);
+        assert(state[0] == tick+1 && state[7] == -net);
         assert(physz_v1_ledger_read(handle, 10, state) == PHYSZ_OK);
-        assert(state[0] == tick+1 && state[6] == 100000000 + 10*(tick+1));
+        assert(state[0] == tick+1 && state[6] == 100000000 + 10*(tick+1) && state[7] == net);
     }
     assert(physz_v1_ledger_destroy(handle) == PHYSZ_OK);
 }

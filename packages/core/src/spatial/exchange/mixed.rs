@@ -2,6 +2,15 @@ use super::{Constraint, normal, project, unresolved};
 
 #[test]
 fn mixed_projection() {
+    check_projection(false);
+}
+
+#[test]
+fn mixed_oblique_projection() {
+    check_projection(true);
+}
+
+fn check_projection(oblique: bool) {
     let mut counts = [0; 4];
     for seed in 1..=40_u32 {
         let mut state = seed;
@@ -17,12 +26,21 @@ fn mixed_projection() {
                     if (y, z) != (1, 1) && draw() % 5 == 0 {
                         continue;
                     }
-                    sites.push([2. * f64::from(x), 2. * f64::from(y), 2. * f64::from(z), 1.]);
+                    let [x, y, z] = [x, y, z].map(f64::from);
+                    sites.push(if oblique {
+                        // Equal 13 m spacings with nonorthogonal x and z bonds.
+                        [13. * x + 5. * z, 13. * y, 12. * z, 6.5]
+                    } else {
+                        [2. * x, 2. * y, 2. * z, 1.]
+                    });
                     masses.push(1. + f64::from(draw() % 8));
                 }
             }
         }
-        let target: Vec<_> = sites.iter().map(|p| [0.25, 0.5 * p[1], -0.125]).collect();
+        let target: Vec<_> = sites
+            .iter()
+            .map(|p| [0.25, p[1] / (2. * p[3]), -0.125])
+            .collect();
         let mut initial = target.clone();
         let mut bonds = Vec::new();
         for a in 0..sites.len() {
@@ -42,6 +60,9 @@ fn mixed_projection() {
                 }
                 bonds.push(([a, b], n));
             }
+        }
+        if oblique {
+            assert!(bonds.iter().any(|(_, n)| n[0] != 0. && n[2] != 0.));
         }
         let solve = |accelerate: bool| {
             let mut v = initial.clone();

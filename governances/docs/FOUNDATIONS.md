@@ -48,7 +48,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
 - [x] F76 · Verify [dense-profile](../../benchmarks/dense-profile.rs) with sorted, reversed and shuffled IDs at 2,048, 6,912 and 16,384 bodies.
 - [x] F76 · Compare ordinary and late relaxation on 40 perforated grids with mixed masses and opening layers at identical budgets.
-- [ ] F76 · Extend mixed-mass controls to oblique networks and verify adapter parity.
+- [x] F76 / SCALE-3 · Verify [mixed Cartesian and oblique networks](RESEARCH.md#f76-mixed-contact-regression) against known velocities in Rust.
+- [ ] F76 / SCALE-3 · Verify adapter parity for the same mixed networks.
 - [ ] F76 · Test a working set larger than physical RAM, dense connected groups and actual I/O failure. Measure allocator, solver and directory costs separately.
 
 ### Verified controls

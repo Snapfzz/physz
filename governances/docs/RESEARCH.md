@@ -2549,7 +2549,14 @@ This constructs a known solution even when individual impulses are ambiguous.
 With 512 sweeps and 1e-9 m/s residual tolerance, ordinary projection accepted
 23 cases. Late relaxation preserved those 23 and accepted the remaining 17.
 Every accepted component was within 1e-7 m/s of the target. This isolates
-the iteration kernel. Oblique mixed-mass networks and adapter parity remain open.
+the iteration kernel.
+
+The oblique control uses the same seeds and mass draws. Adjacent centres
+are 13 m apart along (13, 0, 0), (0, 13, 0) and (5, 0, 12) m for spheres
+of radius 6.5 m. The first and third directions couple through their shared
+x component. Each fixture requires a contact with both x and z components.
+At the same tolerances ordinary projection accepted 22 cases and late
+relaxation accepted all 40. Adapter parity remains open.
 
 ### F93 measured propagation protocol
 

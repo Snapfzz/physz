@@ -881,9 +881,7 @@ mod ffi {
         boundary(|| {
             check(input)?;
             check(out)?;
-            if length < 9
-                || length as usize > isize::MAX as usize / 8
-            {
+            if length < 9 || length as usize > isize::MAX as usize / 8 {
                 return Err(Error::Preset);
             }
             if capacity < length - 2 {
@@ -892,7 +890,9 @@ mod ffi {
             // SAFETY: caller provides length initialized doubles.
             let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
             let result = physz_core::channel::guided_bed_v1(data).ok_or(Error::Step)?;
-            if result.len() != length as usize - 2 { return Err(Error::Step); }
+            if result.len() != length as usize - 2 {
+                return Err(Error::Step);
+            }
             // SAFETY: four totals replace the six header words.
             unsafe { out.copy_from_nonoverlapping(result.as_ptr(), result.len()) };
             Ok(())

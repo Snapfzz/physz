@@ -738,21 +738,29 @@ pub fn guided_bed_v1(input: &[f64]) -> Option<Vec<f64>> {
         }
         let (data, after) = tail.split_at_checked((n as usize).checked_mul(6)?)?;
         cells.push([h, q]);
-        groups.push(data.as_chunks::<6>().0.iter().map(|&[x,y,z,r,m,v]| Heave {
-            sphere:[x,y,z,r], mass_kg:m, velocity_mps:v
-        }).collect());
+        groups.push(
+            data.as_chunks::<6>()
+                .0
+                .iter()
+                .map(|&[x, y, z, r, m, v]| Heave {
+                    sphere: [x, y, z, r],
+                    mass_kg: m,
+                    velocity_mps: v,
+                })
+                .collect(),
+        );
         rest = after;
     }
-    let step = guided_bed(&cells,&groups,[dx,width,rim],rho,g,hz)?;
-    let mut out = Vec::with_capacity(input.len()-2);
+    let step = guided_bed(&cells, &groups, [dx, width, rim], rho, g, hz)?;
+    let mut out = Vec::with_capacity(input.len() - 2);
     out.extend(step.walls_ns);
-    out.extend([step.vertical_reaction_ns,step.bed_reaction_ns]);
+    out.extend([step.vertical_reaction_ns, step.bed_reaction_ns]);
     for (i, group) in step.bodies.iter().enumerate() {
         out.extend(step.cells[i]);
         out.push(step.levels_m[i]);
         for b in group {
             out.extend(b.sphere);
-            out.extend([b.mass_kg,b.velocity_mps]);
+            out.extend([b.mass_kg, b.velocity_mps]);
         }
     }
     Some(out)
@@ -761,15 +769,20 @@ pub fn guided_bed_v1(input: &[f64]) -> Option<Vec<f64>> {
 #[test]
 fn guided_boundary_v1() {
     for line in include_str!("../../../benchmarks/fixtures/guided-bed-v1.txt").lines() {
-        let v: Vec<f64> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
         let (input, expected) = v[1..].split_at(v[0] as usize);
         let result = guided_bed_v1(input);
         if expected.is_empty() {
             assert!(result.is_none());
         } else {
             let actual = result.unwrap();
-            assert_eq!(actual.len(),expected.len());
-            for (a,b) in actual.iter().zip(expected) {assert!((a-b).abs()<1e-9);}
+            assert_eq!(actual.len(), expected.len());
+            for (a, b) in actual.iter().zip(expected) {
+                assert!((a - b).abs() < 1e-9);
+            }
         }
     }
 }

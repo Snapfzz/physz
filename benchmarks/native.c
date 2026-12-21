@@ -825,6 +825,27 @@ int main(void) {
     }
     assert(feof(rows) && count>=10);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/guided-bed-v1.txt","r");
+    assert(rows);
+    count = 0;
+    while(fgets(line,sizeof line,rows)){
+        double data[64], result[64]={999};
+        unsigned size=0;
+        int used=0;
+        for(char *p=line;size<64 && sscanf(p,"%lf%n",&data[size],&used)==1;p+=used) size++;
+        assert(size>0 && data[0]>=6 && data[0]<size);
+        unsigned len=(unsigned)data[0], nout=len-2;
+        assert(physz_v1_guided_bed(data+1,len,result,nout-1)==PHYSZ_SHORT_BUFFER && result[0]==999);
+        int status=physz_v1_guided_bed(data+1,len,result,nout);
+        if(size==len+1) assert(status==PHYSZ_STEP && result[0]==999);
+        else {
+            assert(status==PHYSZ_OK && size==len+1+nout);
+            for(unsigned i=0;i<nout;i++) assert(fabs(result[i]-data[len+1+i])<1e-9);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==10);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/hydrostatic-v1.txt","r");
     assert(rows);
     count = 0;

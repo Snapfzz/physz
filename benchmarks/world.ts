@@ -445,6 +445,8 @@ assert.equal(reads, 1);
 assert.equal(assessment.evidence.claimId, "captured");
 assert(Object.isFrozen(assessment.evidence));
 invalidAt("claim", () => app.assess({ ...claim, claimId: "" }));
+const uncloneable = { ...claim, extra: () => 1 };
+invalidAt("claim", () => app.assess(uncloneable));
 assert.deepEqual(app.recording(), recorded);
 assert.equal(
 	assessWorld({
@@ -808,6 +810,16 @@ const known = assessWorld({
 		],
 	},
 });
+invalidAt("claim", () => assessWorld({ ...scenario, claim: uncloneable }));
+invalidAt("entities[1].id", () =>
+	assessWorld({ ...known.world, entities: [evidence, evidence] }),
+);
+invalidAt("entities[0].shape", () =>
+	assessWorld({
+		...known.world,
+		entities: [{ ...evidence, shape: { kind: "sphere", radiusM: 1 } }],
+	}),
+);
 assert.deepEqual(known.result.missing, ["waterLevel"]);
 assert.throws(
 	() =>

@@ -110,7 +110,8 @@ function quarter(date: Date) {
 }
 assert.equal(quarter(new Date("2026-12-31T23:59:59Z")), "2026-Q4");
 assert.equal(quarter(new Date("2027-01-01T00:00:00Z")), "2027-Q1");
-const current = quarter(new Date());
+const now = new Date();
+const current = quarter(now);
 const groups: string[][] = [];
 const inventory = new Set<string>();
 const open: string[] = [];
@@ -125,18 +126,37 @@ function reviewDigest(paths: string[]) {
 	return hash.digest("hex");
 }
 
-function currentReview(evidence: string, digest: string, register: string) {
-	const [revision, title] = evidence.split(" · ");
+function currentReview(
+	evidence: string,
+	digest: string,
+	register: string,
+	asOf: Date,
+) {
+	const prefix = digest + " · ";
+	if (!evidence.startsWith(prefix)) return false;
+	const title = evidence.slice(prefix.length);
+	if (!/^\d{4}-\d{2}-\d{2} · .+/.test(title)) return false;
+	const day = title.slice(0, 10);
+	const date = new Date(day);
+	if (!(date <= asOf) || date.toISOString().slice(0, 10) !== day) return false;
 	return (
-		revision === digest &&
-		Boolean(title) &&
-		register.split("\n").includes("## " + title)
+		quarter(date) === quarter(asOf) &&
+		register.split("\n").filter((line) => line === "## " + title).length === 1
 	);
 }
-const sample = "abc · Dated decision";
-assert(currentReview(sample, "abc", "## Dated decision"));
-assert(!currentReview(sample, "def", "## Dated decision"));
-assert(!currentReview(sample, "abc", "## Dated decision amended"));
+const sample = "2026-12-21 · F48 · Rust distance pass";
+const heading = "## " + sample;
+const audit = new Date("2026-12-21T12:00:00Z");
+const check = (text: string, date = audit, title = sample) =>
+	currentReview("abc · " + title, "abc", text, date);
+assert(check(heading));
+assert(!currentReview("abc · " + sample, "def", heading, audit));
+assert(!check(heading + " amended"));
+assert(!check(heading + "\n" + heading));
+assert(!check(heading, new Date("2026-12-20")));
+assert(!check(heading, new Date("2027-01-01")));
+const invalid = "2026-11-31 · Invalid date";
+assert(!check("## " + invalid, audit, invalid));
 const revisions: Record<string, string> = {};
 const stale: string[] = [];
 for (const line of read("MODELS.md").split("\n")) {
@@ -178,7 +198,7 @@ for (const [owner, paths, status, evidence] of groups) {
 	revisions[owner] = digest;
 	if (status === "infrastructure") continue;
 	if (status === "reviewed") {
-		if (currentReview(evidence, digest, research)) continue;
+		if (currentReview(evidence, digest, research, now)) continue;
 		stale.push(owner);
 	}
 	open.push(owner);

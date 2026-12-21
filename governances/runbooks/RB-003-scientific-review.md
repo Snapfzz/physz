@@ -34,3 +34,9 @@ the group in model-review-v1 and blocks strict review. Reassess the diff
 before replacing the recorded digest. Inspect external dependencies,
 fixtures, evidence text and reviewer independence manually. A matching
 digest alone cannot establish approval.
+
+Use a unique heading such as `2026-12-21 · F48 · Rust distance pass`.
+Retain every separator after the digest. Strict release review requires
+a decision dated in the current UTC quarter, through today. A group can
+be due this quarter without being overdue yet and still need a fresh
+decision for release. A future or invalid date also reopens the group.

@@ -192,7 +192,7 @@ These recurring tasks apply across all simulation features, including existing m
 |---|---|---|---|---|
 | F85 | Refresh primary research and identify model gaps | — | SCI-1 | Dated [research register](RESEARCH.md) entry with sources, applicability and conflicts |
 | F86 | Reproduce and compare candidate methods | F85 | SCI-2 | [Matched sphere entry traces](../../benchmarks/results/entry-v1-d441b2d.txt) and [failure analysis](RESEARCH.md#2026-12-21--f86--matched-entry-traces). Independent acceptance remains open. |
-| F87 | Review adoption and reopen affected decisions | F86 | SCI-3 | [Quarterly inventory](MODELS.md), source revision checks, independent verdict, rollback, release inventory and next trigger per [RB-003](../runbooks/RB-003-scientific-review.md) |
+| F87 | Review adoption and reopen affected decisions | F86 | SCI-3 | [Quarterly inventory](MODELS.md), current-quarter decisions and source revision checks, independent verdict, rollback, release inventory and next trigger per [RB-003](../runbooks/RB-003-scientific-review.md) |
 
 ## Playground · reference before runtime integration
 

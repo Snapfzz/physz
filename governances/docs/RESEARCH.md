@@ -2830,3 +2830,19 @@ expect 0.36 exp(−0.25) + 0.64 exp(−0.5). Both and the centered first
 two moments passed within 0.05 absolute on gumpbox-dev. This deterministic
 regression bound is not a confidence interval. Keep field-v1 available.
 Defer empirical wind and pressure claims pending measured spectra.
+
+### F99 pressure work
+
+Run `node benchmarks/environment.ts` after the SDK build. Two cosine
+modes at 100 and 200 rad/m share a strip 2π/100 m long and 1 m wide.
+Each starts with nonzero velocity and elevation. Apply 1 and −0.5 Pa
+for 40 ms, reverse for 40 ms, then release for 40 ms. Integrate mean
+power −pv/2 and loss rate 2ρνkv² by Simpson quadrature using start,
+half-step and end velocities. Compare against the change in stored
+energy ρ(v² + ω²h²)/(4k) per unit area every 0.1 ms.
+
+Across 1,200 steps per viscosity each residual stayed below 1e-12 J/m².
+Loss was zero without viscosity. At 1e-6 m²/s the two losses were
+1.772e-7 and 8.005e-7 J/m². The integration uses the same Rust
+trajectory through WASM. Pressure is prescribed, so the check leaves
+atmospheric and bed energy accounting open.

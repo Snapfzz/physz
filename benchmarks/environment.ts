@@ -1302,3 +1302,64 @@ try {
 	whole.dispose();
 	split.dispose();
 }
+
+// Orthogonal cosine modes averaged over a full common period, in J/m².
+// Integrate velocity and squared velocity independently of endpoint storage.
+for (const nu of [0, 1e-6]) {
+	const dt = 0.0001;
+	const modes = new Float64Array([
+		dt,
+		nu,
+		100,
+		0,
+		0.0001,
+		0.003,
+		200,
+		0,
+		-0.00005,
+		-0.006,
+	]);
+	const half = modes.slice();
+	half[0] /= 2;
+	const energy = (i: number) => {
+		const k = modes[i];
+		const w2 = 9.81 * k + 0.000072 * k ** 3;
+		return (250 / k) * (modes[i + 3] ** 2 + w2 * modes[i + 2] ** 2);
+	};
+	const initial = [energy(2), energy(6)];
+	const work = [0, 0];
+	const loss = [0, 0];
+	let supplied = false;
+	let returned = false;
+	for (let step = 0; step < 1200; step++) {
+		modes[3] = step < 400 ? 1 : step < 800 ? -1 : 0;
+		modes[7] = -0.5 * modes[3];
+		half.set(modes.subarray(2), 2);
+		const mid = pressureWaveStep(half);
+		const end = pressureWaveStep(modes);
+		for (const j of [0, 1]) {
+			const i = 2 + 4 * j;
+			const a = modes[i + 3];
+			const b = mid[2 * j + 1];
+			const c = end[2 * j + 1];
+			const input = (-modes[i + 1] * dt * (a + 4 * b + c)) / 12;
+			supplied ||= input > 0;
+			returned ||= input < 0;
+			work[j] += input;
+			loss[j] += (1000 * nu * modes[i] * dt * (a * a + 4 * b * b + c * c)) / 3;
+			modes.set(end.subarray(2 * j, 2 * j + 2), i + 2);
+			const residual = initial[j] + work[j] - loss[j] - energy(i);
+			assert(Math.abs(residual) < 1e-12);
+		}
+	}
+	assert(supplied && returned);
+	assert(loss.every((value) => (nu ? value > 0 : value === 0)));
+	console.log({
+		areaM2: Math.PI / 50,
+		nu,
+		initial,
+		work,
+		loss,
+		final: [energy(2), energy(6)],
+	});
+}

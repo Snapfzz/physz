@@ -584,7 +584,7 @@ function runReplay(
 				)
 					return false;
 				observe?.(current);
-				return true;
+				return !observe || app.readState() === current;
 			},
 		});
 		if (first) throw Error("Divergence at tick " + first);

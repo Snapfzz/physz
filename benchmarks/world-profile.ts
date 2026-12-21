@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { cpus, totalmem } from "node:os";
 import { flightStep } from "../dist/sdk/bindings.js";
 import {
 	createWorld,
+	replayWorld,
 	type Entity,
 	type Simulation,
 } from "../dist/sdk/world.js";
@@ -12,9 +14,10 @@ const mode = process.argv[2] ?? "flight",
 assert.ok(mode === "flight" || mode === "thermal");
 assert.ok(Number.isSafeInteger(count) && count > 0 && count % 2 === 0);
 const thermal = mode === "thermal",
-	hz = 60,
+	hz = Number(process.argv[4] ?? 60),
 	warmup = 3,
 	samples = 30;
+assert.ok(Number.isSafeInteger(hz) && hz > 0);
 const world: Simulation = {
 	schemaVersion: 2,
 	id: "profile",
@@ -74,12 +77,16 @@ const { bodies } = app.readState().state.entities as {
 	bodies: ReturnType<typeof app.read>[];
 };
 assert.equal(bodies.length, count);
+let maxResidual = 0;
 for (const [i, body] of bodies.entries()) {
 	assert.equal(body.id, String(i));
 	assert.equal(body.generation, i + 1);
 	if (thermal) {
 		const expected = 300 + (i % 2 ? -50 : 50) * Math.exp(-0.2 * seconds);
-		assert.ok(Math.abs(body.temperatureK! - expected) < 1e-9);
+		maxResidual = Math.max(
+			maxResidual,
+			Math.abs(body.temperatureK! - expected),
+		);
 		continue;
 	}
 	const scalar = new Float64Array([i, 100, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0]);
@@ -94,19 +101,35 @@ for (const [i, body] of bodies.entries()) {
 	assert.equal(actual.length, 13);
 	for (const [k, value] of actual.entries())
 		assert.ok(Math.abs(value - scalar[k]) < 1e-12);
-	assert.ok(
-		Math.abs(actual[1] - (100 + seconds - 4.905 * seconds ** 2)) < 1e-9,
+	maxResidual = Math.max(
+		maxResidual,
+		Math.abs(actual[1] - (100 + seconds - 4.905 * seconds ** 2)),
 	);
 }
+assert.ok(maxResidual < 1e-9);
+assert.deepEqual(replayWorld(world, app.recording()), app.readState());
 app.dispose();
 ms.sort((a, b) => a - b);
 console.log(
 	JSON.stringify({
-		protocol: "world-v2-step-v2",
+		protocol: "world-v2-step-v3",
 		sha: execFileSync("git", ["rev-parse", "HEAD"], {
 			encoding: "utf8",
 		}).trim(),
 		node: process.version,
+		platform: process.platform,
+		arch: process.arch,
+		cpu: cpus()[0]?.model,
+		logicalCPUs: cpus().length,
+		memoryBytes: totalmem(),
+		backend: "WASM",
+		resident: count,
+		active: count,
+		visible: 0,
+		thermalPairs: world.links!.length,
+		finalReplayMatched: true,
+		maxResidual,
+		residualUnit: thermal ? "K" : "m",
 		mode,
 		count,
 		hz,

@@ -261,10 +261,20 @@ depression at (3.5, 0) and the raised rim at (3.8, 0.3) through rest.
 The rim check reproduces the shape function at q = 10. These synthetic
 checks establish interface agreement without experimental calibration.
 
-### F74 · World step v2
+### F74 · World step v3
 
-After building, run `node benchmarks/world-profile.ts flight 4096` and
-`node benchmarks/world-profile.ts thermal 4096` in separate processes.
+Run `node benchmarks/world-profile.ts <flight|thermal> 4096 <hz>` in
+separate processes at 30, 60 and 120 Hz. The default is 60 Hz. Retain
+the v2 controls below and compare the entire final snapshot with fresh
+recording replay after sampling peak RSS. Report the largest absolute
+vertical position or temperature residual across all bodies. Require
+less than 1e-9 m or K respectively. All bodies are resident and active,
+with no renderer. The step count stays fixed, so simulated duration varies
+with frequency. Compare p95 with 1000 / hz ms for the step alone.
+
+#### Historical v2 baseline
+
+The v2 results used separate flight and thermal processes.
 [Recorded on gumpbox-dev](results/world-v2-step-v2-d71bfac.json) at 60 Hz
 with three warmup steps and 30 measured steps per process. Times cover
 the SDK world step, including frame publication. Sample process peak RSS

@@ -26,6 +26,17 @@ test("replay is independent of step partition across boiling", () => {
 	assert.equal(s.c, 100);
 });
 test("invalid inputs fail before simulation", () => {
+	for (const [kg, c, watts] of [
+		[-1, 20, 0],
+		[4, 20, 0],
+		[0, NaN, 0],
+		[1, 101, 0],
+		[1, -1, 0],
+		[1, 20, -1],
+		[1, 20, 5001],
+		[0, 20, Infinity],
+	])
+		assert.throws(() => campfireV2({ kg, c }, watts), RangeError);
 	for (const args of [
 		[initial, -1, 20, 1],
 		[initial, 0, NaN, 1],
@@ -44,12 +55,32 @@ test("fire integrates power changes and stops delivering energy at zero", () => 
 	assert.throws(() => deliveredJoules(1, Infinity), RangeError);
 });
 
+const rows = readFileSync("benchmarks/fixtures/water-nist5078-v1.txt", "utf8")
+	.trim()
+	.split("\n")
+	.map((line) => line.split(" ").map(Number));
+assert.equal(rows.length, 5);
+test("water@2 NISTIR 5078 saturated liquid intervals and vaporization", () => {
+	// Infer each 10 K band's capacity from a one-second pulse at its midpoint.
+	for (let i = 1; i < rows.length; i++) {
+		const [start, previous] = rows[i - 1];
+		const [end, enthalpy] = rows[i];
+		let energy = 0;
+		for (const c of [start + 5, start + 15]) {
+			const heated = campfireV2({ kg: 1, c }, 5000);
+			assert(heated.c > c && heated.c < c + 5);
+			const cp = 5 / Math.log((1020 - c) / (1020 - heated.c));
+			energy += 10 * cp;
+		}
+		const error = energy / (1000 * (enthalpy - previous)) - 1;
+		console.log("water@2 specific heat", start, end, error);
+		assert(Math.abs(error) <= 0.005);
+	}
+	const steam = campfireV2({ kg: 1, c: 100 }, 5000);
+	assert(Math.abs(4.6 / (1 - steam.kg) / rows[4][2] - 1) <= 0.0005);
+});
+
 test("NISTIR 5078 saturated liquid intervals and vaporization", () => {
-	const rows = readFileSync("benchmarks/fixtures/water-nist5078-v1.txt", "utf8")
-		.trim()
-		.split("\n")
-		.map((line) => line.split(" ").map(Number));
-	assert.equal(rows.length, 5);
 	const failures: number[] = [];
 	for (let i = 1; i < rows.length; i++) {
 		const [c, h] = rows[i];

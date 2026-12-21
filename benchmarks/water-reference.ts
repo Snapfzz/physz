@@ -3,8 +3,9 @@ export const capacity = 4184,
 	latent = 2256000,
 	loss = 5;
 
-export function advance(
-	{ kg, c }: { kg: number; c: number },
+function validate(
+	kg: number,
+	c: number,
 	watts: number,
 	ambient: number,
 	seconds: number,
@@ -23,6 +24,15 @@ export function advance(
 		seconds > 86400
 	)
 		throw new RangeError("Outside campfire model limits");
+}
+
+export function advance(
+	{ kg, c }: { kg: number; c: number },
+	watts: number,
+	ambient: number,
+	seconds: number,
+) {
+	validate(kg, c, watts, ambient, seconds);
 	if (!kg || !seconds) return { kg, c };
 	const equilibrium = ambient + watts / loss;
 	const tau = (kg * capacity) / loss;
@@ -64,6 +74,7 @@ export function campfireV2(
 	{ kg, c }: { kg: number; c: number },
 	watts: number,
 ) {
+	validate(kg, c, watts, 20, 1);
 	const target = 20 + watts / loss;
 	if (!kg || target === c) return { kg, c };
 	const heating = target > c;

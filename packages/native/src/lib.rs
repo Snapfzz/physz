@@ -58,7 +58,8 @@ mod ffi {
     ) -> i32 {
         boundary(|| {
             check(out)?;
-            let bag = physz_core::bag::Bag::new(mass, spring, damping).map_err(|_| Error::Preset)?;
+            let bag =
+                physz_core::bag::Bag::new(mass, spring, damping).map_err(|_| Error::Preset)?;
             let id = NEXT
                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
                 .map_err(|_| Error::Limit)?;

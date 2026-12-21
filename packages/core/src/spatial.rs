@@ -830,3 +830,44 @@ fn cloth_faces_v1() {
         );
     }
 }
+
+/// One ordered distance projection pass. N, N XYZ triples, N inverse masses,
+/// then (i, j, rest distance, stiffness) rows. Return only the updated XYZ.
+pub fn cloth_project(input: &[f64]) -> Option<Vec<f64>> {
+    let (&count, data) = input.split_first()?;
+    if !(2.0..=4225.).contains(&count) || count.fract()!=0. || !data.iter().all(|x|x.is_finite()){return None;}
+    let n=count as usize;
+    let (xyz, tail)=data.split_at_checked(3*n)?;
+    let (inv,rows)=tail.split_at_checked(n)?;
+    if inv.iter().any(|w|*w<0.) || rows.is_empty() || !rows.len().is_multiple_of(4){return None;}
+    let mut p=xyz.to_vec();
+    for &[a,b,rest,k] in rows.as_chunks::<4>().0 {
+        if a==b || rest<0. || !(0.0..=1.).contains(&k) || [a,b].iter().any(|x| !(0.0..count).contains(x) || x.fract()!=0.) {return None;}
+        let (i,j)=(a as usize,b as usize);
+        let sum=inv[i]+inv[j];
+        if sum==0. || k==0. {continue;}
+        let mut diff:[f64;3]=std::array::from_fn(|axis|p[3*j+axis]-p[3*i+axis]);
+        let r=diff[0].hypot(diff[1]).hypot(diff[2]);
+        if !r.is_finite() || !sum.is_finite(){return None;}
+        if r==0. {diff[2]=1.;}
+        let divisor=if r==0. {sum} else {r*sum};
+        if !divisor.is_finite() || divisor==0. {return None;}
+        let scale=k*(r-rest)/divisor;
+        for (axis,d) in diff.into_iter().enumerate(){
+            p[3*i+axis]+=d*(scale*inv[i]);
+            p[3*j+axis]-=d*(scale*inv[j]);
+        }
+    }
+    p.iter().all(|x|x.is_finite()).then_some(p)
+}
+
+#[test]
+fn cloth_project_v1(){
+    for line in include_str!("../../../benchmarks/fixtures/cloth-project-v1.txt").lines(){
+        let v:Vec<f64>=line.split_whitespace().map(|s|s.parse().unwrap()).collect();
+        let (input,expected)=v[2..].split_at(v[0] as usize);
+        assert_eq!(expected.len(),v[1] as usize);
+        assert_eq!(cloth_project(input).as_deref(),(!expected.is_empty()).then_some(expected));
+    }
+    assert!(cloth_project(&[f64::NAN;13]).is_none());
+}

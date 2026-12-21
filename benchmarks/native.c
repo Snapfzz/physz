@@ -781,6 +781,29 @@ int main(void) {
     }
     assert(feof(rows) && count>=7);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/cloth-project-v1.txt","r");
+    assert(rows);
+    unsigned n_proj, n_proj_out;
+    count=0;
+    while(fscanf(rows,"%u%u",&n_proj,&n_proj_out)==2){
+        double input[21], output[11]={99}, expected;
+        assert(n_proj<=21 && n_proj_out<=11);
+        for(unsigned i=0;i<n_proj;i++) assert(fscanf(rows,"%lf",&input[i])==1);
+        if(n_proj_out){
+            assert(physz_v1_cloth_project(input,n_proj,output,n_proj_out-1)==PHYSZ_SHORT_BUFFER);
+            assert(output[0]==99);
+            assert(physz_v1_cloth_project(input,n_proj,output,n_proj_out)==PHYSZ_OK);
+            for(unsigned i=0;i<n_proj_out;i++){
+                assert(fscanf(rows,"%lf",&expected)==1);
+                assert(output[i]==expected);
+            }
+        } else {
+            assert(physz_v1_cloth_project(input,n_proj,output,11)==PHYSZ_STEP);
+            assert(output[0]==99);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==10);
     rows = fopen("benchmarks/fixtures/cloth-mass-v1.txt","r");
     assert(rows);
     unsigned n_mass, n_out;

@@ -54,14 +54,7 @@ type Header = {
 	profile: "earth-vacuum@1" | "zero-gravity@1";
 	entities: Entity[];
 };
-export type Simulation = Header & {
-	mode: "simulation";
-	clock: { hz: number; dispatch: "fixed" | "elapsed"; maxCatchUp?: number };
-	modules: { provider: Provider; config: Record<string, never> }[];
-	links?: Link[];
-	parcelLedger?: string[];
-	region?: string[];
-	solar?: {
+export type SolarInterval = {
 		target: string;
 		source: number;
 		revision: number;
@@ -83,6 +76,14 @@ export type Simulation = Header & {
 		sectors: number;
 		heightsM: number[];
 	};
+export type Simulation = Header & {
+	mode: "simulation";
+	clock: { hz: number; dispatch: "fixed" | "elapsed"; maxCatchUp?: number };
+	modules: { provider: Provider; config: Record<string, never> }[];
+	links?: Link[];
+	parcelLedger?: string[];
+	region?: string[];
+	solar?: SolarInterval | SolarInterval[];
 };
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
@@ -507,13 +508,14 @@ function prepare(input: Simulation) {
 		true,
 	);
 	const solar = w.solar;
-	function prepareSolar(a: NonNullable<Simulation["solar"]>) {
+	const targets = solar === undefined ? undefined : new Map(initial.bodies.map(b=>[b.id,b]));
+function prepareSolar(a: SolarInterval) {
 		keys(
 			a,
 			"solar",
 			"target source revision latitudeDeg longitudeDeg startUnixS endUnixS towardSunENU directNormalWm2 diffuseHorizontalWm2 normalENU areaM2 albedo outgoingWm2 width spacingM column row sectors heightsM",
 		);
-		const target = initial.bodies.find((b) => b.id === a.target);
+		const target = targets?.get(a.target);
 		requireAt(
 			target &&
 				target.source.role === "thermal" &&
@@ -565,7 +567,23 @@ function prepare(input: Simulation) {
 			},
 		};
 	}
-	const forcing = solar === undefined ? undefined : prepareSolar(solar);
+	const tracks = new Map<string, ReturnType<typeof prepareSolar>[]>();
+if(solar!==undefined){
+const intervals=Array.isArray(solar)?solar:[solar];
+requireAt(intervals.length>0,"solar");
+const ends=new Map<string,number>();
+for(const a of intervals){
+const entry=prepareSolar(a);
+const track=tracks.get(a.target)??[];
+requireAt(a.startUnixS===(ends.get(a.target)??intervals[0].startUnixS),"solar.continuity");
+entry.ticks+=track.at(-1)?.ticks??0;
+requireAt(Number.isSafeInteger(entry.ticks),"solar.duration");
+track.push(entry);
+tracks.set(a.target,track);
+ends.set(a.target,a.endUnixS);
+}
+for(const end of ends.values()) requireAt(end===ends.get(intervals[0].target),"solar.coverage");
+}
 	const packed =
 		w.parcelLedger === undefined ? null : ledgerWords(w.parcelLedger);
 	const region = w.region === undefined ? null : ledgerWords(w.region);
@@ -746,7 +764,7 @@ function prepare(input: Simulation) {
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: forcing ? "7" : schedule ? "6" : packed ? "5" : "4",
+			revision: Array.isArray(solar)?"8":solar ? "7" : schedule ? "6" : packed ? "5" : "4",
 			phase: "integration",
 			config,
 			create() {
@@ -780,12 +798,21 @@ function prepare(input: Simulation) {
 							gravity,
 							hz,
 							motion,
-							tick === 1 || edits.length > 0 || !!forcing,
+							tick === 1 || edits.length > 0 || tracks.size>0,
 						);
-						if (forcing && solar) {
-							requireAt(tick <= forcing.ticks, "solar.coverage");
-							const b = s.bodies.find((body) => body.id === solar.target);
-							requireAt(
+						if(tracks.size){
+const bodies=new Map(s.bodies.map(b=>[b.id,b]));
+for(const [id,track] of tracks){
+let lo=0,hi=track.length;
+while(lo<hi){
+const mid=Math.floor((lo+hi)/2);
+if(track[mid].ticks<tick) lo=mid+1;
+else hi=mid;
+}
+const forcing=track[lo];
+requireAt(forcing,"solar.coverage");
+const b=bodies.get(id);
+requireAt(
 								b && b.generation === forcing.generation,
 								"solar.target",
 							);
@@ -795,6 +822,7 @@ function prepare(input: Simulation) {
 								forcing.energy.storedDeltaJ,
 							);
 							emit({ kind: "solar", target: b.id, ...forcing.energy });
+}
 						}
 						if (ledger) {
 							const rows = (changes as Edit[]).flatMap((edit) => {

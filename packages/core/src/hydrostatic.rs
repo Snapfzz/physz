@@ -74,7 +74,8 @@ pub(crate) fn equilibrium(input: &[f64], bed: bool) -> Option<Vec<f64>> {
             }
         }
     }
-    let mut out = vec![high, 0., retained, water - retained, rho * retained, 0.];
+    let mut out = Vec::with_capacity(6 + 2 * spheres.len());
+    out.extend([high, 0., retained, water - retained, rho * retained, 0.]);
     for &[_, y, _, r] in spheres {
         let v = cap(y, r, high);
         let f = rho * v * g;
@@ -152,7 +153,8 @@ pub(crate) fn vertical(
     bed: bool,
 ) -> Option<(HeaveStep, f64)> {
     let dt = crate::tick_seconds(std::num::NonZeroU32::new(hz)?);
-    let mut input = basin.to_vec();
+    let mut input = Vec::with_capacity(6 + 4 * bodies.len());
+    input.extend(basin);
     for b in bodies {
         if !b.mass_kg.is_normal() || b.mass_kg <= 0. || !b.velocity_mps.is_finite() {
             return None;
@@ -164,7 +166,7 @@ pub(crate) fn vertical(
         return None;
     }
     let mut next = bodies.to_vec();
-    let mut paths = Vec::new();
+    let mut paths = Vec::with_capacity(8 * bodies.len());
     let mut peak_displaced = 0.;
     for (i, b) in next.iter_mut().enumerate() {
         let [x, y, z, r] = b.sphere;

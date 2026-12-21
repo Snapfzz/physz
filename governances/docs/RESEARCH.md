@@ -1925,3 +1925,16 @@ Run the release channel-profile example with arguments `rust-cpu 1000000 125000 
 | Reuse | 8 | 105238, 106490, 93705, 100709, 95075 | 100709 | 170852352 |
 
 All four runs reported zero volume drift and peak aggregate impulse residual 1.3242015484138392e-8 N·s. Ordered checksums were 1685993558006484255, 9905500302668873258, 3591116124348527826, 15554606109468676322 and 4526708834362210748. Eight-thread peak memory rose in this sample. Repeat before attributing that difference to the change. Every step exceeded 8.33 ms. This guided workload does not establish real-time or unconstrained impact performance.
+
+## F78 · Column allocation repeats
+
+Repeat the preceding million-sphere profile with eight threads, alternating separate release processes in ABBA ABBA order. Each row stores build, process peak RSS in bytes including replay, then five timed steps in microseconds. All 16 processes reproduced the five checksums and residuals above.
+
+The [first comparison](../../benchmarks/results/channel-reserve-rows.txt) reproduced the higher memory peak twice in four d211985 runs. All four 31cfb52 processes peaked near 122 MB. The [second comparison](../../benchmarks/results/channel-reserve-rows2.txt) pairs d211985 with reserved, which allocates the known lengths of the equilibrium output, basin input and motion paths up front. No physical operations changed.
+
+| Second comparison | Median step ms | p95 ms | Worst ms | Peak RSS range MB |
+|---|---:|---:|---:|---:|
+| d211985 | 77.608 | 87.873 | 88.205 | 121.90–171.00 |
+| Reserved | 69.722 | 81.468 | 95.117 | 170.12–170.30 |
+
+Each summary pools 20 steps without warmup. Median averages ranks 10 and 11, p95 uses rank 19. Retain preallocation for the observed median reduction. The slowest step regressed and the high RSS persists. Do not claim memory savings or 120 Hz. Recheck allocator behavior before changing storage ownership.

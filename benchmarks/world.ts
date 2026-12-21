@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
 	canopyShares,
+	canopyStem,
+	canopySway,
 	createMotion,
 	createParcelLedger,
 	entityProviders,
@@ -1731,6 +1733,25 @@ try {
 		assert.equal(shares[i + 1] + shares[i + 6] + shares[i + 11], total);
 	trees[3] = trees[0];
 	assert.throws(() => canopyShares(trees, totals), /Invalid canopy shares/);
+}
+{
+	const rows = readFileSync("benchmarks/fixtures/stem-v1.txt", "utf8")
+		.trim()
+		.split("\n");
+	assert.equal(rows.length, 3);
+	const state = new Float64Array(4);
+	for (const line of rows) {
+		const row = line.split(" ");
+		const result = canopyStem(
+			new Float64Array([2, 0.1, 1e9, 1e6]),
+			BigInt64Array.from(row.slice(0, 3).map(BigInt)),
+			4,
+		);
+		state.set(canopySway(state, result.slice(2, 4), 2, 1, 0, 4));
+		for (const [i, value] of [...result, ...state].entries())
+			assert(Math.abs(value - Number(row[3 + i])) <= 1e-12);
+	}
+	assert.throws(() => canopySway(state, new Float64Array(2), 2, 2, 0, 4));
 }
 const stand = { anchor: "6", trees: "7 1 1 9 3 3".split(" ") };
 const wooded = { ...canopyWorld, stands: [stand] };

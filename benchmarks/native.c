@@ -26,6 +26,28 @@ static void *foreign_bag(void *handle) {
     return NULL;
 }
 
+static void check_stem(void) {
+    FILE *file=fopen("benchmarks/fixtures/stem-v1.txt","r");
+    assert(file);
+    double wood[4]={2,0.1,1e9,1e6}, state[4]={0}, result[9];
+    for(int t=0;t<3;t++) {
+        int64_t impulse[3];
+        for(int i=0;i<3;i++) assert(fscanf(file,"%" SCNd64,&impulse[i])==1);
+        assert(physz_v1_canopy_stem(wood,impulse,4,result)==PHYSZ_OK);
+        assert(physz_v1_canopy_sway(state,result+2,2,1,0,4,result+5)==PHYSZ_OK);
+        for(int i=0;i<9;i++) {
+            double expected;
+            assert(fscanf(file,"%lf",&expected)==1);
+            assert(fabs(result[i]-expected)<=1e-12);
+        }
+        memcpy(state,result+5,sizeof state);
+    }
+    fclose(file);
+    assert(physz_v1_canopy_sway(state,result+2,2,2,0,4,result+5)==PHYSZ_STEP);
+    assert(memcmp(state,result+5,sizeof state)==0);
+    assert(physz_v1_canopy_stem(wood,NULL,4,result)==PHYSZ_POINTER);
+}
+
 static void check_canopy_shares(void) {
     FILE *file=fopen("benchmarks/fixtures/canopy-shares-v1.txt","r");
     assert(file);
@@ -657,6 +679,7 @@ int main(void) {
     check_confluence();
     check_canopy();
     check_canopy_shares();
+    check_stem();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);
     double v[12], out[5];

@@ -216,3 +216,23 @@ fn coupled_canopy_exchange() {
     }
     assert!(ledger.canopy(&input, 1, 1., 1.).is_none());
 }
+
+#[test]
+fn stem_load_release_and_reversal() {
+    use physz_core::canopy::{stem, sway};
+    let cases = include_str!("../../../benchmarks/fixtures/stem-v1.txt");
+    assert_eq!(cases.lines().count(), 3);
+    let mut state = [0.; 4];
+    let hz = 4.try_into().unwrap();
+    for line in cases.lines() {
+        let mut words = line.split_whitespace();
+        let load: [i64; 3] = std::array::from_fn(|_| words.next().unwrap().parse().unwrap());
+        let result = stem(&[2., 0.1, 1e9, 1e6], &load, hz).unwrap();
+        state = sway(&state, &result[2..4], 2., 1., 0., hz).unwrap();
+        for actual in result.into_iter().chain(state) {
+            let expected: f64 = words.next().unwrap().parse().unwrap();
+            assert!((actual - expected).abs() <= 1e-12);
+        }
+        assert!(words.next().is_none());
+    }
+}

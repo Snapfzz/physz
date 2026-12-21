@@ -357,6 +357,53 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_canopy_stem(
+        material: *const [f64; 4],
+        impulse: *const [i64; 3],
+        hz: u32,
+        out: *mut [f64; 5],
+    ) -> i32 {
+        boundary(|| {
+            check(material)?;
+            check(impulse)?;
+            check(out)?;
+            let rate = std::num::NonZeroU32::new(hz).ok_or(Error::Step)?;
+            // SAFETY: caller supplies four material parameters and three impulse components.
+            let (wood, load) = unsafe { (material.read(), impulse.read()) };
+            let result = physz_core::canopy::stem(&wood, &load, rate).ok_or(Error::Step)?;
+            // SAFETY: caller supplies five writable doubles.
+            unsafe { out.write(result) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_canopy_sway(
+        state: *const [f64; 4],
+        target: *const [f64; 2],
+        height: f64,
+        frequency: f64,
+        damping: f64,
+        hz: u32,
+        out: *mut [f64; 4],
+    ) -> i32 {
+        boundary(|| {
+            check(state)?;
+            check(target)?;
+            check(out)?;
+            let rate = std::num::NonZeroU32::new(hz).ok_or(Error::Step)?;
+            // SAFETY: caller supplies four state values and two equilibrium displacements.
+            let (previous, equilibrium) = unsafe { (state.read(), target.read()) };
+            let next =
+                physz_core::canopy::sway(&previous, &equilibrium, height, frequency, damping, rate)
+                    .ok_or(Error::Step)?;
+            // SAFETY: caller supplies four writable doubles.
+            unsafe { out.write(next) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_canopy_shares(
         trees: *const i64,
         length: u32,

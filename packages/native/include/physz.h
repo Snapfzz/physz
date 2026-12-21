@@ -64,6 +64,15 @@ PhysZStatus physz_v1_ledger_detach(PhysZHandle id, const int64_t ids[4], double 
    run m, friction, gravity m/s2. Output = dx, dy in um then one commit row. */
 PhysZStatus physz_v1_ledger_slide(PhysZHandle id, const int64_t ids[3],
     const double plane[4], uint32_t hz, int64_t out[24]);
+/* Height and diameter (m), Young modulus and strength (Pa), XYZ impulse
+   in micro N s. Output: moment and limit (N m), equilibrium X/Z (m), overload
+   flag. Overload caps elastic displacement and does not detach the tree. */
+PhysZStatus physz_v1_canopy_stem(const double material[4], const int64_t impulse[3],
+    uint32_t hz, double out[5]);
+/* State and output: X/Z (m), VX/VZ (m/s). Supply equilibrium X/Z (m),
+   height (m), natural frequency (Hz), critical damping ratio and tick rate. */
+PhysZStatus physz_v1_canopy_sway(const double state[4], const double target[2],
+    double height, double frequency, double damping, uint32_t hz, double out[4]);
 /* Triples of ascending tree ID, water weight and drag weight. totals =
    retained mg and signed XYZ impulse in micro N s. Output repeats ID and
    four allocated values per tree. Both lengths count int64_t words. */

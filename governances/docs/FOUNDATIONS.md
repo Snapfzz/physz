@@ -21,9 +21,11 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F100 / PROCESS-3 · Cover boundary heat, mass transport and phase change. Report unknown entropy production when inputs are insufficient.
 - [ ] F97 / RAIN-5 · Compare committed coordinates, normals and bed changes in fixed-camera captures. Recheck the offline ZIP, headless parity, failed ticks and hardware performance. Keep visual acceptance open while bands and plot seams remain.
 
-- [ ] F76 · Measure peak memory and test private disk staging, rollback and publication with a working set larger than RAM.
+- [ ] F76 · Test a working set larger than physical RAM, dense connected groups and actual I/O failure. Measure allocator, solver and directory costs separately.
 
 ### Verified controls
+
+- [x] F76 · Read back every disk row after last-row abort and after publication at 4,096 and 1,048,576 bodies. Record process peak RSS and scope in [RESEARCH](RESEARCH.md).
 
 - [x] F76 · Compare 256 generated single-body pages with resident stepping under a two-body group cap. Reject an over-budget group before loading and a changed final geometry before publication.
 - [x] F76 · Transfer two touching spheres between resident workers after a collision. Check missing pages, failed routing, stale ownership and the next tick.

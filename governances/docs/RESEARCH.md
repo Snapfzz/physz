@@ -2446,3 +2446,31 @@ in private staging that the host must discard. The geometry fingerprint
 does not validate mass or velocity. The host must supply an immutable
 snapshot. Page metadata, candidate edges and ownership remain resident.
 One connected world can still exceed the cap. No disk throughput claim.
+
+### 2026-12-22 · F76 disk publication control
+
+Use the unchanged ef29944 solver and the [disk profile](../../benchmarks/disk-profile.rs).
+Build with `cargo build --locked --release -p physz-core --example disk-profile`.
+Run `/usr/bin/time -l target/release/examples/disk-profile 1048576` on macOS.
+Each 32-row page contacts exactly one other page. Directory and bounds
+stay resident. Two pages contain 64 input spheres with 32 equal-mass
+inelastic contacts. Each row stores eight little-endian doubles. The
+generation is the one-based row position for this ordered fixture only.
+
+Each run first rejects the final staged row and rechecks every old row.
+It then retries, flushes and syncs a separate file, renames it over the
+published file and checks all rows against the analytical 2 m/s solution.
+The timer covers staging through abort cleanup or publication, excluding
+fixture setup and verification. Peak RSS covers the whole process.
+
+| Bodies | Abort ms | Publish ms | Peak RSS bytes |
+| ---: | ---: | ---: | ---: |
+| 4096 | 3.05 | 21.23 | 2457600 |
+| 1048576 | 654.87 | 802.83 | 30736384 |
+| 1048576 | 628.69 | 639.45 | 30736384 |
+| 1048576 | 612.37 | 624.79 | 30769152 |
+
+The guest had 16 GiB RAM. One million-row file occupied 64 MiB.
+Filesystem caching may affect timings. No cache flush, actual device
+fault, power-loss recovery, real-time performance, dense contact
+network or larger-than-RAM workload was demonstrated.

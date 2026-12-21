@@ -2286,3 +2286,14 @@ within 1e-9 kg. This checks accounting only. The environment owner must
 compare resolution, time step, settling rates and measured soil parameters
 before calibrated use. The viewer uses illustrative coefficients and a
 static mesh. Persistent incision remains unverified.
+
+### 2026-12-21 · F97 observability review
+
+At 2022c4c, isolate the hillside configured in world.ts in a 60 Hz SDK
+application. Enqueue 90 / 216000 mm each tick for 10800 steps. At 60 s
+mean saturation reached 73.5% and surface storage reached 0.032218 m³.
+At 180 s cumulative detachment was 0.376067 kg and outlet export was
+0.287383 kg. These are simulated sensitivity checks for one prescribed
+slope. They do not establish a measured erosion rate or spatial match.
+The [browser check](../../benchmarks/valley.ts) separately verifies the
+short storm film readout. See [rain observability](../memory/rain-observability.md).

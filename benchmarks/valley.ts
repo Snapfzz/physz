@@ -128,8 +128,9 @@ try {
 		for (let i = 0; i < 15; i++) click("step");
 	});
 	const snapshot = () =>
-		page.locator(".panel,#results,#clock").allTextContents();
+		page.locator(".panel,#results,#clock,#soilOut").allTextContents();
 	const first = await snapshot();
+	assert.match(await page.innerText("#soilOut"), /0\.002 mm film/);
 	console.log(first);
 	await page.click("#replay");
 	await page.waitForFunction(

@@ -1564,3 +1564,13 @@ The control applies 1500 W/m² for 10 s, zero for 5 s and 3000 W/m² for
 for 30 s gives the same final exposure with different timing. Neither
 case determines absorbed energy or ignition. Preserve the input pairs
 for replay. Revert bindings and core together if scalar results change.
+
+## 2026-12-21 · F64 · Peak at repeated impact
+
+At 70087f0 a second impulse of 1 N·s after 12 ticks of recovery from
+36 N·s reported a peak of zero despite 0.038906520242109104 m residual
+compression. Both strikes use the same location on the 35 kg bag.
+Include the initial sample in the new maximum. This changes the reported
+observable and bag replay revision only. The integrator, calibration
+and trajectories are unchanged. The model has one indentation coordinate
+and cannot resolve simultaneous dents at distinct locations.

@@ -52,7 +52,7 @@ impl Bag {
         }
         self.height = height;
         self.offset = offset;
-        self.peak = 0.;
+        self.peak = self.dent.max(0.);
         self.omega += impulse * height / (self.mass * 1.5681);
         self.spin += offset * impulse / (self.mass * 0.0162);
         self.rate += impulse / 10.;

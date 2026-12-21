@@ -180,7 +180,7 @@ export function mechanics(sdk: SDK, resolve = materials()) {
 		const app = createApplication(240, [
 			{
 				id: "bag",
-				revision: "1",
+				revision: "2",
 				phase: "deformation",
 				config: { material, massKg },
 				create() {

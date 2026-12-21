@@ -51,6 +51,13 @@ static void check_bag(void) {
     assert(physz_v1_bag_displacement(id, -0.18, -1.2, 0.04, &dx) == PHYSZ_OK);
     assert(fabs(dx - dent) < 1e-12);
     assert(physz_v1_bag_advance(other, 0, state) == PHYSZ_OK && state[2] == 0);
+    assert(physz_v1_bag_strike(other, 36, 1.2, 0.04) == PHYSZ_OK);
+    assert(physz_v1_bag_advance(other, 12, state) == PHYSZ_OK);
+    const double residual = state[2];
+    assert(state[3] > residual && residual > 0);
+    assert(physz_v1_bag_strike(other, 1, 1.2, 0.04) == PHYSZ_OK);
+    assert(physz_v1_bag_advance(other, 0, state) == PHYSZ_OK && state[3] == residual);
+    assert(physz_v1_bag_advance(other, 1, state) == PHYSZ_OK && state[3] == residual);
     assert(physz_v1_bag_destroy(other) == PHYSZ_OK);
     for (int i = 0; i < 20; i++) assert(physz_v1_bag_advance(id, 240, state) == PHYSZ_OK);
     assert(fabs(state[0]) < 0.01 && fabs(state[2]) < 0.0001);

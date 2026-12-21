@@ -237,6 +237,10 @@ assert.ok(hit.dent > 0 && hit.angle > 0 && hit.twist > 0);
 assert.ok(
 	bag.displacement(-0.18, -1.2, 0.04) > bag.displacement(-0.18, -1, 0.04),
 );
+assert.ok(hit.peak > hit.dent);
+bag.strike(1, 1.2, 0.04);
+assert.equal(bag.advance(0).peak, hit.dent);
+assert.equal(bag.advance(1 / 240).peak, hit.dent);
 for (let i = 0; i < 20; i++) bag.advance(1);
 assert.ok(
 	Math.abs(bag.advance(0).angle) < 0.01 && bag.advance(0).dent < 0.0001,

@@ -250,12 +250,27 @@ try {
 	writeFileSync(dir + "/report.json", JSON.stringify(report, null, 2));
 	if (baseline !== undefined) {
 		assert.match(baseline.commit, /^[0-9a-f]{40}$/);
-		for (const key of ["protocol", "browser", "device", "motionChecks"] as const)
+		for (const key of [
+			"protocol",
+			"browser",
+			"device",
+			"motionChecks",
+		] as const)
 			assert.deepEqual(baseline[key], report[key], key + " mismatch");
 		assert.equal(baseline.results.length, results.length);
 		for (const [i, row] of results.entries()) {
-			for (const key of ["scene", "viewport", "renderer", "settings", "tick"] as const)
-				assert.deepEqual(baseline.results[i][key], row[key], row.scene + " " + key);
+			for (const key of [
+				"scene",
+				"viewport",
+				"renderer",
+				"settings",
+				"tick",
+			] as const)
+				assert.deepEqual(
+					baseline.results[i][key],
+					row[key],
+					row.scene + " " + key,
+				);
 		}
 		console.log("Matched visual inputs", baseline.commit, report.commit);
 	}

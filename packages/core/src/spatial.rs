@@ -656,22 +656,29 @@ pub fn face_sweep(row: [f64; 23]) -> Option<[f64; 9]> {
     }
     let mut current = row;
     let mut total = face_projection(&row, false)?;
+    if total == [0.; 9] {
+        return Some(total);
+    }
     for _ in 0..4 {
         for i in 0..9 {
-            current[14+i]=row[14+i]+total[i];
+            current[14 + i] = row[14 + i] + total[i];
         }
-        let correction=face_projection(&current,true)?;
-        if correction == [0.;9] {break;}
-        for i in 0..9 { total[i]+=correction[i]; }
+        let correction = face_projection(&current, true)?;
+        if correction == [0.; 9] {
+            break;
+        }
+        for i in 0..9 {
+            total[i] += correction[i];
+        }
     }
-    total.iter().all(|x|x.is_finite()).then_some(total)
+    total.iter().all(|x| x.is_finite()).then_some(total)
 }
 
-fn face_projection(row: &[f64;23], endpoint: bool) -> Option<[f64;9]> {
-    let [r0,r1,wa,wb,wc,..]=*row;
+fn face_projection(row: &[f64; 23], endpoint: bool) -> Option<[f64; 9]> {
+    let [r0, r1, wa, wb, wc, ..] = *row;
     let w = [wa, wb, wc];
     let points = row[5..].as_chunks::<3>().0;
-let face=if endpoint {&points[3..]} else {&points[..3]};
+    let face = if endpoint { &points[3..] } else { &points[..3] };
     let cross = |a: [f64; 3], b: [f64; 3]| {
         [
             a[1] * b[2] - a[2] * b[1],
@@ -707,17 +714,25 @@ let face=if endpoint {&points[3..]} else {&points[..3]};
         return None;
     }
     let sample = |j: usize, k: usize| (0..3).map(|i| weights[i] * points[j + i][k]).sum::<f64>();
-let delta=if endpoint {let height=dot(face[0])/area.sqrt();let depth=r1-height.abs();if depth<=0.{return Some([0.;9]);}n.map(|x|x*height.signum()*depth/area.sqrt())}else {
-    sweep_radius([
-        sample(0, 0),
-        sample(0, 1),
-        sample(0, 2),
-        sample(3, 0),
-        sample(3, 1),
-        sample(3, 2),
-        r0,
-        r1,
-    ])?};
+    let delta = if endpoint {
+        let height = dot(face[0]) / area.sqrt();
+        let depth = r1 - height.abs();
+        if depth <= 0. {
+            return Some([0.; 9]);
+        }
+        n.map(|x| x * height.signum() * depth / area.sqrt())
+    } else {
+        sweep_radius([
+            sample(0, 0),
+            sample(0, 1),
+            sample(0, 2),
+            sample(3, 0),
+            sample(3, 1),
+            sample(3, 2),
+            r0,
+            r1,
+        ])?
+    };
     let result: [f64; 9] =
         std::array::from_fn(|i| delta[i % 3] * weights[i / 3] * w[i / 3] / denom);
     result.iter().all(|x| x.is_finite()).then_some(result)
@@ -742,9 +757,12 @@ fn face_sweep_v1() {
 }
 
 #[test]
-fn face_pin(){
-let row=[1.,1.,0.,1.,1.,-3.,-3.,2.,3.,-3.,2.,0.,6.,2.,-3.,-3.,-2.,3.,-3.,-2.,0.,6.,-2.];
-let delta=face_sweep(row).unwrap();
-assert_eq!(&delta[..3], &[0.;3]);
-assert!(delta[5]>=4.5 && delta[8]>=4.5);
+fn face_pin() {
+    let row = [
+        1., 1., 0., 1., 1., -3., -3., 2., 3., -3., 2., 0., 6., 2., -3., -3., -2., 3., -3., -2., 0.,
+        6., -2.,
+    ];
+    let delta = face_sweep(row).unwrap();
+    assert_eq!(&delta[..3], &[0.; 3]);
+    assert!(delta[5] >= 4.5 && delta[8] >= 4.5);
 }

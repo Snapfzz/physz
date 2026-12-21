@@ -529,8 +529,8 @@ function prepare(input: Simulation) {
 				target.temperatureK !== null,
 			"solar.target",
 		);
-		const automatic=a.towardSunENU==="usno@1";
- if(!automatic) vector(a.towardSunENU, "solar.towardSunENU");
+		const automatic = a.towardSunENU === "usno@1";
+		if (!automatic) vector(a.towardSunENU, "solar.towardSunENU");
 		vector(a.normalENU, "solar.normalENU");
 		const values = [
 			a.source,
@@ -539,7 +539,7 @@ function prepare(input: Simulation) {
 			a.longitudeDeg,
 			a.startUnixS,
 			a.endUnixS,
-			...(automatic?[0,0,0]:a.towardSunENU),
+			...(automatic ? [0, 0, 0] : a.towardSunENU),
 			a.directNormalWm2,
 			a.diffuseHorizontalWm2,
 			...a.normalENU,
@@ -561,7 +561,12 @@ function prepare(input: Simulation) {
 		const ticks = (a.endUnixS - a.startUnixS) * hz;
 		requireAt(Number.isSafeInteger(ticks) && ticks > 0, "solar.interval");
 		const [directJ, diffuseJ, incidentJ, reflectedJ, outgoingJ, storedDeltaJ] =
-			solarTick(new Float64Array(values), new Float64Array(a.heightsM), hz,automatic);
+			solarTick(
+				new Float64Array(values),
+				new Float64Array(a.heightsM),
+				hz,
+				automatic,
+			);
 		return {
 			generation: target.generation,
 			ticks,

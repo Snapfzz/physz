@@ -260,7 +260,12 @@ impl ParcelLedger {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn solar_tick(input: &[f64], heights: &[f64], hz: u32, automatic:bool) -> Result<Vec<f64>, String> {
+pub fn solar_tick(
+    input: &[f64],
+    heights: &[f64],
+    hz: u32,
+    automatic: bool,
+) -> Result<Vec<f64>, String> {
     use physz_core::solar::{Coverage, Facet, Radiation, Terrain};
     let &[
         id,
@@ -313,7 +318,13 @@ pub fn solar_tick(input: &[f64], heights: &[f64], hz: u32, automatic:bool) -> Re
     };
     let source = Radiation {
         coverage,
-        toward_sun: if automatic { coverage.sun_enu().ok_or("Invalid solar ephemeris interval")? } else { [east, north, up] },
+        toward_sun: if automatic {
+            coverage
+                .sun_enu()
+                .ok_or("Invalid solar ephemeris interval")?
+        } else {
+            [east, north, up]
+        },
         direct_normal_w_m2: direct,
         diffuse_horizontal_w_m2: diffuse,
     };

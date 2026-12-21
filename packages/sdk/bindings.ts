@@ -182,7 +182,7 @@ export const solarTick: (
 	input: Float64Array,
 	heights: Float64Array,
 	hz: number,
-automatic:boolean,
+	automatic: boolean,
 ) => Float64Array = solar_tick;
 export const applyEnergy: (
 	k: number,

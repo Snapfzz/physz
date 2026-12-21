@@ -343,8 +343,16 @@ there is no response. The coordinator must authenticate worker identity.
 Merge contributions by generation with any other loads before integration.
 Use this path only for contributions the solver has not already applied.
 A failed commit returns the batch. Fill missing entries and retry, or
-discard and rebuild if a sum overflows. This protocol handles linear
-impulses for a single seam. It does not compute contact forces, transport
+discard and rebuild if a sum overflows. For multiple seams, allocate one optional exchange per scheduled cross-worker
+page pair, including scans finding zero contacts. Keep the complete schedule
+until `ContactExchange::commit_frame(tick, &mut slots)` succeeds. Missing
+slots or responses, conflicting generation owners, duplicate pairs and
+overflow leave every slot intact. Success clears the slots and returns
+worker-sorted inboxes with one linear impulse per participating generation.
+Global pair order fixes accumulation order regardless of arrival order.
+The host must supply the full schedule and match each slot to its scan.
+The coordinator cannot detect omitted slots or substituted empty scans.
+This protocol handles linear impulses. It does not compute contact forces, transport
 torques, solve coupled islands or guarantee delivery after worker failure.
 
 ### One-tick motion pages

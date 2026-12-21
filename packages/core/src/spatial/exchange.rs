@@ -221,3 +221,49 @@ fn shared_body_frame() {
     let ordered = commit(7, &mut reordered).unwrap();
     assert_eq!(ordered[0].impulses, [(1, [1., 0., 0.])]);
 }
+
+#[test]
+fn directory_to_worker_frame() {
+    use super::super::SpherePage;
+    let rows = [-2., 0., 2.].map(|x| [[x, 0., 0., 1.]]);
+    let pages: Vec<_> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, row)| SpherePage::new(4, i as u32, row).unwrap())
+        .collect();
+    let schedule = SpherePage::candidates(4, &pages, 2).unwrap();
+    assert_eq!(schedule, [[0, 1], [1, 2]]);
+    let ids = [[3], [1], [2]];
+    let workers = [20, 40, 10];
+    let mut slots = std::thread::scope(|scope| {
+        let jobs: Vec<_> = schedule
+            .into_iter()
+            .map(|[a, b]| {
+                let (i, j) = (a as usize, b as usize);
+                let pages = &pages;
+                scope.spawn(move || {
+                    let mut scan = pages[i].scan(&ids[i], &rows[i], &pages[j], 1)?;
+                    scan.push(4, &[(ids[j][0], rows[j][0])])?;
+                    scan.exchange([workers[i], workers[j]])
+                })
+            })
+            .collect();
+        jobs.into_iter()
+            .map(|job| job.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    let commit = ContactExchange::commit_frame;
+    for i in 0..2 {
+        assert!(commit(4, &mut slots).is_none());
+        let batch = slots[i].as_mut().unwrap();
+        let (pair, owner) = batch.assignments().next().unwrap();
+        assert_eq!(owner, 40);
+        let x = if i == 0 { 3. } else { -5. };
+        batch.submit(4, owner, pair, [x, 0., 0.]).unwrap();
+    }
+    let inboxes = commit(4, &mut slots).unwrap();
+    assert!(inboxes.iter().all(|b| b.tick == 5));
+    assert_eq!(inboxes[0].impulses, [(2, [5., 0., 0.])]);
+    assert_eq!(inboxes[1].impulses, [(3, [-3., 0., 0.])]);
+    assert_eq!(inboxes[2].impulses, [(1, [-2., 0., 0.])]);
+}

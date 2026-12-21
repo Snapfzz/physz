@@ -150,7 +150,7 @@ function reset(replay = false) {
 	);
 	show(world.readState());
 }
-function step() {
+function step(present = true) {
 	const i = world.readState().tick;
 	if (i >= 3600) {
 		play(false);
@@ -181,7 +181,8 @@ function step() {
 		replaying = false;
 		play(false);
 	}
-	show(frame, pose);
+	// A catch-up tick still records and integrates its complete pose.
+	if (present || !playing || frame.tick === 3600) show(frame, pose);
 }
 ui("step").onclick = () => {
 	play(false);
@@ -214,13 +215,12 @@ play(!matchMedia("(prefers-reduced-motion: reduce)").matches);
 document.onvisibilitychange = () => {
 	prior = performance.now();
 };
-renderer.setAnimationLoop(() => {
-	if (!playing || document.hidden) return;
-	const now = performance.now();
+renderer.setAnimationLoop((now: number) => {
+	if (!playing || document.hidden || now <= prior) return;
 	accumulator += Math.min(0.1, (now - prior) / 1000);
 	prior = now;
 	while (playing && accumulator >= 1 / 60) {
 		accumulator -= 1 / 60;
-		step();
+		step(accumulator < 1 / 60);
 	}
 });

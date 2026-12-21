@@ -9,6 +9,7 @@ import {
 	registryEdit,
 	routeRegions,
 	slopeBalance,
+	solarTick,
 	spherePairs,
 	thermalPair,
 	wakeRegions,
@@ -1462,6 +1463,52 @@ const irradiated: Simulation = {
 		heightsM: [0],
 	},
 };
+const solarCases = readFileSync("benchmarks/fixtures/solar-tick-v1.txt", "utf8")
+	.trim()
+	.split("\n");
+assert.equal(solarCases.length, 7);
+for (const line of solarCases) {
+	const [hz, automatic, east, up, diffuse, height, ...expected] = line
+		.split(" ")
+		.map(Number);
+	const run = () =>
+		solarTick(
+			new Float64Array([
+				1,
+				1,
+				0,
+				0,
+				100,
+				110,
+				east,
+				0,
+				up,
+				500,
+				diffuse,
+				0,
+				0,
+				1,
+				2,
+				0.25,
+				50,
+				2,
+				1,
+				0,
+				0,
+				64,
+			]),
+			new Float64Array([0, height]),
+			hz,
+			automatic === 1,
+		);
+	if (!expected.length) assert.throws(run);
+	else {
+		const result = run();
+		assert.equal(result.length, 6);
+		for (const [i, v] of result.entries())
+			assert(Math.abs(v - expected[i]) <= 1e-9);
+	}
+}
 const sunlight = createWorld(irradiated);
 try {
 	const bound = sunlight.handle(sample.id);

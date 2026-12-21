@@ -1300,6 +1300,36 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_solar_tick(
+        input: *const [f64; 22],
+        heights: *const f64,
+        count: u32,
+        hz: u32,
+        automatic: u32,
+        out: *mut [f64; 6],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(heights)?;
+            check(out)?;
+            if automatic > 1 {
+                return Err(Error::Preset);
+            }
+            if count as usize > isize::MAX as usize / 8 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: caller supplies 22 parameters and count readable heights.
+            let row = unsafe { input.read() };
+            let terrain = unsafe { std::slice::from_raw_parts(heights, count as usize) };
+            let energy = physz_core::solar::tick(&row, terrain, hz, automatic == 1)
+                .map_err(|_| Error::Step)?;
+            // SAFETY: caller supplies six writable doubles.
+            unsafe { out.write(energy) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_slope_balance(
         input: *const [f64; 10],
         out: *mut [f64; 4],

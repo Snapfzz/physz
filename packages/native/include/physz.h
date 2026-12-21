@@ -182,6 +182,14 @@ PhysZStatus physz_v1_route_regions(const uint32_t *data, uint32_t length,
 PhysZStatus physz_v1_sweep_sphere(const double input[7], double out[3]);
 /* Relative start XYZ, end XYZ, start and end radii in metres. */
 PhysZStatus physz_v1_sweep_radius(const double input[8], double out[3]);
+/* Source ID, revision, latitude/longitude deg, start/end Unix seconds,
+   sun ENU[3], direct normal and diffuse horizontal W/m2, normal ENU[3],
+   area m2, albedo, outgoing W/m2, grid width, spacing m, column, row,
+   sky sectors. Heights in metres, count doubles. automatic=1 uses USNO
+   midpoint direction, 0 uses supplied ENU. Output J per tick: direct,
+   diffuse, incident, reflected, outgoing and stored change. */
+PhysZStatus physz_v1_solar_tick(const double input[22], const double *heights,
+    uint32_t count, uint32_t hz, uint32_t automatic, double out[6]);
 /* Infinite slope: rise, run, vertical depth (m), bulk density (kg/m3),
    friction angle (deg), cohesion, root cohesion, surcharge (Pa), gravity
    (m/s2), pore pressure (Pa). Output: effective normal, driving shear,

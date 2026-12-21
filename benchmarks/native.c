@@ -1184,6 +1184,26 @@ int main(void) {
     }
     assert(feof(rows) && count==11);
     fclose(rows);
+    rows = fopen("benchmarks/fixtures/solar-tick-v1.txt","r");
+    assert(rows);
+    count = 0;
+    while(fgets(line,sizeof line,rows)){
+        double data[64], result[6]={999,999,999,999,999,999};
+        unsigned size=0;
+        int used=0;
+        for(char *p=line;size<64 && sscanf(p,"%lf%n",&data[size],&used)==1;p+=used) size++;
+        assert(size==6 || size==12);
+        double input[22]={1,1,0,0,100,110,data[2],0,data[3],500,data[4],0,0,1,2,0.25,50,2,1,0,0,64};
+        double heights[2]={0,data[5]};
+        assert(physz_v1_solar_tick(input,NULL,2,1,0,result)==PHYSZ_POINTER);
+        assert(physz_v1_solar_tick(input,heights,2,1,2,result)==PHYSZ_PRESET);
+        assert(physz_v1_solar_tick(input,heights,2,(uint32_t)data[0],(uint32_t)data[1],result)==(size==6 ? PHYSZ_STEP : PHYSZ_OK));
+        for(int i=0;i<6;i++)
+            assert(size==6 ? result[i]==999 : fabs(result[i]-data[6+i])<=1e-9);
+        count++;
+    }
+    assert(count==7);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/slope-v1.txt","r");
     assert(rows);
     count = 0;

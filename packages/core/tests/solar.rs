@@ -140,3 +140,28 @@ fn geometric_sun_matches_spa_example_and_local_day() {
     site.end_unix_s += 59;
     assert!(site.sun_enu().is_none());
 }
+
+#[test]
+fn packed_tick_controls() {
+    let cases = include_str!("../../../benchmarks/fixtures/solar-tick-v1.txt");
+    assert_eq!(cases.lines().count(), 7);
+    for line in cases.lines() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|x| x.parse().unwrap())
+            .collect();
+        let input = [
+            1., 1., 0., 0., 100., 110., v[2], 0., v[3], 500., v[4], 0., 0., 1., 2., 0.25, 50., 2.,
+            1., 0., 0., 64.,
+        ];
+        let energy = physz_core::solar::tick(&input, &[0., v[5]], v[0] as u32, v[1] == 1.);
+        if v.len() == 6 {
+            assert!(energy.is_err());
+        } else {
+            assert_eq!(v.len(), 12);
+            for (actual, expected) in energy.unwrap().iter().zip(&v[6..]) {
+                assert!((actual - expected).abs() <= 1e-9);
+            }
+        }
+    }
+}

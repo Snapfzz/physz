@@ -14,6 +14,11 @@ const git = (...args: string[]) =>
 	execFileSync("git", args, { encoding: "utf8" }).trim();
 assert.equal(git("status", "--porcelain"), "");
 const preset = readFileSync("benchmarks/fixtures/world.json", "utf8");
+const shots = readFileSync("benchmarks/fixtures/shot-v1.txt", "utf8")
+	.trim()
+	.split("\n")
+	.map((row) => row.split(" ").map(Number));
+assert.equal(shots.length, 6);
 const modules = new Map(
 	readdirSync("dist/sdk")
 		.filter((name) => name.endsWith(".js"))
@@ -119,7 +124,77 @@ try {
 					[entry, preset, offline],
 				);
 				let impact = null;
+				let trajectories: {
+					pose: number[];
+					depth: number;
+					center: number;
+					rim: number;
+				}[] = [];
 				if (entry === "initialize") {
+					trajectories = await page.evaluate(
+						async (cases: number[][]) => {
+							const runtime = "/runtime.js";
+							const sdk = await (await import(runtime)).initialize();
+							return cases.map(([restitution, friction, ticks]) => {
+								const shot = sdk.launchSphere({
+									gravity: 8,
+									restitution,
+									friction,
+									rolling: 0.125,
+									massKg: 2,
+									radiusM: 0.5,
+									heightM: 1,
+									angleDegrees: 0,
+									impulseNs: 14,
+								});
+								try {
+									const depth = shot.sandDepth(200);
+									for (let i = 120; i < ticks; i += 120) shot.advance(1);
+									const p = shot.advance((((ticks - 1) % 120) + 1) / 120);
+									const pose = [
+										p.x,
+										p.y - 0.5,
+										p.rotationZ,
+										p.vx,
+										p.vy,
+										p.spin,
+										p.firstContact ?? -1,
+										p.impacts,
+										p.theory,
+										p.speed,
+										Number(p.resting),
+									];
+
+									return {
+										pose,
+										depth,
+										center: shot.sandOffset(depth, 3.5, 0),
+										rim: shot.sandOffset(depth, 3.8, 0.3),
+									};
+								} finally {
+									shot.dispose();
+								}
+							});
+						},
+						shots.map((row) => row.slice(0, 3)),
+					);
+					assert.equal(trajectories.length, shots.length);
+					for (const [i, row] of shots.entries()) {
+						const { pose, depth, center, rim } = trajectories[i];
+						const expected = row.slice(3);
+						assert.equal(pose.length, expected.length);
+						for (const [k, value] of expected.entries())
+							assert.ok(
+								Math.abs(pose[k] - value) < 1e-9,
+								engine + " shot " + i + " component " + k,
+							);
+						assert.equal(depth, 0.04);
+						const landed = expected[7] > 0;
+						assert.ok(Math.abs(center - (landed ? -depth : 0)) < 1e-9);
+						assert.ok(
+							Math.abs(rim - (landed ? 0.024 * Math.exp(-6.5) : 0)) < 1e-9,
+						);
+					}
 					impact = await page.evaluate(async () => {
 						const runtime = "/runtime.js";
 						const sdk = await (await import(runtime)).initialize();
@@ -185,6 +260,7 @@ try {
 				}
 				results.push({
 					impact,
+					trajectories,
 					engine,
 					...(offline
 						? { offlineRequests: attempts.length, recovered: true }

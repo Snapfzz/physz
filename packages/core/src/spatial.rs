@@ -702,10 +702,21 @@ fn face_projection(row: &[f64; 23], endpoint: bool) -> Option<[f64; 9]> {
         if !x.is_finite() {
             return None;
         }
-        if *x <= 0. {
+        if *x < -32. * f64::EPSILON {
             return Some([0.; 9]);
         }
     }
+    // Snap roundoff on shared edges. Vertex contacts have their own sweep.
+    for x in &mut weights {
+        if x.abs() <= 32. * f64::EPSILON {
+            *x = 0.;
+        }
+    }
+    if weights.iter().filter(|&&x| x > 0.).count() < 2 {
+        return Some([0.; 9]);
+    }
+    let sum = weights.iter().sum::<f64>();
+    let weights = weights.map(|x| x / sum);
     let denom: f64 = weights.iter().zip(w).map(|(b, m)| b * b * m).sum();
     if denom == 0. {
         return Some([0.; 9]);

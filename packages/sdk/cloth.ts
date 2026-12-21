@@ -292,7 +292,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	return {
 		id: "cloth",
 		phase: "deformation",
-		revision: "10",
+		revision: "11",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),

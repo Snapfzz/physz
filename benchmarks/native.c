@@ -796,7 +796,7 @@ int main(void) {
         }
         count++;
     }
-    assert(feof(rows) && count==5);
+    assert(feof(rows) && count==8);
     fclose(rows);
     rows = fopen("benchmarks/fixtures/surface-depth-v1.txt", "r");
     assert(rows);

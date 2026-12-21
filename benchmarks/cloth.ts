@@ -390,7 +390,7 @@ for (const line of readFileSync("benchmarks/fixtures/face-sweep-v1.txt", "utf8")
 		for (let i = 0; i < 9; i++) assert(Math.abs(out[i] - v[i + 24]) < 1e-12);
 	}
 }
-for (const direction of [1, -1]) {
+for (const [direction, x, y] of [[1,-0.1,1.4],[-1,-0.1,1.4],[1,0,1.3],[-1,0,1.3]]) {
 	const moving = createApplication(60, [
 		fabricSystem({ ...patch, pins: [], gravityMps2: 0, substeps: 1 }),
 	]);
@@ -402,7 +402,7 @@ for (const direction of [1, -1]) {
 				pins: [],
 				windMps: null,
 				sphere: {
-					center: [-0.1, 1.4, direction * (tick === 1 ? -0.1 : 0.1)],
+					center: [x, y, direction * (tick === 1 ? -0.1 : 0.1)],
 					radiusM: 0.05,
 				},
 			}),
@@ -414,7 +414,7 @@ for (const direction of [1, -1]) {
 		surfacePenetrationM: number;
 	};
 	assert(surface.surfacePenetrationM < 1e-6);
-	assert(
+	if(x===0){const z=direction*(positions[1][2]+positions[2][2])/2; console.log("edge",z,surface.surfacePenetrationM);assert(z>=0.16-1e-9 && z<0.2);}else assert(
 		(direction * (positions[0][2] + positions[1][2] + positions[2][2])) / 3 >=
 			0.16 - 1e-9,
 	);

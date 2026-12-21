@@ -62,6 +62,7 @@ const state = (frame: Frame) =>
 		maxStrain: number;
 		seamGapM: number;
 		penetrationM: number;
+		surfacePenetrationM: number;
 		airKnown: boolean;
 		wetKg: number;
 		dryKg: number;
@@ -169,6 +170,63 @@ assert.equal(run(mesh, 0, false), 0);
 assert.ok(run(mesh, 2, false) > 0);
 assert.ok(run(mesh, -2, false) < 0);
 run(cape("denim"), 1, true);
+for (const substeps of process.argv.includes("--cape-poses")
+	? [3, 6, 12]
+	: [3]) {
+	const pattern = { ...cape("denim"), substeps };
+	const factory = () => createApplication(60, [fabricSystem(pattern)]);
+	const app = factory();
+	const frames: Frame[] = [];
+	const stages = [];
+	for (const pose of ["stand", "walk", "turn"]) {
+		const samples = [];
+		for (let i = 1; i <= 60; i++) {
+			const t = i / 60;
+			const walk = pose === "stand" ? 0 : pose === "walk" ? t : 1;
+			const yaw = pose === "turn" ? (Math.PI / 2) * t : 0;
+			const x = 0.6 * walk;
+			const y = 0.02 * Math.sin(4 * Math.PI * walk);
+			const c = Math.cos(yaw);
+			const s = Math.sin(yaw);
+			const value = fabricPose({
+				windMps: [0, 0, 0],
+				pins: pattern.pins.map((index) => {
+					const [u, v, z] = pattern.positions[index];
+					return [x + c * u - s * z, y + v, s * u + c * z];
+				}),
+				sphere: { center: [x + 0.16 * s, 1.15 + y, -0.16 * c], radiusM: 0.19 },
+			});
+			app.enqueue({ tick: frames.length + 1, target: "cloth", value });
+			const frame = app.step();
+			frames.push(frame);
+			const sample = state(frame);
+			const gap = Math.max(
+				...pattern.seams.map(([a, b]) =>
+					Math.hypot(
+						...sample.positions[a].map((v, k) => v - sample.positions[b][k]),
+					),
+				),
+			);
+			assert(Math.abs(gap - sample.seamGapM) < 1e-12);
+			assert(sample.pinErrorM < 1e-10 && sample.penetrationM < 1e-6);
+			assert(sample.surfacePenetrationM + 1e-12 >= sample.penetrationM);
+			samples.push(sample);
+		}
+		stages.push({
+			pose,
+			seamGapM: Math.max(...samples.map((r) => r.seamGapM)),
+			pinErrorM: Math.max(...samples.map((r) => r.pinErrorM)),
+			penetrationM: Math.max(...samples.map((r) => r.penetrationM)),
+			surfacePenetrationM: Math.max(
+				...samples.map((r) => r.surfacePenetrationM),
+			),
+			clippedTicks: samples.filter((r) => r.surfacePenetrationM > 1e-6).length,
+		});
+	}
+	verifyReplay(factory, app.recording(), frames);
+	app.dispose();
+	console.log(JSON.stringify({ protocol: "cape-poses-v1", substeps, stages }));
+}
 if (process.argv.includes("--cape-balanced")) {
 	for (const substeps of [6, 12, 3, 6, 12, 6, 12, 3, 12, 3, 6])
 		run({ ...cape("denim"), substeps }, 1, true);

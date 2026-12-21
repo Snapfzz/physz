@@ -2637,3 +2637,20 @@ At 60 Hz a 1 mm interval on 2 m² produces two 1 L weights despite positive
 plot inflow. Compare the complete remaining snapshot with sampling omitted.
 The planar end elevation is a reporting convention. It does not reconstruct
 the instantaneous wave height at contact. Retain the calibration limits above.
+
+### F100 · Control-volume entropy audit v1 · 2026-12-22
+
+Thermal owner, revisit 2027-Q1. Searched university archives for control-volume
+entropy balances and equilibrium latent heat. Reviewed [Purdue ME 300, slide
+16](https://engineering.purdue.edu/CFDLAB/class/me300/filesSpring06/me300_notes_week1.pdf#page=16)
+and [Harvard Lecture 9, p. 6](https://schwartz.scholars.harvard.edu/sites/g/files/omnuum7046/files/schwartz/files/9-phases.pdf#page=6).
+These teaching references support analytical controls only.
+
+Retain the isolated pair. Test the integrated balance as a separate Rust
+diagnostic. At 300 K, 600 J of equilibrium melting stores 2 J/K and the
+matching boundary heat supplies 2 J/K, leaving zero production. At steady
+state, 2 kg entering at 3 and leaving at 4 J/(kg K) require 2 J/K production
+with no heat transfer. Preserve negative residuals. Missing fluxes invalidate
+the inference. Defer certification until providers share references and
+timing and an independent review checks closure under varying conditions.
+Removing the diagnostic leaves evolution unchanged.

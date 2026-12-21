@@ -1,4 +1,4 @@
-//! Exact single-tick solution for one isolated pair with constant capacities.
+//! Thermal pair evolution and control-volume entropy diagnostics.
 pub mod preset;
 use physz_core::tick_seconds;
 use std::num::NonZeroU32;
@@ -677,4 +677,57 @@ fn isolated_entropy() {
     assert_eq!(pair_entropy_change(end, end, c), Some(0.));
     assert!(pair_entropy_change(end, initial, c).unwrap() < 0.);
     assert!(pair_entropy_change([0., 300.], end, c).is_none());
+}
+
+/// Entropy change (J/K) for signed transition enthalpy at phase equilibrium.
+pub fn equilibrium_phase_entropy(enthalpy_j: f64, temperature_k: f64) -> Option<f64> {
+    if !temperature_k.is_finite() || temperature_k <= 0. {
+        return None;
+    }
+    let change = enthalpy_j / temperature_k;
+    change.is_finite().then_some(change)
+}
+
+/// Signed production (J/K) for one control volume over one interval.
+/// Supply total stored entropy change, including any phase contribution once.
+/// Heat entries are (J, boundary K), mass entries (kg, J/kg/K), positive inward.
+/// Use a common entropy reference. None means incomplete, Some(&[]) means closed.
+pub fn entropy_production(
+    change_j_per_k: Option<f64>,
+    heat: Option<&[(f64, f64)]>,
+    mass: Option<&[(f64, f64)]>,
+) -> Option<f64> {
+    let mut production = change_j_per_k?;
+    for &(joules, kelvin) in heat? {
+        if !kelvin.is_finite() || kelvin <= 0. {
+            return None;
+        }
+        production -= joules / kelvin;
+    }
+    for &(kg, specific_entropy) in mass? {
+        production -= kg * specific_entropy;
+    }
+    production.is_finite().then_some(production)
+}
+
+#[test]
+fn control_volume_entropy() {
+    let closed = Some(&[][..]);
+    let melting = equilibrium_phase_entropy(600., 300.);
+    assert_eq!(melting, Some(2.));
+    assert_eq!(equilibrium_phase_entropy(-600., 300.), Some(-2.));
+    assert_eq!(equilibrium_phase_entropy(600., 0.), None);
+    let heat = [(600., 300.)];
+    assert_eq!(entropy_production(melting, Some(&heat), closed), Some(0.));
+    let flow = [(2., 3.), (-2., 4.)];
+    assert_eq!(entropy_production(Some(0.), closed, Some(&flow)), Some(2.));
+    assert_eq!(entropy_production(Some(0.), Some(&heat), closed), Some(-2.));
+    assert_eq!(entropy_production(None, closed, closed), None);
+    assert_eq!(entropy_production(melting, None, closed), None);
+    assert_eq!(entropy_production(melting, closed, None), None);
+    assert_eq!(entropy_production(melting, Some(&[(1., 0.)]), closed), None);
+    assert_eq!(
+        entropy_production(melting, closed, Some(&[(1., f64::NAN)])),
+        None
+    );
 }

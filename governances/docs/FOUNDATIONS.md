@@ -29,7 +29,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [ ] F99 / PROCESS-2 · Reconcile work and dissipation across air, water and terrain. Test duplicate transfer rejection and one force owner per engine adapter.
-- [ ] F100 / PROCESS-3 · Cover boundary heat, mass transport and phase change. Report unknown entropy production when inputs are insufficient.
+- [x] F100 / PROCESS-3 · Check supplied boundary heat, mass flow, equilibrium phase change and missing inputs in Rust (`control_volume_entropy`).
+- [ ] F100 / PROCESS-3 · Collect synchronized provider transfers, check entropy references and reconcile each transfer once. Keep production unknown for incomplete intervals.
 - [ ] F97 / RAIN-5 · Compare committed coordinates, normals and bed changes in fixed-camera captures. Recheck the offline ZIP, headless parity, failed ticks and hardware performance. Keep visual acceptance open while bands and plot seams remain.
 
 - [x] F76 · Verify [dense-profile](../../benchmarks/dense-profile.rs) with sorted, reversed and shuffled IDs at 2,048, 6,912 and 16,384 bodies.

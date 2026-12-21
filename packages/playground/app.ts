@@ -32,12 +32,12 @@ function tick(seconds: number) {
 	while (seconds > 0 && !dry()) {
 		const dt = Math.min(seconds, 1);
 		for (const [i, state] of samples.entries()) {
+			if (elapsed >= 300) state.trace.shift();
 			if (!state.kg) continue;
 			const next = advance(state, power, air, dt, models[i]);
 			state.c = next.c;
 			state.kg = next.kg;
-			state.trace.push(state.c);
-			if (state.trace.length > 301) state.trace.shift();
+			if (state.kg) state.trace.push(state.c);
 		}
 		elapsed += dt;
 		seconds -= dt;

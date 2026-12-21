@@ -42,6 +42,32 @@ try {
 		await page.click("#reset");
 		assert.equal(await page.innerText("#reading1"), "20.000 °C · 1000.00 g");
 		assert.equal(await page.inputValue("#profile"), "water@2");
+		await page.evaluate(() => {
+			for (const [id, value] of Object.entries({ power: 2100, amount: 0.25 })) {
+				const input = document.getElementById(id) as HTMLInputElement;
+				input.valueAsNumber = value;
+				input.dispatchEvent(new Event("input"));
+			}
+			for (let i = 0; i < 13; i++) document.getElementById("step")?.click();
+		});
+		assert.equal(await page.innerText("#clock"), "6:17");
+		assert(await page.isDisabled("#step"));
+		assert(await page.isDisabled("#play"));
+		for (const [profile, points] of [
+			["water@2", 300],
+			["water@1", 299],
+		] as const) {
+			await page.selectOption("#profile", profile);
+			assert.equal(await page.innerText("#net"), "—");
+			assert.equal(await page.innerText("#temp"), "—");
+			const trace = await page.getAttribute("#curve", "points");
+			assert.equal(trace.split(" ").length, points);
+		}
+		await page.click("#reset");
+		assert.equal(await page.innerText("#clock"), "0:00");
+		assert.equal(await page.getAttribute("#curve", "points"), "0,85");
+		assert.equal(await page.innerText("#mass"), "250 g");
+		assert(await page.isEnabled("#step"));
 		for (const scene of ["fire", "water", "cloth"]) {
 			const cloth = scene === "cloth";
 			await page.goto(

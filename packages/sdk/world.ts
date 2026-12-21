@@ -1143,6 +1143,8 @@ function prepare(input: Simulation) {
 				const target = "remove" in c ? c.remove : c.replace;
 				keys(target, "edit.target", "id generation");
 				const { id, generation } = target;
+				requireAt(!contacts.has(id), "terrain.contact");
+				requireAt(!tracks.has(id), "solar.target");
 				requireAt(
 					Number.isInteger(generation) &&
 						generation > 0 &&

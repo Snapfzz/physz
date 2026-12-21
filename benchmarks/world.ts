@@ -1435,6 +1435,14 @@ const irradiated: Simulation = {
 };
 const sunlight = createWorld(irradiated);
 try {
+	const bound = sunlight.handle(sample.id);
+	const before = sunlight.readState();
+	invalidAt("solar.target", () => sunlight.step([{ remove: bound }]));
+	invalidAt("solar.target", () =>
+		sunlight.step([{ replace: bound, with: sample }]),
+	);
+	assert.equal(sunlight.readState(), before);
+	assert.equal(sunlight.recording().commands.length, 0);
 	const frames = [];
 	for (let tick = 1; tick <= 4; tick++) {
 		const frame = sunlight.step();
@@ -2108,6 +2116,14 @@ try {
 		};
 		const probe = createWorld(supported);
 		try {
+			const bound = probe.handle(sphere.id);
+			const before = probe.readState();
+			invalidAt("terrain.contact", () => probe.step([{ remove: bound }]));
+			invalidAt("terrain.contact", () =>
+				probe.step([{ replace: bound, with: sphere }]),
+			);
+			assert.equal(probe.readState(), before);
+			assert.equal(probe.recording().commands.length, 0);
 			const frames = [
 				probe.step([{ catchment: recharge }]),
 				probe.step([{ slope: slopeEdit }]),

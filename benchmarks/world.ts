@@ -1140,17 +1140,33 @@ assert.throws(
 	/evidence/,
 );
 
-const waving={...wooded,clock:{hz:60,dispatch:"fixed" as const},stands:[{...stand,stems:stems.map(s=>({...s,strengthPa:1e6,sway:{frequencyHz:1,dampingRatio:0.08}}))}]};
-const gust=createWorld(waving);
-try{
-const frames=[gust.step([{canopy}])];
-const tip=(frame:typeof frames[number])=>(frame.state.entities as {sway:Record<string,number[]>}).sway["7"];
-assert(tip(frames[0])[2]>0);
-for(let i=0;i<120;i++)frames.push(gust.step());
-assert(tip(frames[1])[0]>tip(frames[0])[0]);
-assert(tip(frames[45])[0]<0);
-assert(Math.abs(tip(frames[75])[0])<Math.abs(tip(frames[15])[0]));
-verifyWorldReplay(waving,gust.recording(),frames);
-gust.reset();
-assert.deepEqual(tip(gust.readState()),[0,0,0,0]);
-}finally{gust.dispose();}
+const waving = {
+	...wooded,
+	clock: { hz: 60, dispatch: "fixed" as const },
+	stands: [
+		{
+			...stand,
+			stems: stems.map((s) => ({
+				...s,
+				strengthPa: 1e6,
+				sway: { frequencyHz: 1, dampingRatio: 0.08 },
+			})),
+		},
+	],
+};
+const gust = createWorld(waving);
+try {
+	const frames = [gust.step([{ canopy }])];
+	const tip = (frame: (typeof frames)[number]) =>
+		(frame.state.entities as { sway: Record<string, number[]> }).sway["7"];
+	assert(tip(frames[0])[2] > 0);
+	for (let i = 0; i < 120; i++) frames.push(gust.step());
+	assert(tip(frames[1])[0] > tip(frames[0])[0]);
+	assert(tip(frames[45])[0] < 0);
+	assert(Math.abs(tip(frames[75])[0]) < Math.abs(tip(frames[15])[0]));
+	verifyWorldReplay(waving, gust.recording(), frames);
+	gust.reset();
+	assert.deepEqual(tip(gust.readState()), [0, 0, 0, 0]);
+} finally {
+	gust.dispose();
+}

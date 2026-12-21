@@ -388,6 +388,22 @@ pub fn canopy_stem(material: &[f64], impulse: &[i64], hz: u32) -> Result<Vec<f64
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub fn canopy_sway(state:&[f64], equilibrium:&[f64],height:f64,frequency:f64,damping:f64,hz:u32)->Result<Vec<f64>,String>{
-physz_core::canopy::sway(state,equilibrium,height,frequency,damping,std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?).map(Vec::from).ok_or_else(||"Unresolved stem sway".into())
+pub fn canopy_sway(
+    state: &[f64],
+    equilibrium: &[f64],
+    height: f64,
+    frequency: f64,
+    damping: f64,
+    hz: u32,
+) -> Result<Vec<f64>, String> {
+    physz_core::canopy::sway(
+        state,
+        equilibrium,
+        height,
+        frequency,
+        damping,
+        std::num::NonZeroU32::new(hz).ok_or("Invalid frequency")?,
+    )
+    .map(Vec::from)
+    .ok_or_else(|| "Unresolved stem sway".into())
 }

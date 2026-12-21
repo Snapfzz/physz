@@ -118,22 +118,32 @@ fn cantilever_uses_mean_lateral_force_and_limits_elastic_travel() {
 }
 
 #[test]
-fn sway_matches_quarter_period_critical_decay_and_step_refinement(){
+fn sway_matches_quarter_period_critical_decay_and_step_refinement() {
     use physz_core::canopy::sway;
-    let run=|hz:u32,damping:f64|{
-        let mut state=[0.0;4];
-        for _ in 0..hz/4 {
-            state=sway(&state,&[0.01,-0.02],2.,1.,damping,hz.try_into().unwrap()).unwrap();
+    let run = |hz: u32, damping: f64| {
+        let mut state = [0.0; 4];
+        for _ in 0..hz / 4 {
+            state = sway(
+                &state,
+                &[0.01, -0.02],
+                2.,
+                1.,
+                damping,
+                hz.try_into().unwrap(),
+            )
+            .unwrap();
         }
         state
     };
-    let free=run(120,0.);
-    assert!((free[0]-0.01).abs()<1e-14);
-    assert!((free[3]+0.02*std::f64::consts::TAU).abs()<1e-14);
-    let a=std::f64::consts::FRAC_PI_2;
-    assert!((run(120,1.)[0]-0.01*(1.-(1.+a)*(-a).exp())).abs()<1e-14);
-    for (x,y) in run(60,0.05).into_iter().zip(run(240,0.05)){assert!((x-y).abs()<1e-13);}
-    let hz=60.try_into().unwrap();
-    assert!(sway(&[0.;4],&[0.;2],2.,30.,0.,hz).is_none());
-    assert!(sway(&[0.;4],&[0.;2],2.,1.,1.1,hz).is_none());
+    let free = run(120, 0.);
+    assert!((free[0] - 0.01).abs() < 1e-14);
+    assert!((free[3] + 0.02 * std::f64::consts::TAU).abs() < 1e-14);
+    let a = std::f64::consts::FRAC_PI_2;
+    assert!((run(120, 1.)[0] - 0.01 * (1. - (1. + a) * (-a).exp())).abs() < 1e-14);
+    for (x, y) in run(60, 0.05).into_iter().zip(run(240, 0.05)) {
+        assert!((x - y).abs() < 1e-13);
+    }
+    let hz = 60.try_into().unwrap();
+    assert!(sway(&[0.; 4], &[0.; 2], 2., 30., 0., hz).is_none());
+    assert!(sway(&[0.; 4], &[0.; 2], 2., 1., 1.1, hz).is_none());
 }

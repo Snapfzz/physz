@@ -411,7 +411,7 @@ impl PackedLedger {
         };
         let mut parcels = BTreeMap::new();
         let mut ids = [0; 6];
-        for (id, pair) in ids.iter_mut().zip(words[..12].chunks_exact(2)) {
+        for (id, pair) in ids.iter_mut().zip(words[..12].as_chunks::<2>().0) {
             *id = u64::try_from(pair[0]).ok()?;
             let record = self.0.read(*id)?;
             if record.owner != u64::try_from(pair[1]).ok()? || parcels.insert(*id, record).is_some()

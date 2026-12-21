@@ -71,7 +71,8 @@ pub fn flight_step(state: &mut [f64], acceleration: f64, hz: f64) -> Result<(), 
         .as_ref()
         .try_into()
         .map_err(|_| "Invalid flight state length")?;
-    let next = physz_core::flight::step(input, acceleration, motion_rate(hz)).ok_or("Invalid flight step")?;
+    let next = physz_core::flight::step(input, acceleration, motion_rate(hz))
+        .ok_or("Invalid flight step")?;
     state.copy_from_slice(&next);
     Ok(())
 }

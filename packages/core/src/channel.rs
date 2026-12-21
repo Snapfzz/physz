@@ -786,3 +786,34 @@ fn guided_boundary_v1() {
         }
     }
 }
+
+#[test]
+fn guided_entry_energy() {
+    // One closed column, initially dry sphere, fully submerged at 0.5 s.
+    // Water first moment = filled prism first moment minus sphere volume times Y.
+    let volume = 4. * std::f64::consts::PI * 0.2_f64.powi(3) / 3.;
+    let mut previous = f64::INFINITY;
+    for rate in [30, 60, 120, 240] {
+        let hz = NonZeroU32::new(rate).unwrap();
+        let mut groups = vec![vec![crate::hydrostatic::Heave {
+            sphere: [0.5, 2.5, 0.5, 0.2],
+            mass_kg: 80.,
+            velocity_mps: 0.,
+        }]];
+        for _ in 0..rate / 2 {
+            let step = guided_bed(&[[2., 0.]], &groups, [1., 1., 4.], 1000., 9.81, hz).unwrap();
+            assert_eq!(step.cells, [[2., 0.]]);
+            assert_eq!(step.bed_reaction_ns, 0.);
+            groups = step.bodies;
+        }
+        let body = groups[0][0];
+        let y = body.sphere[1];
+        assert!(y > 0.2 && y + 0.2 < 2.);
+        let water_gain = 1000. * 9.81 * volume * (2. + volume / 2. - y);
+        let loss = 80. * 9.81 * (2.5 - y);
+        let error = (40. * body.velocity_mps.powi(2) + water_gain - loss).abs();
+        println!("{rate} Hz entry energy residual {error} J");
+        assert!(error < previous);
+        previous = error;
+    }
+}

@@ -232,8 +232,10 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
-    pub fn pore_pressure(&self,ids:&[i64],params:&[f64])->Result<f64,String>{
-        self.0.pore_pressure(ids,params).ok_or_else(||"Unresolved groundwater pressure".into())
+    pub fn pore_pressure(&self, ids: &[i64], params: &[f64]) -> Result<f64, String> {
+        self.0
+            .pore_pressure(ids, params)
+            .ok_or_else(|| "Unresolved groundwater pressure".into())
     }
 
     pub fn manning(&self, ids: &[i64], geometry: &[f64], hz: u32) -> Result<i64, String> {

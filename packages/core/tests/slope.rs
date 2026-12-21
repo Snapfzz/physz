@@ -30,17 +30,30 @@ fn wet_and_dry_controls_with_root_reinforcement() {
 }
 
 #[test]
-fn pressure_tracks_resolved_drainable_mass(){
+fn pressure_tracks_resolved_drainable_mass() {
     use physz_core::ledger::PackedLedger;
-    let mut words=[0;21];
-    words[5..12].copy_from_slice(&[8,7,1,4,1,1000,150000000]);
-    let ledger=PackedLedger::new(&words).unwrap();
-    let params=[1.,0.2,1.,1.,9.81];
-    let pressure=ledger.pore_pressure(&[8,7],&params).unwrap();
-    assert!((pressure-7357.5).abs()<1e-9);
-    assert_eq!(ledger.pore_pressure(&[8,7],&[1.,0.2,2.,1.,9.81]),Some(0.));
-    assert!(ledger.pore_pressure(&[8,7],&[1.,0.1,1.,1.,9.81]).is_none());
-    assert!(ledger.pore_pressure(&[8,6],&params).is_none());
-    words[0]=1; words[16]=1;
-    assert!(PackedLedger::new(&words).unwrap().pore_pressure(&[8,7],&params).is_none());
+    let mut words = [0; 21];
+    words[5..12].copy_from_slice(&[8, 7, 1, 4, 1, 1000, 150000000]);
+    let ledger = PackedLedger::new(&words).unwrap();
+    let params = [1., 0.2, 1., 1., 9.81];
+    let pressure = ledger.pore_pressure(&[8, 7], &params).unwrap();
+    assert!((pressure - 7357.5).abs() < 1e-9);
+    assert_eq!(
+        ledger.pore_pressure(&[8, 7], &[1., 0.2, 2., 1., 9.81]),
+        Some(0.)
+    );
+    assert!(
+        ledger
+            .pore_pressure(&[8, 7], &[1., 0.1, 1., 1., 9.81])
+            .is_none()
+    );
+    assert!(ledger.pore_pressure(&[8, 6], &params).is_none());
+    words[0] = 1;
+    words[16] = 1;
+    assert!(
+        PackedLedger::new(&words)
+            .unwrap()
+            .pore_pressure(&[8, 7], &params)
+            .is_none()
+    );
 }

@@ -1453,21 +1453,73 @@ try {
 	hillside.dispose();
 }
 
-const rechargeInput:Simulation={...channelInput,parcelLedger:[...channelInput.parcelLedger!]};
-rechargeInput.parcelLedger![11]="150000000";
-const rechargeWorld=createWorld(rechargeInput);
-try{
-const groundwater={parcel:"8",owner:"7",areaM2:1,specificYield:0.2,zeroDepthM:1};
-const slope={id:"bank",model:"infinite-slope@1" as const,evidence:"synthetic",riseM:3,runM:4,verticalDepthM:1,bulkDensityKgM3:2000,frictionDeg:45,cohesionPa:0,rootCohesionPa:0,surchargePa:0,groundwater};
-const recharge={...catchment,capacityMg:"150000000",fieldMg:"0",intakeMg:"150000000",percolationMg:"150000000",aquiferCapacityMg:"200000000"};
-assert.throws(()=>rechargeWorld.step([{slope:{...slope,porePressurePa:0}}]),/groundwater/);
-const frames=[rechargeWorld.step([{catchment:recharge},{slope}]),rechargeWorld.step([{slope}]),rechargeWorld.step([{slope:{...slope,rootCohesionPa:6000}}])];
-const balances=frames.map(f=>f.events.find(e=>(e.event as {kind:string}).kind==="slopeBalance")!.event as {porePressurePa:number;factor:number});
-assert.equal(balances[0].porePressurePa,0);
-assert(Math.abs(balances[1].porePressurePa-7357.5)<1e-9);
-assert.deepEqual(balances.map(b=>b.factor>1),[true,false,true]);
-verifyWorldReplay(rechargeInput,rechargeWorld.recording(),frames);
-const last=rechargeWorld.readState();
-assert.throws(()=>rechargeWorld.step([{slope:{...slope,groundwater:{...groundwater,owner:"9"}}}]),/Fault/);
-assert.equal(rechargeWorld.readState(),last);
-}finally{rechargeWorld.dispose();}
+const rechargeInput: Simulation = {
+	...channelInput,
+	parcelLedger: [...channelInput.parcelLedger!],
+};
+rechargeInput.parcelLedger![11] = "150000000";
+const rechargeWorld = createWorld(rechargeInput);
+try {
+	const groundwater = {
+		parcel: "8",
+		owner: "7",
+		areaM2: 1,
+		specificYield: 0.2,
+		zeroDepthM: 1,
+	};
+	const slope = {
+		id: "bank",
+		model: "infinite-slope@1" as const,
+		evidence: "synthetic",
+		riseM: 3,
+		runM: 4,
+		verticalDepthM: 1,
+		bulkDensityKgM3: 2000,
+		frictionDeg: 45,
+		cohesionPa: 0,
+		rootCohesionPa: 0,
+		surchargePa: 0,
+		groundwater,
+	};
+	const recharge = {
+		...catchment,
+		capacityMg: "150000000",
+		fieldMg: "0",
+		intakeMg: "150000000",
+		percolationMg: "150000000",
+		aquiferCapacityMg: "200000000",
+	};
+	assert.throws(
+		() => rechargeWorld.step([{ slope: { ...slope, porePressurePa: 0 } }]),
+		/groundwater/,
+	);
+	const frames = [
+		rechargeWorld.step([{ catchment: recharge }, { slope }]),
+		rechargeWorld.step([{ slope }]),
+		rechargeWorld.step([{ slope: { ...slope, rootCohesionPa: 6000 } }]),
+	];
+	const balances = frames.map(
+		(f) =>
+			f.events.find(
+				(e) => (e.event as { kind: string }).kind === "slopeBalance",
+			)!.event as { porePressurePa: number; factor: number },
+	);
+	assert.equal(balances[0].porePressurePa, 0);
+	assert(Math.abs(balances[1].porePressurePa - 7357.5) < 1e-9);
+	assert.deepEqual(
+		balances.map((b) => b.factor > 1),
+		[true, false, true],
+	);
+	verifyWorldReplay(rechargeInput, rechargeWorld.recording(), frames);
+	const last = rechargeWorld.readState();
+	assert.throws(
+		() =>
+			rechargeWorld.step([
+				{ slope: { ...slope, groundwater: { ...groundwater, owner: "9" } } },
+			]),
+		/Fault/,
+	);
+	assert.equal(rechargeWorld.readState(), last);
+} finally {
+	rechargeWorld.dispose();
+}

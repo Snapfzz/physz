@@ -165,8 +165,10 @@ export function createParcelLedger(initial: BigInt64Array) {
 		read(parcel: bigint): BigInt64Array {
 			return ledger.read(id(parcel));
 		},
-		porePressure(ids:BigInt64Array,params:Float64Array):number{return ledger.pore_pressure(ids,params);},
- manning(ids: BigInt64Array, geometry: Float64Array, hz: number): bigint {
+		porePressure(ids: BigInt64Array, params: Float64Array): number {
+			return ledger.pore_pressure(ids, params);
+		},
+		manning(ids: BigInt64Array, geometry: Float64Array, hz: number): bigint {
 			return ledger.manning(ids, geometry, hz);
 		},
 		catchment(words: BigInt64Array): BigInt64Array {

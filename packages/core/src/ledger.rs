@@ -403,22 +403,35 @@ impl PackedLedger {
         Some(result)
     }
 
-    fn water_mass(&self,id:i64,owner:i64)->Option<i64>{
-        let r=self.0.read(id.try_into().ok()?)?;
-        (r.owner==owner.try_into().ok()? && r.kind==Representation::Cell && r.inventory.energy==0 && r.inventory.momentum==[0;3] && r.uncertainty==Inventory::default()).then_some(r.inventory.mass)
+    fn water_mass(&self, id: i64, owner: i64) -> Option<i64> {
+        let r = self.0.read(id.try_into().ok()?)?;
+        (r.owner == owner.try_into().ok()?
+            && r.kind == Representation::Cell
+            && r.inventory.energy == 0
+            && r.inventory.momentum == [0; 3]
+            && r.uncertainty == Inventory::default())
+        .then_some(r.inventory.mass)
     }
 
     /// Drainable freshwater above the zero-storage water table, in local equilibrium.
-    pub fn pore_pressure(&self,ids:&[i64],params:&[f64])->Option<f64>{
-        let &[id,owner]=ids else{return None};
-        let &[area,yield_fraction,zero_depth,slip_depth,gravity]=params else{return None};
-        if params.iter().any(|x| !x.is_finite() || *x<=0.0) || yield_fraction>1.0{return None;}
-        let mass=self.water_mass(id,owner)?;
-        if mass>1<<53{return None;}
-        let rise=mass as f64*1e-9/(area*yield_fraction);
-        if !rise.is_finite() || rise>zero_depth{return None;}
-        let head=(slip_depth-(zero_depth-rise)).max(0.0);
-        let pressure=1000.0*gravity*head;
+    pub fn pore_pressure(&self, ids: &[i64], params: &[f64]) -> Option<f64> {
+        let &[id, owner] = ids else { return None };
+        let &[area, yield_fraction, zero_depth, slip_depth, gravity] = params else {
+            return None;
+        };
+        if params.iter().any(|x| !x.is_finite() || *x <= 0.0) || yield_fraction > 1.0 {
+            return None;
+        }
+        let mass = self.water_mass(id, owner)?;
+        if mass > 1 << 53 {
+            return None;
+        }
+        let rise = mass as f64 * 1e-9 / (area * yield_fraction);
+        if !rise.is_finite() || rise > zero_depth {
+            return None;
+        }
+        let head = (slip_depth - (zero_depth - rise)).max(0.0);
+        let pressure = 1000.0 * gravity * head;
         pressure.is_finite().then_some(pressure)
     }
 
@@ -540,8 +553,10 @@ impl PackedLedger {
         let mut ids = BTreeSet::new();
         let mut masses = [0; 5];
         for (mass, &[id, owner]) in masses.iter_mut().zip(pairs.as_chunks::<2>().0) {
-            if !ids.insert(id){return None;}
-            *mass=self.water_mass(id,owner)?;
+            if !ids.insert(id) {
+                return None;
+            }
+            *mass = self.water_mass(id, owner)?;
         }
         let [surface, soil, ground, reach, _] = masses;
         if soil > capacity || ground > aquifer_capacity {

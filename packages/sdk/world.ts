@@ -121,7 +121,13 @@ export type Edit =
 				rootCohesionPa: number;
 				surchargePa: number;
 				porePressurePa?: number;
- groundwater?:{parcel:string;owner:string;areaM2:number;specificYield:number;zeroDepthM:number};
+				groundwater?: {
+					parcel: string;
+					owner: string;
+					areaM2: number;
+					specificYield: number;
+					zeroDepthM: number;
+				};
 			};
 	  }
 	| {
@@ -843,13 +849,23 @@ function prepare(input: Simulation) {
 				);
 				label(a.id, "slope.id");
 				label(a.evidence, "slope.evidence");
-				const g=a.groundwater;
-if(g!==undefined){
-keys(g,"slope.groundwater","parcel owner areaM2 specificYield zeroDepthM");
-requireAt(packed && a.porePressurePa===undefined && [g.areaM2,g.specificYield,g.zeroDepthM].every(Number.isFinite),"slope.groundwater");
-ledgerWords([g.parcel,g.owner]);
-}else requireAt(Number.isFinite(a.porePressurePa),"slope.porePressurePa");
-requireAt(
+				const g = a.groundwater;
+				if (g !== undefined) {
+					keys(
+						g,
+						"slope.groundwater",
+						"parcel owner areaM2 specificYield zeroDepthM",
+					);
+					requireAt(
+						packed &&
+							a.porePressurePa === undefined &&
+							[g.areaM2, g.specificYield, g.zeroDepthM].every(Number.isFinite),
+						"slope.groundwater",
+					);
+					ledgerWords([g.parcel, g.owner]);
+				} else
+					requireAt(Number.isFinite(a.porePressurePa), "slope.porePressurePa");
+				requireAt(
 					a.model === "infinite-slope@1" &&
 						[
 							a.riseM,
@@ -1095,9 +1111,20 @@ requireAt(
 						for (const edit of edits) {
 							if (!("slope" in edit)) continue;
 							const a = edit.slope;
-							const g=a.groundwater;
-const pressure=g?ledger!.porePressure(ledgerWords([g.parcel,g.owner]),new Float64Array([g.areaM2,g.specificYield,g.zeroDepthM,a.verticalDepthM,-gravity])):a.porePressurePa!;
-const [effectiveNormalPa, drivingPa, resistancePa, factor] =
+							const g = a.groundwater;
+							const pressure = g
+								? ledger!.porePressure(
+										ledgerWords([g.parcel, g.owner]),
+										new Float64Array([
+											g.areaM2,
+											g.specificYield,
+											g.zeroDepthM,
+											a.verticalDepthM,
+											-gravity,
+										]),
+									)
+								: a.porePressurePa!;
+							const [effectiveNormalPa, drivingPa, resistancePa, factor] =
 								slopeBalance(
 									new Float64Array([
 										a.riseM,
@@ -1114,7 +1141,7 @@ const [effectiveNormalPa, drivingPa, resistancePa, factor] =
 								);
 							emit({
 								kind: "slopeBalance",
- ...(g?{porePressurePa:pressure,parcel:g.parcel}:{}),
+								...(g ? { porePressurePa: pressure, parcel: g.parcel } : {}),
 								id: a.id,
 								model: a.model,
 								evidence: a.evidence,

@@ -9,6 +9,7 @@ import {
 } from "./application.js";
 import {
 	applyEnergy,
+ canopyShares,
 	createMotion,
 	createParcelLedger,
 	massProperties,
@@ -83,6 +84,7 @@ export type Simulation = Header & {
 	links?: Link[];
 	parcelLedger?: string[];
 	region?: string[];
+ stands?:{anchor:string; trees:string[]}[];
 	solar?: SolarInterval | SolarInterval[];
 };
 export type Assessment = Header & { mode: "assessment"; claim: Claim };
@@ -98,6 +100,7 @@ export type Edit =
 				demandMg: string;
 				densityKgM3: number;
 				dragAreaM2: number;
+ refine?:boolean;
 			};
 	  }
 	| {
@@ -485,7 +488,7 @@ function prepare(input: Simulation) {
 	keys(
 		w,
 		"$",
-		"schemaVersion id profile mode entities modules clock links parcelLedger region solar",
+		"schemaVersion id profile mode entities modules clock links parcelLedger region solar stands",
 	);
 	requireAt(w.mode === "simulation", "mode");
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
@@ -636,7 +639,23 @@ function prepare(input: Simulation) {
 				String,
 			);
 	}
-	const gravity = w.profile === "earth-vacuum@1" ? -9.81 : 0;
+	const stands=new Map<string,BigInt64Array>();
+if(w.stands!==undefined){
+requireAt(Array.isArray(w.stands)&&w.stands.length>0&&dispatch==="fixed","stands");
+const ids=new Set<bigint>();
+for(const stand of w.stands){
+keys(stand,"stand","anchor trees");
+requireAt(typeof stand.anchor==="string"&&initial.parcels&&Object.hasOwn(initial.parcels,stand.anchor)&&!stands.has(stand.anchor),"stand.anchor");
+const trees=ledgerWords(stand.trees);
+canopyShares(trees,new BigInt64Array(4));
+for(let i=0;i<trees.length;i+=3){
+requireAt(!ids.has(trees[i]),"stand.id");
+ids.add(trees[i]);
+}
+stands.set(stand.anchor,trees);
+}
+}
+const gravity = w.profile === "earth-vacuum@1" ? -9.81 : 0;
 	const config = freeze({
 		definition: w,
 		initial,
@@ -702,14 +721,14 @@ function prepare(input: Simulation) {
 				keys(
 					a,
 					"edit.canopy",
-					"parcels rainMg capacityMg coverPpm demandMg densityKgM3 dragAreaM2",
+					"parcels rainMg capacityMg coverPpm demandMg densityKgM3 dragAreaM2 refine",
 				);
 				requireAt(
 					packed &&
 						Array.isArray(a.parcels) &&
 						a.parcels.length === 12 &&
 						Number.isFinite(a.densityKgM3) &&
-						Number.isFinite(a.dragAreaM2),
+						Number.isFinite(a.dragAreaM2)&&(a.refine===undefined||typeof a.refine==="boolean"&&(!a.refine||stands.has(a.parcels[10]))),
 					"edit.canopy",
 				);
 				continue;
@@ -810,7 +829,7 @@ function prepare(input: Simulation) {
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: Array.isArray(solar)
+			revision: stands.size?"9":Array.isArray(solar)
 				? "8"
 				: solar
 					? "7"
@@ -914,7 +933,12 @@ function prepare(input: Simulation) {
 										retainedMg,
 										impulseMicroNs,
 									});
-									return Array.from({ length: (net.length - 8) / 22 }, (_, i) =>
+									if(a.refine){
+const trees=stands.get(a.parcels[10])!;
+const shares=canopyShares(trees,net.subarray(4,8));
+emit({kind:"canopyShares",anchor:a.parcels[10],rows:Array.from(shares,String)});
+}
+return Array.from({ length: (net.length - 8) / 22 }, (_, i) =>
 										Array.from(net.subarray(8 + 22 * i, 30 + 22 * i), String),
 									);
 								}

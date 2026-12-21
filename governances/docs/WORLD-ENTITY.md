@@ -331,6 +331,21 @@ pairs of zero-based body indices with i < j. Generations must be unique
 and nonzero. Output contains one flag per region then one owner per pair.
 Low-level callers supply adjacent frames and match body rows themselves.
 
+### Exact rest in free flight
+
+The Rust motion buffer validates and integrates every replacement before
+commit. When at most one quarter of rows have nonzero linear velocity,
+angular velocity or vertical acceleration, it retains their indices.
+On subsequent ticks without bed inputs, it integrates those rows and
+copies the rest. A wholly stationary buffer can reuse its committed slice.
+A failed replacement cannot publish a new index. There is no speed cutoff.
+
+This optimization is internal. No action is required from the caller.
+Gravity keeps an object active even at the top of its arc. Bed inputs
+always take the full validation path. A stationary body can still exchange
+heat. The world clock, observers and frame publication continue normally.
+No contact island or remote region is suspended.
+
 ## Representation ownership in Rust
 
 The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable parcel of physical inventory independently of its discretization. A parcel has one owner and one representation at a time. The owner and model revision are nonzero registry keys supplied by the caller. Resolution is expressed in micrometers. A conversion can change the owner, representation, sample count and resolution together.

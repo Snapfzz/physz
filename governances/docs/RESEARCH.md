@@ -855,3 +855,27 @@ Run bun run candidate. Sample checks cannot establish continuous numerical
 robustness. Keep experimental pending independent review, large-coordinate
 tests, pair inflation and memory measurements. Spatial maintainers revisit
 in 2027 Q1. Use the full active simulation regardless of query results.
+
+## 2026-12-21 · F76 · Exact rest in persistent flight buffers
+
+Retain the scalar flight law. Unlike the connected-component scheduling
+discussed in the resident contact review above, this optimization reuses
+only a fixed point of the unforced translation and rotation step. Every
+nonzero velocity, spin or acceleration stays active. No contact sleep
+threshold or new physical approximation is introduced. The 25% dispatch
+cutoff is a provisional performance choice, not a physical parameter.
+
+[Protocol](../../benchmarks/rest-profile.rs) at b9772d4, candidate 565c52d,
+[raw samples](../../benchmarks/results/rest-v1-565c52d.json) on gumpbox-dev.
+Build with `cargo build --locked -p physz-core --release --example rest-profile`.
+Run `/usr/bin/time -l target/release/examples/rest-profile 16`, also with
+0 (all resting) and 1 (all active). Use 65,536 rows, 60 Hz, one initialization,
+five warmups and 30 stage/commit samples. Check all final components bitwise
+against 37 scalar steps outside timing. Peak RSS includes verification.
+The mixed median fell from 792729 to 196520.5 ns. The fully active median
+was 1407041.5 then 1397646 ns. Fully resting samples hit clock resolution,
+so no speedup ratio is supported. Excludes WASM copies, frame construction,
+bed contacts and rendering. Single-process runs do not establish a general
+latency guarantee. The [shared rows](../../benchmarks/fixtures/rest-v1.txt)
+check Rust, WASM and C. Revisit with independent review in 2027 Q1 or before
+adding any new motion input. Revert to full stepping if parity fails.

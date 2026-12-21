@@ -495,3 +495,16 @@ and replay passed for each configuration. Each owner pair transferred 60 mg
 net over six ticks. Visibility here means issuing sphere overlap queries.
 Tree counts represent canopy shares. No renderer, distributed worker,
 million-body throughput or field calibration claim follows.
+
+## 2026-12-21 · F84 / REGION-6 · Ridge refinement
+
+Baseline 91f542f. Before running, fix an eastward transect with a 3 m
+step at 4 m, a horizontal 1 m² receiver at zero and direct irradiance
+500 W/m². At 1 Hz sweep 33 prescribed slopes from 80/128 to 112/128
+inclusive in steps of 1/128. The continuous ridge blocks through 96/128.
+Centre sampling moves the first high cell face half a spacing west.
+At 1, 0.5, 0.25 and 0.125 m spacing the analytic raster cutoff is
+3/(4 − spacing/2). Require first light on ticks 31, 24, 21 and 19
+respectively versus continuous tick 18. Require direct energy within
+1e-10 J of the raster reference and strictly decreasing classification
+error. Exclude diffuse light, atmosphere and finite solar disk effects.

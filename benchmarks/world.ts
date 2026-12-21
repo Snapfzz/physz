@@ -1833,3 +1833,30 @@ for (const trees of [1, 16, 128]) {
 		}
 	}
 }
+
+for (const [index,spacingM] of [1,0.5,0.25,0.125].entries()){
+const width=8/spacingM+1;
+const heightsM=Array.from({length:width},(_,i)=>i*spacingM>=4?3:0);
+const solar=Array.from({length:33},(_,i)=>{
+const norm=Math.hypot(128,80+i);
+return {...day,startUnixS:i,endUnixS:i+1,areaM2:1,albedo:0,outgoingWm2:0,diffuseHorizontalWm2:0,width,spacingM,heightsM,towardSunENU:[128/norm,0,(80+i)/norm] as [number,number,number]};
+});
+const definition:Simulation={...irradiated,clock:{hz:1,dispatch:"fixed"},solar};
+const app=createWorld(definition);
+try{
+const frames:Frame[]=[];
+const firstLight=[31,24,21,19][index];
+let errors=0;
+for(let tick=1;tick<=33;tick++){
+const frame=app.step();
+const {directJ}=frame.events[0].event as {directJ:number};
+const slope=(79+tick)/128;
+const expected=tick<firstLight?0:500*Math.sin(Math.atan(slope));
+assert(Math.abs(directJ-expected)<1e-10);
+if((directJ>0)!==(tick>=18))errors++;
+frames.push(frame);
+}
+assert.equal(errors,firstLight-18);
+verifyWorldReplay(definition,app.recording(),frames);
+}finally{app.dispose();}
+}

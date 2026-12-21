@@ -133,7 +133,7 @@ impl Motion {
             if active.is_empty() {
                 self.reuse = true;
                 self.staged = true;
-                return Some(source);
+                return Some(&self.committed);
             }
             self.candidate.clear();
             self.candidate.extend_from_slice(source);

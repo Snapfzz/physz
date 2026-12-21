@@ -7,6 +7,7 @@ import {
 	type Value,
 	verifyReplay,
 } from "./application.js";
+import { assessClaim, type Claim } from "./evidence.js";
 import {
 	applyEnergy,
 	bedFloor,
@@ -28,7 +29,6 @@ import {
 	thermalProperties,
 	wakeRegions,
 } from "./shared.js";
-import { assessClaim, type Claim } from "./evidence.js";
 
 type Vec = [number, number, number];
 type Quaternion = [number, number, number, number];

@@ -1,6 +1,6 @@
 import type { ObservationRule, Plugin } from "./application.js";
-import { observedElevation, solveBasin, storageBalance } from "./shared.js";
 import { assessScene } from "./scene.js";
+import { observedElevation, solveBasin, storageBalance } from "./shared.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
 	if (!ok) throw RangeError("Invalid " + name);

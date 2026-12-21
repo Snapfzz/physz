@@ -23,22 +23,51 @@ impl Slope {
     /// Surcharge is a vertical load per horizontal area. Pressure is gauge
     /// pressure on the slip plane. Loss of compressive contact is unresolved.
     pub fn evaluate(self, gravity: f64, pressure_pa: f64) -> Option<Balance> {
-        if [gravity,self.rise_m,self.run_m,self.vertical_depth_m,self.bulk_density_kg_m3]
-            .iter().any(|x|!x.is_finite()||*x<=0.0)
-            || [pressure_pa,self.cohesion_pa,self.root_cohesion_pa,self.surcharge_pa]
-                .iter().any(|x|!x.is_finite()||*x<0.0)
-            || !(0.0..90.0).contains(&self.friction_deg) {
+        if [
+            gravity,
+            self.rise_m,
+            self.run_m,
+            self.vertical_depth_m,
+            self.bulk_density_kg_m3,
+        ]
+        .iter()
+        .any(|x| !x.is_finite() || *x <= 0.0)
+            || [
+                pressure_pa,
+                self.cohesion_pa,
+                self.root_cohesion_pa,
+                self.surcharge_pa,
+            ]
+            .iter()
+            .any(|x| !x.is_finite() || *x < 0.0)
+            || !(0.0..90.0).contains(&self.friction_deg)
+        {
             return None;
         }
-        let length=self.rise_m.hypot(self.run_m);
-        let cosine=self.run_m/length;
-        let sine=self.rise_m/length;
-        let vertical=self.bulk_density_kg_m3*gravity*self.vertical_depth_m+self.surcharge_pa;
-        let effective_normal_pa=vertical*cosine*cosine-pressure_pa;
-        let driving_pa=vertical*cosine*sine;
-        let resistance_pa=self.cohesion_pa+self.root_cohesion_pa+effective_normal_pa*self.friction_deg.to_radians().tan();
-        let factor=resistance_pa/driving_pa;
-        if !factor.is_finite() || !effective_normal_pa.is_finite() || effective_normal_pa<=0.0 || !driving_pa.is_finite() || driving_pa<=0.0 {return None;}
-        Some(Balance{effective_normal_pa,driving_pa,resistance_pa,factor})
+        let length = self.rise_m.hypot(self.run_m);
+        let cosine = self.run_m / length;
+        let sine = self.rise_m / length;
+        let vertical =
+            self.bulk_density_kg_m3 * gravity * self.vertical_depth_m + self.surcharge_pa;
+        let effective_normal_pa = vertical * cosine * cosine - pressure_pa;
+        let driving_pa = vertical * cosine * sine;
+        let resistance_pa = self.cohesion_pa
+            + self.root_cohesion_pa
+            + effective_normal_pa * self.friction_deg.to_radians().tan();
+        let factor = resistance_pa / driving_pa;
+        if !factor.is_finite()
+            || !effective_normal_pa.is_finite()
+            || effective_normal_pa <= 0.0
+            || !driving_pa.is_finite()
+            || driving_pa <= 0.0
+        {
+            return None;
+        }
+        Some(Balance {
+            effective_normal_pa,
+            driving_pa,
+            resistance_pa,
+            factor,
+        })
     }
 }

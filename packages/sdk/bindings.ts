@@ -18,7 +18,7 @@ import {
 	SuspendedBag,
 	schedule,
 	slope_balance,
- solar_tick,
+	solar_tick,
 	sphere_pairs,
 	sweep_sphere,
 	thermal_pair,
@@ -225,4 +225,5 @@ export const canopySway: (
 	damping: number,
 	hz: number,
 ) => Float64Array = canopy_sway;
-export const slopeBalance:(values:Float64Array)=>Float64Array=slope_balance;
+export const slopeBalance: (values: Float64Array) => Float64Array =
+	slope_balance;

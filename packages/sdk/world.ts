@@ -523,7 +523,10 @@ function prepare(input: Simulation) {
 		for (const change of changes) {
 			if (change && typeof change === "object" && "exchanges" in change) {
 				keys(change, "edit", "exchanges");
-				requireAt(schedule && Array.isArray(change.exchanges), "edit.exchanges");
+				requireAt(
+					schedule && Array.isArray(change.exchanges),
+					"edit.exchanges",
+				);
 				batches.push(change.exchanges);
 			} else edits.push(change);
 		}

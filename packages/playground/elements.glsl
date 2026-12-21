@@ -38,12 +38,12 @@ vec3 lake(vec2 p,float x){
 
 vec3 hearth(vec2 p,float x){
   vec3 col=texture2D(embers,vec2(x,p.y)).rgb;
-  vec2 q=p-vec2(0.,.215);
+  vec2 q=p-vec2(0.,.155);
   float h=q.y/(.17+.64*sqrt(power));
   float glow=power*exp(-5.*length(q));
   col*=.68+.46*power;
   col+=vec3(.55,.17,.025)*glow;
-  if(power>0. && h>0. && h<1.3 && abs(q.x)<.58){
+  if(power>0. && h>0. && h<1.3 && abs(q.x)<.75){
     vec2 uv=vec2(q.x*6.,h*2.8-t*2.6);
     float bend=(fbm(uv*.78)-.5)*(.24+motion)*h;
     float density=0.;
@@ -54,7 +54,7 @@ vec3 hearth(vec2 p,float x){
       float edge=length(vec3((q.x+bend)*2.55,h,z));
       density+=smoothstep(.0,.19,n*1.5-.16-edge);
     }
-    density*=sqrt(power)*smoothstep(.0,.095,h)*(1.-smoothstep(.72,1.3,h));
+    density*=(1.-smoothstep(.42,.7,abs(q.x)))*sqrt(power)*smoothstep(.01,.22,h+.15*(noise(p*26.)-.5)+.09*col.r)*(1.-smoothstep(.72,1.3,h));
     vec3 light=vec3(1.)-exp(-vec3(5.,1.12,.19)*density);
     col=1.-(1.-col)*(1.-light);
   }

@@ -4,6 +4,8 @@ Workspace 0.0.1 · [Foundations implementation checklist](FOUNDATIONS.md) · [Re
 
 ## Vision
 
+The visual ambition is photorealistic materials and motion, cinematic composition and light, and hyperrealistic close-ups that reveal effects such as evaporation or surface deformation. A renderer should preserve scale and continuity across frames. Changing the camera, exposure or level of detail must preserve the underlying simulation and replay. Headless use remains a first-class path.
+
 PhysZ aims to make the physical rules of a world portable, programmable and testable. An application should be able to describe a world once, run it interactively or headlessly, and explain why a physical outcome followed from its inputs. A game, a science lesson, a simulation service and a novel can share the same definitions of materials, units and laws.
 
 A world evolves from its initial conditions, laws and physical inputs. Observers may describe the result at different scales without changing that evolution. [ADR-004](../adrs/ADR-004-observed-phenomena.md) defines the boundary.

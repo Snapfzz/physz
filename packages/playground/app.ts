@@ -1,5 +1,5 @@
-import {show} from "./renderer.ts";
 import { loss } from "./model.ts";
+import { show } from "./renderer.ts";
 import { sample as advance } from "./runtime.ts";
 
 const $ = (id: string) => {
@@ -91,7 +91,7 @@ function draw() {
 		"points",
 		trace.map((v, i) => `${i},${105 - v}`).join(" "),
 	);
-	show("camp",elapsed+fraction,power,62,kg,c);
+	show("camp", elapsed + fraction, power, 62, kg, c);
 }
 $("play").onclick = () => {
 	running = !running;
@@ -115,7 +115,10 @@ function frame(now: number) {
 			const n = Math.floor(fraction);
 			fraction -= n;
 			tick(n);
-		} else {const {kg,c}=samples[selector.selectedIndex];show("camp",elapsed+fraction,number("power"),62,kg,c);}
+		} else {
+			const { kg, c } = samples[selector.selectedIndex];
+			show("camp", elapsed + fraction, number("power"), 62, kg, c);
+		}
 	}
 	last = now;
 	requestAnimationFrame(frame);

@@ -1,4 +1,4 @@
-import {show} from "./renderer.ts";
+import { show } from "./renderer.ts";
 import { sample } from "./runtime.ts";
 
 const element = (id: string) => {
@@ -18,7 +18,7 @@ const make = (power: number, motion: number) => ({
 	c: 20,
 	energy: 0,
 	seconds: 0,
-	
+
 	speed: 1,
 	playing: !matchMedia("(prefers-reduced-motion: reduce)").matches,
 });
@@ -41,7 +41,7 @@ function render() {
 	text("play", active.playing ? "Pause" : "Play");
 	(element("play") as HTMLButtonElement).disabled = water && !kg;
 	canvas.style.opacity = String(water && !kg ? 0 : 1);
-	show(key,seconds,power,motion,kg,c);
+	show(key, seconds, power, motion, kg, c);
 }
 function controls() {
 	text("watts", `${active.power} W`);
@@ -77,7 +77,7 @@ function reset() {
 	Object.assign(active, {
 		seconds: 0,
 		energy: 0,
-		
+
 		c: 20,
 		kg: active.amount,
 	});
@@ -107,7 +107,7 @@ function frame(now: number) {
 	last = now;
 	if (active.playing && !document.hidden) {
 		const seconds = dt * active.speed;
-		
+
 		active.seconds += seconds;
 		if (key === "water") {
 			Object.assign(active, sample(active, active.power, 20, seconds));
@@ -122,4 +122,4 @@ frameId = requestAnimationFrame(frame);
 window.addEventListener("pagehide", (event) => {
 	if (event.persisted) return;
 	cancelAnimationFrame(frameId);
-	});
+});

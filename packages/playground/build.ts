@@ -17,11 +17,18 @@ for (const [name, entry, template] of [
 	if (!build.success) throw new AggregateError(build.logs);
 	const page = await Bun.file(`${dir}/${template}.html`).text();
 	let code = await build.outputs[0].text();
-	for (const name of ["embers","alpine"]) {
- const marker="plate:"+name;
- if(code.includes(marker)) code=code.replaceAll(marker,"data:image/png;base64,"+Buffer.from(await Bun.file(dir+"/"+name+".png").arrayBuffer()).toString("base64"));
- }
- for (const asset of ["shot", "glove", "heavybag"]) {
+	for (const name of ["embers", "alpine"]) {
+		const marker = "plate:" + name;
+		if (code.includes(marker))
+			code = code.replaceAll(
+				marker,
+				"data:image/png;base64," +
+					Buffer.from(
+						await Bun.file(dir + "/" + name + ".png").arrayBuffer(),
+					).toString("base64"),
+			);
+	}
+	for (const asset of ["shot", "glove", "heavybag"]) {
 		const token = "bob:" + asset;
 		if (code.includes(token))
 			code = code.replaceAll(
@@ -38,7 +45,7 @@ for (const [name, entry, template] of [
 		["LICENSE", "dist/sdk/THIRD_PARTY_NOTICES"].map((f) => Bun.file(f).text()),
 	);
 	const notice = await Bun.file("node_modules/three/LICENSE").text();
-await Bun.write(
+	await Bun.write(
 		`dist/${name}.html`,
 		page.replace(
 			"<!-- app -->",

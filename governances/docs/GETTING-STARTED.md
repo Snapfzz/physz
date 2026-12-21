@@ -8,7 +8,7 @@ Use a checkout of the repository and run commands from its root. The web build r
 
 Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/elements.html` locally in a WebGL 2 browser. Select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
 
-Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). The [Three.js shader](../../packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, embers, waves and reflections. The ocean view is a visual metaphor for a small sample. Surface motion runs on a separate presentation clock. These effects do not predict combustion or fluid dynamics.
+Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). The [Three.js shader](../../packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, waves and reflections over static AI-generated backgrounds (embers.png and alpine.png). The lake illustrates a small sample at an exaggerated scale. Motion follows simulation time. These effects do not predict combustion or fluid dynamics.
 
 ## Campfire playground
 

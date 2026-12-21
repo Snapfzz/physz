@@ -36,6 +36,14 @@ assert.equal(saturation.length, 5);
 for (const profile of ["water@1", "water@2"] as const) {
 	let passed = true;
 	const boiled = heat.sample({ kg: 1, c: 100 }, 800, 20, 564, profile);
+	console.log(
+		JSON.stringify({
+			protocol: "sdk-boiling-v1",
+			profile,
+			temperatureC: boiled.c,
+			remainingKg: boiled.kg,
+		}),
+	);
 	assert.equal(boiled.c, 100);
 	assert(Math.abs(225.6 / (1 - boiled.kg) / saturation[4][2] - 1) <= 0.0005);
 	for (const watts of [0, 1000]) {

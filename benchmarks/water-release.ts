@@ -16,10 +16,27 @@ export function verifyWaterSamples(stdout: string) {
 		"water@2/0",
 		"water@2/1000",
 	]);
+	const boiling = new Set(["water@1", "water@2"]);
 	const failed = new Set<string>();
 	for (const line of stdout.split("\n")) {
 		if (!line.startsWith("{")) continue;
 		const sample = JSON.parse(line);
+		if (sample.protocol === "sdk-boiling-v1") {
+			const { profile, remainingKg, temperatureC } = sample;
+			assert(boiling.delete(profile), "Unexpected boiling sample");
+			assert(
+				Number.isFinite(remainingKg) && remainingKg > 0 && remainingKg < 1,
+				"Invalid remaining mass",
+			);
+			const latentKJPerKg =
+				((800 - 5 * (100 - 20)) * 564) / 1000 / (1 - remainingKg);
+			if (
+				temperatureC !== 100 ||
+				Math.abs(latentKJPerKg / rows[4][2] - 1) > 0.0005
+			)
+				failed.add(profile);
+			continue;
+		}
 		if (sample.protocol !== "sdk-water-v1") continue;
 		const { profile, watts, capacitiesJPerKgK, errors, failures } = sample;
 		assert(
@@ -49,5 +66,6 @@ export function verifyWaterSamples(stdout: string) {
 		if (missed.length) failed.add(profile);
 	}
 	assert.equal(pending.size, 0, "Incomplete SDK water samples");
+	assert.equal(boiling.size, 0, "Incomplete boiling samples");
 	return failed;
 }

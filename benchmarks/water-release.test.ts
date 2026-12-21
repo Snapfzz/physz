@@ -12,9 +12,30 @@ test("rescore water traces and reject missing, duplicate or inconsistent evidenc
 			failures: [] as number[],
 		})),
 	);
+	const boiling = ["water@1", "water@2"].map((profile) => ({
+		protocol: "sdk-boiling-v1",
+		profile,
+		remainingKg: 0.9,
+		temperatureC: 100,
+	}));
 	const check = () =>
-		verifyWaterSamples(samples.map((row) => JSON.stringify(row)).join("\n"));
+		verifyWaterSamples(
+			[...boiling, ...samples].map((row) => JSON.stringify(row)).join("\n"),
+		);
 	expect(check().size).toBe(0);
+	const last = boiling.pop()!;
+	expect(check).toThrow(/Incomplete boiling/);
+	boiling.push(last, last);
+	expect(check).toThrow(/Unexpected boiling/);
+	boiling.pop();
+	last.remainingKg = 1;
+	expect(check).toThrow(/mass/);
+	last.remainingKg = 0.91;
+	expect([...check()]).toEqual(["water@2"]);
+	last.remainingKg = 0.9;
+	last.temperatureC = 99;
+	expect([...check()]).toEqual(["water@2"]);
+	last.temperatureC = 100;
 	samples[0].capacitiesJPerKgK[3] = 4184;
 	expect(check).toThrow(/residual/);
 	samples[0].errors[3] = 4184 / 4208 - 1;

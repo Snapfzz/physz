@@ -335,7 +335,9 @@ for the separate enthalpy check. Use the SDK suite for composition and
 vaporization. The SDK suite measures both profiles through WASM. For a 1 kg sample
 in 0 °C air, infer capacity from one second of cooling and heating at
 each 10 K midpoint. Sum both band contributions per 20 K interval and
-compare with NIST saturation enthalpy. The sdk-water-v1 report records
+compare with NIST saturation enthalpy. The sdk-boiling-v1 record preserves the endpoint temperature and remaining
+mass once per profile. Replay computes latent heat from the 225.6 kJ
+surplus and rejects missing or duplicate endpoints. The sdk-water-v1 report records
 signed relative errors in ascending temperature order. The legacy failure
 at 80–100 °C is a regression expectation. The strict `bun run water:check` rebuilds the SDK and
 requires passing results in Rust, standalone TypeScript and SDK/WASM.

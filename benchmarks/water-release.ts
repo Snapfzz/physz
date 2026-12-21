@@ -69,3 +69,46 @@ export function verifyWaterSamples(stdout: string) {
 	assert.equal(boiling.size, 0, "Incomplete boiling samples");
 	return failed;
 }
+
+export function verifyWaterIntervals(stdout: string) {
+	const expected = new Map<string, number>();
+	for (const [fixture, file, count] of [
+		["isobar", "water-1atm-v2", 10],
+		["saturation", "water-nist5078-v1", 5],
+	] as const) {
+		const rows = readFileSync("benchmarks/fixtures/" + file + ".txt", "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => line.split(/\s+/).map(Number));
+		assert.equal(rows.length, count);
+		for (let i = 1; i < count; i++) {
+			const [a, h] = rows[i - 1],
+				[b, k] = rows[i];
+			expected.set(JSON.stringify([fixture, 1000, a, b]), 1000 * (k - h));
+			expected.set(JSON.stringify([fixture, 0, b, a]), 1000 * (h - k));
+		}
+	}
+	for (const line of stdout.split("\n")) {
+		if (!line.startsWith("{")) continue;
+		const r = JSON.parse(line);
+		if (r.protocol !== "sdk-interval-v1") continue;
+		assert.equal(r.profile, "water@2");
+		const key = JSON.stringify([r.fixture, r.watts, r.startC, r.endC]);
+		const reference = expected.get(key);
+		assert(reference !== undefined, "Unexpected interval " + key);
+		expected.delete(key);
+		assert(
+			Number.isFinite(r.energy256J) && Number.isFinite(r.energy512J),
+			"Missing energy",
+		);
+		assert(
+			Math.abs(r.energy512J / reference - 1) <= 0.005,
+			"Energy mismatch " + key,
+		);
+		assert(
+			Math.abs(r.energy256J / r.energy512J - 1) < 1e-5,
+			"Refinement mismatch " + key,
+		);
+	}
+	assert.equal(expected.size, 0, "Incomplete interval coverage");
+}

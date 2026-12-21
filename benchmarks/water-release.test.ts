@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { verifyWaterSamples } from "./water-release.ts";
+import { readFileSync } from "node:fs";
+import { verifyWaterIntervals, verifyWaterSamples } from "./water-release.ts";
 
 test("rescore water traces and reject missing, duplicate or inconsistent evidence", () => {
 	const samples = ["water@1", "water@2"].flatMap((profile) =>
@@ -46,4 +47,26 @@ test("rescore water traces and reject missing, duplicate or inconsistent evidenc
 	expect(check).toThrow(/Incomplete/);
 	samples.push(samples[1]);
 	expect(check).toThrow(/Unexpected/);
+});
+
+test("replay all directed energy intervals and reject corrupted evidence", () => {
+	const records = readFileSync(
+		"benchmarks/results/sdk-interval-v1-d5e466a.jsonl",
+		"utf8",
+	)
+		.trim()
+		.split("\n");
+	const [first, ...rest] = records;
+	const check = (replacement: string) =>
+		verifyWaterIntervals([replacement, ...rest].join("\n"));
+	const sample = JSON.parse(first);
+	check(first);
+	expect(() => check("")).toThrow(/Incomplete/);
+	expect(() => check(rest[0])).toThrow(/Unexpected/);
+	expect(() =>
+		check(JSON.stringify({ ...sample, energy512J: -sample.energy512J })),
+	).toThrow(/Energy mismatch/);
+	expect(() =>
+		check(JSON.stringify({ ...sample, energy256J: sample.energy512J * 1.001 })),
+	).toThrow(/Refinement/);
 });

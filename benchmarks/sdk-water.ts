@@ -123,7 +123,20 @@ for (const rows of [isobar, saturation]) {
 				return (sum * low) / n;
 			};
 			const energy = integrate(512);
-			assert(Math.abs(integrate(256) / energy - 1) < 0.00001);
+			const coarse = integrate(256);
+			console.log(
+				JSON.stringify({
+					protocol: "sdk-interval-v1",
+					profile: "water@2",
+					fixture: rows === isobar ? "isobar" : "saturation",
+					watts,
+					startC: c,
+					endC: target,
+					energy256J: coarse,
+					energy512J: energy,
+				}),
+			);
+			assert(Math.abs(coarse / energy - 1) < 0.00001);
 			const error = energy / (1000 * (endH - h)) - 1;
 			assert(Math.abs(error) <= 0.005);
 			errors.push(error);

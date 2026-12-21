@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { verifySolarRelease } from "./solar-release.ts";
-import { verifyWaterSamples } from "./water-release.ts";
+import { verifyWaterIntervals, verifyWaterSamples } from "./water-release.ts";
 
 const waterOnly = process.argv.includes("--water-only");
 const checks = {
@@ -62,7 +62,7 @@ ${stdout}${stderr}
 	);
 	for (const line of stdout.split("\n")) {
 		if (
-			/^\{"protocol":"(sdk-water-v1|sdk-boiling-v1|solar-timing-v1|surfrad-closure-v1|model-review-v1)"/.test(
+			/^\{"protocol":"(sdk-water-v1|sdk-boiling-v1|sdk-interval-v1|solar-timing-v1|surfrad-closure-v1|model-review-v1)"/.test(
 				line,
 			)
 		)
@@ -75,6 +75,12 @@ ${stdout}${stderr}
 			"water@2": /^SDK saturation passed water@2$/m.test(stdout),
 			fullIntervals: /^SDK full intervals passed water@2$/m.test(stdout),
 		};
+		try {
+			verifyWaterIntervals(stdout);
+		} catch (error) {
+			console.error(error);
+			properties.fullIntervals = false;
+		}
 		try {
 			const failedProfiles = verifyWaterSamples(stdout);
 			for (const key of ["water@1", "water@2"] as const)

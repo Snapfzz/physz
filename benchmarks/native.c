@@ -26,6 +26,22 @@ static void *foreign_bag(void *handle) {
     return NULL;
 }
 
+static void check_canopy_shares(void) {
+    FILE *file=fopen("benchmarks/fixtures/canopy-shares-v1.txt","r");
+    assert(file);
+    int64_t words[28], out[15]={-1};
+    for(int i=0;i<28;i++) assert(fscanf(file,"%" SCNd64,&words[i])==1);
+    fclose(file);
+    assert(physz_v1_canopy_shares(words,9,words+9,NULL,15)==PHYSZ_POINTER);
+    assert(physz_v1_canopy_shares(words,8,words+9,out,15)==PHYSZ_PRESET);
+    assert(physz_v1_canopy_shares(words,9,words+9,out,14)==PHYSZ_SHORT_BUFFER && out[0]==-1);
+    assert(physz_v1_canopy_shares(words,9,words+9,out,15)==PHYSZ_OK);
+    assert(memcmp(out,words+13,sizeof out)==0);
+    words[3]=words[0];
+    assert(physz_v1_canopy_shares(words,9,words+9,out,15)==PHYSZ_STEP);
+    assert(memcmp(out,words+13,sizeof out)==0);
+}
+
 static void check_canopy(void) {
     int64_t initial[101]={0}, plan[140], state[16], receipt[120];
     const int64_t input[16]={1,7,2,7,3,7,4,7,5,7,6,7,150,100,600000,10};
@@ -640,6 +656,7 @@ int main(void) {
     check_lowered_bed();
     check_confluence();
     check_canopy();
+    check_canopy_shares();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);
     double v[12], out[5];

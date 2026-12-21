@@ -357,6 +357,41 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_canopy_shares(
+        trees: *const i64,
+        length: u32,
+        totals: *const [i64; 4],
+        out: *mut i64,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(trees)?;
+            check(totals)?;
+            if length == 0 || !length.is_multiple_of(3) {
+                return Err(Error::Preset);
+            }
+            let required = (length / 3).checked_mul(5).ok_or(Error::Limit)?;
+            if required as usize > isize::MAX as usize / 8 {
+                return Err(Error::Limit);
+            }
+            if capacity < required {
+                return Err(Error::Short);
+            }
+            check(out)?;
+            // SAFETY: caller supplies length input words and four totals.
+            let trees = unsafe { std::slice::from_raw_parts(trees, length as usize) };
+            let totals = unsafe { totals.read() };
+            let shares = physz_core::canopy::refine(trees, &totals).ok_or(Error::Step)?;
+            if shares.len() != required as usize {
+                return Err(Error::Internal);
+            }
+            // SAFETY: capacity covers five words per tree.
+            unsafe { out.copy_from_nonoverlapping(shares.as_ptr(), shares.len()) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_ledger_canopy(
         id: u64,
         words: *const [i64; 16],

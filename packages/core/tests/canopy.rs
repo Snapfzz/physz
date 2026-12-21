@@ -90,9 +90,14 @@ fn air_and_fixed_support_share_one_impulse() {
 #[test]
 fn stand_shares_preserve_signed_totals_and_identity() {
     use physz_core::canopy::refine;
-    let trees = [7, 1, 0, 9, 1, 1, 12, 0, 2];
-    let totals = [101, i64::MIN, 5, -7];
-    let shares = refine(&trees, &totals).unwrap();
+    let fixture: Vec<i64> = include_str!("../../../benchmarks/fixtures/canopy-shares-v1.txt")
+        .split_whitespace()
+        .map(|word| word.parse().unwrap())
+        .collect();
+    let (trees, rest) = fixture.split_at(9);
+    let (totals, expected) = rest.split_at(4);
+    let shares = refine(trees, totals).unwrap();
+    assert_eq!(shares, expected);
     let rows = shares.as_chunks::<5>().0;
     assert_eq!(rows[0], [7, 50, 0, 0, 0]);
     assert_eq!(rows[1][0], 9);
@@ -106,7 +111,7 @@ fn stand_shares_preserve_signed_totals_and_identity() {
         &[1, 1],
         &[1, 1, i64::MAX, 2, 1, 1],
     ] {
-        assert!(refine(bad, &totals).is_none());
+        assert!(refine(bad, totals).is_none());
     }
 }
 

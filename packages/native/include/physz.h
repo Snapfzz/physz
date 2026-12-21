@@ -64,6 +64,11 @@ PhysZStatus physz_v1_ledger_detach(PhysZHandle id, const int64_t ids[4], double 
    run m, friction, gravity m/s2. Output = dx, dy in um then one commit row. */
 PhysZStatus physz_v1_ledger_slide(PhysZHandle id, const int64_t ids[3],
     const double plane[4], uint32_t hz, int64_t out[24]);
+/* Triples of ascending tree ID, water weight and drag weight. totals =
+   retained mg and signed XYZ impulse in micro N s. Output repeats ID and
+   four allocated values per tree. Both lengths count int64_t words. */
+PhysZStatus physz_v1_canopy_shares(const int64_t *trees, uint32_t length,
+    const int64_t totals[4], int64_t *out, uint32_t capacity);
 /* Read-only proposal. Six (parcel, owner) pairs for cloud, canopy water,
    ground, vapor, air and support, then rain mg, capacity mg, cover ppm,
    evaporation demand mg. Air density kg/m3, drag area m2. Optional crowns

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+	canopyShares,
 	createMotion,
 	createParcelLedger,
 	entityProviders,
@@ -1715,6 +1716,22 @@ try {
 	forest.dispose();
 }
 
+{
+	const words = BigInt64Array.from(
+		readFileSync("benchmarks/fixtures/canopy-shares-v1.txt", "utf8")
+			.trim()
+			.split(/\s+/)
+			.map(BigInt),
+	);
+	const trees = words.slice(0, 9);
+	const totals = words.slice(9, 13);
+	const shares = canopyShares(trees, totals);
+	assert.deepEqual(shares, words.slice(13));
+	for (const [i, total] of totals.entries())
+		assert.equal(shares[i + 1] + shares[i + 6] + shares[i + 11], total);
+	trees[3] = trees[0];
+	assert.throws(() => canopyShares(trees, totals), /Invalid canopy shares/);
+}
 const stand = { anchor: "6", trees: "7 1 1 9 3 3".split(" ") };
 const wooded = { ...canopyWorld, stands: [stand] };
 assert.throws(

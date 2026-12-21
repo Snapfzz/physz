@@ -861,7 +861,11 @@ try {
 	assert.equal(counts.droplets, 1000000n);
 	assert.equal(counts.cells, 0n);
 	const converted = coupled.step([{ convert }]);
-	assert.deepEqual(coupled.parcelCounts(), { ...counts, droplets: 0n, cells: 64n });
+	assert.deepEqual(coupled.parcelCounts(), {
+		...counts,
+		droplets: 0n,
+		cells: 64n,
+	});
 	assert.equal(counts.droplets, 1000000n);
 	assert.deepEqual(converted.events, [
 		{

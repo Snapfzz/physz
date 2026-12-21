@@ -70,3 +70,24 @@ fn relaxation() {
         }
     }
 }
+
+#[test]
+fn saturated_water_reference() {
+    use physz_thermal::Water;
+    let table: Vec<_> = include_str!("../../../benchmarks/fixtures/water-nist5078-v1.txt")
+        .lines().map(|line| {
+            let mut row = line.split_whitespace().map(|s| s.parse::<f64>().unwrap());
+            [row.next().unwrap(), row.next().unwrap(), row.next().unwrap()]
+        }).collect();
+    assert_eq!(table.len(), 5);
+    for segment in table.windows(2) {
+        let [celsius,h, _] = segment[1];
+        let reference = 1000. * (h-segment[0][1]) / (celsius-segment[0][0]);
+        let cooled = Water {kg:1., celsius}.advance(0.,0.,100.).unwrap();
+        let capacity = 500. / (celsius/cooled.celsius).ln();
+        assert!((capacity/reference-1.).abs() <= 0.005);
+    }
+    let steam = Water {kg:1.,celsius:100.}.advance(800.,20.,564.).unwrap();
+    let latent = 0.4*564./(1.-steam.kg);
+    assert!((latent/table[4][2]-1.).abs()<=0.0005);
+}

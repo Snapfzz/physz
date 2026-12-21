@@ -699,3 +699,19 @@ tests floating-point arithmetic only. No material behavior near absolute
 zero is claimed. Pending independent review. Thermal maintainers retain
 the 2026 Q4 deadline for water and presets. Reverting to fd160a8 restores
 the known inversion. Recheck extreme ratios before accepting a revision.
+
+## 2026-12-21 · F41 / LAB-1 · Water property check
+
+At d62cd80 searched NISTIR 5078 saturation tables for water enthalpy
+and vaporization. [Harvey, NISTIR 5078, Table 1](https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5078.pdf#page=10)
+tabulates IAPWS-95. The fixture columns are Celsius, saturated liquid
+enthalpy and vaporization enthalpy in kJ/kg. Saturation pressure varies
+with temperature (0.10142 MPa at 100 °C). This is a property approximation
+check, not a constant-pressure experiment or independent flame measurement.
+
+Before scoring require ≤0.5% relative discrepancy in effective specific heat
+over each adjacent 20 K interval from 20 to 100 °C. Infer it from the
+temperature after 100 s of zero-power cooling into 0 °C air at 1 kg
+and the prescribed 5 W/K conductance. For vaporization require ≤0.05%
+relative discrepancy at 100 °C from 400 W surplus for 564 s. Run both
+Rust and TypeScript paths. No changes to constants or fitted parameters.

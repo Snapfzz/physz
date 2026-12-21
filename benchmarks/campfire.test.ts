@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { advance, deliveredJoules } from "../packages/playground/model.ts";
 
@@ -41,4 +42,22 @@ test("fire integrates power changes and stops delivering energy at zero", () => 
 	assert.equal(energy, 13000);
 	assert.throws(() => deliveredJoules(-1, 1), RangeError);
 	assert.throws(() => deliveredJoules(1, Infinity), RangeError);
+});
+
+test("NISTIR 5078 saturated liquid intervals and vaporization",()=>{
+const rows=readFileSync("benchmarks/fixtures/water-nist5078-v1.txt","utf8").trim().split("\n").map(line=>line.split(" ").map(Number));
+assert.equal(rows.length,5);
+for(let i=1;i<rows.length;i++){
+const [c,h]=rows[i];
+const [start,previous]=rows[i-1];
+const reference=1000*(h-previous)/(c-start);
+const cooled=advance({kg:1,c},0,0,100);
+const error=500/Math.log(c/cooled.c)/reference-1;
+console.log("specific heat",start,c,error);
+assert(Math.abs(error)<=0.005);
+}
+const steam=advance({kg:1,c:100},800,20,564);
+const error=0.4*564/(1-steam.kg)/rows[4][2]-1;
+console.log("latent heat",error);
+assert(Math.abs(error)<=0.0005);
 });

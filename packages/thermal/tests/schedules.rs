@@ -43,3 +43,27 @@ fn thermal_traces_are_independent_of_render_schedule() {
         }
     }
 }
+
+#[test]
+fn relaxation() {
+    let hz = NonZeroU32::new(1).unwrap();
+    let hot = step_pair([1000., 0.], [1., 1e20], 100., hz).unwrap();
+    assert!(hot[0] >= hot[1]);
+    assert!(hot.iter().all(|x| (x - 1e-17).abs() < 1e-30));
+    assert_eq!(step_pair([0., 1000.], [1e20, 1.], 100., hz), Some([hot[1], hot[0]]));
+    for rate in [1, 30, 60, 240] {
+        let mut t = [400., 200.];
+        let g = 0.75 * std::f64::consts::LN_2;
+        for second in 1..=10 {
+            for _ in 0..rate {
+                let next = step_pair(t, [1., 3.], g, NonZeroU32::new(rate).unwrap()).unwrap();
+                assert!(t[0] >= next[0] && next[0] >= next[1] && next[1] >= t[1]);
+                assert!((next[0] + 3. * next[1] - 1000.).abs() < 1e-8);
+                t = next;
+            }
+            let fraction = 0.5_f64.powi(second);
+            assert!((t[0] - (250. + 150. * fraction)).abs() < 1e-9);
+            assert!((t[1] - (250. - 50. * fraction)).abs() < 1e-9);
+        }
+    }
+}

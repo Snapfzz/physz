@@ -670,3 +670,19 @@ for a tail guarantee. The 273.258 ms median for one million spheres with
 500000 contacts exceeds a 60 Hz frame even before response or integration.
 This is a regular lattice with bounded neighbors. No dense swarm, water
 entry, streaming or cross-backend performance claim follows.
+
+## 2026-12-21 · F02 · Isolated pair relaxation
+
+Baseline fd160a8. Searched for finite heat capacity relaxation and transient
+contact of two dissimilar bodies. The [Michigan-hosted QJMAM paper](https://websites.umich.edu/~jbarber/QJMAM91.pdf)
+on short-time transient conduction (1991, summary and introduction)
+resolves local gradients near partial contact. Its half-space regime cannot
+validate uniform finite nodes. Correction history and independent laboratory
+data remain open. Use the HEAT-1 invariant and a prescribed half-life as
+analytic references. No material calibration.
+
+Require no passive inversion in either order at a 1:1e20 capacity ratio,
+G=100 W/K, 1 Hz, 1000 K against 0 K. Check 1e-17 K equilibrium within
+1e-30 K. For capacities 1 and 3 J/K choose G=0.75 ln(2) W/K and check
+ten successive half-lives at 1, 30, 60 and 240 Hz. Require temperature
+error below 1e-9 K and absolute energy drift below 1e-8 J.

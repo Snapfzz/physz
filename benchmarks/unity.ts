@@ -7,6 +7,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { mixedRows } from "./mixed.ts";
 
 const editor = process.env.UNITY_EDITOR;
 if (!editor || process.platform !== "darwin" || process.arch !== "arm64")
@@ -28,6 +29,8 @@ for (const path of [
 writeFileSync(join(dir, "Packages/manifest.json"), '{"dependencies":{}}');
 const stage = (file: string, dest: string) =>
 	copyFileSync(file, join(dir, "Assets", dest));
+stage("packages/unity/SphereContacts.cs", "SphereContacts.cs");
+writeFileSync(join(dir, "Assets/Resources/mixed.txt"), mixedRows());
 stage("packages/unity/FieldFrame.cs", "FieldFrame.cs");
 stage("benchmarks/fixtures/field-v1.txt", "Resources/field-v1.txt");
 stage("packages/unity/ProviderSchedule.cs", "ProviderSchedule.cs");
@@ -70,7 +73,7 @@ const result = readFileSync(log, "utf8")
 	.split("\n")
 	.find((line) =>
 		line.includes(
-			"PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload",
+			"PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload 80 contacts",
 		),
 	);
 if (!result) throw Error("Player did not confirm completion");

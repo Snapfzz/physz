@@ -2562,7 +2562,10 @@ Run `bun run sdk` then `bun run native --mixed`. The Rust test exports all
 80 inputs and full reference rows after a 60 Hz step across three owners.
 The WASM SDK and native C ABI matched every field within 1e-10 absolute
 error on gumpbox-dev. These checks exercise the packed contact boundary.
-Unity, Godot and Unreal host paths remain open.
+With UNITY_EDITOR set, `bun run unity` stages the same rows in a player.
+Unity 6000.3.29f1 on macOS arm64 rejected a zero pair budget without
+mutating any input, then matched all 80 references on retry. Godot and
+Unreal host paths remain open.
 
 ### F93 measured propagation protocol
 

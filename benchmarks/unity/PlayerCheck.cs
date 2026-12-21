@@ -46,6 +46,23 @@ public static class PlayerCheck
     {
         try
         {
+            var networks = Resources.Load<TextAsset>("mixed").text.Trim().Split('\n');
+            Require(networks.Length == 80);
+            foreach (var network in networks)
+            {
+                var values = Array.ConvertAll(network.Split(' '),
+                    s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
+                int length = (int)values[0];
+                Require(values.Length == 1 + 2 * length);
+                var bodies = new double[length];
+                Array.Copy(values, 1, bodies, 0, length);
+                try { SphereContacts.Step(bodies, 60, 0); Require(false); }
+                catch (InvalidOperationException) {}
+                for (int j = 0; j < length; j++) Require(bodies[j] == values[j + 1]);
+                SphereContacts.Step(bodies, 60, 65536);
+                for (int j = 0; j < length; j++)
+                    Require(Math.Abs(bodies[j] - values[length + j + 1]) < 1e-10);
+            }
             var row = Array.ConvertAll(Resources.Load<TextAsset>("field-v1").text.Trim().Split(' '),
                 s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
             var saved = new byte[12 * sizeof(double)];
@@ -119,7 +136,7 @@ public static class PlayerCheck
                 try { bag.Advance(0); Require(false); }
                 catch (ObjectDisposedException) {}
             }
-            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload");
+            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload 80 contacts");
             Application.Quit(0);
         }
         catch (Exception error)

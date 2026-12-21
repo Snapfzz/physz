@@ -50,7 +50,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F76 · Compare ordinary and late relaxation on 40 perforated grids with mixed masses and opening layers at identical budgets.
 - [x] F76 / SCALE-3 · Verify [mixed Cartesian and oblique networks](RESEARCH.md#f76-mixed-contact-regression) against known velocities in Rust.
 - [x] F76 / SCALE-3 · Compare all 80 mixed networks through Rust, WASM and C with `bun run native --mixed` after building the SDK.
-- [ ] F76 / SCALE-3 · Verify mixed networks inside Unity, Godot and Unreal.
+- [x] F76 / SCALE-3 · Unity 6000.3.29f1 macOS arm64 packaged player verified 80 mixed networks after zero-budget rejection using [SphereContacts.Step](../../packages/unity/SphereContacts.cs).
+- [ ] F76 / SCALE-3 · Verify mixed networks inside Godot and Unreal.
 - [ ] F76 · Test a working set larger than physical RAM, dense connected groups and actual I/O failure. Measure allocator, solver and directory costs separately.
 
 ### Verified controls

@@ -70,30 +70,68 @@ impl ContactExchange {
 
     /// Retain incomplete batches for retry. Sum in pair order, independent of arrival.
     pub fn commit(self) -> Result<[Inbox; 2], Self> {
-        let Some(tick) = self.tick.checked_add(1) else {
+        let Some(mut inboxes) = Self::reduce(self.tick, std::slice::from_ref(&self)) else {
             return Err(self);
         };
-        let mut sums = [BTreeMap::new(), BTreeMap::new()];
-        for (&pair, &(owner, impulse)) in &self.pending {
-            let Some(v) = impulse else {
-                return Err(self);
-            };
+        Ok(self.workers.map(|id| inboxes.remove(&id).unwrap()))
+    }
+
+    /// One slot per scheduled boundary, including empty scans. On failure
+    /// the caller retains every slot for retry. Success consumes all slots.
+    pub fn commit_frame(tick: u64, slots: &mut [Option<Self>]) -> Option<Vec<Inbox>> {
+        if slots.iter().any(Option::is_none) {
+            return None;
+        }
+        let inboxes = Self::reduce(tick, slots.iter().flatten())?;
+        slots.fill_with(|| None);
+        Some(inboxes.into_values().collect())
+    }
+
+    fn reduce<'a>(
+        tick: u64,
+        seams: impl IntoIterator<Item = &'a Self>,
+    ) -> Option<BTreeMap<u32, Inbox>> {
+        let next = tick.checked_add(1)?;
+        let mut inboxes = BTreeMap::new();
+        let mut ordered = BTreeMap::new();
+        for seam in seams {
+            if seam.tick != tick {
+                return None;
+            }
+            for worker in seam.workers {
+                inboxes.entry(worker).or_insert_with(|| Inbox {
+                    tick: next,
+                    worker,
+                    impulses: Vec::new(),
+                });
+            }
+            for (&pair, &(owner, impulse)) in &seam.pending {
+                let workers = [seam.workers[owner], seam.workers[1 - owner]];
+                if ordered.insert(pair, (workers, impulse?)).is_some() {
+                    return None;
+                }
+            }
+        }
+        // Global ordering makes floating-point reduction independent of partitioning.
+        let mut totals = BTreeMap::new();
+        for (pair, (workers, v)) in ordered {
             for (side, id) in pair.into_iter().enumerate() {
-                let total = sums[owner ^ side].entry(id).or_insert([0.; 3]);
+                let (worker, total) = totals.entry(id).or_insert((workers[side], [0.; 3]));
+                if *worker != workers[side] {
+                    return None;
+                }
                 for i in 0..3 {
                     total[i] += if side == 0 { v[i] } else { -v[i] };
                     if !total[i].is_finite() {
-                        return Err(self);
+                        return None;
                     }
                 }
             }
         }
-        let mut workers = self.workers.into_iter();
-        Ok(sums.map(|map| Inbox {
-            tick,
-            worker: workers.next().unwrap(),
-            impulses: map.into_iter().collect(),
-        }))
+        for (id, (worker, total)) in totals {
+            inboxes.get_mut(&worker)?.impulses.push((id, total));
+        }
+        Some(inboxes)
     }
 }
 
@@ -149,4 +187,37 @@ fn reject_overflow_and_missing_pages() {
         }
         assert!(batch.commit().is_err());
     }
+}
+
+#[test]
+fn shared_body_frame() {
+    let seam = |worker, id, impulse: f64| {
+        let local = [[0., 0., 0., 1.]];
+        let mut scan = BoundaryScan::new(7, &[1], &local, 1, 1).unwrap();
+        scan.push(7, &[(id, local[0])]).unwrap();
+        let mut batch = scan.exchange([worker, id]).unwrap();
+        batch.submit(7, worker, [1, id], [impulse, 0., 0.]).unwrap();
+        Some(batch)
+    };
+    let mut slots = [seam(1, 2, 3.), None];
+    let commit = ContactExchange::commit_frame;
+    assert!(commit(7, &mut slots).is_none());
+    slots[1] = seam(1, 2, 3.);
+    assert!(commit(7, &mut slots).is_none());
+    slots[1] = seam(4, 3, 5.);
+    assert!(commit(7, &mut slots).is_none());
+    slots[1] = seam(1, 3, 5.);
+    assert!(commit(8, &mut slots).is_none());
+    let result = commit(7, &mut slots).unwrap();
+    assert_eq!(result.len(), 3);
+    assert_eq!(result[0].impulses, [(1, [8., 0., 0.])]);
+    assert_eq!(result[1].impulses, [(2, [-3., 0., 0.])]);
+    assert_eq!(result[2].impulses, [(3, [-5., 0., 0.])]);
+    assert!(commit(7, &mut slots).is_none());
+    let mut large = [seam(1, 2, f64::MAX), seam(1, 3, f64::MAX)];
+    assert!(commit(7, &mut large).is_none());
+    assert!(large.iter().all(Option::is_some));
+    let mut reordered = [seam(1, 4, 1.), seam(1, 3, -1e20), seam(1, 2, 1e20)];
+    let ordered = commit(7, &mut reordered).unwrap();
+    assert_eq!(ordered[0].impulses, [(1, [1., 0., 0.])]);
 }

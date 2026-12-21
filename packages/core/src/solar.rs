@@ -78,7 +78,8 @@ pub fn budget(request: Coverage, source: Radiation, facet: Facet) -> Option<Ener
         0.0
     };
     let direct_j = source.direct_normal_w_m2 * cosine * facet.beam_visibility * scale;
-    let diffuse_j = source.diffuse_horizontal_w_m2 * ((1.0 + z) * 0.5) * facet.sky_visibility * scale;
+    let diffuse_j =
+        source.diffuse_horizontal_w_m2 * ((1.0 + z) * 0.5) * facet.sky_visibility * scale;
     let incident_j = direct_j + diffuse_j;
     let reflected_j = incident_j * facet.albedo;
     let outgoing_j = facet.outgoing_w_m2 * scale;

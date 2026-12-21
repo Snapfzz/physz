@@ -142,3 +142,21 @@ rates. A child process resumed both at tick 600 and produced the same bytes at
 tick 1200 as uninterrupted execution. Every truncated prefix failed. Invalid
 provider IDs, lengths and out-of-range rates also failed. Production solver
 payload validation and numerical convergence remain open.
+
+## 2026-12-21 · F80 · Facet radiation
+
+Searched Sandia for “isotropic sky diffuse tilted beam irradiance cosine”
+and “Lave evaluation GHI plane array 2015 correction retraction”. No notice
+surfaced in this search. Independent replication remains open. Review 2027 Q1.
+
+[Sandia PVPMC](https://pvpmc.sandia.gov/modeling-guide/1-weather-design-inputs/plane-of-array-poa-irradiance/calculating-poa-irradiance/poa-sky-diffuse/simple-sandia-sky-diffuse-model/)
+identifies the isotropic sky term used here. [Lave et al. (2015), journal study](https://www.sandia.gov/research/publications/details/evaluation-of-global-horizontal-irradiance-to-plane-of-array-irradiance-mod-2015-03-01/)
+found lower bias with Hay/Davies in many GHI-only comparisons. This baseline
+requires separate direct normal and diffuse horizontal inputs. Anisotropy,
+ground reflection and measured site validation remain open.
+
+At 1d27c54 the [Rust test](../../packages/core/tests/solar.rs) passed on
+gumpbox-dev. A 2 m² horizontal surface over 10 s receives 10,000 J, reflects
+2,500 J and loses 1,000 J, leaving 6,500 J. Beam obstruction leaves 500 J
+net. The host supplies direction, visibility, albedo and losses, constant over
+the requested interval. Split at horizon crossings. No temperature is inferred.

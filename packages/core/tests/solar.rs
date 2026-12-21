@@ -40,7 +40,10 @@ fn interval_balance_visibility_and_coverage() {
     assert_eq!(back.diffuse_j, 1000.0);
     sun.toward_sun = [-0.6, 0.0, -0.8];
     sun.diffuse_horizontal_w_m2 = 0.0;
-    assert_eq!(budget(request, sun, surface).unwrap().stored_delta_j, -1000.0);
+    assert_eq!(
+        budget(request, sun, surface).unwrap().stored_delta_j,
+        -1000.0
+    );
     let mut missing = request;
     missing.end_unix_s += 1;
     assert!(budget(missing, sun, surface).is_none());

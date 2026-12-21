@@ -4,6 +4,7 @@ import {
 	CommandTimeline,
 	canopy_shares,
 	canopy_stem,
+ canopy_sway,
 	dispatch,
 	flight_batch,
 	flight_step,
@@ -208,3 +209,4 @@ export const canopyStem: (
 	impulse: BigInt64Array,
 	hz: number,
 ) => Float64Array = canopy_stem;
+export const canopySway:(state:Float64Array,target:Float64Array,height:number,frequency:number,damping:number,hz:number)=>Float64Array=canopy_sway;

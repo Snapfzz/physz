@@ -150,3 +150,35 @@ pub fn stem(material: &[f64], impulse: &[i64], hz: std::num::NonZeroU32) -> Opti
     }
     Some([moment, limit, dx, dz, f64::from(overloaded)])
 }
+
+/// Exact first-mode displacement and velocity for a held elastic equilibrium.
+/// State order is X, Z, dX/dt, dZ/dt. Damping is a fraction of critical.
+pub fn sway(
+    state: &[f64],
+    equilibrium: &[f64],
+    height: f64,
+    frequency: f64,
+    damping: f64,
+    hz: std::num::NonZeroU32,
+) -> Option<[f64;4]> {
+    let &[x,z,vx,vz]=state else {return None};
+    let &[tx,tz]=equilibrium else {return None};
+    let rate=f64::from(hz.get());
+    if !(0.0..=1.0).contains(&damping) || !(frequency>0.0 && frequency<rate*0.5)
+        || !height.is_finite() || height<=0.0 || x.hypot(z)>0.1*height || tx.hypot(tz)>0.1*height {return None;}
+    let omega=std::f64::consts::TAU*frequency;
+    let decay=damping*omega;
+    let wd=omega*((1.0-damping)*(1.0+damping)).sqrt();
+    let angle=wd/rate;
+    let envelope=(-decay/rate).exp();
+    let c=envelope*angle.cos();
+    let s=envelope*if wd==0.0 {1.0/rate} else {angle.sin()/wd};
+    let axis=|p:f64,v:f64,target:f64|{
+        let offset=p-target;
+        (p+offset*(c+decay*s-1.0)+v*s,v*(c-decay*s)-offset*omega*omega*s)
+    };
+    let (x,vx)=axis(x,vx,tx);
+    let (z,vz)=axis(z,vz,tz);
+    let next=[x,z,vx,vz];
+    (next.iter().all(|v|v.is_finite()) && x.hypot(z)<=0.1*height).then_some(next)
+}

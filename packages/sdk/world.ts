@@ -11,6 +11,7 @@ import {
 	applyEnergy,
 	canopyShares,
 	canopyStem,
+ canopySway,
 	createMotion,
 	createParcelLedger,
 	massProperties,
@@ -94,6 +95,7 @@ export type Simulation = Header & {
 			diameterM: number;
 			youngPa: number;
 			strengthPa: number;
+ sway?:{frequencyHz:number;dampingRatio:number};
 			evidence: string;
 		}[];
 	}[];
@@ -375,6 +377,7 @@ type Snapshot = {
 	serial: number;
 	parcels?: Record<string, string[]>;
 	regionPlan?: string[];
+ sway?:Record<string,number[]>;
 };
 
 function ledgerWords(values: string[]) {
@@ -652,7 +655,8 @@ function prepare(input: Simulation) {
 			);
 	}
 	const stems = new Map<bigint, { material: Float64Array; evidence: string }>();
-	const stands = new Map<string, BigInt64Array>();
+	const modes=new Map<string,[number,number,number]>();
+const stands = new Map<string, BigInt64Array>();
 	if (w.stands !== undefined) {
 		requireAt(
 			Array.isArray(w.stands) && w.stands.length > 0 && dispatch === "fixed",
@@ -683,7 +687,7 @@ function prepare(input: Simulation) {
 					keys(
 						stem,
 						"stem",
-						"id heightM diameterM youngPa strengthPa evidence",
+						"id heightM diameterM youngPa strengthPa evidence sway",
 					);
 					label(stem.evidence, "stem.evidence");
 					const id = trees[3 * i];
@@ -699,7 +703,15 @@ function prepare(input: Simulation) {
 					);
 					const material = new Float64Array(params);
 					canopyStem(material, new BigInt64Array(3), hz);
-					stems.set(id, { material, evidence: stem.evidence });
+					if(stem.sway!==undefined){
+keys(stem.sway,"stem.sway","frequencyHz dampingRatio");
+const mode:[number,number,number]=[stem.heightM,stem.sway.frequencyHz,stem.sway.dampingRatio];
+requireAt(mode.every(Number.isFinite),"stem.sway");
+const state=canopySway(new Float64Array(4),new Float64Array(2),...mode,hz);
+(initial.sway??={})[stem.id]=Array.from(state);
+modes.set(stem.id,mode);
+}
+stems.set(id, { material, evidence: stem.evidence });
 				}
 			}
 			stands.set(stand.anchor, trees);
@@ -882,7 +894,7 @@ function prepare(input: Simulation) {
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: stems.size
+			revision: modes.size?"11":stems.size
 				? "10"
 				: stands.size
 					? "9"
@@ -912,6 +924,7 @@ function prepare(input: Simulation) {
 						const changes = commands[0] ?? [];
 						requireAt(Array.isArray(changes), "edit");
 						const prior = previous.entities as Snapshot;
+const targets=modes.size?new Map<string,Float64Array>():undefined;
 						const { edits, batches } = partition(changes as Edit[]);
 						const s = edits.length
 							? apply(prior, edits)
@@ -1004,7 +1017,8 @@ function prepare(input: Simulation) {
 												shares.subarray(i + 2, i + 5),
 												hz,
 											);
-											emit({
+											if(modes.has(String(shares[i])))targets?.set(String(shares[i]),new Float64Array([dxM,dzM]));
+emit({
 												kind: "stemLoad",
 												tree: String(shares[i]),
 												evidence: stem.evidence,
@@ -1067,7 +1081,14 @@ function prepare(input: Simulation) {
 								String(tick),
 								...rows.flat(),
 							]);
-							const result = ledger.commit(words);
+							if(targets){
+s.sway={};
+const zero=new Float64Array(2);
+for(const [id,mode] of modes){
+s.sway[id]=Array.from(canopySway(new Float64Array(prior.sway![id]),targets.get(id)??zero,...mode,hz));
+}
+}
+const result = ledger.commit(words);
 							if (schedule)
 								s.regionPlan = Array.from(ledger.regional(schedule), String);
 							const parcels = prior.parcels!;

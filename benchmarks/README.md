@@ -289,6 +289,16 @@ give exact binary displacements. Contacts persist after impact. The
 profile exercises discrete contacts under gravity and excludes ground,
 rendering and unsynchronized crossings.
 
+Replace `contact` with `chain` for 1024 four-sphere groups. Keep the same
+count, rates, duration and arrival schedule indexed by group. Initial
+axial speeds are +45, +15, -15 and -45 m/s. At arrival the center offsets
+are -1.5, -0.5, 0.5 and 1.5 m. Require exact motion through arrival.
+The inelastic solution is zero axial speed on the following tick by
+symmetry and momentum conservation. Bound each post-impact speed error
+by 3e-9 m/s (three adjacent constraints at 1e-9 m/s), displacement error
+by 3e-8 m over ten seconds and group axial momentum drift by 1e-10 kg m/s.
+Retain exact replay parity and the original isolated-pair checks.
+
 #### Historical v2 baseline
 
 The v2 results used separate flight and thermal processes.

@@ -1981,3 +1981,34 @@ Run `node benchmarks/world.ts` after the SDK build. For the intersection of vali
 | gwn173 | −20.353 | −0.010 | −20.343 | 19.971 |
 
 Only gwn173 changes bias verdict on a single omission, at 17:55, 18:15, 18:20 or 19:35 UTC. Preserve all four readings. Check adjacent minutes and instrument records before attributing a cause. The shared inputs prevent treating P − R as independent validation. No correction or threshold change follows from this diagnostic.
+
+## 2026-12-21 · F80 · Sampling cadence
+
+At a915469 check whether the three June bias failures persist between
+fixture timestamps. Obtain NOAA GML daily files from the 2023 directories
+for [Table Mountain](https://gml.noaa.gov/aftp/data/radiation/surfrad/Boulder_CO/2023/),
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/).
+Use tbl23173.dat and both dra and gwn prefixes with 23173.dat, 23180.dat
+and 23356.dat. Keep all seven in one directory. After the SDK build run
+`SURFRAD_DIR=/path/to/files node benchmarks/world.ts`. Compare the seven
+surfrad-minute-v1 records with the [recorded hashes and results](../../benchmarks/results/surfrad-minute-a915469.jsonl).
+Verify the surfrad-closure-v1 line still matches the [original report](../../benchmarks/results/surfrad-paired-82a86aa.json)
+byte for byte. No network access is required for the standard candidate.
+
+Require matching coordinates, day, timestamps and all 343 sampled input
+rows before interpreting the combined report. Apply the existing flags,
+nonnegative input rule and preceding-minute integration to the intervening
+records too. At 1 Hz on gumpbox-dev, 1,578 additional valid minutes and
+342 original minutes gave the following signed biases in W/m².
+
+| Case | Original | Additional only | All valid minutes |
+|---|---:|---:|---:|
+| dra173 | −22.710 | −23.453 | −23.302 |
+| dra180 | −21.593 | −21.732 | −21.703 |
+| gwn173 | −20.353 | −19.697 | −19.831 |
+
+Only gwn173 changes sides of the 20 W/m² threshold. Both Desert Rock
+failures persist between fixture timestamps. The additional observations
+share instruments and weather with the originals. This retrospective
+diagnostic cannot change acceptance or establish calibration error.

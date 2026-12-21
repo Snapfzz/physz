@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
 	canopyShares,
@@ -3179,8 +3180,29 @@ for (const [site, source, ordinal, start, stride] of [
 	const stationGaps: number[] = [];
 	const pairedResiduals: number[] = [];
 	let maxDelta = 0;
-	for (const [index, line] of readings.entries()) {
-		const row = line.split(" ").map(Number);
+	const dir = process.env.SURFRAD_DIR;
+	const raw = dir ? readFileSync(`${dir}/${site}23${ordinal}.dat`, "utf8") : "";
+	const extra: number[] = [];
+	const dense = readings.map((line) => line.split(" ").map(Number));
+	if (dir) {
+		const lines = raw.trim().split("\n");
+		assert.equal(lines.length, 1442);
+		assert.deepEqual(lines[1].trim().split(/\s+/).slice(0, 2).map(Number), [
+			latitudeDeg,
+			longitudeDeg,
+		]);
+		for (let offset = 0; offset <= 48 * stride; offset++) {
+			const fields = lines[2 + start + offset].trim().split(/\s+/).map(Number);
+			assert.equal(fields[0], 2023);
+			assert.equal(fields[1], ordinal);
+			const sample = [4, 5, 8, 9, 12, 13, 14, 15].map((i) => fields[i]);
+			assert.equal(sample[0] * 60 + sample[1], start + offset);
+			if (offset % stride === 0)
+				assert.deepEqual(sample, dense[offset / stride]);
+			else dense.push(sample);
+		}
+	}
+	for (const [index, row] of dense.entries()) {
 		assert.equal(row.length, 8);
 		assert(row.every(Number.isFinite));
 		const [
@@ -3193,14 +3215,15 @@ for (const [site, source, ordinal, start, stride] of [
 			diffuseHorizontalWm2,
 			qf,
 		] = row;
-		assert.equal(hour * 60 + minute, start + stride * index);
+		const original = index < readings.length;
+		if (original) assert.equal(hour * 60 + minute, start + stride * index);
 		if (
 			qg ||
 			qd ||
 			qf ||
 			Math.min(global, directNormalWm2, diffuseHorizontalWm2) < 0
 		) {
-			excluded.push(hour * 60 + minute);
+			if (original) excluded.push(hour * 60 + minute);
 			continue;
 		}
 		const endUnixS = Date.UTC(2023, 0, ordinal, hour, minute) / 1000;
@@ -3245,6 +3268,10 @@ for (const [site, source, ordinal, start, stride] of [
 			}
 		};
 		const flux = meanFlux(0);
+		if (!original) {
+			extra.push(flux - global);
+			continue;
+		}
 		if (timing)
 			timingRows.push([meanFlux(-60) - global, meanFlux(60) - global]);
 		residuals.push(flux - global);
@@ -3272,6 +3299,23 @@ for (const [site, source, ordinal, start, stride] of [
 	const mean = (values: number[]) =>
 		values.reduce((a, b) => a + b, 0) / values.length;
 	assert(differences.length >= 40);
+	if (dir) {
+		const all = residuals.concat(extra);
+		assert(extra.length > 0);
+		console.log(
+			JSON.stringify({
+				protocol: "surfrad-minute-v1",
+				id: site + ordinal,
+				samples: all.length,
+				biasWm2: mean(all),
+				maeWm2: mean(all.map(Math.abs)),
+				extraSamples: extra.length,
+				extraBiasWm2: mean(extra),
+				originalBiasWm2: mean(residuals),
+				sha256: createHash("sha256").update(raw).digest("hex"),
+			}),
+		);
+	}
 	const pairedBias = mean(pairedResiduals);
 	const projectionBias = mean(differences);
 	const stationGap = mean(stationGaps);

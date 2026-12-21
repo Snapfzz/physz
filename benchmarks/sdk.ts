@@ -283,11 +283,8 @@ for (const [c, watts, seconds] of [
 		Math.abs(state.c - expected.c) < 1e-9 &&
 			Math.abs(state.kg - expected.kg) < 1e-12,
 	);
-	assert.notEqual(
-		state.kg + state.c,
-		heat.sample(initial, watts, 0, seconds).kg +
-			heat.sample(initial, watts, 0, seconds).c,
-	);
+	const legacy=heat.sample(initial,watts,0,seconds);
+	assert(state.kg!==legacy.kg||state.c!==legacy.c);
 }
 const boiled = heat.sample({ kg: 1, c: 100 }, 800, 20, 564, "water@2");
 assert(Math.abs(225600 / (1 - boiled.kg) / 2256400 - 1) <= 0.0005);

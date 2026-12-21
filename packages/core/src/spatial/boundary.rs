@@ -245,6 +245,9 @@ fn page_directory() {
     let c = SpherePage::new(7, 30, &[ball(6.)]).unwrap();
     let d = SpherePage::new(7, 40, &[ball(50.)]).unwrap();
     let pages = [a, b, c, d];
+    assert_eq!(SpherePage::candidates(7, &[a, d], 0), Some(vec![]));
+    assert!(SpherePage::new(7, 1, &[]).is_none());
+    assert!(SpherePage::new(7, 1, &[ball(f64::INFINITY)]).is_none());
     assert!(SpherePage::candidates(6, &pages, 2).is_none());
     assert!(SpherePage::candidates(7, &[a, a], 2).is_none());
     assert!(SpherePage::candidates(7, &pages, 1).is_none());
@@ -270,7 +273,9 @@ fn page_directory_against_integer_grid() {
         })
         .collect();
     let pages: Vec<_> = rows
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .enumerate()
         .map(|(i, page)| SpherePage::new(3, i as u32, page).unwrap())
         .collect();

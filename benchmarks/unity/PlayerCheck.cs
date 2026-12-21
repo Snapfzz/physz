@@ -14,6 +14,16 @@ public static class PlayerCheck
     {
         try
         {
+            var cycle = ProviderSchedule.Diagnose(new[] {"view", "wind", "cloth"},
+                new byte[] {2,0,1,0, 1,0,0,1, 1,0,1,0});
+            Require(cycle.Kind == 2 && string.Join("/", cycle.Path) == "wind/cloth/wind");
+            var phase = ProviderSchedule.Diagnose(new[] {"load", "hit"}, new byte[] {0,0,1, 1,0,0});
+            Require(phase.Kind == 1 && string.Join("/", phase.Path) == "load/hit");
+            Require(ProviderSchedule.Diagnose(new[] {"load"}, new byte[] {0,0}).Kind == 0);
+            try { ProviderSchedule.Diagnose(new[] {"load"}, new byte[] {0,2}); Require(false); }
+            catch (ArgumentException) {}
+            try { ProviderSchedule.Diagnose(new[] {"x","x"}, new byte[6]); Require(false); }
+            catch (ArgumentException) {}
             var p = new Vector3(1, 2, 3);
             Require(Basis.Position(p) == new Vector3(1, 2, -3));
             Require(Basis.Position(Basis.Position(p)) == p);
@@ -63,7 +73,7 @@ public static class PlayerCheck
                 try { bag.Advance(0); Require(false); }
                 catch (ObjectDisposedException) {}
             }
-            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags");
+            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule");
             Application.Quit(0);
         }
         catch (Exception error)

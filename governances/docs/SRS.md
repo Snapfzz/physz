@@ -89,7 +89,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 ### ABI · F22–F25
 
 - ABI-1. Provide version negotiation, opaque handles, fixed-width fields, buffer lengths and explicit errors. Reject stale handles and short buffers. Never propagate a Rust panic across the ABI. Verify repeated world creation and destruction in each exported player.
-- ABI-2. Support Unity C#, Godot GDExtension and Unreal C++ through separate adapters. Map right-handed Y-up meters to the host basis. Verify unit scale, angular direction and round trips including Unreal centimeters. Each adapter requires its own build and fixture evidence before support is advertised.
+- ABI-2. Support Unity C#, Godot GDExtension and Unreal C++ through separate adapters. Map right-handed Y-up meters to the host basis. Verify unit scale, angular direction and round trips including Unreal centimeters. For provider diagnostics in Unity and Godot, resolve registration indices to original IDs in the exported player. Check a valid singleton, duplicate IDs, invalid flags, a later-phase edge and a cycle with a blocked consumer. Each adapter requires its own build and fixture evidence before support is advertised.
 
 ## 5. Quality, operations and verification
 

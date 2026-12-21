@@ -28,6 +28,7 @@ for (const path of [
 writeFileSync(join(dir, "Packages/manifest.json"), '{"dependencies":{}}');
 const stage = (file: string, dest: string) =>
 	copyFileSync(file, join(dir, "Assets", dest));
+stage("packages/unity/ProviderSchedule.cs", "ProviderSchedule.cs");
 stage("packages/unity/SuspendedBag.cs", "SuspendedBag.cs");
 stage("packages/unity/ThermalWorld.cs", "ThermalWorld.cs");
 stage("benchmarks/unity/BuildCheck.cs", "Editor/BuildCheck.cs");
@@ -66,7 +67,7 @@ execFileSync(player, ["-batchmode", "-nographics", "-logFile", log], {
 const result = readFileSync(log, "utf8")
 	.split("\n")
 	.find((line) =>
-		line.includes("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags"),
+		line.includes("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule"),
 	);
 if (!result) throw Error("Player did not confirm completion");
 console.log(result);

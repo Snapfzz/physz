@@ -104,10 +104,42 @@ public:
     ~PhysZBag() override { close(); }
 };
 
+class PhysZSchedule : public RefCounted {
+    GDCLASS(PhysZSchedule, RefCounted)
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_method(D_METHOD("diagnose", "ids", "graph"), &PhysZSchedule::diagnose);
+    }
+public:
+    Dictionary diagnose(const PackedStringArray &ids, const PackedByteArray &graph) {
+        Dictionary result;
+        result["status"] = PHYSZ_PRESET;
+        const auto n = ids.size();
+        if (n < 1 || n > 256 || graph.size() != n * (n + 1)) return result;
+        for (int i = 0; i < n; ++i)
+            if (ids[i].strip_edges().is_empty() || ids.find(ids[i]) != i) return result;
+        uint32_t abi = 0;
+        if (physz_negotiate(1, 1, &abi) || abi != 1) {
+            result["status"] = PHYSZ_VERSION;
+            return result;
+        }
+        uint32_t words[259];
+        int status = physz_v1_schedule_diagnose(n, graph.ptr(), graph.size(), words, 259);
+        result["status"] = status;
+        if (status) return result;
+        PackedStringArray path;
+        for (uint32_t i = 0; i < words[1]; ++i) path.push_back(ids[words[i + 2]]);
+        result["kind"] = words[0];
+        result["path"] = path;
+        return result;
+    }
+};
+
 static void start(ModuleInitializationLevel level) {
     if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(PhysZThermal);
         GDREGISTER_CLASS(PhysZBag);
+        GDREGISTER_CLASS(PhysZSchedule);
     }
 }
 static void stop(ModuleInitializationLevel) {}

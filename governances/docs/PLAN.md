@@ -113,8 +113,8 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | F20 | Apply gravity, buoyancy and impulses through a solver adapter | F17 | MECH-1 | Implemented · [Rust loads](../../packages/core/src/mechanics.rs) and [Cannon fixtures](../../benchmarks/cannon.ts) cover free fall, neutral buoyancy and collision momentum |
 | F21 | Compare a shared preset on Cannon and Rapier | F20 | PORT-2 | Implemented · [shared preset and per-observable tolerance report](../../benchmarks/README.md#solver-parity--f21) |
 | F22 | Expose a versioned native boundary | F19 | ABI-1 | Implemented · [ABI v1](../../packages/native/include/physz.h) and [native consumer checks](../../benchmarks/native.c). Player validation belongs to F23–F25. |
-| F23 | Drive Unity from C# | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [C# binding](../../packages/unity/ThermalWorld.cs) and [Player fixture](../../benchmarks/unity/PlayerCheck.cs) |
-| F24 | Drive Godot through GDExtension | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [thermal binding](../../packages/godot/thermal.cpp) and [exported game with unload check](../../benchmarks/godot/check.gd) |
+| F23 | Drive Unity from C# | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [Provider diagnostics](../../packages/unity/ProviderSchedule.cs) · [C# binding](../../packages/unity/ThermalWorld.cs) and [Player fixture](../../benchmarks/unity/PlayerCheck.cs) |
+| F24 | Drive Godot through GDExtension | F22 | ABI-1, ABI-2 | Verified on macOS arm64 · [Thermal and provider bindings](../../packages/godot/thermal.cpp) and [exported game with unload check](../../benchmarks/godot/check.gd) |
 | F25 | Drive Unreal through a runtime plugin | F22 | ABI-1, ABI-2 | Partial · [Player procedure](../../benchmarks/README.md#unreal-packaged-player-gate) · [C++ checks](../../benchmarks/unreal.cpp) passed. Unreal build and packaged game remain unverified. |
 | F26 | Disconnect a breakable link once | F20 | MECH-2 | Implemented in Rust · [threshold, event and alternate anchor tests](../../packages/core/tests/supports.rs) · [Indexed traversal](RESEARCH.md#2026-12-21--f26--mech-2--support-reachability) |
 

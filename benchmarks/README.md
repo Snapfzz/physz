@@ -485,3 +485,18 @@ and identical images after restoring it. Inspect the bag 40 ms after the
 strike and the sand in the landing camera 2.5 s after release. The tracking
 camera follows the shot away from the imprint. This checks visible response,
 not photorealism or physical calibration.
+
+### Provider diagnostics in exported players
+
+Use matching native and adapter builds containing `physz_v1_schedule_diagnose`.
+ABI v1 negotiation alone cannot detect an older library missing this symbol.
+Pass unique provider IDs in registration order and the phase and dependency
+bytes described in [physz.h](../packages/native/include/physz.h).
+Unity exposes `ProviderSchedule.Diagnose(ids, graph)` and Godot exposes
+`PhysZSchedule.diagnose(ids, graph)`. Kind 0 has an empty path, 1 names the
+consumer and its later-phase dependency, and 2 names a closed cycle.
+Invalid graph data raises an argument exception in Unity and returns
+status 5 in Godot. The exported fixtures require wind → cloth → wind,
+excluding the blocked view. Run `bun run unity` and `bun run godot` with
+the engine settings above. Require the Unity schedule marker and both
+Godot schedule and unload markers.

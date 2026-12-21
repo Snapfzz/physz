@@ -176,7 +176,19 @@ The larger grid pair disagrees more on chord strain in both zones even as the po
 | 17→33 | 0.819 | 1.653 | 0.313 | 0.643 |
 | 33→65 | 1.019 | 4.473 | 0.313 | 1.604 |
 
-Shortening differences grow in both zones while the path discrepancy also grows near the pins. The coarsest gauge has only one edge and cannot resolve internal curvature. Compare equal segment counts across grids before attributing the increase to the bending solver. These are numerical discrepancies between meshes, with no measured fabric reference.
+Shortening differences grow in both zones while the path discrepancy also grows near the pins. The coarsest gauge has only one edge and cannot resolve internal curvature. The [36-window midpoint control](results/cloth-refinement-v3-1ba7e3a.jsonl) reproduced all 24 shared v2 rows. During reversal with proportional substeps the corner shortening difference was 3.240 percentage points with matched midpoints versus 4.473 using all edges. Sampling matters but discrepancies persist. With fixed six substeps the matched value was 6.282 and trajectory RMS was 62.259 mm versus 26.632 mm under proportional refinement. Neither result identifies a unique cause. These are numerical discrepancies between meshes, with no measured fabric reference.
+
+### Moving cape cost
+
+Run `node benchmarks/cloth.ts --cape-cost` after the SDK build. Use the same 210-vertex denim cape at 60 Hz, a 1 m/s wind along Z, animated pins and a moving sphere. Each run holds the pose for 15 ticks then translates and turns over 45 ticks. Replay both original and reordered triangles. The [VM sample](results/cape-cost-v1-c980114.jsonl) used Node v26.14.0 on darwin-arm64. Each row records all 60 application step durations in ms, excluding pose enqueue and replay. The full loop includes enqueue. Peak gap is in metres.
+
+| Substeps | Step p95 (ms) | Peak strain | Peak seam gap (mm) |
+|---|---:|---:|---:|
+| 3 | 25.15 | 0.06884 | <0.000001 |
+| 6 | 23.21 | 0.03494 | 0.03927 |
+| 12 | 35.51 | 0.04867 | 0.01499 |
+
+Pin error and sphere penetration were zero throughout. All three p95 values exceed a 60 Hz frame interval in this run. A single fixed-order pass cannot rank performance reliably. Keep the default unchanged and repeat on target hardware with a warmup and multiple run orders.
 
 ### Gravity-only panel regression
 

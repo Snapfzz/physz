@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { createValley } from "../packages/playground/world.ts";
+
 const { chromium } = createRequire(
 	resolve(process.env.PLAYWRIGHT_HOST!, "package.json"),
 )("playwright");
@@ -79,6 +81,7 @@ try {
 	);
 	assert.deepEqual(await page.locator("#files option").allTextContents(), [
 		"world.ts",
+		"viewer.ts",
 		"guided-bed.ts",
 	]);
 	assert.deepEqual(
@@ -87,10 +90,10 @@ try {
 				JSON.parse(document.getElementById("snapshot")!.textContent!),
 			),
 		),
-		["world.ts", "guided-bed.ts"],
+		["world.ts", "viewer.ts", "guided-bed.ts"],
 	);
 	const source = JSON.parse(await page.locator("#snapshot").textContent());
-	for (const name of ["world.ts", "guided-bed.ts"])
+	for (const name of ["world.ts", "viewer.ts", "guided-bed.ts"])
 		assert.equal(
 			source[name],
 			readFileSync("packages/playground/" + name, "utf8"),
@@ -219,6 +222,89 @@ try {
 	);
 	assert.equal(await page.textContent("#error"), "");
 	assert.match((await snapshot()).join(" "), /TICK 16 /);
+	const actions = ["throw", "drop", "hit", "gust"];
+	const reference = createValley(true);
+	const expected: string[] = [];
+	try {
+		for (let i = 0; i < 12; i++)
+			expected.push(
+				JSON.stringify(
+					reference.step({
+						rain: 60,
+						wind: 1.5,
+						heat: 3200,
+						actions: i === 0 ? actions : [],
+					}).frame,
+				),
+			);
+	} finally {
+		reference.dispose();
+	}
+	await page.addInitScript(() => {
+		let callbacks: FrameRequestCallback[] = [];
+		window.requestAnimationFrame = (callback) => callbacks.push(callback);
+		Object.assign(window, {
+			driveFrame: (now: number) => {
+				const batch = callbacks;
+				callbacks = [];
+				for (const callback of batch) callback(now);
+			},
+		});
+	});
+	await page.reload();
+	await page.waitForFunction(
+		() => document.querySelector("#live")?.textContent === "PAUSED",
+		null,
+		{ polling: 50 },
+	);
+	for (const rate of [30, 60, 120]) {
+		const frames: string[] = await page.evaluate(
+			({ rate, actions }: { rate: number; actions: string[] }) => {
+				const drive = (
+					window as unknown as { driveFrame: (ms: number) => void }
+				).driveFrame;
+				const click = (id: string) => document.getElementById(id)!.click();
+				click("reset");
+				const start = rate * 1000;
+				drive(start);
+				(document.getElementById("rain") as HTMLInputElement).value = "60";
+				const frames: string[] = [];
+				const freeze = Object.freeze;
+				try {
+					Object.freeze = new Proxy(freeze, {
+						apply(target, self, args) {
+							const candidate = args[0];
+							if (
+								candidate?.state?.motion?.point &&
+								Array.isArray(candidate.events)
+							)
+								frames.push(JSON.stringify(candidate));
+							return Reflect.apply(target, self, args);
+						},
+					});
+					for (const action of actions) click(action);
+					for (let i = 1; i <= rate / 5; i++) {
+						drive(start + (i * 1000) / rate);
+						if (frames.length !== Math.floor((i * 60) / rate))
+							throw Error(
+								"Tick count mismatch on render " + i + " at " + rate + " fps",
+							);
+					}
+				} finally {
+					Object.freeze = freeze;
+				}
+				return frames;
+			},
+			{ rate, actions },
+		);
+		assert.equal(frames.length, expected.length, "ticks at " + rate + " fps");
+		for (const [i, frame] of frames.entries())
+			assert.ok(
+				frame === expected[i],
+				"frame mismatch at " + rate + " fps, tick " + (i + 1),
+			);
+		console.log(rate, "fps matched", frames.length, "headless frames");
+	}
 	assert.deepEqual(errors, []);
 } finally {
 	await browser.close();

@@ -29,3 +29,11 @@ already discarded failed stages, masking the Rust and WASM checkpoint failure.
 WorldState now discards the candidate at the shared boundary. After injection,
 check that the previous tick can be exported or split immediately. Starting a
 new motion step first would clear the fault and hide this regression.
+
+## 2026-12-21 · Check tick timing as well as frame contents
+
+The viewer produced 11 ticks in 200 ms at 60 Hz. Repeated subtraction of
+floating-point seconds left the last tick just below the threshold. Quantize
+absolute timestamps, carry the signed remainder and account for endpoint
+rounding. Compare tick counts at each callback, including callbacks without
+a simulation step. Replay alone cannot detect a late tick.

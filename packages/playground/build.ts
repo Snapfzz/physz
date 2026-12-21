@@ -23,7 +23,7 @@ const download =
 
 async function snapshot() {
 	const sources: Record<string, string> = {};
-	for (const file of ["world.ts", "guided-bed.ts"])
+	for (const file of ["world.ts", "viewer.ts", "guided-bed.ts"])
 		sources[file] = await Bun.file(import.meta.dir + "/" + file).text();
 	for (const item of ["min/vs", "LICENSE", "ThirdPartyNotices.txt"])
 		await cp(
@@ -35,9 +35,16 @@ async function snapshot() {
 }
 
 const dir = import.meta.dir;
+const licenses = await Promise.all([
+	Bun.file("LICENSE").text(),
+	Bun.file(
+		new URL("./THIRD_PARTY_NOTICES", import.meta.resolve("@snapfzz/physz")),
+	).text(),
+	Bun.file(new URL("../LICENSE", import.meta.resolve("three"))).text(),
+]);
 await mkdir("dist", { recursive: true });
 for (const [name, entry, template] of [
-	["world", "world", "world"],
+	["world", "viewer", "world"],
 	["playground", "app", "index"],
 	["elements", "elements", "elements"],
 	["throw", "throw", "throw"],
@@ -96,16 +103,12 @@ for (const [name, entry, template] of [
 	}
 	if (!page.includes("<!-- app -->"))
 		throw new Error("Missing playground entry point");
-	const licenses = await Promise.all(
-		["LICENSE", "dist/sdk/THIRD_PARTY_NOTICES"].map((f) => Bun.file(f).text()),
-	);
-	const notice = await Bun.file("node_modules/three/LICENSE").text();
 	await Bun.write(
 		`dist/${name}.html`,
 		page.replace(
 			"<!-- app -->",
 			() =>
-				`<script type="module">/*${[...licenses, notice].join("\n").replaceAll("*/", "* /").replaceAll("</script", "<\\/script")}*/\n${code.replaceAll("</script", "<\\/script")}</script>`,
+				`<script type="module">/*${licenses.join("\n").replaceAll("*/", "* /").replaceAll("</script", "<\\/script")}*/\n${code.replaceAll("</script", "<\\/script")}</script>`,
 		),
 	);
 	const html = await Bun.file("dist/" + name + ".html").text();

@@ -787,27 +787,27 @@ const regionalInput: Simulation = {
 	region: "4 1 1 9 10 1 1 2 1 10 9 4 4".split(" "),
 };
 const regionalWorld = createWorld(regionalInput);
-function seamBatch(world:ReturnType<typeof createWorld>){
-const entities=world.readState().state.entities as {
-			regionPlan: string[];
-		};
-		const words = entities.regionPlan;
-		assert.equal(words.length, 45);
-		const samples: string[] = [];
-		for (let i = 0; i < words.length; i += 9) {
-			const stamp = words.slice(i, i + 9);
-			assert.equal(stamp[0], "120");
-			samples.push(
-				...stamp,
-				"1",
-				stamp[1] === "1" ? "3" : "2",
-				"0",
-				"0",
-				"0",
-				"0",
-			);
-		}
-		return samples;
+function seamBatch(world: ReturnType<typeof createWorld>) {
+	const entities = world.readState().state.entities as {
+		regionPlan: string[];
+	};
+	const words = entities.regionPlan;
+	assert.equal(words.length, 45);
+	const samples: string[] = [];
+	for (let i = 0; i < words.length; i += 9) {
+		const stamp = words.slice(i, i + 9);
+		assert.equal(stamp[0], "120");
+		samples.push(
+			...stamp,
+			"1",
+			stamp[1] === "1" ? "3" : "2",
+			"0",
+			"0",
+			"0",
+			"0",
+		);
+	}
+	return samples;
 }
 try {
 	const initial = regionalWorld.readState();
@@ -1768,34 +1768,68 @@ for (const hz of [1, 2]) {
 	}
 }
 
-for(const trees of [1,16,128]){
-for(const rocks of [1,16,128]){
-const definition:Simulation={
-...regionalInput,
-entities:Array.from({length:rocks},(_,i):Entity=>({...sphere,id:"rock"+i,positionM:[i,1.96,0]})),
-parcelLedger:[...canopyWorld.parcelLedger!,...connected.parcelLedger.slice(5)],
-stands:[{anchor:"6",trees:Array.from({length:trees},(_,i)=>[String(100+i),"1","1"]).flat()}]
-};
-const visible=createWorld(definition);
-const hidden=createWorld(definition);
-try{
-const frames:Frame[]=[];
-for(let tick=1;tick<=6;tick++){
-const commands=[{exchanges:seamBatch(visible)},{canopy:{...canopy,rainMg:"50",refine:true}}];
-const frame=visible.step(commands);
-assert.deepEqual(visible.sphereOverlaps(rocks),[]);
-assert.deepEqual(frame,hidden.step(commands));
-const state=frame.state.entities as {parcels:Record<string,string[]>;bodies:{positionM:number[]}[]};
-assert.equal(state.parcels[1][5],String(300-50*tick));
-assert.equal(state.parcels[9][5],String(48000000000-10*tick));
-assert.equal(state.parcels[10][5],String(100000000+10*tick));
-assert.equal(state.bodies.length,rocks);
-for(const b of state.bodies)assert(Math.abs(b.positionM[1]-(1.96-4.905*(tick/30)**2))<1e-12);
-const shares=frame.events.map(e=>e.event as {kind:string;rows:string[]}).find(e=>e.kind==="canopyShares");
-assert.equal(shares?.rows.length,5*trees);
-frames.push(frame);
-}
-verifyWorldReplay(definition,visible.recording(),frames);
-}finally{visible.dispose();hidden.dispose();}
-}
+for (const trees of [1, 16, 128]) {
+	for (const rocks of [1, 16, 128]) {
+		const definition: Simulation = {
+			...regionalInput,
+			entities: Array.from(
+				{ length: rocks },
+				(_, i): Entity => ({
+					...sphere,
+					id: "rock" + i,
+					positionM: [i, 1.96, 0],
+				}),
+			),
+			parcelLedger: [
+				...canopyWorld.parcelLedger!,
+				...connected.parcelLedger.slice(5),
+			],
+			stands: [
+				{
+					anchor: "6",
+					trees: Array.from({ length: trees }, (_, i) => [
+						String(100 + i),
+						"1",
+						"1",
+					]).flat(),
+				},
+			],
+		};
+		const visible = createWorld(definition);
+		const hidden = createWorld(definition);
+		try {
+			const frames: Frame[] = [];
+			for (let tick = 1; tick <= 6; tick++) {
+				const commands = [
+					{ exchanges: seamBatch(visible) },
+					{ canopy: { ...canopy, rainMg: "50", refine: true } },
+				];
+				const frame = visible.step(commands);
+				assert.deepEqual(visible.sphereOverlaps(rocks), []);
+				assert.deepEqual(frame, hidden.step(commands));
+				const state = frame.state.entities as {
+					parcels: Record<string, string[]>;
+					bodies: { positionM: number[] }[];
+				};
+				assert.equal(state.parcels[1][5], String(300 - 50 * tick));
+				assert.equal(state.parcels[9][5], String(48000000000 - 10 * tick));
+				assert.equal(state.parcels[10][5], String(100000000 + 10 * tick));
+				assert.equal(state.bodies.length, rocks);
+				for (const b of state.bodies)
+					assert(
+						Math.abs(b.positionM[1] - (1.96 - 4.905 * (tick / 30) ** 2)) <
+							1e-12,
+					);
+				const shares = frame.events
+					.map((e) => e.event as { kind: string; rows: string[] })
+					.find((e) => e.kind === "canopyShares");
+				assert.equal(shares?.rows.length, 5 * trees);
+				frames.push(frame);
+			}
+			verifyWorldReplay(definition, visible.recording(), frames);
+		} finally {
+			visible.dispose();
+			hidden.dispose();
+		}
+	}
 }

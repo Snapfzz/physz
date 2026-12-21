@@ -782,3 +782,22 @@ Searched CMU for Shun, Dhulipala and Blelloch on parallel connectivity.
 The paper was inaccessible. The implementation retains sequential search.
 Keep the mechanics review open for force allocation and physical break
 criteria. No structural failure prediction follows from this graph.
+
+## 2026-12-21 · F84 · Station zenith substitution
+
+At 34855e3 on gumpbox-dev, repeat the day 173 projection diagnostic
+on day 180. Extract column 8 in degrees from NOAA
+[Desert Rock](https://gml.noaa.gov/aftp/data/radiation/surfrad/dra/2023/dra23180.dat)
+and [Goodwin Creek](https://gml.noaa.gov/aftp/data/radiation/surfrad/gwn/2023/gwn23180.dat)
+at five-minute intervals from 16:00 through 20:00 UTC. Columns 5, 6, 9,
+10 and 13–16 matched all 98 stored rows before substitution.
+
+Hold direct normal, diffuse horizontal and global irradiance fixed. Replace
+only the projection with the cosine of the station angle. In the
+[paired report](../../benchmarks/results/surfrad-closure-v1-34855e3.json),
+the largest pointwise change was 0.244 W/m². The station-angle mean biases
+were −22.662 (dra173), −21.524 (dra180), −20.340 (gwn173) and −16.624
+(gwn180) W/m². The same three cases exceed 20 W/m². Replacing the angle
+alone cannot resolve these failures. These shared-input comparisons cannot
+identify instrument error. Keep the measured global reference and original
+thresholds pending independent calibration and timing evidence.

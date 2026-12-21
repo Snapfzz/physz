@@ -185,6 +185,8 @@ The [Boston winter fixture](fixtures/boston-winter-tmax.json) uses the same stat
 
 ### Matched visual captures
 
+For visual-v2, save the first report outside dist, then set `VISUAL_BASELINE` to its absolute path for the second `bun run visual`. The command rejects mismatched browser, platform, renderer, viewport, scene, settings, tick or motion traces. Checkbox state is boolean. Historical v1 reports lack this evidence. A same-commit check tests repeatability only. Compare pixels and timing separately after matching inputs.
+
 The [comparison](results/visual-v1-062a9d6-2f4a6b0.json) covers 062a9d6 and 2f4a6b0 on the same paravirtual Metal device. Run `bun run playground` and `bun run visual` with the same Playwright host on each revision. Require matching browser, device, renderer, viewport, settings and tick, then compare decoded RGBA values at identical coordinates across each article. Count a pixel once if any channel differs. Each replay also matched its own first capture byte for byte.
 
 Fire and Water matched at tick zero only. The denim cape at tick 30 changed in 44,984 of 165,321 pixels at 375 px and 113,918 of 553,488 pixels at 1280 px. Compare the desktop [before](results/cloth-1280-062a9d6.png) and [after](results/cloth-1280-2f4a6b0.png) frames. Counts include text and overlays. Browser animation intervals are not GPU execution times. Physical hardware timing and independent realism review remain open.

@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { advance } from "./water-reference.ts";
 
+const baseline = process.env.VISUAL_BASELINE
+	? JSON.parse(readFileSync(process.env.VISUAL_BASELINE, "utf8"))
+	: undefined;
 const host = process.env.PLAYWRIGHT_HOST;
 if (!host) throw Error("Set PLAYWRIGHT_HOST to an installed Playwright host");
 const require = createRequire(resolve(host, "package.json"));
@@ -107,10 +110,13 @@ try {
 				Object.fromEntries(
 					[...document.querySelectorAll("select,input")].map((el) => [
 						el.id,
-						(el as HTMLInputElement).value,
+						el instanceof HTMLInputElement && el.type === "checkbox"
+							? el.checked
+							: (el as HTMLInputElement).value,
 					]),
 				),
 			);
+			if (cloth) assert.equal(settings.wire, false);
 			await page.click("#play");
 			const intervals = await page.evaluate(async () => {
 				const ms: number[] = [];
@@ -122,6 +128,7 @@ try {
 				}
 				return ms;
 			});
+			if (cloth) assert.equal(settings.wire, false);
 			await page.click("#play");
 			results.push({
 				scene,
@@ -230,23 +237,28 @@ try {
 		assert.equal((await snapshot("fire")).seconds, 0);
 		await motion.close();
 	}
-	writeFileSync(
-		dir + "/report.json",
-		JSON.stringify(
-			{
-				protocol: "visual-v1",
-				commit: execFileSync("git", ["rev-parse", "HEAD"], {
-					encoding: "utf8",
-				}).trim(),
-				browser: browser.version(),
-				device: process.platform + "-" + process.arch,
-				results,
-				motionChecks,
-			},
-			null,
-			2,
-		),
-	);
+	const report = {
+		protocol: "visual-v2",
+		commit: execFileSync("git", ["rev-parse", "HEAD"], {
+			encoding: "utf8",
+		}).trim(),
+		browser: browser.version(),
+		device: process.platform + "-" + process.arch,
+		results,
+		motionChecks,
+	};
+	writeFileSync(dir + "/report.json", JSON.stringify(report, null, 2));
+	if (baseline !== undefined) {
+		assert.match(baseline.commit, /^[0-9a-f]{40}$/);
+		for (const key of ["protocol", "browser", "device", "motionChecks"] as const)
+			assert.deepEqual(baseline[key], report[key], key + " mismatch");
+		assert.equal(baseline.results.length, results.length);
+		for (const [i, row] of results.entries()) {
+			for (const key of ["scene", "viewport", "renderer", "settings", "tick"] as const)
+				assert.deepEqual(baseline.results[i][key], row[key], row.scene + " " + key);
+		}
+		console.log("Matched visual inputs", baseline.commit, report.commit);
+	}
 	console.log("Repeat captures passed", results.length);
 } finally {
 	await browser.close();

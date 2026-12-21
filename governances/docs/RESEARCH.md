@@ -460,3 +460,13 @@ the outer error. With a downhill outlet the nested range failure leaves the
 previous state intact. Omit contactSpheres to restore free flight.
 Keep experimental pending independent review, measured contacts and cost
 at scale. Terrain maintainers revisit before finite beds or in 2027 Q1.
+
+## 2026-12-21 · F84 / REGION-6 · Prescribed day control
+
+Before evaluation, fix one flat 1 m² cell at 300 K with capacity 409600 J/K.
+Use direct normal incidence 200 W/m² for 43200 s then darkness for 43200 s,
+constant loss 100 W/m² and zero reflection. The independent energy balance
+gives 300 + min(t,86400−t)/4096 K. Require exact binary agreement at every
+tick at 1 and 2 Hz with and without observers, including replay. The 305 K
+threshold enters at 20480 s and exits one tick after 65920 s. This synthetic
+forcing isolates clock and observer behavior. No weather prediction is tested.

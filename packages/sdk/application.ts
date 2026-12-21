@@ -567,7 +567,7 @@ function validRule({
 
 /** Pure classification over adjacent commits. Unknown endpoints do not imply an edge. */
 export function observe(
-	app: Application,
+	app: Pick<Application, "onCommit">,
 	rule: ObservationRule,
 	notify: (event: Transition) => void,
 ) {

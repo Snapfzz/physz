@@ -1687,6 +1687,7 @@ export function createWorld(input: Simulation) {
 			handles = new WeakSet();
 		},
 		readState: app.readState,
+		onCommit: app.onCommit,
 		recording: () => freeze(app.recording()),
 		dispose: app.dispose,
 		assess(claim: Claim) {

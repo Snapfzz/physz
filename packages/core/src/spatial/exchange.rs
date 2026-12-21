@@ -224,7 +224,7 @@ fn shared_body_frame() {
 
 #[test]
 fn directory_to_worker_frame() {
-    use super::super::SpherePage;
+    use crate::spatial::SpherePage;
     let rows = [-2., 0., 2.].map(|x| [[x, 0., 0., 1.]]);
     let pages: Vec<_> = rows
         .iter()

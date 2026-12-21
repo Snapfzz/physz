@@ -818,3 +818,40 @@ fn guided_entry_energy() {
         assert!(error < loss * 0.001);
     }
 }
+
+#[test]
+fn guided_aristoff_entry() {
+    // Aristoff et al. (2010), Figs. 3–4. Approximate dots at 60 ms, in cm.
+    let r = 0.0127_f64;
+    for (ratio, observed) in [(0.86, 7.3), (1.14, 8.4), (2.30, 10.8), (7.86, 14.2)] {
+        let mut depths = Vec::new();
+        for rate in [1000, 2000] {
+            let hz = NonZeroU32::new(rate).unwrap();
+            let mut groups = vec![vec![crate::hydrostatic::Heave {
+                sphere: [0.15, 0.4 + r, 0.25, r],
+                mass_kg: ratio * 1000. * 4. * std::f64::consts::PI * r.powi(3) / 3.,
+                velocity_mps: -2.17,
+            }]];
+            let mut target = None;
+            for tick in 1..=rate / 10 {
+                let before = 0.4 - groups[0][0].sphere[1];
+                let step = guided_bed(&[[0.4, 0.]], &groups, [0.3, 0.5, 0.6], 1000., 9.81, hz).unwrap();
+                groups = step.bodies;
+                let after = 0.4 - groups[0][0].sphere[1];
+                if before < 0. && after >= 0. {
+                    target = Some(0.060 * rate as f64 - before / (after - before));
+                }
+                if let Some(remaining) = target.as_mut() {
+                    if *remaining <= 1. {
+                        depths.push(100. * (before + *remaining * (after - before)));
+                        break;
+                    }
+                    *remaining -= 1.;
+                }
+            }
+        }
+        assert_eq!(depths.len(), 2);
+        println!("density ratio {ratio}: {depths:?} cm, observed ~{observed} cm");
+        assert!((depths[0] - depths[1]).abs() < 0.01);
+    }
+}

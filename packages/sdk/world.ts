@@ -431,7 +431,11 @@ function integrate(
 function prepare(input: Simulation) {
 	const w = structuredClone(input);
 	header(w);
-	keys(w, "$", "schemaVersion id profile mode entities modules clock links parcelLedger");
+	keys(
+		w,
+		"$",
+		"schemaVersion id profile mode entities modules clock links parcelLedger",
+	);
 	requireAt(w.mode === "simulation", "mode");
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
 	const { hz, dispatch, maxCatchUp = hz } = w.clock;
@@ -467,7 +471,8 @@ function prepare(input: Simulation) {
 		],
 		true,
 	);
-	const packed = w.parcelLedger === undefined ? null : ledgerWords(w.parcelLedger);
+	const packed =
+		w.parcelLedger === undefined ? null : ledgerWords(w.parcelLedger);
 	if (packed) {
 		try {
 			createParcelLedger(packed).free();
@@ -524,7 +529,10 @@ function prepare(input: Simulation) {
 			keys(c, "edit", "insert connect disconnect remove replace with convert");
 			if ("convert" in c) {
 				keys(c, "edit", "convert");
-				requireAt(packed && ledgerWords(c.convert).length === 22, "edit.convert");
+				requireAt(
+					packed && ledgerWords(c.convert).length === 22,
+					"edit.convert",
+				);
 				continue;
 			}
 			if ("insert" in c) {
@@ -620,7 +628,11 @@ function prepare(input: Simulation) {
 							const rows = (changes as Edit[]).flatMap((edit) =>
 								"convert" in edit ? [edit.convert] : [],
 							);
-							const words = ledgerWords([String(tick - 1), String(tick), ...rows.flat()]);
+							const words = ledgerWords([
+								String(tick - 1),
+								String(tick),
+								...rows.flat(),
+							]);
 							const result = ledger.commit(words);
 							const parcels = prior.parcels!;
 							s.parcels = rows.length ? { ...parcels } : parcels;
@@ -632,8 +644,14 @@ function prepare(input: Simulation) {
 									kind: "conversion",
 									parcel,
 									change: row,
-									previous: Array.from(result.subarray(start, start + 15), String),
-									residual: Array.from(result.subarray(start + 15, start + 20), String),
+									previous: Array.from(
+										result.subarray(start, start + 15),
+										String,
+									),
+									residual: Array.from(
+										result.subarray(start + 15, start + 20),
+										String,
+									),
 								});
 							}
 						}

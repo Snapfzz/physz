@@ -789,24 +789,32 @@ for (const row of readFileSync("benchmarks/fixtures/wake-v1.txt", "utf8")
 }
 const seam = createWorld({
 	...input,
-	entities: [0, 2, 4, 10].map((x, i): Entity => ({
-		...sphere,
-		id: String(i),
-		positionM: [x, 0, 0],
-		shape: { kind: "sphere", radiusM: 1 },
-	})),
+	entities: [0, 2, 4, 10].map(
+		(x, i): Entity => ({
+			...sphere,
+			id: String(i),
+			positionM: [x, 0, 0],
+			shape: { kind: "sphere", radiusM: 1 },
+		}),
+	),
 });
 const owners = new Map([0, 1, 2, 3].map((id) => [String(id), id]));
 const seeds = [true, false, false, false];
 const seamBefore = seam.readState();
 assert.deepEqual(seam.sphereWakePlan(owners, seeds, 2), {
-	contacts: [["0", "1"], ["1", "2"]],
+	contacts: [
+		["0", "1"],
+		["1", "2"],
+	],
 	active: [true, true, true, false],
 });
 assert.throws(() => seam.sphereWakePlan(owners, seeds, 1));
 owners.set("1", 3);
 assert.deepEqual(seam.sphereWakePlan(owners, seeds, 2).active, [
-	true, false, true, true,
+	true,
+	false,
+	true,
+	true,
 ]);
 owners.delete("3");
 assert.throws(() => seam.sphereWakePlan(owners, seeds, 2));

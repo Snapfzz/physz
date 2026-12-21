@@ -265,7 +265,10 @@ fn wake_v1() {
     for row in include_str!("../../../benchmarks/fixtures/wake-v1.txt").lines() {
         let v: Vec<u32> = row.split_whitespace().map(|x| x.parse().unwrap()).collect();
         let (input, expected) = v[2..].split_at(v[0] as usize);
-        assert_eq!(wake_regions(input).as_deref(), (v[1] == 1).then_some(expected));
+        assert_eq!(
+            wake_regions(input).as_deref(),
+            (v[1] == 1).then_some(expected)
+        );
     }
     let n = 65536;
     let mut chain = vec![0; n + 1];

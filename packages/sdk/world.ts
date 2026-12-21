@@ -1686,7 +1686,10 @@ export function createWorld(input: Simulation) {
 		) {
 			requireAt(Array.isArray(seeds), "region.seeds");
 			const flags = Array.from(seeds);
-			requireAt(flags.every((v) => typeof v === "boolean"), "region.seed");
+			requireAt(
+				flags.every((v) => typeof v === "boolean"),
+				"region.seed",
+			);
 			const assignments = new Map(regions);
 			for (const b of state().bodies) {
 				if (!b.positionM || b.source.shape?.kind !== "sphere") continue;

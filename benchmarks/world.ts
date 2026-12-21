@@ -1885,27 +1885,66 @@ for (const [index, spacingM] of [1, 0.5, 0.25, 0.125].entries()) {
 	}
 }
 
-const readings=readFileSync("benchmarks/fixtures/surfrad-tbl23173.txt","utf8").trim().split("\n");
-assert.equal(readings.length,49);
-const residuals:number[]=[];
-for(const [index,line] of readings.entries()){
-const row=line.split(" ").map(Number);
-assert.equal(row.length,8);
-assert(row.every(Number.isFinite));
-const [hour,minute,global,qg,directNormalWm2,qd,diffuseHorizontalWm2,qf]=row;
-assert.equal(hour*60+minute,840+10*index);
-if(qg||qd||qf||Math.min(global,directNormalWm2,diffuseHorizontalWm2)<0)continue;
-const endUnixS=Date.UTC(2023,5,22,hour,minute)/1000;
-const solar={...noon,source:23173,latitudeDeg:40.125,longitudeDeg:-105.237,startUnixS:endUnixS-60,endUnixS,directNormalWm2,diffuseHorizontalWm2,areaM2:1,albedo:0,outgoingWm2:0};
-const app=createWorld({...irradiated,clock:{hz:1,dispatch:"fixed"},solar});
-try{
-const {incidentJ}=app.step().events[0].event as {incidentJ:number};
-residuals.push(incidentJ-global);
-}finally{app.dispose();}
+const readings = readFileSync(
+	"benchmarks/fixtures/surfrad-tbl23173.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n");
+assert.equal(readings.length, 49);
+const residuals: number[] = [];
+for (const [index, line] of readings.entries()) {
+	const row = line.split(" ").map(Number);
+	assert.equal(row.length, 8);
+	assert(row.every(Number.isFinite));
+	const [
+		hour,
+		minute,
+		global,
+		qg,
+		directNormalWm2,
+		qd,
+		diffuseHorizontalWm2,
+		qf,
+	] = row;
+	assert.equal(hour * 60 + minute, 840 + 10 * index);
+	if (
+		qg ||
+		qd ||
+		qf ||
+		Math.min(global, directNormalWm2, diffuseHorizontalWm2) < 0
+	)
+		continue;
+	const endUnixS = Date.UTC(2023, 5, 22, hour, minute) / 1000;
+	const solar = {
+		...noon,
+		source: 23173,
+		latitudeDeg: 40.125,
+		longitudeDeg: -105.237,
+		startUnixS: endUnixS - 60,
+		endUnixS,
+		directNormalWm2,
+		diffuseHorizontalWm2,
+		areaM2: 1,
+		albedo: 0,
+		outgoingWm2: 0,
+	};
+	const app = createWorld({
+		...irradiated,
+		clock: { hz: 1, dispatch: "fixed" },
+		solar,
+	});
+	try {
+		const { incidentJ } = app.step().events[0].event as { incidentJ: number };
+		residuals.push(incidentJ - global);
+	} finally {
+		app.dispose();
+	}
 }
-assert(residuals.length>=40);
-const mean=(values:number[])=>values.reduce((a,b)=>a+b,0)/values.length;
-const bias=mean(residuals);
-const mae=mean(residuals.map(Math.abs));
-console.log("SURFRAD tbl23173",residuals.length,bias,mae);
-assert(Math.abs(bias)<=20&&mae<=35);
+assert(residuals.length >= 40);
+const mean = (values: number[]) =>
+	values.reduce((a, b) => a + b, 0) / values.length;
+const bias = mean(residuals);
+const mae = mean(residuals.map(Math.abs));
+console.log("SURFRAD tbl23173", residuals.length, bias, mae);
+assert(Math.abs(bias) <= 20 && mae <= 35);

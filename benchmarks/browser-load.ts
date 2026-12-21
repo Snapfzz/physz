@@ -118,6 +118,43 @@ try {
 					},
 					[entry, preset, offline],
 				);
+				let impact = null;
+				if (entry === "initialize") {
+					impact = await page.evaluate(async () => {
+						const runtime = "/runtime.js";
+						const sdk = await (await import(runtime)).initialize();
+						const bag = sdk.suspendedBag(35);
+						try {
+							bag.strike(36, 1.2, 0.04);
+							const first = bag.advance(1 / 240);
+							const displacement = bag.displacement(-0.18, -1.2, 0.04);
+							const recovery = bag.advance(11 / 240);
+							bag.strike(1, 1.2, 0.04);
+							const second = bag.advance(0);
+							const next = bag.advance(1 / 240);
+							return { first, displacement, recovery, second, next };
+						} finally {
+							bag.dispose();
+						}
+					});
+					const { first, displacement, recovery, second, next } = impact;
+					const angle = (((36 * 1.2) / (35 * 1.5681)) * (1 - 0.58 / 240)) / 240;
+					const twist = (((36 * 0.04) / (35 * 0.0162)) * (1 - 3 / 240)) / 240;
+					const dent = (3.6 * (1 - 46 / 240)) / 240;
+					for (const [actual, expected] of [
+						[first.angle, angle],
+						[first.twist, twist],
+						[first.dent, dent],
+						[first.peak, dent],
+						[first.x, 1.2 * Math.sin(angle)],
+						[first.y, -1.2 * Math.cos(angle)],
+						[displacement, dent],
+					])
+						assert.ok(Math.abs(actual - expected) < 1e-12);
+					assert.ok(recovery.peak > recovery.dent && recovery.dent > 0);
+					assert.equal(second.peak, recovery.dent);
+					assert.equal(next.peak, recovery.dent);
+				}
 				await page.close();
 				assert.deepEqual(attempts, []);
 				assert.equal(values[0], 1);
@@ -147,6 +184,7 @@ try {
 					full = bytes;
 				}
 				results.push({
+					impact,
 					engine,
 					...(offline
 						? { offlineRequests: attempts.length, recovered: true }

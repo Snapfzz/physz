@@ -177,6 +177,9 @@ impl MotionBuffer {
             .ok_or("Invalid motion batch")?
             .to_vec())
     }
+    pub fn stage_beds(&mut self,rows:Option<Vec<f64>>,hz:u32,beds:&[f64])->Result<Vec<f64>,String>{
+        Ok(self.0.stage_beds(rows.as_deref(),hz,beds).ok_or("Invalid bed contact")?.to_vec())
+    }
     pub fn pairs(&mut self, rows: Option<Vec<f64>>) -> Result<Vec<f64>, String> {
         Ok(self
             .0

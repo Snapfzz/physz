@@ -87,6 +87,7 @@ export type Simulation = Header & {
 	links?: Link[];
 	parcelLedger?: string[];
 	terrain?: {
+contactSpheres?:string[];
 		parcel: string;
 		reach: string;
 		elevationMm: string;
@@ -506,6 +507,7 @@ function integrate(
 	motion: ReturnType<typeof createMotion>,
 	rebuild: boolean,
 	solarActive: boolean,
+contacts:Map<string,{reach:string;generation:number}>,
 ) {
 	const active = s.bodies.filter(
 		(b) => b.positionM && b.orientation && b.source.role !== "static",
@@ -522,7 +524,21 @@ function integrate(
 			rows[k + 13] = b.source.role === "dynamic" ? g : 0;
 		}
 	}
-	const data = motion.stage(rows, hz);
+	let data:Float64Array;
+if(contacts.size){
+const beds:number[]=[];
+for(const [i,b] of active.entries()){
+const site=contacts.get(b.id);
+if(!site)continue;
+const shape=b.source.shape;
+requireAt(site.generation===b.generation&&shape?.kind==="sphere","terrain.contact");
+const mm=BigInt(s.bedMm![site.reach]);
+requireAt(mm>=-4503599627370495n&&mm<=4503599627370495n,"terrain.range");
+beds.push(i,Number(mm),shape.radiusM);
+}
+requireAt(beds.length===contacts.size*3,"terrain.contact");
+data=motion.stage_beds(rows,hz,new Float64Array(beds));
+}else data=motion.stage(rows,hz);
 	requireAt(data.length === active.length * 14, "motion.rows");
 	for (const [i, b] of active.entries()) {
 		const k = i * 14;
@@ -717,15 +733,17 @@ function prepare(input: Simulation) {
 				String,
 			);
 	}
-	const terrain = new Map<string, { reach: string; areaM2: number }>();
+	const contacts=new Map<string,{reach:string;generation:number}>();
+const terrain = new Map<string, { reach: string; areaM2: number }>();
 	if (w.terrain !== undefined) {
 		requireAt(
 			Array.isArray(w.terrain) && w.terrain.length > 0 && dispatch === "fixed",
 			"terrain",
 		);
 		const bed: Record<string, string> = {};
+const bodies=new Map(initial.bodies.map(b=>[b.id,b]));
 		for (const item of w.terrain) {
-			keys(item, "terrain", "parcel reach elevationMm areaM2");
+			keys(item, "terrain", "parcel reach elevationMm areaM2 contactSpheres");
 			const { parcel, reach, elevationMm, areaM2 } = item;
 			ledgerWords([parcel, reach, elevationMm]);
 			positive(areaM2, "terrain.areaM2");
@@ -739,7 +757,15 @@ function prepare(input: Simulation) {
 					!Object.hasOwn(bed, parcel),
 				"terrain.mapping",
 			);
-			bed[reach] = elevationMm;
+			if(item.contactSpheres!==undefined){
+requireAt(Array.isArray(item.contactSpheres)&&item.contactSpheres.length>0,"terrain.contactSpheres");
+for(const id of item.contactSpheres){
+const b=bodies.get(id);
+requireAt(b?.source.role==="dynamic"&&b.source.shape?.kind==="sphere"&&b.positionM&&!contacts.has(id),"terrain.contact");
+contacts.set(id,{reach,generation:b.generation});
+}
+}
+bed[reach] = elevationMm;
 			terrain.set(parcel, { reach, areaM2 });
 		}
 		initial.bedMm = bed;
@@ -1106,7 +1132,7 @@ function prepare(input: Simulation) {
 		let motion: ReturnType<typeof createMotion>;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: terrain.size
+			revision: contacts.size?"14":terrain.size
 				? "13"
 				: feedback.size
 					? "12"
@@ -1164,6 +1190,7 @@ function prepare(input: Simulation) {
 							motion,
 							tick === 1 || edits.length > 0,
 							tracks.size > 0,
+contacts,
 						);
 						if (bodies && tracks.size) {
 							for (const [id, track] of tracks) {

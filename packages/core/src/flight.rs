@@ -102,6 +102,11 @@ impl Motion {
     }
     /// None reuses the last committed rows. An empty replacement clears all bodies.
     pub fn stage(&mut self, replacement: Option<&[f64]>, hz: u32) -> Option<&[f64]> {
+        self.stage_beds(replacement,hz,&[])
+    }
+
+    /// Sorted triples of row index, horizontal bed (mm), sphere radius (m).
+    pub fn stage_beds(&mut self,replacement:Option<&[f64]>,hz:u32,beds:&[f64])->Option<&[f64]>{
         self.staged = false;
         let source = replacement.unwrap_or(&self.committed);
         if hz == 0 || !source.len().is_multiple_of(14) {
@@ -113,6 +118,23 @@ impl Motion {
             self.candidate
                 .extend(step(row[..13].try_into().ok()?, row[13], hz)?);
             self.candidate.push(row[13]);
+        }
+        let (contacts,tail)=beds.as_chunks::<3>();
+        if !tail.is_empty(){return None;}
+        let mut first=0;
+        for &[index,mm,radius] in contacts{
+            let i=index as usize;
+            if i<first || i>=source.len()/14 || index!=i as f64 || mm.fract()!=0. || mm.abs()>4503599627370495. || !radius.is_finite() || radius<=0. {return None;}
+            first=i+1;
+            let k=i*14;
+            let floor=mm/1000.+radius;
+            if source[k+13]>0. || source[k+1]<floor || floor<=mm/1000. {return None;}
+            // Under downward acceleration a concave flight arc can cross this
+            // plane only on descent. Plastic normal contact persists to tick end.
+            if self.candidate[k+1]<=floor && self.candidate[k+4]<=0.{
+                self.candidate[k+1]=floor;
+                self.candidate[k+4]=0.;
+            }
         }
         self.staged = true;
         Some(&self.candidate)
@@ -126,6 +148,22 @@ impl Motion {
         self.staged = false;
         true
     }
+}
+
+#[test]
+fn bed_contact(){
+ let mut m=Motion::default();
+ let mut row=[0.;14];
+ row[1]=2.125;row[3]=2.;row[9]=1.;row[13]=-10.;
+ let bed=[0.,2000.,0.125];
+ let below=[0.,1000.,0.125];
+ assert_eq!(m.stage_beds(Some(&row),2,&bed).unwrap()[..6],[1.,2.125,0.,2.,0.,0.]);
+ assert!(m.commit());
+ assert!(m.stage_beds(None,2,&[0.,3000.,0.125]).is_none());
+ assert!(!m.commit());
+ assert_eq!(m.stage_beds(None,4,&below).unwrap()[..6],[1.5,1.8125,0.,2.,-2.5,0.]);
+ assert!(m.commit());
+ assert_eq!(m.stage_beds(None,4,&below).unwrap()[..6],[2.,1.125,0.,2.,0.,0.]);
 }
 
 #[test]

@@ -100,7 +100,8 @@ export const replayFrames: (
 
 export const createMotion: () => {
 	pairs(rows: Float64Array | undefined): Float64Array;
-	stage(rows: Float64Array | undefined, hz: number): Float64Array;
+	stage_beds(rows:Float64Array|undefined,hz:number,beds:Float64Array):Float64Array;
+stage(rows: Float64Array | undefined, hz: number): Float64Array;
 	commit(): boolean;
 	free(): void;
 } = () => MotionBuffer.empty();

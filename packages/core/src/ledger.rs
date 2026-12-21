@@ -23,7 +23,11 @@ pub struct Inventory {
 
 impl From<[i64; 5]> for Inventory {
     fn from([mass, energy, x, y, z]: [i64; 5]) -> Self {
-        Self { mass, energy, momentum: [x, y, z] }
+        Self {
+            mass,
+            energy,
+            momentum: [x, y, z],
+        }
     }
 }
 

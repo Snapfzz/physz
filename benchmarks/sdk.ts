@@ -334,6 +334,49 @@ for (const profile of ["water@1", "water@2"] as const) {
 		assert.deepEqual(failures, profile === "water@1" ? [100] : []);
 	}
 }
+// Measure full intervals through the SDK, including crossings between bands.
+const isobar = readFileSync("benchmarks/fixtures/water-1atm-v2.txt", "utf8")
+	.trim()
+	.split("\n")
+	.map((line) => line.split(/\s+/).map(Number));
+assert.equal(isobar.length, 10);
+for (const rows of [isobar, saturation]) {
+	for (const watts of [0, 1000]) {
+		const path = watts ? rows : [...rows].reverse();
+		const errors = [];
+		for (let i = 1; i < path.length; i++) {
+			const [c, h] = path[i - 1];
+			const [target, endH] = path[i];
+			const at = (t: number) => heat.sample({ kg: 1, c }, watts, 0, t, "water@2");
+			// Approach from the liquid side, including the first arrival at 100 °C.
+			let low = 0;
+			let high = 2400;
+			for (let j = 0; j < 48; j++) {
+				const mid = (low + high) / 2;
+				const value = at(mid).c;
+				if (watts ? value < target : value > target) low = mid;
+				else high = mid;
+			}
+			assert(Math.abs(at(low).c - target) < 1e-9);
+			const integrate = (n: number) => {
+				let sum = 0;
+				for (let k = 0; k <= n; k++) {
+					const sample = at((low * k) / n);
+					assert.equal(sample.kg, 1);
+					const weight = k === 0 || k === n ? 0.5 : 1;
+					sum += weight * heat.waterNetWatts(sample, watts, 0);
+				}
+				return (sum * low) / n;
+			};
+			const energy = integrate(512);
+			assert(Math.abs(integrate(256) / energy - 1) < 0.00001);
+			const error = energy / (1000 * (endH - h)) - 1;
+			assert(Math.abs(error) <= 0.005);
+			errors.push(error);
+		}
+		console.log("water@2 intervals", watts, rows === isobar, errors);
+	}
+}
 
 const powers = readFileSync("benchmarks/fixtures/water-power-v1.txt", "utf8")
 	.trim()

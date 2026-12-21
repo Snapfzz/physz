@@ -24,7 +24,21 @@ try {
 		const errors: string[] = [];
 		page.on("pageerror", (error: Error) => errors.push(error.message));
 		page.setDefaultTimeout(8000);
-		for (const scene of ["fire", "water", "cloth"]) {
+		await page.goto(pathToFileURL(resolve("dist/playground.html")).href);
+await page.click("#step");
+assert.equal(await page.innerText("#clock"),"0:30");
+const first=await page.innerText("#reading0");
+assert.notEqual(first,await page.innerText("#reading1"));
+const curve=await page.getAttribute("#curve","points");
+await page.selectOption("#profile","water@2");
+assert.notEqual(curve,await page.getAttribute("#curve","points"));
+assert.equal(await page.innerText("#clock"),"0:30");
+assert.equal(await page.innerText("#reading0"),first);
+assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await page.click("#reset");
+assert.equal(await page.innerText("#reading1"),"20.000 °C · 1000.00 g");
+assert.equal(await page.inputValue("#profile"),"water@2");
+for (const scene of ["fire", "water", "cloth"]) {
 			const cloth = scene === "cloth";
 			await page.goto(
 				pathToFileURL(resolve("dist", cloth ? "cloth.html" : "elements.html"))

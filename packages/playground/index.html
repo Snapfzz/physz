@@ -13,7 +13,7 @@ aside,section{padding:22px}h2{font-size:18px;margin:0}output,b,time{font-variant
 section{margin:18px 0;display:grid;grid-template-columns:1fr 1fr 1fr 2fr;gap:18px;align-items:center}b{display:block;font-size:clamp(20px,2.4vw,32px);margin-top:7px;font-weight:550}#temp{color:var(--fire)}#mass{color:var(--water)}#plot{display:block;width:100%;height:65px}footer{font-size:13px;margin-bottom:28px}
 @media(max-width:850px){.grid{grid-template-columns:1fr}section{grid-template-columns:1fr 1fr}aside,section{padding:16px}.transport{gap:6px;padding:12px}button,select{padding:9px;font-size:14px}#play{min-width:78px}header{height:58px}.badge,time{top:9px;font-size:11px}article{grid-column:1}section{grid-row:2;margin:0}footer{margin-top:20px}}
 @media(min-width:851px){section{grid-column:1/-1;margin:0 0 18px}.scene{display:grid;align-items:center;flex:1}article{display:flex;flex-direction:column}}
-</style>
+#profile{width:100%;margin-top:8px}.compare{margin-top:12px;display:grid;grid-template-columns:auto 1fr;gap:6px;font-size:13px}.compare span{text-align:right;font-variant-numeric:tabular-nums}</style>
 <header><div><strong>Phys<i>Z</i></strong>　/　Playground</div><small>Thermal · 01</small></header>
 <main><h1>Campfire & water</h1><p>Bring the water to a boil, then cut the heat and watch it cool.</p>
 <div class="grid"><article>
@@ -49,10 +49,13 @@ section{margin:18px 0;display:grid;grid-template-columns:1fr 1fr 1fr 2fr;gap:18p
 <div class="transport"><button id="play">Pause</button><button id="step">+30 s</button><button id="reset">Reset</button><select aria-label="Time scale" id="speed"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="60">60×</option></select></div>
 </article>
 <aside><div class="row"><h2>Conditions</h2><small>1 atm</small></div>
+<label for="profile">Displayed model</label>
+<select id="profile"><option value="water@1">V1 · Constant heat capacity</option><option value="water@2">V2 · Variable heat capacity</option></select>
+<div class="compare"><strong>V1</strong><span id="reading0"></span><strong>V2</strong><span id="reading1"></span></div>
 <label for="power">Heat into pot <output id="heat"></output></label><input type="range" id="power" min="0" max="5000" step="100" value="2400">
 <label for="amount">Starting water <output id="vol"></output></label><input type="range" id="amount" min="0.25" max="3" step=".25" value="1">
 <label for="air">Air temperature <output id="ambient"></output></label><input type="range" id="air" min="0" max="40" value="20">
-<details><summary>How this model works</summary><p>Water starts at 20 °C. Changing starting mass restarts the run. Reset keeps your settings. Heat loss is 5 W per degree above air temperature. At 100 °C surplus heat evaporates water. The run ends when dry.</p><p>Heat capacity 4,184 J/kg·K. Latent heat 2,256 kJ/kg. No pot inertia, combustion, fluid flow or evaporation below boiling.</p></details>
+<details><summary>How this model works</summary><p>Water starts at 20 °C. Changing starting mass restarts the run. Reset keeps your settings. Heat loss is 5 W per degree above air temperature. At 100 °C surplus heat evaporates water. Both models run together until both are dry. Switch views without restarting.</p><p>V1 uses 4,184 J/(kg·K). Experimental V2 uses ten temperature bands based on NIST water properties. Latent heat 2,256 kJ/kg. No pot inertia, combustion, fluid flow or evaporation below boiling.</p></details>
 </aside>
 <section><div><small>Temperature</small><b id="temp"></b></div><div><small>Water left</small><b id="mass"></b></div><div><small>Net heat</small><b id="net"></b></div><div><small>°C · last 5 min</small><svg id="plot" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Temperature over simulated time"><path d="M0 5H300M0 55H300M0 105H300" stroke="#475167" stroke-dasharray="4 4"/><polyline id="curve" fill="none" stroke="#ffac64" stroke-width="4"/></svg></div></section>
-</div><footer>PhysZ · JS reference model　/　Illustrative scene · Fixed pressure</footer></main><!-- app --></html>
+</div><footer>PhysZ · Rust / WASM　/　Illustrative scene · Fixed pressure</footer></main><!-- app --></html>

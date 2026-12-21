@@ -39,33 +39,44 @@ const flames = shapes(
 );
 const steam = shapes("steam", 3, () => "<path/>");
 const bubbles = shapes("bubbles", 10, () => '<circle r="3"/>');
-let state: { kg: number; c: number },
-	elapsed: number,
-	trace: number[],
-	running = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const models=["water@1","water@2"] as const;
+const selector=$("profile") as HTMLSelectElement;
+let samples: {kg:number;c:number;trace:number[]}[];
+let elapsed:number;
+let running = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let last = performance.now();
-function reset() {
-	state = { kg: number("amount"), c: 20 };
-	elapsed = 0;
-	fraction = 0;
-	trace = [20];
-	last = performance.now();
-	draw();
+function reset(){
+samples=models.map(()=>({kg:number("amount"),c:20,trace:[20]}));
+elapsed=0;
+fraction=0;
+last=performance.now();
+draw();
 }
-function tick(seconds: number) {
-	while (seconds > 0 && state.kg) {
-		const dt = Math.min(seconds, 1);
-		state = advance(state, number("power"), number("air"), dt);
-		elapsed += dt;
-		seconds -= dt;
-		trace.push(state.c);
-		if (trace.length > 301) trace.shift();
-	}
-	if (!state.kg) running = false;
-	draw();
+function dry(){return samples.every(s=>!s.kg);}
+function tick(seconds:number){
+const power=number("power"),air=number("air");
+while(seconds>0&&!dry()){
+const dt=Math.min(seconds,1);
+for(const [i,state] of samples.entries()){
+if(!state.kg)continue;
+const next=advance(state,power,air,dt,models[i]);
+state.c=next.c;
+state.kg=next.kg;
+state.trace.push(state.c);
+if(state.trace.length>301)state.trace.shift();
 }
+elapsed+=dt;
+seconds-=dt;
+}
+if(dry())running=false;
+draw();
+}
+selector.onchange=draw;
 function draw() {
-	const { kg, c } = state,
+	for(const [i,s] of samples.entries()){
+text("reading"+i,s.kg?`${s.c.toFixed(3)} °C · ${(s.kg*1000).toFixed(2)} g`:"Dry");
+}
+const { kg, c,trace } = samples[selector.selectedIndex],
 		power = number("power"),
 		air = number("air");
 	const net = power - loss * (c - air);
@@ -73,7 +84,7 @@ function draw() {
 	text(
 		"status",
 		!kg
-			? "Dry · reset"
+			? (dry()?"Dry · reset":"Dry")
 			: boiling
 				? "Boiling"
 				: Math.abs(net) < 0.5
@@ -95,7 +106,7 @@ function draw() {
 	text("play", running ? "Pause" : "Play");
 	($("step") as HTMLButtonElement).disabled = (
 		$("play") as HTMLButtonElement
-	).disabled = !kg;
+	).disabled = dry();
 	$("curve").setAttribute(
 		"points",
 		trace.map((v, i) => `${i},${105 - v}`).join(" "),

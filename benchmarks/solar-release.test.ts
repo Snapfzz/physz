@@ -61,7 +61,11 @@ test("SURFRAD release checks numbers and matching timing evidence independently 
 	expect(check).toThrow();
 });
 
-for (const file of ["solar-release-3867abe", "gates-bd94c1b"]) {
+for (const file of [
+	"solar-release-3867abe",
+	"gates-bd94c1b",
+	"gates-de2e959",
+]) {
 	test(`replay all 342 measured comparisons in ${file} before reporting failed cases`, () => {
 		const records = readFileSync(`benchmarks/results/${file}.jsonl`, "utf8")
 			.trim()

@@ -2094,3 +2094,14 @@ The first committed extract omitted timing rows. Recovering them from the origin
 | gwn173 | −20.323 | −20.353 | −20.388 |
 
 No tested offset brings any of the three failures within ±20 W/m². This does not identify the source of bias. Keep the original timestamps and quality mask. Radiation maintainers should obtain independent instrument evidence before attributing the discrepancy or applying any correction.
+
+## 2026-12-21 · F19, F41, F80, F87 · Combined release replay
+
+The [de2e959 archive](../../benchmarks/results/gates-de2e959.jsonl) contains
+42 records from one clean release check. Run
+`bun test ./benchmarks/water-release.test.ts ./benchmarks/solar-release.test.ts`
+from the repository root to rescore the SDK and station measurements.
+Both boiling endpoints and all 26 directed energy intervals passed.
+Water@1 still failed the final liquid interval. Station bias still failed
+dra173, dra180 and gwn173. All 15 independent review groups remain open.
+Replaying the recorded outputs checks scoring consistency only.

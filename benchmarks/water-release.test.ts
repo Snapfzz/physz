@@ -70,3 +70,20 @@ test("replay all directed energy intervals and reject corrupted evidence", () =>
 		check(JSON.stringify({ ...sample, energy256J: sample.energy512J * 1.001 })),
 	).toThrow(/Refinement/);
 });
+
+test("recover the SDK verdict from the clean de2e959 release archive", () => {
+	const archive = readFileSync(
+		"benchmarks/results/gates-de2e959.jsonl",
+		"utf8",
+	);
+	const failed = verifyWaterSamples(archive);
+	verifyWaterIntervals(archive);
+	expect([...failed]).toEqual(["water@1"]);
+	const summary = JSON.parse(archive.trim().split("\n").at(-1)!);
+	expect(summary.commit).toBe("de2e95959f1d0f19b08c38a6310e94e3d3b5051d");
+	expect(summary.water["water-sdk"]).toEqual({
+		"water@1": !failed.has("water@1"),
+		"water@2": !failed.has("water@2"),
+		fullIntervals: true,
+	});
+});

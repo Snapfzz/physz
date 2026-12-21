@@ -6,6 +6,7 @@ pub fn tick_seconds(hz: NonZeroU32) -> f64 {
 }
 
 pub mod bag;
+pub mod canopy;
 pub mod clock;
 pub mod flight;
 pub mod hydrostatic;

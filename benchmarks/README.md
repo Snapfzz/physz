@@ -190,6 +190,20 @@ Run `node benchmarks/cloth.ts --cape-cost` after the SDK build. Use the same 210
 
 Pin error and sphere penetration were zero throughout. All three p95 values exceed a 60 Hz frame interval in this run. A single fixed-order pass cannot rank performance reliably. Keep the default unchanged and repeat on target hardware with a warmup and multiple run orders.
 
+### Balanced cape timing
+
+Run `node benchmarks/cloth.ts --cape-balanced` with the SDK built from each revision. Use the benchmark file from 97b67e7 for both runs. The [baseline SDK](results/cape-cost-v2-97b67e7-base.jsonl) at 69c3934 used string keys. The [candidate SDK](results/cape-cost-v2-97b67e7-numeric.jsonl) at 97b67e7 uses nested numeric maps and skips empty slabs. Both used Node v26.14.0 on the same darwin-arm64 VM. All 12 paired SHA-256 digests of serialized cloth state matched across 60 ticks each, including warmups.
+
+Discard the first 3, 6 and 12 substep runs for timing. Rotate those three settings through all three order positions. Pool 180 step durations per setting and use sorted ranks 90 and 171 (one-based).
+
+| Substeps | Baseline p50 / p95 (ms) | Candidate p50 / p95 (ms) |
+|---|---:|---:|
+| 3 | 8.63 / 9.26 | 5.53 / 6.17 |
+| 6 | 15.76 / 16.57 | 10.56 / 11.58 |
+| 12 | 30.44 / 33.07 | 20.70 / 22.50 |
+
+The two processes ran sequentially, baseline first. These timings exclude rendering and do not establish a target-device frame rate. Compare within v2 only. The earlier v1 sample did not warm up each setting.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

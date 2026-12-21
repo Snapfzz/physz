@@ -920,6 +920,22 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_entity_providers(
+        role: u32,
+        capabilities: u32,
+        out: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let mask = physz_core::registry::entity_providers(role, capabilities)
+                .ok_or(Error::Preset)?;
+            // SAFETY: caller supplies one writable provider mask.
+            unsafe { out.write(mask) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_profile_gravity(
         profile: *const u8,
         length: u32,

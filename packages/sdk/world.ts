@@ -14,6 +14,7 @@ import {
 	canopySway,
 	createMotion,
 	createParcelLedger,
+	entityProviders,
 	massProperties,
 	profileGravity,
 	registryEdit,
@@ -234,6 +235,8 @@ function vector(v: unknown, path: string, n = 3) {
 		path,
 	);
 }
+const roles = ["static", "kinematic", "dynamic", "thermal", "evidence"];
+const capabilities = ["translation", "rotation", "pose", "thermal", "evidence"];
 function entity(e: Entity, path: string, enabled: Set<string>) {
 	keys(
 		e,
@@ -246,23 +249,17 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 		Array.isArray(c) && c.length && new Set(c).size === c.length,
 		path + ".capabilities",
 	);
+	let mask = 0;
+	for (const name of c) {
+		const bit = capabilities.indexOf(name);
+		requireAt(bit >= 0, path + ".capabilities");
+		mask |= 1 << bit;
+	}
+	const providers = entityProviders(roles.indexOf(e.role) + 1, mask);
+	requireAt(providers !== undefined, path + ".role");
 	const dynamic = e.role === "dynamic",
 		kinematic = e.role === "kinematic";
-	const spatial = dynamic || kinematic || e.role === "static";
-	const allowed = dynamic
-		? ["translation", "rotation", "thermal"]
-		: spatial
-			? ["pose", "thermal"]
-			: e.role === "thermal"
-				? ["thermal"]
-				: e.role === "evidence"
-					? ["evidence"]
-					: [];
-	requireAt(
-		c.includes(allowed[0] as Entity["capabilities"][number]) &&
-			Array.from(c).every((k) => allowed.includes(k)),
-		path + ".role",
-	);
+	const spatial = Boolean(providers & 1);
 	const spin = c.includes("rotation");
 	if (spatial) {
 		requireAt(enabled.has("free-flight@1"), path + ".provider");
@@ -361,7 +358,7 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 	}
 	let temperatureK: number | null = null,
 		heatCapacityJPerK: number | null = null;
-	if (c.includes("thermal")) {
+	if (providers & 2) {
 		requireAt(enabled.has("thermal-pairs@1"), path + ".provider");
 		const t = e.thermal;
 		requireAt(t, path + ".thermal");

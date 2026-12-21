@@ -102,3 +102,37 @@ fn registry_v1() {
         }
     }
 }
+
+/// World v2. Roles 1..5 are static, kinematic, dynamic, thermal and evidence.
+/// Capability bits in order: translation, rotation, pose, thermal, evidence.
+/// Return the required provider mask (flight = 1, thermal pairs = 2).
+pub fn entity_providers(role: u32, capabilities: u32) -> Option<u32> {
+    const TRANSLATION: u32 = 1;
+    const ROTATION: u32 = 2;
+    const POSE: u32 = 4;
+    const THERMAL: u32 = 8;
+    const EVIDENCE: u32 = 16;
+    let (required, optional) = match role {
+        1 | 2 => (POSE, THERMAL),
+        3 => (TRANSLATION, ROTATION | THERMAL),
+        4 => (THERMAL, 0),
+        5 => (EVIDENCE, 0),
+        _ => return None,
+    };
+    if capabilities & required == 0 || capabilities & !(required | optional) != 0 {
+        return None;
+    }
+    let flight = u32::from(capabilities & (TRANSLATION | POSE) != 0);
+    let thermal = u32::from(capabilities & THERMAL != 0);
+    Some(flight | (thermal << 1))
+}
+
+#[test]
+fn provider_matrix() {
+    for row in include_str!("../../../benchmarks/fixtures/entity-providers-v1.txt").lines() {
+        let mut fields = row.split_whitespace().map(|v| v.parse().unwrap());
+        let result = entity_providers(fields.next().unwrap(), fields.next().unwrap());
+        let expected = fields.next().unwrap();
+        assert_eq!(result, (expected != 255).then_some(expected), "{row}");
+    }
+}

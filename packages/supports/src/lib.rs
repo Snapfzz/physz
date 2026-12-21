@@ -517,3 +517,8 @@ pub fn valid_padding(spring: f64, damping: f64) -> bool {
 pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
     physz_core::profile_gravity(profile)
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn entity_providers(role: u32, capabilities: u32) -> Option<u32> {
+    physz_core::registry::entity_providers(role, capabilities)
+}

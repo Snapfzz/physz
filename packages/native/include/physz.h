@@ -91,6 +91,10 @@ PhysZStatus physz_v1_thermal_properties(uint32_t unit, double t, uint32_t source
    in K. PHYSZ_STEP leaves output unchanged. */
 PhysZStatus physz_v1_thermal_pair(double a, double b, double ca, double cb,
     double g, uint32_t hz, double out[2]);
+/* Roles 1 static, 2 kinematic, 3 dynamic, 4 thermal, 5 evidence.
+   Capabilities: translation 1, rotation 2, pose 4, thermal 8, evidence 16.
+   Output bits: flight 1, thermal pairs 2. PHYSZ_PRESET leaves out untouched. */
+PhysZStatus physz_v1_entity_providers(uint32_t role, uint32_t capabilities, uint32_t *out);
 /* World v2 profile ID, 1..64 UTF-8 bytes without terminator. Returns signed
    Y acceleration in m/s^2. Unknown revisions leave out unchanged. */
 PhysZStatus physz_v1_profile_gravity(const uint8_t *profile, uint32_t length, double *out);

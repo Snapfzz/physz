@@ -813,3 +813,21 @@ change in m³ within 1e-12. Rejections cover overdraw, negative rain, zero
 area and intermediate or final overflow. Reproduce with `bun run candidate`.
 These are arithmetic checks. Field validation, gauge representativeness and
 independent scientific review remain open under Environment in [MODELS](MODELS.md).
+
+## 2026-12-21 · F76 · Resident contact connectivity
+
+At 4040f62, overlap pairs were available without a region activation query.
+Reviewed the Box2D engineering article [Simulation Islands](https://box2d.org/posts/2023/10/simulation-islands/)
+(2023, “What are islands?”). Its body and constraint graph excludes static
+bodies. Here the vertices are resident regions, and all sphere contacts
+including static ones connect regions. This conservative choice may overactivate.
+No solver is skipped. No external code or data was imported.
+
+At 90f812a the iterative union-by-size implementation with path compression
+matched three synchronous propagation rounds for every four-region graph
+and seed mask (1,024 exact comparisons). A 65,536-region chain reached
+every vertex. The [fixture](../../benchmarks/fixtures/wake-v1.txt) checks
+Rust, WASM and C. Reproduce with `bun run candidate`. These are connectivity
+checks only. Defer automatic sleep until independent review, dynamic boundary
+and migration tests, noncontact dependencies and timing evidence. Spatial
+maintainers revisit in 2027 Q1 or on a missed dependency.

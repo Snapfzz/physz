@@ -258,6 +258,27 @@ const result = hydrostaticBasin({
 
 The two submerged spheres displace π/3 m³ together. The same volume spills. Each receives 5000π/3 N upward. The signed vertical reaction on water is −10000π/3 N. The result excludes bed loads, impact, waves and fluid motion. The query never advances World time or applies forces to bodies.
 
+## Resident region wake plans
+
+Call `world.sphereWakePlan(regions, seeds, maxPairs)` on a committed frame.
+Supply a map from each positioned sphere ID to a zero-based region and a
+boolean seed per region. For example, a host can seed regions affected by
+an external load. The result contains `contacts` in the same order as
+`sphereOverlaps` and an `active` mask in region order. A contact chain
+from A through B to C activates all three if A is seeded. Recompute after
+changes to membership, geometry or loads.
+
+The query includes static spheres, so a shared static fixture may activate
+extra regions. It does not advance the world or disable any solver. An
+inactive flag cannot rule out future contacts, forces, thermal links or
+unloaded neighbors. Never use it alone to skip a tick.
+
+For the graph operation alone, pass a region count, one binary seed word
+per region and zero-based undirected endpoint pairs to `wakeRegions`
+(Uint32Array) or `physz_v1_wake_regions` (uint32_t words). Repeated edges
+and self-links are harmless. C callers supply room for one output word
+per region. Errors leave the output untouched.
+
 ## Representation ownership in Rust
 
 The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable parcel of physical inventory independently of its discretization. A parcel has one owner and one representation at a time. The owner and model revision are nonzero registry keys supplied by the caller. Resolution is expressed in micrometers. A conversion can change the owner, representation, sample count and resolution together.

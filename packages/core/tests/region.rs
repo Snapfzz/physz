@@ -168,6 +168,51 @@ fn checkpoint_rejects_malformed_or_incompatible_state() {
     assert_eq!(source.checkpoint(), bytes);
 }
 
+use std::collections::BTreeMap;
+
+fn save(world: &Region, rates: &BTreeMap<u64, i64>) -> Vec<u8> {
+    world
+        .checkpoint_with(|p, _| Some(rates.get(&p.id)?.to_le_bytes().to_vec()))
+        .unwrap()
+}
+
+fn resume(bytes: &[u8]) -> Result<(Region, BTreeMap<u64, i64>), RegionError> {
+    region(4).restore_with(600, bytes, |_, _, data| {
+        let rate = i64::from_le_bytes(data.try_into().ok()?);
+        (1..=7).contains(&rate).then_some(rate)
+    })
+}
+
+fn advance(world: &mut Region, rates: &mut BTreeMap<u64, i64>) {
+    for _ in 0..150 {
+        let mut batch = transfers(world);
+        for sample in &mut batch {
+            let rate = rates.get_mut(&sample.window.provider.id).unwrap();
+            sample.amount = Inventory::from([*rate, 0, 0, 0, 0]);
+            *rate = *rate % 7 + 1;
+        }
+        world.commit(&batch).unwrap();
+    }
+}
+
+#[test]
+fn solver_bundle_rejects_invalid_state() {
+    let mut world = region(4);
+    let mut rates = BTreeMap::from([(1, 1), (2, 3)]);
+    advance(&mut world, &mut rates);
+    let bytes = save(&world, &rates);
+    assert_eq!(resume(&bytes).unwrap().1, rates);
+    for end in 0..bytes.len() {
+        assert!(resume(&bytes[..end]).is_err());
+    }
+    for offset in [0, 8, 16, 24, 32, 40, 48] {
+        let mut bad = bytes.clone();
+        bad[offset..offset + 8].fill(255);
+        assert!(resume(&bad).is_err());
+    }
+    assert!(world.checkpoint_with(|_, _| None).is_err());
+}
+
 #[test]
 fn checkpoint_resumes_in_fresh_process() {
     use std::{env, fs, process::Command};
@@ -175,32 +220,27 @@ fn checkpoint_resumes_in_fresh_process() {
     if let Some(dir) = env::var_os(CHILD) {
         let path = std::path::PathBuf::from(dir);
         let bytes = fs::read(path.join("before")).unwrap();
-        let mut resumed = region(4).restore(600, &bytes).unwrap();
-        for _ in 0..150 {
-            resumed.commit(&transfers(&resumed)).unwrap();
-        }
+        let (mut resumed, mut rates) = resume(&bytes).unwrap();
+        advance(&mut resumed, &mut rates);
         fs::File::create_new(path.join("after"))
-            .and_then(|mut file| std::io::Write::write_all(&mut file, &resumed.checkpoint()))
+            .and_then(|mut file| std::io::Write::write_all(&mut file, &save(&resumed, &rates)))
             .unwrap();
         return;
     }
     let dir = env::temp_dir().join(format!("physz-region-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let mut uninterrupted = region(4);
-    for _ in 0..150 {
-        uninterrupted.commit(&transfers(&uninterrupted)).unwrap();
-    }
-    fs::write(dir.join("before"), uninterrupted.checkpoint()).unwrap();
+    let mut rates = BTreeMap::from([(1, 1), (2, 3)]);
+    advance(&mut uninterrupted, &mut rates);
+    fs::write(dir.join("before"), save(&uninterrupted, &rates)).unwrap();
     let status = Command::new(env::current_exe().unwrap())
         .args(["--exact", "checkpoint_resumes_in_fresh_process"])
         .env(CHILD, &dir)
         .status()
         .unwrap();
-    for _ in 0..150 {
-        uninterrupted.commit(&transfers(&uninterrupted)).unwrap();
-    }
+    advance(&mut uninterrupted, &mut rates);
     let actual = fs::read(dir.join("after"));
     fs::remove_dir_all(dir).unwrap();
     assert!(status.success());
-    assert_eq!(actual.unwrap(), uninterrupted.checkpoint());
+    assert_eq!(actual.unwrap(), save(&uninterrupted, &rates));
 }

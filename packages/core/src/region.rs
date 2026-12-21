@@ -152,6 +152,48 @@ impl Region {
         })
     }
 
+    /// Capture all providers at the committed boundary in provider ID order.
+    pub fn checkpoint_with(
+        &self,
+        encode: impl Fn(Provider, u64) -> Option<Vec<u8>>,
+    ) -> Result<Vec<u8>, RegionError> {
+        let mut bytes = b"PHYSZPS1".to_vec();
+        for &provider in self.providers.values() {
+            let state = encode(provider, self.ledger.tick()).ok_or(RegionError::Checkpoint)?;
+            bytes.extend(provider.id.to_le_bytes());
+            bytes.extend((state.len() as u64).to_le_bytes());
+            bytes.extend(state);
+        }
+        bytes.extend(self.checkpoint());
+        Ok(bytes)
+    }
+
+    /// Decode into detached states. Publish only after the entire call succeeds.
+    pub fn restore_with<T>(
+        &self,
+        tick: u64,
+        bytes: &[u8],
+        decode: impl Fn(Provider, u64, &[u8]) -> Option<T>,
+    ) -> Result<(Self, BTreeMap<u64, T>), RegionError> {
+        let invalid = RegionError::Checkpoint;
+        let mut data = bytes.strip_prefix(b"PHYSZPS1").ok_or(invalid)?;
+        let mut states = BTreeMap::new();
+        for &provider in self.providers.values() {
+            let rest = data
+                .strip_prefix(&provider.id.to_le_bytes())
+                .ok_or(RegionError::Checkpoint)?;
+            let (size, rest) = rest.split_first_chunk::<8>().ok_or(RegionError::Checkpoint)?;
+            let len = usize::try_from(u64::from_le_bytes(*size)).map_err(|_| RegionError::Overflow)?;
+            let (payload, rest) = rest.split_at_checked(len).ok_or(RegionError::Checkpoint)?;
+            states.insert(
+                provider.id,
+                decode(provider, tick, payload).ok_or(RegionError::Checkpoint)?,
+            );
+            data = rest;
+        }
+        Ok((self.restore(tick, data)?, states))
+    }
+
     pub fn plan(&self) -> Result<Vec<Window>, RegionError> {
         let start = self.ledger.tick();
         start

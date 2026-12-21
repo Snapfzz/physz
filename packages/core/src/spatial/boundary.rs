@@ -3,10 +3,10 @@ use super::{Query, Sphere, build, invalid_sphere};
 /// One committed seam between two disjoint, generation-sorted sphere sets.
 /// The host assigns the seam once and supplies complete neighboring pages.
 pub struct BoundaryScan<'a> {
-    tick: u64,
+    pub(super) tick: u64,
     remaining: u32,
     last: u32,
-    generations: &'a [u32],
+    pub(super) generations: &'a [u32],
     ids: Vec<u32>,
     bounds: Vec<f64>,
     query: Query<'a>,

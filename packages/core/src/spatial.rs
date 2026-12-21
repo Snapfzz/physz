@@ -75,6 +75,8 @@ fn invalid_sphere(s: &Sphere) -> bool {
 }
 
 mod boundary;
+mod exchange;
+pub use exchange::{ContactExchange, Inbox};
 pub use boundary::{BoundaryScan, MotionPage, SpherePage};
 
 /// XYZR in metres. Reject invalid geometry and pair-budget overflow atomically.

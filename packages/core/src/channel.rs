@@ -821,6 +821,23 @@ fn guided_entry_energy() {
 
 #[test]
 fn guided_aristoff_entry() {
+    // Experimental comparison only. Downward SI coordinates from center crossing.
+    // Use an impulsive momentum transfer at crossing instead of fitting entry speed.
+    fn cavity_depth(d: f64, cm: f64, cd: f64, hz: u32) -> f64 {
+        let r = 0.0127;
+        let dt = 1. / f64::from(hz);
+        let mut z = 0.;
+        let mut v = 2.17 * d / (d + cm);
+        let acceleration = |z: f64, v: f64| {
+            (9.81 * (d - 0.5 - 0.75 * z / r) - 0.375 * cd * v.abs() * v / r) / (d + cm)
+        };
+        for _ in 0..hz * 60 / 1000 {
+            let mid = v + 0.5 * dt * acceleration(z, v);
+            v += dt * acceleration(z + 0.5 * dt * v, mid);
+            z += dt * mid;
+        }
+        100. * z
+    }
     // Aristoff et al. (2010), Figs. 3–4. Approximate dots at 60 ms, in cm.
     let r = 0.0127_f64;
     let cases: [(f64, f64, f64); 4] = [
@@ -859,6 +876,11 @@ fn guided_aristoff_entry() {
         }
         assert_eq!(depths.len(), 2);
         println!("density ratio {ratio}: {depths:?} cm, observed ~{observed} cm");
+        for (cm, cd) in [(0., 0.), (0.25, 0.), (0., 0.07), (0.25, 0.07)] {
+            let depth = cavity_depth(ratio, cm, cd, 2000);
+            assert!((depth - cavity_depth(ratio, cm, cd, 1000)).abs() < 0.01);
+            println!("Cm={cm} Cd={cd} depth={depth:.3} cm");
+        }
         assert!((depths[0] - depths[1]).abs() < 0.01);
         // Regression ceiling only. Physical acceptance remains open.
         assert!((depths[1] - observed).abs() <= (baseline - observed).abs() + 0.01);

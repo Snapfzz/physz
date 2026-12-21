@@ -2431,24 +2431,15 @@ for (const [site, source, ordinal, start, stride] of [
 	assert.equal(readings.length, 49);
 	const residuals: number[] = [];
 	const excluded: number[] = [];
-	const zenith =
-		site !== "tbl" && ordinal !== 356
-			? readFileSync(
-					`benchmarks/fixtures/${site}23${ordinal}-zenith.txt`,
-					"utf8",
-				)
-					.trim()
-					.split("\n")
-					.map(Number)
-			: undefined;
-	const net =
-		site !== "tbl" && ordinal !== 356
-			? readFileSync(`benchmarks/fixtures/${site}23${ordinal}-net.txt`, "utf8")
-					.trim()
-					.split("\n")
-			: undefined;
+	const prefix = `benchmarks/fixtures/${site}23${ordinal}`;
+	const zenith = readFileSync(`${prefix}-zenith.txt`, "utf8")
+		.trim()
+		.split("\n")
+		.map(Number);
+	const net = readFileSync(`${prefix}-net.txt`, "utf8").trim().split("\n");
+	assert.equal(net.length, readings.length);
 	const stationResiduals: number[] = [];
-	if (zenith) assert.equal(zenith.length, readings.length);
+	assert.equal(zenith.length, readings.length);
 	const differences: number[] = [];
 	let maxDelta = 0;
 	for (const [index, line] of readings.entries()) {
@@ -2497,14 +2488,14 @@ for (const [site, source, ordinal, start, stride] of [
 		try {
 			const { incidentJ } = app.step().events[0].event as { incidentJ: number };
 			residuals.push(incidentJ - global);
-			if (net) {
+			{
 				const [h, m, up, qu, shortwave, qs] = net[index].split(" ").map(Number);
 				assert.equal(h, hour);
 				assert.equal(m, minute);
 				if (qu === 0 && qs === 0)
 					differences.push(Math.abs(incidentJ - up - shortwave));
 			}
-			if (zenith) {
+			{
 				const angle = zenith[index];
 				assert(angle >= 0 && angle <= 90);
 				const projected =
@@ -2542,15 +2533,15 @@ for (const [site, source, ordinal, start, stride] of [
 		biasWm2: bias,
 		maeWm2: mae,
 		status,
-		netMaxDeltaWm2: net ? Math.max(...differences) : undefined,
-		stationZenithBiasWm2: zenith ? mean(stationResiduals) : undefined,
-		zenithMaxDeltaWm2: zenith ? maxDelta : undefined,
+		netMaxDeltaWm2: Math.max(...differences),
+		stationZenithBiasWm2: mean(stationResiduals),
+		zenithMaxDeltaWm2: maxDelta,
 	});
-	if (net) {
+	{
 		assert(differences.length >= 40 && Math.max(...differences) <= 1);
 	}
 
-	if (zenith) {
+	{
 		assert(maxDelta < 1);
 	}
 }

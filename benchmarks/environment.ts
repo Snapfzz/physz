@@ -209,6 +209,7 @@ import {
 	createApplication,
 	type Frame,
 	observe,
+	restoreApplication,
 	type Transition,
 	verifyReplay,
 } from "../dist/sdk/application.js";
@@ -1030,3 +1031,28 @@ for (const patch of [
 		/checkpoint identity/,
 	);
 }
+
+const createCoupled = () =>
+	createApplication(60, [correlatedField(gustConfig), storage(site)]);
+const uninterrupted = createCoupled();
+for (const tick of [1, 3, 2]) {
+	uninterrupted.enqueue({ tick, target: "reach", value: interval(tick) });
+	uninterrupted.enqueue({ tick, target: "gust", value: [tick, 0] });
+}
+const committedFrame = uninterrupted.step();
+const savedLog = JSON.parse(JSON.stringify(uninterrupted.recording()));
+assert.throws(
+	() =>
+		restoreApplication(createCoupled, savedLog, { ...committedFrame, tick: 2 }),
+	/diverged/,
+);
+const resumed = restoreApplication(
+	createCoupled,
+	savedLog,
+	JSON.parse(JSON.stringify(committedFrame)),
+);
+assert.deepEqual(resumed.recording(), uninterrupted.recording());
+for (let tick = 2; tick <= 3; tick++)
+	assert.deepEqual(resumed.step(), uninterrupted.step());
+resumed.dispose();
+uninterrupted.dispose();

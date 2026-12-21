@@ -1,5 +1,8 @@
 import { initialize } from "@snapfzz/physz";
-import { createApplication } from "@snapfzz/physz/application.js";
+import {
+	createApplication,
+	restoreApplication,
+} from "@snapfzz/physz/application.js";
 import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
 import { hillside, wavesStep } from "@snapfzz/physz/environment.js";
 import { simulateBed } from "./guided-bed.ts";
@@ -199,21 +202,16 @@ export function createValley(surface: boolean) {
 		const before = app.readState();
 		const log = app.recording();
 		const priorBody = body;
-		const restored = create();
+		let restored: typeof app;
 		try {
-			if (restored.recording().identity !== log.identity)
-				throw Error("World configuration changed");
-			let cursor = 0;
-			for (let i = 1; i <= before.tick; i++) {
-				while (log.commands[cursor]?.tick === i)
-					restored.enqueue(log.commands[cursor++]);
-				restored.step();
-			}
-			if (JSON.stringify(restored.readState()) !== JSON.stringify(before))
-				throw Error("Recovery diverged at tick " + before.tick);
+			// This viewer discards the rejected tick so users can correct its inputs.
+			restored = restoreApplication(
+				create,
+				{ ...log, commands: log.commands.filter((c) => c.tick <= before.tick) },
+				before,
+			);
 		} catch (error) {
 			body = priorBody;
-			restored.dispose();
 			throw error;
 		}
 		const failed = app;

@@ -288,3 +288,28 @@ const physz = await initialize();
 const shot = physz.launchOnSand(36, 50, true);
 console.log(shot.advance(1 / 60).x, typeof createApplication);
 ```
+
+### Recover a fixed-step application
+
+Save the recording and committed frame together between steps. Use a fresh
+factory with identical providers, configuration and initial state.
+
+```ts
+import { restoreApplication } from "@snapfzz/physz/application.js";
+
+const saved = JSON.stringify({ log: app.recording(), frame: app.readState() });
+const { log, frame } = JSON.parse(saved);
+const resumed = restoreApplication(create, log, frame);
+try {
+  resumed.step();
+} finally {
+  resumed.dispose();
+}
+```
+
+Recovery replays from tick zero and verifies the last committed frame.
+Cost grows with recorded ticks. Pending commands remain queued, so avoid
+submitting them again. A rejected input that remains in the log can fail
+again. The Playground explicitly removes the rejected next tick before
+retrying. Reattach host listeners after recovery. Render pacing, pause
+state and fractional elapsed time are outside this fixed-step contract.

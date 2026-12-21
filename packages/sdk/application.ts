@@ -573,11 +573,37 @@ export function replay(
 	return runReplay(create, record, observe);
 }
 
+/** Rebuild a fixed-step application from tick zero, including pending
+ * commands. Caller owns the returned instance and must dispose it. */
+export function restoreApplication(
+	create: () => Application,
+	record: Recording,
+	committed: Frame,
+): Application {
+	const expected = JSON.stringify(copy(committed));
+	return rebuild(create, record, undefined, undefined, expected);
+}
+
 function runReplay(
+	create: () => Application,
+	record: Recording,
+	observe?: (frame: Frame) => void,
+	expected?: readonly Frame[],
+) {
+	const app = rebuild(create, record, observe, expected);
+	try {
+		return app.readState();
+	} finally {
+		app.dispose();
+	}
+}
+
+function rebuild(
 	create: () => Application,
 	{ ticks, identity, commands }: Recording,
 	observe?: (frame: Frame) => void,
 	expected?: readonly Frame[],
+	committed?: string,
 ) {
 	if (
 		!Number.isSafeInteger(ticks) ||
@@ -602,10 +628,10 @@ function runReplay(
 					return JSON.stringify(copy(expected[index]));
 				});
 	const app = create();
-	let result: Frame;
 	try {
 		const initial = app.recording();
 		if (initial.identity !== identity) {
+			if (committed !== undefined) throw Error("Configuration mismatch");
 			// Only schema 1 omitted tick zero. Never downgrade a schema 2 recording.
 			const config = JSON.parse(initial.identity);
 			if (config.schema !== 2) throw Error("Configuration mismatch");
@@ -646,7 +672,12 @@ function runReplay(
 			},
 		});
 		if (first) throw Error("Divergence at tick " + first);
-		result = app.readState();
+		if (
+			committed !== undefined &&
+			JSON.stringify(app.readState()) !== committed
+		)
+			throw Error("Recovery diverged at tick " + ticks);
+		return app;
 	} catch (fault) {
 		try {
 			app.dispose();
@@ -655,8 +686,6 @@ function runReplay(
 		}
 		throw fault;
 	}
-	app.dispose();
-	return result;
 }
 export function verifyReplay(
 	create: () => Application,

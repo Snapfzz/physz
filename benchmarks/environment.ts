@@ -202,7 +202,6 @@ import {
 	verifyReplay,
 } from "../dist/sdk/application.js";
 import { aboveElevation, storage } from "../dist/sdk/environment.js";
-import { advanceGuidedBed } from "../packages/playground/guided-bed.ts";
 
 const site = {
 	id: "reach",

@@ -69,12 +69,17 @@ fn unresolved(velocities: &[Vector], contacts: &[Constraint], tolerance_mps: f64
     })
 }
 
-fn project(velocities: &mut [Vector], masses: &[f64], contacts: &mut [Constraint]) -> Option<()> {
+fn project(
+    relaxation: f64,
+    velocities: &mut [Vector],
+    masses: &[f64],
+    contacts: &mut [Constraint],
+) -> Option<()> {
     for c in contacts {
         let [a, b] = c.rows;
         let vn = speed(velocities[a], velocities[b], c.normal);
         let inv = c.inv;
-        let trial = c.lambda - vn / inv;
+        let trial = c.lambda - relaxation * (vn / inv);
         if !trial.is_finite() || !inv.is_finite() {
             return None;
         }
@@ -303,7 +308,7 @@ impl ContactExchange {
                         lambda: 0.,
                         slot: 0,
                     }];
-                    project(&mut velocities, &masses, &mut one)?;
+                    project(1., &mut velocities, &masses, &mut one)?;
                     if !unresolved(&velocities, &one, tolerance_mps) {
                         // One sweep updates velocity by exactly the delivered impulse / mass.
                         let j = one[0].normal.map(|n| -n * one[0].lambda);
@@ -458,8 +463,9 @@ impl ContactExchange {
         if contacts.windows(2).any(|w| w[0].pair == w[1].pair) {
             return None;
         }
-        for _ in 0..sweeps {
-            project(&mut velocities, &masses, &mut contacts)?;
+        for sweep in 0..sweeps {
+            let relaxation = if sweep < 128 { 1. } else { 1.75 };
+            project(relaxation, &mut velocities, &masses, &mut contacts)?;
             if unresolved(&velocities, &contacts, tolerance_mps) {
                 continue;
             }

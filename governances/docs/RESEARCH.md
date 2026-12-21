@@ -2515,3 +2515,26 @@ respectively. Process peak RSS was 173735936, 173735936 and 173752320
 bytes including saved benchmark IDs. The shuffle uses seed 613. No timing
 distribution or real-time claim. The specialization still requires exact
 x-axis contact spacing. Branched networks use the general solver.
+
+### F76 dense contact projection
+
+At d66811e, 512 sweeps accepted lattice sides 4, 8 and 12 but rejected
+16 and 24 without changing input. Use the [projected successive
+over-relaxation update](https://personal.math.vt.edu/daymv/class_homepages/5726/BSPDEbk.pdf#page=85)
+for the unilateral impulse constraint. This source describes an iterative
+method in another domain. It does not validate sphere impacts or establish
+convergence for redundant constraints. Keep the first 128 ordinary sweeps,
+then use max(0, lambda - 1.75 * normalSpeed / inverseMassSum). These two
+tuning choices are empirical. Keep the residual checks and budget unchanged.
+
+Run cargo run --release --locked -p physz-core --example dense-profile -- 32 shuffle
+with sides 16, 24, 32 and orders sorted, reverse, shuffle. The finite FCC
+lattice has unit masses. Each edge contributes opposite inward velocities
+along its displacement. A positive impulse of magnitude sqrt(2) on each
+edge cancels these contributions, leaving common drift and zero relative
+normal speed. Compare velocities rather than potentially nonunique impulses.
+
+All nine cases passed on gumpbox-dev. A separate sorted run at side 32
+(16,384 bodies, 92,256 pairs) took 880.8 ms for one step with maximum
+component error 3.91e-9 m/s. This is a correctness check. It establishes
+neither frame rate nor performance on irregular, mixed-mass networks.

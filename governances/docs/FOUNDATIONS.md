@@ -21,6 +21,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F100 / PROCESS-3 · Cover boundary heat, mass transport and phase change. Report unknown entropy production when inputs are insufficient.
 - [ ] F97 / RAIN-5 · Compare committed coordinates, normals and bed changes in fixed-camera captures. Recheck the offline ZIP, headless parity, failed ticks and hardware performance. Keep visual acceptance open while bands and plot seams remain.
 
+- [x] F76 · Verify [dense-profile](../../benchmarks/dense-profile.rs) with sorted, reversed and shuffled IDs at 2,048, 6,912 and 16,384 bodies.
+- [ ] F76 · Compare late relaxation with ordinary projection on mixed masses, opening contacts and irregular graphs. Track new rejections at identical budgets.
 - [ ] F76 · Test a working set larger than physical RAM, dense connected groups and actual I/O failure. Measure allocator, solver and directory costs separately.
 
 ### Verified controls

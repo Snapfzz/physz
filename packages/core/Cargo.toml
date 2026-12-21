@@ -35,3 +35,7 @@ path = "../../benchmarks/disk-profile.rs"
 [[example]]
 name = "chain-profile"
 path = "../../benchmarks/chain-profile.rs"
+
+[[example]]
+name = "dense-profile"
+path = "../../benchmarks/dense-profile.rs"

@@ -303,7 +303,14 @@ The visual suite also advances Fire and Water by eight deterministic 250 ms brow
 
 Run `bun run unreal:adapter` on macOS arm64. It builds the regular plugin at `dist/PhysZ` and a separate test plugin at `dist/PhysZPlayerTest/PhysZ`. The standalone executable runs the shared fixture with assertions disabled. Explicit checks remain active. This step does not compile Unreal code.
 
-In an isolated C++ game project install only the test variant as `Plugins/PhysZ`. Enable PhysZ, package a Development Mac player and launch the packaged executable with `-PhysZCheck -log`. Require the log line `PhysZ player passed 100 worlds x 300 ticks and 2 bag strikes`, normal shutdown and no plugin errors. Save engine and compiler versions, target architecture, revision, build and player logs. A missing marker is incomplete. A fixture error reports the failing line. The module omits the check in editor and shipping builds. Never distribute the test variant. Separately build and launch the regular plugin before claiming support.
+Call `PhysZ::DiagnoseSchedule(ids, graph, diagnostic)` from `PhysZSchedule.h`.
+On PHYSZ_OK inspect Kind before scheduling. A cycle or phase violation is
+a successful diagnosis with a nonzero Kind. Path owns the original IDs.
+Malformed graphs leave the last diagnostic intact. The shared player
+fixture checks this behavior and verifies that a later valid query clears
+the path. The standalone check provides no Unreal runtime evidence.
+
+In an isolated C++ game project install only the test variant as `Plugins/PhysZ`. Enable PhysZ, package a Development Mac player and launch the packaged executable with `-PhysZCheck -log`. Require the log line `PhysZ player passed provider diagnostics, 100 worlds x 300 ticks and 2 bag strikes`, normal shutdown and no plugin errors. Save engine and compiler versions, target architecture, revision, build and player logs. A missing marker is incomplete. A fixture error reports the failing line. The module omits the check in editor and shipping builds. Never distribute the test variant. Separately build and launch the regular plugin before claiming support.
 
 ### Browser delivery through the first thermal step
 

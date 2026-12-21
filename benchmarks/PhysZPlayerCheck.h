@@ -1,5 +1,6 @@
 #pragma once
 #include "PhysZBag.h"
+#include "PhysZSchedule.h"
 #include "PhysZFixture.h"
 #include <cmath>
 
@@ -8,6 +9,21 @@
 inline int PhysZPlayerCheck()
 {
     using namespace PhysZ;
+    ScheduleDiagnostic diag;
+    PHYSZ_REQUIRE(DiagnoseSchedule({"view","wind","cloth"},
+        {2,0,1,0, 1,0,0,1, 1,0,1,0}, diag) == PHYSZ_OK);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_CYCLE);
+    PHYSZ_REQUIRE(diag.Path == std::vector<std::string>({"wind","cloth","wind"}));
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load","hit"}, {0,0,1, 1,0,0}, diag) == PHYSZ_OK);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_PHASE);
+    PHYSZ_REQUIRE(diag.Path == std::vector<std::string>({"load","hit"}));
+    PHYSZ_REQUIRE(DiagnoseSchedule({"x","x"}, {0,0,0, 0,0,0}, diag) == PHYSZ_PRESET);
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load"}, {0,2}, diag) == PHYSZ_PRESET);
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load"}, {0}, diag) == PHYSZ_PRESET);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_PHASE);
+    PHYSZ_REQUIRE(diag.Path == std::vector<std::string>({"load","hit"}));
+    PHYSZ_REQUIRE(DiagnoseSchedule({"load"}, {0,0}, diag) == PHYSZ_OK);
+    PHYSZ_REQUIRE(diag.Kind == PHYSZ_SCHEDULE_VALID && diag.Path.empty());
     const Vector p{1,2,3};
     const auto cm = Centimeters(p);
     PHYSZ_REQUIRE(cm.x == -300 && cm.y == 100 && cm.z == 200);

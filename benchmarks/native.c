@@ -58,6 +58,24 @@ static void check_bag(void) {
     assert(physz_v1_bag_strike(id, 36, 1.2, 0) == PHYSZ_INVALID_HANDLE);
 }
 
+static void check_basin_route(void) {
+    PhysZHandle handle = 0;
+    int64_t initial[] = {1,0,0,0,0,9,7,1,4,1,1000,48000000000,0,0,0,0,0,0,0,0,0,
+        10,8,1,4,1,1000,100000000,0,0,0,0,0,0,0,0,0};
+    double geometry[] = {1,1,1,4,4,3,1000,9.81,1,1,2,0.5,3,1,2,0.5};
+    int64_t ids[] = {9,7,10,8}, request[46] = {0,1,-1}, receipt[40];
+    assert(physz_v1_ledger_create(initial, 37, &handle) == PHYSZ_OK);
+    assert(physz_v1_ledger_route(handle, ids, geometry, 16, request+2) == PHYSZ_STEP);
+    assert(request[2] == -1);
+    geometry[0] = 2;
+    assert(physz_v1_ledger_route(handle, ids, geometry, 16, request+2) == PHYSZ_OK);
+    assert(request[19] == -1047197551 && request[41] == 1047197551);
+    assert(physz_v1_ledger_commit(handle, request, 46, receipt, 40) == PHYSZ_OK);
+    assert(physz_v1_ledger_route(handle, ids, geometry, 16, request+2) == PHYSZ_OK);
+    assert(request[19] == 0 && request[41] == 0);
+    assert(physz_v1_ledger_destroy(handle) == PHYSZ_OK);
+}
+
 static void check_basin_transfer(void) {
     PhysZHandle handle = 0;
     int64_t initial[] = {1,0,0,0,0,9,7,1,4,1,1000,48000000000,0,0,0,0,0,0,0,0,0};
@@ -100,6 +118,7 @@ static void check_ledger(void) {
 int main(void) {
     check_ledger();
     check_basin_transfer();
+    check_basin_route();
     check_bag();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);

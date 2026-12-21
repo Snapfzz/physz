@@ -301,6 +301,42 @@ impl PackedLedger {
         Some(change)
     }
 
+    /// Same-boundary spill into an unobstructed receiver. The first three
+    /// geometry words are receiver dimensions, followed by the source basin.
+    pub fn route(&self, ids: &[i64], geometry: &[f64]) -> Option<[i64; 44]> {
+        let &[source, owner, target, recipient] = ids else { return None; };
+        let (dims, input) = geometry.split_at_checked(3)?;
+        if source == target { return None; }
+        let export = self.basin(source, owner, input)?;
+        let mut arrival = self.0.read(target.try_into().ok()?)?;
+        if arrival.owner != u64::try_from(recipient).ok()?
+            || arrival.kind != Representation::Cell
+            || arrival.inventory.energy != 0
+            || arrival.inventory.momentum != [0; 3]
+        {
+            return None;
+        }
+        let amount = -export[17];
+        let mass = arrival.inventory.mass.checked_add(amount)?;
+        if mass > (1_i64 << 53) - 1 { return None; }
+        let water = mass as f64 / 1e6 / input[3];
+        if mass > 0 && water <= 0. { return None; }
+        let solved = crate::hydrostatic::solve(&[dims[0], dims[1], dims[2], water, input[3], input[4]])?;
+        if solved[3] > 0. { return None; }
+        arrival.inventory.mass = mass;
+        if amount > 0 {
+            arrival.uncertainty.mass = arrival.uncertainty.mass.checked_add(export[12])?;
+        }
+        self.0.validate(target as u64, arrival).ok()?;
+        let mut rows = [0; 44];
+        rows[..22].copy_from_slice(&export);
+        rows[22] = target;
+        rows[23] = recipient;
+        rows[24..39].copy_from_slice(&Self::encode(arrival));
+        rows[39] = amount;
+        Some(rows)
+    }
+
     pub fn commit(&mut self, words: &[i64]) -> Option<Vec<i64>> {
         let (interval, data) = words.split_at_checked(2)?;
         let (rows, tail) = data.as_chunks::<22>();

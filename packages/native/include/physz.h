@@ -29,6 +29,11 @@ PhysZStatus physz_v1_ledger_read(PhysZHandle id, int64_t parcel, int64_t out[16]
    depth, rim, density, gravity magnitude then XYZR rows. Commit separately. */
 PhysZStatus physz_v1_ledger_basin(PhysZHandle id, int64_t parcel, int64_t owner,
     const double *input, uint32_t length, int64_t out[22]);
+/* ids = source parcel, source owner, target parcel, target owner.
+   Prefix basin input with empty receiver geometry (width, depth, rim in m).
+   Commit both returned rows together. Receiver may contain stationary water. */
+PhysZStatus physz_v1_ledger_route(PhysZHandle id, const int64_t ids[4],
+    const double *input, uint32_t length, int64_t out[44]);
 PhysZStatus physz_v1_ledger_commit(PhysZHandle id, const int64_t *words, uint32_t length,
     int64_t *out, uint32_t capacity);
 PhysZStatus physz_v1_ledger_destroy(PhysZHandle id);

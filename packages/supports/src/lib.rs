@@ -232,6 +232,10 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
+    pub fn route(&self, ids: &[i64], geometry: &[f64]) -> Result<Vec<i64>, String> {
+        self.0.route(ids, geometry).map(Vec::from).ok_or_else(|| "Unresolved basin route".into())
+    }
+
     pub fn basin(&self, parcel: i64, owner: i64, input: &[f64]) -> Result<Vec<i64>, String> {
         self.0
             .basin(parcel, owner, input)

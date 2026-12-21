@@ -204,6 +204,18 @@ Discard the first 3, 6 and 12 substep runs for timing. Rotate those three settin
 
 The two processes ran sequentially, baseline first. These timings exclude rendering and do not establish a target-device frame rate. Compare within v2 only. The earlier v1 sample did not warm up each setting.
 
+### Ordered face sweeps
+
+The [21fea59 run](results/cape-cost-v2-21fea59.jsonl) repeats the balanced protocol above with one WASM call per solver iteration for all faces when both sphere poses are present. The denim cape has 336 triangles. Each correction updates the shared world positions before processing the next triangle. The single-face Rust kernel and vertex sweeps are unchanged. The fixture checks one and two ordered applications against the scalar API and rejects malformed trailing indices without modifying the caller buffer.
+
+| Substeps | Numeric bins p95 (ms) | Batched faces p95 (ms) |
+|---|---:|---:|
+| 3 | 6.17 | 4.44 |
+| 6 | 11.58 | 9.73 |
+| 12 | 22.50 | 16.42 |
+
+All 12 serialized state digests matched the archived numeric-bin run. These were separate VM runs. At 12 substeps the p95 leaves less than 0.3 ms in a 60 Hz frame before rendering. This workload does not establish general continuous collision coverage or target-device throughput.
+
 ### Gravity-only panel regression
 
 After building the SDK run `node benchmarks/cloth-gravity.ts`. With wind absent, track absolute fractional edge length change for 150 ticks at 60 Hz. Report the peak edge, its tick and the peak among edges without pinned endpoints. The revision 3 peaks were 0.359, 2.370 and 17.928, each on the first vertical edge below pin zero. Revision 4 measured 0.045, 0.160 and 0.744. The check requires improvement over revision 3 on every mesh. This is a regression guard only. The breadth-first path depends on mesh connectivity and does not guarantee the shortest surface distance. Refinement still changes peak strain substantially.

@@ -2,7 +2,6 @@
 //! one-based file position. Only the host publishes complete snapshots.
 use physz_core::spatial::{IslandBudget, SpherePage, SphereState};
 use std::{
-    collections::BTreeMap,
     fs::{self, File},
     io::{self, BufReader, BufWriter, Seek, SeekFrom, Write},
     time::Instant,
@@ -44,7 +43,6 @@ fn main() -> io::Result<()> {
     fs::create_dir(&dir)?;
     let live = dir.join("live");
     let staged = dir.join("next");
-    let mut directory = BTreeMap::new();
     let mut pages = Vec::new();
     {
         let mut w = BufWriter::new(File::create_new(&live)?);
@@ -56,10 +54,9 @@ fn main() -> io::Result<()> {
                 let b = body(id, false);
                 ids.push(id);
                 spheres.push(b.sphere);
-                directory.insert(id, page);
                 write_row(&mut w, b)?;
             }
-            pages.push(SpherePage::committed(0, page, &ids, &spheres).unwrap());
+            pages.push(SpherePage::committed(0, ids[0], &ids, &spheres).unwrap());
         }
         w.flush()?;
     }
@@ -80,16 +77,15 @@ fn main() -> io::Result<()> {
         let mut w = BufWriter::new(File::create_new(&staged)?);
         let mut written = 0;
         let start = Instant::now();
-        let result = SpherePage::stage_groups(
+        let result = SpherePage::stage_ranges(
             0,
             1,
             &pages,
-            &directory,
             (n / (2 * WIDTH), 2 * WIDTH, budget),
-            |page| {
-                r.seek(SeekFrom::Start(u64::from(page * WIDTH) * 64)).ok()?;
-                (1..=WIDTH)
-                    .map(|i| Some((page * WIDTH + i, read_row(&mut r).ok()?)))
+            |first| {
+                r.seek(SeekFrom::Start(u64::from(first - 1) * 64)).ok()?;
+                (0..WIDTH)
+                    .map(|i| Some((first + i, read_row(&mut r).ok()?)))
                     .collect()
             },
             |id, b| {

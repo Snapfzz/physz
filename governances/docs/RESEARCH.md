@@ -2475,6 +2475,19 @@ fixture setup and verification. Peak RSS covers the whole process.
 | 1048576 | 628.69 | 639.45 | 30736384 |
 | 1048576 | 612.37 | 624.79 | 30769152 |
 
+For consecutive IDs, Rust `SpherePage::stage_ranges` uses the first ID
+as each page key and its committed row count as the range length. A
+loader receives that key. Ranges may have gaps but must be disjoint and
+ordered. Discard all staged rows on failure as with `stage_groups`, which
+remains available for arbitrary ownership. Both paths keep group-local
+body and owner maps. The disk profile now uses the range path.
+
+With 1,048,576 bodies, 32 rows per page and the same three publication
+attempts, macOS `/usr/bin/time -l` reported 30,801,920 bytes peak RSS
+at e357812 and 8,110,080 bytes with range staging on gumpbox-dev.
+These are single whole-process measurements. They do not isolate
+allocator or solver costs and do not establish a throughput improvement.
+
 The guest had 16 GiB RAM. One million-row file occupied 64 MiB.
 Filesystem caching may affect timings. No cache flush, actual device
 fault, power-loss recovery, real-time performance, dense contact

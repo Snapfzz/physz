@@ -55,6 +55,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F76 / SCALE-3 · Verify mixed networks inside a packaged Unreal player.
 - [x] F76 / SCALE-3 · [Disk publication](RESEARCH.md#2026-12-22--f76-disk-publication-control) survived last-row rejection and an OS flush error before retry at 64 and 1,048,576 rows.
 - [x] F76 / SCALE-3 · [Dense disk inputs](../../benchmarks/dense-profile.rs) match resident output through 16,384 spheres and reject a one-body shortfall before page reads.
+- [x] F76 / SCALE-3 · [Range staging](RESEARCH.md#2026-12-22--f76-disk-publication-control) removes the global body directory for consecutive page IDs and retains grouped rollback.
 - [ ] F76 · Test a working set larger than physical RAM and device failures. Measure allocator, solver and directory costs separately.
 
 ### Verified controls

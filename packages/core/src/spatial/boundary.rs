@@ -544,6 +544,39 @@ impl SpherePage {
         pages: &[Self],
         directory: &std::collections::BTreeMap<u32, u32>,
         limits: (u32, u32, super::IslandBudget),
+        load: impl FnMut(u32) -> Option<Vec<(u32, super::SphereState)>>,
+        stage: impl FnMut(u32, super::SphereState) -> Option<()>,
+    ) -> Option<()> {
+        Self::stage_checked(tick, hz, pages, Some(directory), limits, load, stage)
+    }
+
+    /// Same staging contract as stage_groups, with each page keyed by its
+    /// first ID. IDs within a page must be consecutive. Gaps between pages
+    /// are allowed. No per-body ownership directory is needed.
+    pub fn stage_ranges(
+        tick: u64,
+        hz: u32,
+        pages: &[Self],
+        limits: (u32, u32, super::IslandBudget),
+        load: impl FnMut(u32) -> Option<Vec<(u32, super::SphereState)>>,
+        stage: impl FnMut(u32, super::SphereState) -> Option<()>,
+    ) -> Option<()> {
+        let mut last = 0;
+        for page in pages {
+            if page.key <= last {
+                return None;
+            }
+            last = page.key.checked_add(page.rows.checked_sub(1)?)?;
+        }
+        Self::stage_checked(tick, hz, pages, None, limits, load, stage)
+    }
+
+    fn stage_checked(
+        tick: u64,
+        hz: u32,
+        pages: &[Self],
+        directory: Option<&std::collections::BTreeMap<u32, u32>>,
+        limits: (u32, u32, super::IslandBudget),
         mut load: impl FnMut(u32) -> Option<Vec<(u32, super::SphereState)>>,
         mut stage: impl FnMut(u32, super::SphereState) -> Option<()>,
     ) -> Option<()> {
@@ -570,7 +603,7 @@ impl SpherePage {
             total = total.checked_add(page.rows as usize)?;
             group.push(page);
         }
-        if total != directory.len() {
+        if directory.is_some_and(|map| total != map.len()) {
             return None;
         }
         for (_, group) in groups.into_values() {
@@ -583,8 +616,12 @@ impl SpherePage {
                 }
                 let mut hash = DefaultHasher::new();
                 let mut last = 0;
-                for (id, body) in rows {
-                    if id <= last || directory.get(&id) != Some(&page.key) {
+                for (offset, (id, body)) in rows.into_iter().enumerate() {
+                    let owned = match directory {
+                        Some(map) => map.get(&id) == Some(&page.key),
+                        None => id == page.key + offset as u32,
+                    };
+                    if id <= last || !owned {
                         return None;
                     }
                     last = id;
@@ -646,6 +683,38 @@ fn streamed_contact_groups() {
         actual,
         ContactExchange::step_islands(4, 60, &all, &directory, budget).unwrap()
     );
+    let pair =
+        |key| SpherePage::committed(4, key, &[2, 3], &[body(2).sphere, body(3).sphere]).unwrap();
+    for invalid in [vec![pair(2), pair(3)], vec![pair(u32::MAX)]] {
+        assert!(
+            SpherePage::stage_ranges(
+                4,
+                60,
+                &invalid,
+                (128, 4, budget),
+                |_| panic!("invalid range read"),
+                |_, _| panic!("invalid range staged"),
+            )
+            .is_none()
+        );
+    }
+    for key in [1, 2] {
+        let mut seen = Vec::new();
+        let result = SpherePage::stage_ranges(
+            4,
+            60,
+            &[pair(key)],
+            (128, 2, budget),
+            |_| Some(vec![(2, body(2)), (3, body(3))]),
+            |id, b| {
+                assert_eq!(actual[&id], b);
+                seen.push(id);
+                Some(())
+            },
+        );
+        assert_eq!(result.is_some(), key == 2);
+        assert_eq!(seen, if key == 2 { vec![2, 3] } else { vec![] });
+    }
     assert!(
         SpherePage::stage_groups(
             4,

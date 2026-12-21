@@ -1686,3 +1686,19 @@ give tree shares, spheres, step ms, query ms and peak KiB respectively.
 Peak includes prior cases and replay. The host filters already published
 positions. This does not measure renderer culling, tree rigid bodies,
 dense collisions, distributed processing or sustained real-time capacity.
+
+## 2026-12-21 · F78 · Frame capture
+
+[Five runs per revision](../../benchmarks/results/world-v2-step-v3-1533b7c.json)
+on gumpbox-dev with Node 26.14.0, baseline first. Run
+`node benchmarks/world-profile.ts flight 4096 120` in fresh processes.
+The CPU profile implicated frame capture. The SDK now preallocates the
+snapshot array and copies finite numbers directly. The Rust flight solver
+is unchanged. The framework regression checks later mutation, signed zero,
+nonfinite rejection, rollback and reset.
+
+Median of the five process p95 values fell from 10.54 ms at be4bbc4
+(range 9.81–10.83) to 7.47 ms at 1533b7c (6.81–8.55). All ten final
+replays matched with zero measured vertical residual. One candidate
+run exceeded 8.33 ms. Thirty measured steps per process cannot establish
+sustained 120 Hz. This excludes rendering, contacts and native hosts.

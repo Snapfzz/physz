@@ -41,7 +41,7 @@ Owner: PhysZ maintainers. Implementation bdd6a13 and lifecycle checks d77e36a. S
 | F56 | Inject replaceable providers | F55 | APP-2 | Missing, duplicate and cyclic dependency rejection |
 | F57 | Resolve versioned material profiles | F56 | APP-3 | Sand and leather, invalid coefficients and per-world overrides |
 | F58 | Schedule a physics pipeline | F55,F56 | APP-4 | Commands, loads, contacts, deformation, committed events |
-| F59 | Register independent plugins | F58 | APP-5 | External consumer composes thermal and mechanics providers |
+| F59 | Register independent plugins | F58 | APP-5 | External consumer composes thermal and mechanics providers · [Dependency and callback isolation](../../benchmarks/framework.ts) |
 | F60 | Run without graphics | F59 | APP-6 | Batch process and interactive host agree |
 | F61 | Replay inputs across domains | F58 | APP-7 | Same inputs across frame schedules, first divergent tick |
 | F62 | Observe state and failures | F61 | APP-8 | Energy, validation failure, tick timing, event counts |

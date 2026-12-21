@@ -160,7 +160,8 @@ function order(plugins: readonly Plugin[]) {
 	if (!plugins.length || plugins.length > 256)
 		throw RangeError("Invalid plugin count");
 	const pending = new Map<string, Plugin>();
-	for (const p of plugins) {
+	for (const plugin of plugins) {
+		const p = { ...plugin };
 		if (
 			typeof p.id !== "string" ||
 			!p.id.trim() ||
@@ -172,11 +173,9 @@ function order(plugins: readonly Plugin[]) {
 			!Array.isArray(p.requires ?? [])
 		)
 			throw Error("Invalid or duplicate provider: " + p.id);
-		pending.set(p.id, {
-			...p,
-			requires: [...(p.requires ?? [])],
-			config: copy(p.config),
-		});
+		p.requires = Object.freeze([...(p.requires ?? [])]);
+		p.config = copy(p.config);
+		pending.set(p.id, Object.freeze(p));
 	}
 	const list = [...pending.values()];
 	const n = list.length;
@@ -295,32 +294,31 @@ export function createApplication(
 		const batch = Array.from(queue.due(), (i) => log[i]);
 		const start = performance.now();
 		let source = "";
+		let active: Plugin | undefined;
 		running = true;
 		try {
 			for (const p of plan) {
 				source = p.id;
 				const s = systems.get(source)!;
+				active = p;
 				const value = s.update({
 					tick: next,
 					dt: 1 / hz,
 					previous: frame.state,
 					commands: batch.filter((c) => c.target === p.id).map((c) => c.value),
 					input(id) {
+						if (active !== p) throw Error("Expired input");
 						if (!p.requires?.includes(id))
 							throw Error("Undeclared input " + id);
 						return state[id];
 					},
 					emit(event) {
-						if (
-							!running ||
-							source !== p.id ||
-							frame.tick !== next - 1 ||
-							staged.length >= 65536
-						)
+						if (active !== p || staged.length >= 65536)
 							throw Error("Invalid event");
 						staged.push({ source: p.id, event: copy(event) });
 					},
 				});
+				active = undefined;
 				state[p.id] = s.shareUnchanged
 					? capture(value, frame.state[p.id])
 					: copy(value);
@@ -335,6 +333,7 @@ export function createApplication(
 			commands += batch.length;
 			events += staged.length;
 		} catch (cause) {
+			active = undefined;
 			pausedBy = source + " at tick " + next;
 			throw Error("Fault in " + pausedBy, { cause });
 		} finally {

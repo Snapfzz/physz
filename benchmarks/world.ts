@@ -526,11 +526,13 @@ const scenario = {
 	claim,
 };
 function invalidAt(path: string, run: () => unknown) {
-	assert.throws(run, (error) =>
-		error instanceof WorldInputError &&
-		error instanceof TypeError &&
-		error.code === "INVALID_WORLD_INPUT" &&
-		error.path === path,
+	assert.throws(
+		run,
+		(error) =>
+			error instanceof WorldInputError &&
+			error instanceof TypeError &&
+			error.code === "INVALID_WORLD_INPUT" &&
+			error.path === path,
 	);
 }
 for (const key of ["schemaVersion", "id", "profile", "mode", "entities"]) {
@@ -539,14 +541,24 @@ for (const key of ["schemaVersion", "id", "profile", "mode", "entities"]) {
 }
 for (const key of ["clock", "modules"])
 	invalidAt(key, () => resolveWorld({ ...input, [key]: undefined }));
-for (const key of ["id", "role", "capabilities", "positionM", "motion", "shape", "massKg"])
+for (const key of [
+	"id",
+	"role",
+	"capabilities",
+	"positionM",
+	"motion",
+	"shape",
+	"massKg",
+])
 	invalidAt("entities[0]." + key, () =>
 		resolveWorld({ ...input, entities: [{ ...sphere, [key]: undefined }] }),
 	);
 invalidAt("mode", () => resolveWorld(scenario as unknown as Simulation));
 invalidAt("mode", () => assessWorld(input as unknown as typeof scenario));
 for (const missing of [undefined, null, 0, []])
-	invalidAt("claim", () => assessWorld({...scenario,claim:missing as unknown as typeof claim}));
+	invalidAt("claim", () =>
+		assessWorld({ ...scenario, claim: missing as unknown as typeof claim }),
+	);
 assert.throws(() => assessWorld(scenario));
 const known = assessWorld({
 	...scenario,

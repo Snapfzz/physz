@@ -467,7 +467,10 @@ function ledgerWords(values: string[]) {
 		return n;
 	});
 }
-function header(w: Simulation | Assessment, mode: Simulation["mode"] | Assessment["mode"]) {
+function header(
+	w: Simulation | Assessment,
+	mode: Simulation["mode"] | Assessment["mode"],
+) {
 	requireAt(w?.schemaVersion === 2, "schemaVersion");
 	label(w.id, "id");
 	requireAt(w.mode === mode, "mode");
@@ -488,7 +491,10 @@ export function assessWorld(input: Assessment) {
 	const w = structuredClone(input);
 	header(w, "assessment");
 	keys(w, "$", "schemaVersion id mode profile entities claim");
-	requireAt(w.claim && typeof w.claim === "object" && !Array.isArray(w.claim), "claim");
+	requireAt(
+		w.claim && typeof w.claim === "object" && !Array.isArray(w.claim),
+		"claim",
+	);
 	const result = assessClaim(w.claim);
 	const refs = new Set(
 		("evidence" in w.claim

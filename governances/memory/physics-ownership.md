@@ -49,3 +49,7 @@ the exported log too, then restore it and advance with corrected input.
 When a viewer control affects future inputs, include its remaining duration
 in committed state. A restored active gust must match the reference through
 the first tick after expiry, even when the base wind equals the gust at save time.
+
+For bag recovery, probe the struck face at negative local x and negative
+strike height. The opposite face always returns zero. Require a positive
+control before accepting equality between two deformation histories.

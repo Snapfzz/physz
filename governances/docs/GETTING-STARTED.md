@@ -395,5 +395,6 @@ Pass the parsed result as the second argument to `createValley(surface, saved)`
 using the same cloth setting. Dispose each instance when finished. Recovery
 replays committed inputs from tick zero and verifies the frame before use.
 The example accepts next-step inputs only. Camera, display history and UI
-controls are outside this checkpoint. Records from before the gust provider
-was added have a different application identity.
+controls are outside this checkpoint. Motion revision 2 saves the full SDK shot result, including velocity,
+spin, first contact and sand depth. Earlier Valley recordings have a
+different application identity and require their original build.

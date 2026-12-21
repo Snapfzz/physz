@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { rainGlints } from "../packages/playground/valley.ts";
-import { createValley, hz } from "../packages/playground/world.ts";
+import { createValley, hz, type Motion } from "../packages/playground/world.ts";
 
 type Basin = {
 	arrivals: number[];
@@ -142,9 +142,12 @@ try {
 	const pending = structuredClone(saved);
 	pending.log.commands[0].tick = 2;
 	assert.throws(() => createValley(true, pending), /committed commands/);
-	const resumed = createValley(true, saved);
+	let resumed = createValley(true, saved);
 	try {
-		for (let tick = 2; tick <= 91; tick++) {
+		let bounced = false;
+		let rolled = false;
+		let stopped = false;
+		for (let tick = 2; tick <= 900; tick++) {
 			if (tick === 5) {
 				const before = resumed.checkpoint();
 				assert.throws(() => resumed.step({ ...storm, rain: -1 }));
@@ -153,11 +156,30 @@ try {
 			const expected = continuous.step(storm);
 			assert.equal(expected.wind, tick <= 90 ? 4 : storm.wind);
 			assert.deepEqual(resumed.step(storm), expected);
-			assert.equal(
-				resumed.displacement(0.1, 1.2, 0.04),
-				continuous.displacement(0.1, 1.2, 0.04),
-			);
+			const dent = continuous.displacement(-0.18, -1.2, 0.04);
+			if (tick === 2) assert(dent > 0);
+			assert.equal(resumed.displacement(-0.18, -1.2, 0.04), dent);
+			const { point } = expected.frame.state.motion as Motion;
+			assert(point);
+			if (!bounced && point.impacts && point.vy > 0) {
+				assert(point.depth > 0 && point.firstContact !== null);
+				bounced = true;
+				const impact = JSON.parse(JSON.stringify(resumed.checkpoint()));
+				const altered = structuredClone(impact);
+				altered.frame.state.motion.point.vy *= -1;
+				assert.throws(() => createValley(true, altered), /Recovery diverged/);
+				resumed.dispose();
+				resumed = createValley(true, impact);
+			}
+			if (point.impacts && point.vy === 0 && point.vx > 0 && point.spin > 0)
+				rolled = true;
+			if (point.resting && tick >= 91) {
+				stopped = true;
+				console.log("Valley shot resting at tick", tick);
+				break;
+			}
 		}
+		assert(bounced && rolled && stopped);
 	} finally {
 		resumed.dispose();
 	}

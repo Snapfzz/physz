@@ -14,7 +14,7 @@ export type Motion = {
 	angle: number;
 	twist: number;
 	dent: number;
-	point: null | { x: number; y: number; rotationZ: number; resting: boolean };
+	point: ReturnType<ReturnType<typeof physz.launchOnSand>["advance"]> | null;
 };
 export const hz = 60;
 export const pattern = cape("denim");
@@ -182,7 +182,7 @@ export function createValley(
 			}),
 			{
 				id: "motion",
-				revision: "1",
+				revision: "2",
 				phase: "deformation",
 				config: { bagKg: 35 },
 				create() {
@@ -204,19 +204,11 @@ export function createValley(
 								}
 							}
 							const p = pendulum.advance(dt);
-							const point = shot?.advance(dt);
 							return {
 								angle: p.angle,
 								twist: p.twist,
 								dent: p.dent,
-								point: point
-									? {
-											x: point.x,
-											y: point.y,
-											rotationZ: point.rotationZ,
-											resting: point.resting,
-										}
-									: null,
+								point: shot?.advance(dt) ?? null,
 							};
 						},
 					};

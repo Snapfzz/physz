@@ -113,3 +113,35 @@ pub fn refine(trees: &[i64], totals: &[i64]) -> Option<Vec<i64>> {
     }
     Some(output)
 }
+
+/// Uniform vertical cantilever, horizontal mean point force at the crown.
+/// Return base moment, rupture moment, elastic X/Z displacement and overload flag.
+/// At overload, displacement is evaluated at the threshold.
+pub fn stem(
+    material: &[f64],
+    impulse: &[i64],
+    hz: std::num::NonZeroU32,
+) -> Option<[f64; 5]> {
+    let &[height, diameter, young, strength] = material else { return None };
+    let &[x, _, z] = impulse else {return None};
+    if material.iter().any(|v| !v.is_finite() || *v<=0.0) || height<=diameter {
+        return None;
+    }
+    let scale=f64::from(hz.get())*1e-6;
+    let fx=x as f64 *scale;
+    let fz=z as f64 *scale;
+    let moment=fx.hypot(fz)*height;
+    let section=std::f64::consts::PI*diameter.powi(3)/32.0;
+    let limit=section*strength;
+    let stiffness=3.0*young*(section*diameter/2.0)/height.powi(3);
+    if !moment.is_finite() || !limit.is_finite() || limit<=0.0 || !stiffness.is_finite() || stiffness<=0.0 {
+        return None;
+    }
+    let overloaded=moment>=limit;
+    let compliance=if overloaded {limit/moment} else {1.0}/stiffness;
+    let dx=fx*compliance;
+    let dz=fz*compliance;
+    // Reject large deflections outside this linear model.
+    if !dx.hypot(dz).is_finite() || dx.hypot(dz)>0.1*height {return None;}
+    Some([moment,limit,dx,dz,f64::from(overloaded)])
+}

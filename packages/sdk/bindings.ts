@@ -3,6 +3,7 @@ import {
 	apply_energy,
 	CommandTimeline,
 	canopy_shares,
+ canopy_stem,
 	dispatch,
 	flight_batch,
 	flight_step,
@@ -202,3 +203,4 @@ export const canopyShares: (
 	trees: BigInt64Array,
 	totals: BigInt64Array,
 ) => BigInt64Array = canopy_shares;
+export const canopyStem:(material:Float64Array, impulse:BigInt64Array,hz:number)=>Float64Array=canopy_stem;

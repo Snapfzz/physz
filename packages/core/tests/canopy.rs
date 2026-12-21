@@ -95,3 +95,21 @@ fn stand_shares_preserve_signed_totals_and_identity() {
         assert!(refine(bad, &totals).is_none());
     }
 }
+
+#[test]
+fn cantilever_uses_mean_lateral_force_and_limits_elastic_travel(){
+    use physz_core::canopy::stem;
+    let hz=1.try_into().unwrap();
+    let wood=[2.,0.1,1e9,1e6];
+    let [m,limit,dx,dz,over]=stem(&wood,&[3_000_000,123,4_000_000],hz).unwrap();
+    assert_eq!((m,over),(10.,0.));
+    assert!((limit-98.17477042468104).abs()<1e-10);
+    assert!((dx-0.001629746617261008).abs()<1e-12);
+    assert!((dz/dx-4./3.).abs()<1e-12);
+    let high=stem(&wood,&[-50_000_000,0,0],hz).unwrap();
+    assert_eq!(high[4],1.);
+    assert!(high[2]<0.);
+    assert_eq!(high,stem(&wood,&[-25_000_000,0,0],2.try_into().unwrap()).unwrap());
+    assert!(stem(&[2.,0.1,0.,1e6],&[0;3],hz).is_none());
+    assert!(stem(&[2.,0.1,1e3,1e6],&[1000000,0,0],hz).is_none());
+}

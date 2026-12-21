@@ -985,26 +985,71 @@ assert.throws(
 	/ephemeris/,
 );
 
-const grove:Simulation={...input,clock:{hz:1,dispatch:"fixed"},parcelLedger:[
-"0","0","0","0","0",
-...[300,0,0,0,1000000,1000].flatMap((mass,i)=>[i+1,7,1,4,1,1000,mass,0,i===4?2000000:0,0,0,0,0,0,0,0].map(String))
-]};
-const canopy={parcels:"1 7 2 7 3 7 4 7 5 7 6 7".split(" "),rainMg:"150",capacityMg:"100",coverPpm:"600000",demandMg:"10",densityKgM3:1,dragAreaM2:1};
-const forest=createWorld(grove);
-try{
-const frames=[];
-for(const [wet,ground,vapor,air] of [[80,60,10,1000000],[90,190,20,666667]]){
-const frame=forest.step([{canopy}]);
-const {parcels:p}=frame.state.entities as {parcels:Record<string,string[]>};
-assert.deepEqual([p[2][5],p[3][5],p[4][5],p[5][7],p[6][7]],[wet,ground,vapor,air,2000000-air].map(String));
-assert.equal((frame.events[0].event as {kind:string}).kind,"canopy");
-frames.push(frame);
+const grove: Simulation = {
+	...input,
+	clock: { hz: 1, dispatch: "fixed" },
+	parcelLedger: [
+		"0",
+		"0",
+		"0",
+		"0",
+		"0",
+		...[300, 0, 0, 0, 1000000, 1000].flatMap((mass, i) =>
+			[
+				i + 1,
+				7,
+				1,
+				4,
+				1,
+				1000,
+				mass,
+				0,
+				i === 4 ? 2000000 : 0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+			].map(String),
+		),
+	],
+};
+const canopy = {
+	parcels: "1 7 2 7 3 7 4 7 5 7 6 7".split(" "),
+	rainMg: "150",
+	capacityMg: "100",
+	coverPpm: "600000",
+	demandMg: "10",
+	densityKgM3: 1,
+	dragAreaM2: 1,
+};
+const forest = createWorld(grove);
+try {
+	const frames = [];
+	for (const [wet, ground, vapor, air] of [
+		[80, 60, 10, 1000000],
+		[90, 190, 20, 666667],
+	]) {
+		const frame = forest.step([{ canopy }]);
+		const { parcels: p } = frame.state.entities as {
+			parcels: Record<string, string[]>;
+		};
+		assert.deepEqual(
+			[p[2][5], p[3][5], p[4][5], p[5][7], p[6][7]],
+			[wet, ground, vapor, air, 2000000 - air].map(String),
+		);
+		assert.equal((frame.events[0].event as { kind: string }).kind, "canopy");
+		frames.push(frame);
+	}
+	verifyWorldReplay(grove, forest.recording(), frames);
+	const last = forest.readState();
+	assert.throws(() => forest.step([{ canopy }]), /Fault/);
+	assert.equal(forest.readState(), last);
+	forest.reset();
+	assert.throws(() => forest.step([{ canopy }, { canopy }]), /Fault/);
+	assert.equal(forest.readState().tick, 0);
+} finally {
+	forest.dispose();
 }
-verifyWorldReplay(grove,forest.recording(),frames);
-const last=forest.readState();
-assert.throws(()=>forest.step([{canopy}]),/Fault/);
-assert.equal(forest.readState(),last);
-forest.reset();
-assert.throws(()=>forest.step([{canopy},{canopy}]),/Fault/);
-assert.equal(forest.readState().tick,0);
-}finally{forest.dispose();}

@@ -89,7 +89,17 @@ export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
 	| { exchanges: string[] }
-| {canopy:{parcels:string[];rainMg:string;capacityMg:string;coverPpm:string;demandMg:string;densityKgM3:number;dragAreaM2:number}}
+	| {
+			canopy: {
+				parcels: string[];
+				rainMg: string;
+				capacityMg: string;
+				coverPpm: string;
+				demandMg: string;
+				densityKgM3: number;
+				dragAreaM2: number;
+			};
+	  }
 	| {
 			basin: {
 				parcel: string;
@@ -687,13 +697,24 @@ function prepare(input: Simulation) {
 				"insert connect disconnect remove replace with convert basin canopy",
 			);
 			if ("canopy" in c) {
-keys(c,"edit","canopy");
-const a=c.canopy;
-keys(a,"edit.canopy","parcels rainMg capacityMg coverPpm demandMg densityKgM3 dragAreaM2");
-requireAt(packed && Array.isArray(a.parcels)&&a.parcels.length===12&&Number.isFinite(a.densityKgM3)&&Number.isFinite(a.dragAreaM2),"edit.canopy");
-continue;
-}
-if ("basin" in c) {
+				keys(c, "edit", "canopy");
+				const a = c.canopy;
+				keys(
+					a,
+					"edit.canopy",
+					"parcels rainMg capacityMg coverPpm demandMg densityKgM3 dragAreaM2",
+				);
+				requireAt(
+					packed &&
+						Array.isArray(a.parcels) &&
+						a.parcels.length === 12 &&
+						Number.isFinite(a.densityKgM3) &&
+						Number.isFinite(a.dragAreaM2),
+					"edit.canopy",
+				);
+				continue;
+			}
+			if ("basin" in c) {
 				keys(c, "edit", "basin");
 				keys(c.basin, "edit.basin", "parcel owner geometry receiver");
 				const receiver = c.basin.receiver;
@@ -861,14 +882,43 @@ if ("basin" in c) {
 						if (ledger) {
 							const rows = (changes as Edit[]).flatMap((edit) => {
 								if ("convert" in edit) return [edit.convert];
-								if ("canopy" in edit){
-const a=edit.canopy;
-const net=ledger.canopy(ledgerWords([...a.parcels,a.rainMg,a.capacityMg,a.coverPpm,a.demandMg]),hz,a.densityKgM3,a.dragAreaM2);
-const [interceptedMg,throughfallMg,drainageMg,evaporationMg,retainedMg,...impulseMicroNs]=Array.from(net.subarray(0,8),String);
-emit({kind:"canopy",anchor:a.parcels[10],interceptedMg,throughfallMg,drainageMg,evaporationMg,retainedMg,impulseMicroNs});
-return Array.from({length:(net.length-8)/22},(_,i)=>Array.from(net.subarray(8+22*i,30+22*i),String));
-}
-if (!("basin" in edit)) return [];
+								if ("canopy" in edit) {
+									const a = edit.canopy;
+									const net = ledger.canopy(
+										ledgerWords([
+											...a.parcels,
+											a.rainMg,
+											a.capacityMg,
+											a.coverPpm,
+											a.demandMg,
+										]),
+										hz,
+										a.densityKgM3,
+										a.dragAreaM2,
+									);
+									const [
+										interceptedMg,
+										throughfallMg,
+										drainageMg,
+										evaporationMg,
+										retainedMg,
+										...impulseMicroNs
+									] = Array.from(net.subarray(0, 8), String);
+									emit({
+										kind: "canopy",
+										anchor: a.parcels[10],
+										interceptedMg,
+										throughfallMg,
+										drainageMg,
+										evaporationMg,
+										retainedMg,
+										impulseMicroNs,
+									});
+									return Array.from({ length: (net.length - 8) / 22 }, (_, i) =>
+										Array.from(net.subarray(8 + 22 * i, 30 + 22 * i), String),
+									);
+								}
+								if (!("basin" in edit)) return [];
 								const { parcel, owner, geometry } = edit.basin;
 								const data = new Float64Array(geometry.length + 1);
 								data.set(geometry.slice(0, 4));

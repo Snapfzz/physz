@@ -232,8 +232,16 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
-    pub fn canopy(&self,words:&[i64],hz:u32,density:f64,area:f64)->Result<Vec<i64>,String>{
-        self.0.canopy(words,hz,density,area).ok_or_else(||"Invalid canopy exchange".into())
+    pub fn canopy(
+        &self,
+        words: &[i64],
+        hz: u32,
+        density: f64,
+        area: f64,
+    ) -> Result<Vec<i64>, String> {
+        self.0
+            .canopy(words, hz, density, area)
+            .ok_or_else(|| "Invalid canopy exchange".into())
     }
 
     pub fn regional(&self, config: &[i64], samples: Option<Vec<i64>>) -> Result<Vec<i64>, String> {

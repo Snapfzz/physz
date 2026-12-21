@@ -21,7 +21,7 @@ The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executa
 Import `resolveWorld`, `createWorld`, `replayWorld`, `verifyWorldReplay` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
 
 - Both modes require schemaVersion 2, id, profile, mode and entities. The two immutable profiles are `earth-vacuum@1` and `zero-gravity@1`. They provide SI units, right-handed Y-up coordinates, vacuum, unbounded space and gravity of −9.81 or 0 m/s² on Y. Normalize host coordinates before calling the decoder. The SDK passes the exact revision to Rust `physz_core::profile_gravity` through WASM for both modes. Native hosts can call `physz_v1_profile_gravity` with 1–64 bytes excluding the string terminator. On success the output is signed Y acceleration in m/s². On rejection the output stays unchanged. The complete v2 document decoder remains in TypeScript.
-- Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. `free-flight@1` and `thermal-pairs@1` use empty configs. For zero-gravity spheres, [sphere-contact@1](#world-sphere-contact) accepts a pair limit. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
+- Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. `free-flight@1` and `thermal-pairs@1` use empty configs. For dynamic spheres, [sphere-contact@1](#world-sphere-contact) accepts a pair limit. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
 - Use pose for static and kinematic entities. Set positionM and supply trajectory.velocityMps for constant-velocity kinematics. A dynamic entity requires translation and may add rotation. Use motion.atRest or supply both motion.linearMps and motion.angularRadps. Rotation allows uniform spheres and initially stationary boxes. The solver integrates constant acceleration and constant world angular velocity for spheres. No ground contact is implied.
 - The thermal capability works on its own or alongside motion. Use thermal.specificHeatJPerKgK and a resolved mass to derive capacity. Optional links use id, from, to and conductanceWPerK. Only isolated pairs are supported. The backend evaluates the analytical two-body solution.
 - Assessment accepts claim and zero or more evidence entities with the evidence capability and an evidence array of fact, assumption or sound observation IDs. Use a SceneRequest for bank elevation or a SoundRequest for excitation, propagation or hearing. Sound scope is a host-resolved string. Season alone supplies no evidence of movement or audibility. It has no simulation clock. A live world's assess method associates an explicit claim with the current tick. It cannot infer a measurement from unrelated fields.
@@ -1151,11 +1151,17 @@ world.step();
 world.dispose();
 ```
 
-Revision 15 sends all dynamic spheres to the serial Rust contact step
+Revision 15 (zero-gravity@1) and revision 16 (earth-vacuum@1) send all dynamic spheres to the serial Rust contact step
 under owner zero. Set maxPairs to the maximum number of touching pairs,
 including zero if none are allowed. An exhausted budget faults the tick
 before publication. The motion stage integrates spin independently and
 can advance thermal pairs. Contact does not apply torque. Do not call
 contactStep separately for these bodies. Static and kinematic shapes,
-boxes, terrain contacts, free-flight@1 and gravity are incompatible.
+boxes, terrain contacts and free-flight@1 are incompatible.
+With earth-vacuum@1 the same Rust contact step advances all centers
+under -9.81 m/s² along Y. The separate spin stage applies no gravity.
+The World has no implicit ground. For direct calls pass signed vertical
+acceleration in m/s² as the final argument to `step_islands_accelerated`,
+`step_rows_accelerated`, `physz_v1_contact_step_accelerated` or the
+optional fourth argument of `contactStep`. Existing calls default to zero.
 Contacts are sampled only at tick start, so fast objects may tunnel.

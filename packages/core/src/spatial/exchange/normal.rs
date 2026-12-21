@@ -51,6 +51,15 @@ fn speed(a: Vector, b: Vector, n: Vector) -> f64 {
 impl ContactExchange {
     /// One serial, stateless step in caller row order. Publish only after all rows pass.
     pub fn step_rows(data: &mut [f64], hz: u32, limit: u32) -> Option<()> {
+        Self::step_rows_accelerated(data, hz, limit, 0.)
+    }
+
+    pub fn step_rows_accelerated(
+        data: &mut [f64],
+        hz: u32,
+        limit: u32,
+        acceleration_y: f64,
+    ) -> Option<()> {
         let (rows, tail) = data.as_chunks_mut::<10>();
         if !tail.is_empty() || rows.is_empty() {
             return None;
@@ -74,7 +83,7 @@ impl ContactExchange {
                 },
             );
         }
-        let next = Self::step_islands(
+        let next = Self::step_islands_accelerated(
             0,
             hz,
             &bodies,
@@ -85,6 +94,7 @@ impl ContactExchange {
                 tolerance_mps: 1e-9,
                 max_threads: 1,
             },
+            acceleration_y,
         )?;
         for row in rows {
             let body = next[&(row[0] as u32)];
@@ -263,7 +273,19 @@ impl ContactExchange {
         owners: &BTreeMap<u32, u32>,
         budget: IslandBudget,
     ) -> Option<BTreeMap<u32, SphereState>> {
-        if hz == 0 {
+        Self::step_islands_accelerated(tick, hz, bodies, owners, budget, 0.)
+    }
+
+    /// Uniform acceleration does not change relative velocity at contact.
+    pub fn step_islands_accelerated(
+        tick: u64,
+        hz: u32,
+        bodies: &BTreeMap<u32, SphereState>,
+        owners: &BTreeMap<u32, u32>,
+        budget: IslandBudget,
+        acceleration_y: f64,
+    ) -> Option<BTreeMap<u32, SphereState>> {
+        if hz == 0 || !acceleration_y.is_finite() {
             return None;
         }
         let inboxes = Self::solve_islands(
@@ -289,7 +311,8 @@ impl ContactExchange {
             row[..3].copy_from_slice(&body.sphere[..3]);
             row[3..6].copy_from_slice(&body.velocity_mps);
             row[9] = 1.;
-            let moved = crate::flight::step(row, 0., hz)?;
+            let moved = crate::flight::step(row, acceleration_y, hz)?;
+            body.velocity_mps.copy_from_slice(&moved[3..6]);
             body.sphere[..3].copy_from_slice(&moved[..3]);
             if !body.valid() {
                 return None;
@@ -664,5 +687,23 @@ fn contact_step_rows() {
             valid
         );
         assert_eq!(input, if valid { &v[3 + n..] } else { &v[3..] });
+        let mut falling = v[3..3 + n].to_vec();
+        assert_eq!(
+            ContactExchange::step_rows_accelerated(
+                &mut falling,
+                v[0] as u32,
+                v[1] as u32,
+                -2. * v[0] * v[0]
+            )
+            .is_some(),
+            valid
+        );
+        if valid {
+            for row in input.chunks_exact_mut(10) {
+                row[3] -= 1.;
+                row[8] -= 2. * v[0];
+            }
+        }
+        assert_eq!(falling, input);
     }
 }

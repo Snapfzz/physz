@@ -658,7 +658,32 @@ const combined: Simulation = {
 	assert.throws(() => limited.step());
 	assert.deepEqual(limited.readState(), committed);
 	limited.dispose();
-	assert.throws(() => createWorld({ ...contact, profile: "earth-vacuum@1" }));
+	const earth: Simulation = { ...contact, profile: "earth-vacuum@1" };
+	const falling = createWorld(earth);
+	const frames = [first, second].map((ref, i) => {
+		const frame = falling.step();
+		const t = (i + 1) / 2;
+		const bodies = (
+			ref.state.entities as { bodies: ReturnType<typeof falling.read>[] }
+		).bodies;
+		for (const body of bodies) {
+			if (!body.positionM) continue;
+			const actual = falling.read(falling.handle(body.id));
+			assert.equal(actual.positionM![0], body.positionM[0]);
+			assert.equal(actual.velocityMps[0], body.velocityMps[0]);
+			assert.ok(
+				Math.abs(actual.positionM![1] - body.positionM[1] + 4.905 * t * t) <
+					1e-12,
+			);
+			assert.ok(
+				Math.abs(actual.velocityMps[1] - body.velocityMps[1] + 9.81 * t) <
+					1e-12,
+			);
+		}
+		return frame;
+	});
+	verifyWorldReplay(earth, falling.recording(), frames);
+	falling.dispose();
 	assert.throws(() =>
 		createWorld({
 			...contact,
@@ -1042,6 +1067,18 @@ for (const row of readFileSync(
 	if (valid) contactStep(data, hz, limit);
 	else assert.throws(() => contactStep(data, hz, limit));
 	assert.deepEqual([...data], valid ? v.slice(n) : v);
+	const falling = new Float64Array(v.slice(0, n));
+	const run = () => contactStep(falling, hz, limit, -2 * hz * hz);
+	if (valid) {
+		run();
+		for (let i = 0; i < n; i += 10) {
+			data[i + 3] -= 1;
+			data[i + 8] -= 2 * hz;
+		}
+	} else assert.throws(run);
+	assert.deepEqual(falling, data);
+	assert.throws(() => contactStep(falling, hz, limit, NaN));
+	assert.deepEqual(falling, data);
 }
 for (const limit of [-1, 0.5, 2 ** 32, NaN])
 	assert.throws(() =>

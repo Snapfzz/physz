@@ -1790,3 +1790,16 @@ solver tolerance. It also checked independent rotation at 1 rad/s,
 thermal exchange, rollback, reset, removal replay and elapsed dispatch.
 The validation covers Node with WASM. Browser pacing, continuous collision
 detection and field calibration remain open.
+
+## 2026-12-21 · F76 · Common acceleration during contact
+
+At ede0c72 contact requires zero gravity. Rechecked [NASA Glenn ballistic
+flight equations](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ballistic-flight-equations/)
+for uniform vertical acceleration in vacuum. A shared acceleration cancels
+in relative motion. Project the existing beginning-of-tick contacts and
+use the existing flight step once per center. Repeat contact-step-v1 with
+a = -2 hz² m/s². Require exact differences of -1 m and -2 hz m/s in y
+and vy on successful rows and unchanged input on failure. Compare two
+World ticks at 2 Hz against zero gravity shifted by -4.905 t² m and
+-9.81 t m/s within 1e-12, retaining the same horizontal motion and replay.
+No ground, drag, differing accelerations or continuous impacts.

@@ -1040,6 +1040,14 @@ int main(void) {
         int status=physz_v1_contact_step(input,len,(uint32_t)data[0],(uint32_t)data[1]);
         assert(status==(data[2] ? PHYSZ_OK : PHYSZ_STEP));
         assert(!memcmp(input,data+3+(data[2]?len:0),len*sizeof(double)));
+        double falling[64];
+        memcpy(falling,data+3,len*sizeof(double));
+        assert(physz_v1_contact_step_accelerated(falling,len,(uint32_t)data[0],(uint32_t)data[1],-2*data[0]*data[0])==status);
+        if (data[2]) for (unsigned i=0;i<len;i+=10) {
+            input[i+3]-=1;
+            input[i+8]-=2*data[0];
+        }
+        for (unsigned i=0;i<len;i++) assert(falling[i]==input[i]);
         count++;
     }
     assert(feof(rows) && count==9);

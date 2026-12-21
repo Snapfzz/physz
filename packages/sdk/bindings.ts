@@ -12,6 +12,7 @@ import {
 	cloth_moisture,
 	cloth_project,
 	contact_step,
+	contact_step_accelerated,
 	dispatch,
 	entity_providers,
 	face_sweep,
@@ -137,7 +138,11 @@ export const contactStep: (
 	data: Float64Array,
 	hz: number,
 	maxPairs: number,
-) => void = contact_step;
+	accelerationY?: number,
+) => void = (data, hz, maxPairs, accelerationY = 0) =>
+	accelerationY === 0
+		? contact_step(data, hz, maxPairs)
+		: contact_step_accelerated(data, hz, maxPairs, accelerationY);
 export const flightBatch: (data: Float64Array, hz: number) => void =
 	flight_batch;
 

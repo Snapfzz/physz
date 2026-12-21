@@ -1642,6 +1642,18 @@ mod ffi {
         hz: u32,
         limit: u32,
     ) -> i32 {
+        // SAFETY: same caller buffer contract.
+        unsafe { physz_v1_contact_step_accelerated(data, length, hz, limit, 0.) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_contact_step_accelerated(
+        data: *mut f64,
+        length: u32,
+        hz: u32,
+        limit: u32,
+        acceleration_y: f64,
+    ) -> i32 {
         boundary(|| {
             check(data)?;
             if length as usize > isize::MAX as usize / 8 {
@@ -1649,7 +1661,13 @@ mod ffi {
             }
             // SAFETY: caller supplies length initialized, exclusively writable doubles.
             let rows = unsafe { std::slice::from_raw_parts_mut(data, length as usize) };
-            physz_core::spatial::ContactExchange::step_rows(rows, hz, limit).ok_or(Error::Step)
+            physz_core::spatial::ContactExchange::step_rows_accelerated(
+                rows,
+                hz,
+                limit,
+                acceleration_y,
+            )
+            .ok_or(Error::Step)
         })
     }
 

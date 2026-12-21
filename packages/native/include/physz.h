@@ -183,6 +183,8 @@ PhysZStatus physz_v1_flight_batch(double *data, uint32_t length, uint32_t hz);
 /* In-place contact step. Rows of ten doubles: generation, owner, xyz (m),
    radius (m), mass (kg), velocity xyz (m/s). Length in doubles. No writes on error. */
 PhysZStatus physz_v1_contact_step(double *data, uint32_t length, uint32_t hz, uint32_t limit);
+/* Common signed Y acceleration in m/s^2. */
+PhysZStatus physz_v1_contact_step_accelerated(double *data, uint32_t length, uint32_t hz, uint32_t limit, double acceleration_y);
 /* Snapshot XYZR in metres. Length in doubles, limit in pairs, capacity
    and written in uint32 indices. Lexicographic i,j pairs with i<j.
    SHORT_BUFFER writes only the required count. STEP rejects invalid geometry

@@ -562,7 +562,8 @@ function integrate(
 			}
 			rows.set(b.orientation!, k + 6);
 			rows.set(b.angularRadps, k + 10);
-			rows[k + 13] = b.source.role === "dynamic" ? g : 0;
+			rows[k + 13] =
+				maxPairs === undefined && b.source.role === "dynamic" ? g : 0;
 		}
 	}
 	let data: Float64Array;
@@ -599,7 +600,7 @@ function integrate(
 				10 * i,
 			);
 		}
-		contactStep(packed, hz, maxPairs);
+		contactStep(packed, hz, maxPairs, g);
 		for (const [i, b] of active.entries()) {
 			const j = 10 * i;
 			b.positionM = [packed[j + 2], packed[j + 3], packed[j + 4]];
@@ -683,10 +684,7 @@ function prepare(input: Simulation) {
 		enabled.add(m.provider);
 	}
 	if (maxPairs !== undefined)
-		requireAt(
-			w.profile === "zero-gravity@1" && !enabled.has("free-flight@1"),
-			"contact.provider",
-		);
+		requireAt(!enabled.has("free-flight@1"), "contact.provider");
 	requireAt(w.links === undefined || Array.isArray(w.links), "links");
 	function body(e: Entity, generation: number, path = "edit.entity"): Body {
 		requireAt(e?.role !== "evidence", path + ".role");
@@ -1255,7 +1253,9 @@ function prepare(input: Simulation) {
 			id: "entities",
 			revision:
 				maxPairs !== undefined
-					? "15"
+					? gravity === 0
+						? "15"
+						: "16"
 					: contacts.size
 						? "14"
 						: terrain.size

@@ -98,11 +98,26 @@ pub fn registry_edit(serial: u32, words: &[u32]) -> Result<Vec<u32>, String> {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn contact_step(data: &mut [f64], hz: f64, limit: f64) -> Result<(), String> {
+    contact_step_accelerated(data, hz, limit, 0.)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn contact_step_accelerated(
+    data: &mut [f64],
+    hz: f64,
+    limit: f64,
+    acceleration_y: f64,
+) -> Result<(), String> {
     if f64::from(motion_rate(limit)) != limit {
         return Err("Invalid contact limit".into());
     }
-    physz_core::spatial::ContactExchange::step_rows(data, motion_rate(hz), limit as u32)
-        .ok_or_else(|| "Invalid contact step".into())
+    physz_core::spatial::ContactExchange::step_rows_accelerated(
+        data,
+        motion_rate(hz),
+        limit as u32,
+        acceleration_y,
+    )
+    .ok_or_else(|| "Invalid contact step".into())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]

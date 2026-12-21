@@ -21,7 +21,7 @@ The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executa
 Import `resolveWorld`, `createWorld`, `replayWorld`, `verifyWorldReplay` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
 
 - Both modes require schemaVersion 2, id, profile, mode and entities. The two immutable profiles are `earth-vacuum@1` and `zero-gravity@1`. They provide SI units, right-handed Y-up coordinates, vacuum, unbounded space and gravity of −9.81 or 0 m/s² on Y. Normalize host coordinates before calling the decoder. The SDK passes the exact revision to Rust `physz_core::profile_gravity` through WASM for both modes. Native hosts can call `physz_v1_profile_gravity` with 1–64 bytes excluding the string terminator. On success the output is signed Y acceleration in m/s². On rejection the output stays unchanged. The complete v2 document decoder remains in TypeScript.
-- Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. Providers are `free-flight@1` and `thermal-pairs@1`, each with an empty config. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
+- Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. `free-flight@1` and `thermal-pairs@1` use empty configs. For zero-gravity spheres, [sphere-contact@1](#world-sphere-contact) accepts a pair limit. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
 - Use pose for static and kinematic entities. Set positionM and supply trajectory.velocityMps for constant-velocity kinematics. A dynamic entity requires translation and may add rotation. Use motion.atRest or supply both motion.linearMps and motion.angularRadps. Rotation allows uniform spheres and initially stationary boxes. The solver integrates constant acceleration and constant world angular velocity for spheres. No ground contact is implied.
 - The thermal capability works on its own or alongside motion. Use thermal.specificHeatJPerKgK and a resolved mass to derive capacity. Optional links use id, from, to and conductanceWPerK. Only isolated pairs are supported. The backend evaluates the analytical two-body solution.
 - Assessment accepts claim and zero or more evidence entities with the evidence capability and an evidence array of fact, assumption or sound observation IDs. Use a SceneRequest for bank elevation or a SoundRequest for excitation, propagation or hearing. Sound scope is a host-resolved string. Season alone supplies no evidence of movement or audibility. It has no simulation clock. A live world's assess method associates an explicit claim with the current tick. It cannot infer a measurement from unrelated fields.
@@ -83,7 +83,7 @@ encode role, capability mask and required provider mask. The test value
 | Supported role | Required | Optional | Provider |
 |---|---|---|---|
 | Static or kinematic | pose | thermal | free-flight@1 |
-| Dynamic | translation | rotation, thermal | free-flight@1 |
+| Dynamic | translation | rotation, thermal | free-flight@1 or sphere-contact@1 |
 | Thermal | thermal | none | thermal-pairs@1 |
 | Evidence | evidence | none | none |
 
@@ -1128,5 +1128,34 @@ and velocity xyz in m/s. Frequency is a positive u32 and the pair limit
 is a u32 including zero. Each call uses one lane, up to 512 sweeps and
 1e-9 m/s tolerance. Success updates centers and velocities in input order.
 Failure throws in the SDK or returns a C error without partial writes.
-The binding retains no tick or owner state between calls. It runs outside
-World.step and does not register a World provider.
+The binding retains no tick or owner state between calls. Direct callers manage their own ticks.
+
+### World sphere contact
+
+For World v2 choose the experimental provider when constructing the world.
+
+```ts
+const world = createWorld({
+  schemaVersion: 2, mode: "simulation", id: "impact",
+  profile: "zero-gravity@1",
+  clock: { hz: 60, dispatch: "fixed" },
+  modules: [{ provider: "sphere-contact@1", config: { maxPairs: 1 } }],
+  entities: [0, 1].map(i => ({
+    id: String(i), role: "dynamic", capabilities: ["translation"],
+    positionM: [2 * i, 0, 0], massKg: 1,
+    shape: { kind: "sphere", radiusM: 1 },
+    motion: { linearMps: [i ? 0 : 2, 0, 0], angularRadps: [0, 0, 0] },
+  })),
+});
+world.step();
+world.dispose();
+```
+
+Revision 15 sends all dynamic spheres to the serial Rust contact step
+under owner zero. Set maxPairs to the maximum number of touching pairs,
+including zero if none are allowed. An exhausted budget faults the tick
+before publication. The motion stage integrates spin independently and
+can advance thermal pairs. Contact does not apply torque. Do not call
+contactStep separately for these bodies. Static and kinematic shapes,
+boxes, terrain contacts, free-flight@1 and gravity are incompatible.
+Contacts are sampled only at tick start, so fast objects may tunnel.

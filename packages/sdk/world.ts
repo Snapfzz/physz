@@ -13,6 +13,7 @@ import {
 	canopyShares,
 	canopyStem,
 	canopySway,
+	contactStep,
 	createMotion,
 	createParcelLedger,
 	entityProviders,
@@ -89,7 +90,10 @@ export type SolarInterval = {
 export type Simulation = Header & {
 	mode: "simulation";
 	clock: { hz: number; dispatch: "fixed" | "elapsed"; maxCatchUp?: number };
-	modules: { provider: Provider; config: Record<string, never> }[];
+	modules: (
+		| { provider: Provider; config: Record<string, never> }
+		| { provider: "sphere-contact@1"; config: { maxPairs: number } }
+	)[];
 	links?: Link[];
 	parcelLedger?: string[];
 	terrain?: {
@@ -266,7 +270,10 @@ function entity(e: Entity, path: string, enabled: Set<string>) {
 	const spatial = Boolean(providers & 1);
 	const spin = c.includes("rotation");
 	if (spatial) {
-		requireAt(enabled.has("free-flight@1"), path + ".provider");
+		requireAt(
+			enabled.has("free-flight@1") || enabled.has("sphere-contact@1"),
+			path + ".provider",
+		);
 		vector(e.positionM, path + ".positionM");
 		if (e.orientation !== undefined || e.shape?.kind === "box") {
 			vector(e.orientation, path + ".orientation", 4);
@@ -538,6 +545,7 @@ function integrate(
 	rebuild: boolean,
 	solarActive: boolean,
 	contacts: Map<string, { reach: string; generation: number }>,
+	maxPairs: number | undefined,
 ) {
 	const active = s.bodies.filter(
 		(b) => b.positionM && b.orientation && b.source.role !== "static",
@@ -547,8 +555,11 @@ function integrate(
 		rows = new Float64Array(active.length * 14);
 		for (const [i, b] of active.entries()) {
 			const k = i * 14;
-			rows.set(b.positionM!, k);
-			rows.set(b.velocityMps, k + 3);
+			// Contact owns translation. Keep only spin in the persistent motion rows.
+			if (maxPairs === undefined) {
+				rows.set(b.positionM!, k);
+				rows.set(b.velocityMps, k + 3);
+			}
 			rows.set(b.orientation!, k + 6);
 			rows.set(b.angularRadps, k + 10);
 			rows[k + 13] = b.source.role === "dynamic" ? g : 0;
@@ -571,10 +582,36 @@ function integrate(
 		data = motion.stage_beds(rows, hz, new Float64Array(beds));
 	} else data = motion.stage(rows, hz);
 	requireAt(data.length === active.length * 14, "motion.rows");
+	if (maxPairs !== undefined && active.length) {
+		const packed = new Float64Array(active.length * 10);
+		for (const [i, b] of active.entries()) {
+			const shape = b.source.shape;
+			requireAt(shape?.kind === "sphere", "contact.shape");
+			packed.set(
+				[
+					b.generation,
+					0,
+					...b.positionM!,
+					shape.radiusM,
+					b.massKg!,
+					...b.velocityMps,
+				],
+				10 * i,
+			);
+		}
+		contactStep(packed, hz, maxPairs);
+		for (const [i, b] of active.entries()) {
+			const j = 10 * i;
+			b.positionM = [packed[j + 2], packed[j + 3], packed[j + 4]];
+			b.velocityMps = [packed[j + 7], packed[j + 8], packed[j + 9]];
+		}
+	}
 	for (const [i, b] of active.entries()) {
 		const k = i * 14;
-		b.positionM = [data[k], data[k + 1], data[k + 2]];
-		b.velocityMps = [data[k + 3], data[k + 4], data[k + 5]];
+		if (maxPairs === undefined) {
+			b.positionM = [data[k], data[k + 1], data[k + 2]];
+			b.velocityMps = [data[k + 3], data[k + 4], data[k + 5]];
+		}
 		b.orientation = [data[k + 6], data[k + 7], data[k + 8], data[k + 9]];
 	}
 	if (!s.links.length && !rebuild && !solarActive) return;
@@ -624,22 +661,42 @@ function prepare(input: Simulation) {
 	);
 	requireAt(dispatch === "elapsed" || dispatch === "fixed", "clock.dispatch");
 	requireAt(Array.isArray(w.modules) && w.modules.length, "modules");
+	let maxPairs: number | undefined;
 	const enabled = new Set<string>();
 	for (const [i, m] of w.modules.entries()) {
 		const p = "modules[" + i + "]";
 		keys(m, p, "provider config");
-		keys(m.config, p + ".config", "");
+		if (m.provider === "sphere-contact@1") {
+			keys(m.config, p + ".config", "maxPairs");
+			maxPairs = m.config.maxPairs;
+			requireAt(
+				Number.isInteger(maxPairs) && maxPairs >= 0 && maxPairs <= 0xffffffff,
+				p + ".config.maxPairs",
+			);
+		} else keys(m.config, p + ".config", "");
 		requireAt(
-			["free-flight@1", "thermal-pairs@1"].includes(m.provider) &&
-				!enabled.has(m.provider),
+			["free-flight@1", "thermal-pairs@1", "sphere-contact@1"].includes(
+				m.provider,
+			) && !enabled.has(m.provider),
 			p + ".provider",
 		);
 		enabled.add(m.provider);
 	}
+	if (maxPairs !== undefined)
+		requireAt(
+			w.profile === "zero-gravity@1" && !enabled.has("free-flight@1"),
+			"contact.provider",
+		);
 	requireAt(w.links === undefined || Array.isArray(w.links), "links");
 	function body(e: Entity, generation: number, path = "edit.entity"): Body {
 		requireAt(e?.role !== "evidence", path + ".role");
-		return { ...entity(e, path, enabled), generation };
+		const result = { ...entity(e, path, enabled), generation };
+		if (maxPairs !== undefined && result.positionM)
+			requireAt(
+				e.role === "dynamic" && e.shape?.kind === "sphere",
+				path + ".contact",
+			);
+		return result;
 	}
 	const initial = apply(
 		{ bodies: [], links: [], serial: 0 },
@@ -789,6 +846,7 @@ function prepare(input: Simulation) {
 				"terrain.mapping",
 			);
 			if (item.contactSpheres !== undefined) {
+				requireAt(maxPairs === undefined, "contact.provider");
 				requireAt(
 					Array.isArray(item.contactSpheres) && item.contactSpheres.length > 0,
 					"terrain.contactSpheres",
@@ -1195,27 +1253,30 @@ function prepare(input: Simulation) {
 		let pending: Counts | null = null;
 		const plugin: Plugin = {
 			id: "entities",
-			revision: contacts.size
-				? "14"
-				: terrain.size
-					? "13"
-					: feedback.size
-						? "12"
-						: modes.size
-							? "11"
-							: stems.size
-								? "10"
-								: stands.size
-									? "9"
-									: Array.isArray(solar)
-										? "8"
-										: solar
-											? "7"
-											: schedule
-												? "6"
-												: packed
-													? "5"
-													: "4",
+			revision:
+				maxPairs !== undefined
+					? "15"
+					: contacts.size
+						? "14"
+						: terrain.size
+							? "13"
+							: feedback.size
+								? "12"
+								: modes.size
+									? "11"
+									: stems.size
+										? "10"
+										: stands.size
+											? "9"
+											: Array.isArray(solar)
+												? "8"
+												: solar
+													? "7"
+													: schedule
+														? "6"
+														: packed
+															? "5"
+															: "4",
 			phase: "integration",
 			config,
 			create() {
@@ -1257,6 +1318,7 @@ function prepare(input: Simulation) {
 							tick === 1 || edits.length > 0,
 							tracks.size > 0,
 							contacts,
+							maxPairs,
 						);
 						if (bodies && tracks.size) {
 							for (const [id, track] of tracks) {

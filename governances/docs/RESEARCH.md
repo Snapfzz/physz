@@ -1782,3 +1782,11 @@ an equal number of expected output rows. Rust, WASM and C exercise the
 same nine cases including unsorted generations and isolated translation.
 The JS boundary additionally rejects fractional, negative, overflowing
 and NaN limits. The physics and review status are unchanged.
+
+At e059e64 the serial step was separate from World. Revision 15 uses
+that same WASM call for translation. On gumpbox-dev the World test
+reproduced the two impacts within 1e-8 m/s with the serial 1e-9 m/s
+solver tolerance. It also checked independent rotation at 1 rad/s,
+thermal exchange, rollback, reset, removal replay and elapsed dispatch.
+The validation covers Node with WASM. Browser pacing, continuous collision
+detection and field calibration remain open.

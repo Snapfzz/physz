@@ -577,6 +577,105 @@ const combined: Simulation = {
 	],
 	links: [{ id: "contact", from: "shot", to: "a", conductanceWPerK: 10 }],
 };
+{
+	const contact: Simulation = {
+		...combined,
+		profile: "zero-gravity@1",
+		clock: { hz: 2, dispatch: "fixed" },
+		modules: [
+			{ provider: "sphere-contact@1", config: { maxPairs: 2 } },
+			combined.modules[1],
+		],
+		entities: [
+			{
+				...combined.entities[0],
+				massKg: 1,
+				positionM: [0, 0, 0],
+				shape: { kind: "sphere", radiusM: 1 },
+				motion: { linearMps: [4, 0, 0], angularRadps: [0, 1, 0] },
+			},
+			{
+				...sphere,
+				id: "two",
+				massKg: 3,
+				positionM: [2, 0, 0],
+				shape: { kind: "sphere", radiusM: 1 },
+			},
+			{
+				...sphere,
+				id: "three",
+				massKg: 4,
+				positionM: [4.5, 0, 0],
+				shape: { kind: "sphere", radiusM: 1 },
+			},
+			sample,
+		],
+	};
+	const live = createWorld(contact);
+	const shot = live.handle("shot");
+	const first = live.step();
+	const a = live.read(shot);
+	assert.equal(a.positionM![0], 0.5);
+	assert.equal(a.velocityMps[0], 1);
+	assert.ok(Math.abs(a.orientation![1] - Math.sin(0.25)) < 1e-12);
+	assert.ok(a.temperatureK! > 250);
+	const second = live.step();
+	for (const id of ["shot", "two", "three"])
+		assert.ok(Math.abs(live.read(live.handle(id)).velocityMps[0] - 0.5) < 1e-8);
+	assert.ok(live.read(shot).temperatureK! > a.temperatureK!);
+	invalidAt("edit.entity.contact", () =>
+		live.step([
+			{
+				insert: {
+					...sphere,
+					id: "box",
+					orientation: [0, 0, 0, 1],
+					shape: { kind: "box", extentsM: [1, 1, 1] },
+				},
+			},
+		]),
+	);
+	assert.equal(live.readState(), second);
+	const third = live.step([{ remove: live.handle("three") }]);
+	verifyWorldReplay(contact, live.recording(), [first, second, third]);
+	live.reset();
+	assert.deepEqual(live.step(), first);
+	live.dispose();
+	const elapsed = createWorld({
+		...contact,
+		clock: { hz: 2, dispatch: "elapsed" },
+	});
+	assert.deepEqual(elapsed.advance(1), second);
+	elapsed.dispose();
+	const limited = createWorld({
+		...contact,
+		modules: [
+			{ provider: "sphere-contact@1", config: { maxPairs: 1 } },
+			combined.modules[1],
+		],
+	});
+	const committed = limited.step();
+	assert.throws(() => limited.step());
+	assert.deepEqual(limited.readState(), committed);
+	limited.dispose();
+	assert.throws(() => createWorld({ ...contact, profile: "earth-vacuum@1" }));
+	assert.throws(() =>
+		createWorld({
+			...contact,
+			modules: [...contact.modules, input.modules[0]],
+		}),
+	);
+	for (const maxPairs of [-1, 0.5, 2 ** 32])
+		assert.throws(() =>
+			createWorld({
+				...contact,
+				modules: [
+					{ provider: "sphere-contact@1", config: { maxPairs } },
+					combined.modules[1],
+				],
+			}),
+		);
+}
 for (const module of combined.modules)
 	invalidAt("entities[0].provider", () =>
 		resolveWorld({ ...combined, modules: [module] }),

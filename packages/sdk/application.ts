@@ -611,7 +611,7 @@ function runReplay(
 			if (config.schema !== 2) throw Error("Configuration mismatch");
 			delete config.initialState;
 			if (identity !== JSON.stringify({ ...config, schema: 1 })) {
-				let saved;
+				let saved: Record<string, unknown>;
 				try {
 					saved = JSON.parse(identity);
 				} catch {

@@ -437,42 +437,68 @@ impl PackedLedger {
 
     /// One downslope step on a straight +X, -Y plane. The bed and gravity
     /// are external. Store kinetic energy relative to a fixed internal offset.
-    pub fn slide(&self, ids:&[i64], plane:&[f64], hz:u32)->Option<Vec<i64>>{
-        let &[parcel,owner,revision]=ids else{return None};
-        let &[rise,run,mu,gravity]=plane else{return None};
-        let mut next=self.0.read(parcel.try_into().ok()?)?;
-        let before=next.inventory;
-        let [px,py,pz]=before.momentum;
-        if next.owner!=owner.try_into().ok()? || next.revision!=revision.try_into().ok()?
-            || next.kind!=Representation::Body || next.count!=1 || next.uncertainty!=Inventory::default()
-            || before.mass<=0 || before.mass>1<<53 || px.unsigned_abs()>1<<53 || py.unsigned_abs()>1<<53 || pz!=0
-            || hz==0 || plane.iter().any(|x|!x.is_finite()) || rise<0.0 || run<=0.0 || mu<0.0 || gravity<=0.0 {return None;}
-        let len=rise.hypot(run);
-        if !len.is_finite(){return None;}
-        let (sin,cos)=(rise/len,run/len);
-        let mass=before.mass as f64;
-        let speed=(px as f64*cos-py as f64*sin)/mass;
+    pub fn slide(&self, ids: &[i64], plane: &[f64], hz: u32) -> Option<Vec<i64>> {
+        let &[parcel, owner, revision] = ids else {
+            return None;
+        };
+        let &[rise, run, mu, gravity] = plane else {
+            return None;
+        };
+        let mut next = self.0.read(parcel.try_into().ok()?)?;
+        let before = next.inventory;
+        let [px, py, pz] = before.momentum;
+        if next.owner != owner.try_into().ok()?
+            || next.revision != revision.try_into().ok()?
+            || next.kind != Representation::Body
+            || next.count != 1
+            || next.uncertainty != Inventory::default()
+            || before.mass <= 0
+            || before.mass > 1 << 53
+            || px.unsigned_abs() > 1 << 53
+            || py.unsigned_abs() > 1 << 53
+            || pz != 0
+            || hz == 0
+            || plane.iter().any(|x| !x.is_finite())
+            || rise < 0.0
+            || run <= 0.0
+            || mu < 0.0
+            || gravity <= 0.0
+        {
+            return None;
+        }
+        let len = rise.hypot(run);
+        if !len.is_finite() {
+            return None;
+        }
+        let (sin, cos) = (rise / len, run / len);
+        let mass = before.mass as f64;
+        let speed = (px as f64 * cos - py as f64 * sin) / mass;
         // Allow only component rounding from the preceding fixed-point step.
-        if speed<0.0 || (px as f64*sin+py as f64*cos).abs()>1.0{return None;}
-        let acc=gravity*(sin-mu*cos);
-        if !acc.is_finite(){return None;}
-        let dt=1.0/f64::from(hz);
-        let stop=acc<0.0 && speed<=-acc*dt;
-        let duration=if stop{speed/(-acc)}else{dt};
-        let end=if stop{0.0}else{speed+acc*dt};
-        let distance=(speed+end)*0.5*duration;
-        let fixed=|v:f64| (v.abs()<=9007199254740992.0).then_some(v.round() as i64);
-        let dx=fixed(distance*cos*1e6)?;
-        let dy=fixed(-distance*sin*1e6)?;
-        let x=fixed(end*mass*cos)?;
-        let y=fixed(-end*mass*sin)?;
-        let kinetic=|a:i64,b:i64|fixed((a as f64*a as f64+b as f64*b as f64)/(2.0*mass));
-        let work=kinetic(x,y)?.checked_sub(kinetic(px,py)?)?;
-        next.inventory.energy=before.energy.checked_add(work)?;
-        next.inventory.momentum=[x,y,0];
-        let mut result=vec![dx,dy,parcel,owner];
+        if speed < 0.0 || (px as f64 * sin + py as f64 * cos).abs() > 1.0 {
+            return None;
+        }
+        let acc = gravity * (sin - mu * cos);
+        if !acc.is_finite() {
+            return None;
+        }
+        let dt = 1.0 / f64::from(hz);
+        let stop = acc < 0.0 && speed <= -acc * dt;
+        let duration = if stop { speed / (-acc) } else { dt };
+        let end = if stop { 0.0 } else { speed + acc * dt };
+        let distance = (speed + end) * 0.5 * duration;
+        let fixed = |v: f64| (v.abs() <= 9007199254740992.0).then_some(v.round() as i64);
+        let dx = fixed(distance * cos * 1e6)?;
+        let dy = fixed(-distance * sin * 1e6)?;
+        let x = fixed(end * mass * cos)?;
+        let y = fixed(-end * mass * sin)?;
+        let kinetic =
+            |a: i64, b: i64| fixed((a as f64 * a as f64 + b as f64 * b as f64) / (2.0 * mass));
+        let work = kinetic(x, y)?.checked_sub(kinetic(px, py)?)?;
+        next.inventory.energy = before.energy.checked_add(work)?;
+        next.inventory.momentum = [x, y, 0];
+        let mut result = vec![dx, dy, parcel, owner];
         result.extend(Self::encode(next));
-        result.extend([0,work,x-px,y-py,0]);
+        result.extend([0, work, x - px, y - py, 0]);
         Some(result)
     }
 

@@ -1518,18 +1518,45 @@ try {
 			..."11 7 1 4 12 1000 2000000000 321 40 -50 60 0 0 0 0 0".split(" "),
 		],
 	};
-	const blockInput={...bankInput,parcelLedger:[...bankInput.parcelLedger!]};
-blockInput.parcelLedger.splice(-8,3,"0","0","0");
-const block=createWorld(blockInput);
-try{
-const slopeEdit={...slope,detach:{parcel:"11",owner:"7",revision:"1",bodyOwner:"12"}};
-const slide={parcel:"11",owner:"12",revision:"2",riseM:3,runM:4,friction:0.25,evidence:"synthetic"};
-const motion=[block.step([{catchment:recharge}]),block.step([{slope:slopeEdit}]),block.step([{slide}]),block.step([{slide:{...slide,friction:1.75}}])];
-const displacement=motion.slice(2).map(f=>{const e=f.events[0].event as {dxUm:string;dyUm:string};return [e.dxUm,e.dyUm];});
-assert.deepEqual(displacement,[["1569600","-1177200"],["784800","-588600"]]);
-verifyWorldReplay(blockInput,block.recording(),motion);
-}finally{block.dispose();}
-const bank = createWorld(bankInput);
+	const blockInput = {
+		...bankInput,
+		parcelLedger: [...bankInput.parcelLedger!],
+	};
+	blockInput.parcelLedger.splice(-8, 3, "0", "0", "0");
+	const block = createWorld(blockInput);
+	try {
+		const slopeEdit = {
+			...slope,
+			detach: { parcel: "11", owner: "7", revision: "1", bodyOwner: "12" },
+		};
+		const slide = {
+			parcel: "11",
+			owner: "12",
+			revision: "2",
+			riseM: 3,
+			runM: 4,
+			friction: 0.25,
+			evidence: "synthetic",
+		};
+		const motion = [
+			block.step([{ catchment: recharge }]),
+			block.step([{ slope: slopeEdit }]),
+			block.step([{ slide }]),
+			block.step([{ slide: { ...slide, friction: 1.75 } }]),
+		];
+		const displacement = motion.slice(2).map((f) => {
+			const e = f.events[0].event as { dxUm: string; dyUm: string };
+			return [e.dxUm, e.dyUm];
+		});
+		assert.deepEqual(displacement, [
+			["1569600", "-1177200"],
+			["784800", "-588600"],
+		]);
+		verifyWorldReplay(blockInput, block.recording(), motion);
+	} finally {
+		block.dispose();
+	}
+	const bank = createWorld(bankInput);
 	try {
 		const detach = { parcel: "11", owner: "7", revision: "1", bodyOwner: "12" };
 		const candidate = { ...slope, detach };

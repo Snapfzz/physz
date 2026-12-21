@@ -107,7 +107,17 @@ export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
 	| { exchanges: string[] }
-| {slide:{parcel:string;owner:string;revision:string;riseM:number;runM:number;friction:number;evidence:string}}
+	| {
+			slide: {
+				parcel: string;
+				owner: string;
+				revision: string;
+				riseM: number;
+				runM: number;
+				friction: number;
+				evidence: string;
+			};
+	  }
 	| {
 			slope: {
 				id: string;
@@ -846,16 +856,21 @@ function prepare(input: Simulation) {
 				"edit",
 				"insert connect disconnect remove replace with convert basin canopy catchment slope slide",
 			);
-			if("slide" in c){
-keys(c,"edit","slide");
-const a=c.slide;
-keys(a,"slide","parcel owner revision riseM runM friction evidence");
-label(a.evidence,"slide.evidence");
-requireAt(packed && dispatch==="fixed" && [a.riseM,a.runM,a.friction].every(Number.isFinite),"slide");
-ledgerWords([a.parcel,a.owner,a.revision]);
-continue;
-}
-if ("slope" in c) {
+			if ("slide" in c) {
+				keys(c, "edit", "slide");
+				const a = c.slide;
+				keys(a, "slide", "parcel owner revision riseM runM friction evidence");
+				label(a.evidence, "slide.evidence");
+				requireAt(
+					packed &&
+						dispatch === "fixed" &&
+						[a.riseM, a.runM, a.friction].every(Number.isFinite),
+					"slide",
+				);
+				ledgerWords([a.parcel, a.owner, a.revision]);
+				continue;
+			}
+			if ("slope" in c) {
 				keys(c, "edit", "slope");
 				const a = c.slope;
 				keys(
@@ -1208,12 +1223,22 @@ if ("slope" in c) {
 							let routed = false;
 							const rows = (changes as Edit[]).flatMap((edit) => {
 								if ("convert" in edit) return [edit.convert];
-if ("slide" in edit){
-const a=edit.slide;
-const values=ledger.slide(ledgerWords([a.parcel,a.owner,a.revision]),new Float64Array([a.riseM,a.runM,a.friction,-gravity]),hz);
-emit({kind:"slide",parcel:a.parcel,evidence:a.evidence,dxUm:String(values[0]),dyUm:String(values[1])});
-return [Array.from(values.subarray(2),String)];
-}
+								if ("slide" in edit) {
+									const a = edit.slide;
+									const values = ledger.slide(
+										ledgerWords([a.parcel, a.owner, a.revision]),
+										new Float64Array([a.riseM, a.runM, a.friction, -gravity]),
+										hz,
+									);
+									emit({
+										kind: "slide",
+										parcel: a.parcel,
+										evidence: a.evidence,
+										dxUm: String(values[0]),
+										dyUm: String(values[1]),
+									});
+									return [Array.from(values.subarray(2), String)];
+								}
 								if ("catchment" in edit) {
 									if (routed) return [];
 									routed = true;

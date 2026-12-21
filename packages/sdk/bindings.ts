@@ -165,8 +165,10 @@ export function createParcelLedger(initial: BigInt64Array) {
 		read(parcel: bigint): BigInt64Array {
 			return ledger.read(id(parcel));
 		},
-		slide(ids:BigInt64Array,plane:Float64Array,hz:number):BigInt64Array{return ledger.slide(ids,plane,hz);},
- detach(ids: BigInt64Array, factor: number): BigInt64Array {
+		slide(ids: BigInt64Array, plane: Float64Array, hz: number): BigInt64Array {
+			return ledger.slide(ids, plane, hz);
+		},
+		detach(ids: BigInt64Array, factor: number): BigInt64Array {
 			return ledger.detach(ids, factor);
 		},
 		porePressure(ids: BigInt64Array, params: Float64Array): number {

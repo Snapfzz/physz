@@ -232,8 +232,10 @@ impl ParcelLedger {
             .map(Vec::from)
             .ok_or_else(|| "Unknown parcel".into())
     }
-    pub fn slide(&self,ids:&[i64],plane:&[f64],hz:u32)->Result<Vec<i64>,String>{
-        self.0.slide(ids,plane,hz).ok_or_else(||"Unresolved slope motion".into())
+    pub fn slide(&self, ids: &[i64], plane: &[f64], hz: u32) -> Result<Vec<i64>, String> {
+        self.0
+            .slide(ids, plane, hz)
+            .ok_or_else(|| "Unresolved slope motion".into())
     }
 
     pub fn detach(&self, ids: &[i64], factor: f64) -> Result<Vec<i64>, String> {

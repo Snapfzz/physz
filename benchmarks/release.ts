@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { verifySolarRelease } from "./solar-release.ts";
 
 const waterOnly = process.argv.includes("--water-only");
 const checks = {
@@ -85,16 +86,15 @@ ${stdout}${stderr}
 		passed &&= Object.values(properties).every(Boolean);
 	} else {
 		try {
-			const protocol =
-				name === "solar" ? "surfrad-closure-v1" : "model-review-v1";
-			const reports = stdout
+			const records = stdout
 				.split("\n")
 				.filter((line) => line.startsWith("{"))
-				.map((line) => JSON.parse(line))
-				.filter((row) => row.protocol === protocol);
-			if (reports.length !== 1) throw new Error("Expected one " + protocol);
-			const report = reports[0];
+				.map((line) => JSON.parse(line));
 			if (name === "review") {
+				const reports = records.filter((r) => r.protocol === "model-review-v1");
+				if (reports.length !== 1)
+					throw new Error("Expected one model-review-v1");
+				const report = reports[0];
 				passed &&=
 					report.sources > 0 &&
 					Array.isArray(report.open) &&
@@ -102,30 +102,7 @@ ${stdout}${stderr}
 					Array.isArray(report.overdue) &&
 					report.overdue.length === 0;
 			} else {
-				const expected = new Set([
-					"tbl173",
-					"dra173",
-					"dra180",
-					"dra356",
-					"gwn173",
-					"gwn180",
-					"gwn356",
-				]);
-				passed =
-					passed &&
-					report.accepted === true &&
-					report.results.length === expected.size &&
-					report.results.every(
-						(row: {
-							site: string;
-							ordinal: number;
-							samples: number;
-							status: string;
-						}) =>
-							expected.delete(row.site + row.ordinal) &&
-							row.samples >= 40 &&
-							row.status === "passed",
-					);
+				verifySolarRelease(records);
 			}
 		} catch (error) {
 			console.error(error);

@@ -3271,6 +3271,7 @@ for (const [site, source, ordinal, start, stride] of [
 				protocol: "solar-timing-v1",
 				id,
 				samples: timingRows.length,
+				excludedMinutesUTC: excluded,
 				offsetSeconds: [-60, 0, 60],
 				biasWm2: [
 					mean(timingRows.map((row) => row[0])),

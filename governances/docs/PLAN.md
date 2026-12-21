@@ -196,6 +196,13 @@ These recurring tasks apply across all simulation features, including existing m
 
 ## Playground · reference before runtime integration
 
+### F41 · Compatibility and property acceptance
+
+The fixed replay contract and LAB-1 currently disagree. The [saturation fixture](../../benchmarks/fixtures/water-nist5078-v1.txt) gives (419.17 − 335.01) × 1000 / 20 = 4208 J/(kg·K) from 80 to 100 °C. A ±0.5% interval admits 4186.96 through 4229.04 J/(kg·K). The historical coefficient 4184 lies below that range. Finer timesteps cannot change this coefficient. The [three-path check](RESEARCH.md#2026-12-21--f41--strict-sdk-water-check) reproduces the discrepancy.
+
+The thermal maintainer owns the comparison. Retain the legacy regression and strict failure as separate evidence. Compare the variable-capacity candidate on the same intervals, phase boundaries, held-out data and runtime budgets. Before a default change, require independent scientific review, an approved compatibility decision, versioned preset migration and replay of historical fixtures under their original profile. Re-run LAB-1, LAB-4 and REL-1 on the selected revision. An unresolved conflict blocks acceptance. Do not reinterpret old traces, tune against the acceptance interval or promote a candidate on parity alone.
+
+
 | ID | Feature | Needs | SRS | Status and evidence |
 |---|---|---|---|---|
 | F41 | Heat, cool and evaporate water | F03 | LAB-1 | TypeScript reference · [analytical checks and water@2 midpoint pulse measurements](../../benchmarks/campfire.test.ts) · [Water properties](RESEARCH.md#2026-12-21--f41--lab-1--water-property-check) fail for water@1 at 80–100 °C · [SDK heating and cooling measurements](../../benchmarks/sdk-water.ts) · [Variable capacity candidate](../../benchmarks/README.md#variable-water-heat-capacity) · [Full SDK interval energy](RESEARCH.md#2026-12-21--f41--sdk-interval-energy) · [Rust interval energy, vaporization, boiling and depletion](../../packages/thermal/tests/schedules.rs) |

@@ -75,7 +75,7 @@ fn invalid_sphere(s: &Sphere) -> bool {
 }
 
 mod boundary;
-pub use boundary::{BoundaryScan, SpherePage};
+pub use boundary::{BoundaryScan, MotionPage, SpherePage};
 
 /// XYZR in metres. Reject invalid geometry and pair-budget overflow atomically.
 pub fn overlaps(data: &[f64], limit: u32) -> Option<Vec<u32>> {
@@ -325,11 +325,18 @@ fn all_four_region_graphs() {
 /// Outward rounding protects the displacement bound at each operation.
 pub fn motion_pairs(data: &[f64], hz: u32, limit: u32) -> Option<Vec<u32>> {
     let (rows, tail) = data.as_chunks::<8>();
-    if hz == 0 || !tail.is_empty() {
+    if !tail.is_empty() {
+        return None;
+    }
+    overlaps(&motion_bounds(rows, hz)?.into_flattened(), limit)
+}
+
+fn motion_bounds(rows: &[[f64; 8]], hz: u32) -> Option<Vec<Sphere>> {
+    if hz == 0 {
         return None;
     }
     let dt = (1. / f64::from(hz)).next_up();
-    let mut envelopes = Vec::with_capacity(rows.len() * 4);
+    let mut envelopes = Vec::with_capacity(rows.len());
     for &[x, y, z, r, vx, vy, vz, g] in rows {
         if r <= 0. || ![r, vx, vy, vz, g].iter().all(|v| v.is_finite()) {
             return None;
@@ -344,9 +351,9 @@ pub fn motion_pairs(data: &[f64], hz: u32, limit: u32) -> Option<Vec<u32>> {
             let dv = (g.abs() * dt).next_up();
             reach = (reach + ((dv * 0.5).next_up() * dt).next_up()).next_up();
         }
-        envelopes.extend([x, y, z, reach]);
+        envelopes.push([x, y, z, reach]);
     }
-    overlaps(&envelopes, limit)
+    Some(envelopes)
 }
 
 #[test]

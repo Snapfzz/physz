@@ -305,3 +305,73 @@ fn page_directory_against_integer_grid() {
     actual.sort_unstable();
     assert_eq!(actual, expected);
 }
+
+/// One-tick free-flight metadata. Keep predicted pairs separate from contacts.
+#[derive(Clone, Copy)]
+pub struct MotionPage {
+    summary: SpherePage,
+    hz: u32,
+}
+
+impl MotionPage {
+    pub fn new(tick: u64, key: u32, hz: u32, rows: &[[f64; 8]]) -> Option<Self> {
+        Some(Self {
+            summary: SpherePage::new(tick, key, &super::motion_bounds(rows, hz)?)?,
+            hz,
+        })
+    }
+
+    pub fn candidates(tick: u64, hz: u32, pages: &[Self], limit: u32) -> Option<Vec<[u32; 2]>> {
+        if hz == 0 || pages.iter().any(|p| p.hz != hz) {
+            return None;
+        }
+        let summaries: Vec<_> = pages.iter().map(|p| p.summary).collect();
+        SpherePage::candidates(tick, &summaries, limit)
+    }
+
+    /// Return possible dependencies only. Never apply an impulse from this list.
+    pub fn dependencies(
+        &self,
+        local: (&[u32], &[[f64; 8]]),
+        neighbor: &Self,
+        remote: (&[u32], &[[f64; 8]]),
+        limit: u32,
+    ) -> Option<Vec<[u32; 2]>> {
+        if self.hz != neighbor.hz || remote.0.len() != remote.1.len() {
+            return None;
+        }
+        let rows = super::motion_bounds(local.1, self.hz)?;
+        let other = super::motion_bounds(remote.1, self.hz)?;
+        let page = neighbor.summary;
+        if SpherePage::new(page.tick, page.key, &other)?.bound != page.bound {
+            return None;
+        }
+        let mut scan = self.summary.scan(local.0, &rows, &page, limit)?;
+        let batch: Vec<_> = remote.0.iter().copied().zip(other).collect();
+        scan.push(page.tick, &batch)?;
+        scan.finish()
+    }
+}
+
+#[test]
+fn motion_pages_v1() {
+    for line in include_str!("../../../../benchmarks/fixtures/motion-wake-v1.txt").lines() {
+        let v: Vec<f64> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let hz = v[0] as u32;
+        let rows = v[5..].as_chunks::<8>().0;
+        if rows.len() != 2 {
+            assert_eq!(MotionPage::new(9, 0, hz, rows).is_some(), v[4] == 1. && !rows.is_empty());
+            continue;
+        }
+        let a = MotionPage::new(9, 0, hz, &rows[..1]).unwrap();
+        let b = MotionPage::new(9, 1, hz, &rows[1..]).unwrap();
+        let pages = [a, b];
+        let expected = (v[4] == 1.).then(|| vec![[0, 1]; v[3] as usize]);
+        let limit = v[1] as u32;
+        assert_eq!(MotionPage::candidates(9, hz, &pages, limit), expected);
+        let deps = a.dependencies((&[2], &rows[..1]), &b, (&[1], &rows[1..]), limit);
+        assert_eq!(deps, expected.map(|v| vec![[1, 2]; v.len()]));
+        assert!(MotionPage::candidates(9, hz + 1, &pages, limit).is_none());
+        assert!(MotionPage::candidates(8, hz, &pages, limit).is_none());
+    }
+}

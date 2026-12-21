@@ -699,7 +699,7 @@ fn contact_step_rows() {
             valid
         );
         if valid {
-            for row in input.chunks_exact_mut(10) {
+            for row in input.as_chunks_mut::<10>().0 {
                 row[3] -= 1.;
                 row[8] -= 2. * v[0];
             }

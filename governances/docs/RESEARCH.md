@@ -249,3 +249,17 @@ initial 2000000 micro N·s and the support received the balance. Replay
 matched both frames. A third demand exceeded supply and a duplicate edit
 after reset failed without advancing the clock. This verifies accounting
 for a fixed canopy under synthetic forcing.
+
+## 2026-12-21 · F81 · Tree reporting
+
+Searched “tree drag force frontal area sheltering forest stands wind tunnel
+individual trees corrigendum”. The [2021 tree drag study](https://doi.org/10.1016/j.agrformet.2021.108603)
+discusses empirical drag calibration. No correction surfaced in this screen.
+Review in 2027 Q1. Relative effective drag weights assume common exposure.
+Sheltering and species-specific calibration remain open.
+
+At 30f146d on gumpbox-dev, three Rust canopy tests and the candidate suite
+passed. The [World test](../../benchmarks/world.ts) compared two fixed trees
+with reporting on, off and on. IDs persisted, the shares summed exactly,
+state matched the coarse run each tick and replay matched all frames.
+This verifies allocation only. Individual tree measurements remain open.

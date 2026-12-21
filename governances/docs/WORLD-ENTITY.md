@@ -413,3 +413,18 @@ inventory. The canopy event reports water in mg and support impulse in
 millionths of N·s. Conversion events record changes to the same parcels.
 Do not apply the event amounts again. Omit the command to leave the group
 idle. Use zero rain for a dry interval with ongoing wind or evaporation.
+
+### Stand detail
+
+Register fixed membership in World with
+`stands: [{ anchor: "6", trees: ["7","1","1","9","3","3"] }]`.
+Each triple holds a positive tree ID, relative storage capacity and relative
+effective drag area. Use ascending IDs unique across stands and nonnegative
+integer weights. Supply a positive weight sum for each nonzero quantity.
+
+Set `refine: true` on a canopy edit to receive a canopyShares event. Each
+five-word row gives tree ID, retained mg and XYZ impulse in millionths of N·s.
+The first tree in the example receives roughly one quarter of each total.
+Integer remainders follow cumulative shares in ID order. The report derives
+from the single committed stand exchange. Never feed it back as extra flux.
+Individual trees have no independent wetting or motion history yet.

@@ -202,6 +202,7 @@ try {
 	await page.selectOption("#view", "Cinematic");
 	await page.click("#reset");
 	await page.selectOption("#focus", { index: 6 });
+	await page.screenshot({ path: "dist/runoff-dry.png" });
 	await page.evaluate(() => {
 		(document.getElementById("rain") as HTMLInputElement).value = "90";
 		for (let i = 0; i < 600; i++) document.getElementById("step")!.click();

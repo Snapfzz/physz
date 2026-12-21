@@ -457,8 +457,8 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	scene.add(glints.mesh);
 	const plot = new T.PlaneGeometry(4.5, 10.5, 9, 21).rotateX(-Math.PI / 2);
 	const tint = new T.BufferAttribute(
-		new Float32Array(plot.attributes.position.count * 3),
-		3,
+		new Float32Array(plot.attributes.position.count * 4),
+		4,
 	);
 	const uvPlot = plot.attributes.uv;
 	for (let i = 0; i < uvPlot.count; i++) {
@@ -486,6 +486,8 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	filmMesh.receiveShadow = true;
 	plot.setAttribute("color", tint);
 	const patch = new T.Mesh(plot, ground.material.clone());
+	patch.material.transparent = true;
+	filmMesh.renderOrder = 1;
 	patch.position.set(7.5, 0, 1);
 	patch.receiveShadow = true;
 	patch.add(filmMesh);
@@ -519,20 +521,16 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 						T.MathUtils.clamp(col, 1, 8) -
 						1);
 				const film = cells[k + 1] / 0.25;
+				// Display response only. Keep the measured sheet height in metres.
+				const sheen = Math.sqrt(Math.min(1, film / 0.001));
 				const saturation = cells[k + 2] / (0.25 * 0.002 * 0.4);
-				pos.setY(i, edge ? -0.003 : cells[k]);
-				sheet.attributes.position.setY(i, edge ? -0.003 : cells[k] + film);
+				pos.setY(i, edge ? 0.001 : cells[k]);
+				sheet.attributes.position.setY(i, edge ? 0.001 : cells[k] + film);
 				if (!edge && film > 0) filmMesh.visible = true;
-				opacity.setXYZW(
-					i,
-					0.14,
-					0.19,
-					0.19,
-					edge ? 0 : 0.46 * Math.min(1, film / 0.001),
-				);
+				opacity.setXYZW(i, 0.14, 0.19, 0.19, edge ? 0 : 0.55 * sheen);
 				color.copy(dry).lerp(damp, Math.min(1, Math.sqrt(saturation)));
-				color.multiplyScalar(1 - 0.45 * Math.min(1, film / 0.001));
-				tint.setXYZ(i, color.r, color.g, color.b);
+				color.multiplyScalar(1 - 0.65 * sheen);
+				tint.setXYZW(i, color.r, color.g, color.b, edge ? 0 : 1);
 			}
 			pos.needsUpdate = tint.needsUpdate = true;
 			plot.computeVertexNormals();

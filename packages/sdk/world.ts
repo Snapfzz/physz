@@ -517,6 +517,18 @@ function prepare(input: Simulation) {
 		gravityMps2: [0, gravity, 0],
 		dt: 1 / hz,
 	});
+	function partition(changes: readonly Edit[]) {
+		const edits: Edit[] = [];
+		const batches: string[][] = [];
+		for (const change of changes) {
+			if (change && typeof change === "object" && "exchanges" in change) {
+				keys(change, "edit", "exchanges");
+				requireAt(schedule && Array.isArray(change.exchanges), "edit.exchanges");
+				batches.push(change.exchanges);
+			} else edits.push(change);
+		}
+		return { edits, batches };
+	}
 	function apply(
 		previous: Snapshot,
 		changes: readonly Edit[],
@@ -549,16 +561,8 @@ function prepare(input: Simulation) {
 			keys(
 				c,
 				"edit",
-				"insert connect disconnect remove replace with convert basin exchanges",
+				"insert connect disconnect remove replace with convert basin",
 			);
-			if ("exchanges" in c) {
-				keys(c, "edit", "exchanges");
-				requireAt(
-					schedule && ledgerWords(c.exchanges).length > 0,
-					"edit.exchanges",
-				);
-				continue;
-			}
 			if ("basin" in c) {
 				keys(c, "edit", "basin");
 				keys(c.basin, "edit.basin", "parcel owner geometry receiver");
@@ -673,8 +677,9 @@ function prepare(input: Simulation) {
 						const changes = commands[0] ?? [];
 						requireAt(Array.isArray(changes), "edit");
 						const prior = previous.entities as Snapshot;
-						const s = changes.length
-							? apply(prior, changes as Edit[])
+						const { edits, batches } = partition(changes as Edit[]);
+						const s = edits.length
+							? apply(prior, edits)
 							: {
 									...prior,
 									bodies: prior.bodies.map((b) =>
@@ -683,7 +688,7 @@ function prepare(input: Simulation) {
 											: { ...b },
 									),
 								};
-						integrate(s, gravity, hz, motion, tick === 1 || changes.length > 0);
+						integrate(s, gravity, hz, motion, tick === 1 || edits.length > 0);
 						if (ledger) {
 							const rows = (changes as Edit[]).flatMap((edit) => {
 								if ("convert" in edit) return [edit.convert];
@@ -718,9 +723,6 @@ function prepare(input: Simulation) {
 								];
 							});
 							if (schedule) {
-								const batches = (changes as Edit[]).flatMap((edit) =>
-									"exchanges" in edit ? [edit.exchanges] : [],
-								);
 								requireAt(batches.length === 1, "region.batch");
 								const net = ledger.regional(schedule, ledgerWords(batches[0]));
 								for (let i = 0; i < net.length; i += 22)
@@ -848,7 +850,8 @@ export function createWorld(input: Simulation) {
 					if (edit && "replace" in edit) read(edit.replace);
 				}
 				const changes: readonly Edit[] = structuredClone(edits);
-				apply(state(), changes);
+				const { edits: registry } = partition(changes);
+				if (registry.length) apply(state(), registry);
 				app.enqueue({
 					tick: app.readState().tick + 1,
 					target: "entities",

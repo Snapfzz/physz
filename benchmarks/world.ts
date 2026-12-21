@@ -1914,8 +1914,8 @@ for (const [site, source, ordinal, start, stride] of [
 	const residuals: number[] = [];
 	const excluded: number[] = [];
 	const zenith =
-		site !== "tbl" && ordinal === 173
-			? readFileSync(`benchmarks/fixtures/${site}23173-zenith.txt`, "utf8")
+		site !== "tbl" && ordinal !== 356
+			? readFileSync(`benchmarks/fixtures/${site}23${ordinal}-zenith.txt`, "utf8")
 					.trim()
 					.split("\n")
 					.map(Number)
@@ -1926,6 +1926,8 @@ for (const [site, source, ordinal, start, stride] of [
 					.trim()
 					.split("\n")
 			: undefined;
+	const stationResiduals: number[] = [];
+	if (zenith) assert.equal(zenith.length, readings.length);
 	const differences: number[] = [];
 	let maxDelta = 0;
 	for (const [index, line] of readings.entries()) {
@@ -1981,15 +1983,15 @@ for (const [site, source, ordinal, start, stride] of [
 				if (qu === 0 && qs === 0)
 					differences.push(Math.abs(incidentJ - up - shortwave));
 			}
-			if (zenith)
-				maxDelta = Math.max(
-					maxDelta,
-					Math.abs(
-						incidentJ -
-							(directNormalWm2 * Math.cos((zenith[index] * Math.PI) / 180) +
-								diffuseHorizontalWm2),
-					),
-				);
+			if (zenith) {
+				const angle = zenith[index];
+				assert(angle >= 0 && angle <= 90);
+				const projected =
+					directNormalWm2 * Math.cos((angle * Math.PI) / 180) +
+					diffuseHorizontalWm2;
+				stationResiduals.push(projected - global);
+				maxDelta = Math.max(maxDelta, Math.abs(incidentJ - projected));
+			}
 		} finally {
 			app.dispose();
 		}
@@ -2020,6 +2022,7 @@ for (const [site, source, ordinal, start, stride] of [
 		maeWm2: mae,
 		status,
 		netMaxDeltaWm2: net ? Math.max(...differences) : undefined,
+		stationZenithBiasWm2: zenith ? mean(stationResiduals) : undefined,
 		zenithMaxDeltaWm2: zenith ? maxDelta : undefined,
 	});
 	if (net) {

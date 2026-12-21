@@ -222,12 +222,19 @@ pub struct ParcelLedger(physz_core::ledger::PackedLedger);
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 impl ParcelLedger {
     pub fn create(words: &[i64]) -> Result<Self, String> {
-        physz_core::ledger::PackedLedger::new(words).map(Self).ok_or_else(|| "Invalid inventory".into())
+        physz_core::ledger::PackedLedger::new(words)
+            .map(Self)
+            .ok_or_else(|| "Invalid inventory".into())
     }
     pub fn read(&self, parcel: i64) -> Result<Vec<i64>, String> {
-        self.0.read(parcel).map(Vec::from).ok_or_else(|| "Unknown parcel".into())
+        self.0
+            .read(parcel)
+            .map(Vec::from)
+            .ok_or_else(|| "Unknown parcel".into())
     }
     pub fn commit(&mut self, words: &[i64]) -> Result<Vec<i64>, String> {
-        self.0.commit(words).ok_or_else(|| "Rejected conversion".into())
+        self.0
+            .commit(words)
+            .ok_or_else(|| "Rejected conversion".into())
     }
 }

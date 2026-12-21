@@ -1,6 +1,7 @@
 #include "physz.h"
 #include <assert.h>
 #include <math.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <pthread.h>
 
@@ -57,7 +58,33 @@ static void check_bag(void) {
     assert(physz_v1_bag_strike(id, 36, 1.2, 0) == PHYSZ_INVALID_HANDLE);
 }
 
+static void check_ledger(void) {
+    FILE *f = fopen("benchmarks/fixtures/ledger-v1.txt", "r");
+    assert(f);
+    int64_t data[81], out[20] = {-1}, state[16];
+    for (int i = 0; i < 81; ++i) assert(fscanf(f, "%" SCNd64, &data[i]) == 1);
+    fclose(f);
+    PhysZHandle id = 0;
+    int64_t *change = data + 21;
+    assert(physz_v1_ledger_create(data, 20, &id) == PHYSZ_PRESET && id == 0);
+    assert(physz_v1_ledger_create(data, 21, &id) == PHYSZ_OK);
+    assert(physz_v1_ledger_commit(id, change, 24, out, 19) == PHYSZ_SHORT_BUFFER);
+    assert(physz_v1_ledger_commit(id, change, 24, NULL, 20) == PHYSZ_POINTER);
+    change[23] = INT64_MIN;
+    assert(physz_v1_ledger_commit(id, change, 24, out, 20) == PHYSZ_STEP && out[0] == -1);
+    assert(physz_v1_ledger_read(id, data[5], state) == PHYSZ_OK && state[0] == 0);
+    change[23] = 0;
+    assert(physz_v1_ledger_commit(id, change, 24, out, 20) == PHYSZ_OK);
+    for (int i = 0; i < 20; ++i) assert(out[i] == data[45+i]);
+    assert(physz_v1_ledger_commit(id, change, 24, out, 20) == PHYSZ_STEP);
+    assert(physz_v1_ledger_read(id, data[5], state) == PHYSZ_OK);
+    for (int i = 0; i < 16; ++i) assert(state[i] == data[65+i]);
+    assert(physz_v1_ledger_destroy(id) == PHYSZ_OK);
+    assert(physz_v1_ledger_read(id, data[5], state) == PHYSZ_INVALID_HANDLE);
+}
+
 int main(void) {
+    check_ledger();
     check_bag();
     FILE *rows = fopen("benchmarks/fixtures/mass-v1.txt", "r");
     assert(rows);

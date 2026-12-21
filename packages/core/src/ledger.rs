@@ -225,7 +225,10 @@ impl PackedLedger {
         if !tail.is_empty() {
             return None;
         }
-        let initial = rows.iter().map(|row| Some((row[0].try_into().ok()?, decode(&row[1..])?))).collect::<Option<Vec<_>>>()?;
+        let initial = rows
+            .iter()
+            .map(|row| Some((row[0].try_into().ok()?, decode(&row[1..])?)))
+            .collect::<Option<Vec<_>>>()?;
         Some(Self(Ledger::new(inventory(budget), &initial).ok()?))
     }
 
@@ -239,7 +242,13 @@ impl PackedLedger {
 
     fn encode(r: Record) -> [i64; 15] {
         let mut out = [0; 15];
-        out[..5].copy_from_slice(&[r.owner as i64, r.revision as i64, r.kind as i64, r.count as i64, r.resolution_um as i64]);
+        out[..5].copy_from_slice(&[
+            r.owner as i64,
+            r.revision as i64,
+            r.kind as i64,
+            r.count as i64,
+            r.resolution_um as i64,
+        ]);
         out[5..10].copy_from_slice(&r.inventory.components());
         out[10..].copy_from_slice(&r.uncertainty.components());
         out
@@ -261,7 +270,14 @@ impl PackedLedger {
                 flux: inventory(&row[17..]),
             });
         }
-        let receipts = self.0.commit(interval[0].try_into().ok()?, interval[1].try_into().ok()?, &changes).ok()?;
+        let receipts = self
+            .0
+            .commit(
+                interval[0].try_into().ok()?,
+                interval[1].try_into().ok()?,
+                &changes,
+            )
+            .ok()?;
         for receipt in receipts {
             output.extend(Self::encode(receipt.previous));
             // The validated absolute residual is bounded by the signed i64 budget.

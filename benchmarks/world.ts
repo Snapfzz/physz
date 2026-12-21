@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
 	createMotion,
+	createParcelLedger,
 	flightBatch,
 	registryEdit,
 	spherePairs,
@@ -618,3 +619,25 @@ assert.throws(() => spatial.sphereOverlaps(oracle.length - 1), RangeError);
 assert.deepEqual(spatial.sphereOverlaps(oracle.length), oracle);
 assert.equal(spatial.readState(), snapshotBefore);
 spatial.dispose();
+
+const [initialLedger, conversion, receipt, committed] = readFileSync(
+	"benchmarks/fixtures/ledger-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")
+	.map((line) => BigInt64Array.from(line.split(" ").map(BigInt)));
+const ledger = createParcelLedger(initialLedger);
+try {
+	const id = initialLedger[5];
+	const before = ledger.read(id);
+	const bad = conversion.slice();
+	bad[23] = -(1n << 63n);
+	assert.throws(() => ledger.commit(bad));
+	assert.deepEqual(ledger.read(id), before);
+	assert.deepEqual(ledger.commit(conversion), receipt);
+	assert.throws(() => ledger.commit(conversion));
+	assert.deepEqual(ledger.read(id), committed);
+} finally {
+	ledger.free();
+}

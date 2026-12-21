@@ -104,3 +104,21 @@ fn distinct_counts_and_budget_boundary() {
     assert_eq!(book.counts()[&Cell], 1_000_064);
     assert!(!book.counts().contains_key(&Droplet));
 }
+
+#[test]
+fn binding_v1() {
+    let rows: Vec<Vec<i64>> = include_str!("../../../benchmarks/fixtures/ledger-v1.txt")
+        .lines()
+        .map(|s| s.split_whitespace().map(|v| v.parse().unwrap()).collect())
+        .collect();
+    let mut ledger = physz_core::ledger::PackedLedger::new(&rows[0]).unwrap();
+    let id = rows[0][5];
+    let before = ledger.read(id);
+    let mut bad = rows[1].clone();
+    bad[23] = i64::MIN;
+    assert!(ledger.commit(&bad).is_none());
+    assert_eq!(ledger.read(id), before);
+    assert_eq!(ledger.commit(&rows[1]).unwrap(), rows[2]);
+    assert!(ledger.commit(&rows[1]).is_none());
+    assert_eq!(ledger.read(id).unwrap().as_slice(), rows[3]);
+}

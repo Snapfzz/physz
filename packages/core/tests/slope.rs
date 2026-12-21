@@ -41,6 +41,6 @@ fn pressure_tracks_resolved_drainable_mass(){
     assert_eq!(ledger.pore_pressure(&[8,7],&[1.,0.2,2.,1.,9.81]),Some(0.));
     assert!(ledger.pore_pressure(&[8,7],&[1.,0.1,1.,1.,9.81]).is_none());
     assert!(ledger.pore_pressure(&[8,6],&params).is_none());
-    words[16]=1;
+    words[0]=1; words[16]=1;
     assert!(PackedLedger::new(&words).unwrap().pore_pressure(&[8,7],&params).is_none());
 }

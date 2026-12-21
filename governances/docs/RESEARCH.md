@@ -947,3 +947,17 @@ assignments of the analytic chain produced identical per-generation
 impulse bits. Reproduce with `cargo test -p physz-core resident_partition`.
 This checks routing invariance under fixed generation IDs, without
 establishing permutation invariance or parallel solver performance.
+
+## 2026-12-21 · F76 SCALE-3 · Independent contact groups
+
+Revisited [Catto, Simulation Islands, Box2D 2023](https://box2d.org/posts/2023/10/simulation-islands/).
+Relative to e53b412, reuse resident union-find on dynamic sphere contacts
+and the existing projection per connected component. Include all touching
+pairs, even at rest. No cached connectivity, sleep policy or new force law.
+At 1e47672, `cargo test -p physz-core independent_islands` matched the
+central output for four three-body chains with one quiet chain and
+three identical impacts at limits 1, 2, 4 and usize::MAX. One sweep
+rejected the frame. Unequal convergence rates can change rounding relative
+to global projection. Retain as experimental pending independent review,
+latency and memory measurements by spatial maintainers in 2027 Q1.
+Use solve_resident to disable parallel scheduling.

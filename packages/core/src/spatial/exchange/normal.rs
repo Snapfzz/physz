@@ -107,22 +107,37 @@ impl ContactExchange {
         let labels = crate::spatial::components(ids.len() as u32, edges)?;
         let mut groups = BTreeMap::new();
         for &edge in edges {
-            groups.entry(labels[edge[0] as usize]).or_insert_with(Vec::new).push(edge);
+            groups
+                .entry(labels[edge[0] as usize])
+                .or_insert_with(Vec::new)
+                .push(edge);
         }
         let jobs: Vec<_> = groups.into_values().collect();
-        let lanes = threads.min(jobs.len()).min(std::thread::available_parallelism().ok()?.get());
+        let lanes = threads
+            .min(jobs.len())
+            .min(std::thread::available_parallelism().ok()?.get());
         let run = |lane| {
             let mut results = Vec::new();
             for group in jobs.iter().skip(lane).step_by(lanes) {
                 let mut slots = Self::slots(tick, &ids, group, owners);
-                results.extend(Self::solve_normals(tick, &mut slots, bodies, sweeps, tolerance_mps)?);
+                results.extend(Self::solve_normals(
+                    tick,
+                    &mut slots,
+                    bodies,
+                    sweeps,
+                    tolerance_mps,
+                )?);
             }
             Some(results)
         };
         let results = std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for lane in 1..lanes {
-                handles.push(std::thread::Builder::new().spawn_scoped(scope, move || run(lane)).ok()?);
+                handles.push(
+                    std::thread::Builder::new()
+                        .spawn_scoped(scope, move || run(lane))
+                        .ok()?,
+                );
             }
             let mut all = run(0)?;
             for handle in handles {
@@ -383,14 +398,19 @@ fn independent_islands() {
     for id in 1..=12 {
         let index = (id - 1) % 3;
         let group = (id - 1) / 3;
-        bodies.insert(id, SphereState {
-            sphere: [2. * f64::from(index), 10. * f64::from(group), 0., 1.],
-            mass_kg: 1.,
-            velocity_mps: [if index == 0 && group != 0 { 3. } else { 0. }, 0., 0.],
-        });
+        bodies.insert(
+            id,
+            SphereState {
+                sphere: [2. * f64::from(index), 10. * f64::from(group), 0., 1.],
+                mass_kg: 1.,
+                velocity_mps: [if index == 0 && group != 0 { 3. } else { 0. }, 0., 0.],
+            },
+        );
         owners.insert(id, id % 2);
     }
-    let solve = |threads, sweeps| ContactExchange::solve_islands(3, &bodies, &owners, 8, sweeps, 1e-12, threads);
+    let solve = |threads, sweeps| {
+        ContactExchange::solve_islands(3, &bodies, &owners, 8, sweeps, 1e-12, threads)
+    };
     let baseline = ContactExchange::solve_resident(3, &bodies, &owners, 8, 64, 1e-12).unwrap();
     assert!(solve(0, 64).is_none());
     assert!(solve(2, 1).is_none());

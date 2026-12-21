@@ -366,6 +366,16 @@ one limit. It returns next-tick inboxes only for workers participating
 in contacts. An absent inbox means no contact contribution. The host
 retains responsibility for integration. The solve runs centrally.
 
+For native Rust, `ContactExchange::solve_islands` takes the same arguments
+plus a positive thread limit. The coordinator builds the full contact graph
+and dispatches disjoint groups across at most the requested threads, bounded
+by available parallelism and group count. Each group stops independently
+at the requested residual. This can change the final rounding compared
+with a single global convergence check. Worker IDs only route results.
+The coordinator returns no inboxes if any group fails. This opt-in path
+creates scoped threads per call. A connected pile stays on a single lane.
+No automatic sleeping or performance guarantee is implied.
+
 For explicitly scheduled seams, experimental Rust callers can use
 `ContactExchange::solve_normals(tick, &mut slots, &bodies, sweeps, tolerance_mps)`
 in place of manual submissions and frame commit. Supply all interacting

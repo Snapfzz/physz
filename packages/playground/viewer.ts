@@ -1,7 +1,6 @@
 import { splash } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { audit } from "./audit.ts";
 import { drape, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { presentBed } from "./guided-bed.ts";
@@ -458,6 +457,3 @@ renderer.setAnimationLoop((now) => {
 	}
 });
 await shown();
-audit(() => {
-	if (playing) ui("play").click();
-});

@@ -38,18 +38,27 @@ const packages = `<p><a href="physz-playground.zip" download>Playground ZIP</a>,
 const download =
 	'<a id="download" class="button" href="physz-playground.zip" download>Download playground ZIP</a>';
 
-async function snapshot() {
+// What each page's code viewer opens, first file first.
+const listings: Record<string, string[]> = {
+	world: ["world.ts", "viewer.ts", "guided-bed.ts"],
+	playground: ["app.ts", "renderer.ts"],
+	elements: ["elements.ts"],
+	cloth: ["cloth.ts", "drape.ts"],
+	throw: ["throw.ts", "pose.ts"],
+	boxing: ["boxing.ts"],
+};
+async function snapshot(page: string) {
 	const sources: Record<string, string> = {};
-	for (const file of ["world.ts", "viewer.ts", "guided-bed.ts"])
+	for (const file of listings[page])
 		sources[file] = await Bun.file(import.meta.dir + "/" + file).text();
-	for (const item of ["min/vs", "LICENSE", "ThirdPartyNotices.txt"])
-		await cp(
-			"node_modules/monaco-editor/" + item,
-			item === "min/vs" ? "dist/vs" : "dist/vs/" + item,
-			{ recursive: true },
-		);
 	return JSON.stringify(sources).replaceAll("<", "\\u003c");
 }
+for (const item of ["min/vs", "LICENSE", "ThirdPartyNotices.txt"])
+	await cp(
+		"node_modules/monaco-editor/" + item,
+		item === "min/vs" ? "dist/vs" : "dist/vs/" + item,
+		{ recursive: true },
+	);
 
 const dir = import.meta.dir;
 const licenses = await Promise.all([
@@ -90,6 +99,12 @@ const close =
 const loading = (bytes: number) =>
 	`<div id="loading" class="plate" data-bytes="${bytes}"><p id="progress" role="status">Loading the program</p><div class="bar" role="progressbar" aria-labelledby="progress"><i></i></div><p class="bytes" aria-hidden="true"></p><p role="alert"></p><button id="retry">Try again</button></div>`;
 const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="https://github.com/Snapfzz/physz">Source code</a>, Apache-2.0.</p>${packages}<p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
+const viewer = (
+	data: string,
+) => `<dialog id="source" class="plate" aria-label="Source code of this page">
+<form method="dialog"><h2>Source of this page, read only</h2><label class="pick"><span>File</span><select id="files"></select></label><select id="jump" aria-label="Jump to a PhysZ call"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="hillside({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>
+<div id="editor"></div></dialog>
+<script id="snapshot" type="application/json">${data}</script>`;
 for (const [name, entry, template] of pages) {
 	const scenes = `<div class="brand"><strong>PhysZ <small>${version}</small></strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
 		.map(
@@ -101,17 +116,18 @@ for (const [name, entry, template] of pages) {
 		.replace("<!-- scenes -->", scenes)
 		.replace("<!-- close -->", close)
 		.replace("<!-- credits -->", credits);
-	if (name === "world") {
-		const data = await snapshot();
+	const data = await snapshot(name);
+	page = page
+		.replace('<button id="details"', '<button id="audit">Code</button>$&')
+		.replace("<!-- app -->", (app) => `${viewer(data)}\n${app}`);
+	for (const [file, code] of Object.entries(
+		JSON.parse(data) as Record<string, string>,
+	))
+		archive["examples/" + file] = encode(code);
+	if (name === "world")
 		page = page
-			.replace("<!-- sources -->", () => data)
 			.replace("<!-- models -->", links.join(""))
 			.replace("<!-- download -->", download);
-		for (const [name, code] of Object.entries(
-			JSON.parse(data) as Record<string, string>,
-		))
-			archive["examples/" + name] = encode(code);
-	}
 	const source = await bundle(entry);
 	const grown = await tree.exists();
 	const inlined = new Map<string, string>();

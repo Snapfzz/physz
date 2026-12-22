@@ -20,8 +20,12 @@ export function audit(pause: () => void) {
 		let show = () => {
 			host.textContent = sources[files.value];
 		};
-		files.onchange = () => {
+		const fits = () => {
 			jump.hidden = files.value !== "world.ts";
+		};
+		fits();
+		files.onchange = () => {
+			fits();
 			jump.selectedIndex = 0;
 			show();
 		};

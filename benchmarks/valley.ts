@@ -127,7 +127,7 @@ try {
 	await page.screenshot({ path: "dist/audit.png" });
 	await page.click("#source button");
 	// Escape returns to the scene and hands focus back to the opener.
-	await page.focus("#audit");
+	await page.focus("#close");
 	await page.keyboard.press("Escape");
 	assert.equal(await page.isVisible("#about"), false);
 	assert.equal(

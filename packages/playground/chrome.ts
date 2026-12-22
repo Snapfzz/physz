@@ -1,6 +1,6 @@
 // Behaviour shared by every page. It runs before the scene, so navigation
 // works while scans load and a failed start is reported.
-export {};
+import { audit } from "./audit.ts";
 
 const about = document.getElementById("about")!;
 const opener = document.getElementById("details")!;
@@ -15,6 +15,12 @@ window.addEventListener("keydown", (event) => {
 	if (event.key !== "Escape" || event.target instanceof HTMLSelectElement)
 		return;
 	if (!document.querySelector(":popover-open, dialog[open]")) toggle(false);
+});
+
+// The throw and boxing pages have no clock to stop.
+audit(() => {
+	const play = document.getElementById("play");
+	if (play?.textContent === "Pause") play.click();
 });
 
 function failed() {

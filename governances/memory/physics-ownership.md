@@ -150,6 +150,9 @@ cloth demo. A quantity with a direction crosses the boundary as a vector, and a
 motion no input explains is a defect. `waves_follow_the_heading` and the silk
 check in [valley-rain.ts](../../benchmarks/valley-rain.ts) guard this. Flames,
 smoke, rain and grass turn in shaders, so look at a calm and a windy frame.
+The first version of this fix broke the grass on the cloth and shot pages, which
+still passed a number through an untyped uniform. Only the valley's own check had
+run. Type shared uniforms and run the check of every page that imports the module.
 
 Not moved yet: steam rate from the kettle in `viewer.ts`, flame lean and
 sparks in `fire.ts`, fog thickness from rain in `valley.ts`. They wait for the

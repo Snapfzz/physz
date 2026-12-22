@@ -15,6 +15,8 @@ packages and engine plugins follow [RB-002](RB-002-candidate.md).
    model changed since the last deployment ([ADR-008](../adrs/ADR-008-targeted-checks.md)).
 3. Run `bun run playground` here, then in the site repository
    `PHYSZ_DIST=<this checkout>/dist/site bun run build`.
+   If a scene changed its look, run `node capture.ts` there first. It records
+   the clips, posters and link previews from this build.
 4. `find dist -size +25M` prints nothing.
 5. Serve that `dist` on 127.0.0.1 and open the landing pages and all six
    playground pages. Require no failed request and no page error.

@@ -136,7 +136,7 @@ function box(
 		]);
 	}
 	scene.add(conifers(scans.conifers, neutral, spots, () => -0.03, random));
-	const sway = { lean: { value: 0.5 }, time: neutral.time };
+	const sway = { lean: { value: new T.Vector2(0.5, 0) }, time: neutral.time };
 	const { skin, clumps } = turf(tufts, blades, sway);
 	const sets = clumps.slice(0, 4).map((g) => instances(scene, g, skin));
 	const at = new T.Object3D();

@@ -137,11 +137,64 @@ for (const axis of ["Y", "Z"] as const) {
 	assert.equal(to.position.length(), 4);
 }
 
+const listenerFailure = new Error("observer failed");
+for (const runtime of [heat, sdk]) {
+	const fixed = runtime.create(json);
+	try {
+		fixed.onEvent(() => {
+			throw listenerFailure;
+		});
+		fixed.enqueue({ tick: 1, link: "ab", kind: "contact", value: false });
+		assert.throws(
+			() => fixed.step(),
+			(e: unknown) => e === listenerFailure,
+		);
+		fixed.step();
+		assert.equal(fixed.readState().tick, 2);
+	} finally {
+		fixed.dispose();
+	}
+	const observed = runtime.create(json, 4);
+	const control = runtime.create(json, 4);
+	try {
+		const seen: number[] = [];
+		const unsubscribe = observed.onEvent(() => {
+			throw listenerFailure;
+		});
+		observed.onEvent((event) => seen.push(event.tick));
+		for (const w of [observed, control]) {
+			for (const tick of [1, 2, 3])
+				w.enqueue({ tick, link: "ab", kind: "contact", value: tick === 2 });
+		}
+		control.advance(2 / 60);
+		assert.throws(
+			() => observed.advance(2 / 60),
+			(error: unknown) =>
+				error instanceof AggregateError &&
+				error.errors.length === 2 &&
+				error.errors.every((e) => e === listenerFailure),
+		);
+		assert.deepEqual(seen, [1, 2]);
+		assert.deepEqual(observed.readState(), control.readState());
+		assert.deepEqual(observed.recording(), control.recording());
+		unsubscribe();
+		observed.advance(1 / 60);
+		control.advance(1 / 60);
+		assert.deepEqual(seen, [1, 2, 3]);
+		assert.deepEqual(observed.readState(), control.readState());
+	} finally {
+		observed.dispose();
+		control.dispose();
+	}
+}
 const broken = sdk.create(
 	json.replaceAll('"heatCapacityJPerK": 100', '"heatCapacityJPerK": 0.000001'),
 	4,
 );
 const commits: number[] = [];
+broken.onEvent(() => {
+	throw listenerFailure;
+});
 broken.onEvent((event) => commits.push(event.tick));
 broken.enqueue({ tick: 1, link: "ab", kind: "contact", value: true });
 broken.enqueue({
@@ -150,7 +203,14 @@ broken.enqueue({
 	kind: "conductance",
 	value: Number.MAX_VALUE,
 });
-assert.throws(() => broken.advance(2 / 60));
+assert.throws(
+	() => broken.advance(2 / 60),
+	(error: unknown) =>
+		error instanceof AggregateError &&
+		error.errors.length === 2 &&
+		String(error.errors[0]).includes("SolverFailure at tick 2") &&
+		error.errors[1] === listenerFailure,
+);
 assert.deepEqual(commits, [1]);
 assert.equal(broken.readState().tick, 1);
 broken.dispose();

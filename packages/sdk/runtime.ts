@@ -94,12 +94,12 @@ function create(json: string, limit = 0) {
 		busy = true;
 		try {
 			let skipped = 0;
-			let fault: unknown;
+			const failures: unknown[] = [];
 			try {
 				if (dt === undefined) raw.step();
 				else skipped = raw.advance(dt);
 			} catch (e) {
-				fault = e;
+				failures.push(e);
 			}
 			// A frame may contain committed ticks before the first failed tick.
 
@@ -111,9 +111,17 @@ function create(json: string, limit = 0) {
 					kind: values[i + 2] ? "conductance" : "contact",
 				});
 				for (const listener of [...listeners])
-					if (listeners.has(listener)) listener(event);
+					if (listeners.has(listener)) {
+						try {
+							listener(event);
+						} catch (error) {
+							failures.push(error);
+						}
+					}
 			}
-			if (fault !== undefined) throw fault;
+			if (failures.length === 1) throw failures[0];
+			if (failures.length)
+				throw new AggregateError(failures, "Thermal dispatch failures");
 			return skipped;
 		} finally {
 			busy = false;

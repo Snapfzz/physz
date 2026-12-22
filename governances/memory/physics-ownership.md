@@ -69,3 +69,12 @@ At 4137db7 TypeScript accepted an all-U+0085 link ID and Rust started
 a provider for an all-U+FEFF ID. The two standard trim functions use
 different character sets. Check both decoders with the same rejection
 fixtures, then verify valid IDs survive lookup and recording unchanged.
+
+## Thermal event delivery after commit
+
+At c22ca8b the Rust event queue was already drained when a throwing SDK
+listener stopped the dispatch loop. Later callbacks lost those events and
+a solver error from the same elapsed call could be hidden. Check the
+second subscriber, committed tick, recording and reported errors together
+in [sdk.ts](../../benchmarks/sdk.ts). A callback exception alone does not
+mean the step is safe to retry.

@@ -94,7 +94,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK-1, CLK-2, CLK-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fixed and elapsed world dispatch |
 | F10 | Apply ordered commands at tick boundaries | F09 | CMD-1, CMD-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Two commands on one tick and rejection of late input |
 | F11 | Transfer heat while contact exists | F02,F10 | HEAT-1, HEAT-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Disconnect and reconnect trace, no heat on separation |
-| F12 | Publish snapshots and events after commit | F11 | STATE-1, STATE-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fault injection preserves last valid state |
+| F12 | Publish snapshots and events after commit | F11 | STATE-1, STATE-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · [SDK event delivery](../../benchmarks/sdk.ts) checks independent listeners, failure ordering and committed state after a partial elapsed frame. |
 | F13 | Reset, replay and dispose worlds | F12 | STATE-3, DATA-4 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Same-seed replay, repeated disposal and cancellation |
 
 ## Web, integration and release

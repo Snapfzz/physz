@@ -64,7 +64,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 
 ### STATE · F12, F13
 
-- STATE-1. Publish state only after successful validation. Events shall include tick, kind and affected IDs in stable order. Reject access to partially updated data. Caller writes to a snapshot shall not affect future simulation.
+- STATE-1. Publish state only after successful validation. Events shall include tick, kind and affected IDs in stable order. Reject access to partially updated data. Caller writes to a snapshot shall not affect future simulation. For thermal SDK events, deliver committed events in order to remaining subscribers even if a synchronous callback throws. Rethrow a single failure unchanged after delivery. For multiple failures throw AggregateError with the solver fault first when present, followed by callback failures in dispatch order. Listener failures alone shall neither suspend the world nor repeat events on the next step.
 - STATE-2. On nonfinite computation or failure, preserve the last valid internal snapshot, suspend stepping and report tick, module and affected body when known. Outside solver state cannot be rolled back. Require host resynchronization before retry. Tolerance warnings shall be distinct from fatal errors.
 - STATE-3. Reset shall restore initial configuration and tick zero, clearing pending commands and events. Replaying the same trace on a matching build shall meet model tolerances. Disposal shall be idempotent, reject later steps and prevent callbacks after cancellation, including scene unload during async initialization.
 

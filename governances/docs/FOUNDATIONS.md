@@ -168,6 +168,8 @@ Owner: Codex. Commit 50deb91 adds a [value-based clock](../../packages/core/src/
 
 ### F12 · STATE-1–2 · Rust core after F11
 
+- [x] [Thermal SDK dispatch](../../benchmarks/sdk.ts) checks single and multiple callback failures, continued delivery, unchanged recording and a failed second solver tick.
+
 - [x] Validate staged results before committing. Publish immutable snapshots and ordered events with tick, kind and IDs. Mutating a consumer copy must leave the next step unchanged.
 - [x] Inject a nonfinite result at tick 120. Keep tick 119 visible, emit no success event and suspend stepping. Report tick, module and affected body. Distinguish warnings from failures and require host resynchronization before retry.
 

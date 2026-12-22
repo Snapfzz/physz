@@ -1,15 +1,18 @@
+import { splash } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { audit } from "./audit.ts";
-import { denimSheet, drape } from "./drape.ts";
+import { drape, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { presentBed } from "./guided-bed.ts";
 import { model, trail } from "./models.ts";
+import { table } from "./splash.ts";
 import { hide } from "./surfaces.ts";
 import { valley } from "./valley.ts";
 import {
 	type Bed,
 	createValley,
+	gathered,
 	hz,
 	type Input,
 	type Motion,
@@ -47,7 +50,8 @@ controls.maxPolarAngle = Math.PI * 0.492;
 controls.maxDistance = 19;
 controls.minDistance = 0.8;
 controls.enablePan = false;
-const land = await valley(renderer, scene, part, tree);
+const drop = splash({ ...table, gravityMps2: pattern.gravityMps2 });
+const land = await valley(renderer, scene, part, tree, drop);
 camera.layers.enable(1);
 const film = develop(renderer, scene, camera);
 const focus = document.querySelector<HTMLSelectElement>("#focus")!;
@@ -124,7 +128,14 @@ const seams = new T.Points(
 );
 seams.position.x = -2.1;
 seams.renderOrder = 9;
-const garment = drape(denimSheet(land.scans.denim), [7, 7], 15, pattern.pins);
+const garment = drape(
+	silkSheet(land.scans.denim),
+	[7, 7],
+	15,
+	pattern.pins,
+	1.8,
+	gathered,
+);
 garment.mesh.position.x = -2.1;
 scene.add(garment.mesh);
 scene.add(cloth, collider, seams);
@@ -188,7 +199,6 @@ for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
 let steamKg = 1;
 let rainPhase = 0;
-let previousRain: number[] = [];
 function present() {
 	const { state } = app.readState();
 	const soil = state.lake as {
@@ -198,7 +208,6 @@ function present() {
 		saturation: number;
 	};
 	land.rainReceipts(soil.arrivals);
-	land.glints.update(soil.arrivals, previousRain, hz, rainPhase);
 	const filmM = land.wetGround(soil.cells);
 	land.waterSlopes(slopes(state.waves as number[]));
 	text(
@@ -279,7 +288,7 @@ function reset(again = false) {
 	land.lake.position.y = -0.25;
 	rainPhase = 0;
 	steamKg = 1;
-	previousRain = [];
+	land.splashes.reset();
 	land.animate(0, inputs().heat, 0, inputs().rain);
 	if (!again) record.length = 0;
 	replay = playing = again;
@@ -291,10 +300,8 @@ function advance() {
 	if (!input) return;
 	let result: ReturnType<typeof app.step>;
 	try {
-		const lake = app.readState().state.lake as { arrivals: number[] };
 		result = app.step(input);
 		rainPhase = 0;
-		previousRain = lake.arrivals;
 	} catch (error) {
 		playing = false;
 		debt = 0;
@@ -308,7 +315,13 @@ function advance() {
 	tick = frame.tick;
 	if (!replay) record.push(input);
 	actions = [];
-	land.lake.position.y = (frame.state.lake as { surfaceM: number }).surfaceM;
+	const lake = frame.state.lake as {
+		surfaceM: number;
+		arrivals: number[];
+		incomingRain: { equivalentDrops: number };
+	};
+	land.lake.position.y = lake.surfaceM;
+	land.splashes.add(lake.arrivals, lake.incomingRain.equivalentDrops, hz);
 	const bed = frame.state.bed as Bed | null;
 	if (bed) {
 		if (input.actions.includes("drop"))
@@ -406,7 +419,6 @@ function view() {
 	for (const layer of land.scenery) layer.visible = !scene.overrideMaterial;
 	garment.mesh.visible = mode === "Cinematic";
 	cloth.visible = other.visible = mode !== "Cinematic";
-	land.glints.mesh.visible = mode === "Cinematic";
 	land.receipts.visible = collider.visible = seams.visible = mode === "Contact";
 	cloth.material.wireframe = collider.visible;
 	if (collider.visible && focus.selectedIndex !== 1) aim(3);
@@ -443,6 +455,12 @@ renderer.setAnimationLoop((now) => {
 		renderer.info.reset();
 		if (scene.overrideMaterial) renderer.render(scene, camera);
 		else {
+			land.splashes.render(
+				renderer,
+				camera,
+				land.lake.position.y,
+				(tick + rainPhase) / hz,
+			);
 			film.render(tick);
 		}
 		if (ui("view").value === "Cinematic")

@@ -1,4 +1,4 @@
-import { wetness } from "@snapfzz/physz/environment.js";
+import { type splash, wetness } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
@@ -14,6 +14,7 @@ import {
 } from "./flora.ts";
 import { model } from "./models.ts";
 import * as scan from "./scans.ts";
+import { rainSplashes } from "./splash.ts";
 import {
 	extend,
 	groundMaterial,
@@ -31,6 +32,7 @@ export async function valley(
 	scene: T.Scene,
 	part: (key: string) => T.BufferGeometry,
 	tree: T.Group | null,
+	drop: ReturnType<typeof splash>,
 ) {
 	const [scans, day, rocks, tufts, blades] = await Promise.all([
 		loadScans({
@@ -113,6 +115,9 @@ export async function valley(
 		soak: { value: new T.Vector2() },
 		heat: { value: 0 },
 		time: { value: 0 },
+		wood: { value: null as T.Texture | null },
+		mirror: { value: null as T.Texture | null },
+		mirrored: { value: new T.Matrix4() },
 		// x, z, reach and strength of the sky each prop hides from the ground.
 		props: {
 			value: [
@@ -128,6 +133,7 @@ export async function valley(
 		},
 	};
 
+	const splashes = rainSplashes(drop);
 	const lake = new Water(part("water").rotateX(Math.PI / 2), {
 		textureWidth: 1024,
 		textureHeight: 1024,
@@ -142,11 +148,12 @@ export async function valley(
 	water.uniforms.sunColor.value.multiplyScalar(strength);
 	const sunlit = { value: 1 };
 	water.uniforms.sunlit = sunlit;
+	water.uniforms.rings = { value: splashes.slopes };
 	// Reflection only. The ground shader absorbs light under the surface.
 	// Schlick reflectance for air and freshwater (n = 1.333). The 6 m patch is
 	// sampled twice, the second time turned and enlarged, to hide its repeat.
 	water.fragmentShader = `
-uniform sampler2D mirrorSampler,normalSampler;uniform vec3 eye,sunColor,sunDirection;uniform float sunlit;
+uniform sampler2D mirrorSampler,normalSampler,rings;uniform vec3 eye,sunColor,sunDirection;uniform float sunlit;
 varying vec4 mirrorCoord,worldPosition;
 #include <common>
 #include <fog_pars_fragment>
@@ -156,16 +163,18 @@ void main(){
 vec2 p=worldPosition.xz/6.+.5/128.;
 mat2 r=mat2(.76,.65,-.65,.76);
 vec2 far=(texture2D(normalSampler,r*p*.31).xy)*r;
-vec2 slope=texture2D(normalSampler,p).xy+.7*far;
+vec3 pelt=texture2D(rings,worldPosition.xz/${splashes.repeat}).xyz;
+vec2 slope=texture2D(normalSampler,p).xy+.7*far+pelt.xy;
 vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
 vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
 float facing=max(dot(n,view),.0);
 float f=.02037+.97963*pow(1.-max(facing,.06),5.);
 vec2 uv=mirrorCoord.xy/mirrorCoord.w;
 // Reflected rays turn by twice the slope. Unresolved slopes stretch the image.
-vec2 bend=n.xz*vec2(.9,1.5)*(.06+.9/(1.+range*.35));
+float turn=.06+.9/(1.+range*.35);
+vec2 bend=n.xz*vec2(.9,1.5)*turn;
 vec3 seen=vec3(0.);float sum=0.;
-float smear=.05*smoothstep(4.,45.,range);
+float smear=max(.05*smoothstep(4.,45.,range),1.5*turn*sqrt(max(0.,pelt.z-dot(pelt.xy,pelt.xy))));
 for(int i=-3;i<=3;i++){
 float k=float(i)/3.,w=1.-.75*k*k;
 seen+=w*texture2D(mirrorSampler,clamp(uv+bend+vec2(k*smear*.12,k*smear),.001,.999)).rgb;sum+=w;}
@@ -176,6 +185,7 @@ float g=a/(3.14159*pow(c*c*(a-1.)+1.,2.));
 vec3 glint=sunColor*sunlit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 }`;
+	shared.mirrored = water.uniforms.textureMatrix as typeof shared.mirrored;
 	scene.add(lake);
 
 	// Signed metres into the lake from its shore.
@@ -236,16 +246,27 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		const sand = 1 - smoothstep(pit(x, z) + wander * 0.09, 0.02, 0.24);
 		splat[4 * i + 3] = sand;
 		splat[4 * i + 2] = pebbles * (1 - sand);
-		splat[4 * i + 1] =
-			Math.max(camp, smoothstep(d, 1, 6)) * (1 - pebbles) * (1 - sand);
-		splat[4 * i] =
-			(1 - camp) * (1 - smoothstep(d, 1, 6)) * (1 - pebbles) * (1 - sand);
+		// Needles cover the ground where the wood stands.
+		const litter =
+			0.72 *
+			smoothstep(noise.noise(x * 0.045, z * 0.045, 11), -0.3, 0.1) *
+			smoothstep(Math.hypot(x, z), 19, 36) *
+			smoothstep(-d, 3, 9);
+		const soil = Math.max(camp, litter, smoothstep(d, 1, 6));
+		splat[4 * i + 1] = soil * (1 - pebbles) * (1 - sand);
+		splat[4 * i] = (1 - soil) * (1 - pebbles) * (1 - sand);
 	}
 	terrain.setAttribute("splat", new T.BufferAttribute(splat, 4));
 	terrain.computeVertexNormals();
 	const ground = new T.Mesh(terrain, groundMaterial(scans, shared));
 	ground.receiveShadow = true;
 	ground.frustumCulled = false;
+	const mirror = water.uniforms.mirrorSampler.value as T.Texture;
+	// The reflection pass draws the ground into the texture it would read.
+	ground.onBeforeRender = () => {
+		shared.mirror.value =
+			renderer.getRenderTarget()?.texture === mirror ? null : mirror;
+	};
 	scene.add(ground);
 
 	const dummy = new T.Object3D();
@@ -390,7 +411,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			[17, -6, 0.95],
 		])
 			plant(x, z, saplings, scale);
-		for (let i = 0; spots.length < 1500 && i < 40000; i++) {
+		for (let i = 0; spots.length < 2100 && i < 60000; i++) {
 			const x = rand() * 230 - 115,
 				z = rand() * 220 - 125,
 				d = basin(x, z),
@@ -398,7 +419,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			if (d > -2 || r < 19 || crowd(x, z)) continue;
 			// Clearings keep the wood from reading as a wall.
 			const open = noise.noise(x * 0.045, z * 0.045, 11);
-			if (open < -0.3 + 0.3 * rand() || (r < 34 && rand() < 0.7)) continue;
+			if (open < -0.42 + 0.3 * rand() || (r < 34 && rand() < 0.7)) continue;
 			if (rand() < (d > -9 ? 0.8 : 0.35))
 				plant(x, z, saplings, 0.45 + 0.85 * rand());
 			else plant(x, z, firs, 0.55 + 0.6 * rand());
@@ -416,6 +437,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		const mesh = conifers(scans.conifers, shared, spots, height, rand);
 		scene.add(mesh);
 		sky.userData.wood = mesh;
+		shared.wood.value = woodShade(spots, sun);
 	}
 
 	// Meadow
@@ -426,7 +448,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		const groups = [clumps, clumps.slice(0, 3)].map((list) =>
 			list.map((g) => instances(scene, g, skin)),
 		);
-		for (let i = 0, placed = 0; placed < 11000 && i < 90000; i++) {
+		for (let i = 0, placed = 0; placed < 15000 && i < 120000; i++) {
 			const near = i % 3;
 			const a = rand() * 6.28,
 				r = near ? 3 + 8 * rand() : 11 + 12 * rand() ** 1.4;
@@ -446,8 +468,9 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 				continue;
 			dummy.position.set(x, height(x, z) - 0.006, z);
 			dummy.rotation.set(0, rand() * 6.28, 0);
-			const s = 1 + 1.2 * rand() ** 2;
-			dummy.scale.set(s * 1.25, s * (0.8 + 0.45 * rand()), s * 1.25);
+			// Short undergrowth between a few tall seed heads.
+			const s = rand() < 0.6 ? 0.45 + 0.45 * rand() : 1 + 1.2 * rand() ** 2;
+			dummy.scale.set(s + 0.35, s * (0.8 + 0.45 * rand()), s + 0.35);
 			const group = groups[r < 9 ? 0 : 1];
 			group[Math.floor(rand() * group.length)].add(dummy, 0.7 + 0.45 * rand());
 			placed++;
@@ -694,8 +717,9 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	receipts.frustumCulled = false;
 	receipts.renderOrder = 2;
 	scene.add(receipts);
-	const glints = rainGlints();
-	scene.add(glints.mesh);
+	minor(splashes.above);
+	for (const layer of splashes.above.children) minor(layer);
+	scene.add(splashes.above);
 
 	return {
 		waterSlopes(field: Float64Array) {
@@ -720,7 +744,7 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		lake,
 		scans,
 		receipts,
-		glints,
+		splashes,
 		rainReceipts(rows?: number[]) {
 			const count = rows?.[1] ?? 0;
 			if (rows) {
@@ -734,7 +758,7 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		},
 		strip,
 		// Photographic layers that have no diagnostic meaning.
-		scenery: [sky, sky.userData.wood as T.Object3D, fire.group],
+		scenery: [sky, sky.userData.wood as T.Object3D, fire.group, splashes.above],
 		animate(t: number, watts: number, wind: number, rain = 0, steam = 0) {
 			const veil = 1 - Math.exp(-rain / 14);
 			sky.material.uniforms.veil.value = veil;
@@ -743,6 +767,8 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			overcast.intensity = 1.5 * veil;
 			fog.density = 0.0021 + 0.006 * veil;
 			sunlit.value = 1 - veil;
+			// Wet ground reads the mirror even when the lake is out of view.
+			lake.frustumCulled = rain === 0;
 			shower.visible = rain > 0;
 			shower.material.uniforms.rate.value = rain / 90;
 			shower.material.uniforms.wind.value = wind;
@@ -755,46 +781,34 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	};
 }
 
-// Two committed ticks of exposure keep both sets of contacts visible at 30 Hz.
-export function rainGlints() {
-	const mesh = new T.InstancedMesh(
-		new T.CircleGeometry(0.045, 8).rotateX(-Math.PI / 2),
-		new T.MeshBasicMaterial({
-			color: 0xb9ddee,
-			transparent: true,
-			blending: T.AdditiveBlending,
-			opacity: 0.55,
-			depthWrite: false,
-			polygonOffset: true,
-			polygonOffsetFactor: -1,
-		}),
-		128,
-	);
-	mesh.count = 0;
-	mesh.frustumCulled = false;
-	mesh.renderOrder = 2;
-	const transform = new T.Matrix4();
-	function update(
-		current: number[],
-		previous: number[],
-		hz: number,
-		phase = 0,
-	) {
-		mesh.count = 0;
-		for (const rows of [current, previous]) {
-			for (let i = 2; i < rows.length; i += 8) {
-				const age = (rows === current ? 1 : 2) + phase - hz * rows[i + 3];
-				if (age < 0 || age >= 2) continue;
-				// Projected area encodes sample volume and age, never drop diameter.
-				const scale = Math.sqrt(Math.min(1, rows[i + 7] * 1e6) * (1 - age / 2));
-				transform.makeScale(scale, 1, scale);
-				transform.setPosition(rows[i + 4], rows[i + 5], rows[i + 6]);
-				mesh.setMatrixAt(mesh.count++, transform);
-			}
-		}
-		mesh.instanceMatrix.needsUpdate = true;
+// Crowns laid along the sun's direction on a 240 m square of flat ground.
+function woodShade(spots: Spot[], sun: T.Vector3) {
+	const canvas = document.createElement("canvas");
+	canvas.width = canvas.height = 2048;
+	const pen = canvas.getContext("2d")!;
+	const px = 2048 / 240;
+	pen.fillRect(0, 0, 2048, 2048);
+	pen.filter = "blur(1.5px)";
+	pen.fillStyle = "rgba(255,255,255,.62)";
+	const turn = Math.atan2(-sun.z, -sun.x),
+		reach = Math.hypot(sun.x, sun.z) / sun.y;
+	for (const [x, z, [, , w, h, metres], scale] of spots) {
+		const tall = metres * scale,
+			wide = (tall * w) / h;
+		pen.setTransform(1, 0, 0, 1, (x + 120) * px, (z + 120) * px);
+		pen.beginPath();
+		pen.arc(0, 0, wide * 0.42 * px, 0, 7);
+		pen.fill();
+		pen.rotate(turn);
+		pen.beginPath();
+		pen.moveTo(tall * 0.18 * reach * px, -wide * 0.36 * px);
+		pen.lineTo(tall * reach * px, 0);
+		pen.lineTo(tall * 0.18 * reach * px, wide * 0.36 * px);
+		pen.fill();
 	}
-	return { mesh, update };
+	const map = new T.CanvasTexture(canvas);
+	map.flipY = false;
+	return map;
 }
 
 export function sandSurface(base: T.BufferGeometry) {

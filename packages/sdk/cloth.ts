@@ -103,7 +103,15 @@ export interface Pose {
 	windMps: Vec | null;
 	pins: Vec[];
 	sphere: { center: Vec; radiusM: number } | null;
+	/** Tapered capsules of a body, in the same order every tick. */
+	limbs?: Limb[];
 }
+/** Radius runs linearly from `radiusM[0]` at `from` to `radiusM[1]` at `to`. */
+export type Limb = {
+	from: Vec;
+	to: Vec;
+	radiusM: [number, number];
+};
 function valid(ok: boolean): asserts ok {
 	if (!ok) throw RangeError("Invalid fabric input");
 }
@@ -300,8 +308,13 @@ export function fabricSystem(input: Pattern): Plugin {
 				initial: snapshot(),
 				update({ commands, dt }) {
 					for (const command of commands) {
-						const { windMps, pins, sphere, exposure } =
-							command as unknown as Pose;
+						const {
+							windMps,
+							pins,
+							sphere,
+							exposure,
+							limbs = [],
+						} = command as unknown as Pose;
 						pins.forEach(vec);
 						if (windMps !== null) vec(windMps);
 						if (sphere !== null) vec(sphere.center);
@@ -314,7 +327,21 @@ export function fabricSystem(input: Pattern): Plugin {
 							exposure ? exposure.heatJ : 0,
 							...pins.flat(),
 						);
+						for (const { from, to, radiusM } of limbs) {
+							vec(from);
+							vec(to);
+							valid(radiusM.length === 2);
+						}
+						const body = pack(
+							...limbs.flatMap(({ from, to, radiusM: [a, b] }) => [
+								...from,
+								a,
+								...to,
+								b,
+							]),
+						);
 						try {
+							world.limbs(body);
 							world.stage(row);
 						} catch (error) {
 							throw RangeError(String(error));

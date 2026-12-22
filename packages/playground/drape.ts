@@ -33,6 +33,28 @@ export const denimSheet = (scan: Scan) =>
 		},
 		hem("vec3(.55,.26,.07)"),
 	);
+// Satin: long warp floats stretch the highlight across the threads, and thin
+// cloth lets the sun through.
+export const silkSheet = (scan: Scan) =>
+	sheet(
+		scan,
+		"silk",
+		{
+			map: null,
+			side: T.DoubleSide,
+			color: 0x8f1428,
+			roughness: 0.42,
+			anisotropy: 0.75,
+			anisotropyRotation: Math.PI / 2,
+			sheen: 0.35,
+			sheenRoughness: 0.3,
+			sheenColor: new T.Color(0xe08a98),
+			specularColor: new T.Color(0xffb9b4),
+			normalScale: new T.Vector2(0.05, 0.05),
+		},
+		hem("vec3(.42,.06,.1)"),
+		0.45,
+	);
 export const hem = (thread: string) => `vec2 inch=vNormalMapUv*.5;
 vec2 rim=min(inch,extent-inch);float e=min(rim.x,rim.y);
 float run=rim.x<rim.y?inch.y:inch.x;
@@ -48,6 +70,7 @@ export function drape(
 	rows: number,
 	pins: number[],
 	beamM = 1.8,
+	gathered = 1,
 ) {
 	const down = weights(rows);
 	const group = new T.Group();
@@ -99,7 +122,7 @@ export function drape(
 		mesh: group,
 		update(positions: number[][]) {
 			const at = pins.map((pin) => new T.Vector3(...positions[pin]));
-			ties ??= at.map((p) => new T.Vector3(p.x, beamM, 0));
+			ties ??= at.map((p) => new T.Vector3(p.x * gathered, beamM, 0));
 			for (const [i, { cord, wrap }] of cords.entries()) {
 				const line = ties[i].clone().sub(at[i]);
 				cord.position.copy(at[i]).addScaledVector(line, 0.5);

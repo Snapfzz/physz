@@ -1,5 +1,5 @@
 //! One fabric world. Owns topology, constraints, contacts, water and motion.
-//! SI units throughout. Hosts supply pins, wind, one sphere and exposure.
+//! SI units throughout. Hosts supply pins, wind, one sphere, limbs and exposure.
 use physz_core::fabric::{norm, predict, velocity};
 use physz_core::{mass::cloth_mass, spatial};
 use std::collections::HashMap;
@@ -53,6 +53,29 @@ struct Pose {
     wind: Option<Vec3>,
     pins: Vec<Vec3>,
     sphere: Option<(Vec3, f64)>,
+    limbs: Vec<Limb>,
+}
+
+/// Two axis ends with a radius at each. The radius is linear along the axis.
+type Limb = [[f64; 4]; 2];
+
+/// Point on the limb axis nearest to `p`, with its radius.
+fn on_axis([a, b]: &Limb, p: Vec3) -> (f64, [f64; 4]) {
+    let (mut dot, mut length) = (0., 0.);
+    for k in 0..3 {
+        let edge = b[k] - a[k];
+        dot += (p[k] - a[k]) * edge;
+        length += edge * edge;
+    }
+    let t = if length > 0. {
+        (dot / length).clamp(0., 1.)
+    } else {
+        0.
+    };
+    (t, blend(a, b, t))
+}
+fn blend(a: &[f64; 4], b: &[f64; 4], t: f64) -> [f64; 4] {
+    std::array::from_fn(|k| a[k] + (b[k] - a[k]) * t)
 }
 
 #[derive(Clone)]
@@ -443,6 +466,13 @@ impl Mesh {
             }
             report.surface_depth = spatial::surface_depth(&rows)?;
         }
+        for limb in &state.pose.limbs {
+            for &x in p {
+                let (_, [a, b, c, radius]) = on_axis(limb, x);
+                let gap = norm(sub(x, [a, b, c]))?;
+                report.depth = report.depth.max(radius + self.thickness - gap);
+            }
+        }
         let size = 2. * self.thickness;
         self.close_pairs(&mut p.clone(), |_, _, _, gap| {
             report.self_depth = report.self_depth.max(size - gap);
@@ -465,6 +495,18 @@ impl Mesh {
         let substeps = f64::from(self.substeps);
         let h = dt / substeps;
         let mut previous = prev.sphere;
+        // Limbs move linearly over the tick once both ends of the motion exist.
+        let start = if prev.limbs.len() == s.pose.limbs.len() {
+            prev.limbs.clone()
+        } else {
+            s.pose.limbs.clone()
+        };
+        let limbs_at = |end: &[Limb], t: f64| -> Vec<Limb> {
+            let pairs = start.iter().zip(end);
+            pairs
+                .map(|(a, b)| [blend(&a[0], &b[0], t), blend(&a[1], &b[1], t)])
+                .collect()
+        };
         for step in 1..=self.substeps {
             let step = f64::from(step);
             let before = s.positions.clone();
@@ -489,11 +531,13 @@ impl Mesh {
                 shift(&mut at, sub(center, from), step / substeps);
                 sphere = Some((at, start + (radius - start) * step / substeps));
             }
+            let limbs = [step - 1., step].map(|k| limbs_at(&s.pose.limbs, k / substeps));
             for iteration in 0..ITERATIONS {
                 self.project(&mut s.positions)?;
                 if iteration + 1 == ITERATIONS {
                     self.separate(&mut s.positions)?;
                 }
+                self.limb_contacts(&limbs, &before, &mut s.positions)?;
                 let Some((center, radius)) = sphere else {
                     continue;
                 };
@@ -578,6 +622,43 @@ impl Mesh {
         Some(())
     }
 
+    /// Push free vertices out of each limb, then resist sliding along it. There
+    /// is no sweep, so a limb must travel less than its radius per substep.
+    fn limb_contacts(
+        &self,
+        [from, to]: &[Vec<Limb>; 2],
+        before: &[Vec3],
+        positions: &mut [Vec3],
+    ) -> Option<()> {
+        for (old, limb) in from.iter().zip(to) {
+            for (i, p) in positions.iter_mut().enumerate() {
+                if self.inverse[i] == 0. {
+                    continue;
+                }
+                let (t, [x, y, z, radius]) = on_axis(limb, *p);
+                let radius = radius + self.thickness;
+                let mut out = sub(*p, [x, y, z]);
+                let gap = norm(out)?;
+                if gap >= radius {
+                    continue;
+                }
+                if gap == 0. {
+                    out[2] = 1.;
+                }
+                let prior = *p;
+                let reach = if gap == 0. { 1. } else { gap };
+                shift(p, out, (radius - gap) / reach);
+                let [a, b, c, _] = blend(&old[0], &old[1], t);
+                let motion = sub([x, y, z], [a, b, c]);
+                let mut row = [self.fabric[5]; 7];
+                row[..3].copy_from_slice(&sub(sub(prior, before[i]), motion));
+                row[3..6].copy_from_slice(&sub(*p, prior));
+                shift(p, spatial::friction(row)?, 1.);
+            }
+        }
+        Some(())
+    }
+
     fn faces_against(
         &self,
         s: &State,
@@ -626,6 +707,7 @@ impl Cloth {
             wind: None,
             pins: mesh.pins.iter().map(|&i| mesh.rest[i]).collect(),
             sphere: None,
+            limbs: Vec::new(),
         };
         let n = mesh.rest.len();
         let mut state = State {
@@ -681,7 +763,26 @@ impl Cloth {
             wind,
             pins,
             sphere: sphere.map(|[x, y, z, r]| ([x, y, z], r)),
+            limbs: std::mem::take(&mut self.state.next.limbs),
         };
+        Some(())
+    }
+
+    /// Stage the limbs of a body for the next step and those after it. Each row
+    /// is one tapered capsule: end xyz and radius, then the other end. Up to 64
+    /// rows. An empty slice removes the body. Rejected input changes nothing.
+    pub fn limbs(&mut self, rows: &[f64]) -> Option<()> {
+        let (ends, rest) = rows.as_chunks::<4>();
+        let (limbs, odd) = ends.as_chunks::<2>();
+        if !rest.is_empty()
+            || !odd.is_empty()
+            || limbs.len() > 64
+            || !rows.iter().all(|x| x.is_finite())
+            || ends.iter().any(|end| end[3] <= 0.)
+        {
+            return None;
+        }
+        self.state.next.limbs = limbs.to_vec();
         Some(())
     }
 
@@ -761,7 +862,8 @@ impl Cloth {
 }
 
 /// Traces recorded from the TypeScript solver before it moved here. WASM
-/// matches them exactly. Native libm rounds hypot differently.
+/// matches them exactly. Native libm rounds hypot differently. The limb trace
+/// was recorded from this solver.
 #[test]
 fn cloth_world_v1() {
     let close = |a: &[f64], b: &[f64]| {
@@ -769,7 +871,12 @@ fn cloth_world_v1() {
         assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-9));
     };
     let mut world = None;
-    for line in include_str!("../../../benchmarks/fixtures/cloth-world-v1.txt").lines() {
+    for line in concat!(
+        include_str!("../../../benchmarks/fixtures/cloth-world-v1.txt"),
+        include_str!("../../../benchmarks/fixtures/cloth-limbs-v1.txt")
+    )
+    .lines()
+    {
         let (kind, data) = line.split_once(' ').unwrap();
         let data: Vec<f64> = data.split(' ').map(|v| v.parse().unwrap()).collect();
         if kind == "pattern" {
@@ -777,6 +884,7 @@ fn cloth_world_v1() {
         }
         let world = world.as_mut().unwrap();
         match kind {
+            "limbs" => world.limbs(&data).unwrap(),
             "pose" => {
                 world.stage(&data).unwrap();
                 world.step(1. / 60.).unwrap();
@@ -846,4 +954,71 @@ fn rejected_input_keeps_state() {
     world.step(1. / 60.).unwrap();
     assert_eq!(world.positions()[..3], start[..3]);
     assert!(world.positions()[4] < 0.);
+}
+
+/// A square sheet dropped flat onto a level tapered limb.
+#[test]
+fn sheet_rests_on_a_limb() {
+    let side = 13;
+    let at = |i: usize| 0.05 * (i as f64 - 6.);
+    let mut positions = Vec::new();
+    let mut triangles = Vec::new();
+    for j in 0..side {
+        for i in 0..side {
+            positions.extend([at(i), 0.2, at(j)]);
+            if i + 1 < side && j + 1 < side {
+                let a = (j * side + i) as u32;
+                let b = a + side as u32;
+                triangles.extend([a, b, a + 1, a + 1, b, b + 1]);
+            }
+        }
+    }
+    let mut cloth = Cloth::new(&Pattern {
+        fabric: FABRICS[1],
+        gravity: 9.80665,
+        thickness: 0.004,
+        substeps: 6,
+        flags: 0,
+        positions: &positions,
+        triangles: &triangles,
+        pins: &[],
+        seams: &[],
+    })
+    .unwrap();
+    let limb = [-0.6, 0., 0., 0.1, 0.6, 0., 0., 0.08];
+    assert!(cloth.limbs(&limb[..7]).is_none());
+    assert!(cloth.limbs(&[f64::NAN; 8]).is_none());
+    assert!(cloth.limbs(&[0.; 8]).is_none());
+    assert!(cloth.limbs(&limb.repeat(65)).is_none());
+    cloth.limbs(&limb).unwrap();
+    for _ in 0..90 {
+        cloth.pose(&[], None, None, [0.; 2]).unwrap();
+        cloth.step(1. / 60.).unwrap();
+    }
+    // The middle lies on top while both hems hang beside the limb.
+    let y = |i: usize| cloth.positions()[3 * i + 1];
+    let middle = y(side * 6 + 6);
+    assert!((middle - 0.094).abs() < 0.01, "{middle}");
+    assert!(
+        y(6) < 0. && y(side * 12 + 6) < 0.,
+        "{} {}",
+        y(6),
+        y(side * 12 + 6)
+    );
+    assert!(cloth.report().depth < 0.002, "{:?}", cloth.report());
+    // Lifting the limb carries the sheet. Removing it lets the sheet fall.
+    for tick in 1..=30 {
+        let mut up = limb;
+        up[1] = 0.005 * f64::from(tick);
+        up[5] = up[1];
+        cloth.limbs(&up).unwrap();
+        cloth.step(1. / 60.).unwrap();
+    }
+    let lifted = cloth.positions()[3 * (side * 6 + 6) + 1];
+    assert!((lifted - middle - 0.15).abs() < 0.015, "{lifted} {middle}");
+    cloth.limbs(&[]).unwrap();
+    for _ in 0..30 {
+        cloth.step(1. / 60.).unwrap();
+    }
+    assert!(cloth.positions()[3 * (side * 6 + 6) + 1] < lifted - 0.3);
 }

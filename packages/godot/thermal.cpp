@@ -217,6 +217,7 @@ protected:
             "substeps", "flags", "positions", "triangles", "pins", "seams"), &PhysZCloth::pattern);
         ClassDB::bind_method(D_METHOD("open", "pattern"), &PhysZCloth::open);
         ClassDB::bind_method(D_METHOD("stage", "pose"), &PhysZCloth::stage);
+        ClassDB::bind_method(D_METHOD("limbs", "rows"), &PhysZCloth::limbs);
         ClassDB::bind_method(D_METHOD("step", "seconds"), &PhysZCloth::step);
         ClassDB::bind_method(D_METHOD("read"), &PhysZCloth::read);
         ClassDB::bind_method(D_METHOD("triangles"), &PhysZCloth::triangles);
@@ -255,6 +256,10 @@ public:
     int stage(const PackedFloat64Array &pose) {
         if (pose.is_empty() || pose.size() > UINT32_MAX) return PHYSZ_PRESET;
         return physz_v1_cloth_stage(handle, pose.ptr(), pose.size());
+    }
+    int limbs(const PackedFloat64Array &rows) {
+        if (rows.size() % 8 || rows.size() > 512) return PHYSZ_PRESET;
+        return physz_v1_cloth_limbs(handle, rows.ptr(), rows.size() / 8);
     }
     int step(double seconds) { return physz_v1_cloth_step(handle, seconds); }
     Dictionary read() const {
@@ -397,6 +402,7 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("hillside", "input"), &PhysZSurfaces::hillside);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("splash", "input"), &PhysZSurfaces::splash);
     }
     // Sample count per axis or radius. Zero outside the kernel limits.
     static int64_t samples(const PackedFloat64Array &input) {
@@ -425,6 +431,11 @@ public:
     }
     static PackedFloat64Array wetness(const PackedFloat64Array &input) {
         return solve(physz_v1_wetness, input, input.size() - 1);
+    }
+    // Raindrop entry. Nine header values, then spray r, y and elevations per time.
+    static PackedFloat64Array splash(const PackedFloat64Array &input) {
+        const bool sized = input.size() == 6 && input[4] >= 2 && input[4] <= 256 && input[5] >= 2 && input[5] <= 256;
+        return sized ? solve(physz_v1_splash, input, 9 + int64_t(input[4]) * (int64_t(input[5]) + 2)) : PackedFloat64Array();
     }
     // Four slots, unused ones NaN. Empty for an unknown revision.
     static PackedFloat64Array material(const String &profile) {

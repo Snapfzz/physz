@@ -237,6 +237,11 @@ pub fn wetness(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn splash(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::splash::splash(input).ok_or_else(|| "Invalid splash".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn rainfall(input: &[f64]) -> Result<Vec<f64>, String> {
     Ok(physz_core::weather::rainfall(input)?)
 }
@@ -452,6 +457,11 @@ impl ClothWorld {
     pub fn stage(&mut self, pose: &[f64]) -> Result<(), String> {
         self.0
             .stage(pose)
+            .ok_or_else(|| "Invalid fabric input".into())
+    }
+    pub fn limbs(&mut self, rows: &[f64]) -> Result<(), String> {
+        self.0
+            .limbs(rows)
             .ok_or_else(|| "Invalid fabric input".into())
     }
     pub fn step(&mut self, seconds: f64) -> Result<(), String> {

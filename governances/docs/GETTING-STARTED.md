@@ -286,9 +286,9 @@ Select **Sand impact** and run a throw through first contact. The track samples 
 Open `dist/world.html` after `bun run playground`. Orbit with the pointer,
 choose a camera and switch the view while paused. The rain input feeds a
 100 m² lake budget and a separate 1 m² cloth exposure. The nine guided
-columns constrain rock entry independently of the lake budget. Cinematic draws glints at the last two ticks of lake samples. Their area
-encodes age and represented volume. Contact shows only the latest tick.
-Airborne drops and rain-driven ripples remain unresolved.
+columns constrain rock entry independently of the lake budget. Cinematic draws the splash of a 2 mm drop at each lake sample
+of the last 0.4 s. Contact shows only the latest tick. Airborne drops, splashes
+on wet ground and the effect of rain on wind waves remain unresolved.
 The counter reports renderer work in all passes, including shadows,
 reflections and repeated instances.
 
@@ -298,9 +298,9 @@ reflections and repeated instances.
 | Wet ground and puddles | Film depth and pore saturation of 160 cells, 0.5 m | Puddle outlines inside a cell. Ground outside the plot repeats the plot mean |
 | Runoff bed | Bed height of the same cells | Stones, plants and terrain |
 | Sand dent and shot | Imprint sampled every 25 mm, shot pose | Grain texture |
-| Denim sheet | 210 cloth vertices and two pins | Smooth interpolation, weave, stitching and cords |
+| Silk sheet | 210 cloth vertices and seven moving ties | Smooth interpolation, weave, stitching and cords |
 | Heavy bag | Angle, twist and surface displacement | Leather grain |
-| Lake glints | Rain receipts of the last two ticks | Falling streaks and overcast light follow the rain input |
+| Rain on the lake | Rain receipts and drop count of the last 0.4 s. Rings, jet and spray path from the Rust splash table | Samples repeat every 3.3 m and stop at 576 splashes per tick. Bead size and count. Falling streaks and overcast light follow the rain input |
 | Steam | Mass lost by the pot per tick | Shape and drift |
 | Flame, smoke, sparks | None. The heat input sets their size, wind their lean | All of it |
 | Sky, light, trees, rocks, grass | None | Scans listed in [SOURCES.json](../../packages/playground/assets/SOURCES.json) |

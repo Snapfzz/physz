@@ -820,7 +820,7 @@ static void near(const double *a, const double *b, unsigned n)
     for (unsigned i = 0; i < n; i++) assert(fabs(a[i] - b[i]) < 1e-9);
 }
 
-static void cloth_world(void)
+static void cloth_world(const char *path)
 {
     static char line[65536];
     static double row[4096], out[4096];
@@ -828,7 +828,7 @@ static void cloth_world(void)
     uint32_t faces[3];
     unsigned vertices = 0, checked = 0;
     PhysZHandle id = 0;
-    FILE *file = fopen("benchmarks/fixtures/cloth-world-v1.txt", "r");
+    FILE *file = fopen(path, "r");
     assert(file);
     while (fgets(line, sizeof line, file)) {
         char kind[16];
@@ -850,6 +850,9 @@ static void cloth_world(void)
             assert(physz_v1_cloth_create(row, n, &id) == PHYSZ_OK && id);
             vertices = (unsigned)row[11];
             assert(physz_v1_cloth_triangles(id, faces, 3) == PHYSZ_SHORT_BUFFER);
+        } else if (!strcmp(kind, "limbs")) {
+            assert(physz_v1_cloth_limbs(id, row, 65) == PHYSZ_PRESET);
+            assert(physz_v1_cloth_limbs(id, row, n / 8) == PHYSZ_OK);
         } else if (!strcmp(kind, "pose")) {
             assert(physz_v1_cloth_stage(id, row, n - 1) == PHYSZ_PRESET);
             assert(physz_v1_cloth_stage(id, row, n) == PHYSZ_OK);
@@ -926,6 +929,15 @@ static void check_profiles(void) {
     assert(physz_v1_wetness(cells, 9, seen, 8) == PHYSZ_OK);
     for (int i = 0; i < 8; i++) assert(fabs(seen[i] - wet[i]) < 1e-15);
     assert(physz_v1_wetness(cells, 8, seen, 8) == PHYSZ_STEP);
+    const double drop[6] = {2, 9.81, 0.4, 0.08, 9, 5};
+    double entry[72], want;
+    assert(physz_v1_splash(drop, 6, entry, 71) == PHYSZ_SHORT_BUFFER);
+    assert(physz_v1_splash(drop, 6, entry, 72) == PHYSZ_OK);
+    assert(physz_v1_splash(drop, 5, entry, 72) == PHYSZ_PRESET);
+    FILE *rows = fopen("benchmarks/fixtures/splash-v1.txt", "r");
+    assert(rows);
+    for (int i = 0; i < 72; i++) assert(fscanf(rows, "%lf", &want) == 1 && fabs(entry[i] - want) < 1e-9 * fmax(1, fabs(want)));
+    fclose(rows);
     double value[4], pose[11], same[11], height, depth;
     assert(physz_v1_material((const uint8_t *)"loose@1", 7, value, 4) == PHYSZ_OK && value[3] == 1400);
     assert(physz_v1_material((const uint8_t *)"loose@2", 7, value, 4) == PHYSZ_PRESET && value[3] == 1400);
@@ -1939,7 +1951,8 @@ int main(int argc, char **argv) {
     assert(physz_negotiate(1, 2, &abi) == PHYSZ_OK && abi == PHYSZ_ABI_V1);
     pipeline_rows();
     contact_heat();
-    cloth_world();
+    cloth_world("benchmarks/fixtures/cloth-world-v1.txt");
+    cloth_world("benchmarks/fixtures/cloth-limbs-v1.txt");
     FILE *file = fopen("benchmarks/fixtures/world.json", "rb");
     assert(file);
     uint8_t data[4096];

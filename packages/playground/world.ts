@@ -17,7 +17,21 @@ export type Motion = {
 	point: ReturnType<ReturnType<typeof physz.launchOnSand>["advance"]> | null;
 };
 export const hz = 60;
-export const pattern = cape("denim");
+// Seven ties draw the sheet into folds. The two outer ones come first.
+export const pattern = {
+	...cape("silk"),
+	pins: [0, 111, 2, 4, 6, 107, 109],
+};
+export const gathered = 0.78;
+/** Tie positions while the sheet is drawn along its beam in the first second. */
+function ties(tick: number, dx: number): [number, number, number][] {
+	const drawn = 1 - (1 - gathered) * Math.min(1, tick / hz);
+	return pattern.pins.map((pin) => {
+		const [x, y, z] = pattern.positions[pin];
+		const fold = Math.round(x / 0.18 + 0.5) % 2 ? 0.14 : -0.14;
+		return [x * drawn + dx, y, z + fold * (1 - drawn)];
+	});
+}
 export const stones = Array.from({ length: 9 }, (_, i) => i === 3 || i === 5);
 export type Input = {
 	wind: number;
@@ -87,6 +101,7 @@ export function valleyLake() {
 			zM: -16,
 			widthM: 10,
 			lengthM: 10,
+			stillAir: { diameterMm: 2, liquidKgM3: 1000 },
 		},
 		initialLakeM3: 200,
 	});
@@ -270,10 +285,7 @@ export function createValley(
 			tick: tick + 1,
 			target: "cloth",
 			value: fabricPose({
-				pins: pattern.pins.map((i) => {
-					const [x, y, z] = pattern.positions[i];
-					return [x + dx, y, z];
-				}),
+				pins: ties(next, dx),
 				windMps: [0, 0, wind],
 				sphere: { center: [dx, 1.08, -0.17], radiusM: 0.24 },
 				exposure: { rainKg: rainMm, heatJ: 0 },

@@ -209,6 +209,19 @@ try {
 	});
 	assert.match(await page.innerText("#soilOut"), /12% · 0\.147 mm film/);
 	await page.screenshot({ path: "dist/runoff.png" });
+	for (const [steps, name, reading] of [
+		[300, "draining", "18% · 0.095 mm film · 0.0041 L/s"],
+		[900, "retained", "30% · 0.000 mm film · 0.0000 L/s"],
+	] as const) {
+		await page.evaluate((count: number) => {
+			const rain = document.getElementById("rain") as HTMLInputElement;
+			rain.value = "0";
+			rain.dispatchEvent(new Event("input"));
+			for (let i = 0; i < count; i++) document.getElementById("step")!.click();
+		}, steps);
+		assert.equal(await page.innerText("#soilOut"), reading);
+		await page.screenshot({ path: `dist/runoff-${name}.png` });
+	}
 	await page.click("#reset");
 	await page.selectOption("#focus", { index: 0 });
 	await page.evaluate(() => {

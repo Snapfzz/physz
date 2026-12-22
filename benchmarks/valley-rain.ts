@@ -102,6 +102,42 @@ function run(wind: number, fail: boolean) {
 		app.dispose();
 	}
 }
+// A rounded 0.000 mm readout alone cannot establish an empty surface.
+const drainage = createValley(true);
+try {
+	let exported = 0;
+	let lastFilm = 0;
+	for (let tick = 1; tick <= 1800; tick++) {
+		const rain = tick <= 600 ? 90 : 0;
+		const lake = drainage.step({ rain, wind: 1.5, heat: 3200, actions: [] })
+			.frame.state.lake as Basin;
+		exported += lake.outletM3;
+		let pore = 0,
+			film = 0;
+		for (let i = 0; i < lake.cells.length; i += 3) {
+			film += lake.cells[i + 1];
+			pore += lake.cells[i + 2];
+		}
+		const depth = (Math.min(tick, 600) * 90) / (3600000 * hz);
+		close("storm film", film, lake.filmM3);
+		close(
+			"storm plot",
+			film + pore + exported + lake.rechargeM3 + lake.evaporatedM3,
+			40 * depth,
+		);
+		close("storm lake", lake.volumeM3 - 200, 100 * depth + exported);
+		if (!rain) assert(film <= lastFilm);
+		if (tick === 900) assert(film > 0 && lake.outletM3 > 0);
+		if (tick === 1800) {
+			assert.equal(film, 0);
+			assert.equal(lake.outletM3, 0);
+			assert(pore > 0);
+		}
+		lastFilm = film;
+	}
+} finally {
+	drainage.dispose();
+}
 const reference = run(0, false);
 const glints = rainGlints();
 let prior: number[] = [];

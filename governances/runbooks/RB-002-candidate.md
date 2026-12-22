@@ -38,6 +38,13 @@ so a stray `npm publish` cannot run from a checkout.
 5. A published version cannot be replaced. To roll back, move `latest` to the
    previous version with `npm dist-tag add` and deprecate the bad one.
 
+**0.0.3 at 10db97e, 2026-12-22.** Published as experimental on the owner's
+instruction. It adds weather, fire and steam to `environment.js` and removes no
+export. The size gate and the six scientific gates failed exactly as for 0.0.2.
+Everything else passed on the same tree at 3472d2b: parity, six browser checks,
+the Unity and Godot players and the Unreal headers in plain C++. One earlier Godot run exited 2 after
+all its lines had passed. Four later runs were clean and the cause is unknown.
+
 **0.0.2 at af7f22f, 2026-12-22.** Published as experimental on the owner's
 instruction with known failures. The candidate stopped at the compressed size
 gate, 23.9% over f8bcf31 against a limit of 15%. All six scientific gates

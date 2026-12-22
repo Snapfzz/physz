@@ -5,7 +5,7 @@ import {
 	type Recording,
 	restoreApplication,
 } from "@snapfzz/physz/application.js";
-import { cape, fabricPose, fabricSystem } from "@snapfzz/physz/cloth.js";
+import { fabricPose, fabricSystem, panel } from "@snapfzz/physz/cloth.js";
 import { hillside, wavesStep } from "@snapfzz/physz/environment.js";
 import { simulateBed } from "./guided-bed.ts";
 export type Bed = { state: number[]; frame: number[] };
@@ -17,18 +17,20 @@ export type Motion = {
 	point: ReturnType<ReturnType<typeof physz.launchOnSand>["advance"]> | null;
 };
 export const hz = 60;
-// Seven ties draw the sheet into folds. The two outer ones come first.
+// One sheet of silk, 1.6 m wide, drawn to 1.09 m along its beam by nine ties.
+export const sheet = { columns: 41, rows: 32, spacingM: 0.04 };
 export const pattern = {
-	...cape("silk"),
-	pins: [0, 111, 2, 4, 6, 107, 109],
+	...panel(sheet.columns, sheet.rows, "silk", sheet.spacingM),
+	pins: Array.from({ length: 9 }, (_, i) => 5 * i),
+	thicknessM: 0.008,
 };
-export const gathered = 0.78;
+export const gathered = 0.68;
 /** Tie positions while the sheet is drawn along its beam in the first second. */
 function ties(tick: number, dx: number): [number, number, number][] {
 	const drawn = 1 - (1 - gathered) * Math.min(1, tick / hz);
 	return pattern.pins.map((pin) => {
 		const [x, y, z] = pattern.positions[pin];
-		const fold = Math.round(x / 0.18 + 0.5) % 2 ? 0.14 : -0.14;
+		const fold = (pin / 5) % 2 ? 0.11 : -0.11;
 		return [x * drawn + dx, y, z + fold * (1 - drawn)];
 	});
 }

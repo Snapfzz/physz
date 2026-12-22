@@ -298,7 +298,7 @@ reflections and repeated instances.
 | Wet ground and puddles | Film depth and pore saturation of 160 cells, 0.5 m | Puddle outlines inside a cell. Ground outside the plot repeats the plot mean |
 | Runoff bed | Bed height of the same cells | Stones, plants and terrain |
 | Sand dent and shot | Imprint sampled every 25 mm, shot pose | Grain texture |
-| Silk sheet | 210 cloth vertices and seven moving ties | Smooth interpolation, weave, stitching and cords |
+| Silk sheet | 1,312 cloth vertices, 40 mm apart, and nine moving ties | Smooth interpolation, sheen, hem and cords |
 | Heavy bag | Angle, twist and surface displacement | Leather grain |
 | Rain on the lake | Rain receipts and drop count of the last 0.4 s. Rings, jet and spray path from the Rust splash table | Samples repeat every 3.3 m and stop at 576 splashes per tick. Bead size and count. Falling streaks and overcast light follow the rain input |
 | Steam | Mass lost by the pot per tick | Shape and drift |

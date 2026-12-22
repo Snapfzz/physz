@@ -762,7 +762,8 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		animate(t: number, watts: number, wind: number, rain = 0, steam = 0) {
 			const veil = 1 - Math.exp(-rain / 14);
 			sky.material.uniforms.veil.value = veil;
-			key.intensity = strength * (1 - 0.97 * veil);
+			// A closed cloud deck hides the sun disc, so wet ground has no glare.
+			key.intensity = strength * (1 - veil);
 			scene.environmentIntensity = 1 - 0.72 * veil;
 			overcast.intensity = 1.5 * veil;
 			fog.density = 0.0021 + 0.006 * veil;
@@ -784,11 +785,12 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 // Crowns laid along the sun's direction on a 240 m square of flat ground.
 function woodShade(spots: Spot[], sun: T.Vector3) {
 	const canvas = document.createElement("canvas");
-	canvas.width = canvas.height = 2048;
-	const pen = canvas.getContext("2d")!;
-	const px = 2048 / 240;
-	pen.fillRect(0, 0, 2048, 2048);
-	pen.filter = "blur(1.5px)";
+	canvas.width = canvas.height = 1024;
+	// Drawn by the CPU. A canvas blur filter here ran once per tree over the
+	// whole canvas and stalled the GPU. Texture filtering softens the edges.
+	const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+	const px = 1024 / 240;
+	pen.fillRect(0, 0, 1024, 1024);
 	pen.fillStyle = "rgba(255,255,255,.62)";
 	const turn = Math.atan2(-sun.z, -sun.x),
 		reach = Math.hypot(sun.x, sun.z) / sun.y;

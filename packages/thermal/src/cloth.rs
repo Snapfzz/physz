@@ -3,9 +3,30 @@
 use physz_core::fabric::{norm, predict, velocity};
 use physz_core::{mass::cloth_mass, spatial};
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 type Vec3 = [f64; 3];
-type Bins = HashMap<[i64; 3], Vec<usize>>;
+type Bins = HashMap<[i64; 3], Vec<usize>, BuildHasherDefault<CellHasher>>;
+
+/// Cell keys come from our own positions, so SipHash is not needed. Lookups go
+/// by key only: the hash never changes the visiting order.
+#[derive(Default)]
+struct CellHasher(u64);
+impl Hasher for CellHasher {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 29)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for word in bytes.chunks(8) {
+            let mut key = [0; 8];
+            key[..word.len()].copy_from_slice(word);
+            self.write_u64(u64::from_le_bytes(key));
+        }
+    }
+    fn write_u64(&mut self, key: u64) {
+        self.0 = (self.0.rotate_left(5) ^ key).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
 
 /// kg/m², stretch, shear, bend, damping /s, friction, water capacity kg/kg.
 /// Illustrative presets. Not measured fabric.
@@ -34,8 +55,7 @@ struct Mesh {
     pinned: Vec<bool>,
     seams: Vec<[usize; 2]>,
     adjacent: Vec<Vec<usize>>,
-    /// a, b, rest length, stiffness.
-    constraints: Vec<f64>,
+    constraints: Vec<spatial::Constraint>,
     anchors: Vec<f64>,
     inverse: Vec<f64>,
     faces: Vec<f64>,
@@ -157,6 +177,7 @@ impl Mesh {
             || p.triangles.len() > 3 * 8192
             || !p.seams.len().is_multiple_of(2)
             || !p.positions.iter().chain(&p.fabric).all(|x| x.is_finite())
+            || !p.fabric[1..4].iter().all(|k| (0.0..=1.).contains(k))
             || !p.gravity.is_finite()
             || !p.thickness.is_finite()
             || p.thickness <= 0.
@@ -281,8 +302,7 @@ impl Mesh {
     }
 
     fn connect(&mut self, a: usize, b: usize, rest: f64, stiffness: f64) {
-        self.constraints
-            .extend([a as f64, b as f64, rest, stiffness]);
+        self.constraints.push(([a, b], rest, stiffness));
         for (i, j) in [(a, b), (b, a)] {
             if !self.adjacent[i].contains(&j) {
                 self.adjacent[i].push(j);
@@ -297,7 +317,7 @@ impl Mesh {
         mut visit: impl FnMut(&mut [Vec3], usize, usize, f64) -> Option<()>,
     ) -> Option<()> {
         let size = 2. * self.thickness;
-        let mut bins = Bins::new();
+        let mut bins = Bins::default();
         for i in 0..positions.len() {
             let cell = positions[i].map(|x| (x / size).floor() as i64);
             for u in -1..=1 {
@@ -335,16 +355,6 @@ impl Mesh {
             (p[i], p[j]) = (out[0], out[1]);
             Some(())
         })
-    }
-
-    fn project(&self, positions: &mut Vec<Vec3>) -> Option<()> {
-        let mut row = vec![positions.len() as f64];
-        row.extend(positions.as_flattened());
-        row.extend(&self.inverse);
-        row.extend(&self.anchors);
-        row.extend(&self.constraints);
-        *positions = unpack(&spatial::cloth_reach(&row)?);
-        Some(())
     }
 
     fn sweep_pinned(&self, before: &[Vec3], positions: &mut [Vec3]) -> Option<()> {
@@ -443,9 +453,9 @@ impl Mesh {
     fn measure(&self, state: &State) -> Option<Report> {
         let p = &state.positions;
         let mut report = Report::default();
-        for &[a, b, rest, _] in self.constraints.as_chunks::<4>().0 {
+        for &([a, b], rest, _) in &self.constraints {
             if rest > 0. {
-                let gap = norm(sub(p[a as usize], p[b as usize]))?;
+                let gap = norm(sub(p[a], p[b]))?;
                 report.max_strain = report.max_strain.max((gap / rest - 1.).abs());
             }
         }
@@ -533,7 +543,12 @@ impl Mesh {
             }
             let limbs = [step - 1., step].map(|k| limbs_at(&s.pose.limbs, k / substeps));
             for iteration in 0..ITERATIONS {
-                self.project(&mut s.positions)?;
+                spatial::relax(
+                    s.positions.as_flattened_mut(),
+                    &self.inverse,
+                    Some(&self.anchors),
+                    &self.constraints,
+                )?;
                 if iteration + 1 == ITERATIONS {
                     self.separate(&mut s.positions)?;
                 }

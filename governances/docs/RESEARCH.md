@@ -3024,3 +3024,23 @@ Checks: a sheet settles on a limb,
 [90 ticks over two moving limbs](../../benchmarks/fixtures/cloth-limbs-v1.txt)
 replay in Rust, WASM, C and the C++ adapter, and the earlier fixture without
 limbs is unchanged. Status: experimental, independent review open.
+
+## 2026-12-22 · F47–F50 · Length in cloth kernels
+
+Question: can a finer cloth grid run at 60 Hz in a browser? A 41 × 32 silk
+sheet with nine ties, a sphere and wind took 18.6 ms per tick in WASM. Two
+thirds of that was the `hypot` library call. The kernels in
+[spatial.rs](../../packages/core/src/spatial.rs) now take one square root and
+keep `hypot` for squares that overflow or vanish. The self-contact grid uses a
+cheaper hash, and constraints are checked once when the cloth is created. A
+stretch, shear or bend stiffness outside 0–1 is now rejected at creation
+instead of at the first step.
+
+The same sheet takes 6.2 to 6.5 ms per tick, and 55 × 43 vertices take 11.3 to
+11.8 instead of 35.0. Each figure is the mean of one 240-tick run on a shared
+VM. No equation or parameter changed, only rounding. After 90 ticks the largest
+position change was 1.6e-13 m, the sum of the two recorded steps. The two cloth
+world fixtures were recorded again. All other kernel fixtures passed unchanged.
+
+Decision: adopt as an optimization. It adds no physical validation. Rollback:
+restore `hypot` and the previous fixtures.

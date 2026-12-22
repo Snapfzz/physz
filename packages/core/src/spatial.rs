@@ -200,6 +200,18 @@ fn spatial_v1() {
     assert!(overlaps(&[0., 0., 0., 1.].repeat(65536), 10).is_none());
 }
 
+/// A square root is one WASM instruction and rounds the same on every host.
+/// hypot is a library call that took two thirds of a cloth tick. It remains for
+/// squares that overflow or vanish.
+fn span([x, y, z]: [f64; 3]) -> f64 {
+    let square = x * x + y * y + z * z;
+    if square.is_normal() {
+        square.sqrt()
+    } else {
+        x.hypot(y).hypot(z)
+    }
+}
+
 /// Correction in metres for a point crossing a fixed-radius sphere in relative coordinates.
 /// Initial penetration is handled by the caller's endpoint contact pass.
 pub fn sweep(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<[f64; 3]> {
@@ -226,7 +238,7 @@ fn sweep_hit(start: [f64; 3], end: [f64; 3], radius: f64) -> Option<(f64, [f64; 
     }
     // Compute the chord from closest approach. The quadratic discriminant
     // loses the radius when the starting distance dwarfs the sphere.
-    let length = delta[0].hypot(delta[1]).hypot(delta[2]);
+    let length = span(delta);
     if !length.is_finite() || length == 0. {
         return None;
     }
@@ -681,14 +693,14 @@ pub fn friction(input: [f64; 7]) -> Option<[f64; 3]> {
     if mu < 0. || !input.iter().all(|v| v.is_finite()) {
         return None;
     }
-    let depth = a.hypot(b).hypot(c);
+    let depth = span([a, b, c]);
     if depth == 0. || mu == 0. {
         return Some([0.; 3]);
     }
     let [i, j, k] = [a, b, c].map(|v| v / depth);
     let normal = x * i + y * j + z * k;
     let tangent = [x - normal * i, y - normal * j, z - normal * k];
-    let slip = tangent[0].hypot(tangent[1]).hypot(tangent[2]);
+    let slip = span(tangent);
     if !depth.is_finite() || !slip.is_finite() {
         return None;
     }
@@ -731,7 +743,7 @@ pub fn surface_depth(input: &[f64]) -> Option<f64> {
     for row in rows.as_chunks::<9>().0 {
         let [a, b, c]: [V; 3] = row.as_chunks::<3>().0.try_into().unwrap();
         let n = cross(sub(b, a), sub(c, a));
-        let norm = n[0].hypot(n[1]).hypot(n[2]);
+        let norm = span(n);
         if !norm.is_finite() {
             return None;
         }
@@ -750,7 +762,7 @@ pub fn surface_depth(input: &[f64]) -> Option<f64> {
                 (-dot(p, edge) / length2).clamp(0., 1.)
             };
             let [x, y, z] = sub(p, edge.map(|x| -t * x));
-            let distance = x.hypot(y).hypot(z);
+            let distance = span([x, y, z]);
             if !distance.is_finite() {
                 return None;
             }
@@ -966,7 +978,7 @@ pub fn face_endpoint(row: [f64; 23]) -> Option<[f64; 9]> {
             (-dot(p) / len2).clamp(0., 1.)
         };
         let q: [f64; 3] = std::array::from_fn(|k| p[k] + t * d[k]);
-        let r = q[0].hypot(q[1]).hypot(q[2]);
+        let r = span(q);
         if !r.is_finite() {
             return None;
         }
@@ -1121,26 +1133,51 @@ fn project_pass(input: &[f64], limits: bool) -> Option<Vec<f64>> {
         return None;
     }
     let mut p = xyz.to_vec();
-    if limits {
-        crate::fabric::limit_reach(&mut p, inv, bounds)?;
+    relax(
+        &mut p,
+        inv,
+        limits.then_some(bounds),
+        &constraints(n, rows)?,
+    )?;
+    Some(p)
+}
+
+/// Vertex pair with a rest distance and stiffness.
+pub type Constraint = ([usize; 2], f64, f64);
+
+/// Checked (i, j, rest distance, stiffness) rows for [`relax`].
+pub fn constraints(count: usize, rows: &[f64]) -> Option<Vec<Constraint>> {
+    let row = |&[a, b, rest, k]: &[f64; 4]| {
+        let known = |x: f64| (0.0..count as f64).contains(&x) && x.fract() == 0.;
+        (a != b
+            && rest >= 0.
+            && rest.is_finite()
+            && (0.0..=1.).contains(&k)
+            && known(a)
+            && known(b))
+        .then_some(([a as usize, b as usize], rest, k))
+    };
+    rows.as_chunks::<4>().0.iter().map(row).collect()
+}
+
+/// One ordered distance pass in place, after optional reach limits. Inverse
+/// masses must be finite and nonnegative, one per xyz triple.
+pub fn relax(
+    p: &mut [f64],
+    inv: &[f64],
+    limits: Option<&[f64]>,
+    rows: &[Constraint],
+) -> Option<()> {
+    if let Some(bounds) = limits {
+        crate::fabric::limit_reach(p, inv, bounds)?;
     }
-    for &[a, b, rest, k] in rows.as_chunks::<4>().0 {
-        if a == b
-            || rest < 0.
-            || !(0.0..=1.).contains(&k)
-            || [a, b]
-                .iter()
-                .any(|x| !(0.0..count).contains(x) || x.fract() != 0.)
-        {
-            return None;
-        }
-        let (i, j) = (a as usize, b as usize);
+    for &([i, j], rest, k) in rows {
         let sum = inv[i] + inv[j];
         if sum == 0. || k == 0. {
             continue;
         }
         let mut diff: [f64; 3] = std::array::from_fn(|axis| p[3 * j + axis] - p[3 * i + axis]);
-        let r = diff[0].hypot(diff[1]).hypot(diff[2]);
+        let r = span(diff);
         if !r.is_finite() || !sum.is_finite() {
             return None;
         }
@@ -1157,7 +1194,7 @@ fn project_pass(input: &[f64], limits: bool) -> Option<Vec<f64>> {
             p[3 * j + axis] -= d * (scale * inv[j]);
         }
     }
-    p.iter().all(|x| x.is_finite()).then_some(p)
+    p.iter().all(|x| x.is_finite()).then_some(())
 }
 
 #[test]
@@ -1192,7 +1229,7 @@ fn translating_face_hit(input: [f64; 13]) -> Option<(f64, [f64; 3])> {
     let cross =
         |[x, y, z]: [f64; 3], [a, b, c]: [f64; 3]| [y * c - z * b, z * a - x * c, x * b - y * a];
     let n = cross(ab, ac);
-    let norm = n[0].hypot(n[1]).hypot(n[2]);
+    let norm = span(n);
     if !norm.is_finite() {
         return None;
     }
@@ -1263,7 +1300,7 @@ pub fn translating_triangle(input: [f64; 13]) -> Option<[f64; 3]> {
             best = corner;
         }
         let edge = sub(q, p);
-        let length = edge[0].hypot(edge[1]).hypot(edge[2]);
+        let length = span(edge);
         if !length.is_finite() {
             return None;
         }
@@ -1278,7 +1315,7 @@ pub fn translating_triangle(input: [f64; 13]) -> Option<[f64; 3]> {
         // when the remaining corner is also behind its tangent plane.
         let along = s0.clamp(0., length);
         let offset = radial(u, along);
-        let distance = offset[0].hypot(offset[1]).hypot(offset[2]);
+        let distance = span(offset);
         if distance > 0.
             && distance < input[0]
             && dot(offset, radial(sub(opposite, p), along)) <= 0.
@@ -1371,7 +1408,7 @@ pub fn contact_planes(input: &[f64]) -> Option<[f64; 3]> {
     }
     let mut planes = Vec::with_capacity(rows.len());
     for &c in rows {
-        let d = c[0].hypot(c[1]).hypot(c[2]);
+        let d = span(c);
         if !d.is_finite() || d == 0. {
             return None;
         }
@@ -1389,7 +1426,7 @@ pub fn shifted_contact_planes(input: &[f64]) -> Option<[f64; 3]> {
     }
     let mut planes = Vec::with_capacity(rows.len());
     for &[x, y, z, dx, dy, dz] in rows {
-        let length = x.hypot(y).hypot(z);
+        let length = span([x, y, z]);
         if !length.is_finite() || length == 0. {
             return None;
         }

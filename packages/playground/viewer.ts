@@ -18,6 +18,7 @@ import {
 	type Motion,
 	type Pot,
 	pattern,
+	sheet,
 	slopes,
 	stones,
 } from "./world.ts";
@@ -92,15 +93,10 @@ new ResizeObserver(size).observe(canvas);
 aim(0);
 
 const attr = new T.Float32BufferAttribute(pattern.positions.flat(), 3);
-const geometry = part("fabric");
-const rest = geometry.attributes.position.clone();
-const links = Array.from(
-	{ length: rest.count },
-	(_, i) =>
-		Math.round(rest.getX(i) / 0.09) - 7 * Math.round(rest.getY(i) / 0.09),
-);
-if (new Set(links).size !== 105) throw Error("Panel topology");
-// Contact, Normals and Wireframe draw the solved panels. Cinematic draws a
+const geometry = new T.BufferGeometry()
+	.setAttribute("position", attr)
+	.setIndex(pattern.triangles.flat());
+// Contact, Normals and Wireframe draw the solved mesh. Cinematic draws a
 // smooth sheet through the same committed vertices.
 const cloth = new T.Mesh(
 	geometry,
@@ -110,35 +106,25 @@ const cloth = new T.Mesh(
 		roughness: 0.88,
 	}),
 );
-const other = new T.Mesh(geometry.clone(), cloth.material);
-scene.add(other);
-other.position.x = cloth.position.x = -2.1;
-other.castShadow = other.receiveShadow = true;
+cloth.position.x = -2.1;
 cloth.castShadow = cloth.receiveShadow = true;
 const collider = new T.Mesh(
 	part("round").scale(0.24, 0.24, 0.24),
 	new T.MeshBasicMaterial({ wireframe: true, color: 0x51ffda }),
 );
 collider.position.set(-2.1, 1.08, -0.17);
-const seams = new T.Points(
-	new T.BufferGeometry()
-		.setAttribute("position", attr)
-		.setIndex(pattern.seams.flat()),
-	new T.PointsMaterial({ size: 0.025, color: 0xffdd37, depthTest: false }),
-);
-seams.position.x = -2.1;
-seams.renderOrder = 9;
 const garment = drape(
 	silkSheet(land.scans.denim),
-	[7, 7],
-	15,
+	[sheet.columns],
+	sheet.rows,
 	pattern.pins,
 	1.8,
 	gathered,
+	sheet.spacingM,
 );
 garment.mesh.position.x = -2.1;
 scene.add(garment.mesh);
-scene.add(cloth, collider, seams);
+scene.add(cloth, collider);
 const wire = new T.MeshBasicMaterial({ wireframe: true, color: 0x91caba });
 const normals = new T.MeshNormalMaterial({ side: T.DoubleSide });
 const swing = new T.Group();
@@ -224,26 +210,18 @@ function present() {
 	const s = state.cloth as {
 		positions: number[][];
 		wetKg: number;
-		seamGapM: number;
 		surfacePenetrationM: number;
 	};
-	attr.array.set(s.positions.flat());
-	attr.needsUpdate = true;
-	garment.update(s.positions);
-	for (const [side, g] of [geometry, other.geometry].entries()) {
-		const a = g.attributes.position;
-		for (const [i, id] of links.entries()) {
-			const [x, y, z] = s.positions[id + side * 105];
-			a.setXYZ(i, x, y, z + rest.getZ(i));
-		}
-		a.needsUpdate = true;
-		g.computeVertexNormals();
-		g.computeBoundingSphere();
+	if (garment.mesh.visible) garment.update(s.positions);
+	else {
+		attr.array.set(s.positions.flat());
+		attr.needsUpdate = true;
+		geometry.computeVertexNormals();
+		geometry.computeBoundingSphere();
 	}
 	text("temp", water.kg ? water.c.toFixed(2) + " °C" : "Dry");
 	text("level", ((volume - 200) * 10).toFixed(3) + " mm");
 	text("mass", (1000 * s.wetKg).toFixed(2) + " g");
-	text("seam", (1000 * s.seamGapM).toFixed(3) + " mm");
 	text("clip", (1000 * s.surfacePenetrationM).toFixed(4) + " mm");
 	text("clock", "TICK " + tick + "  /  " + (tick / hz).toFixed(2) + " s");
 	text(
@@ -418,8 +396,9 @@ function view() {
 		mode === "Wireframe" ? wire : mode === "Normals" ? normals : null;
 	for (const layer of land.scenery) layer.visible = !scene.overrideMaterial;
 	garment.mesh.visible = mode === "Cinematic";
-	cloth.visible = other.visible = mode !== "Cinematic";
-	land.receipts.visible = collider.visible = seams.visible = mode === "Contact";
+	cloth.visible = mode !== "Cinematic";
+	present();
+	land.receipts.visible = collider.visible = mode === "Contact";
 	cloth.material.wireframe = collider.visible;
 	if (collider.visible && focus.selectedIndex !== 1) aim(3);
 }

@@ -1,7 +1,10 @@
 import { initialize } from "@snapfzz/physz";
 import { mechanics } from "@snapfzz/physz/systems.js";
 import * as T from "three";
+import { develop } from "./film.ts";
 import { model, trail } from "./models.ts";
+import { gym, leather, timber } from "./scans.ts";
+import { hide, loadScans, photograph, scanned } from "./surfaces.ts";
 
 const bagURL = "bob:heavybag";
 const gloveURL = "bob:glove";
@@ -12,70 +15,83 @@ const [sdk, bag, glove] = await Promise.all([
 ]);
 const input = (id: string) => document.getElementById(id) as HTMLInputElement;
 const scene = new T.Scene(),
-	camera = new T.PerspectiveCamera(43, 1, 0.01, 45);
+	camera = new T.PerspectiveCamera(43, 1, 0.05, 3000);
 const renderer = new T.WebGLRenderer({
 	canvas: document.querySelector("canvas")!,
 	antialias: true,
 });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFShadowMap;
-scene.background = new T.Color(0x101923);
-scene.fog = new T.Fog(0x112333, 3, 12);
-const key = new T.SpotLight(0xffe5bd, 65, 10, 0.84, 0.7);
-key.position.set(-2, 1, 2);
-key.target.position.y = -1.45;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+const film = develop(renderer, scene, camera, 1.15);
+const [scans, day] = await Promise.all([
+	loadScans({ leather, timber }),
+	photograph(renderer, gym),
+]);
+scene.environment = day.environment;
+scene.environmentRotation.y = day.turn;
+scene.add(day.sky);
+// The tubes in the photograph light the bag from above.
+const strength = Math.max(...day.irradiance.toArray());
+const key = new T.DirectionalLight(
+	new T.Color(...day.irradiance.clone().divideScalar(strength).toArray()),
+	strength,
+);
+key.position
+	.copy(day.sun)
+	.multiplyScalar(5)
+	.add(new T.Vector3(0, -1, 0));
+key.target.position.y = -1;
 key.castShadow = true;
-const rim = new T.PointLight(0x75cfff, 20);
-rim.position.set(1, 0, -1.5);
-scene.add(new T.HemisphereLight(0xffffff, 0x485275, 1.4), key, key.target, rim);
-function block(
-	color: number,
-	x: number,
-	y: number,
-	z: number,
-	w: number,
-	h: number,
-	d: number,
-) {
-	const m = new T.Mesh(
-		new T.BoxGeometry(w, h, d),
-		new T.MeshStandardMaterial({ color, roughness: 0.76 }),
-	);
-	m.position.set(x, y, z);
-	m.receiveShadow = true;
-	scene.add(m);
-	return m;
-}
-for (let i = -4; i <= 4; i++) {
-	block(0x243443, i, -2.17, 0, 0.995, 0.08, 10);
-	block(0x182533, i, -0.5, -4, 0.97, 5, 0.2);
-	block(0x344456, i, 0.23, 0, 0.08, 0.12, 9);
-	if (i % 2 === 0)
-		block(0xffffff, i, 0.12, -2, 0.09, 0.04, 3).material.emissive.setHex(
-			0xb9ebff,
-		);
-}
-for (const x of [-2.3, 2.3]) {
-	block(x < 0 ? 0x184b87 : 0x981f22, x, -1.3, -2, 0.16, 1.7, 0.16);
-	block(0xe6c565, x, -2.12, 0, 0.045, 0.01, 4);
-}
-for (let i = 0; i < 4; i++)
-	block(
-		[0xb53026, 0xeee9da, 0xeee9da, 0x2364a3][i],
-		0,
-		-0.64 - i * 0.33,
-		-2,
-		4.6,
-		0.035,
-		0.035,
-	);
-block(0x364656, 0, 0.12, 0, 6, 0.12, 0.14);
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, {
+	left: -2,
+	right: 2,
+	top: 2,
+	bottom: -2,
+	near: 0.5,
+	far: 9,
+});
+key.shadow.radius = 14;
+key.shadow.normalBias = 0.01;
+scene.add(key, key.target);
+// The photographed mat only receives the shadow of the bag. It ends at the
+// ropes, 3.7 m from the camera.
+const mat = new T.Mesh(
+	new T.CircleGeometry(3.7, 64).rotateX(-Math.PI / 2),
+	new T.ShadowMaterial({ opacity: 0.55 }),
+);
+mat.receiveShadow = true;
+const beam = new T.Mesh(
+	new T.BoxGeometry(0.16, 7, 0.14),
+	scanned(scans.timber, 0.9, { color: 0xe9e2d6 }),
+);
+beam.rotation.z = Math.PI / 2;
+beam.position.y = 0.145;
+beam.castShadow = beam.receiveShadow = true;
+scene.add(mat, beam);
 const swing = new T.Group();
 scene.add(swing);
 swing.add(bag);
 scene.add(bag.getObjectByName("mount")!);
-const leather = bag.getObjectByName("bag") as T.Mesh;
-const geo = leather.geometry;
+const shell = bag.getObjectByName("bag") as T.Mesh;
+// Panels meet in a stitched seam. Years of gloves have scuffed the middle.
+shell.material = hide(
+	scans.leather,
+	new T.Color(2.3, 1.7, 1.6),
+	`float along=atan(local.z,local.x)*.18-.3;
+float worn=mottles(vec2(along,local.y)*7.);
+diffuseColor.rgb*=mix(.62,1.12,worn);roughnessFactor*=mix(1.15,.8,worn);
+diffuseColor.rgb*=1.-.75*smoothstep(.003,.0006,abs(along));
+float stitch=step(abs(abs(along)-.009),.0011)*step(fract(local.y*95.),.62);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.48,.38),stitch);`,
+);
+for (const part of glove.children as T.Mesh<
+	T.BufferGeometry,
+	T.MeshStandardMaterial
+>[])
+	if (part.material.name === "leather")
+		part.material = hide(scans.leather, 0x3d7dff);
+const geo = shell.geometry;
 const pos = geo.attributes.position,
 	base = pos.clone();
 const track = trail(scene);
@@ -132,9 +148,11 @@ window.onkeydown = (e) => {
 window.onresize = () => {
 	renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 	renderer.setSize(innerWidth, innerHeight);
+	film.setSize(innerWidth, innerHeight);
 	camera.aspect = innerWidth / innerHeight;
 	camera.updateProjectionMatrix();
 	camera.position.set(-1.55, -0.74, camera.aspect < 0.85 ? 3.7 : 3.05);
+	mat.position.set(camera.position.x, -3.04, camera.position.z);
 	camera.lookAt(0, camera.aspect < 0.85 ? -1.47 : -1.12, 0);
 };
 window.dispatchEvent(new Event("resize"));
@@ -204,5 +222,5 @@ renderer.setAnimationLoop(() => {
 		"° · " +
 		(p.dent * 1000).toFixed(1) +
 		" mm";
-	renderer.render(scene, camera);
+	film.render();
 });

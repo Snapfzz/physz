@@ -1,14 +1,11 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { audit } from "./audit.ts";
-import { drape } from "./drape.ts";
+import { denimSheet, drape } from "./drape.ts";
+import { develop } from "./film.ts";
 import { presentBed } from "./guided-bed.ts";
 import { model, trail } from "./models.ts";
-import { scanned } from "./surfaces.ts";
+import { hide } from "./surfaces.ts";
 import { valley } from "./valley.ts";
 import {
 	type Bed,
@@ -44,8 +41,6 @@ const canvas = document.querySelector("canvas")!;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
-renderer.toneMapping = T.AgXToneMapping;
-renderer.toneMappingExposure = 1.3;
 renderer.info.autoReset = false;
 const controls = new OrbitControls(camera, canvas);
 controls.maxPolarAngle = Math.PI * 0.492;
@@ -54,32 +49,7 @@ controls.minDistance = 0.8;
 controls.enablePan = false;
 const land = await valley(renderer, scene, part, tree);
 camera.layers.enable(1);
-// Film response: linear light until the last pass, then a little lens falloff.
-const composer = new EffectComposer(
-	renderer,
-	new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }),
-);
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new T.Vector2(), 0.09, 0.55, 1.6));
-const print = new ShaderPass({
-	uniforms: { tDiffuse: { value: null }, grain: { value: 0 } },
-	vertexShader:
-		"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
-	fragmentShader: `uniform sampler2D tDiffuse;uniform float grain;varying vec2 at;
-void main(){
-gl_FragColor=vec4(texture2D(tDiffuse,at).rgb,1.);
-vec2 c=at-.5;gl_FragColor.rgb*=1.-.55*dot(c,c);
-#include <tonemapping_fragment>
-vec3 g=gl_FragColor.rgb;
-g=mix(vec3(dot(g,vec3(.2126,.7152,.0722))),g,1.14);
-g=mix(g,g*g*(3.-2.*g),.62);
-gl_FragColor.rgb=max(g,0.);
-#include <colorspace_fragment>
-float n=fract(sin(dot(gl_FragCoord.xy+grain,vec2(12.9898,78.233)))*43758.5453);
-gl_FragColor.rgb+=(n-.5)*.018;
-}`,
-});
-composer.addPass(print);
+const film = develop(renderer, scene, camera);
 const focus = document.querySelector<HTMLSelectElement>("#focus")!;
 focus.add(new Option("Runoff plot"));
 if (tree) focus.add(new Option("Birch · Tripo3D"));
@@ -109,8 +79,7 @@ function size() {
 		h = canvas.clientHeight;
 	renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
 	renderer.setSize(w, h, false);
-	composer.setPixelRatio(renderer.getPixelRatio());
-	composer.setSize(w, h);
+	film.setSize(w, h);
 	camera.aspect = w / h;
 	camera.updateProjectionMatrix();
 }
@@ -155,7 +124,7 @@ const seams = new T.Points(
 );
 seams.position.x = -2.1;
 seams.renderOrder = 9;
-const garment = drape(land.scans.denim, pattern.pins);
+const garment = drape(denimSheet(land.scans.denim), [7, 7], 15, pattern.pins);
 garment.mesh.position.x = -2.1;
 scene.add(garment.mesh);
 scene.add(cloth, collider, seams);
@@ -171,15 +140,7 @@ scene.add(swing);
 const skin = (bag.getObjectByName("bag") as T.Mesh).geometry.attributes
 	.position;
 const base = skin.clone();
-const hide = scanned(
-	land.scans.leather,
-	0.3,
-	{ color: 0xff8a78, roughness: 0.75 },
-	"",
-	{},
-	2,
-);
-(bag.getObjectByName("bag") as T.Mesh).material = hide;
+(bag.getObjectByName("bag") as T.Mesh).material = hide(land.scans.leather);
 scene.add(stone);
 const path = trail(scene);
 path.line.position.copy(land.strip.origin);
@@ -474,8 +435,7 @@ renderer.setAnimationLoop((now) => {
 		renderer.info.reset();
 		if (scene.overrideMaterial) renderer.render(scene, camera);
 		else {
-			print.uniforms.grain.value = tick % 61;
-			composer.render();
+			film.render(tick);
 		}
 		if (ui("view").value === "Cinematic")
 			text(

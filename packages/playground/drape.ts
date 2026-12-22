@@ -19,53 +19,67 @@ function weights(rows: number) {
 	});
 }
 
-// Two 7 by 15 panels sewn side by side, drawn as one smooth denim sheet each.
-export function drape(
-	scan: { color: T.Texture; detail: T.Texture },
-	pins: number[],
-) {
-	const across = weights(7),
-		down = weights(15);
-	const count = across.length * down.length;
-	const material = sheet(
+type Scan = Parameters<typeof sheet>[0];
+// Felled hems with two rows of thread, 12 and 18 mm from the edge.
+export const denimSheet = (scan: Scan) =>
+	sheet(
 		scan,
 		"denim",
 		{
 			side: T.DoubleSide,
-			color: 0xffffff,
 			sheen: 0.35,
 			sheenRoughness: 0.6,
 			sheenColor: new T.Color(0x8fa9cf),
 		},
-		// Felled hems with two rows of thread, 12 and 18 mm from the edge.
-		`vec2 inch=vMapUv*.5;vec2 rim=min(inch,vec2(.54,1.26)-inch);float e=min(rim.x,rim.y);
+		hem("vec3(.55,.26,.07)"),
+	);
+export const hem = (thread: string) => `vec2 inch=vNormalMapUv*.5;
+vec2 rim=min(inch,extent-inch);float e=min(rim.x,rim.y);
 float run=rim.x<rim.y?inch.y:inch.x;
 float stitch=max(smoothstep(.0011,.0006,abs(e-.012)),smoothstep(.0011,.0006,abs(e-.018)))*smoothstep(.25,.35,abs(fract(run/.0042)-.5)*2.);
 diffuseColor.rgb*=1.-.28*smoothstep(.0225,.0205,e)*smoothstep(.0,.004,e);
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.26,.07),stitch);`,
-	);
+diffuseColor.rgb=mix(diffuseColor.rgb,${thread},stitch);`;
+
+// Panels of committed vertices sewn side by side, drawn as smooth sheets and
+// tied to a beam above the pins.
+export function drape(
+	material: T.Material,
+	columns: number[],
+	rows: number,
+	pins: number[],
+	beamM = 1.8,
+) {
+	const down = weights(rows);
 	const group = new T.Group();
-	const panels = [0, 1].map(() => {
+	let first = 0;
+	const panels = columns.map((n) => {
+		const across = weights(n);
 		const geometry = new T.PlaneGeometry(
 			1,
 			1,
 			across.length - 1,
 			down.length - 1,
 		);
-		const uv = geometry.attributes.uv;
-		for (let i = 0; i < count; i++)
+		const { uv } = geometry.attributes;
+		// Texture coordinates count half metres. The hem shader needs the size.
+		const extent = new Float32Array(uv.count * 2);
+		for (let i = 0; i < uv.count; i++) {
 			uv.setXY(
 				i,
 				((i % across.length) * 0.09 * 2) / fine,
 				(Math.floor(i / across.length) * 0.09 * 2) / fine,
 			);
+			extent.set([(n - 1) * 0.09, (rows - 1) * 0.09], 2 * i);
+		}
+		geometry.setAttribute("size", new T.BufferAttribute(extent, 2));
 		const mesh = new T.Mesh(geometry, material);
 		mesh.castShadow = mesh.receiveShadow = true;
 		mesh.frustumCulled = false;
 		group.add(mesh);
-		return geometry;
+		const start = first;
+		first += n * rows;
+		return { geometry, across, n, start };
 	});
-	// Cords tie the pinned corners to the beam at 1.91 m.
 	const hemp = new T.MeshStandardMaterial({ color: 0x9c8a6a, roughness: 0.95 });
 	const cords = pins.map(() => {
 		const cord = new T.Mesh(new T.CylinderGeometry(0.0035, 0.0035, 1, 8), hemp);
@@ -79,25 +93,30 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.26,.07),stitch);`,
 		group.add(cord, wrap);
 		return { cord, wrap };
 	});
+	const up = new T.Vector3(0, 1, 0);
+	let ties: T.Vector3[] | undefined;
 	return {
 		mesh: group,
 		update(positions: number[][]) {
+			const at = pins.map((pin) => new T.Vector3(...positions[pin]));
+			ties ??= at.map((p) => new T.Vector3(p.x, beamM, 0));
 			for (const [i, { cord, wrap }] of cords.entries()) {
-				const [x, y, z] = positions[pins[i]];
-				cord.position.set(x, (y + 1.8) / 2, z);
-				cord.scale.y = 1.8 - y + 0.02;
-				wrap.position.set(x, 1.855, 0);
+				const line = ties[i].clone().sub(at[i]);
+				cord.position.copy(at[i]).addScaledVector(line, 0.5);
+				cord.scale.y = line.length() + 0.02;
+				cord.quaternion.setFromUnitVectors(up, line.normalize());
+				wrap.position.copy(ties[i]).setY(beamM + 0.055);
 			}
-			for (const [side, geometry] of panels.entries()) {
+			for (const { geometry, across, n, start } of panels) {
 				const { position } = geometry.attributes;
-				for (const [j, rows] of down.entries())
-					for (const [i, columns] of across.entries()) {
+				for (const [j, vertical] of down.entries())
+					for (const [i, horizontal] of across.entries()) {
 						let x = 0,
 							y = 0,
 							z = 0;
-						for (const [r, v] of rows)
-							for (const [c, u] of columns) {
-								const p = positions[r * 7 + c + side * 105];
+						for (const [r, v] of vertical)
+							for (const [c, u] of horizontal) {
+								const p = positions[start + r * n + c];
 								x += u * v * p[0];
 								y += u * v * p[1];
 								z += u * v * p[2];

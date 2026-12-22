@@ -3,31 +3,27 @@ import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
 import { cutBirch } from "./birch.ts";
 import { campfire } from "./fire.ts";
-import { model } from "./models.ts";
 import {
-	daylight,
+	conifers,
+	firs,
+	instances,
+	type Spot,
+	saplings,
+	turf,
+} from "./flora.ts";
+import { model } from "./models.ts";
+import * as scan from "./scans.ts";
+import {
 	extend,
 	groundMaterial,
 	image,
 	loadScans,
 	noise as noiseCode,
+	photograph,
 	place,
 	scanned,
 	underwater,
 } from "./surfaces.ts";
-
-// Impostor cells baked from scanned trees: x, y and size in atlas pixels, then
-// the cell height in metres. See bake-page.ts.
-const firs = [21.265, 18.856, 21.374].flatMap((metres, i) =>
-	[0, 1, 2, 3].map((k) => [(4 * i + k) * 341, 1408, 341, 1024, metres]),
-);
-const saplings = [9.353, 9.353, 7.777, 7.777, 7.704].map((metres, i) => [
-	i * 819,
-	0,
-	819,
-	1408,
-	metres,
-]);
 
 export async function valley(
 	renderer: T.WebGLRenderer,
@@ -36,8 +32,18 @@ export async function valley(
 	tree: T.Group | null,
 ) {
 	const [scans, day, rocks, tufts, blades] = await Promise.all([
-		loadScans(),
-		daylight(renderer),
+		loadScans({
+			grass: scan.grass,
+			dirt: scan.dirt,
+			pebbles: scan.pebbles,
+			sand: scan.sand,
+			timber: scan.timber,
+			bark: scan.bark,
+			denim: scan.denim,
+			leather: scan.leather,
+			conifers: scan.conifers,
+		}),
+		photograph(renderer, scan.alps),
 		model("asset:rocks.glb"),
 		model("asset:grass.glb"),
 		image("asset:blades-alpha.webp"),
@@ -246,28 +252,6 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		pit(x, z) < 0.12 || bare(x, z) < 0.1;
 	// Small plants and stones skip the mirror pass.
 	const minor = (mesh: T.Object3D) => mesh.layers.set(1);
-	function instances(geometry: T.BufferGeometry, material: T.Material) {
-		const list: T.Matrix4[] = [],
-			tints: T.Color[] = [];
-		return {
-			add(shade = 1) {
-				dummy.updateMatrix();
-				list.push(dummy.matrix.clone());
-				tints.push(new T.Color(shade, shade, shade));
-			},
-			build() {
-				const mesh = new T.InstancedMesh(geometry, material, list.length);
-				for (const [i, m] of list.entries()) {
-					mesh.setMatrixAt(i, m);
-					mesh.setColorAt(i, tints[i]);
-				}
-				mesh.castShadow = mesh.receiveShadow = true;
-				scene.add(mesh);
-				return mesh;
-			},
-		};
-	}
-
 	const stoneSkins = new Map<T.Material, T.Material>();
 	const boulders = rocks.children.map((o) => {
 		const { geometry, material } = o as T.Mesh<
@@ -295,8 +279,8 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		}
 		geometry.computeBoundingBox();
 		const box = geometry.boundingBox!;
-		const big = instances(geometry, skin),
-			small = instances(geometry, skin);
+		const big = instances(scene, geometry, skin),
+			small = instances(scene, geometry, skin);
 		return {
 			width: box.max.x - box.min.x,
 			low: box.min.y,
@@ -315,7 +299,10 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		);
 		dummy.rotation.set(rand() * 0.3, rand() * 6.28, rand() * 0.3);
 		dummy.scale.setScalar(scale);
-		rock[width > 0.3 ? "big" : "small"].add(shade * (0.8 + 0.4 * rand()));
+		rock[width > 0.3 ? "big" : "small"].add(
+			dummy,
+			shade * (0.8 + 0.4 * rand()),
+		);
 	}
 	for (let i = 0; i < 15; i++) {
 		const a = ((i + 0.3 * rand()) * 2 * Math.PI) / 15;
@@ -384,83 +371,9 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		}
 	}
 
-	// Billboards that carry the scanned tree's colour, normals and outline.
+	// Wood
 	{
-		const atlas = scans.conifers;
-		for (const map of [atlas.color, atlas.detail])
-			map.wrapS = map.wrapT = T.ClampToEdgeWrapping;
-		const uniforms = {
-			crown: { value: atlas.color },
-			outline: { value: atlas.detail },
-			...shared,
-		};
-		const turned: [string, string][] = [
-			[
-				"common",
-				"@\nattribute vec4 cell;varying vec2 leaf;varying vec3 toward;varying vec3 at;",
-			],
-			[
-				"begin_vertex",
-				`vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
-toward=isOrthographic?vec3(viewMatrix[0][2],0.,viewMatrix[2][2]):vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z);
-toward=normalize(toward);
-vec3 transformed=vec3(toward.z,0.,-toward.x)*position.x+vec3(0.,position.y,0.);
-leaf=mix(cell.xy,cell.zw,uv);`,
-			],
-			place[1],
-		];
-		const cut = `vec4 pack=texture2D(outline,leaf);
-vec2 px=leaf*vec2(4096.,2432.);
-float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
-float cover=pack.b*(1.+.28*mip);`;
-		const pars =
-			"@\nuniform sampler2D crown,outline;varying vec2 leaf;varying vec3 toward;varying vec3 at;";
-		const material = extend(
-			new T.MeshStandardMaterial({
-				roughness: 0.85,
-				alphaTest: 0.5,
-				alphaToCoverage: true,
-				shadowSide: T.DoubleSide,
-			}),
-			"conifer",
-			uniforms,
-			turned,
-			[
-				["common", pars],
-				[
-					"map_fragment",
-					cut +
-						"\ndiffuseColor.rgb*=texture2D(crown,leaf).rgb*1.15;diffuseColor.a=cover;",
-				],
-				[
-					"normal_fragment_maps",
-					`vec2 m=pack.xy*2.-1.;vec3 face=normalize(toward);
-vec3 bent=vec3(face.z,0.,-face.x)*m.x+vec3(0.,m.y,0.)+face*sqrt(max(.04,1.-dot(m,m)));
-normal=normalize((viewMatrix*vec4(normalize(bent),0.)).xyz);`,
-				],
-				[
-					"lights_fragment_end",
-					`@
-// Needles pass some low sun toward a camera that faces it.
-float through=pow(max(0.,dot(-normalize(toward),directionalLights[0].direction*mat3(viewMatrix))),2.);
-reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*through*.05;`,
-				],
-			],
-		);
-		const depth = extend(
-			new T.MeshDepthMaterial({
-				depthPacking: T.RGBADepthPacking,
-				alphaTest: 0.5,
-			}),
-			"conifer-depth",
-			uniforms,
-			turned,
-			[
-				["common", pars],
-				["map_fragment", cut + "\ndiffuseColor.a=cover;"],
-			],
-		);
-		const spots: [number, number, number[], number][] = [];
+		const spots: Spot[] = [];
 		const crowd = (x: number, z: number) =>
 			spots.some(([u, v]) => Math.hypot(u - x, v - z) < 2);
 		const plant = (x: number, z: number, cells: number[][], scale: number) =>
@@ -499,35 +412,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 			plant(x, z, saplings, 0.07 + 0.2 * rand() ** 2);
 			placed++;
 		}
-		const mesh = new T.InstancedMesh(
-			new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
-			material,
-			spots.length,
-		);
-		const cells = new Float32Array(spots.length * 4);
-		for (const [i, [x, z, cell, scale]] of spots.entries()) {
-			const [u, v, w, h, metres] = cell;
-			dummy.position.set(x, height(x, z) - 0.1 * scale, z);
-			dummy.rotation.set(0, 0, 0);
-			dummy.scale.set(((metres * w) / h) * scale, metres * scale, 1);
-			dummy.updateMatrix();
-			mesh.setMatrixAt(i, dummy.matrix);
-			const shade = 0.75 + 0.4 * rand();
-			mesh.setColorAt(
-				i,
-				new T.Color(shade * (0.92 + 0.16 * rand()), shade, shade * 0.95),
-			);
-			const edges = [(u + 2) / 4096, (u + w - 2) / 4096];
-			if (rand() < 0.5) edges.reverse();
-			cells.set([edges[0], v / 2432, edges[1], (v + h - 2) / 2432], 4 * i);
-		}
-		mesh.geometry.setAttribute(
-			"cell",
-			new T.InstancedBufferAttribute(cells, 4),
-		);
-		mesh.customDepthMaterial = depth;
-		mesh.castShadow = mesh.receiveShadow = true;
-		mesh.frustumCulled = false;
+		const mesh = conifers(scans.conifers, shared, spots, height, rand);
 		scene.add(mesh);
 		sky.userData.wood = mesh;
 	}
@@ -535,47 +420,10 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 	// Meadow
 	const sway = { lean: { value: 0 }, time: shared.time };
 	{
-		const skin = (tufts.children[0] as T.Mesh)
-			.material as T.MeshStandardMaterial;
-		skin.alphaMap = blades;
-		blades.flipY = false;
-		blades.needsUpdate = true;
-		skin.alphaTest = 0.42;
-		skin.alphaToCoverage = true;
-		skin.side = T.DoubleSide;
-		skin.roughness = 0.75;
-		extend(
-			skin,
-			"tuft",
-			sway,
-			[
-				["common", "@\nuniform float lean,time;varying float lift;"],
-				[
-					"begin_vertex",
-					`@
-lift=clamp(position.y*4.,0.,1.);
-vec2 root=instanceMatrix[3].xz;
-transformed.xz+=lift*lift*(.012+.02*abs(lean))*vec2(sin(time*2.3+root.x*2.+root.y),cos(time*1.9+root.y*2.3));
-transformed.x+=lift*lift*lean*.02;`,
-				],
-			],
-			[
-				["common", "@\nvarying float lift;"],
-				["map_fragment", "@\ndiffuseColor.rgb*=mix(.6,1.9,lift);"],
-				[
-					"normal_fragment_maps",
-					// Blades scatter light through, so both faces read the open sky.
-					"normal=normalize(mix(normal*faceDirection,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,.72));",
-				],
-			],
-		);
-		const clumps = tufts.children
-			.map((o) => (o as T.Mesh).geometry)
-			.filter((g) => g.index!.count < 2500)
-			.sort((a, b) => a.index!.count - b.index!.count);
+		const { skin, clumps } = turf(tufts, blades, sway);
 		// Distant clumps use the three lightest scans and cast no shadow.
 		const groups = [clumps, clumps.slice(0, 3)].map((list) =>
-			list.map((g) => instances(g, skin)),
+			list.map((g) => instances(scene, g, skin)),
 		);
 		for (let i = 0, placed = 0; placed < 11000 && i < 90000; i++) {
 			const near = i % 3;
@@ -600,7 +448,7 @@ transformed.x+=lift*lift*lean*.02;`,
 			const s = 1 + 1.2 * rand() ** 2;
 			dummy.scale.set(s * 1.25, s * (0.8 + 0.45 * rand()), s * 1.25);
 			const group = groups[r < 9 ? 0 : 1];
-			group[Math.floor(rand() * group.length)].add(0.7 + 0.45 * rand());
+			group[Math.floor(rand() * group.length)].add(dummy, 0.7 + 0.45 * rand());
 			placed++;
 		}
 		for (const [i, group] of groups.entries())
@@ -718,6 +566,7 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 		roughness: 0.5,
 	});
 	const nails = instances(
+		scene,
 		new T.CylinderGeometry(0.007, 0.007, 0.006, 12),
 		iron,
 	);
@@ -725,7 +574,7 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 		dummy.position.set(-3.75 + 0.5 * i, 0.085, 2.68);
 		dummy.rotation.set(0, 0, 0);
 		dummy.scale.setScalar(1);
-		nails.add();
+		nails.add(dummy);
 	}
 	nails.build();
 

@@ -1,7 +1,7 @@
 [
 	{
 		"id": "alps_field",
-		"used": "sky",
+		"used": "alps",
 		"page": "https://polyhaven.com/a/alps_field",
 		"authors": [
 			"Andreas Mischok"
@@ -38,6 +38,25 @@
 			{
 				"url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_rough_1k.jpg",
 				"md5": "bbcde696e5b9418cdcb2abe638965417"
+			}
+		]
+	},
+	{
+		"id": "basement_boxing_ring",
+		"used": "gym",
+		"page": "https://polyhaven.com/a/basement_boxing_ring",
+		"authors": [
+			"Sergej Majboroda"
+		],
+		"license": "CC0-1.0",
+		"files": [
+			{
+				"url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/basement_boxing_ring_8k.hdr",
+				"md5": "5d6795edba18e323f180e1f80d249b5e"
+			},
+			{
+				"url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/basement_boxing_ring_1k.hdr",
+				"md5": "abe81b138909079214727ca572e9fd6f"
 			}
 		]
 	},

@@ -3,19 +3,8 @@ import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 
 // Scanned surfaces and photographed light. Presentation only: nothing here
 // writes simulation state. Sources and licences are in assets/SOURCES.json.
-const files = {
-	grass: ["asset:grass-color.webp", "asset:grass-detail.webp"],
-	dirt: ["asset:dirt-color.webp", "asset:dirt-detail.webp"],
-	pebbles: ["asset:pebbles-color.webp", "asset:pebbles-detail.webp"],
-	sand: ["asset:sand-color.webp", "asset:sand-detail.webp"],
-	timber: ["asset:timber-color.webp", "asset:timber-detail.webp"],
-	bark: ["asset:bark-color.webp", "asset:bark-detail.webp"],
-	denim: ["asset:denim-color.webp", "asset:denim-detail.webp"],
-	leather: ["asset:leather-color.webp", "asset:leather-detail.webp"],
-	conifers: ["asset:conifers-color.webp", "asset:conifers-detail.webp"],
-};
-type Scan = { color: T.Texture; detail: T.Texture };
-export type Scans = Record<keyof typeof files, Scan>;
+export type Loaded = { color: T.Texture; detail: T.Texture };
+type Load = () => Promise<Loaded>;
 
 export async function image(url: string, color = false) {
 	const map = await new T.TextureLoader().loadAsync(url);
@@ -24,31 +13,40 @@ export async function image(url: string, color = false) {
 	if (color) map.colorSpace = T.SRGBColorSpace;
 	return map;
 }
-export async function loadScans() {
-	const entries = await Promise.all(
-		Object.entries(files).map(async ([name, [color, detail]]) => [
-			name,
-			{ color: await image(color, true), detail: await image(detail) },
-		]),
-	);
-	return Object.fromEntries(entries) as Scans;
+export async function loadScans<K extends string>(list: Record<K, Load>) {
+	return Object.fromEntries(
+		await Promise.all(
+			Object.entries<Load>(list).map(async ([k, load]) => [k, await load()]),
+		),
+	) as Record<K, Loaded>;
 }
 
-// The panorama turns so its mountain stands behind the lake.
-const turn = 0.52;
-export async function daylight(renderer: T.WebGLRenderer) {
+type Photograph = {
+	probe: string;
+	photo: string;
+	/** Panorama column, 0 to 1, that faces the negative z axis. */
+	turn: number;
+	/** Panorama window kept in the photo: left, right, top, bottom. */
+	window: readonly [number, number, number, number];
+	/** Radiance above this belongs to the lamp, not to the probe. */
+	limit: number;
+};
+// One capture gives the backdrop, the ambient light and the direct lamp.
+export async function photograph(
+	renderer: T.WebGLRenderer,
+	{ probe: probeUrl, photo: photoUrl, turn, window, limit }: Photograph,
+) {
 	const [probe, photo] = await Promise.all([
-		new HDRLoader().setDataType(T.FloatType).loadAsync("asset:sky.hdr"),
-		image("asset:sky.webp"),
+		new HDRLoader().setDataType(T.FloatType).loadAsync(probeUrl),
+		image(photoUrl),
 	]);
 	const { data, width, height } = probe.image as unknown as {
 		data: Float32Array;
 		width: number;
 		height: number;
 	};
-	// Move the solar disc out of the probe and into one shadowed light, so its
-	// energy is counted once.
-	const limit = 12;
+	// Move the lamp out of the probe and into one shadowed light, so its energy
+	// is counted once.
 	const irradiance = new T.Vector3();
 	const sun = new T.Vector3();
 	for (let i = 0; i < width * height; i++) {
@@ -77,7 +75,8 @@ export async function daylight(renderer: T.WebGLRenderer) {
 	const environment = pmrem.fromEquirectangular(probe).texture;
 	pmrem.dispose();
 	probe.dispose();
-	photo.wrapT = T.ClampToEdgeWrapping;
+	photo.wrapS = photo.wrapT = T.ClampToEdgeWrapping;
+	if (window[1] - window[0] === 1) photo.wrapS = T.RepeatWrapping;
 	photo.generateMipmaps = false;
 	photo.minFilter = T.LinearFilter;
 	const sky = new T.Mesh(
@@ -85,14 +84,19 @@ export async function daylight(renderer: T.WebGLRenderer) {
 		new T.ShaderMaterial({
 			side: T.BackSide,
 			depthWrite: false,
-			uniforms: { photo: { value: photo }, veil: { value: 0 } },
+			uniforms: {
+				photo: { value: photo },
+				window: { value: new T.Vector4(...window) },
+				veil: { value: 0 },
+			},
 			vertexShader:
 				"varying vec3 ray;void main(){ray=(modelMatrix*vec4(position,0.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(ray+cameraPosition,1.);}",
-			fragmentShader: `uniform sampler2D photo;uniform float veil;varying vec3 ray;void main(){
+			fragmentShader: `uniform sampler2D photo;uniform vec4 window;uniform float veil;varying vec3 ray;void main(){
 vec3 d=normalize(ray);
 float u=atan(d.z,d.x)/6.2831853+${(turn + 0.25).toFixed(4)};
-float v=(.5-asin(d.y)/3.14159265)*4096./2240.;
-vec3 c=pow(textureLod(photo,vec2(u,1.-min(v,.999)),0.).rgb,vec3(2.2));
+u=fract(u-window.x)/(window.y-window.x);
+float v=(.5-asin(d.y)/3.14159265-window.z)/(window.w-window.z);
+vec3 c=pow(textureLod(photo,vec2(u,1.-clamp(v,.001,.999)),0.).rgb,vec3(2.2));
 c/=max(vec3(.004),1.-c);
 // Rain cloud lowers and greys the photographed sky. Distance goes first.
 c=mix(c,mix(vec3(.3,.34,.38),vec3(.52,.56,.6),smoothstep(-.02,.5,d.y)),veil*mix(.72,.97,smoothstep(.22,.4,d.y)));
@@ -135,6 +139,18 @@ vec3 t=exp(-path*vec3(.95,.34,.3));
 return c*t+vec3(.016,.066,.074)*(1.-t);}
 `;
 
+// Neutral inputs for ground without a plot, water or a fire.
+export const dryGround = () => ({
+	level: { value: -100 },
+	slopes: { value: null },
+	plot: { value: null },
+	soak: { value: new T.Vector2() },
+	// Below zero: no fire has burned here.
+	heat: { value: -1 },
+	time: { value: 0 },
+	props: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 0, 1, 0)) },
+});
+
 type Edit = [string, string];
 // Extend a standard material without copying its lighting model.
 export function extend<M extends T.Material>(
@@ -176,7 +192,7 @@ at=(modelMatrix*placed).xyz;`,
 // Box projection for parts without texture coordinates. Grain runs along the
 // local y axis.
 export function scanned(
-	scan: Scan,
+	scan: Loaded,
 	tile: number,
 	options: T.MeshStandardMaterialParameters = {},
 	finish = "",
@@ -236,10 +252,12 @@ normal=normalize(normalMatrix*(normalize(facing)+${relief.toFixed(1)}*(w.x*vec3(
 
 // Ordinary texture coordinates with the packed detail map.
 export function sheet(
-	scan: Scan,
+	scan: Loaded,
 	name: string,
 	options: T.MeshPhysicalMaterialParameters,
 	finish = "",
+	/** Share of direct light that passes through to the far side. */
+	thin = 0,
 ) {
 	const { normal_fragment_maps, roughnessmap_fragment } = T.ShaderChunk;
 	return extend(
@@ -251,9 +269,13 @@ export function sheet(
 		}),
 		name,
 		{},
-		[],
 		[
-			["map_fragment", "@\n" + finish],
+			["common", "@\nattribute vec2 size;varying vec2 extent;"],
+			["begin_vertex", "@\nextent=size;"],
+		],
+		[
+			["common", "@\nvarying vec2 extent;"],
+			["map_fragment", `@\n${finish}`],
 			[
 				"normal_fragment_maps",
 				normal_fragment_maps.replace(
@@ -262,6 +284,13 @@ export function sheet(
 				),
 			],
 			["roughnessmap_fragment", roughnessmap_fragment.replace(".g;", ".b;")],
+			[
+				"lights_fragment_end",
+				thin
+					? `@
+reflectedLight.directDiffuse+=${thin.toFixed(2)}*RECIPROCAL_PI*diffuseColor.rgb*directionalLights[0].color*max(0.,-dot(normal,directionalLights[0].direction));`
+					: "@",
+			],
 		],
 	);
 }
@@ -269,7 +298,7 @@ export function sheet(
 // One material covers terrain, shore, lake bed, sand pit and runoff plot, so
 // no seam shows where a simulated patch meets the static ground.
 export function groundMaterial(
-	scans: Scans,
+	scans: Record<string, Loaded>,
 	shared: Record<string, T.IUniform>,
 	sandOnly = false,
 ) {
@@ -282,7 +311,7 @@ export function groundMaterial(
 		uniforms[name + "D"] = { value: scans[name].detail };
 	}
 	const layer = (name: string, tile: number, weight: string) =>
-		`if(${weight}>.01){scan(${name}C,${name}D,at.xz/${tile.toFixed(2)},c,d);${name === "sand" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.62)*vec3(1.12,1.2,.98);" : name === "pebbles" ? "c*=.78;" : name === "grass" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.8)*vec3(.4,.52,.24);float dry=mottles(at.xz*.23+4.),bush=mottles(at.xz*1.1+2.);c*=mix(vec3(1.),mix(vec3(.6,.66,.56),mix(vec3(1.),vec3(1.24,1.04,.95),smoothstep(.45,.7,dry)),smoothstep(.3,.62,bush)),smoothstep(12.,34.,length(at.xz)));" : ""}float k=pow(${weight}*(.35+min(1.,2.2*dot(c,vec3(.33)))),3.);sumC+=k*c;sumD+=k*d;total+=k;}`;
+		`if(${weight}>.01){scan(${name}C,${name}D,at.xz/${tile.toFixed(2)},c,d);${name === "sand" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.62)*vec3(1.12,1.2,.98);" : name === "pebbles" ? "c*=.78;" : name === "grass" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.8)*vec3(.4,.52,.24);float dry=mottles(at.xz*.23+4.),bush=mix(mottles(at.xz*1.1+2.),.5,smoothstep(.08,.45,foot));c*=mix(vec3(1.),mix(vec3(.6,.66,.56),mix(vec3(1.),vec3(1.24,1.04,.95),smoothstep(.45,.7,dry)),smoothstep(.3,.62,bush)),smoothstep(12.,34.,length(at.xz)));" : ""}float k=pow(${weight}*(.35+min(1.,2.2*dot(c,vec3(.33)))),3.);sumC+=k*c;sumD+=k*d;total+=k;}`;
 	return extend(
 		new T.MeshStandardMaterial({ vertexColors: sandOnly }),
 		"ground" + sandOnly,
@@ -324,7 +353,9 @@ d=vec3(mix(a.xy*2.-1.,(b.xy*2.-1.)*r,k),mix(a.b,b.b,k));}`,
 			],
 			[
 				"map_fragment",
-				`vec3 c,d,sumC=vec3(0.),sumD=vec3(0.);float total=0.;
+				`// Pixel footprint on flat ground. Fade patches it can no longer resolve.
+vec3 eye=cameraPosition-at;float foot=.001*dot(eye,eye)/max(.3,abs(eye.y));
+vec3 c,d,sumC=vec3(0.),sumD=vec3(0.);float total=0.;
 ${
 	sandOnly
 		? layer("sand", 1.3, "1.")
@@ -334,7 +365,7 @@ ${
 			layer("sand", 1.3, "mixed.w")
 }
 c=sumC/max(total,1e-5);landD=sumD/max(total,1e-5);
-c*=mix(.6,.98,mottles(at.xz*.31))*mix(.8,1.1,mottles(at.xz*.043+9.));
+c*=mix(.6,.98,mix(mottles(at.xz*.31),.5,smoothstep(.3,1.6,foot)))*mix(.8,1.1,mottles(at.xz*.043+9.));
 vec2 cell=vec2((at.x-5.5)/4.,(6.-at.z)/10.);
 vec2 inner=min(cell,1.-cell)*vec2(4.,10.);
 float inside=smoothstep(-.6,.1,min(inner.x,inner.y));
@@ -347,10 +378,10 @@ ${
 	sandOnly
 		? ""
 		: `float r=length(at.xz)+.12*(mottles(at.xz*9.)-.5);
-float ash=1.-smoothstep(.36,.5,r),soot=1.-smoothstep(.45,1.25,r);
+float burned=step(0.,heat),ash=burned*(1.-smoothstep(.36,.5,r)),soot=burned*(1.-smoothstep(.45,1.25,r));
 c*=1.-.62*soot;
 c=mix(c,mix(vec3(.025),vec3(.24,.23,.22),pow(mottles(at.xz*31.),2.2)),ash);
-glow=heat*smoothstep(.34,.05,r)*pow(mottles(at.xz*24.+time*.05),3.)*2.2;`
+glow=max(0.,heat)*smoothstep(.34,.05,r)*pow(mottles(at.xz*24.+time*.05),3.)*2.2;`
 }
 c*=mix(1.,.42,damp)*mix(1.,.72,film);
 diffuseColor.rgb=c;`,
@@ -383,3 +414,9 @@ reflectedLight.indirectDiffuse*=open;reflectedLight.indirectSpecular*=open;`,
 		],
 	);
 }
+
+export const hide = (
+	leather: Loaded,
+	color: T.ColorRepresentation = 0xff8a78,
+	finish = "",
+) => scanned(leather, 0.3, { color, roughness: 0.75 }, finish, {}, 2);

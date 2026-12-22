@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
+import { alps, gym } from "./scans.ts";
 
 const cache = resolve(process.argv[2] ?? "dist/scans");
 const out = import.meta.dir + "/assets/";
@@ -21,6 +22,10 @@ const surfaces: Record<string, [string, string, number]> = {
 	bark: ["bark_brown_02", "1k", 768],
 	denim: ["denmin_fabric_02", "2k", 1024],
 	leather: ["leather_red_02", "1k", 768],
+};
+const skies: Record<string, [string, readonly number[]]> = {
+	alps: ["alps_field", alps.window],
+	gym: ["basement_boxing_ring", gym.window],
 };
 const models = ["rock_moss_set_01", "rock_moss_set_02", "grass_medium_01"];
 const trees = ["fir_tree_01", "fir_sapling_medium"];
@@ -61,10 +66,12 @@ async function pull(
 	});
 }
 await Promise.all([
-	pull(
-		"alps_field",
-		(f) => ({ "8k.hdr": f.hdri["8k"].hdr, "1k.hdr": f.hdri["1k"].hdr }),
-		"sky",
+	...Object.entries(skies).map(([name, [id]]) =>
+		pull(
+			id,
+			(f) => ({ "8k.hdr": f.hdri["8k"].hdr, "1k.hdr": f.hdri["1k"].hdr }),
+			name,
+		),
 	),
 	...Object.entries(surfaces).map(([name, [id, size]]) =>
 		pull(
@@ -145,7 +152,7 @@ try {
 	await tab.goto(server.url.href);
 	await tab.waitForFunction("window.bake");
 	const jobs = process.argv[3]?.split(",") ?? [
-		"sky",
+		"skies",
 		"surfaces",
 		"trees",
 		"models",
@@ -153,7 +160,7 @@ try {
 	for (const job of jobs)
 		await tab.evaluate(
 			([name, input]: [string, unknown]) => (window as any).bake[name](input),
-			[job, { sky: "alps_field", surfaces, trees, models }[job]],
+			[job, { skies, surfaces, trees, models }[job]],
 		);
 } finally {
 	await browser.close();

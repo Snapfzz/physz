@@ -32,42 +32,37 @@ function sheet(width: number, height: number) {
 const image = async (url: string) =>
 	createImageBitmap(await (await fetch(url)).blob());
 
-async function sky(id: string) {
-	const probe = await (await fetch(id + "/1k.hdr")).arrayBuffer();
-	await put("sky.hdr", probe);
-	const map = await new HDRLoader()
-		.setDataType(T.FloatType)
-		.loadAsync(id + "/8k.hdr");
-	const { data, width } = map.image as unknown as {
-		data: Float32Array;
-		width: number;
-	};
-	// Keep the sky and a strip below the horizon. L / (1 + L) keeps the glow
-	// around the sun recoverable after 8-bit compression.
-	const rows = 2240;
-	const [canvas, ctx] = sheet(width, rows);
-	const pixels = ctx.createImageData(width, rows);
-	let peak = 0,
-		at = 0;
-	for (let i = 0; i < width * rows; i++) {
-		for (let k = 0; k < 3; k++) {
-			const v = data[4 * i + k];
-			pixels.data[4 * i + k] = 255 * (v / (1 + v)) ** (1 / 2.2) + 0.5;
+async function skies(list: Record<string, [string, readonly number[]]>) {
+	for (const [name, [id, window]] of Object.entries(list)) {
+		await put(`${name}.hdr`, await (await fetch(`${id}/1k.hdr`)).arrayBuffer());
+		const map = await new HDRLoader()
+			.setDataType(T.FloatType)
+			.loadAsync(`${id}/8k.hdr`);
+		const { data, width, height } = map.image as unknown as {
+			data: Float32Array;
+			width: number;
+			height: number;
+		};
+		const [left, right] = window.slice(0, 2).map((v) => Math.round(v * width));
+		const [top, bottom] = window.slice(2).map((v) => Math.round(v * height));
+		// L / (1 + L) keeps the glow around lamps recoverable after 8-bit
+		// compression.
+		const [canvas, ctx] = sheet(right - left, bottom - top);
+		const pixels = ctx.createImageData(canvas.width, canvas.height);
+		for (let i = 0; i < canvas.width * canvas.height; i++) {
+			const from =
+				(top + Math.floor(i / canvas.width)) * width +
+				left +
+				(i % canvas.width);
+			for (let k = 0; k < 3; k++) {
+				const v = data[4 * from + k];
+				pixels.data[4 * i + k] = 255 * (v / (1 + v)) ** (1 / 2.2) + 0.5;
+			}
+			pixels.data[4 * i + 3] = 255;
 		}
-		pixels.data[4 * i + 3] = 255;
-		if (data[4 * i + 1] > peak) {
-			peak = data[4 * i + 1];
-			at = i;
-		}
+		ctx.putImageData(pixels, 0, 0);
+		await encode(`${name}.webp`, canvas, 0.96);
 	}
-	ctx.putImageData(pixels, 0, 0);
-	console.log(
-		"sun u v",
-		(at % width) / width,
-		Math.floor(at / width) / 4096,
-		peak,
-	);
-	await encode("sky.webp", canvas, 0.96);
 }
 
 async function surfaces(list: Record<string, [string, string, number]>) {
@@ -342,4 +337,4 @@ async function models(ids: string[]) {
 		await put(name + ".glb", glb as ArrayBuffer);
 	}
 }
-Object.assign(window, { bake: { sky, surfaces, trees, models } });
+Object.assign(window, { bake: { skies, surfaces, trees, models } });

@@ -87,6 +87,9 @@ try {
 					.href,
 			);
 			if (cloth) {
+				await page.waitForFunction(() =>
+					document.querySelector("#tick")?.textContent?.startsWith("TICK"),
+				);
 				await page.selectOption("#pattern", "cape");
 				await page.selectOption("#material", "denim");
 				await page.evaluate(() => {

@@ -6,6 +6,26 @@ every time. The only permitted deviations are the explicit exceptions
 recorded in this file. If a rule cannot be followed, stop and surface the
 conflict to the user — never silently improvise around it.
 
+## Decision review, alignment and learning — MANDATORY
+
+- At task start, on resumption and before changing scope, follow the decision
+  chain in “Confirm convictions” below, even when no question is pending.
+  Read relevant lessons in `governances/memory/`. Identify the requested
+  outcome, applicable ADRs, PLAN feature, SRS acceptance criterion and the
+  observable result that would demonstrate progress.
+- At each milestone and before commit, handoff or release, compare the actual
+  diff, recent commits and exercised runtime path with that outcome. State
+  what changed, what remains unverified and any deviation. Distinguish a
+  diagnostic improvement from a change in product behavior.
+- If repeated work leaves the priority gap untouched, stop the detour.
+  Explain the discrepancy, preserve valid evidence and resume the highest
+  priority unmet requirement. If blocked, identify the specific dependency
+  and continue independent work aligned with the same objective.
+- After a correction, failed assumption or recurring drift, update the relevant
+  project memory with the evidence, cause, corrective action and a repeatable
+  prevention check. Reuse existing entries. Amend an ADR only when the
+  decision itself changes. Verify the correction on the affected path.
+
 ## PhysZ architecture check before implementation or review
 
 Read [ADR-005](governances/adrs/ADR-005-rust-ownership.md) and the

@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "physz.h"
 #include <assert.h>
 #include <math.h>
@@ -5,6 +6,136 @@
 #include <stdio.h>
 #include <string.h>
 #include <pthread.h>
+
+struct ContactRow { double x, hot, cold; unsigned touching; };
+struct ContactFrame { uint64_t tick; double temperature[2]; uint32_t touching, events; };
+static const uint8_t contact_graph[] = {1, 0, 1, 0, 0, 0, 0, 0, 4, 1, 0, 0};
+typedef uint32_t (*ContactProvider)(const struct ContactRow *row);
+
+static uint32_t sphere_contact(const struct ContactRow *row) {
+    double spheres[] = {0, 0, 0, 0.5, row->x, 0, 0, 0.5};
+    uint32_t pair[2], written;
+    assert(physz_v1_sphere_pairs(spheres, 8, 1, pair, 2, &written) == PHYSZ_OK);
+    return written / 2;
+}
+
+static uint32_t recorded_contact(const struct ContactRow *row) { return row->touching; }
+
+/* Stage every provider on a copy. Publish it only after Rust commits. */
+static PhysZStatus contact_tick(PhysZHandle pipeline, const struct ContactRow *rows,
+    ContactProvider contact, double conductance, int fail_last, struct ContactFrame *frame) {
+    enum { HEAT, CONTACT, LAST };
+    uint32_t order[3], due[1], count;
+    assert(physz_v1_schedule(3, contact_graph, sizeof contact_graph, order, 3) == PHYSZ_OK);
+    assert(order[0] == CONTACT && order[1] == HEAT && order[2] == LAST);
+    assert(physz_v1_pipeline_begin(pipeline, due, 1, &count) == PHYSZ_OK && count == 1);
+    struct ContactFrame next = *frame;
+    next.tick++;
+    PhysZStatus status = PHYSZ_OK;
+    for (int i = 0; i < 3; i++) {
+        if (order[i] == CONTACT) {
+            next.touching = contact(rows + due[0]);
+            if (!frame->tick || next.touching != frame->touching) {
+                assert(physz_v1_pipeline_emit(pipeline) == PHYSZ_OK);
+                next.events++;
+            }
+        } else if (order[i] == HEAT) {
+            double *t = next.temperature;
+            status = physz_v1_thermal_pair(t[0], t[1], 100, 100,
+                next.touching ? conductance : 0, 60, t);
+        } else if (fail_last) status = PHYSZ_INTERNAL;
+        if (status != PHYSZ_OK) {
+            /* These providers only touch the staged copy. */
+            assert(physz_v1_pipeline_abort(pipeline, 1) == PHYSZ_OK);
+            return status;
+        }
+        assert(physz_v1_pipeline_complete(pipeline, order[i]) == PHYSZ_OK);
+    }
+    status = physz_v1_pipeline_commit(pipeline);
+    if (status == PHYSZ_OK) *frame = next;
+    return status;
+}
+
+static void contact_heat(void) {
+    FILE *file = fopen("benchmarks/fixtures/contact-heat-v1.txt", "r");
+    assert(file);
+    struct ContactRow rows[6];
+    for (int i = 0; i < 6; i++)
+        assert(fscanf(file, "%lf %u %lf %lf", &rows[i].x, &rows[i].touching,
+                      &rows[i].hot, &rows[i].cold) == 4);
+    assert(fscanf(file, " %*c") == EOF);
+    fclose(file);
+    const ContactProvider providers[] = {sphere_contact, recorded_contact};
+    struct ContactFrame trace[2][6];
+    for (int p = 0; p < 2; p++) {
+        PhysZHandle pipeline;
+        assert(physz_v1_pipeline_create(3, contact_graph, sizeof contact_graph, &pipeline) == PHYSZ_OK);
+        for (uint64_t tick = 1; tick <= 6; tick++)
+            assert(physz_v1_pipeline_enqueue(pipeline, tick) == PHYSZ_OK);
+        struct ContactFrame frame = {0, {350, 250}, 0, 0};
+        for (int i = 0; i < 6; i++) {
+            const struct ContactFrame before = frame;
+            if (rows[i].touching)
+                assert(contact_tick(pipeline, rows, providers[p], INFINITY, 0, &frame) != PHYSZ_OK);
+            assert(!memcmp(&frame, &before, sizeof frame));
+            assert(contact_tick(pipeline, rows, providers[p], 10, 1, &frame) == PHYSZ_INTERNAL);
+            assert(!memcmp(&frame, &before, sizeof frame));
+            assert(contact_tick(pipeline, rows, providers[p], 10, 0, &frame) == PHYSZ_OK);
+            assert(frame.tick == (uint64_t)i + 1 && frame.touching == rows[i].touching);
+            assert(fabs(frame.temperature[0] - rows[i].hot) < 1e-10);
+            assert(fabs(frame.temperature[1] - rows[i].cold) < 1e-10);
+            trace[p][i] = frame;
+        }
+        assert(frame.events == 5);
+        uint64_t status[4];
+        assert(physz_v1_pipeline_status(pipeline, status) == PHYSZ_OK);
+        assert(status[0] == 6 && status[1] == 6 && status[2] == 5 && status[3] == 0);
+        assert(physz_v1_pipeline_destroy(pipeline) == PHYSZ_OK);
+    }
+    assert(!memcmp(trace[0], trace[1], sizeof trace[0]));
+    puts("Native contact and heat: 2 providers, 18 rejected ticks recovered");
+}
+
+static void pipeline_rows(void) {
+    FILE *file = fopen("benchmarks/fixtures/pipeline-v1.txt", "r");
+    assert(file);
+    unsigned count, op, value, ok, rows = 0;
+    uint8_t graph[12];
+    assert(fscanf(file, "%u", &count) == 1 && count == 3);
+    for (int i = 0; i < 12; i++) assert(fscanf(file, "%hhu", &graph[i]) == 1);
+    PhysZHandle id = 0;
+    assert(physz_v1_pipeline_create(3, graph, 11, &id) == PHYSZ_PRESET && !id);
+    assert(physz_v1_pipeline_create(3, NULL, 12, &id) == PHYSZ_POINTER && !id);
+    assert(physz_v1_pipeline_create(3, graph, 12, &id) == PHYSZ_OK && id);
+    uint64_t want[4], got[4];
+    while (fscanf(file, "%u %u %u %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64, &op, &value, &ok,
+                  &want[0], &want[1], &want[2], &want[3]) == 7) {
+        PhysZStatus status;
+        uint32_t due[2] = {7, 7}, written = 9;
+        if (op == 1 && ok && value) {
+            /* A short buffer must not start the tick. */
+            assert(physz_v1_pipeline_begin(id, due, value - 1, &written) == PHYSZ_SHORT_BUFFER);
+            assert(written == value && due[0] == 7);
+        }
+        switch (op) {
+        case 0: status = physz_v1_pipeline_enqueue(id, value); break;
+        case 1: status = physz_v1_pipeline_begin(id, due, 2, &written); break;
+        case 2: status = physz_v1_pipeline_emit(id); break;
+        case 3: status = physz_v1_pipeline_complete(id, value); break;
+        case 4: status = physz_v1_pipeline_commit(id); break;
+        default: status = physz_v1_pipeline_abort(id, value);
+        }
+        assert(status == (ok ? PHYSZ_OK : PHYSZ_STEP));
+        if (op == 1 && ok) assert(written == value);
+        assert(physz_v1_pipeline_status(id, got) == PHYSZ_OK && !memcmp(got, want, sizeof got));
+        rows++;
+    }
+    assert(feof(file) && rows == 35);
+    fclose(file);
+    assert(physz_v1_pipeline_status(id, NULL) == PHYSZ_POINTER);
+    assert(physz_v1_pipeline_destroy(id) == PHYSZ_OK);
+    assert(physz_v1_pipeline_begin(id, NULL, 0, NULL) == PHYSZ_INVALID_HANDLE);
+}
 
 static void *foreign_thread(void *handle) {
     assert(physz_v1_step(*(PhysZHandle *)handle) == PHYSZ_INVALID_HANDLE);
@@ -339,7 +470,12 @@ static void check_region(void) {
             for (int j = 0; j < 9; j++) samples[15*i+j] = plan[9*i+j];
             samples[15*i+9] = 1;
             samples[15*i+10] = plan[9*i+1] == 1 ? 3 : 2;
+            samples[15*i+11] = plan[9*i+1] == 1 ? 250000 : 125000;
         }
+        int64_t duplicate[75];
+        memcpy(duplicate, samples, sizeof duplicate);
+        memcpy(duplicate+15, samples, 15*sizeof(int64_t));
+        assert(physz_v1_ledger_regional(handle, config, 14, duplicate, 75, request+2, 44, &n) == PHYSZ_STEP);
         request[0] = tick;
         request[1] = tick+1;
         request[2] = -1;
@@ -352,9 +488,17 @@ static void check_region(void) {
         assert(physz_v1_ledger_regional(handle, config, 14, samples, 75, request+2, 44, &n) == PHYSZ_OK);
         assert(n == 44);
         assert(physz_v1_ledger_commit(handle, request, 46, receipt, 40) == PHYSZ_OK);
+        int64_t saved[40];
+        memcpy(saved, receipt, sizeof saved);
+        assert(physz_v1_ledger_commit(handle, request, 46, receipt, 40) == PHYSZ_STEP);
+        assert(!memcmp(saved, receipt, sizeof saved));
         assert(physz_v1_ledger_regional(handle, config, 14, samples, 75, request+2, 44, &n) == PHYSZ_STEP);
+        // Four forward windows minus one reverse window, in microjoules.
+        int64_t net = 875000 * (tick+1);
+        assert(physz_v1_ledger_read(handle, 9, state) == PHYSZ_OK);
+        assert(state[0] == tick+1 && state[7] == -net);
         assert(physz_v1_ledger_read(handle, 10, state) == PHYSZ_OK);
-        assert(state[0] == tick+1 && state[6] == 100000000 + 10*(tick+1));
+        assert(state[0] == tick+1 && state[6] == 100000000 + 10*(tick+1) && state[7] == net);
     }
     assert(physz_v1_ledger_destroy(handle) == PHYSZ_OK);
 }
@@ -623,6 +767,16 @@ static void check_motion_split(void) {
         assert(physz_v1_motion_pairs(h[i],pairs,10,heat,10)==PHYSZ_OK);
         assert(physz_v1_motion_commit(h[i])==PHYSZ_OK);
     }
+    FILE *bad=fopen("benchmarks/fixtures/thermal-abort-v1.txt","r");
+    assert(bad);
+    double invalid[10];
+    for(int i=0;i<10;i++) assert(fscanf(bad,"%lf",&invalid[i])==1);
+    fclose(bad);
+    assert(physz_v1_motion_stage(h[0],NULL,0,60,full,84)==PHYSZ_OK);
+    for(int i=0;i<10;i++) heat[i]=-1;
+    assert(physz_v1_motion_pairs(h[0],invalid,10,heat,10)==PHYSZ_STEP);
+    for(int i=0;i<10;i++) assert(heat[i]==-1);
+    assert(physz_v1_motion_commit(h[0])==PHYSZ_STEP);
     FILE *file=fopen("benchmarks/fixtures/motion-split-v1.txt","r");
     assert(file);
     unsigned valid;
@@ -661,7 +815,75 @@ static void check_motion_split(void) {
     for(int i=0;i<2;i++) assert(physz_v1_motion_destroy(h[i])==PHYSZ_OK);
 }
 
-int main(void) {
+static void near(const double *a, const double *b, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++) assert(fabs(a[i] - b[i]) < 1e-9);
+}
+
+static void cloth_world(void)
+{
+    static char line[65536];
+    static double row[4096], out[4096];
+    double summary[19];
+    uint32_t faces[3];
+    unsigned vertices = 0, checked = 0;
+    PhysZHandle id = 0;
+    FILE *file = fopen("benchmarks/fixtures/cloth-world-v1.txt", "r");
+    assert(file);
+    while (fgets(line, sizeof line, file)) {
+        char kind[16];
+        int used;
+        uint32_t n = 0;
+        assert(sscanf(line, "%15s%n", kind, &used) == 1);
+        for (char *p = line + used, *end;; p = end) {
+            const double value = strtod(p, &end);
+            if (end == p) break;
+            assert(n < 4096);
+            row[n++] = value;
+        }
+        if (!strcmp(kind, "pattern")) {
+            double fabric[7];
+            assert(physz_v1_cloth_fabric(2, fabric) == PHYSZ_OK);
+            assert(physz_v1_cloth_fabric(4, fabric) == PHYSZ_PRESET);
+            assert(!memcmp(fabric, row, sizeof fabric));
+            assert(physz_v1_cloth_create(row, n - 1, &id) == PHYSZ_PRESET && !id);
+            assert(physz_v1_cloth_create(row, n, &id) == PHYSZ_OK && id);
+            vertices = (unsigned)row[11];
+            assert(physz_v1_cloth_triangles(id, faces, 3) == PHYSZ_SHORT_BUFFER);
+        } else if (!strcmp(kind, "pose")) {
+            assert(physz_v1_cloth_stage(id, row, n - 1) == PHYSZ_PRESET);
+            assert(physz_v1_cloth_stage(id, row, n) == PHYSZ_OK);
+            assert(physz_v1_cloth_step(id, 1) == PHYSZ_STEP);
+            assert(physz_v1_cloth_step(id, 1. / 60) == PHYSZ_OK);
+        } else {
+            assert(physz_v1_cloth_read(id, out, 3, summary) == PHYSZ_SHORT_BUFFER);
+            assert(physz_v1_cloth_read(id, out, 4096, summary) == PHYSZ_OK);
+            if (!strcmp(kind, "summary")) near(summary, row, 19);
+            else near(out, row, 3 * vertices);
+            checked++;
+        }
+    }
+    assert(checked == 6);
+    fclose(file);
+    assert(physz_v1_cloth_destroy(id) == PHYSZ_OK);
+    assert(physz_v1_cloth_step(id, 1. / 60) == PHYSZ_INVALID_HANDLE);
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--mixed")) {
+        double input[1620], expected;
+        for (int i = 0; i < 80; i++) {
+            unsigned len;
+            assert(scanf("%u", &len) == 1 && len <= 1620 && len && len % 10 == 0);
+            for (unsigned j = 0; j < len; j++) assert(scanf("%lf", &input[j]) == 1);
+            assert(physz_v1_contact_step(input, len, 60, 65536) == PHYSZ_OK);
+            for (unsigned j = 0; j < len; j++) {
+                assert(scanf("%lf", &expected) == 1);
+                assert(fabs(input[j] - expected) < 1e-10);
+            }
+        }
+        return 0;
+    }
     check_motion_split();
     check_motion_transfer();
     check_shot();
@@ -1070,7 +1292,7 @@ int main(void) {
         for (unsigned i=0;i<len;i++) assert(falling[i]==input[i]);
         count++;
     }
-    assert(feof(rows) && count==9);
+    assert(feof(rows) && count==12);
     fclose(rows);
     rows = fopen("benchmarks/fixtures/spatial-v1.txt", "r");
     assert(rows);
@@ -1118,6 +1340,51 @@ int main(void) {
         count++;
     }
     assert(feof(rows) && count==10);
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/cloth-correct-v1.txt","r");
+    assert(rows);
+    unsigned op,n_in,n_expected;
+    count=0;
+    while(fscanf(rows,"%u%u%u",&op,&n_in,&n_expected)==3){
+        double input[17],output[6]={99},expected;
+        assert(n_in<=17 && n_expected<=6 && op<=1);
+        for(unsigned i=0;i<n_in;i++) assert(fscanf(rows,"%lf",&input[i])==1);
+        PhysZStatus (*solve)(const double*,uint32_t,double*,uint32_t)=
+            op ? physz_v1_cloth_velocity : physz_v1_cloth_reach;
+        if(n_expected){
+            assert(solve(input,n_in,output,n_expected-1)==PHYSZ_SHORT_BUFFER);
+            assert(output[0]==99);
+            assert(solve(input,n_in,output,n_expected)==PHYSZ_OK);
+            for(unsigned i=0;i<n_expected;i++){
+                assert(fscanf(rows,"%lf",&expected)==1);
+                assert(fabs(output[i]-expected)<1e-12);
+            }
+        } else {
+            assert(solve(input,n_in,output,6)==PHYSZ_STEP);
+            assert(output[0]==99);
+        }
+        count++;
+    }
+    assert(feof(rows) && count==9);
+    fclose(rows);
+    rows = fopen("benchmarks/fixtures/cloth-predict-v1.txt","r");
+    assert(rows);
+    for(int test=0;test<6;test++){
+        double input[32],output[9]={99},expected;
+        for(int i=0;i<32;i++) assert(fscanf(rows,"%lf",&input[i])==1);
+        if(test<4){
+            assert(physz_v1_cloth_predict(input,32,output,8)==PHYSZ_SHORT_BUFFER);
+            assert(output[0]==99);
+            assert(physz_v1_cloth_predict(input,32,output,9)==PHYSZ_OK);
+            for(int i=0;i<9;i++){
+                assert(fscanf(rows,"%lf",&expected)==1);
+                assert(output[i]==expected);
+            }
+        } else {
+            assert(physz_v1_cloth_predict(input,32,output,9)==PHYSZ_STEP);
+            assert(output[0]==99);
+        }
+    }
     fclose(rows);
     rows = fopen("benchmarks/fixtures/cloth-mass-v1.txt","r");
     assert(rows);
@@ -1282,6 +1549,175 @@ int main(void) {
         load[4]=-1;
         assert(physz_v1_cloth_moisture(load,out)==PHYSZ_STEP && out[0]==0.25);
     }
+    rows=fopen("benchmarks/fixtures/pressure-v1.txt","r");
+    assert(rows);
+    {
+        double input[10],out[4]={999},expected;
+        for(int i=0;i<10;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_pressure(input,10,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_pressure(input,9,out,4)==PHYSZ_STEP && out[0]==999);
+        assert(physz_v1_pressure(input,6,out,2)==PHYSZ_OK);
+        assert(fabs(out[0]+0.002)<1e-13 && fabs(out[1])<1e-13);
+        double field[]={0.01,1e-6,3,4,2,0.5,-1,0,0,0,0};
+        double pair[]={0.01,1e-6,5,1,0,0,5,-2,0,0};
+        double periodic[]={6.283185307179586,6.283185307179586,0.25,0.01,1e-6,3,4,2,0.5,-1,0,0,0,0};
+        double result[14]={999};
+        assert(physz_v1_periodic_pressure(periodic,14,result,13)==PHYSZ_SHORT_BUFFER && result[0]==999);
+        assert(physz_v1_periodic_pressure(periodic,14,result,14)==PHYSZ_OK);
+        assert(result[12]>0 && fabs(result[13])<=0.5);
+        double direct[12], mapped[12]={999};
+        assert(physz_v1_spectral_pressure(field,11,mapped,11)==PHYSZ_SHORT_BUFFER && mapped[0]==999);
+        assert(physz_v1_spectral_pressure(field,11,mapped,12)==PHYSZ_OK);
+        assert(physz_v1_pressure_budget(pair,10,direct,12)==PHYSZ_OK);
+        assert(!memcmp(mapped,direct,sizeof mapped));
+        assert(!memcmp(result,direct,sizeof direct));
+        double budget[12]={999};
+        assert(physz_v1_pressure_budget(input,10,budget,11)==PHYSZ_SHORT_BUFFER && budget[0]==999);
+        assert(physz_v1_pressure_budget(input,9,budget,12)==PHYSZ_STEP && budget[0]==999);
+        assert(physz_v1_pressure_budget(input,10,budget,12)==PHYSZ_OK);
+        assert(fabs(budget[4]-0.009810072)<1e-13);
+        assert(fabs(budget[5])<1e-13 && fabs(budget[11])<1e-13);
+        assert(physz_v1_pressure(input,10,out,4)==PHYSZ_OK);
+        for(int i=0;i<4;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-13);
+        }
+    }
+    fclose(rows);
+    {
+        double bins[]={1000,0.009,1,1,2,1}, spectrum[]={0,0,0,0};
+        assert(physz_v1_rain_spectrum(bins,6,spectrum,3)==PHYSZ_SHORT_BUFFER);
+        assert(physz_v1_rain_spectrum(bins,5,spectrum,4)==PHYSZ_STEP);
+        for(int i=0;i<4;i++) assert(spectrum[i]==0);
+        assert(physz_v1_rain_spectrum(bins,6,spectrum,4)==PHYSZ_OK);
+        assert(fabs(spectrum[1]-12000000/acos(-1))<1e-8);
+        assert(fabs(spectrum[2]-9*spectrum[0])<1e-12);
+        assert(spectrum[3]>4.5*spectrum[0]*spectrum[0]);
+        double rain[]={2,1000,0.001}, out[]={1,1,1,1};
+        assert(physz_v1_still_rain(rain,3,out,3)==PHYSZ_SHORT_BUFFER);
+        for(int i=0;i<4;i++) assert(out[i]==1);
+        assert(physz_v1_still_rain(rain,3,out,4)==PHYSZ_OK);
+        assert(fabs(out[0]-6.49)<0.13 && fabs(out[1]-750000/acos(-1))<1e-8);
+        assert(out[2]==out[0] && out[3]==0.5*out[0]*out[0]);
+    }
+    rows=fopen("benchmarks/fixtures/arrivals-v1.txt","r");
+    assert(rows);
+    {
+        double input[11],out[18],expected;
+        for(int i=0;i<11;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        for(int i=0;i<18;i++) out[i]=999;
+        assert(physz_v1_arrivals(input,11,out,17)==PHYSZ_SHORT_BUFFER);
+        assert(physz_v1_arrivals(input,10,out,18)==PHYSZ_PRESET);
+        double volume=input[9];
+        input[9]=-1;
+        assert(physz_v1_arrivals(input,11,out,18)==PHYSZ_STEP);
+        for(int i=0;i<18;i++) assert(out[i]==999);
+        input[9]=volume;
+        assert(physz_v1_arrivals(input,11,out,18)==PHYSZ_OK);
+        for(int i=0;i<18;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-14);
+        }
+    }
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/ripple-v1.txt","r");
+    assert(rows);
+    {
+        double input[9],out[4]={999},expected;
+        for(int i=0;i<9;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_ripple(input,9,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_ripple(input,8,out,4)==PHYSZ_PRESET && out[0]==999);
+        assert(physz_v1_ripple(input,9,out,4)==PHYSZ_OK);
+        for(int i=0;i<4;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-13);
+        }
+    }
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/field-v1.txt","r");
+    assert(rows);
+    {
+        double input[16],out[4]={999},expected;
+        for(int i=0;i<16;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_field(input,16,out,3)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_field(input,15,out,4)==PHYSZ_STEP && out[0]==999);
+        assert(physz_v1_field(input,16,out,4)==PHYSZ_OK);
+        double bands[]={613,1,0,0.25,2,2,7,1,input[6],0,3,1,0,8,1,0,1,2,0,0,0,0,1,0};
+        double sum[6]={999};
+        assert(physz_v1_field_spectrum(bands,24,sum,5)==PHYSZ_SHORT_BUFFER && sum[0]==999);
+        assert(physz_v1_field_spectrum(bands,24,sum,6)==PHYSZ_OK);
+        for(int i=0;i<2;i++) assert(sum[i]==out[i] && sum[i+4]==out[i+2]+2*sum[2]);
+        double tile[10]={input[6],input[7],input[8],input[9],out[0],out[1],input[12],input[13],input[14],input[15]},values[2]={999};
+        assert(physz_v1_field_sample(tile,9,values,2)==PHYSZ_STEP && values[0]==999);
+        assert(physz_v1_field_sample(tile,10,values,2)==PHYSZ_OK);
+        assert(values[0]==out[2] && values[1]==out[3]);
+        for(int i=0;i<4;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-13);
+        }
+    }
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/waves-v1.txt","r");
+    assert(rows);
+    {
+        double input[11],out[53]={999},expected;
+        for(int i=0;i<11;i++) assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_waves(input,11,out,52)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_waves(input,10,out,53)==PHYSZ_STEP && out[0]==999);
+        assert(physz_v1_waves(input,11,out,53)==PHYSZ_OK);
+        for(int i=5;i<11;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-12);
+        }
+    }
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/erosion-v1.txt","r");
+    assert(rows);
+    for(int r=0;r<6;r++){
+        double input[20],out[12]={999},expected;
+        for(int i=0;i<20;i++)assert(fscanf(rows,"%lf",input+i)==1);
+        assert(physz_v1_erosion(input,20,out,11)==PHYSZ_SHORT_BUFFER && out[0]==999);
+        assert(physz_v1_erosion(input,20,out,12)==PHYSZ_OK);
+        for(int i=7;i<12;i++){
+            assert(fscanf(rows,"%lf",&expected)==1);
+            assert(fabs(out[i]-expected)<1e-12);
+        }
+        input[2]=0;
+        assert(physz_v1_erosion(input,20,out,12)==PHYSZ_STEP);
+    }
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/runoff-v1.txt","r");
+    assert(rows);
+    count=0;
+    while(fgets(line,sizeof line,rows)){
+        double input[17],expected[3],out[10]={999};
+        char *pos=line,*next;
+        for(int i=0;i<17;i++){input[i]=strtod(pos,&next);assert(next!=pos);pos=next;}
+        int status=physz_v1_runoff(input,17,out,10);
+        if(sscanf(pos,"%lf%lf%lf",expected,expected+1,expected+2)==3){
+            assert(status==PHYSZ_OK);
+            assert(fabs(out[0]-expected[0])<1e-12 && fabs(out[5]-expected[1])<1e-12 && fabs(out[8]-expected[2])<1e-12);
+        }else assert(status==PHYSZ_STEP && out[0]==999);
+        count++;
+    }
+    assert(count==5);
+    fclose(rows);
+    rows=fopen("benchmarks/fixtures/soil-v1.txt","r");
+    assert(rows);
+    count=0;
+    while(fgets(line,sizeof line,rows)){
+        double input[10],expected[6],out[6]={999};
+        char *pos=line,*next;
+        for(int i=0;i<10;i++){input[i]=strtod(pos,&next); assert(next!=pos);pos=next;}
+        int status=physz_v1_soil_step(input,out);
+        if(sscanf(pos,"%lf%lf%lf%lf%lf%lf",expected,expected+1,expected+2,expected+3,expected+4,expected+5)==6){
+            assert(status==PHYSZ_OK);
+            for(int i=0;i<6;i++)assert(fabs(expected[i]-out[i])<1e-12);
+        }else assert(status==PHYSZ_STEP && out[0]==999);
+        count++;
+    }
+    assert(count==7);
+    fclose(rows);
     rows = fopen("benchmarks/fixtures/storage-v1.txt","r");
     assert(rows);
     count = 0;
@@ -1420,6 +1856,9 @@ int main(void) {
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);
     assert(physz_negotiate(1, 2, &abi) == PHYSZ_OK && abi == PHYSZ_ABI_V1);
+    pipeline_rows();
+    contact_heat();
+    cloth_world();
     FILE *file = fopen("benchmarks/fixtures/world.json", "rb");
     assert(file);
     uint8_t data[4096];

@@ -187,6 +187,16 @@ pub fn storage_balance(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn soil_step(input: &[f64]) -> Result<Vec<f64>, String> {
+    input
+        .try_into()
+        .ok()
+        .and_then(physz_core::storage::soil)
+        .map(|v| v.to_vec())
+        .ok_or_else(|| "Invalid soil input".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn hydrostatic(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::hydrostatic::solve(input)
         .ok_or_else(|| "Invalid or unresolved hydrostatic basin".into())
@@ -209,6 +219,38 @@ impl CommandTimeline {
     }
     pub fn commit(&mut self, tick: f64, count: u32) -> bool {
         tick.fract() == 0.0 && self.0.commit(tick as u64, count)
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct ProviderPipeline(physz_core::pipeline::Pipeline);
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+impl ProviderPipeline {
+    pub fn create(count: u32, graph: &[u8]) -> Result<ProviderPipeline, String> {
+        physz_core::pipeline::Pipeline::new(count as usize, graph).map(Self)
+    }
+    pub fn enqueue(&mut self, tick: f64) -> bool {
+        tick.fract() == 0.0 && self.0.enqueue(tick as u64)
+    }
+    /// Due command indices, or undefined when the world cannot start a tick.
+    pub fn begin(&mut self) -> Option<Vec<u32>> {
+        self.0.begin().then(|| self.0.due().to_vec())
+    }
+    pub fn emit(&mut self) -> bool {
+        self.0.emit()
+    }
+    pub fn complete(&mut self, provider: u32) -> bool {
+        self.0.complete(provider)
+    }
+    pub fn commit(&mut self) -> bool {
+        self.0.commit()
+    }
+    pub fn abort(&mut self, retry: bool) -> bool {
+        self.0.abort(retry)
+    }
+    pub fn status(&self) -> Vec<f64> {
+        self.0.status().map(|x| x as f64).to_vec()
     }
 }
 
@@ -303,6 +345,38 @@ impl MotionBuffer {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use physz_bag::SuspendedBag;
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct ClothWorld(physz_thermal::cloth::Cloth);
+
+/// Packed rows follow `Cloth::decode`, `Cloth::stage` and `Cloth::summary`.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+impl ClothWorld {
+    pub fn create(pattern: &[f64]) -> Result<Self, String> {
+        physz_thermal::cloth::Cloth::decode(pattern)
+            .map(Self)
+            .ok_or_else(|| "Invalid fabric input".into())
+    }
+    pub fn stage(&mut self, pose: &[f64]) -> Result<(), String> {
+        self.0
+            .stage(pose)
+            .ok_or_else(|| "Invalid fabric input".into())
+    }
+    pub fn step(&mut self, seconds: f64) -> Result<(), String> {
+        self.0
+            .step(seconds)
+            .ok_or_else(|| "Unresolved fabric step".into())
+    }
+    pub fn positions(&self) -> Vec<f64> {
+        self.0.positions().to_vec()
+    }
+    pub fn triangles(&self) -> Vec<u32> {
+        self.0.triangles().collect()
+    }
+    pub fn summary(&self) -> Vec<f64> {
+        self.0.summary().to_vec()
+    }
+}
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub struct ParcelLedger(physz_core::ledger::PackedLedger);
@@ -497,6 +571,79 @@ pub fn entity_providers(role: u32, capabilities: u32) -> Option<u32> {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_project(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::spatial::cloth_project(input).ok_or_else(|| "Invalid cloth projection".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_predict(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::fabric::predict(input).ok_or_else(|| "Invalid cloth prediction".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_reach(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::spatial::cloth_reach(input).ok_or_else(|| "Invalid cloth reach".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn runoff(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::storage::runoff(input).ok_or_else(|| "Invalid runoff".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn erosion(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::storage::erosion(input).ok_or_else(|| "Invalid erosion".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn waves(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::waves(input).ok_or_else(|| "Invalid waves".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn pressure(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::pressure(input).ok_or_else(|| "Invalid pressure".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn pressure_budget(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::pressure_budget(input).ok_or_else(|| "Invalid pressure_budget".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn spectral_pressure(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::spectral_pressure(input).ok_or_else(|| "Invalid spectral_pressure".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn periodic_pressure(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::periodic_pressure(input).ok_or_else(|| "Invalid periodic_pressure".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn rain_spectrum(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::arrivals::rain_spectrum(input).ok_or_else(|| "Invalid rain spectrum".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn still_rain(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::arrivals::still_rain(input).ok_or_else(|| "Invalid still-air rain".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn arrivals(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::arrivals::arrivals(input).ok_or_else(|| "Invalid rain receipt".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn ripple(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::ripple(input).ok_or_else(|| "Invalid ripple".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn field(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::field::field(input).ok_or_else(|| "Invalid field".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn field_spectrum(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::field::spectrum(input).ok_or_else(|| "Invalid field".into())
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn field_sample(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::field::sample(input).ok_or_else(|| "Invalid field".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_velocity(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::fabric::velocity(input).ok_or_else(|| "Invalid cloth velocity".into())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]

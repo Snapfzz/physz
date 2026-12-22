@@ -2105,3 +2105,869 @@ Both boiling endpoints and all 26 directed energy intervals passed.
 Water@1 still failed the final liquid interval. Station bias still failed
 dra173, dra180 and gwn173. All 15 independent review groups remain open.
 Replaying the recorded outputs checks scoring consistency only.
+
+### 2026-12-21 · F48–F49 · CLOTH-2 and CLOTH-3 · cloth-predict-v1
+
+Retain the existing free prediction law and move its owner to
+[physz-core](../../packages/core/src/fabric.rs). The predictor now participates
+in provider configuration identity. Recordings without this key require
+the prior build for identity-checked replay.
+
+Source check on 2026-12-21 reviewed NASA Glenn's [Drag Equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/),
+section “Drag Coefficient”, equation for D. This reference supports the
+quadratic scaling check. It supplies no calibration for porous fabric.
+For a uniform sheet the existing normal-only law implies a pressure of
+0.6 times signed squared relative normal speed in SI units. The cross
+product has twice the area and each vertex receives one third of the load.
+Treat the effective coefficient as an assumption. No lift, shielding,
+turbulence or two-way air coupling is resolved.
+
+On an arm64 VirtualMac2,1 guest, run `bun run sdk` and
+`node benchmarks/cloth.ts`. Compare [b38a891](../../benchmarks/results/cloth-b38a.jsonl)
+with [the candidate](../../benchmarks/results/cloth-predict-v1.jsonl).
+The cape trace digest and both pose records match. At 60 Hz the free cotton
+sheet check covered 3, 17, 33 and 65 vertices per side with normal speed
+2 m/s and displacement error below 1e-12 m. The
+[shared cases](../../benchmarks/fixtures/cloth-predict-v1.txt) compare exact
+positions and rejected indices through Rust, WASM and native C.
+
+One run per build gave p95 step times of 5.71 and 7.03 ms respectively.
+Defer performance acceptance and calibration. The fabric owner must repeat
+paired latency and memory measurements before release and revisit on trace
+divergence or new textile data. Independent review remains open. Restore the
+baseline build if required for earlier recordings.
+
+### 2026-12-21 · F48 · CLOTH-2 · cloth-correct-v1
+
+Retain the existing unilateral limit and damped reconstruction in the
+[Rust fabric module](../../packages/core/src/fabric.rs). The SDK supplies
+one pin and an edge-path bound per attached free vertex. It still constructs
+paths in traversal order. This gives an upper bound, with no shortest-path
+or continuum convergence claim.
+
+The source review searched for “Long Range Attachments” and “Position Based
+Dynamics”. [Kim, Chentanez and Müller-Fischer, SCA 2012](https://diglib.eg.org/items/909412a2-8791-41ce-acba-f084965a2633)
+describes the unilateral attachment principle in the authors' abstract.
+[Müller et al., Position Based Dynamics](https://matthias-research.github.io/pages/publications/posBasedDyn.pdf)
+provides the projected displacement velocity update in its simulation loop.
+PhysZ additionally multiplies by exponential decay using the profile rate.
+This damping remains uncalibrated. The secondary survey PDF was unavailable.
+
+Run `cargo test -p physz-core --lib correction_v1`, `bun run sdk`,
+`node benchmarks/cloth.ts` and `bun run native`. The [nine cases](../../benchmarks/fixtures/cloth-correct-v1.txt)
+check a taut and a slack attachment, disconnected motion, invalid limits and
+anchors, damped and undamped velocities and invalid time and damping. Match
+the prescribed results within 1e-12 m or m/s and leave C output untouched
+on rejection. Test inputs use f64 with no random sampling.
+
+The [arm64 VM candidate](../../benchmarks/results/cloth-correct-v1.jsonl)
+matched the [c46fdc3 baseline](../../benchmarks/results/cloth-predict-v1.jsonl)
+cape digest and both pose records. One p95 observation was 4.81 ms versus
+7.03 ms. Repeat paired measurements with memory profiling before any speed
+claim. Fabric maintainers retain the independent review and textile data
+gates. Revisit when topology or contact ordering changes. Restore c46fdc3
+for recordings predating the correction identity.
+
+### 2026-12-21 · Alpine Valley rain and surface response
+
+**Decision before implementation.** Defer adoption. At aa8dbca, the lake receives
+direct precipitation over 100 m². The SDK records wet fabric separately.
+The renderer scrolls normals and draws streaks. Neither operation measures
+surface slope or exports runoff. The existing Rust catchment ledger bounds
+intake by available water and pore storage. It does not resolve a local wetting
+front or evolving topography. Discard the unshipped four-mode draft with fixed
+ring speed, amplitude and arbitrary decay. Its sampled impacts had no shared
+arrival time with rendered drops.
+
+**Lake.** [Craeye et al., IEEE Journal of Oceanic Engineering, 1999](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf),
+conclusions and slope reconstruction, measured individual impacts at three
+release heights on initially still surfaces. Displacements were of order
+0.1 mm at 0.8 s in those experiments. Small slopes alter reflections.
+Use measured slope profiles to test a single impact before superposition.
+This observation supplies neither a universal decay constant nor a conversion
+from rainfall rate to drop count. Preserve integrated rain volume when
+sampling fewer representative impacts. [MIT, progressive waves §3.2](https://web.mit.edu/fluids-modules/waves/www/material/chap-3.pdf)
+gives the dispersion reference. For linear modes use angular frequency
+squared equal to (g k + surface tension × k³ / density) × tanh(k depth).
+This predicts propagation for prescribed waves, not generation by wind.
+[Paquier, Moisy and Rabaud, 2015](https://arxiv.org/abs/1509.05467),
+author abstract only, describes wind response on a viscous liquid. Full text
+was inaccessible. Defer freshwater growth coefficients pending fetch,
+depth, wind height and independent freshwater observations.
+
+**Soil and flow.** [FullSWOF, §§II.2, III.1, IV.1](https://arxiv.org/pdf/1204.3210)
+describes a modified Green–Ampt wetting front, finite-volume routing and
+a 4 × 10 m sandy plot with 1% slopes. Compare the existing capacity bucket
+with a front model only for soils with measured conductivity, suction and
+moisture deficit. At dry start cap uptake by available water. Resolve
+ponding and wet/dry interfaces with positive depths and a well-balanced
+flux. A stationary free surface over uneven terrain must stay stationary.
+The Thiès experiment provides a target layout. Its raw gauge records have
+not been reproduced. [USDA WEPP chapter 5, equations 5.2.8–9](https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/chap5.pdf)
+separates soil evaporation and plant demand. Use prescribed interval demand
+until meteorological inputs exist. Never apply daily rates per render tick.
+
+**Sediment.** [USDA WEPP chapter 11, equations 11.2.2–4](https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/chap11.pdf)
+distinguishes interrill delivery from flow detachment and deposition.
+For positive capacity, compare detachment against erodibility times positive
+excess shear times the unsatisfied fraction of transport capacity. Handle
+zero flow and zero capacity separately. Limit removal by erodible inventory.
+The hillslope model uses effective steady conditions. A transient local
+adaptation requires independent validation against measured bed change.
+Do not manufacture channels to match a visual expectation.
+
+**Review record.** Searches covered raindrop ring waves, wind onset and fetch,
+FullSWOF infiltration, critical shear and transport capacity through Eindhoven,
+arXiv, MIT and USDA. No third-party code or data imported. No measured validation,
+freshwater calibration, independent reproduction or correction audit completed.
+Environment and terrain maintainers must revisit before implementation sign-off.
+Retain the current build until closed water and sediment budgets, refinement,
+binding parity, timing, memory and visual evidence are recorded separately.
+
+#### F94 · Bare soil control volume v1
+
+Baseline e8aa530 had no local soil state in Alpine Valley. Evaluate the
+capacity bucket first. The Rust storage module takes direct rain once over
+a bare footprint. It limits infiltration by supply, intake and free pores,
+then consumes prescribed evaporation from surface and pores in order,
+then exports bounded drainage. This ignores suction and lateral gradients.
+The visual 40 m² patch assumes a 2 mm skin, porosity 0.4, intake 10 µm/s,
+drainage 0.2 µm/s and evaporation demand 0.1 µm/s. These illustrative
+values and shading response are uncalibrated. No canopy overlaps the patch
+in the budget. The surface film stays local until routing is implemented.
+
+Compare [seven controls](../../benchmarks/fixtures/soil-v1.txt) on Rust,
+WASM and C within 1e-12 for valid outputs. Run the SDK at 60 Hz for one
+minute at 60 mm/h then one dry minute. Include recharge and evaporation
+in the 0.04 m³ balance with maximum residual 1e-9 m³. Defer adoption
+pending measured infiltration, spatial routing and independent review.
+
+#### 2026-12-21 · F95 · RAIN-3 · hillside-v1
+
+Compare [3345f1b bare storage](../../packages/core/src/storage.rs) with
+downhill transfer after vertical exchange. [USACE HEC-RAS, Diffusive Wave Equation](https://www.hec.usace.army.mil/confluence/rasdocs/hecras/latest/technical-reference/hydraulic-equations/diffusive-wave-equation)
+describes Manning velocity under gravity and friction balance. This candidate
+uses independent face slopes, a shallow sheet hydraulic radius approximation
+and a one-way lake outlet at the previous water level. It omits inertia and
+backwater inflow. A local limiter caps each export depth at one quarter of
+the face head difference. Reject a summed velocity Courant number over 0.6.
+This guard alone does not establish diffusion stability.
+
+On the synthetic 4 × 10 m plot, the [SDK test](../../benchmarks/environment.ts)
+used 60 mm/h over 60 seconds, roughness 0.035 SI and a 1% longitudinal and
+transverse fall toward the central drain line. The final row receives rain
+directly, hence first discharge is at the first step. It does not measure
+travel time from the upstream edge.
+
+| Pitch (m) | Step and first export (s) | Final L/s | Export (L) | Absolute residual (m³) |
+|---|---|---|---|---|
+| 0.2 | 0.1 | 0.03306 | 0.837 | 5.25e-16 |
+| 0.1 | 0.05 | 0.03290 | 0.755 | 3.11e-17 |
+| 0.05 | 0.025 | 0.03212 | 0.705 | 4.04e-16 |
+
+Defer calibrated use. The environment owner must revisit outlet sensitivity
+and temporal convergence separately before adoption. The viewer uses a
+coarser 0.5 m prescribed grid and mean shading. It does not sample the
+rendered terrain. Retain the isolated soil provider for comparison.
+
+### F96 sediment transport experiment (2026-12-21)
+
+Against the fixed bed in 9c04c03, test the excess shear and capacity
+feedback described in [USDA WEPP chapter 11](https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/chap11.pdf),
+equations 11.2.2–11.2.4. PhysZ approximates shear from depth and the
+outflow-weighted water surface gradient. It caps removal by remaining
+soil and available concentration capacity, deposits excess immediately
+and moves suspended mass with outgoing water. New arrivals wait one step.
+Bulk density converts net bed mass change to elevation for the next step.
+
+Six shared Rust, WASM and C cases exercise the local update. Two-cell
+Rust runs track 10 kg over 100 steps with open and closed outlets to
+within 1e-9 kg. This checks accounting only. The environment owner must
+compare resolution, time step, settling rates and measured soil parameters
+before calibrated use. The viewer uses illustrative coefficients and a
+static mesh. Persistent incision remains unverified.
+
+### 2026-12-21 · F97 observability review
+
+At 2022c4c, isolate the hillside configured in world.ts in a 60 Hz SDK
+application. Enqueue 90 / 216000 mm each tick for 10800 steps. At 60 s
+mean saturation reached 73.5% and surface storage reached 0.032218 m³.
+At 180 s cumulative detachment was 0.376067 kg and outlet export was
+0.287383 kg. These are simulated sensitivity checks for one prescribed
+slope. They do not establish a measured erosion rate or spatial match.
+The [browser check](../../benchmarks/valley.ts) separately verifies the
+short storm film readout. See [rain observability](../memory/rain-observability.md).
+
+### 2026-12-21 · F93 wind wave review
+
+**Experimental only. Reject the demo gain and single 1.2 s response time
+as a calibrated wind model.** The baseline at 0a0067f scrolls a normal map.
+The candidate advances linear modes in Rust and samples surface slopes.
+The [MIT dispersion reference](https://web.mit.edu/fluids-modules/waves/www/material/chap-3.pdf)
+constrains phase speed for prescribed modes. It cannot predict the forcing.
+The [water refractive index](https://www.pbr-book.org/3ed-2018/Reflection_Models/Specular_Reflection_and_Transmission)
+constrains reflectance separately. Neither proves a slope spectrum.
+
+[Phillips 1957, abstract](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/on-the-generation-of-waves-by-turbulent-wind/CB23DA6C399125ADB83A6625380420CB)
+identifies a minimum phase speed scale during initial generation. At
+9.81 m/s², 0.072 N/m and 1000 kg/m³ the benchmark computes 17.02 mm,
+0.23055 m/s and 73.83 ms. A 6 m tile with 128 samples per side has
+46.875 mm spacing. An axial mode near 352 cycles aliases and must be
+rejected. The [SDK control](../../benchmarks/environment.ts) checks
+quarter phases over ten periods on a separate 16-wavelength domain.
+This is an analytical control. The viewer lacks that short-wave band.
+
+[Uz et al. 2003, §§2–3](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2000JC000643)
+measured slopes at 13 m fetch and wind at 0.1 m height at 14 m fetch.
+Only three of the demo's 30 positive-x modes (seed 613, 3.78–57.17 rad/m)
+enter their 50–800 rad/m measurement band. Their 4.5 m/s fan ramp differs
+from a step command. Do not transfer the observed onset delay as a constant.
+
+The environment owner should compare pressure-driven growth with measured
+directional slope spectra under matched wind histories. Resolve short waves
+on a finer patch, filter scales below pixel resolution and prevent overlap
+with the long-wave band. Require independent onset, peak shift, decay and
+resolution checks before adoption. Rain impulses remain separate. Retain
+the baseline build for rollback and exclude this experiment from release.
+
+### 2026-12-21 · F93 imposed pressure control
+
+Against 16e0eeb, isolate the transfer from pressure to surface elevation.
+[Perrard et al., equations 3.20–3.22](https://arxiv.org/pdf/1809.07387#page=11)
+give a linear spectral response below onset. Use the deep-water limit,
+zero tangential stress and weak bulk viscosity. For each real coefficient,
+solve h'' + 4νk² h' + (gk + σk³/ρ)h = −kp/ρ with constant pressure per step.
+The zero mode is excluded. The operator requires prescribed pressure in Pa.
+It neither estimates the pressure spectrum from wind nor injects rain volume.
+
+[Half-period controls](../../benchmarks/fixtures/pressure-v1.txt) compare
+a loaded and free mode in Rust, WASM and C. For the 17.02 mm control,
+a sinusoidal pressure replaces viscous losses over one second. The peak
+norm of the displacement and velocity errors scaled by A and Aω was
+1.978%, 0.503%, 0.126% and 0.032% at 60, 120, 240 and 480 Hz respectively
+with midpoint forcing. This is a manufactured solution, not field validation.
+
+Defer viewer adoption. Matched camera captures at 3 s still show coherent
+bands in the old gain model. The environment owner must qualify pressure
+inputs and repeat spatial and temporal convergence with measured spectra
+before replacing that baseline. Treat the visible rectangular soil boundary
+at 10 s as the extent of the numerical plot, not an observed wetting front.
+
+### 2026-12-21 · F93 single pressure impulse
+
+**Reject the current Gaussian source as a calibrated rain model.** Extend
+the pressure control at d58d0f8 with an instantaneous axisymmetric pressure
+impulse. The assumed spatial Gaussian gives initial vertical velocity
+−k I exp(−σ²k²/2)/ρ in Fourier space. Integrate the radial inverse transform
+with k dk/(2π) weights and angular averages. Omit the mean mode. The solver
+does not credit water or schedule drops. Before impact the response is zero.
+
+[Craeye et al., Fig. 3(a,c), pp. 325–326](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+show observed radial slopes. Read the deepest negative trough over 60–200 mm
+at approximately 102 and 127 mm at 720 and 840 ms. These are visual estimates.
+The paper reports 40 ms timing uncertainty. Do not use panel (b) as data.
+
+[The control](../../benchmarks/environment.ts) assumes 10 µN s, σ = 4 mm
+and ν = 10⁻⁶ m²/s. It places troughs at 140 and 169 mm. Sampling ±40 ms
+gives 131/150 and 159/178 mm. Halving dk from 4 to 2 rad/m and increasing
+angular samples from 96 to 128 changes slopes by less than 1e-9 at these
+nominal times with cutoff fixed at 1200 rad/m. Numerical agreement does
+not resolve the physical discrepancy. Compare a measured initial profile,
+surface tension and film damping before superposing impacts in the viewer.
+Do not mask this discrepancy with random phase jitter.
+
+### 2026-12-21 · F98–F101 process boundaries
+
+Separate a field's statistics, mechanical work and thermodynamic entropy.
+[The exact Ornstein–Uhlenbeck update](https://doi.org/10.1103/PhysRevE.54.2084)
+is a candidate for temporal correlation. It does not prescribe spatial
+covariance or the pressure spectrum of a lake. Defer field adoption.
+
+For the [pressure control](../../packages/core/src/waves.rs), spatially
+average one cosine wavelength. Multiply the pressure equation by ρv/(2k).
+The resulting work is −p Δh/2 for constant pressure. Independently
+integrate 2ρνkv² with the trapezoid rule. The 0.1 s test at k = 100 rad/m
+checks the residual below 1e-12 J/m² for zero and positive viscosity.
+This control does not transfer lost energy into a thermal body.
+
+For [constant-capacity pairs](../../packages/thermal/src/lib.rs) integrate
+the [reversible heat identity, MIT §1.B.5](https://live.ocw.mit.edu/courses/16-050-thermal-energy-fall-2002/0d600615983322e758cd9d75fa3b6758_04_part1b.pdf)
+along a reference path. Two bodies of 2 J/K at 300 K and 500 K reach
+400 K in the equilibrium limit. Expected production is 2 ln(16/15) J/K.
+The signed diagnostic also detects reversal. Defer phase change, mass
+exchange and cross-provider certification pending boundary data.
+
+### 2026-12-21 · F98 and F101 single-component control
+
+At 034cf69 the viewer initializes phases once. Test a time-dependent
+alternative separately. Use [Gillespie's exact OU transition](https://doi.org/10.1103/PhysRevE.54.2084)
+for independent sine and cosine coefficients. The resulting spatial
+covariance follows the [Fourier representation, §2.3.1](https://jmlr.csail.mit.edu/papers/volume18/16-579/16-579.pdf).
+A single frequency gives a periodic covariance with no spatial decay.
+The benchmark is a deterministic regression sample, not a confidence
+interval or proof of independence.
+
+Version field-v1 keys the Gaussian pair by seed, stream, tick and substep.
+Keep a distinct stream per independent component. A query returns the
+updated coefficients and point samples without mutating the prior pair.
+Rust moment controls, the cross-runtime vector and WASM input restoration
+pass. Defer integration until the environment owner verifies a broadband
+spectrum, confidence limits, retries and checkpoint continuity. The viewer
+still uses its original forcing.
+
+### F101 · Single-field replay
+
+The SDK provider reuses the F98 transition unchanged. A 60 Hz application
+produces identical committed frames across 30, 60 and 120 Hz elapsed-time
+schedules. After a fault at tick three a fresh application restores only
+the field coefficients and field tick from the previous commit. The local
+application clock restarts. Skipping point requests still advances the
+coefficients. This does not test spatial eviction or engine scheduling.
+
+### F76 · Resident migration after contact
+
+Reuse the normal projection and force-free integration of 4303ed3.
+Two touching 1 kg spheres initially move at 4 and 0 m/s on the same axis.
+The perfectly inelastic solution gives 2 m/s each. Starting at −1 and 1 m,
+the first one-second step ends at 1 and 3 m on the same worker. The next
+step ends at 3 and 5 m. Failed routing preserves the source snapshot.
+This Rust control requires all bodies in memory and an independent owner
+directory. It does not test streaming, continuous collision or engine hosts.
+
+### F76 · Connected page staging
+
+Against fe2649c compare identical initial states, generation IDs and tick
+with the same contact solver. Only the loading order and partition change.
+The [Rust test](../../packages/core/src/spatial/boundary.rs) generates
+128 independent touching pairs on demand. All 256 outputs match resident
+stepping with at most two distinct input bodies per group. A one-body
+limit rejects before loading. Corrupting the last geometry leaves 254 rows
+in private staging that the host must discard. The geometry fingerprint
+does not validate mass or velocity. The host must supply an immutable
+snapshot. Page metadata, candidate edges and ownership remain resident.
+One connected world can still exceed the cap. No disk throughput claim.
+
+### 2026-12-22 · F76 disk publication control
+
+Use the unchanged ef29944 solver and the [disk profile](../../benchmarks/disk-profile.rs).
+Build with `cargo build --locked --release -p physz-core --example disk-profile`.
+Run `/usr/bin/time -l target/release/examples/disk-profile 1048576` on macOS.
+Each 32-row page contacts exactly one other page. Directory and bounds
+stay resident. Two pages contain 64 input spheres with 32 equal-mass
+inelastic contacts. Each row stores eight little-endian doubles. The
+generation is the one-based row position for this ordered fixture only.
+
+The original timing runs first rejected the final staged row and rechecked every old row.
+The current profile adds a second abort before publication. After writing
+all but the last row it reopens the staged file read-only at EOF. The
+solver accepts every row. Flushing the last 64 bytes then fails with
+EBADF on macOS. At 64 and 1,048,576 rows the profile checked the partial
+file length, removed it and verified every live row after both aborts.
+It then retries, flushes and syncs a separate file, renames it over the
+published file and checks all rows against the analytical 2 m/s solution.
+The timer covers staging through abort cleanup or publication, excluding
+fixture setup and verification. Peak RSS covers the whole process.
+
+| Bodies | Abort ms | Publish ms | Peak RSS bytes |
+| ---: | ---: | ---: | ---: |
+| 4096 | 3.05 | 21.23 | 2457600 |
+| 1048576 | 654.87 | 802.83 | 30736384 |
+| 1048576 | 628.69 | 639.45 | 30736384 |
+| 1048576 | 612.37 | 624.79 | 30769152 |
+
+For the capacity control, set TMPDIR to a fresh disposable 32 MiB HFS+
+volume inside the guest and run `target/release/examples/disk-profile 196608 --full`.
+The 12 MiB live snapshot and 12 MiB reserve leave insufficient space for
+the replacement. On gumpbox-dev the staging writer reported ENOSPC after
+118,272 buffered rows. The profile removed the partial file and reserve,
+verified every original row, then retried and checked every replacement.
+The failure position depends on filesystem overhead.
+
+For consecutive IDs, Rust `SpherePage::stage_ranges` uses the first ID
+as each page key and its committed row count as the range length. A
+loader receives that key. Ranges may have gaps but must be disjoint and
+ordered. Discard all staged rows on failure as with `stage_groups`, which
+remains available for arbitrary ownership. Both paths keep group-local
+body and owner maps. The disk profile now uses the range path.
+
+With 1,048,576 bodies, 32 rows per page and the same three publication
+attempts, macOS `/usr/bin/time -l` reported 30,801,920 bytes peak RSS
+at e357812 and 8,110,080 bytes with range staging on gumpbox-dev.
+These are single whole-process measurements. They do not isolate
+allocator or solver costs and do not establish a throughput improvement.
+
+The guest had 16 GiB RAM. One million-row file occupied 64 MiB.
+Filesystem caching may affect timings. No cache flush, actual device
+fault, power-loss recovery, real-time performance, dense contact
+network or larger-than-RAM workload was demonstrated.
+
+### 2026-12-22 · F76 one-dimensional simultaneous contacts
+
+An increasing x chain of equal-radius touching spheres has constraints
+v[i] ≤ v[i+1] on its normal velocities. Minimize the mass-weighted squared
+velocity change by merging adjacent violating blocks at their shared
+momentum-conserving velocity. See [weighted isotonic regression](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.isotonic_regression.html)
+and [Natile and Savaré](https://doi.org/10.1137/090750809) for the related
+one-dimensional projection formulation. Only the instantaneous frictionless
+projection is used. Separating bodies remain free.
+
+Compare with the 8d416d1 iterative path by reversing the input order on 81
+four-body cases with unequal masses. Output differences stayed below 1e-8.
+The shared contact-step fixture covers a weighted chain and budget rejection
+on Rust, WASM and C. The specialized path requires exact ordering and spacing.
+Reordered long chains may still exhaust the iterative budget. Keep engine
+acceptance open until permutation and dense network tests pass.
+
+Build with `cargo build --release --locked -p physz-core --example chain-profile`.
+Three invocations of `/usr/bin/time -l target/release/examples/chain-profile`
+on the guest took 37.68, 31.99 and 31.28 ms inside the single step, with
+156876800 bytes process peak RSS each. This starts 1048576 equal 1 kg bodies
+in one chain at 1 Hz, first velocity 4 m/s, others zero. Every final speed
+matched 4/1048576 m/s within 1e-15. Excludes fixture setup, output checks,
+disk I/O and rendering. This sparse chain has no branching contacts.
+
+### 2026-12-22 · F76 chain order
+
+The cddd3fa dispatch depended on input order. Sort indices by x for
+collinear equal-radius candidates and scatter only validated results.
+The projection law is unchanged. Keep the iterative solver as a direct
+reference in the 81 short-chain cases. A reordered weighted fixture runs
+through Rust, WASM and C. The large native profile checks all generation
+IDs in place, speeds within 1e-15 m/s and positions within 1e-12 m.
+
+Pass sorted, reverse or shuffle to chain-profile, one release process each.
+For 1,048,576 bodies, single steps took 37.42, 38.44 and 131.60 ms,
+respectively. Process peak RSS was 173735936, 173735936 and 173752320
+bytes including saved benchmark IDs. The shuffle uses seed 613. No timing
+distribution or real-time claim. The specialization still requires exact
+x-axis contact spacing. Branched networks use the general solver.
+
+### F76 dense contact projection
+
+At d66811e, 512 sweeps accepted lattice sides 4, 8 and 12 but rejected
+16 and 24 without changing input. Use the [projected successive
+over-relaxation update](https://personal.math.vt.edu/daymv/class_homepages/5726/BSPDEbk.pdf#page=85)
+for the unilateral impulse constraint. This source describes an iterative
+method in another domain. It does not validate sphere impacts or establish
+convergence for redundant constraints. Keep the first 128 ordinary sweeps,
+then use max(0, lambda - 1.75 * normalSpeed / inverseMassSum). These two
+tuning choices are empirical. Keep the residual checks and budget unchanged.
+
+Run cargo run --release --locked -p physz-core --example dense-profile -- 32 shuffle
+with sides 16, 24, 32 and orders sorted, reverse, shuffle. The finite FCC
+lattice has unit masses. Each edge contributes opposite inward velocities
+along its displacement. A positive impulse of magnitude sqrt(2) on each
+edge cancels these contributions, leaving common drift and zero relative
+normal speed. Compare velocities rather than potentially nonunique impulses.
+
+All nine cases passed on gumpbox-dev. A separate sorted run at side 32
+(16,384 bodies, 92,256 pairs) took 880.8 ms for one step with maximum
+component error 3.91e-9 m/s. This is a correctness check. It establishes
+neither frame rate nor performance on irregular, mixed-mass networks.
+
+The dense profile also stores each x slab as one disk page in ID order.
+With a budget one body below the connected group size, both loader and
+staging callbacks stayed idle. At exact capacity the profile read each slab
+and compared every staged sphere, mass and velocity by ID against the
+resident result. Shuffled resident inputs at sides 16, 24 and 32 matched
+2,048, 6,912 and 16,384 staged rows respectively. The last case includes
+92,256 contacts across 32 slabs. The timer above covers the resident solve
+only. The comparison keeps the reference in memory and loads the entire
+connected group together. It does not establish out-of-core capacity.
+
+### F76 mixed contact regression
+
+The [mixed projection test](../../packages/core/src/spatial/exchange/mixed.rs)
+uses 40 seeds on perforated Cartesian grids with 5–18 columns and masses
+of 1–8 kg. Layers separate at 1 m/s relative speed. Within each layer,
+subtract the response to positive normal impulses from the target drift.
+This constructs a known solution even when individual impulses are ambiguous.
+With 512 sweeps and 1e-9 m/s residual tolerance, ordinary projection accepted
+23 cases. Late relaxation preserved those 23 and accepted the remaining 17.
+Every accepted component was within 1e-7 m/s of the target. This isolates
+the iteration kernel.
+
+The oblique control uses the same seeds and mass draws. Adjacent centres
+are 13 m apart along (13, 0, 0), (0, 13, 0) and (5, 0, 12) m for spheres
+of radius 6.5 m. The first and third directions couple through their shared
+x component. Each fixture requires a contact with both x and z components.
+At the same tolerances ordinary projection accepted 22 cases and late
+relaxation accepted all 40.
+
+Run `bun run sdk` then `bun run native --mixed`. The Rust test exports all
+80 inputs and full reference rows after a 60 Hz step across three owners.
+The WASM SDK and native C ABI matched every field within 1e-10 absolute
+error on gumpbox-dev. These checks exercise the packed contact boundary.
+With UNITY_EDITOR set, `bun run unity` stages the same rows in a player.
+Unity 6000.3.29f1 on macOS arm64 rejected a zero pair budget without
+mutating any input, then matched all 80 references on retry. Godot 4.4.1
+on macOS arm64 passed the same cases via `bun run godot`. The returned
+rows contain the new state and the caller retains the original buffer.
+`bun run unreal:adapter` passed the shared player check in standalone C++17.
+Execution inside packaged Unreal remains open.
+
+### F93 measured propagation protocol
+
+[Craeye et al., section III and Fig. 3](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+compare a measured radial slope profile with a later observation. Use panel
+(a) as input, panel (c) as the comparison and exclude the prediction in (b).
+Both trough locations have already been inspected. Reserve a separate event
+for independent validation if any parameters are tuned on this pair.
+
+Archive axis calibration, trace uncertainty, missing spans and sample spacing.
+Use the outgoing radial wave assumption explicitly. One instantaneous slope
+profile alone does not determine the initial velocity. Propagate over the
+120 ms interval, recording the transform conventions, radial window, spectral
+cutoff, damping and edge treatment. Freeze inputs before scoring. Compare
+the signed profile against a stationary copy of (a) on the common support.
+Report sensitivity to timing and discretization separately. Even a successful
+transfer only checks propagation after the impact transient. Retain the
+failed Gaussian impulse as a separate source-generation control.
+
+#### F93 transfer diagnostic
+
+Run `cargo run --locked -p physz-core --example ring-transfer` and
+`cargo test --locked -p physz-core --example ring-transfer`. The
+[reference calculation](../../benchmarks/ring-transfer.rs) uses manual
+centreline estimates from the linked Fig. 3, PDF page 4, in a 632 × 780
+pixel crop. The 60–200 mm horizontal spans are x = 69–505 and 69–504.
+Zero slope runs from y = 181 to 182 and 427 to 428 respectively. A 0.05
+slope increment spans about 39 pixels upwards. One pixel represents about
+0.32 mm or 0.00128 slope. Resolution alone cannot bound tracing error.
+Interpolate linearly between picks, including nearly flat tails. No missing
+interior spans were identified. These are estimates, not instrument samples.
+
+Use the outgoing far-field approximation motivated by Appendix III.
+Transform sqrt(r) times slope on 60–200 mm with a rectangular window,
+zero outside. Advance positive spatial frequencies by exp(−iωΔt − 2νk²Δt)
+and reconstruct the conjugate half by symmetry before dividing by sqrt(r).
+Use deep-water ω² = 9.81k + 0.072k³/1000 in SI units with ν = 1e-6 m²/s.
+The approximation is weak at small kr. No claim of exact Hankel inversion.
+
+[Section III](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=3)
+reports 70 dyn/cm (0.070 N/m) for tap water. At fixed 120 ms and
+1200 rad/m cutoff, substituting that measurement alone yields signed
+slope RMSE 0.0062264 and 0.0062279 on the coarse and fine grids.
+Both troughs remain at 131 mm versus 128 mm traced. The reported
+[40 ms uncertainty](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=5)
+concerns absolute impact timing at 25 frames/s. Three frame periods give
+120 ms nominally. Their jitter is not established by that uncertainty.
+
+The following results retain the original 0.072 N/m control.
+At 141 points spaced 1 mm apart the stationary RMSE was 0.0089803.
+For 120 ms, midpoint quadrature at 0.5 mm and 4 rad/m gave 0.0064725.
+Halving both steps gave 0.0064739. Lowering the cutoff from 1200 to
+800 rad/m gave 0.0064610. All three placed the trough at 131 mm against
+128 mm from the traced curve. The earlier 127 mm was a visual estimate.
+At 80 and 160 ms the trough moved to 121 and 140 mm with RMSE 0.0130553
+and 0.0146303. On the fine grid with cutoff 1200 rad/m, only 35 of 81 integer
+intervals from 80 to 160 ms beat the stationary reference, spanning
+92–126 ms. At 126 and 127 ms RMSE rose from 0.0086498 to 0.0089896
+while the trough stayed at 132 mm. Thus a 7 ms increase over the fixed
+120 ms interval reverses the comparison on this trace. These probes
+neither estimate camera timing uncertainty nor change the scored interval. A shared impact-time offset
+can cancel in a frame difference. The interframe uncertainty, trace error
+and surface film properties remain unresolved. The numerical regression
+does not establish physical acceptance or change the browser simulation.
+
+#### F93 salt water transfer control
+
+[Craeye et al., Fig. 4](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+provides another event from the same study. Use only observations (a)
+at 760 ms and (c) at 880 ms. The printed prediction was visible during
+manual tracing but supplied no points. On the 1250 × 1617 page raster
+crop 500 × 360 from x=640, y=600. Both panels span 60–200 mm across
+x=68–481. Approximate zero slope by y=59 and y=290–291 respectively,
+using 36 pixels per 0.05 slope. Endpoint picks anchor the zero lines.
+Interpolate between picks as for fresh water.
+
+Use the reported salt water tension 60 dyn/cm (0.060 N/m). Retain the
+assumed density 1000 kg/m³, viscosity, window and 1200 rad/m cutoff from
+the control. Stationary signed slope RMSE was 0.0142528 versus 0.0040183
+and 0.0040221 on the coarse and fine grids. Both predicted minima and
+the traced minimum fell at 139 mm on the 1 mm grid. This separate event
+tests propagation only. Tracing uncertainty, density, damping and timing
+remain unresolved. No independent lab replication or source fit is claimed.
+
+#### F93 raster trough check
+
+Use the same [page 325](https://pure.tue.nl/ws/files/1414355/Metis133016.pdf#page=4)
+at 1250 × 1617 pixels. The reference PNG SHA-256 is
+`803772d9681568f2be7410c9462d070417f8f8d6b2c479c5d63b4ae930ca1a8c`.
+Convert with `sips -s format bmp ringpage.png --out ringpage.bmp` and run
+`node benchmarks/ring-pixels.ts ringpage.bmp`. The script reads the
+top-down 32-bit raster, scans 207 columns per observed panel from about
+85 to 155 mm and finds the deepest ink-weighted column centre. Each
+horizontal span covers 140 mm in 413 pixels. At darkness thresholds
+16, 32 and 64, panels 3a, 3c and 4c gave 101.02, 127.46 and 138.98 mm.
+Panel 4a ranged from 110.17 to 110.51 mm. These decimals identify
+columns. The one-column regression tolerance does not bound physical
+error. In particular the fresh prediction at 131 mm remains displaced.
+This second extraction shares the published raster and manually chosen
+axis windows. It supplies neither a blind trace nor new camera data.
+
+### 2026-12-22 · F93 uniform surface receipt sampling
+
+Query "Shima 2009 super droplet method multiplicity liquid water volume".
+[Shima et al., QJRMS (2009)](https://doi.org/10.1002/qj.441) describe a
+particle representation for precipitation microphysics. This review used
+the abstract for context. No collision model, drop distribution or fall
+speed is inferred from that work. The [measured wave comparison](#f93-transfer-diagnostic)
+still leaves impact-source calibration open.
+
+At 7cbd113 the valley accepts interval depths and has no physical arrival
+records. The experimental [Rust sampler](../../packages/core/src/arrivals.rs)
+partitions an existing direct surface receipt V into N equal weights V/N.
+For uniform arrival rate, time stratum i has centroid (i + 0.5) dt/N.
+Sample horizontal coordinates in the declared rectangle using the existing
+field mixer addressed by seed, receiver, tick and index. Vertical position
+is the supplied planar surface. No sampling of lateral runoff is permitted.
+Never send a weight back to storage. Samples are quadrature points. They
+cannot identify a physical drop diameter or prescribe an impact impulse.
+
+In [arrivals-v1](../../benchmarks/fixtures/arrivals-v1.txt) a 20 ms
+interval with 40 mL yields 20 mL at 5 ms and 20 mL at 15 ms. Compare the
+position fingerprint across Rust, WASM and native C within 1e-14 m.
+The total and time centroids follow independently from uniform integration.
+Reject unrepresentable positive weights. Preserve the full receipt as
+unsampled at budget zero. Prioritize replay and conservation over visual
+density. Defer coupling until committed publication, rollback, trajectory
+alignment and source calibration have independent evidence. Rollback removes
+the optional sampler from consumers without changing water balance.
+
+#### F93 hillside integration
+
+At ad2e561 the sampler was standalone. The optional hillside receiver now
+uses Rust storage balance with zero upstream input to isolate precipitation.
+At 60 Hz a 1 mm interval on 2 m² produces two 1 L weights despite positive
+plot inflow. Compare the complete remaining snapshot with sampling omitted.
+The planar end elevation is a reporting convention. It does not reconstruct
+the instantaneous wave height at contact. Retain the calibration limits above.
+
+### F100 · Control-volume entropy audit v1 · 2026-12-22
+
+Thermal owner, revisit 2027-Q1. Searched university archives for control-volume
+entropy balances and equilibrium latent heat. Reviewed [Purdue ME 300, slide
+16](https://engineering.purdue.edu/CFDLAB/class/me300/filesSpring06/me300_notes_week1.pdf#page=16)
+and [Harvard Lecture 9, p. 6](https://schwartz.scholars.harvard.edu/sites/g/files/omnuum7046/files/schwartz/files/9-phases.pdf#page=6).
+These teaching references support analytical controls only.
+
+Retain the isolated pair. Test the integrated balance as a separate Rust
+diagnostic. At 300 K, 600 J of equilibrium melting stores 2 J/K and the
+matching boundary heat supplies 2 J/K, leaving zero production. At steady
+state, 2 kg entering at 3 and leaving at 4 J/(kg K) require 2 J/K production
+with no heat transfer. Preserve negative residuals. Missing fluxes invalidate
+the inference. Defer certification until providers share references and
+timing and an independent review checks closure under varying conditions.
+Removing the diagnostic leaves evolution unchanged.
+
+The isolated thermal runtime uses the constant-capacity reference above
+for every body once, including disconnected bodies. Contact changes only
+switch internal conduction. The SDK control compares the two-body result
+with 100 ln(Ta Tb / (350 × 250)) to 1e-12 J/K. Read committed temperatures
+on demand to avoid accumulating per-step rounding errors. Revisit this
+boundary before adding external heat, mass exchange or variable capacities.
+
+### F80 · Independent timing score replay · 2026-12-22
+
+Rechecked [NOAA calibration guidance](https://www.gml.noaa.gov/grad/surfrad/overview.html)
+for 2023 Desert Rock and Goodwin Creek pyranometer corrections. Network
+accuracy guidance does not establish a correction for these instruments.
+Keep the physical model and acceptance limits unchanged.
+
+On gumpbox-dev, `node benchmarks/world.ts --solar-timing` emitted seven
+solar-timing-v2 series. The release verifier recomputed 21 signed means
+from 342 station measurements and 1,026 modeled fluxes. All three failing
+rows reproduced the bd94c1b timing table to 0.001 W/m². This checks score
+arithmetic only. The same simulation supplies all three modeled series.
+
+### F93 · Still-air rain v1 · 2026-12-22
+
+Environment owner, revisit 2027-Q1. Searched AMS, Korean Meteorological
+Society and AMT for Gunn–Kinzer terminal speeds, Atlas density corrections
+and subterminal observations. Used [Table 1](https://j-komes.or.kr/_common/do.php?a=full&aidx=19213&b=22&bidx=1508)
+for the reproduced [1949 data](https://doi.org/10.1175/1520-0469(1949)006%3C0243:TTVOFF%3E2.0.CO;2).
+The [AMT retrieval, §3.2](https://amt.copernicus.org/articles/7/409/2014/amt-7-409-2014.pdf#page=4)
+gives the density-dependent fit. Set the density ratio to unity. With
+diameter D in mm, v = 9.65 − 10.3 exp(−0.6 D) m/s. For direct volume V
+and liquid density ρ, count = 6V/(π(D/1000)³), downward momentum = ρVv
+and incident kinetic energy = ρVv²/2. These are interval totals before
+splash, reflection or dissipation.
+
+Retain as an opt-in diagnostic. All 11 tabulated speeds from 1 to 3 mm
+agree within 2%. These measurements informed the fit, so this tests
+implementation only. [Bringi et al. (2018)](https://amt.copernicus.org/articles/11/1377/2018/)
+report broader, skewed distributions in strong gusts. Defer application
+to the windy valley pending independent size and speed records, density
+correction and a qualified impact source. Omit the option to recover
+the existing provider output. No water, impulse or wave work is applied.
+
+### F93 · Rain spectrum v1 · 2026-12-22
+
+Environment owner, revisit 2027-Q1. Searched HESS and AMT for disdrometer
+kinetic energy by diameter class. [HESS 24, 5407 (2020)](https://hess.copernicus.org/articles/24/5407/2020/)
+sums incident energy over drops. Retain the previous speed law and use
+relative arrival counts per surface interval. The count-weighted cubic
+diameter gives each class its share of the direct receipt. Exclude runoff.
+Compute momentum and energy with the first and second mass-weighted speed
+moments respectively. No inferred airborne concentration or impact force.
+
+Against 5fb9214, compare a 9 L mixture with separate 1 L and 8 L calls
+at 1 and 2 mm. The Rust f64 control checks relative error below 1e-12
+for count, momentum and energy with weights 0.5, 1 and 256 per class.
+SDK storage is identical at three sampling budgets. This is an analytical
+check. Defer turbulent exposure pending measured joint size and speed
+records. Omit bins and use the original diameter to restore the prior path.
+
+### F98 · Field spectrum v1 · 2026-12-22
+
+Environment owner, next review 2027-Q1. Reuse field-v1 for each independent
+stream. Following the [sum rule in GPML §4.2.4](https://gaussianprocess.org/gpml/chapters/RW4.pdf),
+add component covariances. The Rust regression uses 16,384 seeds, mean 2,
+orthogonal 4 m wavelengths, standard deviations 0.6 and 0.8, and decay
+times 1 and 0.5 s. At 1 m along x expect covariance 0.64. At 0.25 s
+expect 0.36 exp(−0.25) + 0.64 exp(−0.5). Both and the centered first
+two moments passed within 0.05 absolute on gumpbox-dev. This deterministic
+regression bound is not a confidence interval. Keep field-v1 available.
+Defer empirical wind and pressure claims pending measured spectra.
+
+### F99 pressure work
+
+Run `node benchmarks/environment.ts` after the SDK build. Two cosine
+modes at 100 and 200 rad/m share a strip 2π/100 m long and 1 m wide.
+Each starts with nonzero velocity and elevation. Apply 1 and −0.5 Pa
+for 40 ms, reverse for 40 ms, then release for 40 ms. Integrate mean
+power −pv/2 and loss rate 2ρνkv² by Simpson quadrature using start,
+half-step and end velocities. Compare against the change in stored
+energy ρ(v² + ω²h²)/(4k) per unit area every 0.1 ms.
+
+Across 1,200 steps per viscosity each residual stayed below 1e-12 J/m².
+Loss was zero without viscosity. At 1e-6 m²/s the two losses were
+1.772e-7 and 8.005e-7 J/m². The integration uses the same Rust
+trajectory through WASM. Pressure is prescribed, so the check leaves
+atmospheric and bed energy accounting open.
+
+### F80 · Station window identity · 2026-12-22
+
+The World producer and release verifier read the same seven station
+files. Recomputing scores alone cannot detect a shared change in those
+inputs. The files match 0bb8e3c. Pin their SHA-256 values for closure v1
+and retain the strict release gate independently of the regression run.
+
+Searched NOAA GML station records and [problem notices](https://gml.noaa.gov/grad/surfrad/problems.html)
+for Desert Rock and Goodwin Creek instrument corrections in June 2023.
+The 2017 Desert Rock notice covers a different period. A PANGAEA search
+for June 2023 yielded a [December 2022 Desert Rock archive](https://doi.pangaea.de/10.1594/PANGAEA.956707)
+outside the window. Neither establishes a correction for the failed days.
+Keep the bias limits and measured references unchanged.
+
+### Valley outlet lowering
+
+2026-12-22 · F96 / RAIN-4. With the 8bcafb4 Valley provider, run the
+RAIN-2 storm at 60 Hz. Subtract each current bed elevation from its own
+starting elevation. At tick 600 the maximum loss was 0.426 µm in cell
+155. At tick 1,800 it was 0.213 µm in cell 152. Cumulative export was
+0.622 g. The deepest cell changed during drainage.
+
+All eight lowered cells at cutoff belonged to the outlet row. Bed
+elevations and masses then stayed fixed during both dry continuations
+from tick 1,800. The starting bed already slopes toward the middle.
+Outlet loss alone cannot establish spontaneous channel formation. Keep
+the original vertical scale and require independent spatial evidence
+before interpreting a visible channel as erosion.
+
+### Valley erosion refinement
+
+2026-12-22 · F96 / RAIN-4 · e2d49d1 solver. After the SDK build run
+`node benchmarks/valley-rain.ts --refine`. Sample the 4 × 10 m Valley
+bed at cell centres, keeping 15 kg/m² available. Rain at 90 mm/h for
+10 s, then stop for 20 s. Each run balances 10 L of plot input, 25 L
+of direct lake input and the sediment budget within 1e-10 m³ or kg.
+
+| Cell (m) | Hz | Outlet (mL) | Export (g) | Maximum lowering (µm) |
+|---|---:|---:|---:|---:|
+| 0.5 | 60 | 155.920 | 0.62243 | 0.21324 |
+| 0.25 | 60 | 121.183 | 0.52301 | 0.36392 |
+| 0.125 | 60 | 84.459 | 0.37665 | 0.61925 |
+| 0.5 | 120 | 155.895 | 0.62160 | 0.21293 |
+| 0.25 | 120 | 121.166 | 0.52201 | 0.36331 |
+| 0.125 | 120 | 84.460 | 0.37548 | 0.61770 |
+
+At both rates the second spatial difference exceeds the first in
+absolute value for all three observables. The spatial check fails.
+The acceptance screen was added after seeing these results. A passing
+process exit checks accounting only.
+
+In [route](../../packages/core/src/storage.rs) the last face uses lake
+head and divides the head difference by cell width for shear. Refining
+the grid also shortens that distance. Isolate this effect with a fixed
+outlet reach and preserve the original bed and lake forcing. These runs
+alone cannot attribute the discrepancy to that boundary.
+
+### Outlet gradient control
+
+2026-12-22 · F96 / RAIN-4 · Environment. Run
+`cargo test --release -p physz-core valley_outlet_reach -- --nocapture`.
+The [Rust test](../../packages/core/src/storage.rs) repeats the Valley storm
+with the receiving head fixed at −0.25 m in both arms. Only the outlet
+gradient denominator changes for velocity and shear. The cell width
+still determines storage and transport across a face. Public APIs retain
+the one-cell distance.
+
+Reviewed the [USACE hydraulic reference, diffusion wave approximation](https://www.hec.usace.army.mil/software/hec-ras/documentation/HEC-RAS_6.0_Reference_Manual.pdf#page=92)
+for the role of surface gradient in friction-limited flow. The 0.5 m
+distance is the original coarse spacing chosen for sensitivity analysis.
+It has no site calibration.
+
+Values below pair the one-cell result with the fixed-distance result.
+Both arms close plot water to 1e-10 m³ and sediment to 1e-8 kg.
+
+| Cell (m) | Hz | Outlet (mL) | Export (g) | Peak lowering (µm) |
+|---|---:|---:|---:|---:|
+| 0.5 | 60 | 155.949 / 155.949 | .622645 / .622645 | .213307 / .213307 |
+| 0.25 | 60 | 121.194 / 111.488 | .523099 / .405395 | .363979 / .294936 |
+| 0.125 | 60 | 84.463 / 78.576 | .376684 / .246024 | .619292 / .468130 |
+| 0.5 | 120 | 155.924 / 155.924 | .621820 / .621820 | .213001 / .213001 |
+| 0.25 | 120 | 121.178 / 111.473 | .522103 / .404745 | .363372 / .294535 |
+| 0.125 | 120 | 84.463 / 78.574 | .375520 / .245569 | .617741 / .467516 |
+
+At both rates the fixed distance gives shrinking differences for water
+and export. Peak lowering still fails. Each maximum samples a different
+cell area. Average lowering over eight fixed 0.5 × 0.5 m outlet squares before
+taking the maximum. At 60 Hz, the fixed-distance peaks become 0.213307,
+0.139665 and 0.088617 µm. At 120 Hz they become 0.213001, 0.139459 and
+0.088469 µm. Outside the final 0.5 m strip no net bed change remained
+in any run. Integrated strip loss matches export within 1e-10 kg.
+Shrinking footprint differences do not qualify the unresolved cell peak.
+
+### Campfire profile impact
+
+2026-12-22 · F41 and F44. On the 1c6a21e solver, run `bun run parity`
+with the [900-step schedule](../../benchmarks/parity.ts). Native Rust and
+Chrome WASM each reproduced their corresponding TypeScript reference.
+Both profiles first boiled at tick 153, cooled below boiling at 211,
+returned to boiling at 276 and ran dry at 741. One-second observations
+cannot resolve subsecond timing differences.
+
+On each backend water@2 minus water@1 reached −0.100669474 °C at tick
+152 and +0.000193506 kg at tick 276 by maximum absolute difference.
+Replaying old traces with the candidate would change their values.
+Keep explicit profile selection and the existing LAB-1 failure.
+
+## 2026-12-22 · F47–F53/F103 · Cloth world in Rust
+
+The complete solver moved from TypeScript to
+[cloth.rs](../../packages/thermal/src/cloth.rs) with the same operation order.
+No equation, constant or revision number changed. On gumpbox-dev the WASM build
+and the TypeScript solver at 806761e gave byte-equal JSON for 28 scenarios:
+four fabrics as cape and panel, with default, surface-projected and
+self-measured contacts, a free drop, a crumpled sheet and both pinned sweeps.
+Inputs included wind, rain, heat, moving pins, a growing sphere and replaced
+commands. That comparison was a one-time migration check. The repository keeps
+[90 ticks of a wet denim cape](../../benchmarks/fixtures/cloth-world-v1.txt).
+WASM must match it exactly. Native hosts allow 1e-9 because the macOS libm
+rounds `hypot` differently from WASM. After 90 ticks positions differed by
+about 1e-15 m.
+
+This entry records ownership and parity. It adds no physical validation.
+Stretch, drape and contact still lack independent fabric measurements.

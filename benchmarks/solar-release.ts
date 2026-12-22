@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
 import { readFileSync } from "node:fs";
 
@@ -6,15 +7,39 @@ type RecordRow = Record<string, unknown>;
 
 export function verifySolarRelease(records: RecordRow[]) {
 	const closure = records.filter((r) => r.protocol === "surfrad-closure-v1");
-	const timing = records.filter((r) => r.protocol === "solar-timing-v1");
-	const expected = new Set([
-		"tbl173",
-		"dra173",
-		"dra180",
-		"dra356",
-		"gwn173",
-		"gwn180",
-		"gwn356",
+	const timing = records.filter(
+		(r) => r.protocol === "solar-timing-v1" || r.protocol === "solar-timing-v2",
+	);
+	// Original station windows at 0bb8e3c.
+	const expected = new Map([
+		[
+			"dra173",
+			"b7f7701615cd0eed47e8fcb61e51fb2c9b66e17c4220b1ca9ed78512af039cbf",
+		],
+		[
+			"dra180",
+			"36c4c283c67d444a8bb72fc9c0ccb840c0a166f8f1190720adf8e555656f4efa",
+		],
+		[
+			"dra356",
+			"e9048843a7bd211d6d4d6c5bd094211f1de216c83e12b002db340e058f72a927",
+		],
+		[
+			"gwn173",
+			"07f7785bf32f0aa6072cfe3e8ce4a04603bad6f5a5897f8f3d62d143ee3423a4",
+		],
+		[
+			"gwn180",
+			"ed511094a27bf1ca783eb837bcdcf44bd5d8ab6f693dfc7e3b579ce6cfcfb0bd",
+		],
+		[
+			"gwn356",
+			"3133b6d362a4dd888fae4e9adddfbf23739803ab71b3ae3576db8e8fba4c2351",
+		],
+		[
+			"tbl173",
+			"cd3dedea476636b2f3dc5836f23410f50334cdfa95bf0d03157d4aaf7928ac48",
+		],
 	]);
 	assert.equal(closure.length, 1);
 	const [report] = closure;
@@ -30,6 +55,7 @@ export function verifySolarRelease(records: RecordRow[]) {
 	assert.equal(report.results.length, expected.size);
 	assert.equal(timing.length, expected.size);
 	for (const row of report.results) {
+		const digest = expected.get(row.id);
 		assert(expected.delete(row.id));
 		assert.equal(row.site, row.id.slice(0, 3));
 		assert.equal(row.ordinal, Number(row.id.slice(3)));
@@ -49,18 +75,28 @@ export function verifySolarRelease(records: RecordRow[]) {
 				pair.biasWm2.every(Number.isFinite),
 		);
 		assert.equal(pair.biasWm2[1], row.biasWm2);
-		const [coords, ...observations] = readFileSync(
+		const station = readFileSync(
 			`benchmarks/fixtures/surfrad-${row.site}23${row.ordinal}.txt`,
 			"utf8",
-		)
+		);
+		assert.equal(
+			createHash("sha256").update(station).digest("hex"),
+			digest,
+			"Station fixture changed: " + row.id,
+		);
+		const [coords, ...observations] = station
 			.trim()
 			.split("\n")
 			.map((line) => line.split(" ").map(Number));
 		assert.deepEqual(coords, [row.latitudeDeg, row.longitudeDeg]);
 		assert.equal(observations.length, 49);
-		assert(Array.isArray(pair.fluxWm2) && pair.fluxWm2.length === row.samples);
+
 		const minutes: number[] = [];
-		let sum = 0;
+		const offsets =
+			pair.protocol === "solar-timing-v2"
+				? [pair.minusFluxWm2, pair.fluxWm2, pair.plusFluxWm2]
+				: [pair.fluxWm2];
+		const sums = offsets.map(() => 0);
 		let absolute = 0;
 		for (const [i, fields] of observations.entries()) {
 			assert(fields.length === 8 && fields.every(Number.isFinite));
@@ -68,15 +104,23 @@ export function verifySolarRelease(records: RecordRow[]) {
 			const minute = h * 60 + m;
 			assert.equal(minute, row.startMinuteUTC + i * row.strideMinutes);
 			if (qg || qd || qf || Math.min(global, direct, diffuse) < 0) continue;
-			const flux: number = pair.fluxWm2[minutes.length];
-			assert(Number.isFinite(flux) && flux >= 0);
+			for (const [j, series] of offsets.entries()) {
+				assert(Array.isArray(series) && series.length === row.samples);
+				const flux = series[minutes.length];
+				assert(Number.isFinite(flux) && flux >= 0);
+				sums[j] += flux - global;
+				if (j === Math.floor(offsets.length / 2))
+					absolute += Math.abs(flux - global);
+			}
 			minutes.push(minute);
-			sum += flux - global;
-			absolute += Math.abs(flux - global);
 		}
 		assert.deepEqual(pair.minutesUTC, minutes);
 		assert.equal(minutes.length, row.samples);
-		assert.equal(row.biasWm2, sum / minutes.length, row.id + " bias");
+		assert.deepEqual(
+			sums.map((sum) => sum / minutes.length),
+			offsets.length === 1 ? [row.biasWm2] : pair.biasWm2,
+			row.id + " bias",
+		);
 		assert.equal(row.maeWm2, absolute / minutes.length, row.id + " MAE");
 		if (
 			Math.abs(row.biasWm2) > 20 ||
@@ -86,5 +130,9 @@ export function verifySolarRelease(records: RecordRow[]) {
 			failures.push(row.id);
 	}
 	assert.deepEqual(failures, [], "Failed solar cases: " + failures.join(", "));
+	assert(
+		timing.every((pair) => pair.protocol === "solar-timing-v2"),
+		"Incomplete timing evidence",
+	);
 	assert.equal(report.accepted, true);
 }

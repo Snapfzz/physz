@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { createValley } from "../packages/playground/world.ts";
+
 const { chromium } = createRequire(
 	resolve(process.env.PLAYWRIGHT_HOST!, "package.json"),
 )("playwright");
@@ -40,8 +42,8 @@ try {
 		{ timeout: 12000 },
 	);
 	await page.screenshot({ path: "dist/overview.png" });
-	if ((await page.locator("#focus option").count()) === 7) {
-		await page.selectOption("#focus", { index: 6 });
+	if ((await page.locator("#focus option").count()) === 8) {
+		await page.selectOption("#focus", { index: 7 });
 		await page.waitForTimeout(350);
 		await page.screenshot({ path: "dist/birch.png" });
 		await page.mouse.move(440, 330);
@@ -79,6 +81,7 @@ try {
 	);
 	assert.deepEqual(await page.locator("#files option").allTextContents(), [
 		"world.ts",
+		"viewer.ts",
 		"guided-bed.ts",
 	]);
 	assert.deepEqual(
@@ -87,10 +90,10 @@ try {
 				JSON.parse(document.getElementById("snapshot")!.textContent!),
 			),
 		),
-		["world.ts", "guided-bed.ts"],
+		["world.ts", "viewer.ts", "guided-bed.ts"],
 	);
 	const source = JSON.parse(await page.locator("#snapshot").textContent());
-	for (const name of ["world.ts", "guided-bed.ts"])
+	for (const name of ["world.ts", "viewer.ts", "guided-bed.ts"])
 		assert.equal(
 			source[name],
 			readFileSync("packages/playground/" + name, "utf8"),
@@ -112,11 +115,115 @@ try {
 	await page.waitForSelector(".view-lines .view-line");
 	await page.screenshot({ path: "dist/audit.png" });
 	await page.click("#source button");
-	for (const index of [1, 2, 3, 4, 0]) {
+	for (const index of [1, 2, 3, 4, 6, 0]) {
 		await page.selectOption("#focus", { index });
 		await page.waitForTimeout(320);
 		await page.screenshot({ path: "dist/cam" + index + ".png" });
 	}
+	await page.selectOption("#focus", { index: 1 });
+	const sampleWorld = createValley(true);
+	try {
+		const { frame } = sampleWorld.step({
+			wind: 1.5,
+			rain: 60,
+			heat: 3200,
+			actions: [],
+		});
+		const { arrivals } = frame.state.lake as { arrivals: number[] };
+		const expectedPoints = [];
+		for (let at = 6; at < arrivals.length; at += 8)
+			expectedPoints.push(...arrivals.slice(at, at + 3).map(Math.fround));
+		assert.equal(expectedPoints.length, 192);
+		const diagnostic = await page.evaluate(async () => {
+			const gl = WebGL2RenderingContext.prototype;
+			const { drawArrays } = gl;
+			let points: number[] = [];
+			let draws = 0;
+			const capture = async () => {
+				draws = 0;
+				await new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				);
+				return draws > 0;
+			};
+			try {
+				gl.drawArrays = new Proxy(drawArrays, {
+					apply(target, self, args) {
+						if (args[0] === gl.POINTS && args[2] === 64) {
+							draws++;
+							const ctx: WebGL2RenderingContext = self;
+							const index = ctx.getAttribLocation(
+								ctx.getParameter(gl.CURRENT_PROGRAM),
+								"position",
+							);
+							const buffer = ctx.getVertexAttrib(
+								index,
+								gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING,
+							);
+							const before = ctx.getParameter(gl.COPY_READ_BUFFER_BINDING);
+							const data = new Float32Array(192);
+							ctx.bindBuffer(gl.COPY_READ_BUFFER, buffer);
+							try {
+								ctx.getBufferSubData(gl.COPY_READ_BUFFER, 0, data);
+							} finally {
+								ctx.bindBuffer(gl.COPY_READ_BUFFER, before);
+							}
+							points = Array.from(data);
+						}
+						return Reflect.apply(target, self, args);
+					},
+				});
+				const mode = document.querySelector<HTMLSelectElement>("#view")!;
+				const rain = document.querySelector<HTMLInputElement>("#rain")!;
+				const step = document.getElementById("step")!;
+				rain.value = "60";
+				step.click();
+				const cinematic = await capture();
+				mode.value = "Contact";
+				mode.dispatchEvent(new Event("change"));
+				const wet = await capture();
+				rain.value = "0";
+				step.click();
+				const dry = await capture();
+				return { points, cinematic, wet, dry };
+			} finally {
+				gl.drawArrays = drawArrays;
+			}
+		});
+		assert.deepEqual(diagnostic, {
+			points: expectedPoints,
+			cinematic: false,
+			wet: true,
+			dry: false,
+		});
+	} finally {
+		sampleWorld.dispose();
+	}
+	await page.selectOption("#view", "Cinematic");
+	await page.click("#reset");
+	await page.selectOption("#focus", { index: 6 });
+	await page.screenshot({ path: "dist/runoff-dry.png" });
+	await page.evaluate(() => {
+		(document.getElementById("rain") as HTMLInputElement).value = "90";
+		for (let i = 0; i < 600; i++) document.getElementById("step")!.click();
+	});
+	assert.match(await page.innerText("#soilOut"), /12% · 0\.147 mm film/);
+	await page.screenshot({ path: "dist/runoff.png" });
+	for (const [steps, name, reading] of [
+		[300, "draining", "18% · 0.095 mm film · 0.0041 L/s"],
+		[900, "retained", "30% · 0.000 mm film · 0.0000 L/s"],
+	] as const) {
+		await page.evaluate((count: number) => {
+			const rain = document.getElementById("rain") as HTMLInputElement;
+			rain.value = "0";
+			rain.dispatchEvent(new Event("input"));
+			for (let i = 0; i < count; i++) document.getElementById("step")!.click();
+		}, steps);
+		assert.equal(await page.innerText("#soilOut"), reading);
+		await page.screenshot({ path: `dist/runoff-${name}.png` });
+	}
+	await page.click("#reset");
+	await page.selectOption("#focus", { index: 0 });
 	await page.evaluate(() => {
 		const click = (id: string) => document.getElementById(id)!.click();
 		const rain = document.getElementById("rain") as HTMLInputElement;
@@ -125,8 +232,9 @@ try {
 		for (let i = 0; i < 15; i++) click("step");
 	});
 	const snapshot = () =>
-		page.locator(".panel,#results,#clock").allTextContents();
+		page.locator(".panel,#results,#clock,#soilOut").allTextContents();
 	const first = await snapshot();
+	assert.match(await page.innerText("#soilOut"), /0\.002 mm film/);
 	console.log(first);
 	await page.click("#replay");
 	await page.waitForFunction(
@@ -138,6 +246,180 @@ try {
 	assert.deepEqual(await snapshot(), first);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.screenshot({ path: "dist/mobile.png", fullPage: true });
+	await page.evaluate(() => {
+		const rain = document.getElementById("rain") as HTMLInputElement;
+		rain.min = "-60";
+		rain.value = "-60";
+		document.getElementById("step")!.click();
+	});
+	assert.ok(await page.textContent("#error"));
+	assert.deepEqual(await snapshot(), first);
+	await page.click("#replay");
+	await page.waitForFunction(
+		() => document.querySelector("#live")?.textContent === "PAUSED",
+	);
+	assert.equal(await page.textContent("#error"), "");
+	assert.deepEqual(await snapshot(), first);
+	// Fail precisely at frame publication after both private handles advanced.
+	// Keep fault injection in the browser test, outside the shipped SDK.
+	const recovered = await page.evaluate(() => {
+		const click = (id: string) => document.getElementById(id)!.click();
+		const rain = document.getElementById("rain") as HTMLInputElement;
+		rain.value = "60";
+		const freeze = Object.freeze;
+		let injected = false;
+		try {
+			Object.freeze = new Proxy(freeze, {
+				apply(target, self, args) {
+					const candidate = args[0];
+					if (
+						!injected &&
+						candidate?.tick === 16 &&
+						candidate.state?.motion?.point &&
+						Array.isArray(candidate.events)
+					) {
+						injected = true;
+						throw Error("Injected publication fault");
+					}
+					return Reflect.apply(target, self, args);
+				},
+			});
+			click("throw");
+			click("hit");
+			click("step");
+		} finally {
+			Object.freeze = freeze;
+		}
+		return injected;
+	});
+	assert.equal(recovered, true);
+	assert.match(await page.textContent("#error"), /Fault in commit at tick 16/);
+	assert.deepEqual(await snapshot(), first);
+	const consistent = await page.evaluate(() => {
+		const click = (id: string) => document.getElementById(id)!.click();
+		const frames: string[] = [];
+		const freeze = Object.freeze;
+		try {
+			Object.freeze = new Proxy(freeze, {
+				apply(target, self, args) {
+					const candidate = args[0];
+					if (
+						candidate?.tick === 16 &&
+						candidate.state?.motion?.point &&
+						Array.isArray(candidate.events)
+					)
+						frames.push(JSON.stringify(candidate));
+					return Reflect.apply(target, self, args);
+				},
+			});
+			click("step");
+			click("replay");
+			for (let i = 0; i < 16; i++) click("step");
+		} finally {
+			Object.freeze = freeze;
+		}
+		return frames.length === 2 && frames[0] === frames[1];
+	});
+	assert.equal(
+		consistent,
+		true,
+		"Recovered frame differs from uninterrupted replay",
+	);
+	assert.equal(await page.textContent("#error"), "");
+	assert.match((await snapshot()).join(" "), /TICK 16 /);
+	const actions = ["throw", "drop", "hit", "gust"];
+	const rainRates = [0, 0, 60, 60, 90, 90, 0, 0, 30, 30, 0, 0];
+	const reference = createValley(true);
+	const expected: string[] = [];
+	try {
+		for (let i = 0; i < 12; i++)
+			expected.push(
+				JSON.stringify(
+					reference.step({
+						rain: rainRates[i],
+						wind: 1.5,
+						heat: 3200,
+						actions: i === 0 ? actions : [],
+					}).frame,
+				),
+			);
+	} finally {
+		reference.dispose();
+	}
+	await page.addInitScript(() => {
+		let callbacks: FrameRequestCallback[] = [];
+		window.requestAnimationFrame = (callback) => callbacks.push(callback);
+		Object.assign(window, {
+			driveFrame: (now: number) => {
+				const batch = callbacks;
+				callbacks = [];
+				for (const callback of batch) callback(now);
+			},
+		});
+	});
+	await page.reload();
+	await page.waitForFunction(
+		() => document.querySelector("#live")?.textContent === "PAUSED",
+		null,
+		{ polling: 50 },
+	);
+	for (const rate of [30, 60, 120]) {
+		const frames: string[] = await page.evaluate(
+			({
+				rate,
+				actions,
+				rainRates,
+			}: {
+				rate: number;
+				actions: string[];
+				rainRates: number[];
+			}) => {
+				const drive = (
+					window as unknown as { driveFrame: (ms: number) => void }
+				).driveFrame;
+				const click = (id: string) => document.getElementById(id)!.click();
+				click("reset");
+				const start = rate * 1000;
+				drive(start);
+				const rain = document.getElementById("rain") as HTMLInputElement;
+				const frames: string[] = [];
+				const freeze = Object.freeze;
+				try {
+					Object.freeze = new Proxy(freeze, {
+						apply(target, self, args) {
+							const candidate = args[0];
+							if (
+								candidate?.state?.motion?.point &&
+								Array.isArray(candidate.events)
+							)
+								frames.push(JSON.stringify(candidate));
+							return Reflect.apply(target, self, args);
+						},
+					});
+					for (const action of actions) click(action);
+					for (let i = 1; i <= rate / 5; i++) {
+						rain.value = String(rainRates[frames.length]);
+						drive(start + (i * 1000) / rate);
+						if (frames.length !== Math.floor((i * 60) / rate))
+							throw Error(
+								"Tick count mismatch on render " + i + " at " + rate + " fps",
+							);
+					}
+				} finally {
+					Object.freeze = freeze;
+				}
+				return frames;
+			},
+			{ rate, actions, rainRates },
+		);
+		assert.equal(frames.length, expected.length, "ticks at " + rate + " fps");
+		for (const [i, frame] of frames.entries())
+			assert.ok(
+				frame === expected[i],
+				"frame mismatch at " + rate + " fps, tick " + (i + 1),
+			);
+		console.log(rate, "fps matched", frames.length, "headless frames");
+	}
 	assert.deepEqual(errors, []);
 } finally {
 	await browser.close();

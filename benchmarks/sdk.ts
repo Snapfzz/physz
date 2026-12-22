@@ -14,6 +14,33 @@ await assert.rejects(initializeThermal(controller.signal));
 await assert.rejects(initializeThermal(undefined, new Uint8Array()));
 const heat = await initializeThermal();
 const sdk = await initialize();
+for (const runtime of [heat, sdk]) {
+	for (const blank of ["\u0085", "\ufeff", " \u0085\ufeff\t"]) {
+		assert.throws(
+			() => runtime.create(json.replace('"ab"', JSON.stringify(blank))),
+			/InvalidValue at modules\[0\]\.links\[0\]\.id/,
+		);
+	}
+	const id = "\u0085ab\ufeff";
+	const padded = runtime.create(json.replace('"ab"', JSON.stringify(id)));
+	try {
+		padded.enqueue({ tick: 1, link: id, kind: "contact", value: false });
+		padded.step();
+		assert.deepEqual([...padded.readState().temperaturesK], [350, 250]);
+		assert.equal(padded.recording().commands[0].link, id);
+	} finally {
+		padded.dispose();
+	}
+}
+const zero = heat.create(
+	json.replace('"temperatureK": 250', '"temperatureK": 0'),
+);
+try {
+	zero.step();
+	assert.equal(zero.entropyProductionJPerK(), undefined);
+} finally {
+	zero.dispose();
+}
 const pair = [heat.create(json), sdk.create(json)];
 try {
 	for (const w of pair)
@@ -66,11 +93,20 @@ replay.onEvent((e) => received.push(e));
 for (let i = 0; i < record.tick; i++) replay.step();
 assert.deepEqual(received, events);
 assert.deepEqual(replay.readState(), world.readState());
+const entropy = world.entropyProductionJPerK();
+const [hot, cold] = world.readState().temperaturesK;
+assert.ok(entropy !== undefined && entropy > 0);
+assert.ok(
+	Math.abs(entropy - 100 * Math.log((hot * cold) / (350 * 250))) < 1e-12,
+);
+assert.equal(replay.entropyProductionJPerK(), entropy);
 world.reset();
 assert.equal(world.readState().tick, 0);
+assert.equal(world.entropyProductionJPerK(), 0);
 world.dispose();
 world.dispose();
 assert.throws(() => world.step());
+assert.throws(() => world.entropyProductionJPerK());
 replay.dispose();
 console.log("SDK lifecycle, memory growth and replay passed");
 
@@ -101,11 +137,111 @@ for (const axis of ["Y", "Z"] as const) {
 	assert.equal(to.position.length(), 4);
 }
 
+// A host may expose live controls through getters. Read them once at enqueue.
+for (const runtime of [heat, sdk]) {
+	const source = runtime.create(json);
+	const restored = runtime.create(json);
+	try {
+		let contactReads = 0,
+			conductanceReads = 0;
+		source.enqueue({
+			tick: 1,
+			link: "ab",
+			kind: "contact",
+			get value() {
+				return ++contactReads !== 1;
+			},
+		});
+		source.enqueue({
+			tick: 2,
+			link: "ab",
+			kind: "conductance",
+			get value() {
+				return 5 * ++conductanceReads;
+			},
+		});
+		source.enqueue({ tick: 2, link: "ab", kind: "contact", value: true });
+		assert.throws(() =>
+			source.enqueue({
+				tick: 3,
+				link: "missing",
+				kind: "contact",
+				value: false,
+			}),
+		);
+		const saved = JSON.parse(JSON.stringify(source.recording()));
+		assert.equal(saved.commands.length, 3);
+		for (const command of saved.commands) restored.enqueue(command);
+		for (let tick = 1; tick <= 2; tick++) {
+			source.step();
+			restored.step();
+			assert.deepEqual(restored.readState(), source.readState());
+		}
+		assert.deepEqual([contactReads, conductanceReads], [1, 1]);
+		assert.deepEqual(restored.recording(), source.recording());
+	} finally {
+		source.dispose();
+		restored.dispose();
+	}
+}
+const listenerFailure = new Error("observer failed");
+for (const runtime of [heat, sdk]) {
+	const fixed = runtime.create(json);
+	try {
+		fixed.onEvent(() => {
+			throw listenerFailure;
+		});
+		fixed.enqueue({ tick: 1, link: "ab", kind: "contact", value: false });
+		assert.throws(
+			() => fixed.step(),
+			(e: unknown) => e === listenerFailure,
+		);
+		fixed.step();
+		assert.equal(fixed.readState().tick, 2);
+	} finally {
+		fixed.dispose();
+	}
+	const observed = runtime.create(json, 4);
+	const control = runtime.create(json, 4);
+	try {
+		const seen: number[] = [];
+		const unsubscribe = observed.onEvent(() => {
+			throw listenerFailure;
+		});
+		observed.onEvent((event) => seen.push(event.tick));
+		for (const w of [observed, control]) {
+			for (const tick of [1, 2, 3])
+				w.enqueue({ tick, link: "ab", kind: "contact", value: tick === 2 });
+		}
+		control.advance(2 / 60);
+		assert.throws(
+			() => observed.advance(2 / 60),
+			(error: unknown) =>
+				error instanceof AggregateError &&
+				error.errors.length === 2 &&
+				error.errors.every((e) => e === listenerFailure),
+		);
+		assert.deepEqual(seen, [1, 2]);
+		assert.deepEqual(observed.readState(), control.readState());
+		assert.deepEqual(observed.recording(), control.recording());
+		unsubscribe();
+		observed.advance(1 / 60);
+		control.advance(1 / 60);
+		assert.deepEqual(seen, [1, 2, 3]);
+		assert.deepEqual(observed.readState(), control.readState());
+	} finally {
+		observed.dispose();
+		control.dispose();
+	}
+}
 const broken = sdk.create(
 	json.replaceAll('"heatCapacityJPerK": 100', '"heatCapacityJPerK": 0.000001'),
 	4,
 );
 const commits: number[] = [];
+broken.onEvent(() => {
+	throw listenerFailure;
+});
 broken.onEvent((event) => commits.push(event.tick));
 broken.enqueue({ tick: 1, link: "ab", kind: "contact", value: true });
 broken.enqueue({
@@ -114,7 +250,14 @@ broken.enqueue({
 	kind: "conductance",
 	value: Number.MAX_VALUE,
 });
-assert.throws(() => broken.advance(2 / 60));
+assert.throws(
+	() => broken.advance(2 / 60),
+	(error: unknown) =>
+		error instanceof AggregateError &&
+		error.errors.length === 2 &&
+		String(error.errors[0]).includes("SolverFailure at tick 2") &&
+		error.errors[1] === listenerFailure,
+);
 assert.deepEqual(commits, [1]);
 assert.equal(broken.readState().tick, 1);
 broken.dispose();
@@ -254,6 +397,58 @@ const singleSource = readFileSync(
 	"benchmarks/fixtures/single-body.json",
 	"utf8",
 );
+for (const initializer of [heat, sdk]) {
+	const input = JSON.parse(singleSource);
+	for (const hz of [1, 3600, 3601, 0xffffffff]) {
+		for (const upAxis of ["Y", "Z"]) {
+			const source = JSON.stringify({ ...input, hz, upAxis });
+			const fixed = initializer.create(source);
+			try {
+				assert.throws(() => fixed.advance(0));
+				assert.equal(fixed.readState().tick, 0);
+				fixed.step();
+				assert.equal(fixed.readState().tick, 1);
+				assert.deepEqual([...fixed.readState().temperaturesK], [293.15]);
+			} finally {
+				fixed.dispose();
+			}
+		}
+	}
+	for (const hz of [0, 1.5, 0x100000000]) {
+		assert.throws(
+			() => initializer.create(JSON.stringify({ ...input, hz })),
+			/at hz/,
+		);
+	}
+	for (const key of ["type", "bodies", "links"]) {
+		const invalid = JSON.parse(singleSource);
+		delete invalid.modules[0][key];
+		assert.throws(
+			() => initializer.create(JSON.stringify(invalid)),
+			(e: Error) => e.message.endsWith("at modules[0]." + key),
+		);
+	}
+	for (const limit of [-1, 0.5, 3601, Number.NaN]) {
+		assert.throws(() => initializer.create(singleSource, limit), RangeError);
+	}
+	const elapsed = initializer.create(singleSource, 2);
+	try {
+		assert.throws(() => elapsed.step());
+		assert.throws(() => elapsed.advance(-1));
+		assert.throws(() => elapsed.advance(2 ** 53 / 60));
+		assert.equal(elapsed.advance(0.5 / 60), 0);
+		assert.equal(elapsed.readState().tick, 0);
+		elapsed.pause(true);
+		assert.equal(elapsed.advance(1), 0);
+		elapsed.pause(false);
+		assert.equal(elapsed.advance(3 / 60), 1 / 60);
+		assert.equal(elapsed.readState().tick, 2);
+		assert.equal(elapsed.advance(0.5 / 60), 0);
+		assert.equal(elapsed.readState().tick, 3);
+	} finally {
+		elapsed.dispose();
+	}
+}
 const single = sdk.create(singleSource);
 try {
 	for (let tick = 0; tick < 300; tick++) single.step();

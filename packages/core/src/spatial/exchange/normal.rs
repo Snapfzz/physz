@@ -18,6 +18,19 @@ pub struct IslandBudget {
 }
 
 impl SphereState {
+    fn advance(&mut self, hz: u32, acceleration_y: f64) -> Option<()> {
+        let mut row = [0.; 13];
+        row[..3].copy_from_slice(&self.sphere[..3]);
+        row[3..6].copy_from_slice(&self.velocity_mps);
+        row[9] = 1.;
+        let moved = crate::flight::step(row, acceleration_y, hz)?;
+        self.velocity_mps.copy_from_slice(&moved[3..6]);
+        self.sphere[..3].copy_from_slice(&moved[..3]);
+        if !self.valid() {
+            return None;
+        }
+        Some(())
+    }
     fn valid(&self) -> bool {
         !invalid_sphere(&self.sphere)
             && self.mass_kg.is_normal()
@@ -56,12 +69,21 @@ fn unresolved(velocities: &[Vector], contacts: &[Constraint], tolerance_mps: f64
     })
 }
 
-fn project(velocities: &mut [Vector], masses: &[f64], contacts: &mut [Constraint]) -> Option<()> {
+fn relaxation(sweep: u32) -> f64 {
+    if sweep < 128 { 1. } else { 1.75 }
+}
+
+fn project(
+    relaxation: f64,
+    velocities: &mut [Vector],
+    masses: &[f64],
+    contacts: &mut [Constraint],
+) -> Option<()> {
     for c in contacts {
         let [a, b] = c.rows;
         let vn = speed(velocities[a], velocities[b], c.normal);
         let inv = c.inv;
-        let trial = c.lambda - vn / inv;
+        let trial = c.lambda - relaxation * (vn / inv);
         if !trial.is_finite() || !inv.is_finite() {
             return None;
         }
@@ -97,6 +119,25 @@ impl ContactExchange {
         if !tail.is_empty() || rows.is_empty() {
             return None;
         }
+        if rows.len() >= 3 && rows[0][5] > 0. && rows.iter().all(|r| r[3..6] == rows[0][3..6]) {
+            let mut order: Vec<_> = (0..rows.len()).collect();
+            order.sort_unstable_by(|&i, &j| rows[i][2].total_cmp(&rows[j][2]));
+            if order
+                .windows(2)
+                .all(|p| rows[p[1]][2] - rows[p[0]][2] == 2. * rows[0][5])
+            {
+                return step_chain(rows, &order, hz, limit, acceleration_y);
+            }
+        }
+        Self::step_general(rows, hz, limit, acceleration_y)
+    }
+
+    fn step_general(
+        rows: &mut [[f64; 10]],
+        hz: u32,
+        limit: u32,
+        acceleration_y: f64,
+    ) -> Option<()> {
         let mut bodies = BTreeMap::new();
         let mut owners = BTreeMap::new();
         for &[id, owner, x, y, z, r, mass_kg, vx, vy, vz] in rows.iter() {
@@ -271,7 +312,7 @@ impl ContactExchange {
                         lambda: 0.,
                         slot: 0,
                     }];
-                    project(&mut velocities, &masses, &mut one)?;
+                    project(1., &mut velocities, &masses, &mut one)?;
                     if !unresolved(&velocities, &one, tolerance_mps) {
                         // One sweep updates velocity by exactly the delivered impulse / mass.
                         let j = one[0].normal.map(|n| -n * one[0].lambda);
@@ -369,16 +410,7 @@ impl ContactExchange {
             }
         }
         for body in next.values_mut() {
-            let mut row = [0.; 13];
-            row[..3].copy_from_slice(&body.sphere[..3]);
-            row[3..6].copy_from_slice(&body.velocity_mps);
-            row[9] = 1.;
-            let moved = crate::flight::step(row, acceleration_y, hz)?;
-            body.velocity_mps.copy_from_slice(&moved[3..6]);
-            body.sphere[..3].copy_from_slice(&moved[..3]);
-            if !body.valid() {
-                return None;
-            }
+            body.advance(hz, acceleration_y)?;
         }
         Some(next)
     }
@@ -435,8 +467,9 @@ impl ContactExchange {
         if contacts.windows(2).any(|w| w[0].pair == w[1].pair) {
             return None;
         }
-        for _ in 0..sweeps {
-            project(&mut velocities, &masses, &mut contacts)?;
+        for sweep in 0..sweeps {
+            let relaxation = relaxation(sweep);
+            project(relaxation, &mut velocities, &masses, &mut contacts)?;
             if unresolved(&velocities, &contacts, tolerance_mps) {
                 continue;
             }
@@ -778,3 +811,206 @@ fn isolated_pair_matches_seam_reduction() {
     bodies.get_mut(&2).unwrap().sphere = [0., 0., 0., 3.];
     assert!(ContactExchange::solve_islands(4, &bodies, &owners, 1, 32, 1e-9, 2).is_none());
 }
+
+/// One committed generation inventory. Pages are addressed by worker ID.
+/// The directory is supplied independently so missing entire pages are detected.
+pub type SpherePages = BTreeMap<u32, BTreeMap<u32, SphereState>>;
+
+impl ContactExchange {
+    /// Solve all resident pages together, then migrate the integrated bodies.
+    /// The host may release the old pages only after successful publication.
+    pub fn step_pages(
+        tick: u64,
+        hz: u32,
+        pages: &SpherePages,
+        directory: &BTreeMap<u32, u32>,
+        budget: IslandBudget,
+        mut destination: impl FnMut(u32, &SphereState) -> Option<u32>,
+    ) -> Option<SpherePages> {
+        let mut bodies = BTreeMap::new();
+        for (&worker, page) in pages {
+            if page.is_empty() {
+                return None;
+            }
+            for (&id, &body) in page {
+                if directory.get(&id) != Some(&worker) {
+                    return None;
+                }
+                bodies.insert(id, body);
+            }
+        }
+        let next = Self::step_islands(tick, hz, &bodies, directory, budget)?;
+        let mut output = SpherePages::new();
+        for (id, body) in next {
+            output
+                .entry(destination(id, &body)?)
+                .or_default()
+                .insert(id, body);
+        }
+        Some(output)
+    }
+}
+
+#[test]
+fn migrate_contact_pages() {
+    let ball = |x, v| SphereState {
+        sphere: [x, 0., 0., 1.],
+        mass_kg: 1.,
+        velocity_mps: [v, 0., 0.],
+    };
+    let original = SpherePages::from([
+        (10, BTreeMap::from([(1, ball(-1., 4.))])),
+        (20, BTreeMap::from([(2, ball(1., 0.))])),
+    ]);
+    let directory = BTreeMap::from([(1, 10), (2, 20)]);
+    let budget = IslandBudget {
+        max_pairs: 1,
+        max_sweeps: 8,
+        tolerance_mps: 1e-12,
+        max_threads: 2,
+    };
+    let step = ContactExchange::step_pages;
+    let route = |_: u32, b: &SphereState| Some(if b.sphere[0] >= 0. { 20 } else { 10 });
+    let mut pages = original.clone();
+    pages.remove(&10);
+    assert!(step(0, 1, &pages, &directory, budget, route).is_none());
+    pages.insert(10, original[&10].clone());
+    assert!(
+        ContactExchange::step_pages(0, 1, &pages, &directory, budget, |id, _| (id == 1)
+            .then_some(20))
+        .is_none()
+    );
+    assert_eq!(pages, original);
+    pages = step(0, 1, &pages, &directory, budget, route).unwrap();
+    assert!(!pages.contains_key(&10));
+    assert_eq!(
+        pages[&20],
+        BTreeMap::from([(1, ball(1., 2.)), (2, ball(3., 2.))])
+    );
+    assert!(step(1, 1, &pages, &directory, budget, route).is_none());
+    let reloaded = step(
+        1,
+        1,
+        &pages,
+        &BTreeMap::from([(1, 20), (2, 20)]),
+        budget,
+        route,
+    )
+    .unwrap();
+    assert_eq!(
+        reloaded[&20],
+        BTreeMap::from([(1, ball(3., 2.)), (2, ball(5., 2.))])
+    );
+}
+
+// For equal-radius spheres touching in increasing x order the contact
+// constraints are vx[i] <= vx[i+1]. Project by mass-weighted adjacent pooling.
+fn step_chain(
+    rows: &mut [[f64; 10]],
+    order: &[usize],
+    hz: u32,
+    limit: u32,
+    gravity: f64,
+) -> Option<()> {
+    if limit > u32::MAX / 2 || rows.len() - 1 > limit as usize {
+        return None;
+    }
+    let mut ids = Vec::with_capacity(rows.len());
+    let mut blocks: Vec<(usize, f64, f64)> = Vec::new();
+    let mut next = Vec::with_capacity(rows.len());
+    for (i, &index) in order.iter().enumerate() {
+        let [id, owner, x, y, z, r, m, v, u, w] = rows[index];
+        let body = SphereState {
+            sphere: [x, y, z, r],
+            mass_kg: m,
+            velocity_mps: [v, u, w],
+        };
+        if !body.valid()
+            || id <= 0.
+            || f64::from(id as u32) != id
+            || f64::from(owner as u32) != owner
+        {
+            return None;
+        }
+        ids.push(id as u32);
+        next.push(body);
+        let (mut mass, mut speed) = (m, v);
+        while let Some(&(_, left_mass, left_speed)) = blocks.last() {
+            if left_speed <= speed {
+                break;
+            }
+            blocks.pop();
+            let sum = left_mass + mass;
+            if !sum.is_finite() {
+                return None;
+            }
+            speed = if left_mass >= mass {
+                left_speed + (speed - left_speed) * (mass / sum)
+            } else {
+                speed + (left_speed - speed) * (left_mass / sum)
+            };
+            if !speed.is_finite() {
+                return None;
+            }
+            mass = sum;
+        }
+        blocks.push((i + 1, mass, speed));
+    }
+    ids.sort_unstable();
+    if ids.windows(2).any(|w| w[0] == w[1]) {
+        return None;
+    }
+    let mut start = 0;
+    for (end, _, speed) in blocks {
+        for b in &mut next[start..end] {
+            b.velocity_mps[0] = speed;
+            b.advance(hz, gravity)?;
+        }
+        start = end;
+    }
+    for (&index, b) in order.iter().zip(next) {
+        let row = &mut rows[index];
+        row[2..5].copy_from_slice(&b.sphere[..3]);
+        row[7..].copy_from_slice(&b.velocity_mps);
+    }
+    Some(())
+}
+
+#[test]
+fn chain_vs_general() {
+    for i in 0..81 {
+        let mut rows: Vec<_> = (0..4)
+            .map(|j| {
+                [
+                    1. + j as f64,
+                    0.,
+                    2. * j as f64,
+                    0.,
+                    0.,
+                    1.,
+                    1. + j as f64,
+                    ((i / 3_i32.pow(j)) % 3) as f64 - 1.,
+                    1.,
+                    0.,
+                ]
+            })
+            .collect();
+        let mut shuffled = rows.clone();
+        let mut other = rows.clone();
+        other.reverse();
+        ContactExchange::step_rows_accelerated(rows.as_flattened_mut(), 60, 3, -9.81).unwrap();
+        ContactExchange::step_general(&mut other, 60, 3, -9.81).unwrap();
+        other.reverse();
+        shuffled.swap(0, 2);
+        ContactExchange::step_rows_accelerated(shuffled.as_flattened_mut(), 60, 3, -9.81).unwrap();
+        shuffled.swap(0, 2);
+        assert_eq!(rows, shuffled);
+        for (a, b) in rows.as_flattened().iter().zip(other.as_flattened()) {
+            assert!((a - b).abs() < 1e-8);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "mixed.rs"]
+mod mixed;

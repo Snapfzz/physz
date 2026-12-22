@@ -1,0 +1,846 @@
+//! One fabric world. Owns topology, constraints, contacts, water and motion.
+//! SI units throughout. Hosts supply pins, wind, one sphere and exposure.
+use physz_core::fabric::{norm, predict, velocity};
+use physz_core::{mass::cloth_mass, spatial};
+use std::collections::HashMap;
+
+type Vec3 = [f64; 3];
+type Bins = HashMap<[i64; 3], Vec<usize>>;
+
+/// kg/m², stretch, shear, bend, damping /s, friction, water capacity kg/kg.
+/// Illustrative presets. Not measured fabric.
+pub const FABRICS: [[f64; 7]; 4] = [
+    [0.18, 0.84, 0.5, 0.09, 1.4, 0.4, 0.65],
+    [0.08, 0.72, 0.42, 0.035, 0.9, 0.24, 0.3],
+    [0.42, 0.92, 0.7, 0.22, 1.8, 0.52, 0.8],
+    [0.8, 0.96, 0.76, 0.38, 2.1, 0.61, 0.18],
+];
+/// End-of-substep clearance for face interiors, revision 22.
+pub const PROJECT_SURFACE: u32 = 1;
+/// Report depth of nonadjacent vertices against faces.
+pub const MEASURE_SELF: u32 = 2;
+/// Sweep free vertices against translating, fully pinned faces.
+pub const SWEEP_PINNED: u32 = 4;
+/// Same sweep with rounded edges.
+pub const SWEEP_ROUNDED: u32 = 8;
+
+const ITERATIONS: usize = 4;
+const NOTICEABLE: f64 = 1e-6;
+
+struct Mesh {
+    rest: Vec<Vec3>,
+    triangles: Vec<[usize; 3]>,
+    pins: Vec<usize>,
+    pinned: Vec<bool>,
+    seams: Vec<[usize; 2]>,
+    adjacent: Vec<Vec<usize>>,
+    /// a, b, rest length, stiffness.
+    constraints: Vec<f64>,
+    anchors: Vec<f64>,
+    inverse: Vec<f64>,
+    faces: Vec<f64>,
+    fixed: Vec<[usize; 3]>,
+    fabric: [f64; 7],
+    dry: f64,
+    gravity: f64,
+    thickness: f64,
+    substeps: u32,
+    flags: u32,
+}
+
+#[derive(Clone)]
+struct Pose {
+    wind: Option<Vec3>,
+    pins: Vec<Vec3>,
+    sphere: Option<(Vec3, f64)>,
+}
+
+#[derive(Clone)]
+struct State {
+    positions: Vec<Vec3>,
+    velocity: Vec<Vec3>,
+    pose: Pose,
+    /// Pose staged for the next step.
+    next: Pose,
+    load: [f64; 2],
+    /// Retained, absorbed, evaporated, runoff kg, temperature C, unused J.
+    water: [f64; 6],
+    /// Sphere sweep before the current positions: radii, center, relative xyz.
+    sweep: [f64; 5],
+    before: Vec<f64>,
+    report: Report,
+}
+
+/// Committed diagnostics. Lengths in metres, durations in seconds.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Report {
+    pub max_strain: f64,
+    pub pin_error: f64,
+    pub seam_gap: f64,
+    pub self_depth: f64,
+    pub self_surface_depth: f64,
+    pub depth: f64,
+    pub surface_depth: f64,
+    pub self_surface_seconds: f64,
+    pub surface_seconds: f64,
+    pub sphere_seconds: f64,
+    pub self_seconds: f64,
+    pub overlap_seconds: f64,
+}
+
+/// Rest sheet and solver settings for [`Cloth::new`].
+pub struct Pattern<'a> {
+    pub fabric: [f64; 7],
+    pub gravity: f64,
+    pub thickness: f64,
+    pub substeps: u32,
+    pub flags: u32,
+    /// xyz per vertex.
+    pub positions: &'a [f64],
+    pub triangles: &'a [u32],
+    pub pins: &'a [u32],
+    /// Vertex pairs held at zero distance.
+    pub seams: &'a [u32],
+}
+
+pub struct Cloth {
+    mesh: Mesh,
+    state: State,
+}
+
+fn sub(a: Vec3, b: Vec3) -> Vec3 {
+    std::array::from_fn(|k| a[k] - b[k])
+}
+fn shift(a: &mut Vec3, v: Vec3, t: f64) {
+    for k in 0..3 {
+        a[k] += v[k] * t;
+    }
+}
+fn unpack(rows: &[f64]) -> Vec<Vec3> {
+    rows.as_chunks::<3>().0.to_vec()
+}
+fn floats<'a>(ids: impl IntoIterator<Item = &'a [usize; 3]>) -> impl Iterator<Item = f64> {
+    ids.into_iter().flatten().map(|&i| i as f64)
+}
+
+impl Mesh {
+    fn new(p: &Pattern) -> Option<Self> {
+        let n = p.positions.len() / 3;
+        let index = |i: &u32| (*i as usize) < n;
+        if !p.positions.len().is_multiple_of(3)
+            || !(3..=4225).contains(&n)
+            || p.triangles.is_empty()
+            || !p.triangles.len().is_multiple_of(3)
+            || p.triangles.len() > 3 * 8192
+            || !p.seams.len().is_multiple_of(2)
+            || !p.positions.iter().chain(&p.fabric).all(|x| x.is_finite())
+            || !p.gravity.is_finite()
+            || !p.thickness.is_finite()
+            || p.thickness <= 0.
+            || !(1..=16).contains(&p.substeps)
+            || ![p.triangles, p.pins, p.seams]
+                .iter()
+                .all(|ids| ids.iter().all(index))
+        {
+            return None;
+        }
+        let rest = unpack(p.positions);
+        let pins: Vec<usize> = p.pins.iter().map(|&i| i as usize).collect();
+        let mut pinned = vec![false; n];
+        for &i in &pins {
+            if std::mem::replace(&mut pinned[i], true) {
+                return None;
+            }
+        }
+        // Normalize the mesh before mass, constraints and replay.
+        let mut packed = vec![p.fabric[0], n as f64];
+        packed.extend(p.positions);
+        packed.extend(p.triangles.iter().map(|&i| f64::from(i)));
+        let packed = cloth_mass(&packed)?;
+        let (mass, ordered) = packed[1..].split_at(n);
+        let triangles: Vec<[usize; 3]> = ordered
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|t| t.map(|i| i as usize))
+            .collect();
+        let mut mesh = Self {
+            adjacent: vec![Vec::new(); n],
+            constraints: Vec::new(),
+            anchors: Vec::with_capacity(2 * n),
+            inverse: mass
+                .iter()
+                .zip(&pinned)
+                .map(|(m, &pin)| if pin { 0. } else { 1. / m })
+                .collect(),
+            faces: floats(&triangles).collect(),
+            fixed: Vec::new(),
+            seams: p
+                .seams
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|s| s.map(|i| i as usize))
+                .collect(),
+            dry: packed[0],
+            fabric: p.fabric,
+            gravity: p.gravity,
+            thickness: p.thickness,
+            substeps: p.substeps,
+            flags: p.flags,
+            rest,
+            triangles,
+            pins,
+            pinned,
+        };
+        let [_, stretch, shear, bend, ..] = p.fabric;
+        // Opposite vertex of an edge seen once, None after its second face.
+        let mut edges: HashMap<[usize; 2], Option<usize>> = HashMap::new();
+        for t in 0..mesh.triangles.len() {
+            let [a, b, c] = mesh.triangles[t];
+            for [i, j, k] in [[a, b, c], [b, c, a], [c, a, b]] {
+                let key = [i.min(j), i.max(j)];
+                match edges.get(&key).copied() {
+                    None => {
+                        let delta = sub(mesh.rest[i], mesh.rest[j]);
+                        let diagonal = delta.iter().filter(|x| x.abs() > 1e-9).count() > 1;
+                        mesh.connect(i, j, norm(delta)?, if diagonal { shear } else { stretch });
+                        edges.insert(key, Some(k));
+                    }
+                    Some(Some(other)) => {
+                        let span = norm(sub(mesh.rest[k], mesh.rest[other]))?;
+                        mesh.connect(k, other, span, bend);
+                        edges.insert(key, None);
+                    }
+                    Some(None) => return None,
+                }
+            }
+        }
+        for s in 0..mesh.seams.len() {
+            let [a, b] = mesh.seams[s];
+            if a == b || mesh.adjacent[a].contains(&b) {
+                return None;
+            }
+            mesh.connect(a, b, 0., 1.);
+        }
+        // A path along mesh edges bounds extension without pulling folded
+        // layers together.
+        let mut anchor: Vec<Option<usize>> = (0..n).map(|i| mesh.pinned[i].then_some(i)).collect();
+        let mut reach = vec![0.; n];
+        let mut queue = mesh.pins.clone();
+        let mut head = 0;
+        while let Some(&i) = queue.get(head) {
+            head += 1;
+            for &j in &mesh.adjacent[i] {
+                if anchor[j].is_some() || !edges.contains_key(&[i.min(j), i.max(j)]) {
+                    continue;
+                }
+                anchor[j] = anchor[i];
+                reach[j] = reach[i] + norm(sub(mesh.rest[i], mesh.rest[j]))?;
+                queue.push(j);
+            }
+        }
+        for i in 0..n {
+            let bound = anchor[i].filter(|_| !mesh.pinned[i]);
+            mesh.anchors
+                .extend([bound.map_or(-1., |a| a as f64), reach[i]]);
+        }
+        if mesh.flags & (SWEEP_PINNED | SWEEP_ROUNDED) != 0 {
+            mesh.flags |= MEASURE_SELF;
+            mesh.fixed = mesh
+                .triangles
+                .iter()
+                .filter(|t| t.iter().all(|&i| mesh.pinned[i]))
+                .copied()
+                .collect();
+        }
+        Some(mesh)
+    }
+
+    fn connect(&mut self, a: usize, b: usize, rest: f64, stiffness: f64) {
+        self.constraints
+            .extend([a as f64, b as f64, rest, stiffness]);
+        for (i, j) in [(a, b), (b, a)] {
+            if !self.adjacent[i].contains(&j) {
+                self.adjacent[i].push(j);
+            }
+        }
+    }
+
+    /// Visit nonadjacent pairs in neighbouring cells, in insertion order.
+    fn close_pairs(
+        &self,
+        positions: &mut [Vec3],
+        mut visit: impl FnMut(&mut [Vec3], usize, usize, f64) -> Option<()>,
+    ) -> Option<()> {
+        let size = 2. * self.thickness;
+        let mut bins = Bins::new();
+        for i in 0..positions.len() {
+            let cell = positions[i].map(|x| (x / size).floor() as i64);
+            for u in -1..=1 {
+                for v in -1..=1 {
+                    for w in -1..=1 {
+                        let Some(near) = bins.get(&[cell[0] + u, cell[1] + v, cell[2] + w]) else {
+                            continue;
+                        };
+                        for &j in near {
+                            if self.adjacent[i].contains(&j) {
+                                continue;
+                            }
+                            let gap = norm(sub(positions[i], positions[j]))?;
+                            if gap < size {
+                                visit(positions, i, j, gap)?;
+                            }
+                        }
+                    }
+                }
+            }
+            bins.entry(cell).or_default().push(i);
+        }
+        Some(())
+    }
+
+    fn separate(&self, positions: &mut [Vec3]) -> Option<()> {
+        let size = 2. * self.thickness;
+        self.close_pairs(positions, |p, i, j, _| {
+            let mut row = [0.; 13];
+            row[0] = 2.;
+            row[1..4].copy_from_slice(&p[i]);
+            row[4..7].copy_from_slice(&p[j]);
+            row[7..13].copy_from_slice(&[self.inverse[i], self.inverse[j], 0., 1., size, 1.]);
+            let out = unpack(&spatial::cloth_project(&row)?);
+            (p[i], p[j]) = (out[0], out[1]);
+            Some(())
+        })
+    }
+
+    fn project(&self, positions: &mut Vec<Vec3>) -> Option<()> {
+        let mut row = vec![positions.len() as f64];
+        row.extend(positions.as_flattened());
+        row.extend(&self.inverse);
+        row.extend(&self.anchors);
+        row.extend(&self.constraints);
+        *positions = unpack(&spatial::cloth_reach(&row)?);
+        Some(())
+    }
+
+    fn sweep_pinned(&self, before: &[Vec3], positions: &mut [Vec3]) -> Option<()> {
+        let size = 2. * self.thickness;
+        let rounded = self.flags & SWEEP_ROUNDED != 0;
+        for i in 0..positions.len() {
+            if self.inverse[i] == 0. {
+                continue;
+            }
+            let mut contacts: Vec<f64> = Vec::new();
+            let predicted = positions[i];
+            let mut candidate = predicted;
+            for pass in 0.. {
+                let known = contacts.len();
+                for face in &self.fixed {
+                    if face.iter().any(|j| self.adjacent[i].contains(j)) {
+                        continue;
+                    }
+                    let [a, b, c] = *face;
+                    let ab = sub(before[b], before[a]);
+                    let ac = sub(before[c], before[a]);
+                    let start = sub(before[i], before[a]);
+                    let end = sub(candidate, positions[a]);
+                    let clear = (0..3).any(|k| {
+                        start[k].min(end[k]) > 0_f64.max(ab[k]).max(ac[k]) + size
+                            || start[k].max(end[k]) < 0_f64.min(ab[k]).min(ac[k]) - size
+                    });
+                    if clear {
+                        continue;
+                    }
+                    let mut row = [size; 13];
+                    row[1..].copy_from_slice([start, end, ab, ac].as_flattened());
+                    if rounded {
+                        let correction = spatial::translating_triangle(row)?;
+                        if norm(correction)? > 1e-11 {
+                            contacts.extend(correction);
+                            contacts.extend(sub(candidate, predicted));
+                        }
+                    } else {
+                        let correction = spatial::translating_face(row)?;
+                        shift(&mut positions[i], correction, 1.);
+                        candidate = positions[i];
+                    }
+                }
+                if contacts.len() == known {
+                    break;
+                }
+                if pass >= 16 {
+                    return None;
+                }
+                let delta = if contacts.len() == 6 {
+                    [contacts[0], contacts[1], contacts[2]]
+                } else {
+                    spatial::shifted_contact_planes(&contacts)?
+                };
+                candidate = std::array::from_fn(|k| predicted[k] + delta[k]);
+                if self.fixed.len() == 1 {
+                    break;
+                }
+            }
+            positions[i] = candidate;
+        }
+        Some(())
+    }
+
+    fn self_surface(&self, positions: &[Vec3]) -> Option<f64> {
+        let mut order: Vec<usize> = (0..positions.len()).collect();
+        order.sort_by(|&i, &j| positions[i][0].total_cmp(&positions[j][0]));
+        let size = 2. * self.thickness;
+        let mut depth = 0_f64;
+        for face in &self.triangles {
+            let [a, b, c] = face.map(|i| positions[i]);
+            let low: Vec3 = std::array::from_fn(|k| a[k].min(b[k]).min(c[k]) - size);
+            let high: Vec3 = std::array::from_fn(|k| a[k].max(b[k]).max(c[k]) + size);
+            let left = order.partition_point(|&i| positions[i][0] < low[0]);
+            for &i in &order[left..] {
+                let p = positions[i];
+                if p[0] > high[0] {
+                    break;
+                }
+                if (1..3).any(|k| p[k] < low[k] || p[k] > high[k])
+                    || face.contains(&i)
+                    || face.iter().any(|j| self.adjacent[i].contains(j))
+                {
+                    continue;
+                }
+                let mut row = [size; 10];
+                row[1..].copy_from_slice([sub(a, p), sub(b, p), sub(c, p)].as_flattened());
+                depth = depth.max(spatial::surface_depth(&row)?);
+            }
+        }
+        Some(depth)
+    }
+
+    /// Geometry of the committed sheet. Durations stay zero.
+    fn measure(&self, state: &State) -> Option<Report> {
+        let p = &state.positions;
+        let mut report = Report::default();
+        for &[a, b, rest, _] in self.constraints.as_chunks::<4>().0 {
+            if rest > 0. {
+                let gap = norm(sub(p[a as usize], p[b as usize]))?;
+                report.max_strain = report.max_strain.max((gap / rest - 1.).abs());
+            }
+        }
+        for &[a, b] in &self.seams {
+            report.seam_gap = report.seam_gap.max(norm(sub(p[a], p[b]))?);
+        }
+        for (&i, &target) in self.pins.iter().zip(&state.pose.pins) {
+            report.pin_error = report.pin_error.max(norm(sub(p[i], target))?);
+        }
+        if let Some((center, radius)) = state.pose.sphere {
+            let radius = radius + self.thickness;
+            for &x in p {
+                report.depth = report.depth.max(radius - norm(sub(x, center))?);
+            }
+            let mut rows = vec![radius];
+            for &i in self.triangles.as_flattened() {
+                rows.extend(sub(p[i], center));
+            }
+            report.surface_depth = spatial::surface_depth(&rows)?;
+        }
+        let size = 2. * self.thickness;
+        self.close_pairs(&mut p.clone(), |_, _, _, gap| {
+            report.self_depth = report.self_depth.max(size - gap);
+            Some(())
+        })?;
+        if self.flags & MEASURE_SELF != 0 {
+            report.self_surface_depth = self.self_surface(p)?;
+        }
+        Some(report)
+    }
+
+    fn step(&self, s: &mut State, dt: f64) -> Option<()> {
+        let n = s.positions.len();
+        let count = n as f64;
+        let prev = std::mem::replace(&mut s.pose, s.next.clone());
+        let [_, _, _, _, damping, friction, capacity] = self.fabric;
+        let [rain, heat] = std::mem::take(&mut s.load);
+        s.water = crate::cloth_moisture([capacity, self.dry, s.water[0], s.water[4], rain, heat])?;
+        let wet = self.dry / (self.dry + s.water[0]);
+        let substeps = f64::from(self.substeps);
+        let h = dt / substeps;
+        let mut previous = prev.sphere;
+        for step in 1..=self.substeps {
+            let step = f64::from(step);
+            let before = s.positions.clone();
+            let [x, y, z] = s.pose.wind.unwrap_or_default();
+            let known = f64::from(s.pose.wind.is_some());
+            let mut row = vec![count, h, self.gravity, wet, known, x, y, z];
+            row.extend(&self.inverse);
+            row.extend(s.positions.as_flattened());
+            row.extend(s.velocity.as_flattened());
+            row.extend(&self.faces);
+            s.positions = unpack(&predict(&row)?);
+            for (j, &i) in self.pins.iter().enumerate() {
+                s.positions[i] = prev.pins[j];
+                let travel = sub(s.pose.pins[j], prev.pins[j]);
+                shift(&mut s.positions[i], travel, step / substeps);
+            }
+            let mut sphere = s.pose.sphere;
+            if let (Some((center, radius)), Some((from, start))) = (sphere, prev.sphere)
+                && step < substeps
+            {
+                let mut at = from;
+                shift(&mut at, sub(center, from), step / substeps);
+                sphere = Some((at, start + (radius - start) * step / substeps));
+            }
+            for iteration in 0..ITERATIONS {
+                self.project(&mut s.positions)?;
+                if iteration + 1 == ITERATIONS {
+                    self.separate(&mut s.positions)?;
+                }
+                let Some((center, radius)) = sphere else {
+                    continue;
+                };
+                let radius = radius + self.thickness;
+                let swept = previous.map(|(from, r)| (from, r + self.thickness));
+                if let Some((from, start)) = swept {
+                    if iteration == 0 {
+                        s.sweep = [start, radius, center[0], center[1], center[2]];
+                        s.before = before.iter().flat_map(|&p| sub(p, from)).collect();
+                    }
+                    s.positions = self.faces_against(s, spatial::cloth_face_batch)?;
+                }
+                for (i, &origin) in before.iter().enumerate() {
+                    if self.inverse[i] == 0. {
+                        continue;
+                    }
+                    let prior = s.positions[i];
+                    let p = &mut s.positions[i];
+                    if let Some((from, start)) = swept {
+                        let from = sub(origin, from);
+                        let to = sub(*p, center);
+                        let correction = if start == radius {
+                            spatial::sweep(from, to, radius)?
+                        } else {
+                            let mut row = [start; 8];
+                            row[..6].copy_from_slice([from, to].as_flattened());
+                            row[7] = radius;
+                            spatial::sweep_radius(row)?
+                        };
+                        shift(p, correction, 1.);
+                    }
+                    let mut out = sub(*p, center);
+                    let r = norm(out)?;
+                    if r < radius {
+                        if r == 0. {
+                            out[2] = 1.;
+                        }
+                        shift(p, out, (radius - r) / if r == 0. { 1. } else { r });
+                    }
+                    let push = sub(*p, prior);
+                    if push.iter().any(|&x| x != 0.) {
+                        let motion = previous.map_or([0.; 3], |(from, _)| sub(center, from));
+                        let mut row = [friction; 7];
+                        row[..3].copy_from_slice(&sub(sub(prior, origin), motion));
+                        row[3..6].copy_from_slice(&push);
+                        shift(p, spatial::friction(row)?, 1.);
+                    }
+                }
+            }
+            if !self.fixed.is_empty() {
+                self.sweep_pinned(&before, &mut s.positions)?;
+            }
+            if self.flags & PROJECT_SURFACE != 0
+                && let Some((center, radius)) = sphere
+            {
+                s.sweep[1] = radius + self.thickness;
+                s.sweep[2..].copy_from_slice(&center);
+                s.positions = self.faces_against(s, spatial::cloth_endpoint_batch)?;
+            }
+            previous = sphere;
+            let mut row = vec![count, h, damping];
+            row.extend(before.as_flattened());
+            row.extend(s.positions.as_flattened());
+            s.velocity = unpack(&velocity(&row)?);
+        }
+        let old = s.report;
+        let mut next = self.measure(s)?;
+        let lasting = |depth: f64, seconds: f64| {
+            if depth > NOTICEABLE { seconds + dt } else { 0. }
+        };
+        next.self_surface_seconds = lasting(next.self_surface_depth, old.self_surface_seconds);
+        next.surface_seconds = lasting(next.surface_depth, old.surface_seconds);
+        next.sphere_seconds = lasting(next.depth, old.sphere_seconds);
+        next.self_seconds = lasting(next.self_depth, old.self_seconds);
+        let worst = next
+            .surface_depth
+            .max(next.depth)
+            .max(next.self_depth)
+            .max(next.self_surface_depth);
+        next.overlap_seconds = lasting(worst, old.overlap_seconds);
+        s.report = next;
+        Some(())
+    }
+
+    fn faces_against(
+        &self,
+        s: &State,
+        solve: impl Fn(&[f64]) -> Option<Vec<f64>>,
+    ) -> Option<Vec<Vec3>> {
+        let mut row = vec![s.positions.len() as f64];
+        row.extend(s.sweep);
+        row.extend(&self.inverse);
+        row.extend(&s.before);
+        row.extend(s.positions.as_flattened());
+        row.extend(&self.faces);
+        Some(unpack(&solve(&row)?))
+    }
+}
+
+impl Cloth {
+    /// Packed pattern: fabric[7], gravity, thickness, substeps, flags, then
+    /// vertex, triangle, pin and seam counts, xyz, and zero-based indices.
+    pub fn decode(input: &[f64]) -> Option<Self> {
+        let (header, data) = input.split_first_chunk::<15>()?;
+        let word = |x: f64| (f64::from(x as u32) == x).then_some(x as u32);
+        let [vertices, triangles, pins, seams] = [11, 12, 13, 14].map(|i| word(header[i]));
+        let (positions, ids) = data.split_at_checked(3 * vertices? as usize)?;
+        let ids: Vec<u32> = ids.iter().map(|&x| word(x)).collect::<Option<_>>()?;
+        let (triangles, rest) = ids.split_at_checked(3 * triangles? as usize)?;
+        let (pins, seams_rows) = rest.split_at_checked(pins? as usize)?;
+        if seams_rows.len() != 2 * seams? as usize {
+            return None;
+        }
+        Self::new(&Pattern {
+            fabric: *header.first_chunk()?,
+            gravity: header[7],
+            thickness: header[8],
+            substeps: word(header[9])?,
+            flags: word(header[10])?,
+            positions,
+            triangles,
+            pins,
+            seams: seams_rows,
+        })
+    }
+
+    pub fn new(pattern: &Pattern) -> Option<Self> {
+        let mesh = Mesh::new(pattern)?;
+        let pose = Pose {
+            wind: None,
+            pins: mesh.pins.iter().map(|&i| mesh.rest[i]).collect(),
+            sphere: None,
+        };
+        let n = mesh.rest.len();
+        let mut state = State {
+            positions: mesh.rest.clone(),
+            velocity: vec![[0.; 3]; n],
+            next: pose.clone(),
+            pose,
+            load: [0.; 2],
+            water: crate::cloth_moisture([pattern.fabric[6], mesh.dry, 0., 20., 0., 0.])?,
+            sweep: [0.; 5],
+            before: vec![0.; 3 * n],
+            report: Report::default(),
+        };
+        state.report = mesh.measure(&state)?;
+        Some(Self { mesh, state })
+    }
+
+    /// Stage the input for the next step. Later calls replace pins, wind and
+    /// sphere, and add rain (kg) and heat (J). Rejected input changes nothing.
+    /// Pins hold xyz per pinned vertex in pattern order.
+    pub fn pose(
+        &mut self,
+        pins: &[f64],
+        wind: Option<Vec3>,
+        sphere: Option<[f64; 4]>,
+        [rain, heat]: [f64; 2],
+    ) -> Option<()> {
+        let finite = |v: &[f64]| v.iter().all(|x| x.is_finite());
+        let load = [self.state.load[0] + rain, self.state.load[1] + heat];
+        if pins.len() != 3 * self.mesh.pins.len()
+            || !finite(pins)
+            || wind.is_some_and(|v| !finite(&v))
+            || sphere.is_some_and(|v| !finite(&v) || v[3] <= 0.)
+            || rain < 0.
+            || heat < 0.
+            || !finite(&load)
+        {
+            return None;
+        }
+        let pins = unpack(pins);
+        for &[a, b, c] in &self.mesh.fixed {
+            let slot = |i| self.mesh.pins.iter().position(|&p| p == i);
+            for j in [b, c] {
+                let edge = sub(self.mesh.rest[j], self.mesh.rest[a]);
+                let current = sub(pins[slot(j)?], pins[slot(a)?]);
+                if norm(sub(current, edge))? > 1e-12 * norm(edge)?.max(1.) {
+                    return None;
+                }
+            }
+        }
+        self.state.load = load;
+        self.state.next = Pose {
+            wind,
+            pins,
+            sphere: sphere.map(|[x, y, z, r]| ([x, y, z], r)),
+        };
+        Some(())
+    }
+
+    /// Packed pose: wind flag, wind xyz, sphere flag, center xyz, radius,
+    /// rain kg, heat J, then pin xyz. Values behind a zero flag are ignored.
+    pub fn stage(&mut self, input: &[f64]) -> Option<()> {
+        let (&[air, x, y, z, ball, a, b, c, radius, rain, heat], pins) =
+            input.split_first_chunk::<11>()?;
+        if ![air, ball].iter().all(|x| matches!(x, 0. | 1.)) {
+            return None;
+        }
+        self.pose(
+            pins,
+            (air == 1.).then_some([x, y, z]),
+            (ball == 1.).then_some([a, b, c, radius]),
+            [rain, heat],
+        )
+    }
+
+    /// Advance one tick. On failure the committed state and staged pose stay.
+    pub fn step(&mut self, seconds: f64) -> Option<()> {
+        if !(seconds > 0. && seconds <= 1. / 30.) {
+            return None;
+        }
+        let mut next = self.state.clone();
+        self.mesh.step(&mut next, seconds)?;
+        self.state = next;
+        Some(())
+    }
+
+    pub fn positions(&self) -> &[f64] {
+        self.state.positions.as_flattened()
+    }
+    /// Oriented faces in solver order.
+    pub fn triangles(&self) -> impl Iterator<Item = u32> {
+        self.mesh.triangles.as_flattened().iter().map(|&i| i as u32)
+    }
+    pub fn dry_kg(&self) -> f64 {
+        self.mesh.dry
+    }
+    /// Retained, absorbed, evaporated, runoff kg, temperature C, unused J.
+    pub fn water(&self) -> [f64; 6] {
+        self.state.water
+    }
+    pub fn report(&self) -> Report {
+        self.state.report
+    }
+    /// Dry kg, water[6], then the report in field order.
+    pub fn summary(&self) -> [f64; 19] {
+        let [a, b, c, d, e, f] = self.state.water;
+        let r = self.state.report;
+        [
+            self.mesh.dry,
+            a,
+            b,
+            c,
+            d,
+            e,
+            f,
+            r.max_strain,
+            r.pin_error,
+            r.seam_gap,
+            r.self_depth,
+            r.self_surface_depth,
+            r.depth,
+            r.surface_depth,
+            r.self_surface_seconds,
+            r.surface_seconds,
+            r.sphere_seconds,
+            r.self_seconds,
+            r.overlap_seconds,
+        ]
+    }
+}
+
+/// Traces recorded from the TypeScript solver before it moved here. WASM
+/// matches them exactly. Native libm rounds hypot differently.
+#[test]
+fn cloth_world_v1() {
+    let close = |a: &[f64], b: &[f64]| {
+        assert_eq!(a.len(), b.len());
+        assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-9));
+    };
+    let mut world = None;
+    for line in include_str!("../../../benchmarks/fixtures/cloth-world-v1.txt").lines() {
+        let (kind, data) = line.split_once(' ').unwrap();
+        let data: Vec<f64> = data.split(' ').map(|v| v.parse().unwrap()).collect();
+        if kind == "pattern" {
+            world = Cloth::decode(&data);
+        }
+        let world = world.as_mut().unwrap();
+        match kind {
+            "pose" => {
+                world.stage(&data).unwrap();
+                world.step(1. / 60.).unwrap();
+            }
+            "summary" => close(&world.summary(), &data),
+            "positions" => close(world.positions(), &data),
+            _ => assert_eq!(kind, "pattern"),
+        }
+    }
+}
+
+#[test]
+fn rejected_input_keeps_state() {
+    let positions = [0., 0., 0., 1., 0., 0., 0., 1., 0.];
+    let pattern = Pattern {
+        fabric: FABRICS[0],
+        gravity: 9.81,
+        thickness: 0.01,
+        substeps: 3,
+        flags: 0,
+        positions: &positions,
+        triangles: &[0, 1, 2],
+        pins: &[0],
+        seams: &[],
+    };
+    assert!(
+        Cloth::new(&Pattern {
+            pins: &[0, 0],
+            ..pattern
+        })
+        .is_none()
+    );
+    assert!(
+        Cloth::new(&Pattern {
+            pins: &[3],
+            ..pattern
+        })
+        .is_none()
+    );
+    assert!(
+        Cloth::new(&Pattern {
+            seams: &[0, 1],
+            ..pattern
+        })
+        .is_none()
+    );
+    assert!(
+        Cloth::new(&Pattern {
+            substeps: 0,
+            ..pattern
+        })
+        .is_none()
+    );
+    let mut world = Cloth::new(&pattern).unwrap();
+    let start = world.positions().to_vec();
+    assert!(world.pose(&[0.; 2], None, None, [0.; 2]).is_none());
+    assert!(world.pose(&[0.; 3], None, Some([0.; 4]), [0.; 2]).is_none());
+    assert!(world.pose(&[0.; 3], None, None, [-1., 0.]).is_none());
+    assert!(world.step(1.).is_none());
+    // Finite input that overflows inside the solver must not commit.
+    world
+        .pose(&[0.; 3], Some([f64::MAX; 3]), None, [0.; 2])
+        .unwrap();
+    assert!(world.step(1. / 60.).is_none());
+    assert_eq!(world.positions(), start);
+    world.pose(&[0.; 3], None, None, [0.; 2]).unwrap();
+    world.step(1. / 60.).unwrap();
+    assert_eq!(world.positions()[..3], start[..3]);
+    assert!(world.positions()[4] < 0.);
+}

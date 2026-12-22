@@ -76,8 +76,9 @@ The [runner](parity.ts) supplies each value before its tick. Record readings aft
 | pair-connected | Same as pair-v1 | Connected for all 300 ticks | Both temperatures in K |
 | pair-reconnect | Same as pair-v1 | Disconnect at tick 120, reconnect at tick 180 | Both temperatures in K |
 | campfire-v1 | 1 kg, 20 °C water and air | 900 one-second steps, 2,400 W through step 210, off through 270, then 5,000 W | Temperature in °C and mass in kg |
+| campfire-v2 | Same as campfire-v1 | Same power schedule with banded heat capacity | Temperature in °C and mass in kg |
 
-Inspect parity-latest.json for the input arrays and 7,200 scalar comparisons. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.
+Inspect parity-latest.json for the input arrays and 10,800 scalar comparisons. The migration array lists sampled phase transitions and the earliest largest absolute changes in temperature and mass, signed as candidate minus legacy. Each target must reproduce its own profile’s reference events at the same ticks. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.
 
 ## Cloth and clothing
 
@@ -139,6 +140,8 @@ The exported headless player checks a positive Y quarter-turn from +X to −Z an
 ### Shared application · F55–F64
 
 Run `node benchmarks/framework.ts` after building the SDK. The fixture compares every committed frame at 30, 60 and 120 FPS against 300 fixed ticks. Two bodies at 100 J/K conserve 60,000 J within 1e-6 J. The ballistics reference checks displacement at one second and the prescribed first-impact depression within 1e-9 m. The bag check evaluates the first semi-implicit compression step to 1e-12 m. These are implementation checks for illustrative coefficients. Timings cover 1,200 host ticks per bed and exclude replay. Separate gzip counts describe optional modules outside the thermal entry. They do not change its approved baseline.
+
+[contact-heat-v1](fixtures/contact-heat-v1.txt) records the second centre’s x coordinate in metres, a contact bit and two temperatures in K. Both spheres have radius 0.5 m. The first is at the origin. For the [60 Hz pair](fixtures/world.json), the analytical temperatures are `300 ± 50 exp(-n/300)` K after n conducting ticks. Compare both values to within 1e-10 K using `cargo test --locked -p physz-replay --test world`, `bun run native` and `node benchmarks/framework.ts`. The C host runs both contact providers through the Rust pipeline, rejects 18 ticks and retries each one. With PLAYWRIGHT_HOST set to an existing Playwright installation, run `bun benchmarks/browser-motion.ts` to compare every commit with a headless run while Chromium draws two spheres. The render intervals are prescribed. This check does not measure throughput.
 
 The F28–F31 development run uses `node benchmarks/evidence.ts` and a synthetic two-branch crossing. The sound-dev-v2 JSON report covers six synthetic development cases. Coverage counts only plausible and contradicted decisions. Missed cases use expected totals as denominators and false positives use predicted totals. A zero denominator leaves the corresponding fraction undefined. The first call excludes module loading. The warm mean includes one pass over the six requests after batch execution. Peak RSS covers the entire Node process. These short timings are diagnostics only. Mixed bank and sound checks exercise dispatch and duplicate IDs outside the measured batch. Coverage and error counts apply only to these examples. Independent held-out review remains open. F32–F40 use `node benchmarks/environment.ts` with explicit storage observations, phase-change inputs, interval gaps, conflicting wind readings and historical versus authored ranges.
 
@@ -310,7 +313,7 @@ Malformed graphs leave the last diagnostic intact. The shared player
 fixture checks this behavior and verifies that a later valid query clears
 the path. The standalone check provides no Unreal runtime evidence.
 
-In an isolated C++ game project install only the test variant as `Plugins/PhysZ`. Enable PhysZ, package a Development Mac player and launch the packaged executable with `-PhysZCheck -log`. Require the log line `PhysZ player passed provider diagnostics, 100 worlds x 300 ticks and 2 bag strikes`, normal shutdown and no plugin errors. Save engine and compiler versions, target architecture, revision, build and player logs. A missing marker is incomplete. A fixture error reports the failing line. The module omits the check in editor and shipping builds. Never distribute the test variant. Separately build and launch the regular plugin before claiming support.
+In an isolated C++ game project install only the test variant as `Plugins/PhysZ`. Enable PhysZ, package a Development Mac player and launch the packaged executable with `-PhysZCheck -log`. Require the log line `PhysZ player passed field-v1 reload, provider diagnostics, 100 worlds x 300 ticks and 2 bag strikes`, normal shutdown and no plugin errors. Save engine and compiler versions, target architecture, revision, build and player logs. A missing marker is incomplete. A fixture error reports the failing line. The module omits the check in editor and shipping builds. Never distribute the test variant. Separately build and launch the regular plugin before claiming support.
 
 ### Browser delivery through the first thermal step
 
@@ -590,3 +593,17 @@ cannot move. The pass limit does not guarantee clearance. Read
 correction does not detect between-sample crossings and may change seam
 strain and self-contact. Tests cover Rust and the SDK via WASM on a single
 sphere. No C adapter or real garment measurements were evaluated here.
+
+## F103 · Cloth, water, soil and sand in engine players
+
+`bun run native`, `bun run unity`, `bun run godot` and `bun run unreal:adapter`
+replay [cloth-world-v1](fixtures/cloth-world-v1.txt): a 210-vertex denim cape,
+90 ticks at 60 Hz with wind, a late sphere and one 20 g rain load. Each host
+compares positions and summary within 1e-9 m. The same players read the first
+row of waves-v1, ripple-v1, runoff-v1 and erosion-v1 within 1e-12 and check one
+sand crater before and after impact. Require `PHYSZ_CLOTH_PASS 90 steps` and
+`PHYSZ_SURFACE_PASS water soil sand` in the Godot log.
+
+Unity and Godot return faces with clockwise fronts. Unity vertices use the
+reflected basis. The Unreal headers convert to centimetres and pass outside
+Unreal only.

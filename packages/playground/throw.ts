@@ -4,7 +4,25 @@ const shotUrl = "bob:shot";
 
 import { initialize } from "@snapfzz/physz";
 import * as T from "three";
+import { develop } from "./film.ts";
+import {
+	conifers,
+	firs,
+	instances,
+	type Spot,
+	saplings,
+	turf,
+} from "./flora.ts";
 import { model, trail } from "./models.ts";
+import * as scan from "./scans.ts";
+import {
+	dryGround,
+	groundMaterial,
+	image,
+	loadScans,
+	photograph,
+	scanned,
+} from "./surfaces.ts";
 
 const sdk = mechanics(await initialize());
 const get = (id: string) => document.getElementById(id)!;
@@ -15,34 +33,59 @@ const renderer = new T.WebGLRenderer({
 	antialias: true,
 });
 const scene = new T.Scene(),
-	camera = new T.PerspectiveCamera(53, 1, 0.05, 350);
-scene.background = new T.Color(0x9edbf4);
-scene.fog = new T.FogExp2(0xc2e5ee, 0.009);
-scene.add(new T.HemisphereLight(0xfff9e6, 0x728994, 1.9));
-const sun = new T.DirectionalLight(0xffefd0, 2.1);
-sun.position.set(-30, 55, -50);
-scene.add(sun);
-const materials = new Map<number, T.MeshStandardMaterial>();
-function mesh(
-	shape: T.BufferGeometry,
-	color: number,
-	x: number,
-	y: number,
-	z: number,
-) {
-	let mat = materials.get(color);
-	if (!mat) {
-		mat = new T.MeshStandardMaterial({ color, flatShading: true });
-		materials.set(color, mat);
-	}
-	const m = new T.Mesh(shape, mat);
-	m.position.set(x, y, z);
-	scene.add(m);
-	return m;
+	camera = new T.PerspectiveCamera(53, 1, 0.05, 3000);
+camera.layers.enable(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+const film = develop(renderer, scene, camera);
+const [scans, day, tufts, blades] = await Promise.all([
+	loadScans({
+		grass: scan.grass,
+		dirt: scan.dirt,
+		sand: scan.sand,
+		timber: scan.timber,
+		conifers: scan.conifers,
+	}),
+	photograph(renderer, { ...scan.alps, turn: 0.8 }),
+	model("asset:grass.glb"),
+	image("asset:blades-alpha.webp"),
+]);
+scene.environment = day.environment;
+scene.environmentRotation.y = day.turn;
+scene.fog = new T.FogExp2(0x8fa6bb, 0.0021);
+const strength = Math.max(...day.irradiance.toArray());
+const sun = new T.DirectionalLight(
+	new T.Color(...day.irradiance.clone().divideScalar(strength).toArray()),
+	strength,
+);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, {
+	left: -9,
+	right: 9,
+	top: 9,
+	bottom: -9,
+	near: 1,
+	far: 70,
+});
+sun.shadow.normalBias = 0.004;
+sun.shadow.bias = -0.0003;
+scene.add(day.sky, sun, sun.target);
+// Follow the shot in whole metres so the shadow edges do not crawl.
+function shade(x: number) {
+	sun.target.position.set(Math.round(x), 0, 0);
+	sun.position.copy(day.sun).multiplyScalar(35).add(sun.target.position);
 }
-const cube = new T.BoxGeometry();
+let seed = 7;
+function random() {
+	seed = (seed * 16807) % 2147483647;
+	return seed / 2147483647;
+}
+const neutral = dryGround();
+const wood = scanned(scans.timber, 0.9, { color: 0xe9e2d6 });
+const paint = new T.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.7 });
 function box(
-	c: number,
+	material: T.Material,
 	x: number,
 	y: number,
 	z: number,
@@ -50,63 +93,75 @@ function box(
 	h: number,
 	d: number,
 ) {
-	const m = mesh(cube, c, x, y, z);
-	m.scale.set(w, h, d);
+	const m = new T.Mesh(new T.BoxGeometry(w, h, d), material);
+	m.position.set(x, y, z);
+	m.castShadow = m.receiveShadow = true;
+	scene.add(m);
 	return m;
 }
-const cone = new T.ConeGeometry(1, 1, 7);
-let seed = 7;
-function random() {
-	seed = (seed * 16807) % 2147483647;
-	return seed / 2147483647;
-}
-for (let i = 0; i < 40; i++) {
-	const a = i * 0.157;
-	const h = 12 + random() * 24,
-		r = 92 + random() * 45;
-	const x = r * Math.cos(a),
-		z = r * Math.sin(a);
-	mesh(cone, i % 2 ? 0x486982 : 0x638398, x, h / 2 - 5, z).scale.set(33, h, 33);
-	mesh(cone, 0xf1faff, x, h * 0.86 - 5, z).scale.set(9.35, h * 0.28, 9.35);
-}
-box(0xc69a62, 30, -0.24, 0, 240, 0.4, 200);
-for (let i = 0; i < 125; i++) {
-	const x = -30 + random() * 138,
-		z = (i % 2 ? 1 : -1) * (24 + random() * 24);
-	const h = 4 + random() * 8;
-	mesh(cone, i % 3 ? 0x135347 : 0x246551, x, h * 0.5, z).scale.set(
-		h * 0.26,
-		h,
-		h * 0.26,
+{
+	// The field stops at the sector, so a deep crater never shows grass.
+	const rim = (left: number, right: number, half: number) =>
+		[
+			[left, -half],
+			[right, -half],
+			[right, half],
+			[left, half],
+		].map(([x, z]) => new T.Vector2(x, z));
+	const outline = new T.Shape(rim(-200, 200, 200));
+	outline.holes.push(new T.Path(rim(-3.98, 33.98, 7.98)));
+	const field = new T.ShapeGeometry(outline).rotateX(-Math.PI / 2);
+	const splat = new Float32Array(4 * field.attributes.position.count);
+	for (let i = 0; i < splat.length; i += 4) splat[i] = 1;
+	field.setAttribute("splat", new T.BufferAttribute(splat, 4));
+	const ground = new T.Mesh(
+		field,
+		groundMaterial({ ...scans, pebbles: scans.dirt }, neutral),
 	);
-}
-
-const texture = document.createElement("canvas");
-texture.width = texture.height = 512;
-const ctx = texture.getContext("2d")!;
-for (let y = 0; y < 512; y++)
-	for (let x = 0; x < 512; x++) {
-		const light =
-			67 + random() * 21 + Math.sin(y * 0.32 + Math.sin(x * 0.05)) * 3;
-		ctx.fillStyle = "hsl(37,53%," + light + "%)";
-		ctx.fillRect(x, y, 1, 1);
+	ground.position.y = -0.03;
+	ground.receiveShadow = true;
+	scene.add(ground);
+	const spots: Spot[] = [];
+	for (let i = 0; spots.length < 150 && i < 9000; i++) {
+		const x = -90 + random() * 230,
+			z = (random() < 0.75 ? -1 : 1) * (42 + random() * 80);
+		// Stands with open meadow between them.
+		if (Math.sin(x * 0.07 + 1) + Math.sin(z * 0.11 + x * 0.03) < 0.5) continue;
+		if (spots.some(([u, v]) => Math.hypot(u - x, v - z) < 2.6)) continue;
+		const cells = random() < 0.5 ? firs : saplings;
+		spots.push([
+			x,
+			z,
+			cells[Math.floor(random() * cells.length)],
+			0.55 + 0.6 * random(),
+		]);
 	}
-const grain = new T.CanvasTexture(texture);
-grain.wrapS = grain.wrapT = T.RepeatWrapping;
-grain.repeat.set(19, 16);
-grain.colorSpace = T.SRGBColorSpace;
-grain.anisotropy = 4;
+	scene.add(conifers(scans.conifers, neutral, spots, () => -0.03, random));
+	const sway = { lean: { value: 0.5 }, time: neutral.time };
+	const { skin, clumps } = turf(tufts, blades, sway);
+	const sets = clumps.slice(0, 4).map((g) => instances(scene, g, skin));
+	const at = new T.Object3D();
+	for (let i = 0; i < 7000; i++) {
+		// The border of the sector grows thick, the field behind it is mown.
+		const x = -8 + random() * 46,
+			z = -(8.2 + 14 * random() ** 2.2) * (random() < 0.85 ? 1 : -1);
+		at.position.set(x, -0.036, z);
+		at.rotation.y = random() * 6.28;
+		at.scale.setScalar(1.3 + 1.6 * random() ** 2);
+		sets[Math.floor(random() * sets.length)].add(at, 0.7 + 0.45 * random());
+	}
+	for (const set of sets) {
+		const mesh = set.build();
+		mesh.castShadow = false;
+		mesh.layers.set(1);
+	}
+}
 const sand = new T.Mesh(
-	new T.PlaneGeometry(38, 32, 1140, 160).rotateX(-Math.PI / 2),
-	new T.MeshStandardMaterial({
-		map: grain,
-		vertexColors: true,
-		bumpMap: grain,
-		bumpScale: 0.012,
-		roughness: 1,
-	}),
+	new T.PlaneGeometry(38, 16, 1140, 160).rotateX(-Math.PI / 2),
+	groundMaterial(scans, neutral, true),
 );
 sand.position.x = 15;
+sand.receiveShadow = true;
 scene.add(sand);
 const positions = sand.geometry.attributes.position;
 const tint = new T.BufferAttribute(
@@ -117,7 +172,7 @@ sand.geometry.setAttribute("color", tint);
 // Densify the landing strip without tessellating the entire stadium at grain scale.
 for (let i = 0; i < positions.count; i++) {
 	const z = positions.getZ(i);
-	positions.setZ(i, (z * Math.abs(z)) / 16);
+	positions.setZ(i, (z * Math.abs(z)) / 8);
 }
 function imprint() {
 	for (let i = 0; i < positions.count; i++) {
@@ -151,65 +206,61 @@ overlays.onchange = () => {
 	velocity.visible = overlays.checked && state === "air";
 };
 for (const side of [-1, 1]) {
-	box(0xc55240, 31, 0, side * 18, 88, 0.08, 4);
-	for (let j = 0; j < 4; j++)
-		box(0xffdac2, 31, 0.05, side * (16 + j), 88, 0.015, 0.045);
-	const boundary = box(0xfffcdb, 33, 0.025, side * 7.6, 68, 0.025, 0.095);
+	for (let i = 0; i < 8; i++)
+		box(wood, -1.6 + i * 4.75, 0.01, side * 8, 4.74, 0.12, 0.14);
+	const boundary = box(paint, 16.7, 0.004, side * 3.95, 35, 0.012, 0.05);
 	boundary.rotation.y = -side * 0.206;
-	for (let i = 0; i < 8; i++) {
-		const x = i * 9,
-			z = side * (2 + i * 1.9);
-		box(0xf6f6e8, x, 1, z, 0.045, 2, 0.045);
-		box(i % 2 ? 0xff6b28 : 0x12446c, x + 0.43, 1.72, z, 0.88, 0.54, 0.04);
-	}
-	for (let j = 0; j < 6; j++)
-		box(
-			j % 2 ? 0x305a74 : 0x1a4058,
-			24,
-			j * 0.58,
-			side * (21 + j),
-			62,
-			0.7,
-			1.2,
-		);
-	box(0x16334b, 24, 7, side * 23, 64, 0.32, 7);
-	for (let i = 0; i < 7; i++)
-		box(0x36485d, i * 10 - 6, 3.5, side * 25, 0.19, 7, 0.19);
 }
+// Printed distance boards beside the sector.
 for (let x = 5; x <= 30; x += 5) {
-	box(0xfff3de, x, 0.015, 0, 0.06, 0.018, 2 + x * 0.417);
+	box(paint, x, 0.003, 0, 0.05, 0.01, 2 + x * 0.417);
 	const tag = document.createElement("canvas");
-	tag.width = 160;
-	tag.height = 80;
+	tag.width = 320;
+	tag.height = 160;
 	const ctx = tag.getContext("2d")!;
-	ctx.fillStyle = "#103149";
-	ctx.fillRect(0, 0, 160, 80);
-	ctx.fillStyle = "white";
-	ctx.font = "bold 54px system-ui";
+	ctx.fillStyle = "#e6e2d6";
+	ctx.fillRect(0, 0, 320, 160);
+	ctx.strokeStyle = ctx.fillStyle = "#1d2a33";
+	ctx.lineWidth = 6;
+	ctx.strokeRect(9, 9, 302, 142);
+	ctx.font = "bold 104px system-ui";
 	ctx.textAlign = "center";
-	ctx.fillText(x + "m", 80, 60);
+	ctx.fillText(`${x} m`, 160, 118);
 	const map = new T.CanvasTexture(tag);
 	map.colorSpace = T.SRGBColorSpace;
-	const label = new T.Sprite(new T.SpriteMaterial({ map }));
-	label.scale.set(1.5, 0.75, 1);
-	label.position.set(x, 0.43, 1.9 + x * 0.21);
-	scene.add(label);
+	map.anisotropy = 8;
+	const z = -(1.55 + x * 0.21);
+	const board = box(wood, x, 0.4, z, 0.62, 0.32, 0.025);
+	const face = new T.Mesh(
+		new T.PlaneGeometry(0.58, 0.29),
+		new T.MeshStandardMaterial({ map, roughness: 0.6 }),
+	);
+	face.position.z = 0.0135;
+	board.add(face);
+	for (const dx of [-0.24, 0.24])
+		box(wood, x + dx, 0.2, z - 0.03, 0.045, 0.72, 0.03);
 }
-mesh(new T.CylinderGeometry(2, 2, 0.1, 64), 0xe5d6be, -1.7, 0.03, 0);
-box(0xff7a1e, 0, 0.11, 0, 0.18, 0.18, 3.8);
+const circle = new T.Mesh(
+	new T.CylinderGeometry(1.0675, 1.0675, 0.06, 96),
+	scanned(scans.dirt, 2.3, { color: 0xb9bcc0 }),
+);
+circle.position.set(-1.1, 0.002, 0);
+circle.receiveShadow = true;
+const ring = new T.Mesh(
+	new T.TorusGeometry(1.07, 0.012, 12, 128).rotateX(Math.PI / 2),
+	new T.MeshStandardMaterial({ color: 0x9a9a98, metalness: 1, roughness: 0.4 }),
+);
+ring.position.set(-1.1, 0.034, 0);
+scene.add(circle, ring);
+box(paint, 0.03, 0.06, 0, 0.114, 0.1, 1.21);
 const stone = await model(shotUrl);
 scene.add(stone);
-const shadow = mesh(new T.CircleGeometry(0.068, 32), 0x8c6440, 0, 0.003, 0);
-shadow.rotation.x = -Math.PI / 2;
-shadow.material.transparent = true;
-shadow.material.opacity = 0.59;
-const mark = mesh(
-	new T.TorusGeometry(0.26, 0.006, 6, 50),
-	0xff802c,
-	0,
-	0.009,
-	0,
+const mark = new T.Mesh(
+	new T.TorusGeometry(0.26, 0.004, 8, 64),
+	new T.MeshBasicMaterial({ color: 0xff802c }),
 );
+mark.position.y = 0.009;
+scene.add(mark);
 mark.rotation.x = Math.PI / 2;
 const arc = new T.Line(
 	new T.BufferGeometry(),
@@ -234,10 +285,7 @@ const cameraPoint = new T.Vector3(),
 	target = new T.Vector3();
 function place(x: number, y: number) {
 	stone.position.set(x, y, 0);
-	shadow.position.x = x;
-	shadow.position.y =
-		0.003 + (showDent.checked && shot ? shot.imprint(x, 0) : 0);
-	shadow.scale.setScalar(1 / (1 + y));
+	shade(x);
 	cameraPoint.set(
 		x - 1.1,
 		Math.max(0.86, y + 0.49),
@@ -287,7 +335,6 @@ function ready() {
 	path.reset();
 	imprint();
 	velocity.visible = false;
-	shadow.visible = true;
 	action.disabled = false;
 	action.textContent = "Giữ để lấy lực";
 	get("round").textContent = "Lượt " + (results.length + 1) + " / 3";
@@ -389,6 +436,7 @@ document.onvisibilitychange = () => {
 window.onresize = () => {
 	renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
 	renderer.setSize(innerWidth, innerHeight);
+	film.setSize(innerWidth, innerHeight);
 	camera.aspect = innerWidth / innerHeight;
 	camera.updateProjectionMatrix();
 	place(stone.position.x, stone.position.y);
@@ -442,5 +490,5 @@ renderer.setAnimationLoop(() => {
 			if (pt.resting) finish(pt.firstContact);
 		}
 	}
-	renderer.render(scene, camera);
+	film.render();
 });

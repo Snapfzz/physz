@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import {
+	createPipeline,
 	createTimeline,
 	dispatchPlan,
 	providerOrder,
 	replayFrames,
 } from "../dist/sdk/bindings.js";
+import { fabricPose, fabricSystem, panel } from "../dist/sdk/cloth.js";
 import { initialize } from "../dist/sdk/runtime.js";
 import { supports } from "../dist/sdk/supports.js";
 import {
@@ -16,13 +18,193 @@ import {
 	mechanics,
 	type Plugin,
 	replay,
+	restoreApplication,
+	sphereContact,
 	thermal,
 	type Value,
 	verifyReplay,
 } from "../dist/sdk/systems.js";
 
+import { contactApp, contactInputs } from "./contact-heat.ts";
+
 const sdk = await initialize();
 const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
+{
+	const inputs = contactInputs(
+		readFileSync("benchmarks/fixtures/contact-heat-v1.txt", "utf8"),
+	);
+	assert.equal(inputs.length, 6);
+	const observed: Plugin = {
+		id: "pair",
+		phase: "loads",
+		revision: "observed@1",
+		config: inputs.map((i) => i.touching),
+		create: () => ({
+			initial: null,
+			update: ({ tick }) => inputs[tick - 1].touching,
+		}),
+	};
+	const run = (provider?: Plugin) => {
+		const create = () => contactApp(sdk, json, provider);
+		const app = create();
+		const trace: Frame[] = [];
+		for (const [i, { command, touching, hot, cold }] of inputs.entries()) {
+			app.enqueue(command);
+			const frame = app.step();
+			trace.push(frame);
+			assert.equal(frame.state.pair, touching);
+			const [a, b] = frame.state.thermal as number[];
+			assert.ok(Math.abs(a - hot) < 1e-10 && Math.abs(b - cold) < 1e-10);
+			assert.deepEqual(
+				frame.events,
+				inputs[i - 1]?.touching === touching
+					? []
+					: [
+							{
+								source: "thermal",
+								event: { kind: "contact", link: "ab", value: touching },
+							},
+						],
+			);
+		}
+		const log = app.recording();
+		assert.deepEqual(verifyReplay(create, log, trace), app.readState());
+		app.dispose();
+		return { trace, identity: log.identity };
+	};
+	const computed = run(),
+		supplied = run(observed);
+	assert.deepEqual(computed.trace, supplied.trace);
+	assert.notEqual(computed.identity, supplied.identity);
+	assert.throws(
+		() => thermal(sdk, json, { provider: "pair", link: "missing" }),
+		/binding/,
+	);
+	for (const value of [[], [0, 0, 0, -1, 1, 0, 0, 1]]) {
+		const app = contactApp(sdk, json);
+		app.enqueue({ target: "pair", tick: 1, value });
+		assert.throws(() => app.step(), /pair at tick 1/);
+		app.dispose();
+	}
+	for (const value of [
+		{ kind: "contact", link: "ab", value: true },
+		{ kind: "conductance", link: "ab", value: Number.MAX_VALUE },
+	]) {
+		let handle!: ReturnType<typeof sdk.create>;
+		let events = 0;
+		const app = contactApp(
+			{
+				...sdk,
+				create(preset) {
+					handle = sdk.create(preset);
+					handle.onEvent(() => events++);
+					return handle;
+				},
+			},
+			json.replaceAll(
+				'"heatCapacityJPerK": 100',
+				'"heatCapacityJPerK": 0.000001',
+			),
+		);
+		let published = 0;
+		app.onCommit(() => published++);
+		app.enqueue(inputs[0].command);
+		const before = app.step();
+		const thermalBefore = handle.readState();
+		app.enqueue(inputs[1].command);
+		app.enqueue({ tick: 2, target: "thermal", value });
+		assert.throws(
+			() => app.step(),
+			(error: Error) => {
+				assert.match(error.message, /thermal at tick 2/);
+				assert.match(
+					String(error.cause),
+					value.kind === "contact" ? /controlled by provider/ : /2 thermal ab/,
+				);
+				return true;
+			},
+		);
+		assert.throws(() => app.step(), /thermal at tick 2/);
+		assert.equal(app.readState(), before);
+		assert.equal(published, 1);
+		assert.deepEqual(handle.readState(), thermalBefore);
+		assert.equal(events, 1);
+		assert.equal(app.metrics().events, 1);
+		assert.equal(app.metrics().commands, 1);
+		app.reset();
+		app.enqueue(inputs[0].command);
+		assert.deepEqual(app.step(), before);
+		app.dispose();
+	}
+	// The thermal step succeeds here, then a later provider rejects the tick.
+	{
+		const reference = run().trace;
+		let failAt = 3;
+		const handles: ReturnType<typeof sdk.create>[] = [];
+		const create = () =>
+			createApplication(60, [
+				thermal(
+					{
+						create(preset) {
+							const handle = sdk.create(preset);
+							handles.push(handle);
+							return handle;
+						},
+					},
+					json,
+					{ provider: "pair", link: "ab" },
+				),
+				sphereContact("pair"),
+				{
+					id: "late",
+					phase: "observation",
+					revision: "1",
+					requires: ["thermal"],
+					config: null,
+					create: () => ({
+						initial: null,
+						update({ tick, emit }) {
+							if (tick !== failAt) return null;
+							emit("rejected");
+							throw Error("Late failure");
+						},
+					}),
+				},
+			]);
+		const physical = ({ tick, state, events }: Frame) => ({
+			tick,
+			pair: state.pair,
+			thermal: state.thermal,
+			events,
+		});
+		const app = create();
+		const published: Frame[] = [];
+		app.onCommit((frame) => published.push(frame));
+		for (const { command } of inputs) app.enqueue(command);
+		app.step();
+		const before = app.step();
+		const log = app.recording();
+		const { events, commands } = app.metrics();
+		assert.throws(() => app.step(), /late at tick 3/);
+		assert.equal(app.readState(), before);
+		assert.equal(published.length, 2);
+		assert.deepEqual(app.recording(), log);
+		assert.equal(app.metrics().events, events);
+		assert.equal(app.metrics().commands, commands);
+		// The private solver ran ahead, so resuming in place must stay impossible.
+		assert.equal(handles[0].readState().tick, 3);
+		assert.throws(() => app.step(), /late at tick 3/);
+		failAt = 0;
+		assert.throws(() => app.step(), /late at tick 3/);
+		const restored = restoreApplication(create, app.recording(), before);
+		assert.equal(handles[1].readState().tick, 2);
+		app.dispose();
+		assert.throws(() => handles[0].readState());
+		published.push(...inputs.slice(2).map(() => restored.step()));
+		assert.deepEqual(published.map(physical), reference.map(physical));
+		restored.dispose();
+	}
+}
 const trace: string[] = [];
 function probe(id: string, requires: string[] = []): Plugin {
 	return {
@@ -358,6 +540,76 @@ const make = () =>
 			],
 		),
 	]);
+// Private graphs and fabric arrays change before the later provider fails.
+{
+	const sheet = panel(5, 6, "cotton");
+	const pins = sheet.pins.map((i) => sheet.positions[i]);
+	const poses = [1, 2, 3, 4, 5].map((tick) => ({
+		tick,
+		value: fabricPose({
+			pins,
+			windMps: [tick, 0, 2],
+			sphere: null,
+			exposure: { rainKg: 0.001 * tick, heatJ: 0 },
+		}),
+	}));
+	const hits = [
+		{ tick: 1, value: [0, 3, 0, 0] },
+		{ tick: 3, value: [0, 3, 4, 0] },
+		{ tick: 5, value: [0, 3, 4, 0] },
+	];
+	const cases: [() => Plugin, { tick: number; value: Value }[]][] = [
+		[() => supports(1, [2], [[1, 2, 5]]), hits],
+		[() => fabricSystem(sheet), poses],
+	];
+	for (const [provider, inputs] of cases) {
+		let failAt = 0;
+		const target = provider().id;
+		const create = () =>
+			createApplication(60, [
+				provider(),
+				{
+					id: "late",
+					phase: "observation",
+					revision: "1",
+					config: null,
+					create: () => ({
+						initial: null,
+						update({ tick }) {
+							if (tick === failAt) throw Error("Late failure");
+							return null;
+						},
+					}),
+				},
+			]);
+		const start = () => {
+			const app = create();
+			for (const input of inputs) app.enqueue({ target, ...input });
+			return app;
+		};
+		const uninterrupted = start();
+		const expected = Array.from({ length: 5 }, () => uninterrupted.step());
+		uninterrupted.dispose();
+		// Without this difference, losing the rejected tick would go unnoticed.
+		assert.notDeepEqual(expected[2].state, expected[1].state);
+		failAt = 3;
+		const app = start();
+		app.step();
+		const before = app.step();
+		const log = app.recording();
+		assert.throws(() => app.step(), /late at tick 3/);
+		assert.equal(app.readState(), before);
+		assert.deepEqual(before, expected[1]);
+		assert.deepEqual(app.recording(), log);
+		failAt = 0;
+		assert.throws(() => app.step(), /late at tick 3/);
+		const restored = restoreApplication(create, app.recording(), before);
+		app.dispose();
+		for (const frame of expected.slice(2))
+			assert.deepEqual(restored.step(), frame);
+		restored.dispose();
+	}
+}
 {
 	const net = createApplication(60, [
 		supports(
@@ -612,6 +864,31 @@ for (const line of readFileSync("benchmarks/fixtures/timeline-v1.txt", "utf8")
 	assert.deepEqual([...timeline.due()], due);
 }
 timeline.free();
+{
+	const [[count, ...graph], ...rows] = readFileSync(
+		"benchmarks/fixtures/pipeline-v1.txt",
+		"utf8",
+	)
+		.trim()
+		.split("\n")
+		.map((line) => line.split(" ").map(Number));
+	const p = createPipeline(count, Uint8Array.from(graph));
+	for (const [op, value, ok, ...status] of rows) {
+		const run = [
+			() => p.enqueue(value),
+			() => p.begin()?.length === value,
+			() => p.emit(),
+			() => p.complete(value),
+			() => p.commit(),
+			() => p.abort(value === 1),
+		][op];
+		assert.equal(run(), Boolean(ok));
+		assert.deepEqual([...p.status()], status);
+	}
+	assert.equal(rows.length, 35);
+	p.free();
+	assert.throws(() => createPipeline(1, new Uint8Array(1)));
+}
 const makeQueue = () =>
 	createApplication(60, [
 		{
@@ -1100,15 +1377,54 @@ for (const at of [1, recording.ticks]) {
 	assert.throws(() => target.readState(), /Disposed/);
 }
 
-for (const method of ["due", "commit"] as const) {
-	const timeline = createTimeline();
-	const proto = Object.getPrototypeOf(timeline);
-	timeline.free();
+// Reject the commit after a private solver has advanced.
+function failCommit(step: () => unknown) {
+	const pipeline = createPipeline(1, new Uint8Array(2));
+	const proto = Object.getPrototypeOf(pipeline);
+	pipeline.free();
+	const original = proto.commit;
+	try {
+		proto.commit = () => false;
+		assert.throws(step, /Fault in commit/);
+	} finally {
+		proto.commit = original;
+	}
+}
+{
+	const sports = mechanics(sdk);
+	const bag = sports.bag(35);
+	bag.strike(36, 1.2, 0.04);
+	bag.app.step();
+	const dent = () => bag.displacement(-0.2, -0.2, 0);
+	assert.ok(dent() !== 0);
+	const held = bag.app.readState();
+	failCommit(() => bag.app.step());
+	assert.equal(bag.app.readState(), held);
+	assert.throws(dent, /Fault in commit/);
+	bag.app.reset();
+	assert.equal(dent(), 0);
+	bag.dispose();
+
+	const shot = sports.shot(42, 98, "loose@1");
+	const mark = () => shot.imprint(landing, 0);
+	assert.equal(mark(), 0);
+	for (let t = 0; t < 6; t++) shot.advance(1);
+	assert.ok(mark() < 0);
+	failCommit(() => shot.advance(1 / 60));
+	assert.throws(mark, /Fault in commit/);
+	shot.app.reset();
+	assert.equal(mark(), 0);
+	shot.dispose();
+}
+for (const method of ["begin", "commit"] as const) {
+	const pipeline = createPipeline(1, new Uint8Array(2));
+	const proto = Object.getPrototypeOf(pipeline);
+	pipeline.free();
 	const original = proto[method];
 	const app = makeQueue();
 	const prior = app.step();
 	app.enqueue({ tick: 2, target: "q", value: 42 });
-	const stage = method === "due" ? "routing" : "commit";
+	const stage = method === "begin" ? "routing" : "commit";
 	const failure = Error(method);
 	try {
 		proto[method] = () => {

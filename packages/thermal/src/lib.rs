@@ -1,4 +1,5 @@
-//! Exact single-tick solution for one isolated pair with constant capacities.
+//! Thermal pair evolution and control-volume entropy diagnostics.
+pub mod cloth;
 pub mod preset;
 use physz_core::tick_seconds;
 use std::num::NonZeroU32;
@@ -353,7 +354,14 @@ impl WorldState {
     }
     /// Rows contain K, K, J/K, J/K, W/K. None preserves the existing topology.
     pub fn stage_pairs(&mut self, rows: Option<&[f64]>) -> Option<&[f64]> {
-        self.ready = false;
+        if self.prepare_pairs(rows).is_none() {
+            self.discard();
+            return None;
+        }
+        self.ready = true;
+        Some(&self.staged)
+    }
+    fn prepare_pairs(&mut self, rows: Option<&[f64]>) -> Option<()> {
         let hz = self.hz.take()?;
         let source = rows.unwrap_or(&self.pairs);
         let (pairs, tail) = source.as_chunks::<5>();
@@ -366,8 +374,7 @@ impl WorldState {
             let [x, y] = step_pair([a, b], [ca, cb], g, hz)?;
             self.staged.extend([x, y, ca, cb, g]);
         }
-        self.ready = true;
-        Some(&self.staged)
+        Some(())
     }
     pub fn commit(&mut self) -> bool {
         if self.tick == u64::MAX || !self.ready || !self.motion.commit() {
@@ -496,6 +503,15 @@ fn motion_split_v1() {
         ]))
         .unwrap();
     assert!(state.commit());
+    let before = state.checkpoint(1).unwrap();
+    let invalid: Vec<f64> = include_str!("../../../benchmarks/fixtures/thermal-abort-v1.txt")
+        .split_whitespace()
+        .map(|word| word.parse().unwrap())
+        .collect();
+    state.stage(None, 60).unwrap();
+    assert!(state.stage_pairs(Some(&invalid)).is_none());
+    assert!(!state.commit());
+    assert_eq!(state.checkpoint(1).as_ref(), Some(&before));
     assert!(state.split(0, &plan).is_none());
     assert!(state.split(1, &plan[..9]).is_none());
     for line in include_str!("../../../benchmarks/fixtures/motion-split-v1.txt").lines() {
@@ -630,4 +646,101 @@ fn incident_heat_trace() {
     );
     assert_eq!(cloth_exposure(&[f64::MAX, 1., f64::MAX, 1.]), None);
     assert_eq!(cloth_exposure(&[1., 1., -1., 0.]), None);
+}
+
+/// Entropy change (J/K) of two constant-capacity bodies. This equals
+/// production only when no entropy crosses their joint boundary.
+pub fn pair_entropy_change(before: [f64; 2], after: [f64; 2], capacity: [f64; 2]) -> Option<f64> {
+    constant_capacity_entropy_change(&before, &after, &capacity)
+}
+
+/// Stored entropy change (J/K) of the same fixed bodies at two instants.
+pub fn constant_capacity_entropy_change(
+    before: &[f64],
+    after: &[f64],
+    capacity: &[f64],
+) -> Option<f64> {
+    if before.len() != after.len() || before.len() != capacity.len() {
+        return None;
+    }
+    let mut total = 0.;
+    for ((&a, &b), &c) in before.iter().zip(after).zip(capacity) {
+        if ![a, b, c].iter().all(|v| v.is_finite() && *v > 0.) {
+            return None;
+        }
+        let change = if (b - a).abs() < a / 2. {
+            ((b - a) / a).ln_1p()
+        } else {
+            b.ln() - a.ln()
+        };
+        total += c * change;
+    }
+    total.is_finite().then_some(total)
+}
+
+#[test]
+fn isolated_entropy() {
+    let c = [2., 2.];
+    let initial = [300., 500.];
+    let end = step_pair(initial, c, 1000., NonZeroU32::MIN).unwrap();
+    assert!((end[0] + end[1] - 800.).abs() < 1e-12);
+    assert_eq!(constant_capacity_entropy_change(&initial, &end, &[]), None);
+    let ds = pair_entropy_change(initial, end, c).unwrap();
+    assert!(ds > 0. && (ds - 2. * (16_f64 / 15.).ln()).abs() < 1e-13);
+    assert_eq!(pair_entropy_change(end, end, c), Some(0.));
+    assert!(pair_entropy_change(end, initial, c).unwrap() < 0.);
+    assert!(pair_entropy_change([0., 300.], end, c).is_none());
+}
+
+/// Entropy change (J/K) for signed transition enthalpy at phase equilibrium.
+pub fn equilibrium_phase_entropy(enthalpy_j: f64, temperature_k: f64) -> Option<f64> {
+    if !temperature_k.is_finite() || temperature_k <= 0. {
+        return None;
+    }
+    let change = enthalpy_j / temperature_k;
+    change.is_finite().then_some(change)
+}
+
+/// Signed production (J/K) for one control volume over one interval.
+/// Supply total stored entropy change, including any phase contribution once.
+/// Heat entries are (J, boundary K), mass entries (kg, J/kg/K), positive inward.
+/// Use a common entropy reference. None means incomplete, Some(&[]) means closed.
+pub fn entropy_production(
+    change_j_per_k: Option<f64>,
+    heat: Option<&[(f64, f64)]>,
+    mass: Option<&[(f64, f64)]>,
+) -> Option<f64> {
+    let mut production = change_j_per_k?;
+    for &(joules, kelvin) in heat? {
+        if !kelvin.is_finite() || kelvin <= 0. {
+            return None;
+        }
+        production -= joules / kelvin;
+    }
+    for &(kg, specific_entropy) in mass? {
+        production -= kg * specific_entropy;
+    }
+    production.is_finite().then_some(production)
+}
+
+#[test]
+fn control_volume_entropy() {
+    let closed = Some(&[][..]);
+    let melting = equilibrium_phase_entropy(600., 300.);
+    assert_eq!(melting, Some(2.));
+    assert_eq!(equilibrium_phase_entropy(-600., 300.), Some(-2.));
+    assert_eq!(equilibrium_phase_entropy(600., 0.), None);
+    let heat = [(600., 300.)];
+    assert_eq!(entropy_production(melting, Some(&heat), closed), Some(0.));
+    let flow = [(2., 3.), (-2., 4.)];
+    assert_eq!(entropy_production(Some(0.), closed, Some(&flow)), Some(2.));
+    assert_eq!(entropy_production(Some(0.), Some(&heat), closed), Some(-2.));
+    assert_eq!(entropy_production(None, closed, closed), None);
+    assert_eq!(entropy_production(melting, None, closed), None);
+    assert_eq!(entropy_production(melting, closed, None), None);
+    assert_eq!(entropy_production(melting, Some(&[(1., 0.)]), closed), None);
+    assert_eq!(
+        entropy_production(melting, closed, Some(&[(1., f64::NAN)])),
+        None
+    );
 }

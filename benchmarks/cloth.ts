@@ -12,8 +12,12 @@ import {
 	clothFaces,
 	clothMass,
 	clothMoisture,
+	clothPredict,
 	clothProject,
+	clothReach,
+	clothVelocity,
 	contactFriction,
+	createClothWorld,
 	faceSweep,
 	surfaceDepth,
 	sweepRadius,
@@ -944,6 +948,17 @@ for (const line of readFileSync(
 	else assert.throws(order);
 }
 
+for (const line of readFileSync(
+	"benchmarks/fixtures/cloth-predict-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const words = line.split(" ").map(Number);
+	const run = () => clothPredict(new Float64Array(words.slice(0, 32)));
+	if (words.length === 32) assert.throws(run);
+	else assert.deepEqual([...run()], words.slice(32));
+}
 for (const line of readFileSync("benchmarks/fixtures/cloth-mass-v1.txt", "utf8")
 	.trim()
 	.split("\n")) {
@@ -963,3 +978,42 @@ for (const line of readFileSync(
 	if (!size) assert.throws(run);
 	else assert.deepEqual([...run()], words.slice(n));
 }
+
+for (const line of readFileSync(
+	"benchmarks/fixtures/cloth-correct-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [op, n, size, ...words] = line.split(" ").map(Number);
+	const run = () =>
+		(op === 0 ? clothReach : clothVelocity)(
+			new Float64Array(words.slice(0, n)),
+		);
+	if (!size) assert.throws(run);
+	else {
+		const got = run();
+		assert.equal(got.length, size);
+		for (let i = 0; i < size; i++)
+			assert.ok(Math.abs(got[i] - words[n + i]) < 1e-12);
+	}
+}
+
+let world: ReturnType<typeof createClothWorld> | undefined;
+for (const line of readFileSync(
+	"benchmarks/fixtures/cloth-world-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [kind, ...words] = line.split(" ");
+	const row = new Float64Array(words.map(Number));
+	if (kind === "pattern") world = createClothWorld(row);
+	assert(world);
+	if (kind === "pose") {
+		world.stage(row);
+		world.step(1 / 60);
+	} else if (kind === "positions") assert.deepEqual(world.positions(), row);
+	else if (kind === "summary") assert.deepEqual(world.summary(), row);
+}
+world?.free();

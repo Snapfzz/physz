@@ -9,9 +9,12 @@ import {
 	contactStep,
 	createMotion,
 	createParcelLedger,
+	createPipeline,
 	entityProviders,
+	fieldSpectrum,
 	flightBatch,
 	motionPairs,
+	periodicPressure,
 	registryEdit,
 	routeRegions,
 	slopeBalance,
@@ -32,6 +35,7 @@ import {
 	type Entity,
 	replayWorld,
 	resolveWorld,
+	restoreWorld,
 	type Simulation,
 	verifyWorldReplay,
 	WorldInputError,
@@ -301,6 +305,102 @@ assert.deepEqual(
 );
 const persisted = JSON.parse(JSON.stringify(registry.recording()));
 assert.deepEqual(replayWorld(input, persisted), registry.readState());
+{
+	const snapshot = JSON.parse(JSON.stringify(registry.readState()));
+	const original = registry.handle("shot");
+	const resumed = restoreWorld(input, persisted, snapshot);
+	assert.throws(() => resumed.read(original));
+	assert.equal(resumed.handle("shot").generation, 2);
+	const reference = createWorld(input);
+	reference.step([{ remove: reference.handle("shot") }, { insert: sphere }]);
+	reference.step([{ remove: reference.handle("shot") }]);
+	const pending = restoreWorld(
+		input,
+		{ ...reference.recording(), ticks: 1 },
+		snapshot,
+	);
+	const pendingLog = pending.recording();
+	invalidAt("edit.batch", () =>
+		pending.step([{ remove: pending.handle("shot") }]),
+	);
+	assert.deepEqual(pending.recording(), pendingLog);
+	const future = pendingLog.commands[1];
+	invalidAt("edit.batch", () =>
+		restoreWorld(
+			input,
+			{ ...pendingLog, commands: [...pendingLog.commands, future] },
+			snapshot,
+		),
+	);
+	invalidAt("edit", () =>
+		restoreWorld(
+			input,
+			{
+				...pendingLog,
+				commands: [pendingLog.commands[0], { ...future, value: [null] }],
+			},
+			snapshot,
+		),
+	);
+	assert.deepEqual(pending.step(), reference.readState());
+	pending.reset();
+	pending.step();
+	pending.step([{ remove: pending.handle("shot") }]);
+	assert.throws(() => pending.handle("shot"));
+	assert.deepEqual(
+		resumed.step([{ remove: resumed.handle("shot") }]),
+		reference.readState(),
+	);
+	assert.deepEqual(resumed.recording(), reference.recording());
+	// Reject a commit after World v2 has staged its private motion.
+	{
+		const run = () => {
+			const world = createWorld(input);
+			world.step();
+			return world;
+		};
+		const intact = run();
+		const failed = run();
+		const before = failed.readState();
+		const pipeline = createPipeline(1, new Uint8Array(2));
+		const proto = Object.getPrototypeOf(pipeline);
+		pipeline.free();
+		const original = proto.commit;
+		try {
+			proto.commit = () => false;
+			assert.throws(() => failed.step(), /Fault in commit at tick 2/);
+		} finally {
+			proto.commit = original;
+		}
+		assert.equal(failed.readState(), before);
+		assert.equal(failed.read(failed.handle("shot")).id, "shot");
+		assert.throws(() => failed.step(), /Fault in commit at tick 2/);
+		const rebuilt = restoreWorld(input, failed.recording(), before);
+		for (let i = 0; i < 3; i++) assert.deepEqual(rebuilt.step(), intact.step());
+		for (const world of [intact, failed, rebuilt]) world.dispose();
+	}
+	assert.throws(
+		() => restoreWorld(input, persisted, { ...snapshot, tick: 0 }),
+		/diverged/,
+	);
+	assert.throws(
+		() =>
+			restoreWorld(
+				{ ...input, profile: "zero-gravity@1" },
+				persisted,
+				snapshot,
+			),
+		/mismatch/,
+	);
+	invalidAt("clock.dispatch", () =>
+		restoreWorld(
+			{ ...input, clock: { hz: 120, dispatch: "elapsed" } },
+			persisted,
+			snapshot,
+		),
+	);
+	for (const world of [resumed, pending, reference]) world.dispose();
+}
 for (const value of [null, [], false, {}, [null]]) {
 	const damaged = structuredClone(persisted);
 	damaged.commands[0].value = value;
@@ -332,6 +432,29 @@ assert.equal(body.positionM![1], 1.96);
 assert.equal(app.read(handle).source, body.source);
 assert.notEqual(app.read(handle).positionM, body.positionM);
 assert.ok(Object.isFrozen(app.read(handle).positionM));
+for (const dispatch of ["fixed", "elapsed"] as const) {
+	for (const hz of [1, 3600]) {
+		const clock = { hz, dispatch, maxCatchUp: hz };
+		assert.doesNotThrow(() => resolveWorld({ ...input, clock }));
+	}
+	for (const field of ["hz", "maxCatchUp"] as const) {
+		for (const value of [
+			0,
+			1.5,
+			3601,
+			0xffffffff,
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+		]) {
+			const clock = { hz: 60, dispatch, [field]: value };
+			assert.throws(
+				() => resolveWorld({ ...input, clock }),
+				(error: unknown) =>
+					error instanceof WorldInputError && error.path === "clock." + field,
+			);
+		}
+	}
+}
 const noMotion = createWorld({
 	...input,
 	profile: "zero-gravity@1",
@@ -500,17 +623,19 @@ invalidAt("claim", () => app.assess({ ...claim, claimId: "" }));
 const uncloneable = { ...claim, extra: () => 1 };
 invalidAt("claim", () => app.assess(uncloneable));
 assert.deepEqual(app.recording(), recorded);
-assert.equal(
-	assessWorld({
-		id: "w",
-		profile: input.profile,
-		mode: "assessment",
-		schemaVersion: 2,
-		entities: [],
-		claim,
-	}).result.verdict,
-	"insufficient_evidence",
-);
+const partialWorld = {
+	id: "w",
+	profile: input.profile,
+	mode: "assessment" as const,
+	schemaVersion: 2 as const,
+	entities: [],
+	claim,
+};
+assert.equal(assessWorld(partialWorld).result.verdict, "insufficient_evidence");
+for (const field of ["clock", "modules"] as const) {
+	const mixed = { ...partialWorld, [field]: input[field] };
+	invalidAt("$." + field, () => assessWorld(mixed));
+}
 app.reset();
 assert.throws(() => app.read(handle));
 assert.equal(app.readState().tick, 0);
@@ -785,6 +910,17 @@ for (const buffer of [splitSource, unsplit]) {
 	);
 	assert.ok(buffer.commit());
 }
+const boundary = splitSource.checkpoint(1);
+const invalidPairs = new Float64Array(
+	readFileSync("benchmarks/fixtures/thermal-abort-v1.txt", "utf8")
+		.trim()
+		.split(" ")
+		.map(Number),
+);
+splitSource.stage(undefined, 60);
+assert.throws(() => splitSource.pairs(invalidPairs));
+assert.equal(splitSource.commit(), false);
+assert.deepEqual(splitSource.checkpoint(1), boundary);
 for (const line of readFileSync(
 	"benchmarks/fixtures/motion-split-v1.txt",
 	"utf8",
@@ -1454,6 +1590,10 @@ try {
 		expected,
 	);
 	assert.deepEqual(replayWorld(parcelWorld, coupled.recording()), next);
+	const recoveredLedger = restoreWorld(parcelWorld, coupled.recording(), next);
+	assert.deepEqual(recoveredLedger.parcelCounts(), coupled.parcelCounts());
+	assert.deepEqual(recoveredLedger.step(), coupled.step());
+	recoveredLedger.dispose();
 	coupled.reset();
 	assert.deepEqual(coupled.readState(), initial);
 	assert.deepEqual(coupled.parcelCounts(), counts);
@@ -1584,7 +1724,7 @@ function seamBatch(world: ReturnType<typeof createWorld>) {
 			...stamp,
 			"1",
 			stamp[1] === "1" ? "3" : "2",
-			"0",
+			stamp[1] === "1" ? "250000" : "125000",
 			"0",
 			"0",
 			"0",
@@ -1601,6 +1741,13 @@ try {
 		const { parcels } = frame.state.entities as {
 			parcels: Record<string, string[]>;
 		};
+		const net = 875000n * BigInt(i + 1);
+		assert.equal(BigInt(parcels["9"][6]), -net);
+		assert.equal(BigInt(parcels["10"][6]), net);
+		for (const { event } of frame.events) {
+			const { residual } = event as { residual: string[] };
+			assert.equal(residual[1], "0");
+		}
 		assert.equal(BigInt(parcels["9"][5]), 48000000000n - 10n * BigInt(i + 1));
 		assert.equal(BigInt(parcels["10"][5]), 100000000n + 10n * BigInt(i + 1));
 		assert.equal(frame.events.length, 2);
@@ -1608,24 +1755,332 @@ try {
 	}
 	verifyWorldReplay(regionalInput, regionalWorld.recording(), frames);
 	const last = regionalWorld.readState();
+	const accepted = regionalWorld.recording();
 	assert.throws(() => regionalWorld.step([{ exchanges: first }]), /Fault/);
 	assert.deepEqual(regionalWorld.readState(), last);
+	assert.deepEqual(regionalWorld.recording(), accepted);
+	const resumed = restoreWorld(regionalInput, regionalWorld.recording(), last);
+	try {
+		const next = resumed.step([{ exchanges: seamBatch(resumed) }]);
+		verifyWorldReplay(regionalInput, resumed.recording(), [...frames, next]);
+	} finally {
+		resumed.dispose();
+	}
 	const failed = first.slice();
 	failed[69] = "0";
 	for (const commands of [
 		[],
 		[{ exchanges: failed }],
 		[{ exchanges: first.slice(15) }],
+		[{ exchanges: first.slice().copyWithin(15, 0, 15) }],
 		[{ exchanges: first }, { exchanges: first }],
 	]) {
 		regionalWorld.reset();
 		assert.throws(() => regionalWorld.step(commands), /Fault/);
 		assert.deepEqual(regionalWorld.readState(), initial);
+		assert.equal(regionalWorld.recording().commands.length, 0);
 	}
 	regionalWorld.reset();
 	assert.deepEqual(regionalWorld.step([{ exchanges: first }]), frames[0]);
 } finally {
 	regionalWorld.dispose();
+}
+
+// One air-to-water pressure work transfer per world tick.
+const pressureInput = {
+	...regionalInput,
+	region: "1 1 1 9 10 1 1".split(" "),
+};
+const pressureWorld = createWorld(pressureInput);
+const pressureReference = [];
+try {
+	const side = 2 * Math.PI;
+	const data = new Float64Array([
+		side,
+		side,
+		0,
+		1 / 30,
+		1e-6,
+		3,
+		4,
+		2,
+		0.5,
+		-1,
+		0,
+		0,
+		0,
+		0,
+	]);
+	let joules = 0;
+	let returned = false;
+	const history = [];
+	for (let tick = 0; tick < 60; tick++) {
+		const plan = (
+			pressureWorld.readState().state.entities as { regionPlan: string[] }
+		).regionPlan;
+		assert.equal(plan.length, 9);
+		const step = periodicPressure(data);
+		const work = step[12];
+		returned ||= work < 0;
+		const exchanges = [...plan, "1", "0", String(work), "0", "0", "0"];
+		const frame = pressureWorld.step([{ exchanges }]);
+		pressureReference.push({
+			...(frame.state.entities as object),
+			pressure: Array.from(step),
+		});
+		history.push(frame);
+		joules += (step[4] + step[10]) * side * side;
+		const { parcels } = frame.state.entities as {
+			parcels: Record<string, string[]>;
+		};
+		const credit = Number(parcels["10"][6]);
+		assert.equal(Number(parcels["9"][6]) + credit, 0);
+		assert(Math.abs(credit + step[13] - joules * 1e6) < 1e-7);
+		assert(Math.abs(step[13]) <= 0.5);
+		data[2] = step[13];
+		data.set([step[0], step[1], step[6], step[7]], 10);
+	}
+	assert(returned);
+	verifyWorldReplay(pressureInput, pressureWorld.recording(), history);
+} finally {
+	pressureWorld.dispose();
+}
+
+const autoInput: Simulation = {
+	...pressureInput,
+	pressure: {
+		widthM: 2 * Math.PI,
+		lengthM: 2 * Math.PI,
+		viscosityM2s: 1e-6,
+		bands: [[3, 4, 2, 0.5, -1]],
+	},
+};
+assert.throws(() =>
+	createWorld({ ...autoInput, region: regionalInput.region }),
+);
+const auto = createWorld(autoInput);
+try {
+	const history = [];
+	for (let i = 0; i < 17; i++) history.push(auto.step());
+	const saved = JSON.parse(JSON.stringify(auto.readState()));
+	const log = JSON.parse(JSON.stringify(auto.recording()));
+	const resumed = restoreWorld(autoInput, log, saved);
+	try {
+		assert.throws(() =>
+			resumed.step([
+				{
+					exchanges: [
+						...saved.state.entities.regionPlan,
+						"1",
+						"0",
+						"1",
+						"0",
+						"0",
+						"0",
+					],
+				},
+			]),
+		);
+		assert.deepEqual(resumed.readState(), auto.readState());
+		assert.deepEqual(resumed.recording(), auto.recording());
+		for (let i = 17; i < 60; i++) {
+			const frame = auto.step();
+			assert.deepEqual(resumed.step(), frame);
+			history.push(frame);
+		}
+		assert.deepEqual(
+			history.map((frame) => frame.state.entities),
+			pressureReference,
+		);
+		verifyWorldReplay(autoInput, auto.recording(), history);
+	} finally {
+		resumed.dispose();
+	}
+} finally {
+	auto.dispose();
+}
+
+const seededInput: Simulation = {
+	...autoInput,
+	pressure: {
+		...autoInput.pressure!,
+		bands: [[3, 4, 2, 0, 0]],
+		forcing: { seed: 42, tauS: [0.25] },
+	},
+};
+for (const forcing of [
+	{ seed: -1, tauS: [1] },
+	{ seed: 42, tauS: [] },
+	{ seed: 42, tauS: [0] },
+]) {
+	assert.throws(() =>
+		createWorld({
+			...seededInput,
+			pressure: { ...seededInput.pressure!, forcing },
+		}),
+	);
+}
+assert.throws(() =>
+	createWorld({
+		...autoInput,
+		pressure: {
+			...autoInput.pressure!,
+			forcing: seededInput.pressure!.forcing,
+		},
+	}),
+);
+const seeded = createWorld(seededInput);
+const manual = createWorld(autoInput);
+try {
+	let pair = [0, 0];
+	const frames = [];
+	for (let tick = 0; tick <= 12; tick++) {
+		pair = Array.from(
+			fieldSpectrum(
+				new Float64Array([
+					42,
+					tick,
+					0,
+					1 / 30,
+					0,
+					1,
+					0,
+					0.25,
+					3,
+					4,
+					2,
+					...pair,
+				]),
+			),
+		);
+		if (!tick) {
+			assert.deepEqual(
+				(seeded.readState().state.entities as Record<string, unknown>)
+					.pressureCoefficients,
+				pair,
+			);
+			continue;
+		}
+		const frame = seeded.step();
+		frames.push(frame);
+		const { pressureCoefficients, ...state } = frame.state.entities as Record<
+			string,
+			unknown
+		>;
+		assert.deepEqual(pressureCoefficients, pair);
+		assert.deepEqual(
+			state,
+			manual.step([{ pressureCoefficients: pair }]).state.entities,
+		);
+	}
+	verifyWorldReplay(seededInput, seeded.recording(), frames);
+	const resumed = restoreWorld(
+		seededInput,
+		JSON.parse(JSON.stringify(seeded.recording())),
+		JSON.parse(JSON.stringify(seeded.readState())),
+	);
+	try {
+		assert.throws(() => resumed.step([{ pressureCoefficients: [0, 0] }]));
+		assert.deepEqual(resumed.step(), seeded.step());
+	} finally {
+		resumed.dispose();
+	}
+} finally {
+	manual.dispose();
+	seeded.dispose();
+}
+
+const forced = createWorld(autoInput);
+try {
+	const first = forced.step();
+	const reverse = { pressureCoefficients: [-0.5, 1] };
+	const reversed = forced.step([reverse]);
+	const log = JSON.parse(JSON.stringify(forced.recording()));
+	const restored = restoreWorld(
+		autoInput,
+		{ ...log, ticks: 1 },
+		JSON.parse(JSON.stringify(first)),
+	);
+	try {
+		const before = restored.recording();
+		assert.throws(() => restored.step([reverse]));
+		assert.deepEqual(restored.recording(), before);
+		assert.deepEqual(restored.step(), reversed);
+		for (const invalid of [
+			[reverse, reverse],
+			[{ pressureCoefficients: [1] }],
+			[{ pressureCoefficients: [1, NaN] }],
+		]) {
+			const accepted = restored.recording();
+			assert.throws(() => restored.step(invalid));
+			assert.deepEqual(restored.readState(), reversed);
+			assert.deepEqual(restored.recording(), accepted);
+		}
+		const free = restored.step([{ pressureCoefficients: [0, 0] }]);
+		const again = restored.step();
+		const budget = (frame: typeof first) =>
+			(frame.state.entities as { pressure: number[] }).pressure;
+		const side = 2 * Math.PI;
+		for (const [previous, next, a, b] of [
+			[first, reversed, -0.5, 1],
+			[reversed, free, 0, 0],
+			[free, again, 0.5, -1],
+		] as const) {
+			const p = budget(previous);
+			assert.deepEqual(
+				budget(next),
+				Array.from(
+					periodicPressure(
+						new Float64Array([
+							side,
+							side,
+							p[13],
+							1 / 30,
+							1e-6,
+							3,
+							4,
+							2,
+							a,
+							b,
+							p[0],
+							p[1],
+							p[6],
+							p[7],
+						]),
+					),
+				),
+			);
+		}
+		verifyWorldReplay(autoInput, restored.recording(), [
+			first,
+			reversed,
+			free,
+			again,
+		]);
+		const committed = restored.recording();
+		assert.throws(
+			() => restored.step([{ pressureCoefficients: [Number.MAX_VALUE, 0] }]),
+			/Fault/,
+		);
+		assert.deepEqual(restored.recording(), committed);
+		assert.deepEqual(restored.readState(), again);
+		const recovered = restoreWorld(
+			autoInput,
+			restored.recording(),
+			restored.readState(),
+		);
+		try {
+			assert.deepEqual(forced.step([{ pressureCoefficients: [0, 0] }]), free);
+			assert.deepEqual(forced.step(), again);
+			assert.deepEqual(recovered.step(), forced.step());
+		} finally {
+			recovered.dispose();
+		}
+	} finally {
+		restored.dispose();
+	}
+} finally {
+	forced.dispose();
 }
 
 const irradiated: Simulation = {
@@ -2091,6 +2546,17 @@ try {
 	}
 	verifyWorldReplay(reacting, flowing.recording(), frames);
 	const record = flowing.recording();
+	const restoredWind = restoreWorld(
+		reacting,
+		{ ...record, ticks: 1 },
+		frames[0],
+	);
+	try {
+		assert.deepEqual(restoredWind.step(), frames[1]);
+		assert.deepEqual(restoredWind.recording(), record);
+	} finally {
+		restoredWind.dispose();
+	}
 	assert.throws(
 		() =>
 			replayWorld(reacting, {
@@ -3315,8 +3781,7 @@ for (const [site, source, ordinal, start, stride] of [
 			extra.push(flux - global);
 			continue;
 		}
-		if (timing)
-			timingRows.push([meanFlux(-60) - global, meanFlux(60) - global, flux]);
+		if (timing) timingRows.push([meanFlux(-60), meanFlux(60), flux, global]);
 		residuals.push(flux - global);
 		minutes.push(hour * 60 + minute);
 		const fields = net[index].trim().split(/\s+/).map(Number);
@@ -3376,17 +3841,19 @@ for (const [site, source, ordinal, start, stride] of [
 		assert.ok(timingRows.length > 0);
 		console.log(
 			JSON.stringify({
-				protocol: "solar-timing-v1",
+				protocol: "solar-timing-v2",
 				id,
 				samples: timingRows.length,
 				minutesUTC: minutes,
+				minusFluxWm2: timingRows.map((row) => row[0]),
+				plusFluxWm2: timingRows.map((row) => row[1]),
 				fluxWm2: timingRows.map((row) => row[2]),
 				excludedMinutesUTC: excluded,
 				offsetSeconds: [-60, 0, 60],
 				biasWm2: [
-					mean(timingRows.map((row) => row[0])),
+					mean(timingRows.map((row) => row[0] - row[3])),
 					bias,
-					mean(timingRows.map((row) => row[1])),
+					mean(timingRows.map((row) => row[1] - row[3])),
 				],
 			}),
 		);

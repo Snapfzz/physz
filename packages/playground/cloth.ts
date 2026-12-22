@@ -13,6 +13,21 @@ import {
 	panel,
 } from "@snapfzz/physz/cloth.js";
 import * as T from "three";
+import { denimSheet, drape, hem } from "./drape.ts";
+import { develop } from "./film.ts";
+import { instances, turf } from "./flora.ts";
+import { model } from "./models.ts";
+import { alps, denim, grass, leather, timber } from "./scans.ts";
+import {
+	dryGround,
+	groundMaterial,
+	hide,
+	image,
+	loadScans,
+	photograph,
+	scanned,
+	sheet,
+} from "./surfaces.ts";
 
 const ui = (id: string) => document.getElementById(id) as HTMLInputElement;
 const label = (id: string, value: string) => {
@@ -20,52 +35,146 @@ const label = (id: string, value: string) => {
 };
 const canvas = document.querySelector("canvas")!;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
-scene.background = new T.Color(0x121c25);
-scene.fog = new T.Fog(0x121c25, 3.2, 7);
-const camera = new T.PerspectiveCamera(40, 1, 0.03, 18);
-const light = new T.DirectionalLight(0xffebd3, 3);
-light.position.set(-2, 3, 1);
-const rim = new T.DirectionalLight(0x69dfff, 3);
-rim.position.set(1, 0, -2);
-scene.add(
-	light,
-	rim,
-	new T.HemisphereLight(0xcae4ff, 0x354566, 1.5),
-	new T.GridHelper(10, 50, 0x478a9a, 0x29404b),
+const camera = new T.PerspectiveCamera(40, 1, 0.03, 3000);
+const film = develop(renderer, scene, camera);
+const [scans, day, tufts, blades] = await Promise.all([
+	loadScans({ denim, grass, leather, timber }),
+	// Turned so the sun rakes across the weave.
+	photograph(renderer, { ...alps, turn: 0.9 }),
+	model("asset:grass.glb"),
+	image("asset:blades-alpha.webp"),
+]);
+scene.environment = day.environment;
+scene.environmentRotation.y = day.turn;
+const strength = Math.max(...day.irradiance.toArray());
+const light = new T.DirectionalLight(
+	new T.Color(...day.irradiance.clone().divideScalar(strength).toArray()),
+	strength,
 );
-const material = new T.MeshStandardMaterial({
-	roughness: 0.79,
-	side: T.DoubleSide,
+light.position.copy(day.sun).multiplyScalar(8);
+light.castShadow = true;
+light.shadow.mapSize.set(2048, 2048);
+Object.assign(light.shadow.camera, {
+	left: -2.6,
+	right: 2.6,
+	top: 2.6,
+	bottom: -2.6,
+	near: 1,
+	far: 16,
 });
-const cloth = new T.Mesh(new T.BufferGeometry(), material);
-const ball = new T.Mesh(
-	new T.SphereGeometry(1, 48, 24),
-	new T.MeshStandardMaterial({
-		color: 0x343e53,
-		metalness: 0.38,
-		roughness: 0.38,
+light.shadow.normalBias = 0.006;
+scene.add(day.sky, light);
+{
+	const field = new T.PlaneGeometry(120, 120).rotateX(-Math.PI / 2);
+	const splat = new Float32Array(16);
+	for (const i of [0, 4, 8, 12]) splat[i] = 1;
+	field.setAttribute("splat", new T.BufferAttribute(splat, 4));
+	const ground = new T.Mesh(
+		field,
+		groundMaterial(
+			{ ...scans, dirt: scans.grass, pebbles: scans.grass, sand: scans.grass },
+			dryGround(),
+		),
+	);
+	ground.receiveShadow = true;
+	const wood = scanned(scans.timber, 0.9, { color: 0xe9e2d6 });
+	const beam = (x: number, y: number, w: number, h: number) => {
+		const piece = new T.Mesh(new T.BoxGeometry(w, h, w), wood);
+		piece.position.set(x, y, 0);
+		piece.castShadow = piece.receiveShadow = true;
+		scene.add(piece);
+		return piece;
+	};
+	for (const x of [-0.95, 0.95]) beam(x, 0.86, 0.1, 1.96);
+	beam(0, 1.88, 0.11, 2.15).rotation.z = Math.PI / 2;
+	scene.add(ground);
+	let seed = 11;
+	const random = () => {
+		seed = (seed * 16807) % 2147483647;
+		return seed / 2147483647;
+	};
+	const { skin, clumps } = turf(tufts, blades, {
+		lean: { value: 0.5 },
+		time: { value: 0 },
+	});
+	const sets = clumps.slice(0, 4).map((g) => instances(scene, g, skin));
+	const at = new T.Object3D();
+	for (let i = 0; i < 5200; i++) {
+		const far = 9 * random() ** 0.7,
+			turn = random() * 6.28;
+		at.position.set(far * Math.cos(turn), -0.006, far * Math.sin(turn) - 2);
+		at.rotation.y = random() * 6.28;
+		at.scale.setScalar(0.6 + 0.7 * random() ** 2);
+		sets[Math.floor(random() * sets.length)].add(at, 0.7 + 0.45 * random());
+	}
+	for (const set of sets) set.build().castShadow = false;
+}
+const plain = (
+	name: string,
+	color: number,
+	thread: string,
+	thin: number,
+	options: T.MeshPhysicalMaterialParameters,
+) =>
+	sheet(
+		scans.denim,
+		name,
+		{ map: null, color, side: T.DoubleSide, ...options },
+		hem(thread),
+		thin,
+	);
+const looks: Record<Fabric, T.Material> = {
+	denim: denimSheet(scans.denim),
+	cotton: plain("cotton", 0xb5a68a, "vec3(.42,.34,.24)", 0.4, {
+		sheen: 0.3,
+		sheenRoughness: 0.8,
+		sheenColor: new T.Color(0xfff4e0),
+		normalScale: new T.Vector2(0.3, 0.3),
 	}),
+	silk: plain("silk", 0x7a1838, "vec3(.36,.1,.18)", 0.18, {
+		roughness: 0.62,
+		sheen: 0.5,
+		sheenRoughness: 0.35,
+		sheenColor: new T.Color(0xd98aa6),
+		specularIntensity: 0.55,
+		specularColor: new T.Color(0xf07a9c),
+		normalScale: new T.Vector2(0.12, 0.12),
+	}),
+	leather: sheet(
+		scans.leather,
+		"hide",
+		{ side: T.DoubleSide, color: 0xffffff },
+		hem("vec3(.62,.45,.26)"),
+	),
+};
+// Show mesh draws the solved triangles instead of the smooth sheet.
+const material = new T.MeshBasicMaterial({ color: 0x79ffd9, wireframe: true });
+let garment: ReturnType<typeof drape> | undefined;
+const cloth = new T.Mesh(new T.BufferGeometry(), material);
+cloth.visible = false;
+const ball = new T.Mesh(
+	new T.SphereGeometry(1, 64, 32),
+	hide(scans.leather, 0xb98a60),
 );
-const anchor = new T.Mesh(
-	new T.SphereGeometry(0.022),
-	new T.MeshStandardMaterial({ color: 0xffb956 }),
-);
-const pins = Array.from({ length: 16 }, () => anchor.clone());
-scene.add(cloth, ball, ...pins);
+ball.castShadow = ball.receiveShadow = true;
+scene.add(cloth, ball);
+let world: Application;
 new ResizeObserver(() => {
 	const w = canvas.clientWidth,
 		h = canvas.clientHeight;
 	renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
 	renderer.setSize(w, h, false);
+	film.setSize(w, h);
 	camera.aspect = w / h;
 	camera.position.set(1.18, 1.34, Math.max(2.56, 2.4 / camera.aspect));
 	camera.lookAt(0, 1, 0);
 	camera.updateProjectionMatrix();
-	renderer.render(scene, camera);
+	film.render(world?.readState().tick);
 }).observe(canvas);
-let world: Application,
-	spec: Pattern,
+let spec: Pattern,
 	playing = false,
 	wet = false,
 	record: Pose[] = [],
@@ -88,10 +197,7 @@ function show(frame: Frame, pose?: Pose) {
 	attribute.needsUpdate = true;
 	cloth.geometry.computeVertexNormals();
 	cloth.geometry.computeBoundingSphere();
-	for (const [j, pin] of pins.entries()) {
-		pin.visible = j < spec.pins.length;
-		if (pin.visible) pin.position.set(...s.positions[spec.pins[j]]);
-	}
+	garment!.update(s.positions);
 	ball.visible = !!pose?.sphere;
 	if (pose?.sphere) {
 		ball.position.set(...pose.sphere.center);
@@ -112,7 +218,7 @@ function show(frame: Frame, pose?: Pose) {
 			(1000 * s.surfacePenetrationM).toFixed(2) +
 			" mm",
 	);
-	renderer.render(scene, camera);
+	film.render(world?.readState().tick);
 }
 function play(run: boolean) {
 	playing = run;
@@ -143,11 +249,15 @@ function reset(replay = false) {
 		new T.Float32BufferAttribute(spec.positions.flat(), 3),
 	);
 	cloth.geometry.setIndex(spec.triangles.flat());
-	material.color.set(
-		{ cotton: 0x10ab91, silk: 0xcb4886, denim: 0x3564ba, leather: 0xac5328 }[
-			fabric
-		],
-	);
+	if (garment) {
+		scene.remove(garment.mesh);
+		garment.mesh.traverse((o) => {
+			if (o instanceof T.Mesh) o.geometry.dispose();
+		});
+	}
+	garment = drape(looks[fabric], moving ? [7, 7] : [13], 15, spec.pins, 1.825);
+	garment.mesh.visible = !ui("wire").checked;
+	scene.add(garment.mesh);
 	show(world.readState());
 }
 function step(present = true) {
@@ -203,8 +313,9 @@ ui("wet").onclick = () => {
 	}
 };
 ui("wire").onchange = () => {
-	material.wireframe = ui("wire").checked;
-	renderer.render(scene, camera);
+	cloth.visible = ui("wire").checked;
+	garment!.mesh.visible = !cloth.visible;
+	film.render(world?.readState().tick);
 };
 for (const id of ["pattern", "material", "gravity", "pins"])
 	ui(id).onchange = () => reset();

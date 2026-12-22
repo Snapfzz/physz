@@ -1,7 +1,9 @@
 import { bytes } from "./linkbytes.js";
 import {
 	apply_energy,
+	arrivals,
 	bed_floor,
+	ClothWorld,
 	CommandTimeline,
 	canopy_shares,
 	canopy_stem,
@@ -12,13 +14,20 @@ import {
 	cloth_faces,
 	cloth_mass,
 	cloth_moisture,
+	cloth_predict,
 	cloth_project,
+	cloth_reach,
+	cloth_velocity,
 	contact_planes,
 	contact_step,
 	contact_step_accelerated,
 	dispatch,
 	entity_providers,
+	erosion,
 	face_sweep,
+	field,
+	field_sample,
+	field_spectrum,
 	flight_batch,
 	flight_step,
 	friction,
@@ -31,15 +40,25 @@ import {
 	observed_elevation,
 	observed_transition,
 	ParcelLedger,
+	ProviderPipeline,
+	periodic_pressure,
+	pressure,
+	pressure_budget,
 	profile_gravity,
+	rain_spectrum,
 	registry_edit,
 	replay_frames,
+	ripple,
 	route_regions,
+	runoff,
 	schedule,
 	shifted_contact_planes,
 	slope_balance,
+	soil_step,
 	solar_tick,
+	spectral_pressure,
 	sphere_pairs,
+	still_rain,
 	storage_balance,
 	surface_depth,
 	sweep_radius,
@@ -51,6 +70,7 @@ import {
 	valid_padding,
 	valid_sand,
 	wake_regions,
+	waves,
 } from "./links.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
@@ -185,6 +205,18 @@ export const clothExposure: (row: Float64Array) => Float64Array =
 	cloth_exposure;
 export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
+export const createClothWorld: (pattern: Float64Array) => {
+	stage(pose: Float64Array): void;
+	step(seconds: number): void;
+	positions(): Float64Array;
+	triangles(): Uint32Array;
+	summary(): Float64Array;
+	free(): void;
+} = ClothWorld.create;
+export const clothPredict: (row: Float64Array) => Float64Array = cloth_predict;
+export const clothReach: (row: Float64Array) => Float64Array = cloth_reach;
+export const clothVelocity: (row: Float64Array) => Float64Array =
+	cloth_velocity;
 export const clothProject: (row: Float64Array) => Float64Array = cloth_project;
 export const shiftedContactPlanes: (input: Float64Array) => Float64Array =
 	shifted_contact_planes;
@@ -235,6 +267,22 @@ export const createTimeline: () => {
 	commit(tick: number, count: number): boolean;
 	free(): void;
 } = () => CommandTimeline.empty();
+
+/** Rust decides when a tick starts, finishes and commits. The host stages data. */
+export const createPipeline: (
+	count: number,
+	graph: Uint8Array,
+) => {
+	enqueue(tick: number): boolean;
+	begin(): Uint32Array | undefined;
+	emit(): boolean;
+	complete(provider: number): boolean;
+	commit(): boolean;
+	abort(retry: boolean): boolean;
+	/** Committed tick, commands and events, then 0 idle, 1 running, 2 stopped. */
+	status(): Float64Array;
+	free(): void;
+} = (count, graph) => ProviderPipeline.create(count, graph);
 
 export function replayFrames(
 	ticks: number,
@@ -405,3 +453,29 @@ export const validPadding: (spring: number, damping: number) => boolean =
 	valid_padding;
 
 export const guidedBedStep: (input: Float64Array) => Float64Array = guided_bed;
+
+export const soilStep: (input: Float64Array) => Float64Array = soil_step;
+
+export const runoffStep: (input: Float64Array) => Float64Array = runoff;
+
+export const erosionStep: (input: Float64Array) => Float64Array = erosion;
+export const wavesStep: (input: Float64Array) => Float64Array = waves;
+/** Per mode: height, speed, initial and final energy, work, signed remainder (J/m²). */
+export const pressureWaveBudget: (input: Float64Array) => Float64Array =
+	pressure_budget;
+export const pressureWaveStep: (input: Float64Array) => Float64Array = pressure;
+export const rainSpectrum: (input: Float64Array) => Float64Array =
+	rain_spectrum;
+export const stillRain: (input: Float64Array) => Float64Array = still_rain;
+export const rainArrivals: (input: Float64Array) => Float64Array = arrivals;
+export const rippleProfile: (input: Float64Array) => Float64Array = ripple;
+export const fieldSpectrum: (input: Float64Array) => Float64Array =
+	field_spectrum;
+export const fieldStep: (input: Float64Array) => Float64Array = field;
+export const sampleField: (input: Float64Array) => Float64Array = field_sample;
+
+export const spectralPressure: (input: Float64Array) => Float64Array =
+	spectral_pressure;
+
+export const periodicPressure: (input: Float64Array) => Float64Array =
+	periodic_pressure;

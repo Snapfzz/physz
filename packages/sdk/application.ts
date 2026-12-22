@@ -1,5 +1,5 @@
 import {
-	createTimeline,
+	createPipeline,
 	dispatchPlan,
 	observedTransition,
 	providerOrder,
@@ -218,7 +218,9 @@ function order(plugins: readonly Plugin[]) {
 		}
 	}
 	try {
-		return Array.from(providerOrder(n, graph), (i) => list[i]);
+		const indices = providerOrder(n, graph);
+		const plan = Array.from(indices, (i) => list[i]);
+		return { plan, indices, graph };
 	} catch (error) {
 		if (typeof error !== "string") throw error;
 		throw Error(
@@ -239,7 +241,7 @@ export function createApplication(
 		throw RangeError("Invalid catch-up limit");
 	if (!Number.isInteger(hz) || hz < 1 || hz > 3600)
 		throw RangeError("Invalid tick rate");
-	const plan = order(plugins);
+	const { plan, indices, graph } = order(plugins);
 	const configuration = {
 		schema: 2,
 		runtime: "0.0.1",
@@ -266,11 +268,9 @@ export function createApplication(
 		pausedBy: string | null = null,
 		faultContext: TickFault | null = null,
 		lastMs = 0,
-		events = 0,
-		commands = 0,
 		fraction = 0;
 	let mode: "elapsed" | "fixed" | undefined;
-	let queue = createTimeline();
+	let pipeline = createPipeline(plan.length, graph);
 	const log: Command[] = [];
 	function idle() {
 		if (disposed || running)
@@ -291,7 +291,7 @@ export function createApplication(
 		systems.clear();
 
 		try {
-			queue.free();
+			pipeline.free();
 		} catch (e) {
 			errors.push(e);
 		}
@@ -350,7 +350,8 @@ export function createApplication(
 		let emitting = false;
 		running = true;
 		try {
-			const batch = queue.due();
+			const batch = pipeline.begin();
+			if (!batch) throw Error("Tick cannot start");
 			const inputs = new Map<string, Value[]>();
 			for (const index of batch) {
 				const { target, value } = log[index];
@@ -358,7 +359,7 @@ export function createApplication(
 				if (values) values.push(value);
 				else inputs.set(target, [value]);
 			}
-			for (const p of plan) {
+			for (const [slot, p] of plan.entries()) {
 				stage = "update";
 				source = p;
 				const s = systems.get(p.id)!;
@@ -375,11 +376,12 @@ export function createApplication(
 						return state[id];
 					},
 					emit(event) {
-						if (active !== p || emitting || staged.length >= 65536)
-							throw Error("Invalid event");
+						if (active !== p || emitting) throw Error("Invalid event");
 						emitting = true;
 						try {
-							staged.push({ source: p.id, event: copy(event) });
+							const entry = { source: p.id, event: copy(event) };
+							if (!pipeline.emit()) throw Error("Invalid event");
+							staged.push(entry);
 						} finally {
 							emitting = false;
 						}
@@ -390,6 +392,8 @@ export function createApplication(
 				state[p.id] = s.shareUnchanged
 					? capture(value, frame.state[p.id])
 					: copy(value);
+				if (!pipeline.complete(indices[slot]))
+					throw Error("Provider out of order");
 			}
 			stage = "commit";
 			source = undefined;
@@ -398,11 +402,10 @@ export function createApplication(
 				state: Object.freeze(state),
 				events: Object.freeze(staged.map((e) => Object.freeze(e))),
 			});
-			if (!queue.commit(next, batch.length)) throw Error("Stale command batch");
+			if (!pipeline.commit()) throw Error("Incomplete tick");
 			frame = candidate;
-			commands += batch.length;
-			events += staged.length;
 		} catch (cause) {
+			pipeline.abort(false);
 			faultContext = Object.freeze({
 				tick: next,
 				provider: source?.id ?? null,
@@ -461,7 +464,7 @@ export function createApplication(
 			idle();
 			release(true);
 			try {
-				queue = createTimeline();
+				pipeline = createPipeline(plan.length, graph);
 			} catch (e) {
 				listeners.clear();
 				throw e;
@@ -471,7 +474,7 @@ export function createApplication(
 			pausedBy = null;
 			faultContext = null;
 			mode = undefined;
-			skippedSeconds = commands = events = lastMs = fraction = 0;
+			skippedSeconds = lastMs = fraction = 0;
 			construct();
 		},
 		onCommit(listener) {
@@ -512,7 +515,7 @@ export function createApplication(
 		},
 		enqueue({ tick, target, value, cause }) {
 			idle();
-			if (pausedBy || !Number.isSafeInteger(tick) || !systems.has(target))
+			if (!Number.isSafeInteger(tick) || !systems.has(target))
 				throw RangeError("Invalid command or full recording");
 			let origin: Transition | undefined;
 			if (cause !== undefined) {
@@ -535,7 +538,7 @@ export function createApplication(
 				...(origin && { cause: origin }),
 			});
 			idle();
-			if (pausedBy || !queue.enqueue(tick))
+			if (!pipeline.enqueue(tick))
 				throw RangeError("Invalid command or full recording");
 			log.push(entry);
 		},
@@ -549,6 +552,7 @@ export function createApplication(
 		},
 		metrics() {
 			idle();
+			const [, commands, events] = pipeline.status();
 			return {
 				tick: frame.tick,
 				commands,
@@ -573,11 +577,37 @@ export function replay(
 	return runReplay(create, record, observe);
 }
 
+/** Rebuild a fixed-step application from tick zero, including pending
+ * commands. Caller owns the returned instance and must dispose it. */
+export function restoreApplication<T extends Application>(
+	create: () => T,
+	record: Recording,
+	committed: Frame,
+): T {
+	const expected = JSON.stringify(copy(committed));
+	return rebuild(create, record, undefined, undefined, expected);
+}
+
 function runReplay(
 	create: () => Application,
+	record: Recording,
+	observe?: (frame: Frame) => void,
+	expected?: readonly Frame[],
+) {
+	const app = rebuild(create, record, observe, expected);
+	try {
+		return app.readState();
+	} finally {
+		app.dispose();
+	}
+}
+
+function rebuild<T extends Application>(
+	create: () => T,
 	{ ticks, identity, commands }: Recording,
 	observe?: (frame: Frame) => void,
 	expected?: readonly Frame[],
+	committed?: string,
 ) {
 	if (
 		!Number.isSafeInteger(ticks) ||
@@ -602,10 +632,10 @@ function runReplay(
 					return JSON.stringify(copy(expected[index]));
 				});
 	const app = create();
-	let result: Frame;
 	try {
 		const initial = app.recording();
 		if (initial.identity !== identity) {
+			if (committed !== undefined) throw Error("Configuration mismatch");
 			// Only schema 1 omitted tick zero. Never downgrade a schema 2 recording.
 			const config = JSON.parse(initial.identity);
 			if (config.schema !== 2) throw Error("Configuration mismatch");
@@ -646,7 +676,12 @@ function runReplay(
 			},
 		});
 		if (first) throw Error("Divergence at tick " + first);
-		result = app.readState();
+		if (
+			committed !== undefined &&
+			JSON.stringify(app.readState()) !== committed
+		)
+			throw Error("Recovery diverged at tick " + ticks);
+		return app;
 	} catch (fault) {
 		try {
 			app.dispose();
@@ -655,8 +690,6 @@ function runReplay(
 		}
 		throw fault;
 	}
-	app.dispose();
-	return result;
 }
 export function verifyReplay(
 	create: () => Application,

@@ -1,5 +1,8 @@
 [
   ["/schemaVersion", 2, "UnsupportedVersion at schemaVersion"],
+  ["/modules/0/links/0/id", "\ufeff", "InvalidValue at modules[0].links[0].id"],
+  ["/modules/0/links/0/id", "\u0085", "InvalidValue at modules[0].links[0].id"],
+  ["/modules/0/bodies/0/id", " \ufeff\u0085\t", "InvalidValue at modules[0].bodies[0].id"],
   ["/hz", 0, "InvalidValue at hz"],
   ["/upAxis", "X", "InvalidValue at upAxis"],
   ["/modules/1/type", "gravity", "UnsupportedModule at modules[1].type"],

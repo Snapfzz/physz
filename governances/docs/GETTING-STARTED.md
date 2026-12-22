@@ -73,6 +73,9 @@ try {
   world.enqueue({ tick: 120, link: "ab", kind: "contact", value: false })
   for (let i = 0; i < 300; i++) world.step()
   console.log(world.readState())
+  // All bodies in this isolated thermal world, from reset to the last committed tick.
+  // The result is undefined if either endpoint includes zero kelvin.
+  console.log(world.entropyProductionJPerK())
 } finally {
   world.dispose()
 }
@@ -129,6 +132,33 @@ the failed attempt. The top-level tick and counts describe committed work.
 The stage distinguishes command routing (`routing`), provider execution (`update`), snapshot validation (`snapshot`) and publication (`commit`). Routing and commit faults have null provider and phase.
 A listener error alone leaves the world runnable. If a later tick fails in
 the same advance, inspect `AggregateError.errors` in chronological order.
+
+## Drive heat transfer from contact
+
+After building the SDK, run this TypeScript example from the workspace root. Two spheres of radius 0.5 m touch at a centre distance of 1 m. Each command supplies both centres and radii. The thermal link uses the current tick’s observation.
+
+```ts
+import { readFileSync } from "node:fs";
+import { initialize } from "./dist/sdk/runtime.js";
+import { createApplication, sphereContact, thermal } from "./dist/sdk/systems.js";
+
+const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
+const app = createApplication(60, [
+  sphereContact("pair"),
+  thermal(await initialize(), json, { provider: "pair", link: "ab" }),
+]);
+try {
+  for (const [i, x] of [2, 1, 0.9, 1.1, 1, 2].entries()) {
+    app.enqueue({ tick: i + 1, target: "pair", value: [0, 0, 0, 0.5, x, 0, 0, 0.5] });
+    const { tick, state } = app.step();
+    console.log(tick, state.pair, state.thermal);
+  }
+} finally {
+  app.dispose();
+}
+```
+
+The hot body stays at 350 K on tick one, cools on ticks two and three, holds on tick four and cools again on tick five. The queries sample prescribed positions. They do not resolve impulses or detect motion between samples. Supply a boolean provider in the loads phase under the same ID to use observations instead. Change its revision to distinguish recordings. Omit the third argument to `thermal` to control contact manually.
 
 ## Observe an elevation crossing
 
@@ -251,18 +281,40 @@ Retain the original if the starting conditions cannot be recovered.
 
 ### Alpine Valley preview
 
+Select **Sand impact** and run a throw through first contact. The track samples `shot.imprint()` every 25 mm. The dent persists until reset or the next throw. Sand grains and subsequent impacts are unresolved.
+
 Open `dist/world.html` after `bun run playground`. Orbit with the pointer,
 choose a camera and switch the view while paused. The rain input feeds a
 100 m² lake budget and a separate 1 m² cloth exposure. The nine guided
-columns constrain rock entry independently of the lake budget. Fire,
-rain streaks and water reflections are visual effects. Trees are static.
-The counter reports renderer work including repeated instances.
+columns constrain rock entry independently of the lake budget. Cinematic draws glints at the last two ticks of lake samples. Their area
+encodes age and represented volume. Contact shows only the latest tick.
+Airborne drops and rain-driven ripples remain unresolved.
+The counter reports renderer work in all passes, including shadows,
+reflections and repeated instances.
+
+| Visible effect | Committed state behind it | Decorative part |
+|---|---|---|
+| Lake ripples and caustics | Wave slopes, 128² samples on a 6 m patch, 60 Hz | The patch repeats and is sampled at a second scale. Reflection, absorption and colour |
+| Wet ground and puddles | Film depth and pore saturation of 160 cells, 0.5 m | Puddle outlines inside a cell. Ground outside the plot repeats the plot mean |
+| Runoff bed | Bed height of the same cells | Stones, plants and terrain |
+| Sand dent and shot | Imprint sampled every 25 mm, shot pose | Grain texture |
+| Denim sheet | 210 cloth vertices and two pins | Smooth interpolation, weave, stitching and cords |
+| Heavy bag | Angle, twist and surface displacement | Leather grain |
+| Lake glints | Rain receipts of the last two ticks | Falling streaks and overcast light follow the rain input |
+| Steam | Mass lost by the pot per tick | Shape and drift |
+| Flame, smoke, sparks | None. The heat input sets their size, wind their lean | All of it |
+| Sky, light, trees, rocks, grass | None | Scans listed in [SOURCES.json](../../packages/playground/assets/SOURCES.json) |
+
+Rebuild the scanned assets with `PLAYWRIGHT_HOST=/path/to/host bun
+packages/playground/bake.ts <cache directory>`. It downloads CC0 files from
+Poly Haven, checks each MD5 digest and writes `assets/`.
 
 Export `models/alpine.pipe` from the playground directory with Bob
 `fbf9854ed4dabd3878961c0d22536ad9e3d58404` using
 `bob eval --scene --out models/alpine.glb models/alpine.pipe`.
-Bob supplies the meshes. Three.js shapes the shoreline, instances the
-vegetation, textures the surfaces and binds both cloth sheets to PhysZ.
+Bob supplies the props. Unused parts were removed from the GLB and its recipe
+on 2026-12-22 without a new Bob export. Three.js shapes the terrain, places
+the scans and binds both cloth sheets to PhysZ.
 Run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/valley.ts` after
 building to capture the cameras and compare displayed metrics on replay.
 
@@ -288,3 +340,179 @@ const physz = await initialize();
 const shot = physz.launchOnSand(36, 50, true);
 console.log(shot.advance(1 / 60).x, typeof createApplication);
 ```
+
+### Recover a fixed-step application
+
+Save the recording and committed frame together between steps. Use a fresh
+factory with identical providers, configuration and initial state.
+
+```ts
+import { restoreApplication } from "@snapfzz/physz/application.js";
+
+const saved = JSON.stringify({ log: app.recording(), frame: app.readState() });
+const { log, frame } = JSON.parse(saved);
+const resumed = restoreApplication(create, log, frame);
+try {
+  resumed.step();
+} finally {
+  resumed.dispose();
+}
+```
+
+Recovery replays from tick zero and verifies the last committed frame.
+Cost grows with recorded ticks. Pending commands remain queued, so avoid
+submitting them again. A rejected input that remains in the log can fail
+again. The Playground explicitly removes the rejected next tick before
+retrying. Reattach host listeners after recovery. Render pacing, pause
+state and fractional elapsed time are outside this fixed-step contract.
+
+### Read a field without stepping the application
+
+Import `fieldTiles` from `@snapfzz/physz/environment.js`. Pass the checkpoint
+of a committed correlated field, pitch in metres, tile side in samples and
+resident tile limit. For example, `fieldTiles(checkpoint, 0.5, 32, 8)`
+caches up to eight 16 m squares. `read(-1, 0)` returns a copy with x varying
+fastest, starting at x = −16 m and z = 0 m. Replace the view when the
+checkpoint changes. Eviction removes cached samples only. The application
+retains ownership of the field coefficients and outstanding commands.
+
+### Incoming rain in still air
+
+For a reference calculation, add `stillAir: { diameterMm: 2, liquidKgM3: 1000 }`
+inside the `hillside` provider's `arrivals` configuration. The committed
+lake state then includes `incomingRain`. Its `speedMps` describes terminal
+fall at reference air density. The interval totals `equivalentDrops`,
+`downwardKgMps` and `energyJ` cover direct rainfall only. Equivalent count
+can be fractional. Each diameter must be between 1 and 3 mm. For multiple classes replace
+`diameterMm` in `stillAir` with the following array.
+
+```ts
+const bins = [
+  { diameterMm: 1, relativeCount: 1 },
+  { diameterMm: 2, relativeCount: 1 },
+]
+```
+
+Use increasing diameters and positive relative counts measured at the
+surface. Equal counts here allocate eight ninths of the water to the
+larger class. Read `energyJ` directly. Squaring the mass-weighted
+`speedMps` would underestimate the energy of a mixture.
+Omit this option for turbulent conditions. The diagnostic applies no force.
+
+### Multiple correlated field components
+
+Call `fieldSpectrum` from the SDK environment module with a Float64Array.
+Start with seed, tick, substep, interval seconds, mean and band count.
+Append one row per strictly increasing stream ID containing that ID,
+decay seconds, x and z wavenumbers in rad/m, standard deviation and the
+two previous normalized coefficients. Finish with x,z pairs in metres.
+At tick and substep zero supply zero coefficients. The result starts with
+one updated coefficient pair per band, followed by one scalar per point.
+Use identical prior coefficients for every tile and commit once per step.
+The native equivalent is `physz_v1_field_spectrum`.
+
+For managed stepping, register `spectralField` from the same module.
+
+```ts
+const pressure = spectralField({
+  id: "pressure", unit: "Pa", seed: 613, mean: 2,
+  bands: [
+    { stream: 1, tauS: 1, kxRadM: 1, kzRadM: 0, sd: 0.6 },
+    { stream: 2, tauS: 0.5, kxRadM: 0, kzRadM: 1, sd: 0.8 },
+  ],
+})
+const app = createApplication(60, [pressure])
+try {
+  app.enqueue({ tick: 1, target: "pressure", value: [0, 0, 1, 2] })
+  console.log(app.step().state.pressure)
+} finally {
+  app.dispose()
+}
+```
+
+Each tick advances all bands once even with no queries. The frame contains
+`coefficients` in band order and `values` in query order. Use
+`restoreApplication` with the same configuration, recording and committed
+frame. These illustrative pressures have no calibrated wind conversion.
+
+### Resume an Alpine Valley simulation
+
+In the playground example, serialize `valley.checkpoint()` with JSON.stringify.
+Pass the parsed result as the second argument to `createValley(surface, saved)`
+using the same cloth setting. Dispose each instance when finished. Recovery
+replays committed inputs from tick zero and verifies the frame before use.
+The example accepts next-step inputs only. Camera, display history and UI
+controls are outside this checkpoint. Motion revision 2 saves the full SDK shot result, including velocity,
+spin, first contact and sand depth. Earlier Valley recordings have a
+different application identity and require their original build.
+
+### Pressure wave budget
+
+Use `pressureWaveBudget` from `@snapfzz/physz/bindings.js` in place of
+`pressureWaveStep` when the caller needs energy diagnostics. Pass a
+Float64Array starting with seconds and kinematic viscosity (m²/s),
+followed by one or more groups of wavenumber (rad/m), constant pressure
+(Pa), height (m) and vertical speed (m/s).
+
+Each six-value result contains updated height and speed, initial and
+final stored energy, pressure work and work minus the change in storage.
+The last four entries are in J/m² averaged over a full cosine wavelength.
+The signed remainder includes numerical error. Sum only orthogonal modes
+over a common domain and multiply by its area for joules. The C equivalent
+is `physz_v1_pressure_budget` with capacity in doubles.
+
+To keep the latest budget in a committed application frame, register
+`pressureWaves` in the integration phase. This provider starts at rest.
+One optional command supplies a constant pressure in Pa for each mode
+for one tick. Omit the command to let the modes evolve freely.
+
+```ts
+import { createApplication } from "@snapfzz/physz/application.js";
+import { pressureWaves } from "@snapfzz/physz/environment.js";
+
+const app = createApplication(60, [
+  pressureWaves({ id: "lake", viscosityM2s: 1e-6, wavenumbersRadM: [100, 200] }),
+]);
+try {
+  app.enqueue({ tick: 1, target: "lake", value: [1, -2] });
+  console.log(app.step().state.lake);
+} finally {
+  app.dispose();
+}
+```
+
+The flat array uses the same six entries per mode as the direct call.
+Pressure is prescribed externally. The provider does not debit an air parcel.
+
+### Spectral pressure forcing
+
+Set `waveViscosityM2s` on a `spectralField` with `unit: "Pa"` to advance
+deep-water waves from its current pressure coefficients. For example,
+use `waveViscosityM2s: 1e-6` for a prescribed freshwater control. Each
+band needs a nonzero wavevector unique up to sign. Its two real
+coefficients drive cosine and sine modes separately. The spatially
+uniform mean affects pressure samples only.
+
+The frame adds `waves` with two six-value budget rows per band, cosine
+first. The surface starts at rest. Point queries do not apply forces.
+Use this state directly instead of applying the same field again via
+`pressureWaves`. This one-way forcing does not remove work from an
+atmospheric reservoir. Omitting the option preserves field-only replay.
+
+### Periodic pressure work
+
+Use `periodicPressure` from `@snapfzz/physz/bindings.js` for a rectangular
+periodic domain. Pass a Float64Array with width and length in metres,
+fractional carry in µJ (initially zero), step seconds and viscosity in m²/s.
+Append nine values per band. Supply signed integer x and z harmonic indices,
+pressure scale in Pa, normalized cosine and sine coefficients, then the
+cosine height and speed followed by the sine height and speed in SI units.
+
+After the two budget rows per band, read the last two values as signed
+whole µJ into water and next fractional carry. Submit the whole amount
+once in the energy slot of a matching regional window. Only advance
+the heights, velocities and carry after the ledger commits. For manual transfers, persist them
+alongside the recording to resume forcing. World replay reuses recorded
+transfers. It does not reconstruct the external field or its energy supply.
+
+For automatic transfers and recovery, use [World revision 17](WORLD-ENTITY.md#periodic-pressure-ownership).

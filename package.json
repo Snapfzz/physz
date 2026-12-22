@@ -11,8 +11,8 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "build": "cargo build --workspace --locked && tsc --target es2022 --moduleResolution bundler --module esnext --strict --noEmit --skipLibCheck packages/sdk/index.ts",
-    "test": "cargo test --workspace --locked && bun test ./benchmarks/water-release.test.ts ./benchmarks/birch.test.ts ./benchmarks/preset.test.ts ./benchmarks/solar-release.test.ts",
-    "eval": "node --test benchmarks/thermal.test.ts benchmarks/campfire.test.ts",
+    "test": "cargo test --workspace --locked && bun test ./benchmarks/erosion-release.test.ts ./benchmarks/review-release.test.ts ./benchmarks/water-release.test.ts ./benchmarks/birch.test.ts ./benchmarks/preset.test.ts ./benchmarks/solar-release.test.ts",
+    "eval": "node --test benchmarks/timing.test.ts benchmarks/thermal.test.ts benchmarks/campfire.test.ts",
     "parity": "node benchmarks/parity.ts",
     "parity:solvers": "node benchmarks/solver-parity.ts",
     "native": "bun benchmarks/native.ts",
@@ -22,15 +22,15 @@
     "visual": "node benchmarks/visual.ts",
     "water:check": "bun run sdk && node benchmarks/release.ts --water-only",
     "release:check": "bun run candidate && node benchmarks/release.ts",
-    "candidate": "bun run check && bun run native && bun run parity && bun benchmarks/candidate.ts && node benchmarks/sdk-load.ts && node benchmarks/budget.ts",
+    "candidate": "bun run check && bun run native --mixed && bun run parity && bun benchmarks/candidate.ts && node benchmarks/sdk-load.ts && node benchmarks/budget.ts",
     "sdk": "bun packages/sdk/build.ts",
     "playground": "bun run sdk && bun packages/playground/build.ts",
     "benchmark": "bun run eval && node benchmarks/run.ts",
     "benchmark:water": "bun run eval && bun run sdk && node benchmarks/run.ts --water-sdk",
     "benchmark:cloth": "node benchmarks/cloth-profile.ts",
-    "format": "cargo fmt --all && biome format --write packages/sdk packages/playground/*.ts benchmarks/*.ts",
-    "lint": "bun benchmarks/sources.ts && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk packages/playground/*.ts benchmarks/*.ts",
-    "check": "node benchmarks/requirements.ts && bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts && node benchmarks/scene.ts && node benchmarks/framework.ts && node benchmarks/evidence.ts && node benchmarks/environment.ts && node benchmarks/cloth.ts && node benchmarks/world.ts"
+    "format": "cargo fmt --all && biome format --write packages/sdk/*.ts packages/sdk/package.json packages/playground/*.ts benchmarks/*.ts",
+    "lint": "bun benchmarks/sources.ts && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk/*.ts packages/sdk/package.json packages/playground/*.ts benchmarks/*.ts",
+    "check": "node benchmarks/requirements.ts && bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts && node benchmarks/scene.ts && node benchmarks/framework.ts && node benchmarks/evidence.ts && node benchmarks/environment.ts && node benchmarks/valley-rain.ts && node benchmarks/cloth.ts && node benchmarks/world.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

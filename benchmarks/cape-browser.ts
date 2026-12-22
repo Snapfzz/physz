@@ -20,6 +20,11 @@ try {
 		const errors: string[] = [];
 		page.on("pageerror", (e: Error) => errors.push(e.message));
 		await page.goto(pathToFileURL(resolve("dist/cloth.html")).href);
+		await page.waitForFunction(
+			() => document.querySelector("#tick")?.textContent?.startsWith("TICK"),
+			null,
+			{ polling: 100 },
+		);
 		await page.selectOption("#pattern", "cape");
 		await page.selectOption("#material", "denim");
 		assert.equal(await page.innerText("#count"), "210");
@@ -121,6 +126,11 @@ try {
 		await burst.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
 		await burst.clock.pauseAt(new Date("2026-01-01T00:00:05Z"));
 		await burst.goto(pathToFileURL(resolve("dist/cloth.html")).href);
+		await burst.waitForFunction(
+			() => document.querySelector("#tick")?.textContent?.startsWith("TICK"),
+			null,
+			{ polling: 100 },
+		);
 		await burst.selectOption("#pattern", "cape");
 		await burst.selectOption("#material", "denim");
 		await burst.clock.fastForward(50);

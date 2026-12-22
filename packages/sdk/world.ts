@@ -4,6 +4,7 @@ import {
 	type Plugin,
 	type Recording,
 	replay,
+	restoreApplication,
 	type Value,
 	verifyReplay,
 } from "./application.js";
@@ -18,8 +19,10 @@ import {
 	createMotion,
 	createParcelLedger,
 	entityProviders,
+	fieldSpectrum,
 	massProperties,
 	motionPairs,
+	periodicPressure,
 	profileGravity,
 	registryEdit,
 	routeRegions,
@@ -104,6 +107,13 @@ export type Simulation = Header & {
 		areaM2: number;
 	}[];
 	region?: string[];
+	pressure?: {
+		forcing?: { seed: number; tauS: number[] };
+		widthM: number;
+		lengthM: number;
+		viscosityM2s: number;
+		bands: [number, number, number, number, number][];
+	};
 	stands?: {
 		anchor: string;
 		trees: string[];
@@ -124,6 +134,7 @@ export type Assessment = Header & { mode: "assessment"; claim: Claim };
 type Handle = { id: string; generation: number };
 export type Edit =
 	| { exchanges: string[] }
+	| { pressureCoefficients: number[] }
 	| {
 			slide: {
 				parcel: string;
@@ -457,6 +468,8 @@ type Snapshot = {
 	serial: number;
 	parcels?: Record<string, string[]>;
 	regionPlan?: string[];
+	pressure?: number[];
+	pressureCoefficients?: number[];
 	bedMm?: Record<string, string>;
 	sway?: Record<string, number[]>;
 };
@@ -651,7 +664,7 @@ function prepare(input: Simulation) {
 	keys(
 		w,
 		"$",
-		"schemaVersion id profile mode entities modules clock links parcelLedger region solar stands terrain",
+		"schemaVersion id profile mode entities modules clock links parcelLedger region pressure solar stands terrain",
 	);
 	keys(w.clock, "clock", "hz dispatch maxCatchUp");
 	const { hz, dispatch, maxCatchUp = hz } = w.clock;
@@ -961,6 +974,84 @@ function prepare(input: Simulation) {
 			stands.set(stand.anchor, trees);
 		}
 	}
+	const pressure = w.pressure;
+	const forcing = pressure?.forcing;
+	function samplePressure(tick: number, prior?: number[]) {
+		const { bands } = pressure!;
+		const input = new Float64Array(6 + 7 * bands.length);
+		input.set([forcing!.seed, tick, 0, 1 / hz, 0, bands.length]);
+		// No spatial samples. periodicPressure owns the wave vectors.
+		for (const [i, [, , sd, a, b]] of bands.entries()) {
+			input.set(
+				[
+					i,
+					forcing!.tauS[i],
+					0,
+					0,
+					sd,
+					prior?.[2 * i] ?? a,
+					prior?.[2 * i + 1] ?? b,
+				],
+				6 + 7 * i,
+			);
+		}
+		return Array.from(fieldSpectrum(input));
+	}
+	function waveBudget(prior?: number[], coefficients?: number[]) {
+		const { widthM, lengthM, viscosityM2s, bands } = pressure!;
+		const data = new Float64Array(5 + bands.length * 9);
+		data.set([
+			widthM,
+			lengthM,
+			prior?.at(-1) ?? 0,
+			prior ? 1 / hz : 0,
+			viscosityM2s,
+		]);
+		for (const [j, band] of bands.entries()) {
+			const i = 12 * j;
+			data.set(band, 5 + 9 * j);
+			if (coefficients) {
+				data[8 + 9 * j] = coefficients[2 * j];
+				data[9 + 9 * j] = coefficients[2 * j + 1];
+			}
+			if (prior)
+				data.set(
+					[prior[i], prior[i + 1], prior[i + 6], prior[i + 7]],
+					10 + 9 * j,
+				);
+		}
+		return Array.from(periodicPressure(data));
+	}
+	if (pressure !== undefined) {
+		keys(pressure, "pressure", "widthM lengthM viscosityM2s bands forcing");
+		requireAt(
+			initial.regionPlan?.length === 9 &&
+				[pressure.widthM, pressure.lengthM, pressure.viscosityM2s].every(
+					Number.isFinite,
+				) &&
+				Array.isArray(pressure.bands) &&
+				pressure.bands.every(
+					(b) => Array.isArray(b) && b.length === 5 && b.every(Number.isFinite),
+				),
+			"pressure",
+		);
+		try {
+			if (forcing !== undefined) {
+				keys(forcing, "pressure.forcing", "seed tauS");
+				requireAt(
+					Number.isInteger(forcing.seed) &&
+						Array.isArray(forcing.tauS) &&
+						forcing.tauS.length === pressure.bands.length &&
+						Array.from(forcing.tauS).every(Number.isFinite),
+					"pressure.forcing",
+				);
+				initial.pressureCoefficients = samplePressure(0);
+			}
+			initial.pressure = waveBudget(undefined, initial.pressureCoefficients);
+		} catch (cause) {
+			throw new WorldInputError("pressure", { cause });
+		}
+	}
 	const config = freeze({
 		definition: w,
 		initial,
@@ -974,14 +1065,32 @@ function prepare(input: Simulation) {
 	function partition(changes: readonly Edit[]) {
 		const edits: Edit[] = [];
 		const batches: string[][] = [];
+		let coefficients: number[] | undefined;
 		for (const change of changes) {
 			if (change && typeof change === "object" && "exchanges" in change) {
 				keys(change, "edit", "exchanges");
 				requireAt(
-					schedule && Array.isArray(change.exchanges),
+					schedule && !pressure && Array.isArray(change.exchanges),
 					"edit.exchanges",
 				);
 				batches.push(change.exchanges);
+			} else if (
+				change &&
+				typeof change === "object" &&
+				"pressureCoefficients" in change
+			) {
+				keys(change, "edit", "pressureCoefficients");
+				const values = change.pressureCoefficients;
+				requireAt(
+					pressure &&
+						!forcing &&
+						!coefficients &&
+						Array.isArray(values) &&
+						values.length === 2 * pressure.bands.length &&
+						Array.from(values).every(Number.isFinite),
+					"edit.pressureCoefficients",
+				);
+				coefficients = values;
 			} else edits.push(change);
 		}
 		if (feedback.size) {
@@ -994,7 +1103,7 @@ function prepare(input: Simulation) {
 			}
 			requireAt(!missing.size, "stand.windFeedback");
 		}
-		return { edits, batches };
+		return { edits, batches, coefficients };
 	}
 	function apply(
 		previous: Snapshot,
@@ -1251,8 +1360,11 @@ function prepare(input: Simulation) {
 		let pending: Counts | null = null;
 		const plugin: Plugin = {
 			id: "entities",
-			revision:
-				maxPairs !== undefined
+			revision: pressure
+				? forcing
+					? "18"
+					: "17"
+				: maxPairs !== undefined
 					? gravity === 0
 						? "15"
 						: "16"
@@ -1302,7 +1414,9 @@ function prepare(input: Simulation) {
 						const targets = modes.size
 							? new Map<string, Float64Array>()
 							: undefined;
-						const { edits, batches } = partition(changes as Edit[]);
+						const { edits, batches, coefficients } = partition(
+							changes as Edit[],
+						);
 						const s = edits.length
 							? apply(prior, edits)
 							: {
@@ -1639,6 +1753,26 @@ function prepare(input: Simulation) {
 							});
 							for (const row of detached) rows.push(row);
 							if (schedule) {
+								if (pressure) {
+									if (forcing)
+										s.pressureCoefficients = samplePressure(
+											tick,
+											prior.pressureCoefficients,
+										);
+									s.pressure = waveBudget(
+										prior.pressure,
+										s.pressureCoefficients ?? coefficients,
+									);
+									batches.push([
+										...prior.regionPlan!,
+										"1",
+										"0",
+										String(s.pressure.at(-2)),
+										"0",
+										"0",
+										"0",
+									]);
+								}
 								requireAt(batches.length === 1, "region.batch");
 								const net = ledger.regional(schedule, ledgerWords(batches[0]));
 								for (let i = 0; i < net.length; i += 22)
@@ -1729,8 +1863,52 @@ export function verifyWorldReplay(
 }
 
 export function createWorld(input: Simulation) {
+	return openWorld(input);
+}
+
+/** Replay a fixed-step log into a live world. Reacquire handles on the result. */
+export function restoreWorld(
+	input: Simulation,
+	record: Recording,
+	committed: Frame,
+) {
+	return openWorld(input, { record, committed });
+}
+
+function openWorld(
+	input: Simulation,
+	recovery?: { record: Recording; committed: Frame },
+) {
 	const { config, apply, create, partition, feedback } = prepare(input);
-	const app = create();
+	if (recovery)
+		requireAt(config.definition.clock.dispatch === "fixed", "clock.dispatch");
+	const app = recovery
+		? restoreApplication(create, recovery.record, recovery.committed)
+		: create();
+	const queued = new Set<number>();
+	if (recovery) {
+		try {
+			const { ticks, commands } = app.recording();
+			for (const { tick, value } of commands) {
+				if (tick <= ticks) continue;
+				requireAt(!queued.has(tick), "edit.batch");
+				requireAt(
+					Array.isArray(value) &&
+						value.length > 0 &&
+						value.every(
+							(item) =>
+								item && typeof item === "object" && !Array.isArray(item),
+						),
+					"edit",
+				);
+				partition(value as Edit[]);
+				queued.add(tick);
+			}
+		} catch (error) {
+			app.dispose();
+			throw error;
+		}
+	}
 	let handles = new WeakSet<Handle>();
 	const state = () => app.readState().state.entities as Snapshot;
 	function read(handle: Handle) {
@@ -1989,6 +2167,11 @@ export function createWorld(input: Simulation) {
 		step(edits: readonly Edit[] = []) {
 			requireAt(config.definition.clock.dispatch === "fixed", "clock.dispatch");
 			requireAt(Array.isArray(edits), "edits");
+			const next = app.readState().tick + 1;
+			if (queued.has(next)) {
+				requireAt(!edits.length, "edit.batch");
+				return app.step();
+			}
 			requireAt(edits.length || !feedback.size, "stand.windFeedback");
 			if (edits.length) {
 				const entries = Array.from({ length: edits.length }, (_, i) => {
@@ -2007,7 +2190,7 @@ export function createWorld(input: Simulation) {
 				const { edits: registry } = partition(changes);
 				if (registry.length) apply(state(), registry);
 				app.enqueue({
-					tick: app.readState().tick + 1,
+					tick: next,
 					target: "entities",
 					value: changes,
 				});
@@ -2023,12 +2206,20 @@ export function createWorld(input: Simulation) {
 		},
 		reset() {
 			app.reset();
+			queued.clear();
 			handles = new WeakSet();
 		},
 		parcelCounts: app.parcelCounts,
 		readState: app.readState,
 		onCommit: app.onCommit,
-		recording: () => freeze(app.recording()),
+		recording() {
+			const record = app.recording();
+			// Only restored commands were accepted before their step committed.
+			const last = record.commands.at(-1);
+			if (last && last.tick > record.ticks && !queued.has(last.tick))
+				return freeze({ ...record, commands: record.commands.slice(0, -1) });
+			return freeze(record);
+		},
 		dispose: app.dispose,
 		assess(claim: Claim) {
 			const evidence = snapshotClaim(claim);

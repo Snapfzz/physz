@@ -17,7 +17,7 @@ public:
             UE_LOG(LogTemp, Fatal, TEXT("PhysZ player failed at fixture line %d"), Failure);
             return;
         }
-        UE_LOG(LogTemp, Display, TEXT("PhysZ player passed provider diagnostics, 100 worlds x 300 ticks and 2 bag strikes"));
+        UE_LOG(LogTemp, Display, TEXT("PhysZ player passed field-v1 reload, provider diagnostics, 100 worlds x 300 ticks and 2 bag strikes"));
 #endif
     }
 };

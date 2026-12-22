@@ -1,0 +1,168 @@
+// Rebuild packages/playground/assets from Poly Haven CC0 scans.
+// PLAYWRIGHT_HOST=<dir> bun packages/playground/bake.ts <cache dir>
+// Downloads about 700 MB on the first run. Every file is checked against the
+// digest published by Poly Haven and listed in assets/SOURCES.json.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { alps, gym } from "./scans.ts";
+
+const cache = resolve(process.argv[2] ?? "dist/scans");
+const out = import.meta.dir + "/assets/";
+const agent = { headers: { "User-Agent": "asset-fetch/1.0" } };
+const surface = ["Diffuse", "nor_gl", "Rough"];
+// Destination, texture size in pixels.
+const surfaces: Record<string, [string, string, number]> = {
+	grass: ["forrest_ground_01", "2k", 1536],
+	dirt: ["coast_sand_01", "2k", 1536],
+	pebbles: ["ganges_river_pebbles", "2k", 1536],
+	sand: ["gravelly_sand", "2k", 1024],
+	timber: ["rough_wood", "2k", 1024],
+	bark: ["bark_brown_02", "1k", 768],
+	denim: ["denmin_fabric_02", "2k", 1024],
+	leather: ["leather_red_02", "1k", 768],
+};
+const skies: Record<string, [string, readonly number[]]> = {
+	alps: ["alps_field", alps.window],
+	gym: ["basement_boxing_ring", gym.window],
+};
+const models = ["rock_moss_set_01", "rock_moss_set_02", "grass_medium_01"];
+const trees = ["fir_tree_01", "fir_sapling_medium"];
+
+type Entry = { url: string; md5: string; size: number };
+const sources: Record<string, unknown>[] = [];
+async function save(entry: Entry, path: string) {
+	const file = resolve(cache, path);
+	const digest = (b: Uint8Array) => createHash("md5").update(b).digest("hex");
+	if (!existsSync(file) || digest(readFileSync(file)) !== entry.md5) {
+		const bytes = await (await fetch(entry.url, agent)).bytes();
+		if (digest(bytes) !== entry.md5) throw Error("Digest mismatch " + path);
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, bytes);
+	}
+	return { url: entry.url, md5: entry.md5 };
+}
+async function pull(
+	id: string,
+	pick: (files: any) => Record<string, Entry>,
+	used: string,
+) {
+	const api = "https://api.polyhaven.com/";
+	const [files, info] = await Promise.all([
+		fetch(api + "files/" + id, agent).then((r) => r.json()),
+		fetch(api + "info/" + id, agent).then((r) => r.json()),
+	]);
+	const saved = [];
+	for (const [path, entry] of Object.entries(pick(files)))
+		saved.push(await save(entry, id + "/" + path));
+	sources.push({
+		id,
+		used,
+		page: "https://polyhaven.com/a/" + id,
+		authors: Object.keys(info.authors),
+		license: "CC0-1.0",
+		files: saved,
+	});
+}
+await Promise.all([
+	...Object.entries(skies).map(([name, [id]]) =>
+		pull(
+			id,
+			(f) => ({ "8k.hdr": f.hdri["8k"].hdr, "1k.hdr": f.hdri["1k"].hdr }),
+			name,
+		),
+	),
+	...Object.entries(surfaces).map(([name, [id, size]]) =>
+		pull(
+			id,
+			(f) =>
+				Object.fromEntries(
+					surface.map((map) => [
+						map + ".jpg",
+						(f[map] ?? f.coll1 ?? f.col_01)[size].jpg,
+					]),
+				),
+			name,
+		),
+	),
+	...[...models, ...trees].map((id) =>
+		pull(
+			id,
+			(f) => {
+				const { include, ...main } = f.gltf["1k"].gltf;
+				const alpha = f.twig_alpha ?? f.twigs_alpha ?? f.Alpha;
+				return {
+					"model.gltf": main,
+					...include,
+					...(alpha ? { "alpha.jpg": alpha["1k"].jpg } : {}),
+				};
+			},
+			trees.includes(id) ? "conifers" : id,
+		),
+	),
+]);
+sources.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+mkdirSync(out, { recursive: true });
+writeFileSync(out + "SOURCES.json", JSON.stringify(sources, null, "\t") + "\n");
+
+const page = await Bun.build({
+	entrypoints: [import.meta.dir + "/bake-page.ts"],
+	target: "browser",
+});
+if (!page.success) throw new AggregateError(page.logs);
+const code = await page.outputs[0].text();
+const server = Bun.serve({
+	hostname: "127.0.0.1",
+	port: 0,
+	maxRequestBodySize: 2 ** 28,
+	async fetch(request) {
+		const path = decodeURIComponent(new URL(request.url).pathname).slice(1);
+		if (request.method === "PUT") {
+			if (!/^[a-z-]+\.(webp|jpg|hdr|glb)$/.test(path))
+				return new Response("name", { status: 400 });
+			await Bun.write(out + path, await request.bytes());
+			return new Response("ok");
+		}
+		if (!path)
+			return new Response(
+				"<!doctype html><script type=module src=/page.js></script>",
+				{
+					headers: { "content-type": "text/html" },
+				},
+			);
+		if (path === "page.js")
+			return new Response(code, {
+				headers: { "content-type": "text/javascript" },
+			});
+		const file = Bun.file(resolve(cache, path));
+		return (await file.exists()) && file.name!.startsWith(cache)
+			? new Response(file)
+			: new Response("missing", { status: 404 });
+	},
+});
+const { chromium } = createRequire(
+	resolve(process.env.PLAYWRIGHT_HOST!, "package.json"),
+)("playwright");
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+	const tab = await browser.newPage();
+	tab.on("console", (m: { text(): string }) => console.log(m.text()));
+	tab.on("pageerror", (e: Error) => console.log(e.stack));
+	await tab.goto(server.url.href);
+	await tab.waitForFunction("window.bake");
+	const jobs = process.argv[3]?.split(",") ?? [
+		"skies",
+		"surfaces",
+		"trees",
+		"models",
+	];
+	for (const job of jobs)
+		await tab.evaluate(
+			([name, input]: [string, unknown]) => (window as any).bake[name](input),
+			[job, { skies, surfaces, trees, models }[job]],
+		);
+} finally {
+	await browser.close();
+	server.stop(true);
+}

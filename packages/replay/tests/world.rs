@@ -42,6 +42,8 @@ fn separate_providers_and_ordered_inputs() {
     }
     assert!(a.temperatures()[0] < 350.);
     assert_eq!(b.temperatures(), [350., 250.]);
+    assert!(a.entropy_production_j_per_k().unwrap() > 0.);
+    assert_eq!(b.entropy_production_j_per_k(), Some(0.));
     a.enqueue(2., "ab", "contact", 0.).unwrap();
     a.reset();
     a.step().unwrap();
@@ -67,8 +69,10 @@ fn failed_second_tick_of_frame_keeps_first_commit() {
     assert_eq!(w.tick(), 119.);
     assert!(w.events().is_empty());
     let snapshot = w.temperatures();
+    let entropy = w.entropy_production_j_per_k().unwrap();
     assert_eq!(w.advance(1. / 60.).unwrap_err(), err);
     assert_eq!(w.temperatures(), snapshot);
+    assert_eq!(w.entropy_production_j_per_k(), Some(entropy));
     w.reset();
     assert_eq!(w.tick(), 0.);
     w.advance(1. / 60.).unwrap();
@@ -117,4 +121,29 @@ fn bounded_inputs_fail_before_stepping() {
     assert!(world.enqueue(1., "ab", "contact", 0.).is_err());
     world.reset();
     world.enqueue(1., "ab", "contact", 0.).unwrap();
+}
+
+#[test]
+fn sphere_contact_drives_heat_on_the_same_tick() {
+    let rows = include_str!("../../../benchmarks/fixtures/contact-heat-v1.txt");
+    let mut world = ThermalWorld::create(WORLD, 0).unwrap();
+    for (i, row) in rows.lines().enumerate() {
+        let [x, expected, hot, cold]: [f64; 4] = row
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap();
+        let pair = [0., 0., 0., 0.5, x, 0., 0., 0.5];
+        let pairs = physz_core::spatial::overlaps(&pair, 1).unwrap();
+        let contact = f64::from(!pairs.is_empty());
+        assert_eq!(contact, expected);
+        world
+            .enqueue((i + 1) as f64, "ab", "contact", contact)
+            .unwrap();
+        world.step().unwrap();
+        let state = world.temperatures();
+        assert!((state[0] - hot).abs() < 1e-10 && (state[1] - cold).abs() < 1e-10);
+    }
+    assert_eq!(world.tick(), 6.);
 }

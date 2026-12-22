@@ -275,4 +275,4 @@ fn directory_to_worker_frame() {
 
 mod normal;
 pub use normal::IslandBudget;
-pub use normal::SphereState;
+pub use normal::{SpherePages, SphereState};

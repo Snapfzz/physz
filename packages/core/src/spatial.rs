@@ -95,7 +95,7 @@ mod exchange;
 pub use boundary::{BoundaryScan, MotionPage, SpherePage};
 mod ownership;
 pub use exchange::IslandBudget;
-pub use exchange::{ContactExchange, Inbox, SphereState};
+pub use exchange::{ContactExchange, Inbox, SpherePages, SphereState};
 pub use ownership::{validate_ownership, validate_routing};
 
 fn potential_contact(vertical: Option<(&[[f64; 8]], bool)>, i: usize, j: usize) -> bool {
@@ -1101,6 +1101,13 @@ fn cloth_faces_v1() {
 /// One ordered distance projection pass. N, N XYZ triples, N inverse masses,
 /// then (i, j, rest distance, stiffness) rows. Return only the updated XYZ.
 pub fn cloth_project(input: &[f64]) -> Option<Vec<f64>> {
+    project_pass(input, false)
+}
+/// Like cloth_project, with N (pinned index or -1, reach metres) pairs after masses.
+pub fn cloth_reach(input: &[f64]) -> Option<Vec<f64>> {
+    project_pass(input, true)
+}
+fn project_pass(input: &[f64], limits: bool) -> Option<Vec<f64>> {
     let (&count, data) = input.split_first()?;
     if !(2.0..=4225.).contains(&count) || count.fract() != 0. || !data.iter().all(|x| x.is_finite())
     {
@@ -1109,10 +1116,14 @@ pub fn cloth_project(input: &[f64]) -> Option<Vec<f64>> {
     let n = count as usize;
     let (xyz, tail) = data.split_at_checked(3 * n)?;
     let (inv, rows) = tail.split_at_checked(n)?;
+    let (bounds, rows) = rows.split_at_checked(if limits { 2 * n } else { 0 })?;
     if inv.iter().any(|w| *w < 0.) || rows.is_empty() || !rows.len().is_multiple_of(4) {
         return None;
     }
     let mut p = xyz.to_vec();
+    if limits {
+        crate::fabric::limit_reach(&mut p, inv, bounds)?;
+    }
     for &[a, b, rest, k] in rows.as_chunks::<4>().0 {
         if a == b
             || rest < 0.

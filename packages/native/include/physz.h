@@ -133,6 +133,32 @@ PhysZStatus physz_v1_bag_strike(PhysZHandle id, double impulse, double height, d
 PhysZStatus physz_v1_bag_advance(PhysZHandle id, uint32_t ticks, double out[8]);
 PhysZStatus physz_v1_bag_displacement(PhysZHandle id, double x, double y, double z, double *out);
 PhysZStatus physz_v1_bag_destroy(PhysZHandle id);
+/* Fabric world. Metres, kilograms, seconds, Y up. All indices zero-based.
+   Fabric 0 cotton, 1 silk, 2 denim, 3 leather. Illustrative, not measured.
+   Fabric row: kg/m2, stretch, shear, bend, damping /s, friction, water kg/kg.
+   Pattern: fabric[7], gravity, thickness, substeps 1..16, flags, then counts of
+   vertices (3..4225), triangles (1..8192), pins and seams, vertex XYZ, triangle
+   triples, pins, seam pairs. Length counts doubles. */
+enum {
+    PHYSZ_CLOTH_PROJECT_SURFACE = 1, PHYSZ_CLOTH_MEASURE_SELF = 2,
+    PHYSZ_CLOTH_SWEEP_PINNED = 4, PHYSZ_CLOTH_SWEEP_ROUNDED = 8
+};
+PhysZStatus physz_v1_cloth_fabric(uint32_t index, double out[7]);
+PhysZStatus physz_v1_cloth_create(const double *pattern, uint32_t length, PhysZHandle *out);
+/* Pose for the next step: wind flag, wind XYZ m/s, sphere flag, center XYZ,
+   radius, rain kg, heat J, then XYZ per pin in pattern order. Later calls
+   replace the pose and add rain and heat. Step takes (0,1/30] s. A rejected
+   call keeps the committed state. */
+PhysZStatus physz_v1_cloth_stage(PhysZHandle id, const double *pose, uint32_t length);
+PhysZStatus physz_v1_cloth_step(PhysZHandle id, double seconds);
+/* XYZ per vertex. Summary: dry kg, retained, absorbed, evaporated, runoff kg,
+   water C, unused J, max strain, then metres for pin error, seam gap, self,
+   self surface, sphere and sphere surface depth, then seconds of continuous
+   overlap for self surface, sphere surface, sphere, self and any. */
+PhysZStatus physz_v1_cloth_read(PhysZHandle id, double *positions, uint32_t capacity, double summary[19]);
+/* Consistently oriented faces. Counterclockwise seen from the front. */
+PhysZStatus physz_v1_cloth_triangles(PhysZHandle id, uint32_t *out, uint32_t capacity);
+PhysZStatus physz_v1_cloth_destroy(PhysZHandle id);
 /* 1 sphere (radius,0,0), 2 box (full lengths). Source 0 none (value=0),
    1 kg, 2 kg/m^3. spin 0/1. Output m^3, kg, Ixx/Iyy/Izz in kg m^2.
    Unrequested outputs are zero. Invalid inputs return PHYSZ_PRESET without writing. */
@@ -240,6 +266,14 @@ PhysZStatus physz_v1_cloth_face_batch(const double *input, uint32_t length, doub
 PhysZStatus physz_v1_cloth_endpoint_batch(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Alternating W/m² and seconds. One cumulative J/m² per pair. Length and capacity count doubles. */
 PhysZStatus physz_v1_cloth_exposure(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* [N, dt seconds, gravity m/s^2, dry/wet ratio, wind flag, wind xyz m/s],
+   N inverse dry masses (zero pins), 3N positions, 3N velocities, triangle triples.
+   Output: 3N predicted positions in metres before constraints. */
+PhysZStatus physz_v1_cloth_predict(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* As cloth_project, with N (pinned index or -1, reach metres) pairs after masses. */
+PhysZStatus physz_v1_cloth_reach(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* N, substep seconds, damping per second, old XYZ, constrained XYZ. Output 3N m/s. */
+PhysZStatus physz_v1_cloth_velocity(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* kg/m2, vertex count N, XYZ metres, face IDs. Total kg, N masses, sorted face triples. */
 PhysZStatus physz_v1_cloth_mass(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Vertex count then oriented triples. Output has length - 1 words. */
@@ -255,6 +289,44 @@ int32_t physz_v1_observed_transition(int32_t before, int32_t after);
 /* Area (m2), initial volume (m3), rain (mm), upstream, runoff, infiltration,
    evaporation (m3). Output final volume and signed change (m3), unchanged on failure. */
 PhysZStatus physz_v1_storage_balance(const double input[7], double out[2]);
+/* SI: columns, pitch, dt, Manning n, lake stage, rain depth, soil depth, porosity,
+   intake, drain, evaporation rates, then (bed, film m³, pore m³) triples.
+   Returns lake receipt, recharge, evaporation, saturation and updated triples. */
+PhysZStatus physz_v1_runoff(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Prefix runoff with critical Pa, erodibility s/m, bulk density and concentration
+   limit kg/m³. Append bed and suspended kg to each input cell. Output runoff
+   plus exported, detached, deposited kg and N (bed, suspended) kg pairs. */
+PhysZStatus physz_v1_erosion(const double *input, uint32_t length, double *out, uint32_t capacity);
+PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
+PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Same input. Per mode: h, v, initial and final J/m², work and signed remainder J/m². */
+PhysZStatus physz_v1_pressure_budget(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* dt, nu, then kx,kz,sd Pa,a,b,cos h/v,sin h/v. Two budget rows per band. */
+PhysZStatus physz_v1_spectral_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Prefix width, length (m), carry (uJ). Integer harmonics replace kx,kz. Append net uJ and carry. */
+PhysZStatus physz_v1_periodic_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Age s, viscosity m²/s, impulse N s, width m, dr m, count, dk rad/m, bands, angles. Output height m and slope per radius. */
+PhysZStatus physz_v1_ripple(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Liquid kg/m3, direct m3, then increasing (diameter mm, relative arrival count)
+   pairs. Same output as still_rain with mass-weighted mean speed. */
+PhysZStatus physz_v1_rain_spectrum(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Reference still air. Input diameter (1–3 mm), liquid kg/m3, direct m3.
+   Four doubles: speed m/s, equivalent count, downward kg m/s, incoming J. */
+PhysZStatus physz_v1_still_rain(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Seed, receiver, tick, seconds, x,z,width,depth,y (m), rain m3, budget <=4096.
+   Returns unsampled m3, count, then [receiver,tick,index,seconds,x,y,z,m3].
+   Capacity in doubles. Allocate 2 + 8*budget. No mutation on failure. */
+PhysZStatus physz_v1_arrivals(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* seed,tick,substep,dt,mean,N then N ordered [stream,tau,kx,kz,sd,a,b] and x,z pairs.
+   Returns N coefficient pairs then one total per point. Capacity in doubles. */
+PhysZStatus physz_v1_field_spectrum(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* seed, stream, tick, substep, dt, tau, kx, kz, mean, sd, prior a,b then x,z pairs. Output a,b and samples. */
+PhysZStatus physz_v1_field(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* kx, kz, mean, sd, a, b then x,z pairs. Output one value per point. */
+PhysZStatus physz_v1_field_sample(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Area m², depth m, porosity, film/pore/rain m³, intake/drain m/s, evaporation demand m³, seconds.
+   Returns film, pore, infiltration, recharge, evaporation in m³ and pore saturation. */
+PhysZStatus physz_v1_soil_step(const double input[10], double out[6]);
 /* kg/kg, dry kg, retained kg, C, rain kg, J -> retained, absorbed, evaporated, runoff kg, C, unused J */
 PhysZStatus physz_v1_cloth_moisture(const double input[6], double out[6]);
 /* Guided bed v1, SI doubles. Input dx,width,rim,rho,g,hz then repeated
@@ -289,6 +361,25 @@ PhysZStatus physz_v1_timeline_enqueue(PhysZHandle id, uint64_t tick);
 PhysZStatus physz_v1_timeline_due(PhysZHandle id, uint32_t *out, uint32_t capacity, uint32_t *written);
 PhysZStatus physz_v1_timeline_commit(PhysZHandle id, uint64_t tick, uint32_t count);
 PhysZStatus physz_v1_timeline_destroy(PhysZHandle id);
+/* One application tick. create takes the physz_v1_schedule graph. The host
+   keeps payloads and staged outputs, and publishes them only after commit
+   returns OK. begin writes due command indices as in timeline_due, and
+   SHORT_BUFFER does not start the tick. Call complete with each provider's
+   registration index in schedule order. emit counts one event for the
+   provider being run, up to 65536 per tick. Calls out of order return STEP
+   and change nothing. After a failure, abort with retry 1 keeps the same tick
+   due. Use it only if no provider changed private state. Retry 0 stops the
+   pipeline for good. status writes committed tick, commands and events, then
+   0 idle, 1 running or 2 stopped. */
+PhysZStatus physz_v1_pipeline_create(uint32_t count, const uint8_t *graph, uint32_t length, PhysZHandle *out);
+PhysZStatus physz_v1_pipeline_enqueue(PhysZHandle id, uint64_t tick);
+PhysZStatus physz_v1_pipeline_begin(PhysZHandle id, uint32_t *out, uint32_t capacity, uint32_t *written);
+PhysZStatus physz_v1_pipeline_emit(PhysZHandle id);
+PhysZStatus physz_v1_pipeline_complete(PhysZHandle id, uint32_t provider);
+PhysZStatus physz_v1_pipeline_commit(PhysZHandle id);
+PhysZStatus physz_v1_pipeline_abort(PhysZHandle id, uint32_t retry);
+PhysZStatus physz_v1_pipeline_status(PhysZHandle id, uint64_t out[4]);
+PhysZStatus physz_v1_pipeline_destroy(PhysZHandle id);
 /* Synchronous fixed replay, up to 1,000,000 ticks. Host initializes a fresh
    matching world. Callback returns 1 for a matching committed frame, 0 on
    divergence or -1 on failure. It must not unwind across the ABI. OK writes

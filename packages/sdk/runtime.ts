@@ -94,12 +94,12 @@ function create(json: string, limit = 0) {
 		busy = true;
 		try {
 			let skipped = 0;
-			let fault: unknown;
+			const failures: unknown[] = [];
 			try {
 				if (dt === undefined) raw.step();
 				else skipped = raw.advance(dt);
 			} catch (e) {
-				fault = e;
+				failures.push(e);
 			}
 			// A frame may contain committed ticks before the first failed tick.
 
@@ -111,9 +111,17 @@ function create(json: string, limit = 0) {
 					kind: values[i + 2] ? "conductance" : "contact",
 				});
 				for (const listener of [...listeners])
-					if (listeners.has(listener)) listener(event);
+					if (listeners.has(listener)) {
+						try {
+							listener(event);
+						} catch (error) {
+							failures.push(error);
+						}
+					}
 			}
-			if (fault !== undefined) throw fault;
+			if (failures.length === 1) throw failures[0];
+			if (failures.length)
+				throw new AggregateError(failures, "Thermal dispatch failures");
 			return skipped;
 		} finally {
 			busy = false;
@@ -143,11 +151,13 @@ function create(json: string, limit = 0) {
 			if (commands.length >= 1000000)
 				throw Error("Recording full. Export and reset before continuing.");
 			raw.enqueue(tick, link, kind, Number(value));
-			commands.push(
-				command.kind === "contact"
-					? { tick, link, kind: "contact", value: command.value }
-					: { tick, link, kind: "conductance", value: command.value },
-			);
+			// Record the validated primitives, even when command fields are getters.
+			commands.push({ tick, link, kind, value } as Command);
+		},
+		/** Isolated thermal world since reset. Undefined outside the positive-K domain. */
+		entropyProductionJPerK() {
+			check();
+			return raw.entropy_production_j_per_k();
 		},
 		readState() {
 			check();

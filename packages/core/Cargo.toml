@@ -27,3 +27,20 @@ path = "../../benchmarks/channel-profile.rs"
 [[example]]
 name = "routing-profile"
 path = "../../benchmarks/routing-profile.rs"
+
+[[example]]
+name = "disk-profile"
+path = "../../benchmarks/disk-profile.rs"
+
+[[example]]
+name = "chain-profile"
+path = "../../benchmarks/chain-profile.rs"
+
+[[example]]
+name = "dense-profile"
+path = "../../benchmarks/dense-profile.rs"
+
+[[example]]
+name = "ring-transfer"
+path = "../../benchmarks/ring-transfer.rs"
+test = true

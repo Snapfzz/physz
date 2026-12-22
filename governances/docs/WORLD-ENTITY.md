@@ -8,17 +8,19 @@ Select the entry point by the operation the caller needs. Each interface has a d
 
 | Operation | Entry point | Minimum caller input |
 |---|---|---|
-| Run one thermal body | `sdk.create(json)` after `initializeThermal()` or `initialize()` | Version 1, positive integer Hz, Y or Z up, a thermal module with bodies and links arrays. Each body needs a unique ID, exactly one temperature and positive heat capacity. |
+| Run one thermal body | `sdk.create(json)` after `initializeThermal()` or `initialize()` | Version 1, explicit integer hz from 1 through 4,294,967,295, explicit upAxis Y or Z, a thermal module with bodies and links arrays. Each body needs a unique ID, exactly one temperature and positive heat capacity. |
 | Compose local systems | `createApplication(hz, plugins)` | Integer 1–3600 Hz, 1–256 providers. Each supplies ID, revision, phase, finite configuration and factory. Every dependency must have one compatible provider. |
 | Assess a sound claim | `assessSound(request)` | Claim ID, nonblank host scope, model, version and evidence array. An empty array allows a missing-evidence verdict. |
 | Assess a partial scene | `assessScene(request)` | Claim ID, location, story time, vertical datum, model and version, comparison tolerance in m, facts and assumptions arrays. They can both be empty. |
 | Create a hanging panel | `fabricSystem(pattern)` in an application | Rest vertices and triangles, pins and seams arrays, fabric key, gravity, thickness and substeps. `panel` generates these. The cloth provider requires at least 30 Hz. |
 
+Thermal v1 and portable v2 have different clock limits. In v1 the optional second argument of `sdk.create(json, limit)` selects fixed dispatch at zero or omission. Values 1–3600 set the elapsed catch-up limit in ticks per call. That limit is independent of the thermal frequency. In v2 both frequency and catch-up limit are bounded by 3600. The profile supplies the axes. A v1 preset cannot be passed directly to the v2 decoder.
+
 The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executable example. Its body persists at 293.15 K because no link transfers energy. A second body and a conductance link are needed to observe exchange. Adding mass, gravity or geometry to a thermal v1 body is a schema error.
 
 ## Portable description v2
 
-Import `resolveWorld`, `createWorld`, `replayWorld`, `verifyWorldReplay` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list is the exact subset supported by the v2 decoder.
+Import `resolveWorld`, `createWorld`, `restoreWorld`, `replayWorld`, `verifyWorldReplay` and `assessWorld` from `dist/sdk/world.js`. These are synchronous TypeScript entry points. The v1 Rust thermal decoder stays separate. The tables below define requirements across the framework. The following list describes the base subset supported by the v2 decoder. Simulations also accept the optional parcelLedger, region, pressure, solar, stands and terrain fields described under [Regional world API](#regional-world-api) and the later sections.
 
 - Both modes require schemaVersion 2, id, profile, mode and entities. The two immutable profiles are `earth-vacuum@1` and `zero-gravity@1`. They provide SI units, right-handed Y-up coordinates, vacuum, unbounded space and gravity of −9.81 or 0 m/s² on Y. Normalize host coordinates before calling the decoder. The SDK passes the exact revision to Rust `physz_core::profile_gravity` through WASM for both modes. Native hosts can call `physz_v1_profile_gravity` with 1–64 bytes excluding the string terminator. On success the output is signed Y acceleration in m/s². On rejection the output stays unchanged. The complete v2 document decoder remains in TypeScript.
 - Simulation requires clock and modules. Set hz and optional maxCatchUp to integers between 1 and 3600. Use fixed dispatch for tick-boundary edits or elapsed dispatch to advance existing entities. `free-flight@1` and `thermal-pairs@1` use empty configs. For dynamic spheres, [sphere-contact@1](#world-sphere-contact) accepts a pair limit. Duplicate providers fail. resolveWorld validates the complete definition before allocation.
@@ -1201,3 +1203,104 @@ acceleration in m/s² as the final argument to `step_islands_accelerated`,
 `step_rows_accelerated`, `physz_v1_contact_step_accelerated` or the
 optional fourth argument of `contactStep`. Existing calls default to zero.
 Contacts are sampled only at tick start, so fast objects may tunnel.
+
+## Recover a fixed-step world
+
+Save the exact definition, recording and committed frame together between steps.
+Use the same SDK build and field revisions when resuming. After SDK initialization:
+
+```ts
+import { restoreWorld } from "./dist/sdk/world.js";
+
+const saved = JSON.stringify({
+  definition: input,
+  log: world.recording(),
+  frame: world.readState(),
+});
+const { definition, log, frame } = JSON.parse(saved);
+const resumed = restoreWorld(definition, log, frame);
+try {
+  const shot = resumed.handle("shot"); // For the flight example
+  console.log(resumed.read(shot));
+} finally {
+  resumed.dispose();
+}
+```
+
+The original world remains owned by the caller. Reacquire handles even for
+unchanged generations. Recovery rebuilds providers and replays the log from
+tick zero, then compares the complete frame before returning. Commands beyond
+that tick remain queued. A failed inline `step(edits)` leaves the exported
+recording unchanged. Restore the last committed frame and its recording
+to retry with corrected edits. Preaccepted commands retain their slots. Call `resumed.step()` without arguments for each queued
+tick, even when the world requires wind feedback. Extra edits fail with
+`edit.batch`. Reset discards the queue. Matching a frame cannot establish
+whether future inputs were omitted. State-dependent checks run at execution.
+The replay bounds are 1,000,000
+ticks and 65,536 recorded commands. Elapsed dispatch is unsupported because
+a committed frame does not capture the fractional clock remainder.
+
+### Periodic pressure ownership
+
+World revision 17 accepts a fixed-clock regional ledger with exactly
+one scheduled window per tick. The window source supplies pressure work
+and the destination receives it. For existing parcels 9 and 10, add
+these fields to the simulation definition.
+
+```ts
+region: ["1", "1", "1", "9", "10", "1", "1"],
+pressure: {
+  widthM: 2 * Math.PI, lengthM: 2 * Math.PI, viscosityM2s: 1e-6,
+  bands: [[3, 4, 2, 0.5, -1]],
+},
+```
+
+Each band fixes two integer harmonic indices, scale in Pa and cosine
+and sine coefficients. The surface starts at rest. Call World step
+without an exchanges edit. Rust computes the [periodic budget](GETTING-STARTED.md#periodic-pressure-work)
+once per tick. The application stages the corresponding signed energy
+transfer and rejects manual exchanges. The flat budget, including the
+whole transfer and fractional carry, lives at `frame.state.entities.pressure`.
+Save the frame and recording for restoreWorld. Atmospheric feedback
+remains outside this prescribed forcing model.
+
+For a single tick, override the normalized cosine and sine coefficients
+in band order. The scale in Pa and the spatial frequencies remain fixed.
+
+```ts
+world.step([{ pressureCoefficients: [-0.5, 1] }]);
+world.step([{ pressureCoefficients: [0, 0] }]);
+world.step();
+```
+
+The example reverses the configured forcing, allows free decay and
+returns to the configured coefficients. Supply exactly two finite numbers
+per band and at most one override. A restored pending command owns its
+tick. On a solver fault, restore from the last committed frame and
+recording before resuming. The rejected override is excluded from replay.
+
+### Seeded pressure
+
+For revision 18, replace the pressure block in the regional example with
+the following configuration. Omit `forcing` to retain revision 17.
+
+```ts
+pressure: {
+  widthM: 2 * Math.PI,
+  lengthM: 2 * Math.PI,
+  viscosityM2s: 1e-6,
+  bands: [[3, 4, 2, 0, 0]],
+  forcing: { seed: 42, tauS: [0.25] },
+}
+```
+
+Use an unsigned 32-bit seed and one positive correlation time in seconds
+per band. Band order assigns zero-based stream IDs. Start both coefficient
+slots at zero. Rust samples the initial pair at tick zero and advances
+each pair once per tick. Inspect `state.entities.pressureCoefficients`
+for the committed pairs in band order. Restore the full frame to retain
+the pairs, wave state and fractional energy carry together.
+
+Manual coefficient commands are rejected in this mode. The pressure
+field drives the water in one direction. Paired energy receipts do not
+simulate atmospheric feedback or establish agreement with measured wind.

@@ -73,9 +73,23 @@ const state = (frame: Frame) =>
 		water: ReturnType<typeof moisture>;
 	};
 assert.equal(state(drop.readState()).airKnown, false);
+/** Travel of a free cotton sheet in one 60 Hz tick, four steps per substep. */
+function travel(substeps: number, mps2: (speed: number) => number, speed = 0) {
+	const steps = 4 * substeps;
+	const h = 1 / 60 / steps;
+	const damping = Math.exp(-fabricProfile("cotton").dampingPerS * h);
+	let metres = 0;
+	for (let step = 0; step < steps; step++) {
+		speed += mps2(speed) * h;
+		metres += speed * h;
+		speed *= damping;
+	}
+	return { metres, speed };
+}
 assert.ok(
-	Math.abs(state(drop.step()).positions[0][1] - (1.6 - (9.81 * 6) / 180 ** 2)) <
-		0.00001,
+	Math.abs(
+		state(drop.step()).positions[0][1] - (1.6 - travel(3, () => 9.81).metres),
+	) < 1e-12,
 );
 drop.dispose();
 // A uniform normal load translates a free planar sheet without stretching it.
@@ -93,7 +107,10 @@ for (const n of [3, 17, 33, 65]) {
 		value: fabricPose({ pins: [], sphere: null, windMps: [0, 0, 2] }),
 	});
 	const result = state(free.step());
-	const displacement = (0.6 * 4) / (0.18 * 60 ** 2);
+	const { metres: displacement } = travel(
+		1,
+		(speed) => (0.6 * (2 - speed) ** 2) / 0.18,
+	);
 	for (const p of result.positions)
 		assert.ok(Math.abs(p[2] - displacement) < 1e-12);
 	assert.ok(result.maxStrain < 1e-10);
@@ -664,12 +681,13 @@ for (const [i, wind] of [2, null, 0, -2, 1].entries()) {
 			windMps: wind === null ? null : [3, 0, wind],
 		}),
 	});
-	if (wind !== null) {
-		const relative = wind - speed;
-		speed += (0.6 * relative * Math.abs(relative)) / (0.18 * 60);
-	}
-	z += speed / 60;
-	speed *= Math.exp(-1.4 / 60);
+	const moved = travel(
+		1,
+		(v) => (wind === null ? 0 : (0.6 * (wind - v) * Math.abs(wind - v)) / 0.18),
+		speed,
+	);
+	z += moved.metres;
+	speed = moved.speed;
 	const frame = gust.step();
 	gustFrames.push(frame);
 	const result = state(frame);

@@ -13,6 +13,7 @@ Snapfzz maintainers review technical changes. The owner approves license selecti
 - [Playground site](runbooks/RB-004-playground-site.md) · Deploy and roll back the public demonstration
 - [ADR-005 · Rust ownership and binding acceptance](adrs/ADR-005-rust-ownership.md)
 - [Review lesson · SDK demos and incomplete core coverage](memory/physics-ownership.md)
+- [Cloth solver · convergence, jitter and tolerances](memory/cloth-solver.md)
 
 ## Physical model review
 

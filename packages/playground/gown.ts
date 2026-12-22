@@ -39,7 +39,7 @@ export function gown(
 		fabric,
 		gravityMps2,
 		thicknessM: 0.004,
-		substeps: 4,
+		substeps: 6,
 		// Boned and fitted, so it moves with the body instead of being solved.
 		bodice: body.bodice
 			.slice(0, -1)

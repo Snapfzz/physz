@@ -1,6 +1,6 @@
 //! One fabric world. Owns topology, constraints, contacts, water and motion.
 //! SI units throughout. Hosts supply pins, wind, one sphere, limbs and exposure.
-use physz_core::fabric::{norm, predict, velocity};
+use physz_core::fabric::{self, norm};
 use physz_core::{mass::cloth_mass, spatial};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -36,7 +36,7 @@ pub const FABRICS: [[f64; 7]; 4] = [
     [0.42, 0.92, 0.7, 0.22, 1.8, 0.52, 0.8],
     [0.8, 0.96, 0.76, 0.38, 2.1, 0.61, 0.18],
 ];
-/// End-of-substep clearance for face interiors, revision 22.
+/// End-of-substep clearance for face interiors, revision 27.
 pub const PROJECT_SURFACE: u32 = 1;
 /// Report depth of nonadjacent vertices against faces.
 pub const MEASURE_SELF: u32 = 2;
@@ -45,7 +45,9 @@ pub const SWEEP_PINNED: u32 = 4;
 /// Same sweep with rounded edges.
 pub const SWEEP_ROUNDED: u32 = 8;
 
-const ITERATIONS: usize = 4;
+/// Steps of gravity, threads and body contact inside one substep. A step a
+/// quarter as long leaves a sixteenth of the stretch under the same load.
+const SPLIT: u32 = 4;
 const NOTICEABLE: f64 = 1e-6;
 
 struct Mesh {
@@ -241,6 +243,9 @@ impl Mesh {
             pinned,
         };
         let [_, stretch, shear, bend, ..] = p.fabric;
+        // Spread over the steps of a substep, a fold keeps its force. Applied in
+        // one of them it kicks the cloth, which then never comes to rest.
+        let bend = bend / f64::from(SPLIT);
         // The hypotenuse of a woven cell runs across the threads: it is the
         // longest side of every face it borders. Unlike a test against the
         // axes, this also holds for a sheet cut to a curved shape.
@@ -272,12 +277,15 @@ impl Mesh {
                         if woven {
                             mesh.threads.push(mesh.constraints.len());
                         }
-                        mesh.connect(i, j, length, if woven { stretch } else { shear });
+                        let stiffness = if woven { stretch } else { shear };
+                        mesh.constraints.push(([i, j], length, stiffness));
+                        mesh.link(i, j);
                         edges.insert(key, Some(k));
                     }
                     Some(Some(other)) => {
                         let span = norm(sub(mesh.rest[k], mesh.rest[other]))?;
-                        mesh.connect(k, other, span, bend);
+                        mesh.constraints.push(([k, other], span, bend));
+                        mesh.link(k, other);
                         edges.insert(key, None);
                     }
                     Some(None) => return None,
@@ -289,7 +297,8 @@ impl Mesh {
             if a == b || mesh.adjacent[a].contains(&b) {
                 return None;
             }
-            mesh.connect(a, b, 0., 1.);
+            mesh.constraints.push(([a, b], 0., 1.));
+            mesh.link(a, b);
         }
         // A path along mesh edges bounds extension without pulling folded
         // layers together.
@@ -325,8 +334,7 @@ impl Mesh {
         Some(mesh)
     }
 
-    fn connect(&mut self, a: usize, b: usize, rest: f64, stiffness: f64) {
-        self.constraints.push(([a, b], rest, stiffness));
+    fn link(&mut self, a: usize, b: usize) {
         for (i, j) in [(a, b), (b, a)] {
             if !self.adjacent[i].contains(&j) {
                 self.adjacent[i].push(j);
@@ -334,35 +342,33 @@ impl Mesh {
         }
     }
 
-    /// Visit nonadjacent pairs in neighbouring cells, in insertion order.
+    /// Visit nonadjacent pairs closer than two thicknesses, in vertex order.
     fn close_pairs(
         &self,
         positions: &mut [Vec3],
         mut visit: impl FnMut(&mut [Vec3], usize, usize, f64) -> Option<()>,
     ) -> Option<()> {
         let size = 2. * self.thickness;
+        // Cells four times the search radius: most searches meet one or two
+        // cells per axis, not three.
+        let cell = |x: f64| (x / (4. * size)).floor() as i64;
         let mut bins = Bins::default();
         for i in 0..positions.len() {
-            let cell = positions[i].map(|x| (x / size).floor() as i64);
-            for u in -1..=1 {
-                for v in -1..=1 {
-                    for w in -1..=1 {
-                        let Some(near) = bins.get(&[cell[0] + u, cell[1] + v, cell[2] + w]) else {
-                            continue;
-                        };
-                        for &j in near {
-                            if self.adjacent[i].contains(&j) {
-                                continue;
-                            }
-                            let gap = norm(sub(positions[i], positions[j]))?;
-                            if gap < size {
-                                visit(positions, i, j, gap)?;
+            let [x, y, z] = positions[i].map(|x| cell(x - size)..=cell(x + size));
+            for u in x {
+                for v in y.clone() {
+                    for w in z.clone() {
+                        for &j in bins.get(&[u, v, w]).into_iter().flatten() {
+                            let [a, b, c] = sub(positions[i], positions[j]);
+                            if a * a + b * b + c * c < size * size && !self.adjacent[i].contains(&j)
+                            {
+                                visit(positions, i, j, norm([a, b, c])?)?;
                             }
                         }
                     }
                 }
             }
-            bins.entry(cell).or_default().push(i);
+            bins.entry(positions[i].map(cell)).or_default().push(i);
         }
         Some(())
     }
@@ -520,14 +526,13 @@ impl Mesh {
     }
 
     fn step(&self, s: &mut State, dt: f64) -> Option<()> {
-        let n = s.positions.len();
-        let count = n as f64;
         let prev = std::mem::replace(&mut s.pose, s.next.clone());
         let [_, _, _, _, damping, friction, capacity] = self.fabric;
         let [rain, heat] = std::mem::take(&mut s.load);
         s.water = crate::cloth_moisture([capacity, self.dry, s.water[0], s.water[4], rain, heat])?;
         let wet = self.dry / (self.dry + s.water[0]);
-        let substeps = f64::from(self.substeps);
+        let steps = SPLIT * self.substeps;
+        let substeps = f64::from(steps);
         let h = dt / substeps;
         let mut previous = prev.sphere;
         // Limbs move linearly over the tick once both ends of the motion exist.
@@ -542,17 +547,25 @@ impl Mesh {
                 .map(|(a, b)| [blend(&a[0], &b[0], t), blend(&a[1], &b[1], t)])
                 .collect()
         };
-        for step in 1..=self.substeps {
+        let mut opened = s.positions.clone();
+        for step in 1..=steps {
+            // Self-contact and pinned faces are resolved once per substep.
+            let (first, whole) = (step % SPLIT == 1, step % SPLIT == 0);
             let step = f64::from(step);
-            let before = s.positions.clone();
-            let [x, y, z] = s.pose.wind.unwrap_or_default();
-            let known = f64::from(s.pose.wind.is_some());
-            let mut row = vec![count, h, self.gravity, wet, known, x, y, z];
-            row.extend(&self.inverse);
-            row.extend(s.positions.as_flattened());
-            row.extend(s.velocity.as_flattened());
-            row.extend(&self.faces);
-            s.positions = unpack(&predict(&row)?);
+            let mut before = s.positions.clone();
+            if first {
+                opened.clone_from(&before);
+            }
+            fabric::advance(
+                h,
+                self.gravity,
+                wet,
+                s.pose.wind,
+                &self.inverse,
+                &self.triangles,
+                &mut s.positions,
+                &s.velocity,
+            )?;
             for (j, &i) in self.pins.iter().enumerate() {
                 s.positions[i] = prev.pins[j];
                 let travel = sub(s.pose.pins[j], prev.pins[j]);
@@ -567,27 +580,24 @@ impl Mesh {
                 sphere = Some((at, start + (radius - start) * step / substeps));
             }
             let limbs = [step - 1., step].map(|k| limbs_at(&s.pose.limbs, k / substeps));
-            for iteration in 0..ITERATIONS {
-                spatial::relax(
-                    s.positions.as_flattened_mut(),
-                    &self.inverse,
-                    Some(&self.anchors),
-                    &self.constraints,
-                )?;
-                if iteration + 1 == ITERATIONS {
-                    self.separate(&mut s.positions)?;
+            let p = s.positions.as_flattened_mut();
+            spatial::relax(p, &self.inverse, Some(&self.anchors), &self.constraints)?;
+            // A push made once per substep sets a speed over all its steps.
+            let mut pushed = Vec::new();
+            if whole {
+                pushed.clone_from(&s.positions);
+                self.separate(&mut s.positions)?;
+                for (from, &to) in pushed.iter_mut().zip(&s.positions) {
+                    *from = sub(to, *from);
                 }
-                self.limb_contacts(&limbs, &before, &mut s.positions)?;
-                let Some((center, radius)) = sphere else {
-                    continue;
-                };
+            }
+            self.limb_contacts(&limbs, &before, &mut s.positions)?;
+            if let Some((center, radius)) = sphere {
                 let radius = radius + self.thickness;
                 let swept = previous.map(|(from, r)| (from, r + self.thickness));
                 if let Some((from, start)) = swept {
-                    if iteration == 0 {
-                        s.sweep = [start, radius, center[0], center[1], center[2]];
-                        s.before = before.iter().flat_map(|&p| sub(p, from)).collect();
-                    }
+                    s.sweep = [start, radius, center[0], center[1], center[2]];
+                    s.before = before.iter().flat_map(|&p| sub(p, from)).collect();
                     s.positions = self.faces_against(s, spatial::cloth_face_batch)?;
                 }
                 for (i, &origin) in before.iter().enumerate() {
@@ -627,8 +637,12 @@ impl Mesh {
                     }
                 }
             }
-            if !self.fixed.is_empty() {
-                self.sweep_pinned(&before, &mut s.positions)?;
+            if whole && !self.fixed.is_empty() {
+                let free = s.positions.clone();
+                self.sweep_pinned(&opened, &mut s.positions)?;
+                for ((push, &from), &to) in pushed.iter_mut().zip(&free).zip(&s.positions) {
+                    shift(push, sub(to, from), 1.);
+                }
             }
             if self.flags & PROJECT_SURFACE != 0
                 && let Some((center, radius)) = sphere
@@ -638,10 +652,11 @@ impl Mesh {
                 s.positions = self.faces_against(s, spatial::cloth_endpoint_batch)?;
             }
             previous = sphere;
-            let mut row = vec![count, h, damping];
-            row.extend(before.as_flattened());
-            row.extend(s.positions.as_flattened());
-            s.velocity = unpack(&velocity(&row)?);
+            for (from, push) in before.iter_mut().zip(pushed) {
+                shift(from, push, 1. - 1. / f64::from(SPLIT));
+            }
+            fabric::settle(h, damping, &mut before, &s.positions)?;
+            s.velocity = before;
         }
         let old = s.report;
         let mut next = self.measure(s)?;
@@ -685,10 +700,11 @@ impl Mesh {
                 let (t, [x, y, z, radius]) = on_axis(limb, *p);
                 let radius = radius + self.thickness;
                 let mut out = sub(*p, [x, y, z]);
-                let gap = norm(out)?;
-                if gap >= radius {
+                let [x2, y2, z2] = out.map(|v| v * v);
+                if x2 + y2 + z2 >= radius * radius {
                     continue;
                 }
+                let gap = norm(out)?;
                 if gap == 0. {
                     out[2] = 1.;
                 }
@@ -1053,6 +1069,16 @@ fn sheet_rests_on_a_limb() {
         y(side * 12 + 6)
     );
     assert!(cloth.report().depth < 0.002, "{:?}", cloth.report());
+    // Its swing dies out and leaves no jitter.
+    let mut before = Vec::new();
+    for _ in 0..1200 {
+        before = cloth.positions().to_vec();
+        cloth.step(1. / 60.).unwrap();
+    }
+    let pairs = before.iter().zip(cloth.positions());
+    let moved = pairs.fold(0_f64, |m, (a, b)| m.max((a - b).abs()));
+    assert!(moved < 1e-5, "{moved} m in one tick");
+    let middle = cloth.positions()[3 * (side * 6 + 6) + 1];
     // Lifting the limb carries the sheet. Removing it lets the sheet fall.
     for tick in 1..=30 {
         let mut up = limb;
@@ -1104,4 +1130,36 @@ fn threads_do_not_depend_on_the_cut() {
     let flat = sheet(0.);
     assert_eq!(flat.0.len(), 24);
     assert_eq!(flat, sheet(0.7));
+}
+
+#[test]
+fn load_over_a_limb_does_not_stretch_threads() {
+    let rows = 40;
+    let positions: Vec<f64> = (0..3 * rows)
+        .flat_map(|i| [(i % 3) as f64 * 0.04, (i / 3) as f64 * -0.04, 0.])
+        .collect();
+    let triangles: Vec<u32> = (0..3 * (rows as u32 - 1))
+        .filter(|i| i % 3 < 2)
+        .flat_map(|a| [a, a + 3, a + 1, a + 1, a + 3, a + 4])
+        .collect();
+    let mut cloth = Cloth::new(&Pattern {
+        fabric: FABRICS[1],
+        gravity: 9.81,
+        thickness: 0.004,
+        substeps: 4,
+        flags: 0,
+        positions: &positions,
+        triangles: &triangles,
+        pins: &[0, 1, 2],
+        seams: &[],
+    })
+    .unwrap();
+    // Pushed 8 cm sideways, so no straight line to the pins carries the load.
+    let limb = [-0.2, -0.12, 0.02, 0.06, 0.3, -0.12, 0.02, 0.06];
+    cloth.limbs(&limb).unwrap();
+    for _ in 0..240 {
+        cloth.step(1. / 60.).unwrap();
+    }
+    let strain = cloth.report().max_strain;
+    assert!(strain < 0.02, "{strain}");
 }

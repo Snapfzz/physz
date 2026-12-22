@@ -34,6 +34,17 @@ Rust owner before adding shared physics. Report SDK-only behavior and
 untested host boundaries explicitly. Check the actual fixture coverage
 before marking a feature complete.
 
+Use the [physz-rust-ownership skill](.claude/skills/physz-rust-ownership/SKILL.md)
+for every such change. Constants, unit conversions, totals and verdicts
+around a solver are physics too. `node benchmarks/ownership.ts` must pass.
+
+## Targeted checks — MANDATORY
+
+Follow [ADR-008](governances/adrs/ADR-008-targeted-checks.md). Run only the
+checks that exercise the change, from the table in
+[RB-001](governances/runbooks/RB-001-check.md#targeted-checks). Run the full
+suite only for a release. Report which checks ran and which did not.
+
 ## Scientific review before simulation changes
 
 Follow [ADR-006](governances/adrs/ADR-006-scientific-review.md) and

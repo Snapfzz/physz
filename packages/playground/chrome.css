@@ -1,25 +1,19 @@
-/* Shared interface of every playground page. build.ts inlines it.
-   Panels are opaque: text stays readable over any scene and WebGL frames
-   are never blurred behind them. */
+/* Shared interface of every playground page. build.ts inlines it after nav.css,
+   which holds the site bar and the common colours.
+   Letterbox: controls live in two dark bars above and below the picture, so
+   nothing covers the scene. The interface has no hue of its own. */
 @font-face {
-	font-family: Figtree;
-	font-weight: 300 900;
+	font-family: "Hanken Grotesk";
+	font-weight: 100 900;
 	font-display: swap;
-	src: url("asset:figtree.woff2") format("woff2");
+	src: url("asset:hanken.woff2") format("woff2");
 }
 :root {
-	--paper: #f4f7f5;
-	--ink: #14211c;
-	--quiet: #4a5a53;
-	--soft: #dfe7e3;
-	--softer: #cfdad5;
-	--sign: #ffd21f;
-	--alert: #a8200d;
+	--alert: #ffb4a6;
 	--edge: 16px;
-	--touch: 40px;
-	--smooth: cubic-bezier(0.22, 1, 0.36, 1);
+	--touch: 38px;
 	--spring: cubic-bezier(0.34, 1.35, 0.64, 1);
-	color-scheme: light;
+	color-scheme: dark;
 	accent-color: var(--ink);
 }
 * {
@@ -29,10 +23,16 @@
 	display: none !important;
 }
 body {
+	display: flex;
+	flex-direction: column;
+	height: 100dvh;
 	margin: 0;
-	background: var(--ink);
+	background: var(--bar);
 	color: var(--ink);
-	font: 450 15px/1.45 Figtree, system-ui, sans-serif;
+	font:
+		450 15px / 1.45 "Hanken Grotesk",
+		system-ui,
+		sans-serif;
 	font-variant-numeric: tabular-nums;
 	overflow: hidden;
 }
@@ -41,16 +41,17 @@ h2,
 p,
 dl,
 dd,
-ul {
+ul,
+figure {
 	margin: 0;
 	padding: 0;
 }
 h1 {
-	font-size: 29px;
+	font-size: 17px;
 	font-weight: 640;
-	line-height: 1.1;
-	letter-spacing: -0.02em;
-	text-wrap: balance;
+	line-height: 1.25;
+	letter-spacing: -0.01em;
+	white-space: nowrap;
 }
 h2 {
 	font-size: 17px;
@@ -61,27 +62,30 @@ a {
 	text-underline-offset: 0.2em;
 }
 ::selection {
-	background: var(--sign);
-	color: var(--ink);
+	background: var(--ink);
+	color: var(--bar);
 }
 :focus-visible {
-	outline: 3px solid var(--ink);
+	outline: 2px solid var(--ink);
 	outline-offset: 2px;
 }
 
-/* The scene fills the window. Panels sit on its edges. */
+/* Bar, picture, bar. */
 main {
 	display: grid;
-	height: 100dvh;
-	grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr);
+	flex: 1;
+	min-height: 0;
+	grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+}
+article,
+#loading {
+	grid-area: 2 / 1 / 3 / -1;
 }
 article {
-	grid-area: 1 / 1 / -1 / -1;
 	position: relative;
 	overflow: hidden;
 	min-width: 0;
-	background-size: cover;
-	background-position: center;
+	background: #000 center / cover;
 }
 canvas {
 	position: absolute;
@@ -92,6 +96,9 @@ canvas {
 	touch-action: none;
 	transition: opacity 0.4s ease-in-out;
 }
+canvas:focus-visible {
+	outline-offset: -4px;
+}
 [data-loading] canvas {
 	opacity: 0 !important;
 }
@@ -99,13 +106,22 @@ canvas {
 body:not([data-loading]) article {
 	background-image: none;
 }
+:where(.plate) {
+	position: relative;
+	background: var(--bar);
+}
+
 /* Loading: what runs, how much has arrived, and a way out when it fails. */
 #loading {
-	grid-area: 1 / 1 / -1 / -1;
-	place-self: center;
+	place-self: end center;
 	z-index: 1;
-	width: min(100% - 2 * var(--edge), 320px);
-	padding: 18px 20px;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 0 16px;
+	width: min(100% - 2 * var(--edge), 400px);
+	margin-bottom: 32px;
+	border-radius: 12px;
+	padding: 16px 18px 18px;
 	transition:
 		opacity 0.25s var(--smooth),
 		scale 0.25s var(--smooth);
@@ -116,15 +132,18 @@ body:not([data-loading]) #loading {
 	pointer-events: none;
 }
 #progress {
-	font-size: 17px;
-	font-weight: 640;
+	font-weight: 600;
+}
+.bytes {
+	color: var(--quiet);
 }
 .bar {
 	position: relative;
-	height: 6px;
-	margin: 12px 0 8px;
-	border-radius: 3px;
-	background: var(--softer);
+	grid-area: 2 / 1 / 3 / -1;
+	height: 4px;
+	margin-top: 12px;
+	border-radius: 2px;
+	background: var(--lifted);
 	overflow: hidden;
 }
 /* Transform only, so the sweep keeps moving while the main thread compiles. */
@@ -134,6 +153,8 @@ body:not([data-loading]) #loading {
 	width: 40%;
 	border-radius: inherit;
 	background: var(--ink);
+}
+[data-loading] .bar:not(.known) i {
 	animation: sweep 1.4s ease-in-out infinite;
 }
 .bar.known i {
@@ -141,7 +162,6 @@ body:not([data-loading]) #loading {
 	transform: scaleX(var(--value, 0));
 	transform-origin: left;
 	transition: transform 0.4s var(--smooth);
-	animation: none;
 }
 @keyframes sweep {
 	from {
@@ -151,68 +171,43 @@ body:not([data-loading]) #loading {
 		transform: translateX(250%);
 	}
 }
-.bytes {
-	min-height: 1.45em;
-	color: var(--quiet);
-	font-size: 14px;
-}
 #retry,
 [data-loading="failed"] :is(#progress, .bar, .bytes) {
 	display: none;
 }
+#loading :is([role="alert"], #retry) {
+	grid-column: 1 / -1;
+}
 [data-loading="failed"] #retry {
 	display: block;
+	justify-self: start;
 	margin-top: 14px;
 }
-[data-loading="failed"] #loading [role="alert"] {
-	margin: 0;
-}
 /* Controls wait for the first frame. */
-.plate[inert] > * {
+[inert] > * {
 	opacity: 0.45;
 }
-:where(.plate) {
-	position: relative;
-	background: var(--paper);
-	border-radius: 14px;
-	box-shadow: 0 8px 28px rgb(8 18 14 / 0.26);
-}
 
-/* Title block: scene, state and live readings. */
-header {
-	grid-area: 1 / 1 / 3 / 2;
-	align-self: start;
-	width: 284px;
-	margin: var(--edge) 0 0 var(--edge);
-	padding: 10px 16px 14px;
-}
-.brand {
+/* Upper bar: where you are, what the scene reads, how you look at it. */
+header,
+.tools {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	margin: 0 -6px 12px 0;
-	font-size: 17px;
-	font-weight: 760;
-	letter-spacing: -0.02em;
+	min-height: 54px;
+	padding: 4px var(--edge) 8px;
 }
-.brand small {
-	color: var(--quiet);
-	font-size: 13px;
-	font-weight: 600;
-	letter-spacing: 0;
-}
-.brand button {
-	font-size: 15px;
-	letter-spacing: 0;
+header {
+	flex-wrap: wrap;
+	gap: 6px 28px;
+	min-width: 0;
 }
 .state {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 0 12px;
-	margin-top: 4px;
+	gap: 0 8px;
 	color: var(--quiet);
-	font-size: 14px;
+	font-size: 13px;
+	line-height: 1.3;
+	white-space: nowrap;
 }
 .case {
 	display: inline-block;
@@ -224,7 +219,6 @@ header {
 .readings {
 	display: grid;
 	gap: 6px;
-	margin-top: 14px;
 }
 .readings > div {
 	display: flex;
@@ -232,66 +226,95 @@ header {
 	justify-content: space-between;
 	gap: 12px;
 }
+header .readings {
+	display: flex;
+	gap: 24px;
+}
+header .readings > div {
+	display: block;
+}
 dt {
 	color: var(--quiet);
-	font-size: 14px;
+	font-size: 13px;
+	line-height: 1.3;
+	white-space: nowrap;
 }
 dd {
-	font-size: 16px;
-	font-weight: 620;
+	font-weight: 600;
+	line-height: 1.35;
 	text-align: right;
+	white-space: nowrap;
+}
+header dd {
+	min-width: 4.2em;
+	text-align: left;
 }
 .result {
-	margin: 12px 0 2px;
-	font-size: 42px;
-	font-weight: 680;
+	font-size: 24px;
+	font-weight: 640;
 	line-height: 1;
-	letter-spacing: -0.03em;
+	letter-spacing: -0.02em;
+	white-space: nowrap;
 }
 .result small {
 	color: var(--quiet);
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 450;
 	letter-spacing: 0;
 }
 .result + p {
-	min-height: 1.45em;
+	margin-top: 2px;
 	color: var(--quiet);
-	font-size: 14px;
+	font-size: 13px;
+	line-height: 1.3;
+	white-space: nowrap;
 }
-figure {
-	margin: 14px 0 0;
+.result + p:empty {
+	display: none;
 }
 figure svg {
 	display: block;
-	width: 100%;
-	height: 58px;
+	width: 170px;
+	height: 28px;
+	fill: none;
+	stroke: var(--lifted);
+}
+#curve {
+	stroke: var(--ink);
 }
 figcaption {
-	margin-top: 4px;
 	color: var(--quiet);
-	font-size: 13px;
+	font-size: 12px;
+	line-height: 1.3;
 }
 [role="alert"] {
 	color: var(--alert);
-	font-weight: 560;
+	font-weight: 550;
 }
-[role="alert"]:not(:empty) {
-	margin-top: 10px;
+header > [role="alert"]:not(:empty) {
+	position: fixed;
+	z-index: 2;
+	inset: 116px 0 auto;
+	width: fit-content;
+	max-width: min(100% - 2 * var(--edge), 560px);
+	margin: auto;
+	border-radius: 12px;
+	padding: 12px 16px;
+	background: var(--bar);
 }
 
-/* Buttons. One signpost per page marks the main action. */
+/* One white button per page marks the main action. */
 button,
 select,
 .button {
 	min-height: var(--touch);
 	border: 0;
-	border-radius: 9px;
+	border-radius: 8px;
 	padding: 0 13px;
-	background: var(--soft);
+	background: var(--raised);
 	color: inherit;
 	font: inherit;
-	font-weight: 580;
+	font-weight: 560;
 	white-space: nowrap;
 	cursor: pointer;
 	transition:
@@ -309,63 +332,40 @@ button:active {
 	transition-duration: 0.08s, 0.12s;
 }
 button:disabled {
-	opacity: 0.5;
+	opacity: 0.45;
 	cursor: default;
 }
 .act,
 [aria-expanded="true"] {
-	background: var(--ink);
-	color: var(--paper);
+	background: var(--lifted);
 }
 .go {
-	position: relative;
-	isolation: isolate;
-	min-width: 88px;
-	padding-right: 25px;
-	background: none;
-	font-weight: 680;
-}
-.go::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background: var(--sign);
-	border-radius: 9px 0 0 9px;
-	clip-path: polygon(
-		0 0,
-		calc(100% - 13px) 0,
-		100% 50%,
-		calc(100% - 13px) 100%,
-		0 100%
-	);
-	transition: background-color 0.2s ease;
+	min-width: 84px;
+	background: var(--ink);
+	color: var(--bar);
+	font-weight: 640;
 }
 @media (hover: hover) and (pointer: fine) {
 	button:hover:enabled,
 	select:hover,
 	.button:hover {
-		background-color: var(--softer);
+		background-color: var(--lifted);
 	}
-	.act:hover:enabled,
-	[aria-expanded="true"]:hover:enabled {
-		background-color: #2c4138;
+	:is(.act, [aria-expanded="true"]):hover:enabled {
+		background-color: #434c4f;
 	}
 	.go:hover:enabled {
-		background: none;
-	}
-	.go:hover:enabled::before {
-		background-color: #ffe05e;
+		background-color: #fff;
 	}
 }
 
 /* Choices keep the native select. Browsers that can style its list do. */
 select {
+	padding-right: 30px;
+	background: var(--raised)
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a5afb1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E")
+		no-repeat right 10px center;
 	appearance: none;
-	padding-right: 34px;
-	background: var(--soft)
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2314211c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E")
-		no-repeat right 12px center;
 	text-overflow: ellipsis;
 }
 .pick {
@@ -377,6 +377,7 @@ select {
 .pick > span {
 	color: var(--quiet);
 	font-size: 14px;
+	white-space: nowrap;
 }
 .pick > select {
 	min-width: 0;
@@ -395,11 +396,10 @@ select {
 	::picker(select) {
 		margin: 6px 0;
 		padding: 6px;
-		border: 0;
+		border: 1px solid var(--line);
 		border-radius: 12px;
-		background: var(--paper);
+		background: var(--bar);
 		color: var(--ink);
-		box-shadow: 0 12px 36px rgb(8 18 14 / 0.32);
 		opacity: 0;
 		scale: 0.97;
 		transition:
@@ -421,17 +421,17 @@ select {
 	}
 	option {
 		min-height: var(--touch);
-		border-radius: 8px;
+		border-radius: 7px;
 		padding: 0 12px;
 		font-weight: 500;
 	}
 	option:hover,
 	option:focus-visible {
-		background: var(--soft);
+		background: var(--raised);
 	}
 	option:checked {
 		background: var(--ink);
-		color: var(--paper);
+		color: var(--bar);
 	}
 	option::checkmark {
 		display: none;
@@ -441,14 +441,14 @@ select {
 	position: relative;
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	border-radius: 9px;
-	background: var(--soft);
+	border-radius: 8px;
+	background: var(--raised);
 }
 .tabs::before {
 	content: "";
 	position: absolute;
 	inset: 0 50% 0 0;
-	border-radius: 9px;
+	border-radius: 8px;
 	background: var(--ink);
 	transition: translate 0.25s var(--smooth);
 }
@@ -462,10 +462,9 @@ select {
 	transition: color 0.25s var(--smooth);
 }
 .tabs [aria-pressed="true"] {
-	color: var(--paper);
+	color: var(--bar);
 }
 
-/* Sliders read like a scale: a rule, end marks and one pointer. */
 .dial {
 	display: grid;
 	grid-template: auto auto / 1fr auto;
@@ -479,7 +478,7 @@ select {
 	font-size: 14px;
 }
 output {
-	font-weight: 620;
+	font-weight: 600;
 	text-align: right;
 }
 .dial input,
@@ -489,63 +488,57 @@ output {
 input[type="range"] {
 	appearance: none;
 	width: 100%;
-	height: 28px;
+	height: 24px;
 	margin: 0;
 	border-radius: 6px;
-	background:
-		linear-gradient(var(--quiet) 0 0) center / 100% 2px no-repeat,
-		linear-gradient(var(--quiet) 0 0) left / 2px 10px no-repeat,
-		linear-gradient(var(--quiet) 0 0) center / 2px 10px no-repeat,
-		linear-gradient(var(--quiet) 0 0) right / 2px 10px no-repeat;
+	background: linear-gradient(#59656a 0 0) center / 100% 3px no-repeat;
 	cursor: grab;
 	touch-action: pan-y;
 }
 input[type="range"]:active {
 	cursor: grabbing;
 }
+input[type="range"]:disabled {
+	opacity: 0.45;
+}
 input[type="range"]::-webkit-slider-thumb {
 	appearance: none;
-	width: 14px;
-	height: 24px;
+	width: 18px;
+	height: 18px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: 50%;
 	background: var(--ink);
-	box-shadow: 0 0 0 3px var(--paper);
+	box-shadow: 0 0 0 3px var(--bar);
 	transition: scale 0.15s var(--smooth);
 }
 input[type="range"]::-moz-range-thumb {
-	width: 14px;
-	height: 24px;
+	width: 18px;
+	height: 18px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: 50%;
 	background: var(--ink);
-	box-shadow: 0 0 0 3px var(--paper);
+	box-shadow: 0 0 0 3px var(--bar);
 }
 input[type="range"]:active::-webkit-slider-thumb {
-	scale: 1.12;
+	scale: 1.15;
 }
 /* Green is a strong release, red is a foul. */
 #track {
 	position: relative;
-	height: 12px;
+	height: 8px;
 	margin: 8px 0;
 	border-radius: 4px;
-	background: linear-gradient(
-		90deg,
-		var(--softer) 82%,
-		#1f9d63 82% 94%,
-		#d43a22 94%
-	);
+	background: linear-gradient(90deg, #465054 82%, #35b877 82% 94%, #ef5b45 94%);
 }
 #needle {
 	position: absolute;
-	top: -6px;
+	top: -7px;
 	width: 4px;
-	height: 24px;
+	height: 22px;
 	margin-left: -2px;
 	border-radius: 2px;
 	background: var(--ink);
-	box-shadow: 0 0 0 2px var(--paper);
+	box-shadow: 0 0 0 2px var(--bar);
 }
 .hold {
 	min-width: 158px;
@@ -557,28 +550,26 @@ input[type="range"]:active::-webkit-slider-thumb {
 	text-align: right;
 }
 .value:has(output) {
-	font-weight: 620;
-}
-input[type="range"]:disabled {
-	opacity: 0.5;
+	color: var(--ink);
+	font-weight: 600;
 }
 .switch {
 	display: flex;
 	align-items: center;
 	gap: 9px;
 	min-height: var(--touch);
-	font-weight: 540;
+	font-weight: 520;
 	white-space: nowrap;
 	cursor: pointer;
 }
 input[type="checkbox"] {
 	appearance: none;
 	flex: none;
-	width: 38px;
+	width: 36px;
 	height: 22px;
 	margin: 0;
 	border-radius: 11px;
-	background: #6c7c75;
+	background: #59656a;
 	cursor: pointer;
 	transition: background-color 0.2s ease;
 }
@@ -589,39 +580,36 @@ input[type="checkbox"]::before {
 	height: 16px;
 	margin: 3px;
 	border-radius: 50%;
-	background: var(--paper);
+	background: var(--ink);
 	transition: translate 0.35s var(--spring);
 }
 input[type="checkbox"]:checked {
 	background: var(--ink);
 }
 input[type="checkbox"]:checked::before {
-	translate: 16px 0;
-	background: var(--sign);
+	translate: 14px 0;
+	background: var(--bar);
 }
 
-/* What you look at sits top right, what you change along the bottom. */
 .tools {
 	grid-area: 1 / 2;
-	justify-self: end;
-	align-self: start;
+	gap: 8px 14px;
+}
+.picks {
 	display: flex;
 	gap: 8px 14px;
-	margin: var(--edge) var(--edge) 0 var(--edge);
-	padding: 6px;
 }
-.tools > .pick:first-child {
-	padding-left: 8px;
+.open {
+	display: flex;
+	gap: 8px;
 }
+/* Lower bar: what you change. */
 .dock {
 	grid-area: 3 / 1 / 4 / -1;
-	justify-self: center;
 	display: flex;
 	align-items: center;
-	gap: 12px 26px;
-	width: min(100% - 2 * var(--edge), 1280px);
-	margin-bottom: var(--edge);
-	padding: 12px 14px;
+	gap: 12px 32px;
+	padding: 12px var(--edge) calc(12px + env(safe-area-inset-bottom));
 }
 .row {
 	display: flex;
@@ -630,70 +618,76 @@ input[type="checkbox"]:checked::before {
 }
 .switches {
 	display: flex;
-	gap: 0 18px;
+	gap: 0 20px;
 }
 .dials {
 	flex: 1;
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: minmax(0, 1fr);
-	gap: 26px;
+	gap: 32px;
 }
 
 /* Details: everything that explains the scene, closed until asked for. */
 aside {
-	grid-area: 2 / 2;
+	grid-area: 2 / 1 / 3 / -1;
 	justify-self: end;
 	align-self: start;
-	width: 380px;
-	max-height: calc(100% - 2 * var(--edge));
-	margin: 12px var(--edge) var(--edge);
-	padding: 0 18px 18px;
+	z-index: 1;
+	width: min(100% - 24px, 400px);
+	max-height: calc(100% - 24px);
+	margin: 12px;
+	border-radius: 14px;
+	padding: 0 20px 20px;
 	overflow: auto;
 	overscroll-behavior: contain;
-	scrollbar-color: var(--quiet) transparent;
+	scrollbar-color: #59656a transparent;
 	scrollbar-width: thin;
 	transition:
-		opacity 0.25s var(--smooth),
-		translate 0.25s var(--smooth),
-		display 0.25s allow-discrete;
+		opacity 0.35s var(--smooth),
+		translate 0.35s var(--smooth),
+		display 0.35s allow-discrete;
 }
 aside[hidden] {
 	opacity: 0;
-	translate: 24px 0;
+	translate: 32px 0;
 }
 @starting-style {
 	aside {
 		opacity: 0;
-		translate: 24px 0;
+		translate: 32px 0;
 	}
 }
 aside:not([hidden]) {
 	transition-duration: 0.4s;
 }
 aside .brand {
+	display: flex;
+	align-items: center;
 	position: sticky;
 	top: 0;
 	z-index: 1;
+	justify-content: space-between;
 	margin-bottom: 4px;
-	padding: 10px 0;
-	background: var(--paper);
+	padding: 12px 0;
+	background: var(--bar);
 	font-size: 21px;
 	font-weight: 640;
+	letter-spacing: -0.01em;
+}
+aside .brand button {
+	font-size: 15px;
+	letter-spacing: 0;
 }
 aside .readings + .readings {
 	margin-top: 6px;
-}
-aside dd {
-	font-size: 15px;
-	white-space: nowrap;
 }
 aside > section + section,
 aside > details + section,
 aside > details {
 	margin-top: 20px;
 	padding-top: 18px;
-	border-top: 1px solid var(--softer);
+	border-top: 1px solid var(--line);
 }
 aside > details + * {
 	margin-top: 0 !important;
@@ -714,7 +708,7 @@ aside .pick + p {
 aside h3 {
 	margin: 16px 0 4px;
 	font-size: 15px;
-	font-weight: 620;
+	font-weight: 600;
 }
 aside ul {
 	display: grid;
@@ -744,7 +738,7 @@ summary::after {
 	width: 8px;
 	height: 8px;
 	margin: 0 4px;
-	border: solid var(--ink);
+	border: solid var(--quiet);
 	border-width: 0 2px 2px 0;
 	rotate: 45deg;
 	transition: rotate 0.25s var(--smooth);
@@ -768,80 +762,13 @@ details[open]::details-content {
 	height: auto;
 	opacity: 1;
 }
+.files {
+	scroll-margin-top: 64px;
+}
 .files a {
 	display: flex;
 	align-items: center;
 	min-height: var(--touch);
-}
-
-/* Scene picker, drawn with stills from the scenes themselves. */
-#scenes {
-	inset: calc(var(--edge) + 56px) auto auto var(--edge);
-	width: min(100vw - 2 * var(--edge), 700px);
-	max-height: calc(100dvh - 72px - 2 * var(--edge));
-	margin: 0;
-	border: 0;
-	padding: 12px;
-	overflow: auto;
-	color: inherit;
-	transform-origin: top left;
-	opacity: 0;
-	scale: 0.97;
-	transition:
-		opacity 0.15s var(--smooth),
-		scale 0.15s var(--smooth),
-		overlay 0.15s allow-discrete,
-		display 0.15s allow-discrete;
-}
-#scenes:popover-open {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 12px;
-	opacity: 1;
-	scale: 1;
-	transition-duration: 0.25s;
-}
-@starting-style {
-	#scenes:popover-open {
-		opacity: 0;
-		scale: 0.97;
-	}
-}
-#scenes a {
-	border-radius: 9px;
-	padding: 4px 4px 8px;
-	text-decoration: none;
-	transition: background-color 0.2s ease;
-}
-#scenes i {
-	display: block;
-	aspect-ratio: 16 / 10;
-	margin-bottom: 8px;
-	border-radius: 7px;
-	background-size: cover;
-	background-position: center;
-}
-#scenes b,
-#scenes span {
-	display: block;
-	padding: 0 6px;
-}
-#scenes b {
-	font-weight: 640;
-}
-#scenes span {
-	color: var(--quiet);
-	font-size: 13px;
-	line-height: 1.35;
-}
-#scenes a:hover {
-	background: var(--soft);
-}
-#scenes [aria-current] {
-	background: var(--sign);
-}
-#scenes [aria-current] span {
-	color: inherit;
 }
 
 dialog {
@@ -849,8 +776,10 @@ dialog {
 	height: 90dvh;
 	max-width: none;
 	max-height: none;
-	border: 0;
+	border: 1px solid var(--line);
+	border-radius: 14px;
 	padding: 0;
+	color: inherit;
 	overflow: hidden;
 	opacity: 0;
 	scale: 0.96;
@@ -874,7 +803,7 @@ dialog[open] {
 	}
 }
 dialog::backdrop {
-	background: rgb(8 18 14 / 0.6);
+	background: rgb(0 0 0 / 0.6);
 }
 dialog form {
 	display: flex;
@@ -896,9 +825,25 @@ dialog h2 {
 
 /* Room for one row of controls runs out. */
 @media (max-width: 1290px) {
+	header {
+		column-gap: 20px;
+	}
+	header .readings {
+		gap: 16px;
+	}
+	header dd {
+		min-width: 0;
+	}
+	figure {
+		display: none;
+	}
 	.dock,
 	.dials {
-		column-gap: 18px;
+		column-gap: 20px;
+	}
+	.picks > .pick > span {
+		position: absolute;
+		clip-path: inset(50%);
 	}
 }
 @media (max-width: 1160px) {
@@ -910,125 +855,90 @@ dialog h2 {
 		flex-basis: 100%;
 	}
 }
-/* Phones and upright tablets: the scene gets its own area between two flat
-   bars, so no panel hides the subject. */
-@media (max-width: 860px) and (orientation: portrait),
-	(max-width: 600px), (max-height: 520px) {
+/* Phones and upright tablets: one column. */
+@media (max-width: 860px) and (orientation: portrait), (max-width: 600px),
+	(max-height: 520px) {
 	:root {
-		--edge: 8px;
+		--edge: 12px;
 	}
+	/* Title and buttons, readings, choices, picture, controls. */
 	main {
-		grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+		grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
 	}
-	article,
-	#loading {
-		grid-area: 2 / 1 / 4 / 2;
-	}
-	header {
-		grid-area: 1 / 1;
-		display: grid;
-		grid-template-columns: auto 1fr auto;
-		align-items: center;
-		gap: 0 10px;
-		width: auto;
-		margin: 0;
-		border-radius: 0;
-		padding: 8px 8px 10px 14px;
-		box-shadow: none;
-	}
-	header .brand {
+	header,
+	.tools {
 		display: contents;
 	}
-	.brand strong {
-		display: none;
+	article,
+	#loading,
+	aside {
+		grid-area: 4 / 1 / 5 / -1;
 	}
-	.brand button {
-		grid-area: 1 / 3;
-	}
-	h1 {
+	.scene {
 		grid-area: 1 / 1;
-		font-size: 21px;
+		padding-left: var(--edge);
 	}
-	.state {
+	.open {
 		grid-area: 1 / 2;
-		justify-content: flex-start;
-		margin: 0;
-		font-size: 13px;
-		line-height: 1.25;
+		gap: 6px;
+		padding-right: var(--edge);
 	}
 	header .readings {
-		grid-column: 1 / -1;
-		grid-auto-flow: column;
-		grid-auto-columns: auto;
-		justify-content: space-between;
-		margin: 4px 8px 0 0;
+		grid-area: 2 / 1 / 3 / -1;
+		justify-self: start;
+		gap: 22px;
+		padding: 4px var(--edge) 0;
 	}
-	header .readings > div {
-		display: block;
+	.score {
+		grid-area: 2 / 1;
+		padding: 4px var(--edge) 0;
 	}
-	header dt {
-		font-size: 13px;
-		line-height: 1.3;
+	.score ~ .readings {
+		justify-self: end;
 	}
-	header dd {
-		font-size: 15px;
-		text-align: left;
-	}
-	.result,
-	.result + p,
-	[role="alert"],
-	figure {
-		grid-column: 1 / -1;
+	header dt,
+	.state,
+	.result + p {
+		font-size: 12px;
 	}
 	.result {
-		margin: 2px 0 0;
-		font-size: 32px;
+		font-size: 20px;
 	}
-	figure {
-		margin: 8px 8px 0 0;
+	header > [role="alert"]:not(:empty) {
+		top: 200px;
 	}
-	figure svg {
-		height: 34px;
-	}
-	.tools {
-		grid-area: 2 / 1;
-		justify-self: stretch;
-		flex-wrap: wrap;
+	.picks {
+		grid-area: 3 / 1 / 4 / -1;
 		gap: 6px;
-		margin: var(--edge) var(--edge) 0;
+		padding: 6px var(--edge) 8px;
 	}
-	.tools > .pick {
-		flex: 1 1 auto;
-		padding: 0 !important;
+	.picks > .pick {
+		flex: 1 1 0;
 	}
-	.tools > .pick > span {
-		position: absolute;
-		clip-path: inset(50%);
-	}
-	.tools > .pick > select {
+	.picks > .pick > select {
 		width: 100%;
-		padding: 0 28px 0 11px;
+		padding: 0 26px 0 11px;
 		background-position: right 9px center;
 		font-size: 14px;
 	}
-	.tools button {
-		padding: 0 11px;
+	.picks button,
+	.open button {
+		padding: 0 12px;
 		font-size: 14px;
 	}
-	#details {
-		margin-left: auto;
+	.tabs button {
+		padding: 0 20px;
+	}
+	#loading {
+		margin-bottom: 16px;
 	}
 	.dock {
-		grid-area: 4 / 1;
+		grid-area: 5 / 1 / 6 / -1;
 		flex-direction: column;
 		flex-wrap: nowrap;
 		align-items: stretch;
-		gap: 8px;
-		width: 100%;
-		margin: 0;
-		padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
-		border-radius: 0;
-		box-shadow: none;
+		gap: 6px;
+		padding-top: 10px;
 	}
 	.dock > .row > * {
 		flex: 1 1 auto;
@@ -1039,19 +949,15 @@ dialog h2 {
 	.dock > .row > select {
 		padding: 0 14px;
 	}
-	.dock > .row > .go {
-		padding-right: 21px;
-	}
 	.dials {
 		grid-auto-flow: row;
 		flex: none;
 		gap: 0;
 	}
 	.dial {
-		grid-template: auto / 114px 1fr 70px;
-		column-gap: 8px;
+		grid-template: auto / 104px 1fr 70px;
+		column-gap: 10px;
 		align-items: center;
-		padding: 0 4px;
 	}
 	.dial input,
 	.dial #track {
@@ -1060,9 +966,6 @@ dialog h2 {
 	.dial > output,
 	.value {
 		grid-area: 1 / 3;
-	}
-	input[type="range"] {
-		height: var(--touch);
 	}
 	.switches {
 		justify-content: space-between;
@@ -1074,8 +977,8 @@ dialog h2 {
 		width: auto;
 		max-height: 76dvh;
 		margin: 0;
-		border-radius: 14px 14px 0 0;
-		padding-bottom: calc(18px + env(safe-area-inset-bottom));
+		border-radius: 16px 16px 0 0;
+		padding-bottom: calc(20px + env(safe-area-inset-bottom));
 	}
 	aside[hidden] {
 		translate: 0 40px;
@@ -1085,8 +988,13 @@ dialog h2 {
 			translate: 0 40px;
 		}
 	}
-	#scenes:popover-open {
-		grid-template-columns: repeat(2, 1fr);
+	dialog h2 {
+		order: -2;
+		flex: 1 0 calc(100% - 100px);
+		font-size: 16px;
+	}
+	dialog form > button {
+		order: -1;
 	}
 }
 /* A phone on its side: controls beside the scene. */
@@ -1094,8 +1002,25 @@ dialog h2 {
 	main {
 		grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 372px;
 	}
+	article,
+	#loading {
+		grid-area: 3 / 1;
+	}
+	.open {
+		justify-self: end;
+	}
+	header .readings,
+	.picks {
+		grid-row: 2;
+	}
+	header .readings {
+		grid-column: 1;
+	}
+	.picks {
+		grid-column: 2;
+	}
 	.dock {
-		grid-area: 1 / 2 / 4 / 3;
+		grid-area: 3 / 2;
 		justify-content: center;
 		overflow: auto;
 	}

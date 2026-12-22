@@ -23,7 +23,7 @@ for (const name of [
 	"rocks.glb",
 	"grass.glb",
 	"SOURCES.json",
-	"figtree-OFL.txt",
+	"hanken-OFL.txt",
 ]) {
 	const path = `assets/${name}`;
 	archive[path] = await Bun.file(`${import.meta.dir}/${path}`).bytes();
@@ -34,7 +34,7 @@ for (const name of [
 const { version } = await Bun.file("package.json").json();
 const sdk = `snapfzz-physz-${version}.tgz`;
 // Offline copies drop these links: nothing serves the files there.
-const packages = `<p><a href="physz-playground.zip" download>Playground ZIP</a>, runs offline. <a href="${sdk}" download>SDK package</a>, JavaScript and WebAssembly.</p>`;
+const packages = `<p>Run it yourself: <a href="physz-playground.zip" download>playground ZIP</a>, all six scenes without a server, or the <a href="${sdk}" download>SDK package</a>, JavaScript and WebAssembly.</p>`;
 const download =
 	'<a id="download" class="button" href="physz-playground.zip" download>Download playground ZIP</a>';
 
@@ -86,19 +86,34 @@ const pages = [
 	["throw", "throw", "throw", "Shot put", "Three attempts into sand"],
 	["boxing", "boxing", "boxing", "Heavy bag", "Punch it and watch it swing"],
 ];
-const style = `<style>${await Bun.file(`${dir}/chrome.css`).text()}${pages
-	.map(
-		([name]) =>
-			`.still-${name}{background-image:url("asset:still-${name}.webp")}`,
-	)
-	.join("")}</style>`;
+const bar =
+	(await Bun.file(`${dir}/nav.css`).text()) +
+	pages
+		.map(
+			([name]) =>
+				`.still-${name}{background-image:url("asset:still-${name}.webp")}`,
+		)
+		.join("");
+const style = `<meta name="theme-color" content="#101314"><style>${bar}${await Bun.file(`${dir}/chrome.css`).text()}</style>`;
 const chrome = `<script type="module">${await bundle("chrome")}</script>`;
 const close =
 	'<div class="brand"><span>Details</span><button id="close">Close</button></div>';
 // Plain HTML, so it shows before any script arrives. loading.ts drives it.
 const loading = (bytes: number) =>
 	`<div id="loading" class="plate" data-bytes="${bytes}"><p id="progress" role="status">Loading the program</p><div class="bar" role="progressbar" aria-labelledby="progress"><i></i></div><p class="bytes" aria-hidden="true"></p><p role="alert"></p><button id="retry">Try again</button></div>`;
-const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="https://github.com/Snapfzz/physz">Source code</a>, Apache-2.0.</p>${packages}<p>Scans and skies by Poly Haven, CC0. Mannequin from GNM Body by Google, Apache-2.0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
+const github = "https://github.com/Snapfzz/physz";
+// The one site bar. The product pages take it from dist/site/nav.html.
+const nav = `<nav id="site" class="plate" aria-label="Site"><a class="home" href="/"><svg viewBox="122 82 278 376" aria-hidden="true"><path fill="#ff8a1f" d="M290 110 150 270h100l-40 160 160-200H260Z"/></svg>Snapfzz</a><a class="version" href="/physz">PhysZ ${version}</a><button popovertarget="menu">Menu</button><div id="menu" popover><div><button popovertarget="products-menu">Products</button><div id="products-menu" popover aria-label="Products"><a href="/physz"><b>PhysZ</b><span>Physics framework</span></a><a href="/hrlwm"><b>HRLWM</b><span>Historical world models</span></a></div></div><div><button popovertarget="scenes">Playground</button><div id="scenes" popover aria-label="Playground">${pages
+	.map(
+		([file, , , title, note]) =>
+			`<a href="/${file}"><i class="still-${file}"></i><b>${title}</b><span>${note}</span></a>`,
+	)
+	.join(
+		"",
+	)}</div></div><a href="/#docs">Docs</a><a href="/#download">Download</a><a href="${github}">GitHub</a></div></nav>`;
+const open =
+	'<div class="open"><button id="audit">Code</button><button id="details" aria-controls="about" aria-expanded="false">Details</button></div>';
+const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="${github}">Source code</a>, Apache-2.0. <a href="/world#models">3D models</a></p>${packages}<p>Scans and skies by Poly Haven, CC0. Mannequin from GNM Body by Google, Apache-2.0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Hanken Grotesk, SIL Open Font License. <a href="assets/hanken-OFL.txt">Licence</a></p></section>`;
 const viewer = (
 	data: string,
 ) => `<dialog id="source" class="plate" aria-label="Source code of this page">
@@ -106,20 +121,16 @@ const viewer = (
 <div id="editor"></div></dialog>
 <script id="snapshot" type="application/json">${data}</script>`;
 for (const [name, entry, template] of pages) {
-	const scenes = `<div class="brand"><strong>PhysZ <small>${version}</small></strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
-		.map(
-			([file, , , title, note]) =>
-				`<a href="${file}.html"${file === name ? ' aria-current="page"' : ""}><i class="still-${file}"></i><b>${title}</b><span>${note}</span></a>`,
-		)
-		.join("")}</nav>`;
 	let page = (await Bun.file(`${dir}/${template}.html`).text())
-		.replace("<!-- scenes -->", scenes)
+		.replace(
+			"<!-- site -->",
+			nav.replace(`href="/${name}"`, '$& aria-current="page"'),
+		)
+		.replace("<!-- open -->", open)
 		.replace("<!-- close -->", close)
 		.replace("<!-- credits -->", credits);
 	const data = await snapshot(name);
-	page = page
-		.replace('<button id="details"', '<button id="audit">Code</button>$&')
-		.replace("<!-- app -->", (app) => `${viewer(data)}\n${app}`);
+	page = page.replace("<!-- app -->", (app) => `${viewer(data)}\n${app}`);
 	for (const [file, code] of Object.entries(
 		JSON.parse(data) as Record<string, string>,
 	))
@@ -180,7 +191,7 @@ for (const [name, entry, template] of pages) {
 			.replace("<!-- chrome -->", () => look)
 			.replace("<article", '<article aria-busy="true"')
 			.replace("</article>", `</article>${loading(bytes)}`)
-			.replace(/class="plate (tools|dock)"/g, "$& inert")
+			.replace(/class="plate dock"|class="picks"/g, "$& inert")
 			.replace(
 				"<!-- app -->",
 				() =>
@@ -189,7 +200,12 @@ for (const [name, entry, template] of pages) {
 	};
 	if (!page.includes("<!-- app -->"))
 		throw new Error("Missing playground entry point");
-	const html = fill(inlined);
+	// Files on a disk have no site around them.
+	const html = fill(inlined).replace(/href="\/(\w*)([#"])/g, (_, path, end) =>
+		pages.some(([file]) => file === path)
+			? `href="${path}.html${end}`
+			: `href="https://snapfzz.com/${path}${end}`,
+	);
 	await Bun.write(`dist/${name}.html`, html);
 	archive[`${name}.html`] = encode(
 		html.replace(download, "").replace(packages, ""),
@@ -227,5 +243,10 @@ run(
 	"dist/sdk",
 );
 await cp(`dist/${sdk}`, `dist/site/${sdk}`);
-const commit = run(["git", "rev-parse", "HEAD"]);
-await Bun.write("dist/site/version.json", JSON.stringify({ version, commit }));
+const [commit, date] = run(["git", "log", "-1", "--format=%H %cs"]).split(" ");
+await Bun.write(
+	"dist/site/version.json",
+	JSON.stringify({ version, commit, date }),
+);
+await Bun.write("dist/site/nav.html", nav);
+await Bun.write("dist/site/nav.css", bar.replaceAll("asset:", "assets/"));

@@ -79,6 +79,7 @@ Object.assign(light.shadow.camera, {
 });
 light.shadow.normalBias = 0.006;
 scene.add(day.sky, light);
+const lean = new T.Vector2();
 const [rack, stand] = [new T.Group(), new T.Group()];
 scene.add(rack, stand);
 {
@@ -127,7 +128,7 @@ scene.add(rack, stand);
 		return seed / 2147483647;
 	};
 	const { skin, clumps } = turf(tufts, blades, {
-		lean: { value: 0.5 },
+		lean: { value: lean },
 		time: { value: 0 },
 	});
 	const sets = clumps.slice(0, 4).map((g) => instances(scene, g, skin));
@@ -232,6 +233,8 @@ function show(state: Frame, pose?: Pose) {
 		...bodice.map((p) => turned(p, stand.rotation.y)),
 		...s.positions,
 	]);
+	const [x, , z] = pose?.windMps ?? [0, 0, 0];
+	lean.set(x, z);
 	ball.visible = !!pose?.sphere;
 	if (pose?.sphere) {
 		ball.position.set(...pose.sphere.center);

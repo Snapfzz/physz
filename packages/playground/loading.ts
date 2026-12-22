@@ -75,7 +75,7 @@ export async function shown() {
 	)
 		await painted();
 	gl.deleteSync(fence);
-	for (const node of document.querySelectorAll<HTMLElement>("main > [inert]"))
+	for (const node of document.querySelectorAll<HTMLElement>("main [inert]"))
 		node.inert = false;
 	document.querySelector("article")!.ariaBusy = "false";
 	bar.role = null;

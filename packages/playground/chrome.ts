@@ -11,6 +11,18 @@ function toggle(open: boolean) {
 }
 opener.onclick = () => toggle(about.hidden);
 document.getElementById("close")!.onclick = () => toggle(false);
+// Other pages link to the model files here.
+function models() {
+	if (location.hash !== "#models") return;
+	const files = document.querySelector<HTMLDetailsElement>("#models");
+	if (!files) return;
+	toggle(true);
+	files.open = true;
+	files.scrollIntoView();
+	history.replaceState(null, "", location.pathname);
+}
+window.addEventListener("hashchange", models);
+models();
 window.addEventListener("keydown", (event) => {
 	if (event.key !== "Escape" || event.target instanceof HTMLSelectElement)
 		return;

@@ -157,7 +157,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 export function turf(
 	tufts: T.Group,
 	blades: T.Texture,
-	sway: { lean: T.IUniform; time: T.IUniform },
+	sway: { lean: T.IUniform<T.Vector2>; time: T.IUniform<number> },
 ) {
 	const skin = (tufts.children[0] as T.Mesh).material as T.MeshStandardMaterial;
 	skin.alphaMap = blades;

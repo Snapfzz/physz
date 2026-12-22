@@ -6,9 +6,18 @@ Applies to [chrome.css](../../packages/playground/chrome.css),
 - `chrome.css` and `chrome.ts` are shared by all pages. `build.ts` writes the
   Scenes list, close button and credits into each page. Add a page to its
   `pages` list, with a still in `assets/still-<page>.webp`.
-- The scene fills the window and the panels lie over it. Checks that compare
-  scene pixels must hide `.plate` in the screenshot, then compare the `header`
-  text on its own. Text edges differ by a few levels between equal frames.
+- Letterbox layout: `header` and `.tools` form the bar above the scene, `.dock`
+  the bar below it. Nothing lies over the scene except Details and the menus.
+- Checks that compare scene pixels must hide `.plate` in the screenshot, then
+  compare the `header` text on its own. Text edges differ by a few levels between equal frames.
+- The site bar is one source for all of snapfzz.com: `nav` in `build.ts` plus
+  [nav.css](../../packages/playground/nav.css). The build writes both to
+  `dist/site`, and the landing site inserts them. Change links only there.
+- Write site links as `/physz` or `/world`. The hosted copy keeps them. The
+  offline copy turns scenes into `world.html` and the rest into full addresses.
+- Local servers must map `/world` to `world.html`, as Cloudflare Pages does.
+- Code and Details sit outside the inert controls, so they work while the scene
+  loads. Recheck 390 px, and a finished throw at 1024 px, after any addition.
 - CSS changes letter case. `innerText` returns the changed text, so checks read
   `#tick` with `textContent`.
 - "Cannot find module '@snapfzz/physz'" in a fresh checkout means missing

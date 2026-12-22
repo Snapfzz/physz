@@ -1,18 +1,19 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Shot put · PhysZ</title>
+<title>Shot put, a throw into sand · PhysZ</title>
+<meta name="description" content="Set the angle, hold to charge and throw a 7.26 kg steel shot into loose or packed sand. PhysZ computes flight, impact and rolling.">
 <!-- chrome -->
-<body data-loading><main>
+<body data-loading><!-- site --><main>
 <article class="still-throw"><canvas aria-label="Shot put sector with a sand landing strip"></canvas></article>
-<header class="plate"><!-- scenes -->
-<h1>Shot put</h1>
-<p class="state"><span id="round">Attempt 1 of 3</span><span id="phase">Loading</span></p>
-<p id="reading" class="result" aria-live="polite">—</p><p id="stats"></p>
+<header class="plate">
+<div class="scene"><h1>Shot put</h1>
+<p class="state"><span id="round">Attempt 1 of 3</span><span id="phase">Loading</span></p></div>
+<div class="score"><p id="reading" class="result" aria-live="polite">—</p><p id="stats"></p></div>
 <dl class="readings"><div><dt>Best</dt><dd id="score">—</dd></div><div><dt>Attempts</dt><dd id="log">—</dd></div></dl>
 <p id="message" role="alert"></p></header>
-<div class="plate tools">
+<div class="plate tools"><div class="picks">
 <label class="pick"><span>Sand</span><select id="surface"><option value="loose">Loose sand</option><option value="firm">Packed sand</option></select></label>
-<button id="view">Camera: follow</button>
-<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<button id="view">Camera: follow</button></div>
+<!-- open --></div>
 <section class="plate dock" aria-label="Throw controls">
 <div class="row"><button id="action" class="go hold" disabled>Loading</button><button id="restart">Restart</button></div>
 <div class="dials">
@@ -21,6 +22,7 @@
 <div class="switches"><label class="switch"><input type="checkbox" checked id="overlays">Path</label><label class="switch"><input type="checkbox" checked id="dent">Dent</label><label class="switch"><input type="checkbox" id="slow">Slow motion</label></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>About this scene</h2><p>Three attempts with a 7.26 kg steel shot. PhysZ follows it at 120 steps per second through flight, impact, sliding and rolling until it rests, and keeps the dent it leaves in the sand. Wind and drag are left out. The field and the mountains are drawn by Three.js.</p></section>
 <section><h2>How to throw</h2><ul>
 <li>Hold the button or the space bar to build power, then let go.</li>
 <li>Let go in the green part for a long throw. Entering the red part is a foul and costs the attempt.</li>

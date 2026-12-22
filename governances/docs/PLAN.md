@@ -81,7 +81,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 | F01 | Convert a nonzero clock rate to seconds | — | CLK-1 | Done · [core](../../packages/core/src/lib.rs) |
 | F02 | Advance one isolated thermal pair in Rust | F01 | HEAT-1 | Done · [thermal](../../packages/thermal/src/lib.rs) · [Unequal capacities](RESEARCH.md#2026-12-21--f02--isolated-pair-relaxation) |
 | F03 | Check analytical temperature and energy | F02 | HEAT-3 | Done · Rust tests and [reference suite](../../benchmarks/thermal.test.ts) run separately |
-| F04 | Describe a thermal link in TypeScript | — | DATA-1, DATA-2 | Done · [types only](../../packages/sdk/index.ts) |
+| F04 | Describe a thermal link in TypeScript | — | DATA-1, DATA-2 | Implemented · [Canonical Kelvin types](../../packages/sdk/index.ts). [JSON decoding](../../packages/sdk/preset.ts) accepts Celsius or Kelvin. F07 covers runtime validation. |
 | F05 | Identify each reference measurement by revision | F03 | PERF-1 | Done · [clean 0.0.1 sample](../../benchmarks/results/js-reference-v0.0.1-p1-1f7b354.json) |
 | F06 | Compare one fixture across Rust, browser WASM and TypeScript | F02,F03,F04,F05 | PORT-1 | Done · [pair-v1 replay](../../benchmarks/parity.ts) |
 
@@ -89,7 +89,7 @@ The tables decompose each feature set into independently reviewable outcomes. ID
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F07 | Reject invalid world presets before allocation | F04 | DATA-1, DATA-2, DATA-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Thermal and optional contact schemas |
+| F07 | Reject invalid world presets before allocation | F04 | DATA-1, DATA-2, DATA-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Thermal and optional contact schemas · [Shared rejection cases](../../benchmarks/fixtures/rejections.json) exercise blank IDs before Rust provider creation and in the SDK. |
 | F08 | Resolve module providers per world | F07 | MOD-1, MOD-2, MOD-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Provider injection and reverse cleanup · [Named cycle and phase diagnostics](../../benchmarks/framework.ts) in the TypeScript application over WASM · [Native index paths](../../benchmarks/native.c) via [physz_v1_schedule_diagnose](../../packages/native/include/physz.h) |
 | F09 | Advance an isolated world by ticks or elapsed time | F01,F08 | CLK-1, CLK-2, CLK-3 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Fixed and elapsed world dispatch |
 | F10 | Apply ordered commands at tick boundaries | F09 | CMD-1, CMD-2 | Implemented · [verification](FOUNDATIONS.md#completion-record) · Two commands on one tick and rejection of late input |

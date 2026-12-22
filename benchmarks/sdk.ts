@@ -14,6 +14,24 @@ await assert.rejects(initializeThermal(controller.signal));
 await assert.rejects(initializeThermal(undefined, new Uint8Array()));
 const heat = await initializeThermal();
 const sdk = await initialize();
+for (const runtime of [heat, sdk]) {
+	for (const blank of ["\u0085", "\ufeff", " \u0085\ufeff\t"]) {
+		assert.throws(
+			() => runtime.create(json.replace('"ab"', JSON.stringify(blank))),
+			/InvalidValue at modules\[0\]\.links\[0\]\.id/,
+		);
+	}
+	const id = "\u0085ab\ufeff";
+	const padded = runtime.create(json.replace('"ab"', JSON.stringify(id)));
+	try {
+		padded.enqueue({ tick: 1, link: id, kind: "contact", value: false });
+		padded.step();
+		assert.deepEqual([...padded.readState().temperaturesK], [350, 250]);
+		assert.equal(padded.recording().commands[0].link, id);
+	} finally {
+		padded.dispose();
+	}
+}
 const zero = heat.create(
 	json.replace('"temperatureK": 250', '"temperatureK": 0'),
 );

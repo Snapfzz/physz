@@ -62,3 +62,10 @@ mixed revisions. Defer publication until the last requested correctness
 check. Run the [failure injection](../../benchmarks/timing.test.ts) and
 check the process exit before consuming any previous report. A successful
 timing run still leaves the physical property checks separate.
+
+## Preset IDs across the wire
+
+At 4137db7 TypeScript accepted an all-U+0085 link ID and Rust started
+a provider for an all-U+FEFF ID. The two standard trim functions use
+different character sets. Check both decoders with the same rejection
+fixtures, then verify valid IDs survive lookup and recording unchanged.

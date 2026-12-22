@@ -52,10 +52,12 @@ impl ThermalPreset<'_> {
         if !matches!(self.up_axis, "Y" | "Z") {
             return Err(error(InvalidValue, "upAxis".into()));
         }
+        // Match the wire decoder's Unicode whitespace and byte order mark rule.
+        let blank = |id: &str| id.chars().all(|c| c.is_whitespace() || c == '\u{feff}');
         let mut bodies = HashSet::new();
         for (i, b) in self.bodies.iter().enumerate() {
             let field = |kind, name: &str| error(kind, format!("bodies[{i}].{name}"));
-            if b.id.trim().is_empty() {
+            if blank(b.id) {
                 return Err(field(InvalidValue, "id"));
             }
             if !bodies.insert(b.id) {
@@ -72,7 +74,7 @@ impl ThermalPreset<'_> {
         let mut used = HashSet::new();
         for (i, link) in self.links.iter().enumerate() {
             let field = |kind, name: &str| error(kind, format!("links[{i}].{name}"));
-            if link.id.trim().is_empty() {
+            if blank(link.id) {
                 return Err(field(InvalidValue, "id"));
             }
             if bodies.contains(link.id) || !links.insert(link.id) {

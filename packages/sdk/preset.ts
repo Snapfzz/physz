@@ -58,7 +58,8 @@ export function decodeWorldPreset(json: string): ThermalPreset {
 		throw new PresetError(`${path}.type`, "UnsupportedModule");
 	const ids = new Set<string>();
 	function id(value: unknown, p: string) {
-		if (typeof value !== "string" || !value.trim()) throw new PresetError(p);
+		if (typeof value !== "string" || !/[^\s\u0085]/u.test(value))
+			throw new PresetError(p);
 		if (ids.has(value)) throw new PresetError(p, "DuplicateId");
 		ids.add(value);
 		return value;

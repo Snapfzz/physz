@@ -2860,3 +2860,18 @@ The 2017 Desert Rock notice covers a different period. A PANGAEA search
 for June 2023 yielded a [December 2022 Desert Rock archive](https://doi.pangaea.de/10.1594/PANGAEA.956707)
 outside the window. Neither establishes a correction for the failed days.
 Keep the bias limits and measured references unchanged.
+
+### Valley outlet lowering
+
+2026-12-22 · F96 / RAIN-4. With the 8bcafb4 Valley provider, run the
+RAIN-2 storm at 60 Hz. Subtract each current bed elevation from its own
+starting elevation. At tick 600 the maximum loss was 0.426 µm in cell
+155. At tick 1,800 it was 0.213 µm in cell 152. Cumulative export was
+0.622 g. The deepest cell changed during drainage.
+
+All eight lowered cells at cutoff belonged to the outlet row. Bed
+elevations and masses then stayed fixed during both dry continuations
+from tick 1,800. The starting bed already slopes toward the middle.
+Outlet loss alone cannot establish spontaneous channel formation. Keep
+the original vertical scale and require independent spatial evidence
+before interpreting a visible channel as erosion.

@@ -48,6 +48,7 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [x] F94 / RAIN-2 · After tick 1,800 the isolated Valley hillside empties in 878 s at 1 Hz and 877.5 s at 2 Hz. This checks prescribed constant losses, without field calibration.
 - [ ] F97 / RAIN-5 · Inspect rendering after complete soil drying and the straight shoreline edge. Chrome dry and 600-tick captures at 90 mm/h show darker wet soil and blended sides at 0.147 mm mean film depth. The optical response remains uncalibrated.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
+- [x] F96 / RAIN-4 · Check the sediment balance of 160 Valley cells over 1,800 ticks. Cells 152–159 retain outlet lowering after surface depletion and both dry continuations. See [measurement limits](RESEARCH.md#valley-outlet-lowering).
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [x] F99 / PROCESS-2 · [World v2 regional replay](../../benchmarks/world.ts) checks two opposing providers over 30 ticks, zero energy residuals, duplicate and stale windows, and recovery after rejection.
 - [x] F99 / PROCESS-2 · [C ABI regional control](../../benchmarks/native.c) rejects duplicate windows and repeated commits, preserves receipts and checks ±875,000 µJ per tick for 30 ticks.

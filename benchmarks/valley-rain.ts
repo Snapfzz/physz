@@ -9,6 +9,10 @@ import {
 } from "../packages/playground/world.ts";
 
 type Basin = {
+	masses: number[];
+	exportedKg: number;
+	detachedKg: number;
+	depositedKg: number;
 	arrivals: number[];
 	surfaceM: number;
 	volumeM3: number;
@@ -125,6 +129,10 @@ function dryDown(start: Basin, rate: number) {
 			emit: () => assert.fail(),
 		}) as Basin;
 		assert.equal(next.volumeM3, start.volumeM3);
+		assert.deepEqual(next.masses, start.masses);
+		assert.equal(next.exportedKg, start.exportedKg);
+		for (let i = 0; i < next.cells.length; i += 3)
+			assert.equal(next.cells[i], start.cells[i]);
 		assert.equal(next.outletM3, 0);
 		assert.equal(next.filmM3, 0);
 		let stored = 0;
@@ -162,6 +170,8 @@ function dryDown(start: Basin, rate: number) {
 // A rounded 0.000 mm readout alone cannot establish an empty surface.
 const drainage = createValley(true);
 try {
+	const initial = drainage.readState().state.lake as Basin;
+	const lowered = new Set<number>();
 	let exported = 0;
 	let lastFilm = 0;
 	for (let tick = 1; tick <= 1800; tick++) {
@@ -169,6 +179,27 @@ try {
 		const lake = drainage.step({ rain, wind: 1.5, heat: 3200, actions: [] })
 			.frame.state.lake as Basin;
 		exported += lake.outletM3;
+		let bedLoss = 0,
+			suspended = 0;
+		assert.equal(lake.masses.length, 320);
+		for (let cell = 0; cell < 160; cell++) {
+			const bed = lake.masses[2 * cell],
+				load = lake.masses[2 * cell + 1];
+			assert(bed >= 0 && load >= 0);
+			const loss = initial.masses[2 * cell] - bed;
+			const drop = initial.cells[3 * cell] - lake.cells[3 * cell];
+			close("cell bed loss kg", drop * 1500 * 0.25, loss);
+			bedLoss += loss;
+			suspended += load;
+			if (tick === 600 && drop > 1e-10) lowered.add(cell);
+			if (tick === 1800 && lowered.has(cell)) assert(drop > 1e-10);
+		}
+		close("net detachment kg", bedLoss, lake.detachedKg - lake.depositedKg);
+		close("sediment kg", bedLoss, suspended + lake.exportedKg);
+		if (tick === 1800) {
+			assert.deepEqual([...lowered], [152, 153, 154, 155, 156, 157, 158, 159]);
+			assert(lake.exportedKg > 0);
+		}
 		let pore = 0,
 			film = 0;
 		for (let i = 0; i < lake.cells.length; i += 3) {

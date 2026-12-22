@@ -78,3 +78,11 @@ a solver error from the same elapsed call could be hidden. Check the
 second subscriber, committed tick, recording and reported errors together
 in [sdk.ts](../../benchmarks/sdk.ts). A callback exception alone does not
 mean the step is safe to retry.
+
+## Capture accepted inputs once
+
+At 948b33e the thermal SDK read a live getter again after Rust accepted
+the command. A disconnected pair stayed at 350 and 250 K while replay
+advanced it as connected. Record the validated primitive values after
+successful enqueue. Exercise changing getters and compare the first
+replayed tick in both SDK builds.

@@ -189,6 +189,7 @@ The reconnect tick is a test input. Keep the [independent reference](../../bench
 
 ### F13 · STATE-3, DATA-4 · Runtime after F12
 
+- [x] F13 / DATA-4 · [Both SDK initializers](../../benchmarks/sdk.ts) replay getter-backed contact and conductance inputs across JSON serialization, including two commands for tick two and rejection of an unknown link.
 - [x] Record versions, configuration, units, frequency, initial state, seed if used, contacts and ordered commands. Reset to tick zero with empty queues and replay the same trace. Compare snapshots and events.
 - [x] Dispose twice, reject further steps and verify that cancelled initialization releases resources without callbacks.
 

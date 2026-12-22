@@ -151,11 +151,8 @@ function create(json: string, limit = 0) {
 			if (commands.length >= 1000000)
 				throw Error("Recording full. Export and reset before continuing.");
 			raw.enqueue(tick, link, kind, Number(value));
-			commands.push(
-				command.kind === "contact"
-					? { tick, link, kind: "contact", value: command.value }
-					: { tick, link, kind: "conductance", value: command.value },
-			);
+			// Record the validated primitives, even when command fields are getters.
+			commands.push({ tick, link, kind, value } as Command);
 		},
 		/** Isolated thermal world since reset. Undefined outside the positive-K domain. */
 		entropyProductionJPerK() {

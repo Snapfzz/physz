@@ -137,6 +137,53 @@ for (const axis of ["Y", "Z"] as const) {
 	assert.equal(to.position.length(), 4);
 }
 
+// A host may expose live controls through getters. Read them once at enqueue.
+for (const runtime of [heat, sdk]) {
+	const source = runtime.create(json);
+	const restored = runtime.create(json);
+	try {
+		let contactReads = 0,
+			conductanceReads = 0;
+		source.enqueue({
+			tick: 1,
+			link: "ab",
+			kind: "contact",
+			get value() {
+				return ++contactReads !== 1;
+			},
+		});
+		source.enqueue({
+			tick: 2,
+			link: "ab",
+			kind: "conductance",
+			get value() {
+				return 5 * ++conductanceReads;
+			},
+		});
+		source.enqueue({ tick: 2, link: "ab", kind: "contact", value: true });
+		assert.throws(() =>
+			source.enqueue({
+				tick: 3,
+				link: "missing",
+				kind: "contact",
+				value: false,
+			}),
+		);
+		const saved = JSON.parse(JSON.stringify(source.recording()));
+		assert.equal(saved.commands.length, 3);
+		for (const command of saved.commands) restored.enqueue(command);
+		for (let tick = 1; tick <= 2; tick++) {
+			source.step();
+			restored.step();
+			assert.deepEqual(restored.readState(), source.readState());
+		}
+		assert.deepEqual([contactReads, conductanceReads], [1, 1]);
+		assert.deepEqual(restored.recording(), source.recording());
+	} finally {
+		source.dispose();
+		restored.dispose();
+	}
+}
 const listenerFailure = new Error("observer failed");
 for (const runtime of [heat, sdk]) {
 	const fixed = runtime.create(json);

@@ -138,7 +138,10 @@ fn waves_follow_the_heading() {
             along += amp * (kx * x + kz * z);
             across += amp * (kx * -z + kz * x);
         }
-        assert!(along > 0. && across.abs() < 0.2 * along, "{x} {z}: {along} {across}");
+        assert!(
+            along > 0. && across.abs() < 0.2 * along,
+            "{x} {z}: {along} {across}"
+        );
     }
 }
 
@@ -159,6 +162,8 @@ fn environment_v1() {
             "landscape" => landscape(&row),
             "wind_waves" => crate::waves::wind_waves(&row),
             "breeze" => crate::waves::breeze(&row),
+            "flame" => crate::plume::flame(&row),
+            "steam" => crate::plume::steam(&row),
             _ => panic!("{line}"),
         }
         .unwrap_or_default();

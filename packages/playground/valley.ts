@@ -26,6 +26,7 @@ import {
 	scanned,
 	underwater,
 } from "./surfaces.ts";
+import type { campfireAir } from "./world.ts";
 
 export async function valley(
 	renderer: T.WebGLRenderer,
@@ -763,11 +764,11 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		animate(
 			t: number,
 			watts: number,
-			[x, , z]: readonly number[],
+			camp: ReturnType<typeof campfireAir>,
 			rain: number,
-			steam: number,
 			dropMps: number,
 		) {
+			const [x, , z] = camp.windMps;
 			const wind = sway.lean.value.set(x, z);
 			const veil = 1 - Math.exp(-rain / 14);
 			sky.material.uniforms.veil.value = veil;
@@ -786,7 +787,7 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			shared.level.value = lake.position.y;
 			shared.time.value = t;
 			shared.heat.value = watts / 3200;
-			fire.animate(t, watts, wind, steam);
+			fire.animate(t, camp.fire, camp.steam, camp.airC, wind);
 		},
 	};
 }

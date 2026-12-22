@@ -107,7 +107,7 @@ inline int PhysZClothCheck()
         const std::vector<double> expected(at + 1, at + 1 + static_cast<int>(*at));
         at += 1 + expected.size();
         std::vector<double> out;
-        constexpr decltype(&Basin) solve[] = {Basin, Melt, Patch, Hillside, Forcing, Landscape, Breeze, WindWaves};
+        constexpr decltype(&Basin) solve[] = {Basin, Melt, Patch, Hillside, Forcing, Landscape, Breeze, WindWaves, Flame, Steam};
         const auto status = solve[kernel](input, out);
         PHYSZ_REQUIRE((status == PHYSZ_OK) == !expected.empty());
         // A dry landscape leaves the rest of its sample budget at zero.

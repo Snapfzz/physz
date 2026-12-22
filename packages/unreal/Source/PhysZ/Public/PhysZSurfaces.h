@@ -81,6 +81,16 @@ inline PhysZStatus Breeze(const std::vector<double>& input, std::vector<double>&
     const bool sized = input.size() == 4 && input[1] >= 1 && input[1] <= 32;
     return SolveSurface(physz_v1_breeze, input, sized ? 10 * size_t(input[1]) : 0, out);
 }
+// Released and radiated W, flame tops, puffs per second, then seven values per height.
+inline PhysZStatus Flame(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_flame, input, input.size() < 9 ? 0 : 5 + 7 * (input.size() - 9), out);
+}
+// Steam kg/s, then seven values per height.
+inline PhysZStatus Steam(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_steam, input, input.size() < 8 ? 0 : 1 + 7 * (input.size() - 8), out);
+}
 inline PhysZStatus Wetness(const std::vector<double>& input, std::vector<double>& out)
 {
     return SolveSurface(physz_v1_wetness, input, input.size() < 6 ? 0 : input.size() - 1, out);

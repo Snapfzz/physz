@@ -257,6 +257,16 @@ pub fn breeze(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn flame(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::plume::flame(input).ok_or_else(|| "Invalid flame".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn steam(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::plume::steam(input).ok_or_else(|| "Invalid steam".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn wetness(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::storage::wetness(input).ok_or_else(|| "Invalid wetness".into())
 }

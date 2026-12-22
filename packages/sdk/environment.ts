@@ -4,6 +4,7 @@ import {
 	basinStep,
 	fieldSpectrum,
 	fieldStep,
+	flameRow,
 	forcingStep,
 	landscapeStep,
 	meltStep,
@@ -17,6 +18,7 @@ import {
 	solveBasin,
 	spectralPressure,
 	splashRow,
+	steamRow,
 	validMeasurement,
 	wetnessRow,
 	withinRange,
@@ -1071,6 +1073,85 @@ export function forcing(input: {
 	);
 	const windMps: [number, number, number] = [x, 0, z];
 	return { speedMps, windMps, rainMm, rainKgM2, gustLeftS, dropMps };
+}
+
+/** Mean gas at one height above a fire or a spout. */
+export type Gas = {
+	/** Time since the gas left the source. Move noise by it, not by a constant. */
+	ageS: number;
+	driftM: [number, number];
+	speedMps: number;
+	gasC: number;
+	/** Where the temperature rise falls to 1/e. */
+	radiusM: number;
+	/** Smoke or condensed water on the axis. */
+	extinctionPerM: number;
+};
+const gases = (row: ArrayLike<number>, header: number): Gas[] =>
+	Array.from({ length: (row.length - header) / 7 }, (_, i) => {
+		const [ageS, x, z, speedMps, gasC, radiusM, extinctionPerM] = Array.from(
+			{ length: 7 },
+			(_, k) => row[header + 7 * i + k],
+		);
+		return { ageS, driftM: [x, z], speedMps, gasC, radiusM, extinctionPerM };
+	});
+
+/** Flame and smoke over an open fire, from the heat its pot receives. */
+export function flame(input: {
+	deliveredW: number;
+	/** Share of the released heat that reaches the pot. */
+	efficiency: number;
+	radiantShare: number;
+	bedRadiusM: number;
+	airC: number;
+	windMps: readonly [number, number, number];
+	/** Smoke per joule into the pot. */
+	smokeKgPerJ: number;
+	smokeM2PerKg: number;
+	heightsM: readonly number[];
+}) {
+	const [x, , z] = input.windMps;
+	const row = flameRow(
+		input.deliveredW,
+		input.efficiency,
+		input.radiantShare,
+		input.bedRadiusM,
+		input.airC,
+		x,
+		z,
+		input.smokeKgPerJ,
+		input.smokeM2PerKg,
+		input.heightsM,
+	);
+	const [releasedW, radiatedW, coreM, tipM, puffHz] = row;
+	return { releasedW, radiatedW, coreM, tipM, puffHz, column: gases(row, 5) };
+}
+
+/** Visible steam over a spout, from the water that boiled off. */
+export function steam(input: {
+	beforeKg: number;
+	afterKg: number;
+	seconds: number;
+	airC: number;
+	/** Relative humidity, 0 to 1. */
+	humidity: number;
+	windMps: readonly [number, number, number];
+	dropletRadiusM: number;
+	heightsM: readonly number[];
+}) {
+	const [x, , z] = input.windMps;
+	const row = steamRow(
+		input.beforeKg,
+		input.afterKg,
+		input.seconds,
+		input.airC,
+		input.humidity,
+		x,
+		z,
+		input.dropletRadiusM,
+		input.heightsM,
+	);
+	return { steamKgPerS: row[0], column: gases(row, 1) };
 }
 
 /** One Fourier component. Commands are flat x,z point pairs in metres.

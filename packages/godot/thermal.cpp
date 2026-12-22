@@ -404,6 +404,8 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("landscape", "input"), &PhysZSurfaces::landscape);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("breeze", "input"), &PhysZSurfaces::breeze);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wind_waves", "input"), &PhysZSurfaces::wind_waves);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("flame", "input"), &PhysZSurfaces::flame);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("steam", "input"), &PhysZSurfaces::steam);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("splash", "input"), &PhysZSurfaces::splash);
@@ -449,6 +451,14 @@ public:
     static PackedFloat64Array breeze(const PackedFloat64Array &input) {
         const bool sized = input.size() == 4 && input[1] >= 1 && input[1] <= 32;
         return sized ? solve(physz_v1_breeze, input, 10 * int64_t(input[1])) : PackedFloat64Array();
+    }
+    // Released and radiated W, flame tops, puffs per second, then seven values per height.
+    static PackedFloat64Array flame(const PackedFloat64Array &input) {
+        return input.size() < 9 ? PackedFloat64Array() : solve(physz_v1_flame, input, 5 + 7 * (input.size() - 9));
+    }
+    // Steam kg/s, then seven values per height.
+    static PackedFloat64Array steam(const PackedFloat64Array &input) {
+        return input.size() < 8 ? PackedFloat64Array() : solve(physz_v1_steam, input, 1 + 7 * (input.size() - 8));
     }
     static PackedFloat64Array wetness(const PackedFloat64Array &input) {
         return solve(physz_v1_wetness, input, input.size() - 1);

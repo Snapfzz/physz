@@ -111,7 +111,8 @@ public static class PlayerCheck
             Func<double[], double[]> solve = name == "basin" ? Surfaces.Basin : name == "melt" ? Surfaces.Melt :
                 name == "patch" ? Surfaces.Patch : name == "forcing" ? Surfaces.Forcing :
                 name == "landscape" ? Surfaces.Landscape : name == "breeze" ? Surfaces.Breeze :
-                name == "wind_waves" ? Surfaces.WindWaves :
+                name == "wind_waves" ? Surfaces.WindWaves : name == "flame" ? Surfaces.Flame :
+                name == "steam" ? Surfaces.Steam :
                 (Func<double[], double[]>)Surfaces.Hillside;
             double[] output;
             try { output = solve(input); }
@@ -125,7 +126,7 @@ public static class PlayerCheck
             }
             stored.Add(name);
         }
-        Require(stored.Count == 8 && Surfaces.Material("loose@1", 4)[3] == 1400);
+        Require(stored.Count == 10 && Surfaces.Material("loose@1", 4)[3] == 1400);
         try { Surfaces.Material("loose@2", 4); Require(false); }
         catch (ArgumentException) {}
         using (var level = SphereShot.Aim(8, 0, 0.25, 0.125, 2, 0.5, 1, 0, 14))

@@ -11,6 +11,7 @@ import { hide } from "./surfaces.ts";
 import { valley } from "./valley.ts";
 import {
 	type Bed,
+	campfireAir,
 	createValley,
 	gathered,
 	hz,
@@ -178,7 +179,6 @@ function readouts(v: Input) {
 }
 for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
-let steamKg = 1;
 let rainPhase = 0;
 function present() {
 	const { state } = app.readState();
@@ -257,10 +257,17 @@ function reset(again = false) {
 	swing.rotation.z = bag.rotation.y = 0;
 	land.lake.position.y = -0.25;
 	rainPhase = 0;
-	steamKg = 1;
 	land.splashes.reset();
 	const { dropMps } = app.readState().state.weather as { dropMps: number };
-	land.animate(0, inputs().heat, [0, 0, 0], inputs().rain, 0, dropMps);
+	const { heat, rain } = inputs();
+	const camp = campfireAir({
+		heatW: heat,
+		rain,
+		windMps: [0, 0, 0],
+		beforeKg: 1,
+		afterKg: 1,
+	});
+	land.animate(0, heat, camp, rain, dropMps);
 	if (!again) record.length = 0;
 	replay = playing = again;
 	status();
@@ -282,7 +289,7 @@ function advance() {
 	}
 	text("error", "");
 
-	const { frame, sky } = result;
+	const { frame, sky, camp } = result;
 	tick = frame.tick;
 	if (!replay) record.push(input);
 	actions = [];
@@ -330,17 +337,7 @@ function advance() {
 		if (!point.resting) path.add(range, point.y);
 	}
 
-	const before = steamKg;
-	steamKg = (frame.state.pot as Pot).kg;
-	// Committed evaporation in grams per second sets the visible steam.
-	land.animate(
-		tick / hz,
-		input.heat,
-		sky.windMps,
-		input.rain,
-		Math.min(2, Math.max(0, before - steamKg) * hz * 1000),
-		sky.dropMps,
-	);
+	land.animate(tick / hz, input.heat, camp, input.rain, sky.dropMps);
 	readouts({ ...input, wind: sky.speedMps });
 	if ((replay && tick === record.length) || tick === 3600) {
 		playing = replay = false;

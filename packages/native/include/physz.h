@@ -342,6 +342,18 @@ PhysZStatus physz_v1_breeze(const double *input, uint32_t length, double *out, u
 /* As physz_v1_waves with wind along x and along z: seconds, depth m, wind x and z
    m/s, relaxation s, tile side m, samples per axis, then the modes. */
 PhysZStatus physz_v1_wind_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Mean gas over an open fire. Heat into the pot W, share of released heat that
+   reaches it (0..1], radiated share [0..1), fuel bed radius m, air C, wind x and z
+   m/s, smoke kg per J into the pot, smoke extinction m2/kg, then heights over the
+   bed m. Output released W, radiated W, top of the continuous flame and of the
+   visible flame m, puffs per second, then seven values per height: time since
+   release s, drift x and z m, speed m/s, gas C, radius m, extinction 1/m. */
+PhysZStatus physz_v1_flame(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Visible steam over a spout. Water in the pot before and after kg, seconds,
+   air C, relative humidity (0..1), wind x and z m/s, droplet radius m, then
+   heights over the spout m. Output steam kg/s, then the seven values of physz_v1_flame per height,
+   with the extinction of the water that condenses. */
+PhysZStatus physz_v1_steam(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Cell pitch, soil depth (m), porosity, then (bed, film m3, pore m3) triples.
    Output mean film depth (m) and saturation, then film depth, saturation and
    water surface elevation (m) per cell. */

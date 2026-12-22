@@ -84,6 +84,7 @@ import {
 	valid_sand,
 	wake_regions,
 	waves,
+	wetness,
 	within,
 } from "./links.js";
 
@@ -284,6 +285,7 @@ export const basinStep = checked(basin);
 export const meltStep = checked(melt);
 export const patchStep = checked(patch);
 export const hillsideStep = checked(hillside);
+export const wetnessRow = checked(wetness);
 export const rainDepth = checked(rainfall);
 export const resolveWeather = checked(resolve_weather);
 export const rankQuantiles = checked(quantiles);

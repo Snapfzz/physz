@@ -57,6 +57,10 @@ inline PhysZStatus Hillside(const std::vector<double>& input, std::vector<double
 {
     return SolveSurface(physz_v1_hillside, input, input.size() < 13 ? 0 : input.size() - 12, out);
 }
+inline PhysZStatus Wetness(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_wetness, input, input.size() < 6 ? 0 : input.size() - 1, out);
+}
 // Exact revision such as loose@1. SI values in the order listed in physz.h.
 inline PhysZStatus Material(const std::string& profile, std::array<double, 4>& out)
 {

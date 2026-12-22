@@ -318,6 +318,10 @@ PhysZStatus physz_v1_patch(const double *input, uint32_t length, double *out, ui
    with sediment, all (bed, suspended) kg pairs. Output lake volume, surface,
    saturation, film, outlet, the five totals, direct rain m3, then the same cells. */
 PhysZStatus physz_v1_hillside(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Cell pitch, soil depth (m), porosity, then (bed, film m3, pore m3) triples.
+   Output mean film depth (m) and saturation, then film depth, saturation and
+   water surface elevation (m) per cell. */
+PhysZStatus physz_v1_wetness(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Period start and end s, then (kind, value, start, end) rows for one place.
    Rainfall kinds: 0 mm/h, 1 total mm. Output depth mm, NaN with gaps, then used rows. */
 PhysZStatus physz_v1_rainfall(const double *input, uint32_t length, double *out, uint32_t capacity);

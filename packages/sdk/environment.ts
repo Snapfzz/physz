@@ -19,6 +19,7 @@ import {
 	spectralPressure,
 	stillRain,
 	validMeasurement,
+	wetnessRow,
 	withinRange,
 } from "./shared.js";
 
@@ -709,6 +710,22 @@ export function soilPatch(config: {
 			},
 		}),
 	};
+}
+
+/** Film depth (m), saturation and water surface (m) for (bed, film, pore) cells. */
+export function wetness(
+	pitchM: number,
+	depthM: number,
+	porosity: number,
+	cells: readonly number[],
+) {
+	const [filmM, saturation, ...rows] = wetnessRow(
+		pitchM,
+		depthM,
+		porosity,
+		cells,
+	);
+	return { filmM, saturation, rows };
 }
 
 /** Bare square cells with a common vertical datum and a one-way lake boundary. */

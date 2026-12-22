@@ -55,6 +55,37 @@ pub fn melt(input: [f64; 5]) -> Option<[f64; 4]> {
     result.iter().all(|v| v.is_finite()).then_some(result)
 }
 
+/// What a wet surface looks like. Input: cell pitch, soil depth (m), porosity,
+/// then (bed, film, pore) triples. Output: mean film depth (m) and saturation,
+/// then film depth, saturation and water surface elevation (m) per cell.
+pub fn wetness(input: &[f64]) -> Option<Vec<f64>> {
+    let (&[pitch, depth, porosity], cells) = input.split_first_chunk::<3>()?;
+    let (cells, tail) = cells.as_chunks::<3>();
+    let area = pitch * pitch;
+    let capacity = area * depth * porosity;
+    if !tail.is_empty()
+        || cells.is_empty()
+        || input.iter().any(|x| !x.is_finite())
+        || pitch <= 0.
+        || !(porosity > 0. && porosity <= 1.)
+        || !(capacity > 0. && capacity.is_finite())
+    {
+        return None;
+    }
+    let mut out = vec![0.; 2];
+    for &[bed, film, pore] in cells {
+        // Solver round-off may leave a pore a hair above its capacity.
+        if film < 0. || pore < 0. || pore > capacity * (1. + 1e-9) {
+            return None;
+        }
+        let row = [film / area, pore / capacity, bed + film / area];
+        out[0] += row[0] / cells.len() as f64;
+        out[1] += row[1] / cells.len() as f64;
+        out.extend(row);
+    }
+    Some(out)
+}
+
 /// One tick of a bare patch. Area, depth, porosity, intake, drainage and
 /// evaporation rates (m/s), film, pore, recharge, evaporated and infiltrated
 /// volumes (m³), rain (mm), seconds. Output: film, pore, saturation and the
@@ -714,4 +745,21 @@ fn valley_outlet_reach() {
             }
         }
     }
+}
+
+#[test]
+fn wetness_reads_cells() {
+    // 0.5 m cells, 2 mm skin: 0.25 l is 1 mm of film, 0.1 l half fills the pores.
+    let input = [0.5, 0.002, 0.4, 0.1, 0.00025, 0.0001, 0.2, 0., 0.];
+    let expected = [0.0005, 0.25, 0.001, 0.5, 0.101, 0., 0., 0.2];
+    for (a, b) in wetness(&input).unwrap().iter().zip(expected) {
+        assert!((a - b).abs() < 1e-15);
+    }
+    for (i, bad) in [(0, 0.), (2, 1.1), (4, -1e-9), (5, 0.0003), (3, f64::NAN)] {
+        let mut row = input;
+        row[i] = bad;
+        assert_eq!(wetness(&row), None, "{i}");
+    }
+    assert_eq!(wetness(&input[..3]), None);
+    assert_eq!(wetness(&input[..8]), None);
 }

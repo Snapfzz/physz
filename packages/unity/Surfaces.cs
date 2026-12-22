@@ -25,6 +25,8 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_hillside([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_wetness([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_material([In] byte[] profile, uint length, [Out] double[] output, uint capacity);
 
         delegate int Kernel(double[] input, uint length, double[] output, uint capacity);
@@ -55,6 +57,8 @@ namespace Snapfzz.PhysZ
         public static double[] Patch(params double[] input) => Solve(physz_v1_patch, input, 6);
         /// Lake and slope totals, then the cells in their input layout.
         public static double[] Hillside(params double[] input) => Solve(physz_v1_hillside, input, input.Length - 12);
+        /// Mean film depth and saturation, then depth, saturation and water surface per cell.
+        public static double[] Wetness(params double[] input) => Solve(physz_v1_wetness, input, input.Length - 1);
         /// Illustrative profile by exact revision: loose@1 and packed@1 (4 values),
         /// leather@1 (2), shot-put@1 (3).
         public static double[] Material(string profile, int size)

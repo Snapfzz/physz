@@ -196,17 +196,16 @@ function present() {
 		cells: number[];
 		outletM3: number;
 		saturation: number;
-		filmM3: number;
 	};
 	land.rainReceipts(soil.arrivals);
 	land.glints.update(soil.arrivals, previousRain, hz, rainPhase);
-	land.wetGround(soil.cells);
+	const filmM = land.wetGround(soil.cells);
 	land.waterSlopes(slopes(state.waves as number[]));
 	text(
 		"soilOut",
 		Math.round(100 * soil.saturation) +
 			"% · " +
-			(soil.filmM3 * 25).toFixed(3) +
+			(filmM * 1000).toFixed(3) +
 			" mm film · " +
 			(soil.outletM3 * hz * 1000).toFixed(4) +
 			" L/s",

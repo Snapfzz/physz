@@ -64,6 +64,7 @@ result, move it. Do not rename a variable to get past the gate.
 | 3345f1b `soilPatch` | soil kernel in Rust | rain volume, saturation, three totals |
 | 9c04c03 `hillside` | "through a Rust grid" | lake stage, direct rain, film sum, sediment totals |
 | cloth, 13 commits | one operation moved at a time | constraint order, wet mass, fabric table |
+| `wetGround` in valley.ts | drawing code, no unit in any name | film depth and saturation per cell, missed by the gate |
 | Godot scene draft | adapter call for the flight | cos and sin of the launch, ball height |
 
 Tests passed each time because they called the SDK. Passing SDK tests says

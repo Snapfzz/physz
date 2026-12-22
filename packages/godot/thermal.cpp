@@ -395,6 +395,7 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("melt", "input"), &PhysZSurfaces::melt);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("patch", "input"), &PhysZSurfaces::patch);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("hillside", "input"), &PhysZSurfaces::hillside);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
     }
     // Sample count per axis or radius. Zero outside the kernel limits.
@@ -421,6 +422,9 @@ public:
     static PackedFloat64Array patch(const PackedFloat64Array &input) { return solve(physz_v1_patch, input, 6); }
     static PackedFloat64Array hillside(const PackedFloat64Array &input) {
         return solve(physz_v1_hillside, input, input.size() - 12);
+    }
+    static PackedFloat64Array wetness(const PackedFloat64Array &input) {
+        return solve(physz_v1_wetness, input, input.size() - 1);
     }
     // Four slots, unused ones NaN. Empty for an unknown revision.
     static PackedFloat64Array material(const String &profile) {

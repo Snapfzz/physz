@@ -43,5 +43,11 @@ for (const name of ["storage-world", "weather", "assess"])
 		});
 		count++;
 	}
+// Same row as the Rust and C checks: 1 mm of film and half-filled pores.
+const row = [0.5, 0.002, 0.4, 0.1, 0.00025, 0.0001, 0.2, 0, 0];
+[0.0005, 0.25, 0.001, 0.5, 0.101, 0, 0, 0.2].forEach((want, i) => {
+	assert(Math.abs(sdk.wetnessRow(row)[i] - want) < 1e-15);
+});
+assert.throws(() => sdk.wetnessRow(row.slice(0, 8)), RangeError);
 assert.equal(count, 304);
 console.log("WASM kernels matched", count, "rows");

@@ -920,6 +920,12 @@ static void check_rows(const char *path, unsigned expected_rows) {
 }
 
 static void check_profiles(void) {
+    const double cells[9] = {0.5, 0.002, 0.4, 0.1, 0.00025, 0.0001, 0.2, 0, 0};
+    const double wet[8] = {0.0005, 0.25, 0.001, 0.5, 0.101, 0, 0, 0.2};
+    double seen[8];
+    assert(physz_v1_wetness(cells, 9, seen, 8) == PHYSZ_OK);
+    for (int i = 0; i < 8; i++) assert(fabs(seen[i] - wet[i]) < 1e-15);
+    assert(physz_v1_wetness(cells, 8, seen, 8) == PHYSZ_STEP);
     double value[4], pose[11], same[11], height, depth;
     assert(physz_v1_material((const uint8_t *)"loose@1", 7, value, 4) == PHYSZ_OK && value[3] == 1400);
     assert(physz_v1_material((const uint8_t *)"loose@2", 7, value, 4) == PHYSZ_PRESET && value[3] == 1400);

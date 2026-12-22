@@ -18,13 +18,13 @@
     "packages/playground": {
       "name": "physz-three-playground",
       "dependencies": {
-        "@snapfzz/physz": "0.0.1",
+        "@snapfzz/physz": "0.0.2",
         "three": "0.180.0",
       },
     },
     "packages/sdk": {
       "name": "@snapfzz/physz",
-      "version": "0.0.1",
+      "version": "0.0.2",
     },
   },
   "packages": {

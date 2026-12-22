@@ -173,7 +173,7 @@ function create(json: string, limit = 0) {
 		recording() {
 			check();
 			return {
-				version: "0.0.1",
+				version: "0.0.2",
 				backend: "wasm",
 				units: ["K", "J/K", "W/K"],
 				preset: JSON.parse(json),

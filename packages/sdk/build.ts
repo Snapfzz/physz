@@ -73,15 +73,30 @@ writeFileSync(
 		name: "@snapfzz/physz",
 		version: JSON.parse(readFileSync("packages/sdk/package.json", "utf8"))
 			.version,
+		description:
+			"Experimental physics framework. Rust and WebAssembly core with a TypeScript SDK. Not for safety-critical use.",
+		homepage: "https://snapfzz.com",
+		repository: {
+			type: "git",
+			url: "git+https://github.com/Snapfzz/physz.git",
+		},
 		private: true,
 		type: "module",
 		main: "./runtime.js",
 		types: "./runtime.d.ts",
 		license: "Apache-2.0",
-		files: ["*.js", "*.d.ts", "*.wasm", "LICENSE", "THIRD_PARTY_NOTICES"],
+		files: [
+			"*.js",
+			"*.d.ts",
+			"*.wasm",
+			"README.md",
+			"LICENSE",
+			"THIRD_PARTY_NOTICES",
+		],
 	}),
 );
 copyFileSync("LICENSE", out + "/LICENSE");
+copyFileSync("packages/sdk/README.md", out + "/README.md");
 run(
 	"node_modules/.bin/tsc",
 	"--module",

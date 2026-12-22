@@ -41,7 +41,7 @@ export function campfire(sun: T.Vector3, sunlight: T.Color) {
 		time: { value: 0 },
 		heat: { value: 0 },
 		steam: { value: 0 },
-		lean: { value: 0 },
+		lean: { value: new T.Vector2() },
 		sun: { value: sun },
 		sunlight: { value: sunlight },
 	};
@@ -61,7 +61,7 @@ export function campfire(sun: T.Vector3, sunlight: T.Color) {
 			fragmentShader: /* glsl */ `
 precision highp sampler3D;
 in vec3 at;out vec4 result;
-uniform sampler3D cloud;uniform float time,heat,steam,lean;uniform vec3 sun,sunlight;
+uniform sampler3D cloud;uniform float time,heat,steam;uniform vec2 lean;uniform vec3 sun,sunlight;
 float puff(vec3 p){return texture(cloud,p).r;}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // Entry distance into the kettle, the only solid the flames wrap around.
@@ -82,7 +82,7 @@ vec3 light=vec3(0.);float T=1.;
 for(int i=0;i<N;i++,t+=dt){
 vec3 p=o+d*t;
 float h=p.y-.1;
-vec3 q=p;q.x-=lean*h*h*.35;
+vec3 q=p;q.xz-=lean*h*h*.35;
 // Flame tongues: a rising field bends the body, a finer one tears its edge.
 float y=h/H;
 if(heat>.01&&y>-.1&&y<1.5){
@@ -145,11 +145,12 @@ result=vec4(light,1.-T);
 	return {
 		group,
 		uniforms,
-		animate(t: number, watts: number, wind: number, steam: number) {
+		animate(t: number, watts: number, wind: T.Vector2, steam: number) {
 			uniforms.time.value = t;
 			uniforms.heat.value = watts / 3200;
 			uniforms.steam.value = steam;
-			uniforms.lean.value = T.MathUtils.clamp(wind * 0.35, -1.4, 1.4);
+			const lean = uniforms.lean.value;
+			lean.copy(wind).multiplyScalar(0.35).clampLength(0, 1.4);
 			light.intensity =
 				watts * 0.0007 * (1 + 0.12 * Math.sin(t * 13) + 0.1 * Math.sin(t * 31));
 			for (const [i, [a, b, c, e]] of seeds.entries()) {
@@ -157,10 +158,9 @@ result=vec4(light,1.-T);
 				const swirl = b * 6.28 + age * (3 + 4 * c);
 				const reach = 0.05 + 0.2 * age + 0.1 * c;
 				pose.position.set(
-					reach * Math.cos(swirl) +
-						uniforms.lean.value * 0.35 * (age * 1.6) ** 2,
+					reach * Math.cos(swirl) + lean.x * 0.35 * (age * 1.6) ** 2,
 					0.18 + age * (1.1 + 0.8 * c),
-					reach * Math.sin(swirl),
+					reach * Math.sin(swirl) + lean.y * 0.35 * (age * 1.6) ** 2,
 				);
 				pose.rotation.y = swirl;
 				pose.scale.setScalar(

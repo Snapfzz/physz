@@ -43,7 +43,7 @@ const listings: Record<string, string[]> = {
 	world: ["world.ts", "viewer.ts", "guided-bed.ts"],
 	playground: ["app.ts", "renderer.ts"],
 	elements: ["elements.ts"],
-	cloth: ["cloth.ts", "drape.ts"],
+	cloth: ["cloth.ts", "gown.ts", "drape.ts"],
 	throw: ["throw.ts", "pose.ts"],
 	boxing: ["boxing.ts"],
 };
@@ -82,7 +82,7 @@ const pages = [
 	["world", "viewer", "world", "Alpine valley", "Weather, water and impacts"],
 	["playground", "app", "index", "Campfire", "Boil a pot and let it cool"],
 	["elements", "elements", "elements", "Fire and water", "Energy up close"],
-	["cloth", "cloth", "cloth", "Cloth", "Hang, soak and swing fabric"],
+	["cloth", "cloth", "cloth", "Cloth", "A silk gown, a panel and a cape"],
 	["throw", "throw", "throw", "Shot put", "Three attempts into sand"],
 	["boxing", "boxing", "boxing", "Heavy bag", "Punch it and watch it swing"],
 ];
@@ -113,7 +113,7 @@ const nav = `<nav id="site" class="plate" aria-label="Site"><a class="home" href
 	)}</div></div><a href="/#docs">Docs</a><a href="/#download">Download</a><a href="${github}">GitHub</a></div></nav>`;
 const open =
 	'<div class="open"><button id="audit">Code</button><button id="details" aria-controls="about" aria-expanded="false">Details</button></div>';
-const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="${github}">Source code</a>, Apache-2.0. <a href="/world#models">3D models</a></p>${packages}<p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Hanken Grotesk, SIL Open Font License. <a href="assets/hanken-OFL.txt">Licence</a></p></section>`;
+const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="${github}">Source code</a>, Apache-2.0. <a href="/world#models">3D models</a></p>${packages}<p>Scans and skies by Poly Haven, CC0. Mannequin from GNM Body by Google, Apache-2.0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Hanken Grotesk, SIL Open Font License. <a href="assets/hanken-OFL.txt">Licence</a></p></section>`;
 const viewer = (
 	data: string,
 ) => `<dialog id="source" class="plate" aria-label="Source code of this page">

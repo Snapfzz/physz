@@ -107,10 +107,16 @@ inline int PhysZClothCheck()
         const std::vector<double> expected(at + 1, at + 1 + static_cast<int>(*at));
         at += 1 + expected.size();
         std::vector<double> out;
-        const auto status = (kernel == 0 ? Basin : kernel == 1 ? Melt : kernel == 2 ? Patch : Hillside)(input, out);
-        PHYSZ_REQUIRE((status == PHYSZ_OK) == !expected.empty() && out.size() == expected.size());
+        constexpr decltype(&Basin) solve[] = {Basin, Melt, Patch, Hillside, Forcing, Landscape, Breeze, WindWaves};
+        const auto status = solve[kernel](input, out);
+        PHYSZ_REQUIRE((status == PHYSZ_OK) == !expected.empty());
+        // A dry landscape leaves the rest of its sample budget at zero.
+        PHYSZ_REQUIRE(kernel == 5 ? out.size() >= expected.size() : out.size() == expected.size());
         for (size_t i = 0; i < out.size(); ++i)
-            PHYSZ_REQUIRE(std::abs(out[i] - expected[i]) < 1e-9 || (std::isnan(out[i]) && std::isnan(expected[i])));
+        {
+            const double want = i < expected.size() ? expected[i] : 0;
+            PHYSZ_REQUIRE(std::abs(out[i] - want) < 1e-9 || (std::isnan(out[i]) && std::isnan(want)));
+        }
     }
     std::array<double, 4> sand{};
     PHYSZ_REQUIRE(Material("loose@1", sand) == PHYSZ_OK && sand[3] == 1400);

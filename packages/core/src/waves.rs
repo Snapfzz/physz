@@ -11,10 +11,21 @@ fn restoring(k: f64) -> f64 {
 /// Return updated modes then row-major [elevation, slope x, slope z] at (0,0) onward.
 pub fn waves(input: &[f64]) -> Option<Vec<f64>> {
     let (&[dt, depth, wind, tau, span, n], modes) = input.split_first_chunk::<6>()?;
+    advance([dt, depth, wind, 0., tau, span, n], modes)
+}
+
+/// As [`waves`], with wind along x and along z (m/s) after the depth.
+pub fn wind_waves(input: &[f64]) -> Option<Vec<f64>> {
+    let (&header, modes) = input.split_first_chunk::<7>()?;
+    advance(header, modes)
+}
+
+fn advance(header: [f64; 7], modes: &[f64]) -> Option<Vec<f64>> {
+    let [dt, depth, wx, wz, tau, span, n] = header;
     if modes.is_empty()
         || !modes.len().is_multiple_of(5)
         || modes.len() > 320
-        || !input.iter().all(|v| v.is_finite())
+        || !header.iter().chain(modes).all(|v| v.is_finite())
         || dt < 0.
         || depth <= 0.
         || tau <= 0.
@@ -44,7 +55,7 @@ pub fn waves(input: &[f64]) -> Option<Vec<f64>> {
         let k = kx.hypot(kz);
         let omega = (restoring(k) * (k * depth).tanh()).sqrt();
         // shortcut: prescribed directional response, replace after freshwater fetch calibration.
-        let target = gain * (wind * kx / k).max(0.);
+        let target = gain * ((wx * kx + wz * kz) / k).max(0.);
         m[3] = (phase - omega * dt).rem_euclid(TAU);
         m[4] = amp + (target - amp) * (-(-dt / tau).exp_m1());
         if size == 0 || m[4] == 0. {
@@ -63,6 +74,44 @@ pub fn waves(input: &[f64]) -> Option<Vec<f64>> {
     }
     out.iter().all(|v| v.is_finite()).then_some(out)
 }
+
+/// Seed, pair count (1 to 32) and heading x and z of any length. Still modes for
+/// [`wind_waves`] on a 6 m tile, spread around the heading, in pairs that travel
+/// opposite ways. Gains are a prescribed ripple response, not a wind forecast.
+/// More than 30 pairs can need over 128 samples per axis.
+pub fn breeze(input: &[f64]) -> Option<Vec<f64>> {
+    let &[seed, pairs, hx, hz] = input else {
+        return None;
+    };
+    let reach = hx.hypot(hz);
+    if [seed, pairs].iter().any(|v| v.fract() != 0.)
+        || !(0.0..=f64::from(u32::MAX)).contains(&seed)
+        || !(1.0..=32.).contains(&pairs)
+        || !reach.is_normal()
+    {
+        return None;
+    }
+    let (hx, hz) = (hx / reach, hz / reach);
+    let mut seed = seed as u32;
+    let mut sample = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        f64::from(seed) / 4294967296.
+    };
+    let mut modes = Vec::with_capacity(10 * pairs as usize);
+    for i in 0..pairs as u32 {
+        let along = 3. + (f64::from(i) * 1.55 + sample()).floor();
+        let across = ((sample() - 0.5) * along * 1.6 + 0.5).floor();
+        let gain = 0.015 / (along * (1. + (along * along) / 140.).sqrt());
+        for along in [along, -along] {
+            // Whole cycles keep the tile periodic.
+            let x = (along * hx - across * hz).round();
+            let z = (along * hz + across * hx).round();
+            modes.extend([x, z, gain, sample() * TAU, 0.]);
+        }
+    }
+    Some(modes)
+}
+
 #[test]
 fn dispersion() {
     let mut a = [0., 0.15, 0., 1., 1., 4., 1., 0., 0., 0., 0.];

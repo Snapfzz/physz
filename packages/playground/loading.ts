@@ -1,11 +1,14 @@
 // What people see until the scene has drawn its first frame. build.ts writes
 // the panel and the size of every file the page fetches, so the bar counts
 // real bytes. chrome.ts reports a failed start.
-const panel = document.getElementById("loading")!;
-const label = document.getElementById("progress")!;
-const bar = panel.querySelector<HTMLElement>(".bar")!;
-const count = panel.querySelector<HTMLElement>(".bytes")!;
-const total = Number(panel.dataset.bytes);
+// Node checks import scene modules for their geometry and have no page.
+const page = globalThis.document as Document | undefined;
+const part = (name: string) => page?.querySelector(name) as HTMLElement;
+const panel = part("#loading");
+const label = part("#progress");
+const bar = part("#loading .bar");
+const count = part("#loading .bytes");
+const total = Number(panel?.dataset.bytes);
 const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1);
 let done = 0;
 
@@ -14,14 +17,14 @@ function say(text: string) {
 }
 function received(bytes: number) {
 	done += bytes;
-	const part = Math.min(1, done / total);
-	bar.classList.toggle("known", part < 1);
-	bar.style.setProperty("--value", String(part));
-	bar.ariaValueNow = String(Math.round(part * 100));
+	const share = Math.min(1, done / total);
+	bar.classList.toggle("known", share < 1);
+	bar.style.setProperty("--value", String(share));
+	bar.ariaValueNow = String(Math.round(share * 100));
 	count.textContent = `${megabytes(done)} of ${megabytes(total)} MB`;
-	if (part === 1) say("Building the scene");
+	if (share === 1) say("Building the scene");
 }
-say("Starting physics");
+if (page) say("Starting physics");
 
 /** Counts the bytes of a hosted file while it arrives, then loads it. */
 export async function asset<T>(url: string, load: (url: string) => Promise<T>) {
@@ -72,8 +75,8 @@ export async function shown() {
 	)
 		await painted();
 	gl.deleteSync(fence);
-	for (const part of document.querySelectorAll<HTMLElement>("main [inert]"))
-		part.inert = false;
+	for (const node of document.querySelectorAll<HTMLElement>("main [inert]"))
+		node.inert = false;
 	document.querySelector("article")!.ariaBusy = "false";
 	bar.role = null;
 	say("Scene ready");

@@ -3044,3 +3044,61 @@ world fixtures were recorded again. All other kernel fixtures passed unchanged.
 
 Decision: adopt as an optimization. It adds no physical validation. Rollback:
 restore `hypot` and the previous fixtures.
+
+## 2026-12-22 · F48/F52 · Threads on a curved garment
+
+Question: why did a silk skirt on a body stretch far more than a flat panel?
+Owner: [cloth.rs](../../packages/thermal/src/cloth.rs). The solver called an
+edge diagonal when its rest vector had more than one nonzero coordinate. That
+holds for a flat panel cut along the axes. On a skirt, almost every edge failed
+the test and received the shear stiffness, 0.42 instead of 0.72 for silk. An
+edge now counts as a thread unless it is the longest side of every face it
+borders. Flat panels and the cape keep the same classes: all recorded positions
+in the two cloth fixtures are identical.
+
+The reported peak strain also covered the spans that resist folding. A sharp
+fold shortens such a span without straining the fabric, so the reading reached
+63% to 88% while threads stretched far less. It now covers threads only.
+
+Workload: a half-circle skirt of 2,016 vertices on the limbs of a mannequin,
+wind 1.5 m/s, three substeps. At rest after 150 ticks the median thread strain
+is 0.6%, the 95th percentile 4.9% and the peak 11%. During a turn of 2.4 rad/s
+at its fastest the 95th percentile reaches 8% to 13% and the peak 32%, just
+below the waist seam. Real silk does not stretch that far, so this remains a
+gap.
+
+Rejected: Macklin and others, [Small Steps in Physics Simulation](https://doi.org/10.1145/3309486.3340247),
+2019, trade iterations for substeps. One iteration in 12 substeps and two in 6
+or 8 did not lower the old reading enough to justify 12 to 14 ms per tick
+against 8.6. Alternating the sweep direction did not help either. Those trials
+used the old reading, which folds dominated, so repeat them before ruling the
+method out. Timings are single runs on a shared VM.
+
+Checks: a tilted sheet keeps its thread stiffness, both fixtures in Rust, the
+WASM kernels and the cloth suite. Status: experimental, independent review open.
+
+## 2026-12-22 · F93/F103 · Weather of one tick in Rust
+
+**Change.** `forcing` turns a rain rate and a wind into the depth, the gust and
+the drop speed that every model reads. `landscape` joins the hillside, the lake
+and its surface samples. `breeze` holds the prescribed wave gains. The first and
+last two are ports. The 131 port rows were recorded from the TypeScript at
+af7f22f and agree within 1e-12. Five closed-form rows cover the heading.
+
+**One wind.** The silk was blown along z while waves, flames, smoke and rain
+moved along x. `forcing` now returns one horizontal vector and every model and
+drawing reads it. The wave modes turn with the heading. The silk's ties and a
+hidden sphere no longer slide on a scripted sine. Over ticks 241 to 480 the mean
+silk position moves less than 1 cm in still air, and 0.21 m and 0.43 m along x
+and z at 3 m/s with heading 0.6, 0.8.
+
+**New output.** Rain streaks used a fixed 8.4 m/s fall and 0.55 of the wind.
+They now use the still-air speed from Atlas et al. (1973), already reviewed under
+F93, which gives 6.55 m/s for the 2 mm drop, and drift at the wind speed.
+In a steady uniform wind drag vanishes only when the drop moves with the air.
+The lag time is about v/g = 0.67 s for this drop, so a drop follows a gust
+within roughly 4 m of fall.
+
+**Limits.** No literature search was needed for a port, and none was run. Gust
+lag, wind shear near the ground, drop spectra in the visible streaks and rain
+fog are not modelled. The wave gains stay prescribed until F93 is calibrated.

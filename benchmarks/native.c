@@ -878,21 +878,24 @@ static void check_rows(const char *path, unsigned expected_rows) {
         const char *name;
         PhysZStatus (*solve)(const double *, uint32_t, double *, uint32_t);
     } kernels[] = {{"basin", physz_v1_basin}, {"melt", physz_v1_melt}, {"patch", physz_v1_patch},
-        {"hillside", physz_v1_hillside}, {"rainfall", physz_v1_rainfall},
+        {"hillside", physz_v1_hillside}, {"landscape", physz_v1_landscape},
+        {"forcing", physz_v1_forcing}, {"breeze", physz_v1_breeze}, {"wind_waves", physz_v1_wind_waves}, {"rainfall", physz_v1_rainfall},
         {"resolve", physz_v1_resolve_weather}, {"quantiles", physz_v1_quantiles}};
     FILE *rows = fopen(path, "r");
     assert(rows);
-    char line[8192];
+    char line[16384];
     unsigned count = 0;
     while (fgets(line, sizeof line, rows)) {
-        double in[128], want[128], got[128];
+        assert(strchr(line, '\n'));
+        enum { WIDE = 512 };
+        double in[WIDE], want[WIDE], got[WIDE];
         unsigned n = 0, m = 0;
         char *right = strchr(line, '='), *at = strchr(line, ' '), *end;
         assert(right && at);
         *right++ = *at++ = 0;
-        for (double v; (v = strtod(at, &end), end != at); at = end) { assert(n < 128); in[n++] = v; }
-        for (double v; (v = strtod(right, &end), end != right); right = end) { assert(m < 128); want[m++] = v; }
-        for (int i = 0; i < 128; i++) got[i] = -77;
+        for (double v; (v = strtod(at, &end), end != at); at = end) { assert(n < WIDE); in[n++] = v; }
+        for (double v; (v = strtod(right, &end), end != right); right = end) { assert(m < WIDE); want[m++] = v; }
+        for (int i = 0; i < WIDE; i++) got[i] = -77;
         int status = -1;
         if (!strcmp(line, "within")) {
             const int32_t inside = physz_v1_within(in[0], in[1], in[2]);
@@ -907,7 +910,7 @@ static void check_rows(const char *path, unsigned expected_rows) {
         } else {
             for (unsigned i = 0; i < sizeof kernels / sizeof *kernels; i++)
                 if (!strcmp(line, kernels[i].name)) {
-                    status = kernels[i].solve(in, n, got, 128);
+                    status = kernels[i].solve(in, n, got, WIDE);
                     double small = -77;
                     if (m > 1) assert(kernels[i].solve(in, n, &small, 1) == PHYSZ_SHORT_BUFFER && small == -77);
                 }
@@ -976,6 +979,7 @@ int main(int argc, char **argv) {
     check_rows("benchmarks/fixtures/storage-world-v1.txt", 112);
     check_rows("benchmarks/fixtures/weather-v1.txt", 105);
     check_rows("benchmarks/fixtures/assess-v1.txt", 87);
+    check_rows("benchmarks/fixtures/environment-v1.txt", 136);
     check_profiles();
     check_motion_split();
     check_motion_transfer();

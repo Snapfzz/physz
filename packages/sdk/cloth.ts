@@ -249,6 +249,7 @@ export function fabricSystem(input: Pattern): Plugin {
 			iterations: 4,
 			predictor: "cloth-predict-v1",
 			correction: "cloth-correct-v1",
+			threads: "cloth-threads-v1",
 		},
 		create(hz) {
 			valid(hz >= 30);

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@snapfzz/physz": "0.0.1",
+    "@snapfzz/physz": "0.0.2",
     "three": "0.180.0"
   }
 }

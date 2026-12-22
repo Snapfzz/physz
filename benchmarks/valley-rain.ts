@@ -41,7 +41,7 @@ function close(label: string, actual: number, expected: number) {
 // Receiver areas are independent prescribed inputs. Cloth has a 1 m² equivalent
 // collection area, not the projected area of the deformed mesh.
 function run(wind: number, fail: boolean) {
-	const app = createValley(false);
+	const app = createValley();
 	let depthM = 0,
 		outletM3 = 0,
 		clothLossKg = 0;
@@ -171,7 +171,7 @@ function dryDown(start: Basin, rate: number) {
 	assert.fail("Soil retained water beyond the drying window");
 }
 // A rounded 0.000 mm readout alone cannot establish an empty surface.
-const drainage = createValley(true);
+const drainage = createValley();
 try {
 	const initial = drainage.readState().state.lake as Basin;
 	const lowered = new Set<number>();
@@ -300,18 +300,45 @@ console.log(
 	"valley-rain-v1: 12 ticks, three independent receivers, rollback and wind comparison passed",
 );
 
+// Nothing but the wind moves the silk along or away from its beam.
+function hang(wind: number) {
+	const app = createValley();
+	const mean = [0, 0];
+	try {
+		for (let tick = 1; tick <= 480; tick++) {
+			const { frame } = app.step({ wind, rain: 0, heat: 0, actions: [] });
+			if (tick <= 240) continue;
+			const { positions } = frame.state.cloth as { positions: number[][] };
+			for (const [x, , z] of positions) {
+				mean[0] += x / positions.length / 240;
+				mean[1] += z / positions.length / 240;
+			}
+		}
+	} finally {
+		app.dispose();
+	}
+	return mean;
+}
+const [still, blown] = [hang(0), hang(3)];
+console.log("Silk centre x, z in m at 0 and 3 m/s", still, blown);
+assert(Math.hypot(...still) < 0.01);
+assert(blown[0] > 0.01 && blown[1] > 0.05);
+
 const storm = { wind: 1, rain: 60, heat: 3200, actions: [] };
-const continuous = createValley(true);
+const continuous = createValley();
 try {
 	continuous.step({ ...storm, actions: ["gust", "drop", "hit", "throw"] });
 	const strip = sandSurface(new BoxGeometry(10, 0.06, 1.3));
 	assert.equal(continuous.imprint(6, 0), 0);
 	const saved = JSON.parse(JSON.stringify(continuous.checkpoint()));
-	assert.throws(() => createValley(false, saved));
+	const foreign = structuredClone(saved);
+	foreign.log.identity = saved.log.identity.replace("[0.6,0.8]", "[0.8,0.6]");
+	assert.notEqual(foreign.log.identity, saved.log.identity);
+	assert.throws(() => createValley(foreign));
 	const pending = structuredClone(saved);
 	pending.log.commands[0].tick = 2;
-	assert.throws(() => createValley(true, pending), /committed commands/);
-	let resumed = createValley(true, saved);
+	assert.throws(() => createValley(pending), /committed commands/);
+	let resumed = createValley(saved);
 	try {
 		let bounced = false;
 		let rolled = false;
@@ -323,7 +350,7 @@ try {
 				assert.deepEqual(resumed.checkpoint(), before);
 			}
 			const expected = continuous.step(storm);
-			assert.equal(expected.wind, tick <= 90 ? 4 : storm.wind);
+			assert.equal(expected.sky.speedMps, tick <= 90 ? 4 : storm.wind);
 			assert.deepEqual(resumed.step(storm), expected);
 			const dent = continuous.displacement(-0.18, -1.2, 0.04);
 			if (tick === 2) assert(dent > 0);
@@ -336,9 +363,9 @@ try {
 				const impact = JSON.parse(JSON.stringify(resumed.checkpoint()));
 				const altered = structuredClone(impact);
 				altered.frame.state.motion.point.vy *= -1;
-				assert.throws(() => createValley(true, altered), /Recovery diverged/);
+				assert.throws(() => createValley(altered), /Recovery diverged/);
 				resumed.dispose();
-				resumed = createValley(true, impact);
+				resumed = createValley(impact);
 				assert.equal(resumed.imprint(point.firstContact, 0), -point.depth);
 				strip.stamp(resumed.imprint);
 				const vertices = strip.geometry.attributes.position;

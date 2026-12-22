@@ -4,21 +4,19 @@ import {
 	basinStep,
 	fieldSpectrum,
 	fieldStep,
-	hillsideStep,
+	forcingStep,
+	landscapeStep,
 	meltStep,
 	observedElevation,
 	patchStep,
 	pressureWaveBudget,
-	rainArrivals,
 	rainDepth,
-	rainSpectrum,
 	rankQuantiles,
 	resolveWeather,
 	sampleField,
 	solveBasin,
 	spectralPressure,
 	splashRow,
-	stillRain,
 	validMeasurement,
 	wetnessRow,
 	withinRange,
@@ -616,6 +614,7 @@ export function hydrostaticBasin(tank: {
 }
 
 export {
+	breezeModes,
 	fieldSpectrum,
 	fieldStep,
 	guidedBedStep,
@@ -624,6 +623,7 @@ export {
 	rainArrivals,
 	rippleProfile,
 	wavesStep,
+	windWavesStep,
 } from "./shared.js";
 
 /** Bare patch with one direct rainfall input per tick. No canopy or lateral exchange. */
@@ -881,9 +881,7 @@ export function hillside(options: {
 		const { seed, receiver: id, budget, xM, zM, widthM, lengthM } = receiver;
 		numbers(seed, id, budget, xM, zM, widthM, lengthM);
 		requireValue(
-			// host input: the declared receiver must match the declared lake.
-			widthM * lengthM === lakeAreaM2 &&
-				widthM > 0 &&
+			widthM > 0 &&
 				lengthM > 0 &&
 				Number.isInteger(budget) &&
 				budget >= 0 &&
@@ -894,34 +892,33 @@ export function hillside(options: {
 			"arrival receiver",
 		);
 	}
-	function incoming(volumeM3: number): Record<string, Record<string, number>> {
-		if (receiver?.stillAir === undefined) return {};
-		const air = receiver.stillAir;
-		numbers(air.liquidKgM3);
-		let result: Float64Array;
-		if ("bins" in air) {
-			requireValue(
-				Array.isArray(air.bins) && !("diameterMm" in air),
-				"rain bins",
-			);
-			const data = new Float64Array(2 + 2 * air.bins.length);
-			data.set([air.liquidKgM3, volumeM3]);
-			for (const [i, bin] of air.bins.entries()) {
-				numbers(bin.diameterMm, bin.relativeCount);
-				data.set([bin.diameterMm, bin.relativeCount], 2 + 2 * i);
-			}
-			result = rainSpectrum(data);
-		} else {
-			numbers(air.diameterMm);
-			result = stillRain(
-				new Float64Array([air.diameterMm, air.liquidKgM3, volumeM3]),
-			);
-		}
-		const [speedMps, equivalentDrops, downwardKgMps, energyJ] = result;
-		return {
-			incomingRain: { speedMps, equivalentDrops, downwardKgMps, energyJ },
-		};
+	const air = receiver?.stillAir;
+	let bins: { diameterMm: number; relativeCount: number }[] = [];
+	if (air) {
+		requireValue(!("bins" in air && "diameterMm" in air), "rain bins");
+		bins =
+			"bins" in air
+				? air.bins
+				: [{ diameterMm: air.diameterMm, relativeCount: 1 }];
+		requireValue(Array.isArray(bins) && bins.length > 0, "rain bins");
+		numbers(
+			air.liquidKgM3,
+			...bins.flatMap((b) => [b.diameterMm, b.relativeCount]),
+		);
 	}
+	const header = [
+		receiver?.seed ?? 0,
+		receiver?.receiver ?? 0,
+		receiver?.budget ?? 0,
+		receiver?.xM ?? 0,
+		receiver?.zM ?? 0,
+		receiver?.widthM ?? 0,
+		receiver?.lengthM ?? 0,
+		initialLakeM3,
+		air?.liquidKgM3 ?? 0,
+		bins.length,
+		...bins.flatMap((b) => [b.diameterMm, b.relativeCount]),
+	];
 	const count = bedM.length;
 	type Lake = {
 		volumeM3: number;
@@ -929,6 +926,9 @@ export function hillside(options: {
 		saturation: number;
 		filmM3: number;
 		outletM3: number;
+		/** Flow into the lake and its rise since the start, ready to show. */
+		outletM3ps: number;
+		riseM: number;
 		rechargeM3: number;
 		evaporatedM3: number;
 		exportedKg?: number;
@@ -936,10 +936,19 @@ export function hillside(options: {
 		depositedKg?: number;
 		cells: number[];
 		masses?: number[];
+		incomingRain?: Record<string, number>;
+		arrivals?: number[];
 	};
-	function read(prior: Partial<Lake>, rainMm: number, seconds: number) {
+	function read(
+		prior: Partial<Lake>,
+		rainMm: number,
+		tick: number,
+		seconds: number,
+	): Lake {
 		const out = Array.from(
-			hillsideStep(
+			landscapeStep(
+				tick,
+				header,
 				lakeBedM,
 				lakeAreaM2,
 				prior.volumeM3!,
@@ -974,10 +983,22 @@ export function hillside(options: {
 		const [volumeM3, surfaceM, saturation, filmM3, outletM3] = out;
 		const [rechargeM3, evaporatedM3, exportedKg, detachedKg, depositedKg] =
 			out.slice(5);
-		const directM3 = out[10];
-		const lake: Lake = {
+		const end = 11 + (material ? 5 : 3) * count;
+		const [
+			outletM3ps,
+			riseM,
+			speedMps,
+			equivalentDrops,
+			downwardKgMps,
+			energyJ,
+		] = out.slice(end);
+		return {
+			...(air && {
+				incomingRain: { speedMps, equivalentDrops, downwardKgMps, energyJ },
+			}),
+			...(receiver && { arrivals: out.slice(end + 6) }),
 			...(material && {
-				masses: out.slice(11 + 3 * count),
+				masses: out.slice(11 + 3 * count, end),
 				exportedKg,
 				detachedKg,
 				depositedKg,
@@ -988,29 +1009,27 @@ export function hillside(options: {
 			saturation,
 			filmM3,
 			outletM3,
+			outletM3ps,
+			riseM,
 			rechargeM3,
 			evaporatedM3,
 		};
-		return { lake, directM3 };
 	}
-	const initial = {
-		...incoming(0),
-		...(receiver && { arrivals: [0, 0] }),
-		...read(
-			{
-				volumeM3: initialLakeM3,
-				cells: bedM.flatMap((z) => [z, 0, 0]),
-				masses: material
-					? bedM.flatMap(() => [material.availableKgPerCell, 0])
-					: [],
-			},
-			0,
-			0,
-		).lake,
-	};
+	const initial = read(
+		{
+			volumeM3: initialLakeM3,
+			cells: bedM.flatMap((z) => [z, 0, 0]),
+			masses: material
+				? bedM.flatMap(() => [material.availableKgPerCell, 0])
+				: [],
+		},
+		0,
+		0,
+		0,
+	);
 	return {
 		id,
-		revision: material ? "erosion-v1" : "hillside-v1",
+		revision: material ? "erosion-v2" : "hillside-v2",
 		phase: "integration",
 		config: { ...config, bedM: [...bedM] },
 		create: () => ({
@@ -1019,46 +1038,39 @@ export function hillside(options: {
 				const rainMm = commands[0];
 				if (commands.length !== 1 || typeof rainMm !== "number")
 					throw RangeError("Expected a single rainfall depth");
-				const { lake, directM3 } = read(
-					previous[id] as typeof initial,
-					rainMm,
-					dt,
-				);
-				if (!receiver) return lake;
-				// The outlet is already in storage. Only direct precipitation produces arrivals.
-				const {
-					seed,
-					receiver: target,
-					budget,
-					xM,
-					zM,
-					widthM,
-					lengthM,
-				} = receiver;
-				return {
-					...lake,
-					...incoming(directM3),
-					arrivals: Array.from(
-						rainArrivals(
-							new Float64Array([
-								seed,
-								target,
-								tick,
-								dt,
-								xM,
-								zM,
-								widthM,
-								lengthM,
-								lake.surfaceM,
-								directM3,
-								budget,
-							]),
-						),
-					),
-				};
+				return read(previous[id] as Lake, rainMm, tick, dt);
 			},
 		}),
 	};
+}
+
+/** Weather of one tick. Rust times the gust, converts the rain rate and turns the
+ * heading into one wind vector. Give that vector to everything the wind moves. */
+export function forcing(input: {
+	rainMmPerHour: number;
+	windMps: number;
+	/** Where the wind blows to, along x and z. Any length. */
+	heading: readonly [number, number];
+	gustMps: number;
+	gustS: number;
+	gustLeftS: number;
+	gustStarts: boolean;
+	dropMm: number;
+	seconds: number;
+}) {
+	const [speedMps, x, z, rainMm, rainKgM2, gustLeftS, dropMps] = forcingStep(
+		input.rainMmPerHour,
+		input.windMps,
+		input.heading,
+		input.gustMps,
+		input.gustS,
+		input.gustLeftS,
+		Number(input.gustStarts),
+		input.dropMm,
+		input.seconds,
+	);
+	const windMps: [number, number, number] = [x, 0, z];
+	return { speedMps, windMps, rainMm, rainKgM2, gustLeftS, dropMps };
 }
 
 /** One Fourier component. Commands are flat x,z point pairs in metres.

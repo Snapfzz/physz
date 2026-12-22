@@ -324,13 +324,13 @@ The base checkout uses Bob vegetation. To reproduce the optional Tripo3D birch i
 
 For an offline regression test, set `PHYSZ_OFFLINE_DIR` to the extracted folder and rerun the browser command above from the same checkout with matching model inputs. The test disables networking and checks replay, model downloads, editor contents and SDK navigation targets.
 
-To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.1.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
+To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.2.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
 
 ### Registry verification
 
-For the experimental release, pin the version with `npm install --save-exact @snapfzz/physz@0.0.1`. Both `latest` and `experimental` resolved to this version on 2026-12-21. A registry tag does not indicate scientific acceptance.
+For the experimental release, pin the version with `npm install --save-exact @snapfzz/physz@0.0.2`. Both `latest` and `experimental` resolved to this version on 2026-12-22. A registry tag does not indicate scientific acceptance.
 
-The F92 check used a fresh directory on gumpbox-dev with an empty package manifest. Install with scripts disabled, run the following TypeScript module, uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-ZjvlbXrnIYn8d+5YAXiXNV2+hzfA81EREJ8J/ID3H1AHQT2wB3vui5gUdD8p8xgu9XL0inhFTMTrBd5vqUZzow==`.
+The F92 check used a fresh directory on solo-engineer-dev with an empty package manifest. Install with scripts disabled, run the following TypeScript module, uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-Q10iRWmE+llj4s06lUjDvzYgR360YHCFVG0k6YmqoltvSyJlAhW7sTESif1bp8aAtsY9LUT+9ivqj3WGqGmg1Q==`.
 
 ```ts
 import { initialize } from "@snapfzz/physz";

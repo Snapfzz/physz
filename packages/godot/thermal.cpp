@@ -400,6 +400,10 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("melt", "input"), &PhysZSurfaces::melt);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("patch", "input"), &PhysZSurfaces::patch);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("hillside", "input"), &PhysZSurfaces::hillside);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("forcing", "input"), &PhysZSurfaces::forcing);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("landscape", "input"), &PhysZSurfaces::landscape);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("breeze", "input"), &PhysZSurfaces::breeze);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wind_waves", "input"), &PhysZSurfaces::wind_waves);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("splash", "input"), &PhysZSurfaces::splash);
@@ -428,6 +432,23 @@ public:
     static PackedFloat64Array patch(const PackedFloat64Array &input) { return solve(physz_v1_patch, input, 6); }
     static PackedFloat64Array hillside(const PackedFloat64Array &input) {
         return solve(physz_v1_hillside, input, input.size() - 12);
+    }
+    // Wind speed, wind x and z, rain mm, rain kg/m2, gust time left and drop fall speed for one tick.
+    static PackedFloat64Array forcing(const PackedFloat64Array &input) { return solve(physz_v1_forcing, input, 7); }
+    // Sized for the full sample budget. The arrivals count says how many are used.
+    static PackedFloat64Array landscape(const PackedFloat64Array &input) {
+        const bool sized = input.size() > 10 && input[3] >= 0 && input[3] <= 4096 && input[10] >= 0 && input[10] <= 64;
+        return sized ? solve(physz_v1_landscape, input, input.size() - 15 - 2 * int64_t(input[10]) + 8 * int64_t(input[3]))
+                     : PackedFloat64Array();
+    }
+    static PackedFloat64Array wind_waves(const PackedFloat64Array &input) {
+        const bool sized = input.size() > 11 && input[6] >= 0 && input[6] <= 256;
+        return sized ? solve(physz_v1_wind_waves, input, input.size() - 7 + 3 * int64_t(input[6]) * int64_t(input[6]))
+                     : PackedFloat64Array();
+    }
+    static PackedFloat64Array breeze(const PackedFloat64Array &input) {
+        const bool sized = input.size() == 4 && input[1] >= 1 && input[1] <= 32;
+        return sized ? solve(physz_v1_breeze, input, 10 * int64_t(input[1])) : PackedFloat64Array();
     }
     static PackedFloat64Array wetness(const PackedFloat64Array &input) {
         return solve(physz_v1_wetness, input, input.size() - 1);

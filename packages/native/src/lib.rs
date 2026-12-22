@@ -1627,6 +1627,62 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_landscape(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<37>(
+                input,
+                length,
+                out,
+                capacity,
+                physz_core::environment::landscape,
+            )
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_forcing(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<10>(input, length, out, capacity, |row| {
+                physz_core::environment::forcing(row.try_into().ok()?).map(Vec::from)
+            })
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_wind_waves(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<12>(input, length, out, capacity, physz_core::waves::wind_waves) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_breeze(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<4>(input, length, out, capacity, physz_core::waves::breeze) }
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_wetness(
         input: *const f64,
         length: u32,

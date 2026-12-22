@@ -4,6 +4,7 @@ import {
 	arrivals,
 	basin,
 	bed_floor,
+	breeze,
 	ClothWorld,
 	CommandTimeline,
 	canopy_shares,
@@ -32,11 +33,13 @@ import {
 	field_spectrum,
 	flight_batch,
 	flight_step,
+	forcing,
 	friction,
 	guided_bed,
 	hillside,
 	hydrostatic,
 	initSync,
+	landscape,
 	MotionBuffer,
 	mass_properties,
 	material,
@@ -86,6 +89,7 @@ import {
 	wake_regions,
 	waves,
 	wetness,
+	wind_waves,
 	within,
 } from "./links.js";
 
@@ -287,6 +291,12 @@ export const basinStep = checked(basin);
 export const meltStep = checked(melt);
 export const patchStep = checked(patch);
 export const hillsideStep = checked(hillside);
+export const forcingStep = checked(forcing);
+export const landscapeStep = checked(landscape);
+/** Still wind modes for a 6 m tile: seed, pair count, heading x and z. */
+export const breezeModes = checked(breeze);
+/** As wavesStep, with wind along x and along z after the depth. */
+export const windWavesStep = checked(wind_waves);
 export const wetnessRow = checked(wetness);
 export const splashRow = checked(splash);
 export const rainDepth = checked(rainfall);

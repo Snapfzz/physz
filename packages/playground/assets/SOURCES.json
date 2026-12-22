@@ -438,5 +438,21 @@
 				"md5": "832d6d549a8e76c16b9af2586f429d6c"
 			}
 		]
+	},
+	{
+		"id": "gnm_body",
+		"used": "mannequin",
+		"page": "https://github.com/google/GNM",
+		"authors": [
+			"Google"
+		],
+		"license": "Apache-2.0",
+		"changes": "Mean shape, arms lowered, inner mouth and teeth removed, positions stored in 16 bits. Skin colour is a painted finish.",
+		"files": [
+			{
+				"url": "https://huggingface.co/google/gnm-v4/resolve/8d61589a34a9d2edbaf29a36bf280421f3aab632/gnm_body.npz",
+				"sha256": "262c7a3ff1a3b28926b3b251324a58c465eace7a8d1950c9da28f41db3556353"
+			}
+		]
 	}
 ]

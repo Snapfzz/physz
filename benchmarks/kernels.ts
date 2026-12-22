@@ -12,6 +12,10 @@ const kernels: Record<
 	melt: sdk.meltStep,
 	patch: sdk.patchStep,
 	hillside: sdk.hillsideStep,
+	landscape: sdk.landscapeStep,
+	forcing: sdk.forcingStep,
+	breeze: sdk.breezeModes,
+	wind_waves: sdk.windWavesStep,
 	rainfall: sdk.rainDepth,
 	resolve: sdk.resolveWeather,
 	quantiles: sdk.rankQuantiles,
@@ -23,7 +27,7 @@ const kernels: Record<
 	sound: (model, yes, no) => sdk.judgeSound(model, yes, no),
 };
 let count = 0;
-for (const name of ["storage-world", "weather", "assess"])
+for (const name of ["storage-world", "weather", "assess", "environment"])
 	for (const line of readFileSync(`benchmarks/fixtures/${name}-v1.txt`, "utf8")
 		.trim()
 		.split("\n")) {
@@ -54,5 +58,5 @@ const drop = sdk.splashRow(2, 9.81, 0.4, 0.08, 9, 5);
 const seen = readFileSync("benchmarks/fixtures/splash-v1.txt", "utf8");
 assert.deepEqual([...drop], seen.trim().split(/\s+/).map(Number));
 assert.throws(() => sdk.splashRow(0.5, 9.81, 0.4, 0.08, 9, 5));
-assert.equal(count, 304);
+assert.equal(count, 440);
 console.log("WASM kernels matched", count, "rows");

@@ -322,6 +322,26 @@ PhysZStatus physz_v1_patch(const double *input, uint32_t length, double *out, ui
    with sediment, all (bed, suspended) kg pairs. Output lake volume, surface,
    saturation, film, outlet, the five totals, direct rain m3, then the same cells. */
 PhysZStatus physz_v1_hillside(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Weather of one tick. Rain rate mm/h, wind speed m/s, heading x and z of any
+   length, gust speed m/s, gust duration s, gust time left s, 1 to start a gust,
+   drop diameter mm (1..3), seconds. Output wind speed m/s, wind x and z m/s, rain
+   depth mm, rain kg/m2, gust time left, drop fall speed m/s. Give the same wind
+   vector to waves, cloth, smoke and falling rain, the depth to the landscape and
+   kg/m2 to cloth. */
+PhysZStatus physz_v1_forcing(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Rain over a slope and its lake, one tick, ready to draw. Tick, seed, receiver,
+   sample budget (0..4096), lake corner x and z, width, length (m), lake volume at
+   rest m3, liquid density, drop class count, then (diameter mm, relative count)
+   per class. A hillside row follows. Zero width and length places no lake.
+   Output the hillside result, outlet m3/s, lake rise m, then impact speed, drop
+   count, momentum and energy of the rain on the lake, then the arrivals rows. */
+PhysZStatus physz_v1_landscape(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Seed, pair count (1..32), heading x and z of any length. Output still modes for
+   physz_v1_wind_waves on a 6 m tile, ten values per pair. */
+PhysZStatus physz_v1_breeze(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* As physz_v1_waves with wind along x and along z: seconds, depth m, wind x and z
+   m/s, relaxation s, tile side m, samples per axis, then the modes. */
+PhysZStatus physz_v1_wind_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Cell pitch, soil depth (m), porosity, then (bed, film m3, pore m3) triples.
    Output mean film depth (m) and saturation, then film depth, saturation and
    water surface elevation (m) per cell. */

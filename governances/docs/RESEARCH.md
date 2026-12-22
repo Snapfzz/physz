@@ -3044,3 +3044,35 @@ world fixtures were recorded again. All other kernel fixtures passed unchanged.
 
 Decision: adopt as an optimization. It adds no physical validation. Rollback:
 restore `hypot` and the previous fixtures.
+
+## 2026-12-22 · F48/F52 · Threads on a curved garment
+
+Question: why did a silk skirt on a body stretch far more than a flat panel?
+Owner: [cloth.rs](../../packages/thermal/src/cloth.rs). The solver called an
+edge diagonal when its rest vector had more than one nonzero coordinate. That
+holds for a flat panel cut along the axes. On a skirt, almost every edge failed
+the test and received the shear stiffness, 0.42 instead of 0.72 for silk. An
+edge now counts as a thread unless it is the longest side of every face it
+borders. Flat panels and the cape keep the same classes: all recorded positions
+in the two cloth fixtures are identical.
+
+The reported peak strain also covered the spans that resist folding. A sharp
+fold shortens such a span without straining the fabric, so the reading reached
+63% to 88% while threads stretched far less. It now covers threads only.
+
+Workload: a half-circle skirt of 2,016 vertices on the limbs of a mannequin,
+wind 1.5 m/s, three substeps. At rest after 150 ticks the median thread strain
+is 0.6%, the 95th percentile 4.9% and the peak 11%. During a turn of 2.4 rad/s
+at its fastest the 95th percentile reaches 8% to 13% and the peak 32%, just
+below the waist seam. Real silk does not stretch that far, so this remains a
+gap.
+
+Rejected: Macklin and others, [Small Steps in Physics Simulation](https://doi.org/10.1145/3309486.3340247),
+2019, trade iterations for substeps. One iteration in 12 substeps and two in 6
+or 8 did not lower the old reading enough to justify 12 to 14 ms per tick
+against 8.6. Alternating the sweep direction did not help either. Those trials
+used the old reading, which folds dominated, so repeat them before ruling the
+method out. Timings are single runs on a shared VM.
+
+Checks: a tilted sheet keeps its thread stiffness, both fixtures in Rust, the
+WASM kernels and the cloth suite. Status: experimental, independent review open.

@@ -23,7 +23,7 @@ Format, lint and type-check what you touched: `cargo clippy -p <crate> --all-tar
 | Packed kernels in core | `cargo test -p physz-core`, `node benchmarks/kernels.ts`, `bun run native` |
 | C ABI | `bun run native` |
 | SDK or playground TypeScript | `node benchmarks/ownership.ts`, `bun run sdk`, the benchmark named after the module: `environment`, `evidence`, `scene`, `cloth`, `world`, `sdk` or `framework` |
-| A playground page | `bun run playground` and the browser check for that page |
+| A playground page | `bun run playground` and the browser check for that page. For a module that `valley.ts`, `splash.ts` or `world.ts` imports, also `node benchmarks/valley-rain.ts`, which loads them without a page |
 | One engine adapter | That engine only: `bun run unity`, `bun run godot` or `bun run unreal:adapter` |
 | Thermal physics or replay | `bun run parity` |
 | MODELS, PLAN or SRS | `node benchmarks/requirements.ts` |

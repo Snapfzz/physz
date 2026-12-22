@@ -26,6 +26,7 @@ thread_local! {
     static BAGS: RefCell<HashMap<u64, physz_core::bag::Bag>> = RefCell::new(HashMap::new());
     static MOTION:RefCell<HashMap<u64,physz_thermal::WorldState>>=RefCell::new(HashMap::new());
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
+    static PIPELINES:RefCell<HashMap<u64,physz_core::pipeline::Pipeline>>=RefCell::new(HashMap::new());
     static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
 }
 // Only parked buffers cross threads. Live handles remain thread-local.
@@ -1173,6 +1174,119 @@ mod ffi {
     #[unsafe(no_mangle)]
     pub extern "C" fn physz_v1_timeline_destroy(id: u64) -> i32 {
         boundary(|| TIMELINES.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
+    }
+
+    fn pipeline(id: u64, f: impl FnOnce(&mut physz_core::pipeline::Pipeline) -> bool) -> i32 {
+        boundary(|| {
+            PIPELINES.with_borrow_mut(|all| {
+                f(all.get_mut(&id).ok_or(Error::Handle)?)
+                    .then_some(())
+                    .ok_or(Error::Step)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_pipeline_create(
+        count: u32,
+        graph: *const u8,
+        length: u32,
+        out: *mut u64,
+    ) -> i32 {
+        boundary(|| {
+            if !(1..=256).contains(&count) || length != count * (count + 1) {
+                return Err(Error::Preset);
+            }
+            check(graph)?;
+            check(out)?;
+            // SAFETY: caller supplies length readable bytes. Length is bounded above.
+            let rows = unsafe { std::slice::from_raw_parts(graph, length as usize) };
+            let value = physz_core::pipeline::Pipeline::new(count as usize, rows)
+                .map_err(|_| Error::Preset)?;
+            let id = fresh_id()?;
+            PIPELINES.with_borrow_mut(|all| all.insert(id, value));
+            // SAFETY: caller supplies one writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_pipeline_enqueue(id: u64, tick: u64) -> i32 {
+        pipeline(id, |p| p.enqueue(tick))
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_pipeline_begin(
+        id: u64,
+        out: *mut u32,
+        capacity: u32,
+        written: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            PIPELINES.with_borrow_mut(|all| {
+                let p = all.get_mut(&id).ok_or(Error::Handle)?;
+                check(written)?;
+                let count = p.due().len();
+                if (capacity as usize) < count {
+                    // SAFETY: caller supplies a separate writable count.
+                    unsafe { written.write(count as u32) };
+                    return Err(Error::Short);
+                }
+                if count > 0 {
+                    check(out)?;
+                }
+                if !p.begin() {
+                    return Err(Error::Step);
+                }
+                // SAFETY: capacity covers the batch and the count is separate.
+                unsafe {
+                    written.write(count as u32);
+                    if count > 0 {
+                        out.copy_from_nonoverlapping(p.due().as_ptr(), count);
+                    }
+                }
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_pipeline_emit(id: u64) -> i32 {
+        pipeline(id, |p| p.emit())
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_pipeline_complete(id: u64, provider: u32) -> i32 {
+        pipeline(id, |p| p.complete(provider))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_pipeline_commit(id: u64) -> i32 {
+        pipeline(id, |p| p.commit())
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_pipeline_abort(id: u64, retry: u32) -> i32 {
+        pipeline(id, |p| retry <= 1 && p.abort(retry == 1))
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_pipeline_status(id: u64, out: *mut [u64; 4]) -> i32 {
+        boundary(|| {
+            PIPELINES.with_borrow(|all| {
+                let status = all.get(&id).ok_or(Error::Handle)?.status();
+                check(out)?;
+                // SAFETY: caller supplies four writable words.
+                unsafe { out.write(status) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_pipeline_destroy(id: u64) -> i32 {
+        boundary(|| PIPELINES.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
     }
 
     #[unsafe(no_mangle)]

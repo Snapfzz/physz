@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import {
+	createPipeline,
 	createTimeline,
 	dispatchPlan,
 	providerOrder,
@@ -863,6 +864,31 @@ for (const line of readFileSync("benchmarks/fixtures/timeline-v1.txt", "utf8")
 	assert.deepEqual([...timeline.due()], due);
 }
 timeline.free();
+{
+	const [[count, ...graph], ...rows] = readFileSync(
+		"benchmarks/fixtures/pipeline-v1.txt",
+		"utf8",
+	)
+		.trim()
+		.split("\n")
+		.map((line) => line.split(" ").map(Number));
+	const p = createPipeline(count, Uint8Array.from(graph));
+	for (const [op, value, ok, ...status] of rows) {
+		const run = [
+			() => p.enqueue(value),
+			() => p.begin()?.length === value,
+			() => p.emit(),
+			() => p.complete(value),
+			() => p.commit(),
+			() => p.abort(value === 1),
+		][op];
+		assert.equal(run(), Boolean(ok));
+		assert.deepEqual([...p.status()], status);
+	}
+	assert.equal(rows.length, 35);
+	p.free();
+	assert.throws(() => createPipeline(1, new Uint8Array(1)));
+}
 const makeQueue = () =>
 	createApplication(60, [
 		{
@@ -1351,15 +1377,54 @@ for (const at of [1, recording.ticks]) {
 	assert.throws(() => target.readState(), /Disposed/);
 }
 
-for (const method of ["due", "commit"] as const) {
-	const timeline = createTimeline();
-	const proto = Object.getPrototypeOf(timeline);
-	timeline.free();
+// Reject the commit after a private solver has advanced.
+function failCommit(step: () => unknown) {
+	const pipeline = createPipeline(1, new Uint8Array(2));
+	const proto = Object.getPrototypeOf(pipeline);
+	pipeline.free();
+	const original = proto.commit;
+	try {
+		proto.commit = () => false;
+		assert.throws(step, /Fault in commit/);
+	} finally {
+		proto.commit = original;
+	}
+}
+{
+	const sports = mechanics(sdk);
+	const bag = sports.bag(35);
+	bag.strike(36, 1.2, 0.04);
+	bag.app.step();
+	const dent = () => bag.displacement(-0.2, -0.2, 0);
+	assert.ok(dent() !== 0);
+	const held = bag.app.readState();
+	failCommit(() => bag.app.step());
+	assert.equal(bag.app.readState(), held);
+	assert.throws(dent, /Fault in commit/);
+	bag.app.reset();
+	assert.equal(dent(), 0);
+	bag.dispose();
+
+	const shot = sports.shot(42, 98, "loose@1");
+	const mark = () => shot.imprint(landing, 0);
+	assert.equal(mark(), 0);
+	for (let t = 0; t < 6; t++) shot.advance(1);
+	assert.ok(mark() < 0);
+	failCommit(() => shot.advance(1 / 60));
+	assert.throws(mark, /Fault in commit/);
+	shot.app.reset();
+	assert.equal(mark(), 0);
+	shot.dispose();
+}
+for (const method of ["begin", "commit"] as const) {
+	const pipeline = createPipeline(1, new Uint8Array(2));
+	const proto = Object.getPrototypeOf(pipeline);
+	pipeline.free();
 	const original = proto[method];
 	const app = makeQueue();
 	const prior = app.step();
 	app.enqueue({ tick: 2, target: "q", value: 42 });
-	const stage = method === "due" ? "routing" : "commit";
+	const stage = method === "begin" ? "routing" : "commit";
 	const failure = Error(method);
 	try {
 		proto[method] = () => {

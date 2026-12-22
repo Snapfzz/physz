@@ -222,6 +222,38 @@ impl CommandTimeline {
     }
 }
 
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct ProviderPipeline(physz_core::pipeline::Pipeline);
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+impl ProviderPipeline {
+    pub fn create(count: u32, graph: &[u8]) -> Result<ProviderPipeline, String> {
+        physz_core::pipeline::Pipeline::new(count as usize, graph).map(Self)
+    }
+    pub fn enqueue(&mut self, tick: f64) -> bool {
+        tick.fract() == 0.0 && self.0.enqueue(tick as u64)
+    }
+    /// Due command indices, or undefined when the world cannot start a tick.
+    pub fn begin(&mut self) -> Option<Vec<u32>> {
+        self.0.begin().then(|| self.0.due().to_vec())
+    }
+    pub fn emit(&mut self) -> bool {
+        self.0.emit()
+    }
+    pub fn complete(&mut self, provider: u32) -> bool {
+        self.0.complete(provider)
+    }
+    pub fn commit(&mut self) -> bool {
+        self.0.commit()
+    }
+    pub fn abort(&mut self, retry: bool) -> bool {
+        self.0.abort(retry)
+    }
+    pub fn status(&self) -> Vec<f64> {
+        self.0.status().map(|x| x as f64).to_vec()
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod replay_driver {
     use wasm_bindgen::prelude::*;

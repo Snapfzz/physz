@@ -9,6 +9,7 @@
 
 struct ContactRow { double x, hot, cold; unsigned touching; };
 struct ContactFrame { uint64_t tick; double temperature[2]; uint32_t touching, events; };
+static const uint8_t contact_graph[] = {1, 0, 1, 0, 0, 0, 0, 0, 4, 1, 0, 0};
 typedef uint32_t (*ContactProvider)(const struct ContactRow *row);
 
 static uint32_t sphere_contact(const struct ContactRow *row) {
@@ -20,29 +21,37 @@ static uint32_t sphere_contact(const struct ContactRow *row) {
 
 static uint32_t recorded_contact(const struct ContactRow *row) { return row->touching; }
 
-/* Stage every provider on a copy. Commit the timeline before publishing it. */
-static PhysZStatus contact_tick(PhysZHandle timeline, const struct ContactRow *rows,
+/* Stage every provider on a copy. Publish it only after Rust commits. */
+static PhysZStatus contact_tick(PhysZHandle pipeline, const struct ContactRow *rows,
     ContactProvider contact, double conductance, int fail_last, struct ContactFrame *frame) {
     enum { HEAT, CONTACT, LAST };
-    const uint8_t graph[] = {1, 0, 1, 0, 0, 0, 0, 0, 4, 1, 0, 0};
     uint32_t order[3], due[1], count;
-    assert(physz_v1_schedule(3, graph, sizeof graph, order, 3) == PHYSZ_OK);
+    assert(physz_v1_schedule(3, contact_graph, sizeof contact_graph, order, 3) == PHYSZ_OK);
     assert(order[0] == CONTACT && order[1] == HEAT && order[2] == LAST);
-    assert(physz_v1_timeline_due(timeline, due, 1, &count) == PHYSZ_OK && count == 1);
+    assert(physz_v1_pipeline_begin(pipeline, due, 1, &count) == PHYSZ_OK && count == 1);
     struct ContactFrame next = *frame;
     next.tick++;
+    PhysZStatus status = PHYSZ_OK;
     for (int i = 0; i < 3; i++) {
         if (order[i] == CONTACT) {
             next.touching = contact(rows + due[0]);
-            next.events += !frame->tick || next.touching != frame->touching;
+            if (!frame->tick || next.touching != frame->touching) {
+                assert(physz_v1_pipeline_emit(pipeline) == PHYSZ_OK);
+                next.events++;
+            }
         } else if (order[i] == HEAT) {
             double *t = next.temperature;
-            PhysZStatus status = physz_v1_thermal_pair(t[0], t[1], 100, 100,
+            status = physz_v1_thermal_pair(t[0], t[1], 100, 100,
                 next.touching ? conductance : 0, 60, t);
-            if (status != PHYSZ_OK) return status;
-        } else if (fail_last) return PHYSZ_INTERNAL;
+        } else if (fail_last) status = PHYSZ_INTERNAL;
+        if (status != PHYSZ_OK) {
+            /* These providers only touch the staged copy. */
+            assert(physz_v1_pipeline_abort(pipeline, 1) == PHYSZ_OK);
+            return status;
+        }
+        assert(physz_v1_pipeline_complete(pipeline, order[i]) == PHYSZ_OK);
     }
-    PhysZStatus status = physz_v1_timeline_commit(timeline, next.tick, count);
+    status = physz_v1_pipeline_commit(pipeline);
     if (status == PHYSZ_OK) *frame = next;
     return status;
 }
@@ -59,29 +68,73 @@ static void contact_heat(void) {
     const ContactProvider providers[] = {sphere_contact, recorded_contact};
     struct ContactFrame trace[2][6];
     for (int p = 0; p < 2; p++) {
-        PhysZHandle timeline;
-        assert(physz_v1_timeline_create(&timeline) == PHYSZ_OK);
+        PhysZHandle pipeline;
+        assert(physz_v1_pipeline_create(3, contact_graph, sizeof contact_graph, &pipeline) == PHYSZ_OK);
         for (uint64_t tick = 1; tick <= 6; tick++)
-            assert(physz_v1_timeline_enqueue(timeline, tick) == PHYSZ_OK);
+            assert(physz_v1_pipeline_enqueue(pipeline, tick) == PHYSZ_OK);
         struct ContactFrame frame = {0, {350, 250}, 0, 0};
         for (int i = 0; i < 6; i++) {
             const struct ContactFrame before = frame;
             if (rows[i].touching)
-                assert(contact_tick(timeline, rows, providers[p], INFINITY, 0, &frame) != PHYSZ_OK);
+                assert(contact_tick(pipeline, rows, providers[p], INFINITY, 0, &frame) != PHYSZ_OK);
             assert(!memcmp(&frame, &before, sizeof frame));
-            assert(contact_tick(timeline, rows, providers[p], 10, 1, &frame) == PHYSZ_INTERNAL);
+            assert(contact_tick(pipeline, rows, providers[p], 10, 1, &frame) == PHYSZ_INTERNAL);
             assert(!memcmp(&frame, &before, sizeof frame));
-            assert(contact_tick(timeline, rows, providers[p], 10, 0, &frame) == PHYSZ_OK);
+            assert(contact_tick(pipeline, rows, providers[p], 10, 0, &frame) == PHYSZ_OK);
             assert(frame.tick == (uint64_t)i + 1 && frame.touching == rows[i].touching);
             assert(fabs(frame.temperature[0] - rows[i].hot) < 1e-10);
             assert(fabs(frame.temperature[1] - rows[i].cold) < 1e-10);
             trace[p][i] = frame;
         }
         assert(frame.events == 5);
-        assert(physz_v1_timeline_destroy(timeline) == PHYSZ_OK);
+        uint64_t status[4];
+        assert(physz_v1_pipeline_status(pipeline, status) == PHYSZ_OK);
+        assert(status[0] == 6 && status[1] == 6 && status[2] == 5 && status[3] == 0);
+        assert(physz_v1_pipeline_destroy(pipeline) == PHYSZ_OK);
     }
     assert(!memcmp(trace[0], trace[1], sizeof trace[0]));
     puts("Native contact and heat: 2 providers, 18 rejected ticks recovered");
+}
+
+static void pipeline_rows(void) {
+    FILE *file = fopen("benchmarks/fixtures/pipeline-v1.txt", "r");
+    assert(file);
+    unsigned count, op, value, ok, rows = 0;
+    uint8_t graph[12];
+    assert(fscanf(file, "%u", &count) == 1 && count == 3);
+    for (int i = 0; i < 12; i++) assert(fscanf(file, "%hhu", &graph[i]) == 1);
+    PhysZHandle id = 0;
+    assert(physz_v1_pipeline_create(3, graph, 11, &id) == PHYSZ_PRESET && !id);
+    assert(physz_v1_pipeline_create(3, NULL, 12, &id) == PHYSZ_POINTER && !id);
+    assert(physz_v1_pipeline_create(3, graph, 12, &id) == PHYSZ_OK && id);
+    uint64_t want[4], got[4];
+    while (fscanf(file, "%u %u %u %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64, &op, &value, &ok,
+                  &want[0], &want[1], &want[2], &want[3]) == 7) {
+        PhysZStatus status;
+        uint32_t due[2] = {7, 7}, written = 9;
+        if (op == 1 && ok && value) {
+            /* A short buffer must not start the tick. */
+            assert(physz_v1_pipeline_begin(id, due, value - 1, &written) == PHYSZ_SHORT_BUFFER);
+            assert(written == value && due[0] == 7);
+        }
+        switch (op) {
+        case 0: status = physz_v1_pipeline_enqueue(id, value); break;
+        case 1: status = physz_v1_pipeline_begin(id, due, 2, &written); break;
+        case 2: status = physz_v1_pipeline_emit(id); break;
+        case 3: status = physz_v1_pipeline_complete(id, value); break;
+        case 4: status = physz_v1_pipeline_commit(id); break;
+        default: status = physz_v1_pipeline_abort(id, value);
+        }
+        assert(status == (ok ? PHYSZ_OK : PHYSZ_STEP));
+        if (op == 1 && ok) assert(written == value);
+        assert(physz_v1_pipeline_status(id, got) == PHYSZ_OK && !memcmp(got, want, sizeof got));
+        rows++;
+    }
+    assert(feof(file) && rows == 35);
+    fclose(file);
+    assert(physz_v1_pipeline_status(id, NULL) == PHYSZ_POINTER);
+    assert(physz_v1_pipeline_destroy(id) == PHYSZ_OK);
+    assert(physz_v1_pipeline_begin(id, NULL, 0, NULL) == PHYSZ_INVALID_HANDLE);
 }
 
 static void *foreign_thread(void *handle) {
@@ -1749,6 +1802,7 @@ int main(int argc, char **argv) {
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);
     assert(physz_negotiate(1, 2, &abi) == PHYSZ_OK && abi == PHYSZ_ABI_V1);
+    pipeline_rows();
     contact_heat();
     FILE *file = fopen("benchmarks/fixtures/world.json", "rb");
     assert(file);

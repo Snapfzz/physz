@@ -39,6 +39,7 @@ import {
 	observed_elevation,
 	observed_transition,
 	ParcelLedger,
+	ProviderPipeline,
 	periodic_pressure,
 	pressure,
 	pressure_budget,
@@ -257,6 +258,22 @@ export const createTimeline: () => {
 	commit(tick: number, count: number): boolean;
 	free(): void;
 } = () => CommandTimeline.empty();
+
+/** Rust decides when a tick starts, finishes and commits. The host stages data. */
+export const createPipeline: (
+	count: number,
+	graph: Uint8Array,
+) => {
+	enqueue(tick: number): boolean;
+	begin(): Uint32Array | undefined;
+	emit(): boolean;
+	complete(provider: number): boolean;
+	commit(): boolean;
+	abort(retry: boolean): boolean;
+	/** Committed tick, commands and events, then 0 idle, 1 running, 2 stopped. */
+	status(): Float64Array;
+	free(): void;
+} = (count, graph) => ProviderPipeline.create(count, graph);
 
 export function replayFrames(
 	ticks: number,

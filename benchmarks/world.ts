@@ -9,6 +9,7 @@ import {
 	contactStep,
 	createMotion,
 	createParcelLedger,
+	createPipeline,
 	entityProviders,
 	fieldSpectrum,
 	flightBatch,
@@ -351,6 +352,33 @@ assert.deepEqual(replayWorld(input, persisted), registry.readState());
 		reference.readState(),
 	);
 	assert.deepEqual(resumed.recording(), reference.recording());
+	// Reject a commit after World v2 has staged its private motion.
+	{
+		const run = () => {
+			const world = createWorld(input);
+			world.step();
+			return world;
+		};
+		const intact = run();
+		const failed = run();
+		const before = failed.readState();
+		const pipeline = createPipeline(1, new Uint8Array(2));
+		const proto = Object.getPrototypeOf(pipeline);
+		pipeline.free();
+		const original = proto.commit;
+		try {
+			proto.commit = () => false;
+			assert.throws(() => failed.step(), /Fault in commit at tick 2/);
+		} finally {
+			proto.commit = original;
+		}
+		assert.equal(failed.readState(), before);
+		assert.equal(failed.read(failed.handle("shot")).id, "shot");
+		assert.throws(() => failed.step(), /Fault in commit at tick 2/);
+		const rebuilt = restoreWorld(input, failed.recording(), before);
+		for (let i = 0; i < 3; i++) assert.deepEqual(rebuilt.step(), intact.step());
+		for (const world of [intact, failed, rebuilt]) world.dispose();
+	}
 	assert.throws(
 		() => restoreWorld(input, persisted, { ...snapshot, tick: 0 }),
 		/diverged/,

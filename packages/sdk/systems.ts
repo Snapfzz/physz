@@ -1,4 +1,9 @@
-import { createApplication, type Plugin, type Value } from "./application.js";
+import {
+	type Application,
+	createApplication,
+	type Plugin,
+	type Value,
+} from "./application.js";
 import { decodeWorldPreset } from "./preset.js";
 import type { initialize } from "./runtime.js";
 import { spherePairs, validPadding, validSand } from "./shared.js";
@@ -182,6 +187,12 @@ export function thermal(
 	};
 }
 
+/** A stopped world's private solver may be ahead of its published frame. */
+function requireCommitted(app: Application) {
+	const { fault } = app.metrics();
+	if (fault) throw Error("Fault in " + fault);
+}
+
 export function mechanics(sdk: SDK, resolve = materials()) {
 	function shot(angleDegrees: number, impulseNs: number, key: string) {
 		const material = materials([resolve(key)])(key);
@@ -216,7 +227,10 @@ export function mechanics(sdk: SDK, resolve = materials()) {
 		return {
 			app,
 			dispose: app.dispose,
-			imprint: (x: number, z: number) => model.imprint(x, z),
+			imprint(x: number, z: number) {
+				requireCommitted(app);
+				return model.imprint(x, z);
+			},
 			advance: (dt: number) =>
 				app.advance(dt).state.shot as ReturnType<typeof model.advance>,
 		};
@@ -256,8 +270,10 @@ export function mechanics(sdk: SDK, resolve = materials()) {
 		return {
 			app,
 			dispose: app.dispose,
-			displacement: (x: number, y: number, z: number) =>
-				model.displacement(x, y, z),
+			displacement(x: number, y: number, z: number) {
+				requireCommitted(app);
+				return model.displacement(x, y, z);
+			},
 			strike: (...args: Parameters<typeof model.strike>) =>
 				app.enqueue({
 					target: "bag",

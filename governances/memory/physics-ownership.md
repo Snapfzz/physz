@@ -95,3 +95,16 @@ failing. In that case the published frame stays at tick 2 and the private
 handle reaches tick 3. Inject the fault downstream of the solver, read the
 private tick, then rebuild from the recording. Compare the frames after
 recovery as well as the frame before the fault.
+
+Injecting `commit() => false` through the pipeline prototype reaches every
+application, including World v2. The first run exposed bag displacement
+from an uncommitted tick. Check live queries on a stopped world as well as
+its frame.
+
+## 2026-12-22 · Run browser comparisons under Node
+
+`bun benchmarks/valley.ts` failed at tick 1 while `node` matched all 36
+frames. Bun uses JavaScriptCore and Chromium uses V8. Both the old and new
+revisions failed alike, so the change under review was not the cause. Run
+the previous revision before blaming a diff. Give that checkout its own
+cargo target, because a shared one served a stale WASM module.

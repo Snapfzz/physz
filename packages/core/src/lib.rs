@@ -19,6 +19,7 @@ pub mod mass;
 pub mod mechanics;
 pub mod modules;
 pub mod observation;
+pub mod pipeline;
 pub mod projectile;
 pub mod region;
 pub mod registry;

@@ -335,6 +335,25 @@ PhysZStatus physz_v1_timeline_enqueue(PhysZHandle id, uint64_t tick);
 PhysZStatus physz_v1_timeline_due(PhysZHandle id, uint32_t *out, uint32_t capacity, uint32_t *written);
 PhysZStatus physz_v1_timeline_commit(PhysZHandle id, uint64_t tick, uint32_t count);
 PhysZStatus physz_v1_timeline_destroy(PhysZHandle id);
+/* One application tick. create takes the physz_v1_schedule graph. The host
+   keeps payloads and staged outputs, and publishes them only after commit
+   returns OK. begin writes due command indices as in timeline_due, and
+   SHORT_BUFFER does not start the tick. Call complete with each provider's
+   registration index in schedule order. emit counts one event for the
+   provider being run, up to 65536 per tick. Calls out of order return STEP
+   and change nothing. After a failure, abort with retry 1 keeps the same tick
+   due. Use it only if no provider changed private state. Retry 0 stops the
+   pipeline for good. status writes committed tick, commands and events, then
+   0 idle, 1 running or 2 stopped. */
+PhysZStatus physz_v1_pipeline_create(uint32_t count, const uint8_t *graph, uint32_t length, PhysZHandle *out);
+PhysZStatus physz_v1_pipeline_enqueue(PhysZHandle id, uint64_t tick);
+PhysZStatus physz_v1_pipeline_begin(PhysZHandle id, uint32_t *out, uint32_t capacity, uint32_t *written);
+PhysZStatus physz_v1_pipeline_emit(PhysZHandle id);
+PhysZStatus physz_v1_pipeline_complete(PhysZHandle id, uint32_t provider);
+PhysZStatus physz_v1_pipeline_commit(PhysZHandle id);
+PhysZStatus physz_v1_pipeline_abort(PhysZHandle id, uint32_t retry);
+PhysZStatus physz_v1_pipeline_status(PhysZHandle id, uint64_t out[4]);
+PhysZStatus physz_v1_pipeline_destroy(PhysZHandle id);
 /* Synchronous fixed replay, up to 1,000,000 ticks. Host initializes a fresh
    matching world. Callback returns 1 for a matching committed frame, 0 on
    divergence or -1 on failure. It must not unwind across the ABI. OK writes

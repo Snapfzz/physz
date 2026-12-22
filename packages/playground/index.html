@@ -4,10 +4,10 @@
 <body data-loading><main>
 <article class="still-playground"><canvas aria-label="Campfire heating a pot of water"></canvas></article>
 <header class="plate"><!-- scenes -->
-<h1>Campfire</h1>
-<p class="state"><span id="status"></span><time id="clock"></time></p>
+<div class="scene"><h1>Campfire</h1>
+<p class="state"><span id="status"></span><time id="clock"></time></p></div>
 <dl class="readings"><div><dt>Temperature</dt><dd id="temp"></dd></div><div><dt>Water left</dt><dd id="mass"></dd></div><div><dt>Net heat</dt><dd id="net"></dd></div></dl>
-<figure><svg id="plot" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Temperature over simulated time"><path d="M0 5H300M0 55H300M0 105H300" stroke="#b5c3bd" vector-effect="non-scaling-stroke"/><polyline id="curve" fill="none" stroke="#14211c" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><figcaption>Last 5 minutes, 0 to 100 °C</figcaption></figure>
+<figure><svg id="plot" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Temperature over simulated time"><path d="M0 5H300M0 55H300M0 105H300" vector-effect="non-scaling-stroke"/><polyline id="curve" fill="none" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><figcaption>Last 5 minutes, 0 to 100 °C</figcaption></figure>
 <p id="message" role="alert"></p></header>
 <div class="plate tools">
 <label class="pick"><span>Heat capacity</span><select id="profile"><option value="water@1">Constant · V1</option><option value="water@2">Variable · V2</option></select></label>

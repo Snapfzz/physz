@@ -1,5 +1,6 @@
 import * as T from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { asset } from "./loading.ts";
 
 // Scanned surfaces and photographed light. Presentation only: nothing here
 // writes simulation state. Sources and licences are in assets/SOURCES.json.
@@ -7,7 +8,9 @@ export type Loaded = { color: T.Texture; detail: T.Texture };
 type Load = () => Promise<Loaded>;
 
 export async function image(url: string, color = false) {
-	const map = await new T.TextureLoader().loadAsync(url);
+	const map = await asset(url, (local) =>
+		new T.TextureLoader().loadAsync(local),
+	);
 	map.wrapS = map.wrapT = T.RepeatWrapping;
 	map.anisotropy = 8;
 	if (color) map.colorSpace = T.SRGBColorSpace;
@@ -37,7 +40,9 @@ export async function photograph(
 	{ probe: probeUrl, photo: photoUrl, turn, window, limit }: Photograph,
 ) {
 	const [probe, photo] = await Promise.all([
-		new HDRLoader().setDataType(T.FloatType).loadAsync(probeUrl),
+		asset(probeUrl, (local) =>
+			new HDRLoader().setDataType(T.FloatType).loadAsync(local),
+		),
 		image(photoUrl),
 	]);
 	const { data, width, height } = probe.image as unknown as {

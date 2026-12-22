@@ -26,7 +26,7 @@
 <dl class="readings"><div><dt>Renderer</dt><dd id="stats"></dd></div></dl></section>
 <section><h2>Cape contact</h2><label class="pick"><span>Solver</span><select id="solver"><option>Surface · revision 22</option><option>Standard · revision 15</option></select></label>
 <p>Changing the solver restarts the world.</p></section>
-<section><h2>Code and files</h2><div class="row"><button id="audit">View SDK source</button><!-- download --></div></section>
+<section><h2>Code and files</h2><div class="row"><!-- download --></div></section>
 <details id="models" class="files"><summary>3D models</summary><p>GLB files used by the Three.js demos.</p><!-- models --></details>
 <details><summary>Model limits</summary>
 <h3>Weather and water</h3><ul>
@@ -52,8 +52,4 @@
 <li>Cinematic fades the last two ticks of lake samples by age and volume.</li>
 <li>Contact shows the sphere the silk can rest on and the solved cloth mesh. Blue points on the lake mark the last committed rain samples when available. Each represents a share of the rainfall, not an individual drop.</li></ul></details>
 <!-- credits --></aside></main>
-<dialog id="source" class="plate" aria-label="PhysZ SDK in Three.js">
-<form method="dialog"><h2>PhysZ in Three.js, read only</h2><label class="pick"><span>File</span><select id="files"></select></label><select id="jump" aria-label="Jump to a PhysZ call"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="hillside({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>
-<div id="editor"></div></dialog>
-<script id="snapshot" type="application/json"><!-- sources --></script>
 <!-- app --></body></html>

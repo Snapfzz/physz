@@ -16,6 +16,7 @@ import * as T from "three";
 import { denimSheet, drape, hem, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { instances, turf } from "./flora.ts";
+import { step as phase, shown } from "./loading.ts";
 import { model } from "./models.ts";
 import { alps, denim, grass, leather, timber } from "./scans.ts";
 import {
@@ -313,9 +314,9 @@ for (const id of ["pattern", "material", "gravity", "pins"])
 	ui(id).onchange = () => reset();
 ui("wind").oninput = () => label("speed", ui("wind").value + " m/s");
 label("speed", ui("wind").value + " m/s");
+await phase("Compiling shaders");
 reset();
 play(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-delete document.body.dataset.loading;
 document.onvisibilitychange = () => {
 	prior = performance.now();
 };
@@ -328,3 +329,4 @@ renderer.setAnimationLoop((now: number) => {
 		step(accumulator < 1 / 60);
 	}
 });
+await shown();

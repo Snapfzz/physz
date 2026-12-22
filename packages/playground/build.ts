@@ -31,21 +31,34 @@ for (const name of [
 	if (name.endsWith("glb"))
 		links.push(`<a download href="${path}">${name}, Poly Haven scan</a>`);
 }
+const { version } = await Bun.file("package.json").json();
+const sdk = `snapfzz-physz-${version}.tgz`;
+// Offline copies drop these links: nothing serves the files there.
+const packages = `<p><a href="physz-playground.zip" download>Playground ZIP</a>, runs offline. <a href="${sdk}" download>SDK package</a>, JavaScript and WebAssembly.</p>`;
 const download =
 	'<a id="download" class="button" href="physz-playground.zip" download>Download playground ZIP</a>';
 
-async function snapshot() {
+// What each page's code viewer opens, first file first.
+const listings: Record<string, string[]> = {
+	world: ["world.ts", "viewer.ts", "guided-bed.ts"],
+	playground: ["app.ts", "renderer.ts"],
+	elements: ["elements.ts"],
+	cloth: ["cloth.ts", "drape.ts"],
+	throw: ["throw.ts", "pose.ts"],
+	boxing: ["boxing.ts"],
+};
+async function snapshot(page: string) {
 	const sources: Record<string, string> = {};
-	for (const file of ["world.ts", "viewer.ts", "guided-bed.ts"])
+	for (const file of listings[page])
 		sources[file] = await Bun.file(import.meta.dir + "/" + file).text();
-	for (const item of ["min/vs", "LICENSE", "ThirdPartyNotices.txt"])
-		await cp(
-			"node_modules/monaco-editor/" + item,
-			item === "min/vs" ? "dist/vs" : "dist/vs/" + item,
-			{ recursive: true },
-		);
 	return JSON.stringify(sources).replaceAll("<", "\\u003c");
 }
+for (const item of ["min/vs", "LICENSE", "ThirdPartyNotices.txt"])
+	await cp(
+		"node_modules/monaco-editor/" + item,
+		item === "min/vs" ? "dist/vs" : "dist/vs/" + item,
+		{ recursive: true },
+	);
 
 const dir = import.meta.dir;
 const licenses = await Promise.all([
@@ -73,7 +86,6 @@ const pages = [
 	["throw", "throw", "throw", "Shot put", "Three attempts into sand"],
 	["boxing", "boxing", "boxing", "Heavy bag", "Punch it and watch it swing"],
 ];
-const { version } = await Bun.file("package.json").json();
 const style = `<style>${await Bun.file(`${dir}/chrome.css`).text()}${pages
 	.map(
 		([name]) =>
@@ -83,9 +95,18 @@ const style = `<style>${await Bun.file(`${dir}/chrome.css`).text()}${pages
 const chrome = `<script type="module">${await bundle("chrome")}</script>`;
 const close =
 	'<div class="brand"><span>Details</span><button id="close">Close</button></div>';
-const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
+// Plain HTML, so it shows before any script arrives. loading.ts drives it.
+const loading = (bytes: number) =>
+	`<div id="loading" class="plate" data-bytes="${bytes}"><p id="progress" role="status">Loading the program</p><div class="bar" role="progressbar" aria-labelledby="progress"><i></i></div><p class="bytes" aria-hidden="true"></p><p role="alert"></p><button id="retry">Try again</button></div>`;
+const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="https://github.com/Snapfzz/physz">Source code</a>, Apache-2.0.</p>${packages}<p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
+const viewer = (
+	data: string,
+) => `<dialog id="source" class="plate" aria-label="Source code of this page">
+<form method="dialog"><h2>Source of this page, read only</h2><label class="pick"><span>File</span><select id="files"></select></label><select id="jump" aria-label="Jump to a PhysZ call"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="hillside({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>
+<div id="editor"></div></dialog>
+<script id="snapshot" type="application/json">${data}</script>`;
 for (const [name, entry, template] of pages) {
-	const scenes = `<div class="brand"><strong>PhysZ</strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
+	const scenes = `<div class="brand"><strong>PhysZ <small>${version}</small></strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
 		.map(
 			([file, , , title, note]) =>
 				`<a href="${file}.html"${file === name ? ' aria-current="page"' : ""}><i class="still-${file}"></i><b>${title}</b><span>${note}</span></a>`,
@@ -95,21 +116,23 @@ for (const [name, entry, template] of pages) {
 		.replace("<!-- scenes -->", scenes)
 		.replace("<!-- close -->", close)
 		.replace("<!-- credits -->", credits);
-	if (name === "world") {
-		const data = await snapshot();
+	const data = await snapshot(name);
+	page = page
+		.replace('<button id="details"', '<button id="audit">Code</button>$&')
+		.replace("<!-- app -->", (app) => `${viewer(data)}\n${app}`);
+	for (const [file, code] of Object.entries(
+		JSON.parse(data) as Record<string, string>,
+	))
+		archive["examples/" + file] = encode(code);
+	if (name === "world")
 		page = page
-			.replace("<!-- sources -->", () => data)
 			.replace("<!-- models -->", links.join(""))
 			.replace("<!-- download -->", download);
-		for (const [name, code] of Object.entries(
-			JSON.parse(data) as Record<string, string>,
-		))
-			archive["examples/" + name] = encode(code);
-	}
 	const source = await bundle(entry);
 	const grown = await tree.exists();
 	const inlined = new Map<string, string>();
 	const linked = new Map<string, string>();
+	let bytes = 0;
 	if (name === "world" && !grown) {
 		inlined.set("tripo:birch", "");
 		linked.set("tripo:birch", "");
@@ -131,7 +154,8 @@ for (const [name, entry, template] of pages) {
 			kind === "tripo"
 				? tree
 				: Bun.file(`${dir}/${kind === "plate" ? `${id}.png` : path}`);
-		const bytes = await from.bytes();
+		const file = await from.bytes();
+		if (source.includes(token)) bytes += file.length;
 		const type = {
 			glb: "model/gltf-binary",
 			webp: "image/webp",
@@ -140,12 +164,12 @@ for (const [name, entry, template] of pages) {
 		}[path.split(".")[1]];
 		inlined.set(
 			token,
-			`data:${type ?? "application/octet-stream"};base64,${Buffer.from(bytes).toString("base64")}`,
+			`data:${type ?? "application/octet-stream"};base64,${Buffer.from(file).toString("base64")}`,
 		);
 		linked.set(token, path);
-		site[path] = bytes;
+		site[path] = file;
 	}
-	const fill = (urls: Map<string, string>) => {
+	const fill = (urls: Map<string, string>, bytes = 0) => {
 		let code = source;
 		let look = style;
 		for (const [token, url] of urls) {
@@ -154,6 +178,9 @@ for (const [name, entry, template] of pages) {
 		}
 		return page
 			.replace("<!-- chrome -->", () => look)
+			.replace("<article", '<article aria-busy="true"')
+			.replace("</article>", `</article>${loading(bytes)}`)
+			.replace(/class="plate (tools|dock)"/g, "$& inert")
 			.replace(
 				"<!-- app -->",
 				() =>
@@ -164,9 +191,11 @@ for (const [name, entry, template] of pages) {
 		throw new Error("Missing playground entry point");
 	const html = fill(inlined);
 	await Bun.write(`dist/${name}.html`, html);
-	archive[`${name}.html`] = encode(html.replace(download, ""));
-	// The hosted copy loads shared files once. The ZIP is too large for the host.
-	site[`${name}.html`] = encode(fill(linked).replace(download, ""));
+	archive[`${name}.html`] = encode(
+		html.replace(download, "").replace(packages, ""),
+	);
+	// The hosted copy loads shared files once.
+	site[`${name}.html`] = encode(fill(linked, bytes));
 	console.log(`Open dist/${name}.html`);
 }
 archive["index.html"] = encode(
@@ -179,10 +208,24 @@ for (const path of new Bun.Glob("vs/**/*").scanSync({
 	archive[path] = await Bun.file("dist/" + path).bytes();
 archive.LICENSE = await Bun.file("LICENSE").bytes();
 archive["README.txt"] = encode(
-	"Extract the entire ZIP, then open index.html in a WebGL 2 browser. No server or installation required. The HTML includes the runtime and embedded models. The models/ directory contains matching GLB references. The examples/ folder contains TypeScript excerpts for inspection, not a build workspace. Tripo3D assets, if included, are separate from the code license.",
+	`PhysZ ${version}. Extract the entire ZIP, then open index.html in a WebGL 2 browser. No server or installation required. The HTML includes the runtime and embedded models. The models/ directory contains matching GLB references. The examples/ folder contains TypeScript excerpts for inspection, not a build workspace. Tripo3D assets, if included, are separate from the code license. Source code: https://github.com/Snapfzz/physz`,
 );
 await Bun.write("dist/physz-playground.zip", zipSync(archive, { level: 1 }));
 // The hosted copy reuses every archived file that has no smaller version.
 await rm("dist/site", { recursive: true, force: true });
 for (const [path, bytes] of Object.entries({ ...archive, ...site }))
 	if (path !== "README.txt") await Bun.write(`dist/site/${path}`, bytes);
+// The host refuses files above 25 MiB, so its build splits the ZIP beside this
+// folder. It also reads the version and commit from here.
+const run = (cmd: string[], cwd = ".") => {
+	const { success, stdout, stderr } = Bun.spawnSync(cmd, { cwd });
+	if (!success) throw new Error(stderr.toString());
+	return stdout.toString().trim();
+};
+run(
+	["bun", "pm", "pack", "--ignore-scripts", "--destination", ".."],
+	"dist/sdk",
+);
+await cp(`dist/${sdk}`, `dist/site/${sdk}`);
+const commit = run(["git", "rev-parse", "HEAD"]);
+await Bun.write("dist/site/version.json", JSON.stringify({ version, commit }));

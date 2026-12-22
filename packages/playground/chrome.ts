@@ -1,6 +1,6 @@
 // Behaviour shared by every page. It runs before the scene, so navigation
 // works while scans load and a failed start is reported.
-export {};
+import { audit } from "./audit.ts";
 
 const about = document.getElementById("about")!;
 const opener = document.getElementById("details")!;
@@ -17,13 +17,21 @@ window.addEventListener("keydown", (event) => {
 	if (!document.querySelector(":popover-open, dialog[open]")) toggle(false);
 });
 
+// The throw and boxing pages have no clock to stop.
+audit(() => {
+	const play = document.getElementById("play");
+	if (play?.textContent === "Pause") play.click();
+});
+
 function failed() {
 	if (!("loading" in document.body.dataset)) return;
 	const alert = document.querySelector("[role=alert]")!;
 	alert.textContent ||=
 		"The scene could not start. Check that WebGL 2 and hardware acceleration are on, then reload.";
+	document.body.dataset.loading = "failed";
 	const live = document.getElementById("live");
 	if (live) live.textContent = "NOT RUNNING";
 }
+document.getElementById("retry")!.onclick = () => location.reload();
 window.addEventListener("error", failed);
 window.addEventListener("unhandledrejection", failed);

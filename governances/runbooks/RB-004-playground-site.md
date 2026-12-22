@@ -1,34 +1,42 @@
 # Playground site
 
-Hosts the browser playground on Cloudflare Pages, project `snapfzz-physz`,
-at https://snapfzz-physz.pages.dev. This publishes demonstration pages only.
-SDK packages and engine plugins follow [RB-002](RB-002-candidate.md).
+The only public address is https://snapfzz.com. It is the Cloudflare Pages
+project `snapfzz-landing-page`, built from the private repository
+`Snapfzz/snapfzz-landing-page`. That build copies the six playground pages from
+`dist/site` here and serves them at /world, /playground, /elements, /cloth,
+/throw and /boxing. Never create a second project for the playground. SDK
+packages and engine plugins follow [RB-002](RB-002-candidate.md).
 
 ## Before
 
-1. Deploy only on explicit owner instruction, from a clean pushed commit.
+1. Deploy only on explicit owner instruction, from clean pushed commits of both
+   repositories.
 2. Pass the [targeted checks](RB-001-check.md#targeted-checks) for every page and
    model changed since the last deployment ([ADR-008](../adrs/ADR-008-targeted-checks.md)).
-3. `dist/site` must hold no file above 25 MiB:
-   `find dist/site -size +25M` prints nothing.
-4. Serve `dist/site` on 127.0.0.1 and open all six pages. Require no failed
-   request and no page error.
-5. `wrangler whoami` must name the project owner's account.
+3. Run `bun run playground` here, then in the site repository
+   `PHYSZ_DIST=<this checkout>/dist/site bun run build`.
+4. `find dist -size +25M` prints nothing.
+5. Serve that `dist` on 127.0.0.1 and open the landing pages and all six
+   playground pages. Require no failed request and no page error.
+6. `wrangler whoami` must name the project owner's account.
 
 ## Deploy
 
+From the site repository:
+
 ```sh
-wrangler pages deploy dist/site --project-name snapfzz-physz --branch main \
+wrangler pages deploy dist --project-name snapfzz-landing-page --branch main \
   --commit-hash "$(git rev-parse HEAD)" --commit-dirty=false
 ```
 
 ## After
 
-Open all six pages on the public address and repeat step 4. Compare one
-frame per page with the local frame.
+Repeat step 5 on **https://snapfzz.com**. A `pages.dev` address is no evidence.
+Look at one screenshot of /world from that address before you report a
+deployment.
 
 ## Rollback
 
-`wrangler pages deployment list --project-name snapfzz-physz` lists earlier
-deployments. Each keeps its own address. Roll back in the dashboard or deploy
-again from the previous commit.
+`wrangler pages deployment list --project-name snapfzz-landing-page` lists
+earlier deployments. Roll back in the dashboard or deploy again from the
+previous commits.

@@ -377,8 +377,12 @@ try {
 		});
 	});
 	await page.reload();
+	// The page opens after its first frame, so drive frames until then.
 	await page.waitForFunction(
-		() => document.querySelector("#live")?.textContent === "PAUSED",
+		() => {
+			(window as unknown as { driveFrame: (ms: number) => void }).driveFrame(0);
+			return !("loading" in document.body.dataset);
+		},
 		null,
 		{ polling: 50 },
 	);

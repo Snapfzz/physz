@@ -93,7 +93,83 @@ canvas {
 	transition: opacity 0.4s ease-in-out;
 }
 [data-loading] canvas {
+	opacity: 0 !important;
+}
+/* The still stands in for the scene only while it loads. */
+body:not([data-loading]) article {
+	background-image: none;
+}
+/* Loading: what runs, how much has arrived, and a way out when it fails. */
+#loading {
+	grid-area: 1 / 1 / -1 / -1;
+	place-self: center;
+	z-index: 1;
+	width: min(100% - 2 * var(--edge), 320px);
+	padding: 18px 20px;
+	transition:
+		opacity 0.25s var(--smooth),
+		scale 0.25s var(--smooth);
+}
+body:not([data-loading]) #loading {
 	opacity: 0;
+	scale: 0.97;
+	pointer-events: none;
+}
+#progress {
+	font-size: 17px;
+	font-weight: 640;
+}
+.bar {
+	position: relative;
+	height: 6px;
+	margin: 12px 0 8px;
+	border-radius: 3px;
+	background: var(--softer);
+	overflow: hidden;
+}
+/* Transform only, so the sweep keeps moving while the main thread compiles. */
+.bar i {
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: 40%;
+	border-radius: inherit;
+	background: var(--ink);
+	animation: sweep 1.4s ease-in-out infinite;
+}
+.bar.known i {
+	width: 100%;
+	transform: scaleX(var(--value, 0));
+	transform-origin: left;
+	transition: transform 0.4s var(--smooth);
+	animation: none;
+}
+@keyframes sweep {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+.bytes {
+	min-height: 1.45em;
+	color: var(--quiet);
+	font-size: 14px;
+}
+#retry,
+[data-loading="failed"] :is(#progress, .bar, .bytes) {
+	display: none;
+}
+[data-loading="failed"] #retry {
+	display: block;
+	margin-top: 14px;
+}
+[data-loading="failed"] #loading [role="alert"] {
+	margin: 0;
+}
+/* Controls wait for the first frame. */
+.plate[inert] > * {
+	opacity: 0.45;
 }
 :where(.plate) {
 	position: relative;
@@ -844,7 +920,8 @@ dialog h2 {
 	main {
 		grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
 	}
-	article {
+	article,
+	#loading {
 		grid-area: 2 / 1 / 4 / 2;
 	}
 	header {

@@ -14,4 +14,13 @@ Applies to [chrome.css](../../packages/playground/chrome.css),
 - "Cannot find module '@snapfzz/physz'" in a fresh checkout means missing
   workspace links. Run `bun install --frozen-lockfile`.
 
+- Every page opens through [loading.ts](../../packages/playground/loading.ts).
+  Fetch files with `asset`, call `step` before the first draw and `shown` after
+  it. `data-loading` leaves the body only once the GPU has finished a frame.
+- `shown` needs animation frames. A check that pauses Playwright's clock or
+  replaces `requestAnimationFrame` must drive frames until `data-loading` is
+  gone, otherwise it times out. Hidden tabs wait in the same way.
+- `build.ts` writes the byte total for the bar. The offline files embed their
+  assets, so there the bar shows no total.
+
 See [photographic pages](photoreal-pages.md) for the scene itself.

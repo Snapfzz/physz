@@ -86,6 +86,9 @@ const style = `<style>${await Bun.file(`${dir}/chrome.css`).text()}${pages
 const chrome = `<script type="module">${await bundle("chrome")}</script>`;
 const close =
 	'<div class="brand"><span>Details</span><button id="close">Close</button></div>';
+// Plain HTML, so it shows before any script arrives. loading.ts drives it.
+const loading = (bytes: number) =>
+	`<div id="loading" class="plate" data-bytes="${bytes}"><p id="progress" role="status">Loading the program</p><div class="bar" role="progressbar" aria-labelledby="progress"><i></i></div><p class="bytes" aria-hidden="true"></p><p role="alert"></p><button id="retry">Try again</button></div>`;
 const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="https://github.com/Snapfzz/physz">Source code</a>, Apache-2.0.</p>${packages}<p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
 for (const [name, entry, template] of pages) {
 	const scenes = `<div class="brand"><strong>PhysZ <small>${version}</small></strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
@@ -113,6 +116,7 @@ for (const [name, entry, template] of pages) {
 	const grown = await tree.exists();
 	const inlined = new Map<string, string>();
 	const linked = new Map<string, string>();
+	let bytes = 0;
 	if (name === "world" && !grown) {
 		inlined.set("tripo:birch", "");
 		linked.set("tripo:birch", "");
@@ -134,7 +138,8 @@ for (const [name, entry, template] of pages) {
 			kind === "tripo"
 				? tree
 				: Bun.file(`${dir}/${kind === "plate" ? `${id}.png` : path}`);
-		const bytes = await from.bytes();
+		const file = await from.bytes();
+		if (source.includes(token)) bytes += file.length;
 		const type = {
 			glb: "model/gltf-binary",
 			webp: "image/webp",
@@ -143,12 +148,12 @@ for (const [name, entry, template] of pages) {
 		}[path.split(".")[1]];
 		inlined.set(
 			token,
-			`data:${type ?? "application/octet-stream"};base64,${Buffer.from(bytes).toString("base64")}`,
+			`data:${type ?? "application/octet-stream"};base64,${Buffer.from(file).toString("base64")}`,
 		);
 		linked.set(token, path);
-		site[path] = bytes;
+		site[path] = file;
 	}
-	const fill = (urls: Map<string, string>) => {
+	const fill = (urls: Map<string, string>, bytes = 0) => {
 		let code = source;
 		let look = style;
 		for (const [token, url] of urls) {
@@ -157,6 +162,9 @@ for (const [name, entry, template] of pages) {
 		}
 		return page
 			.replace("<!-- chrome -->", () => look)
+			.replace("<article", '<article aria-busy="true"')
+			.replace("</article>", `</article>${loading(bytes)}`)
+			.replace(/class="plate (tools|dock)"/g, "$& inert")
 			.replace(
 				"<!-- app -->",
 				() =>
@@ -171,7 +179,7 @@ for (const [name, entry, template] of pages) {
 		html.replace(download, "").replace(packages, ""),
 	);
 	// The hosted copy loads shared files once.
-	site[`${name}.html`] = encode(fill(linked));
+	site[`${name}.html`] = encode(fill(linked, bytes));
 	console.log(`Open dist/${name}.html`);
 }
 archive["index.html"] = encode(

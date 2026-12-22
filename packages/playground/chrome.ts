@@ -22,8 +22,10 @@ function failed() {
 	const alert = document.querySelector("[role=alert]")!;
 	alert.textContent ||=
 		"The scene could not start. Check that WebGL 2 and hardware acceleration are on, then reload.";
+	document.body.dataset.loading = "failed";
 	const live = document.getElementById("live");
 	if (live) live.textContent = "NOT RUNNING";
 }
+document.getElementById("retry")!.onclick = () => location.reload();
 window.addEventListener("error", failed);
 window.addEventListener("unhandledrejection", failed);

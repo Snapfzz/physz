@@ -13,6 +13,7 @@ import {
 	saplings,
 	turf,
 } from "./flora.ts";
+import { shown, step } from "./loading.ts";
 import { model, trail } from "./models.ts";
 import * as scan from "./scans.ts";
 import {
@@ -452,7 +453,7 @@ function size() {
 size();
 new ResizeObserver(size).observe(canvas);
 ready();
-delete document.body.dataset.loading;
+await step("Compiling shaders");
 renderer.setAnimationLoop(() => {
 	if (document.hidden) return;
 	const now = performance.now();
@@ -502,3 +503,4 @@ renderer.setAnimationLoop(() => {
 	}
 	film.render();
 });
+await shown();

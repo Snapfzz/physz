@@ -5,6 +5,7 @@ import { audit } from "./audit.ts";
 import { drape, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { presentBed } from "./guided-bed.ts";
+import { step as phase, shown } from "./loading.ts";
 import { model, trail } from "./models.ts";
 import { table } from "./splash.ts";
 import { hide } from "./surfaces.ts";
@@ -405,6 +406,7 @@ function view() {
 ui("view").onchange = view;
 let debt = 0;
 const auto = playing;
+await phase("Compiling shaders");
 reset();
 playing = auto;
 status();
@@ -455,7 +457,7 @@ renderer.setAnimationLoop((now) => {
 		present();
 	}
 });
-delete document.body.dataset.loading;
+await shown();
 audit(() => {
 	if (playing) ui("play").click();
 });

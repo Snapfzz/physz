@@ -38,8 +38,12 @@ try {
 			});
 		});
 		await page.goto(pathToFileURL(resolve("dist/" + demo + ".html")).href);
+		// The page opens after its first frame, so drive frames until then.
 		await page.waitForFunction(
-			() => !document.querySelector<HTMLButtonElement>("#action")?.disabled,
+			() => {
+				Reflect.get(window, "frame")(0);
+				return !("loading" in document.body.dataset);
+			},
 			undefined,
 			{ polling: 100, timeout: 10000 },
 		);

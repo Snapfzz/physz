@@ -161,6 +161,9 @@ try {
 		await motion.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
 		await motion.clock.pauseAt(new Date("2026-01-01T00:00:05Z"));
 		await motion.goto(pathToFileURL(resolve("dist/elements.html")).href);
+		// The page opens after its first frame, so a paused clock has to run.
+		while (await motion.locator("body[data-loading]").count())
+			await motion.clock.runFor(50);
 		for (const scene of ["fire", "water"]) {
 			await motion.evaluate((id: string) => {
 				document.getElementById(id)!.click();

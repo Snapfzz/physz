@@ -9,21 +9,27 @@ import {
 	WebGLRenderer,
 } from "three";
 import shader from "./elements.glsl" with { type: "text" };
+import { asset } from "./loading.ts";
 
 const canvas = document.querySelector("canvas")!;
 const context = canvas.getContext("webgl2", { alpha: false, antialias: false });
 if (!context) {
-	document.getElementById("message")!.textContent =
+	document.querySelector("[role=alert]")!.textContent =
 		"WebGL 2 is required. Enable hardware acceleration or use another browser.";
 	throw Error("No WebGL 2 context");
 }
 const renderer = new WebGLRenderer({ canvas, context });
 const scene = new Scene();
 const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const loader = new TextureLoader();
+const plate = (url: string) =>
+	asset(url, (local) => new TextureLoader().loadAsync(local));
+const [embers, alpine] = await Promise.all([
+	plate("plate:embers"),
+	plate("plate:alpine"),
+]);
 const uniforms = {
-	embers: { value: loader.load("plate:embers", paint) },
-	alpine: { value: loader.load("plate:alpine", paint) },
+	embers: { value: embers },
+	alpine: { value: alpine },
 	camp: { value: false },
 	resolution: { value: new Vector2() },
 	t: { value: 0 },

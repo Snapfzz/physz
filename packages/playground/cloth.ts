@@ -16,6 +16,7 @@ import * as T from "three";
 import { denimSheet, drape, hem, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { instances, turf } from "./flora.ts";
+import { type Body, dressed, gown, rows, spacing, standM, turned, yawAt } from "./gown.ts";
 import { model } from "./models.ts";
 import { alps, denim, grass, leather, timber } from "./scans.ts";
 import {
@@ -40,12 +41,13 @@ renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(40, 1, 0.03, 3000);
 const film = develop(renderer, scene, camera);
-const [scans, day, tufts, blades] = await Promise.all([
+const [scans, day, tufts, blades, figure] = await Promise.all([
 	loadScans({ denim, grass, leather, timber }),
 	// Turned so the sun rakes across the weave.
 	photograph(renderer, { ...alps, turn: 0.9 }),
 	model("asset:grass.glb"),
 	image("asset:blades-alpha.webp"),
+	model("asset:mannequin.glb"),
 ]);
 scene.environment = day.environment;
 scene.environmentRotation.y = day.turn;
@@ -67,6 +69,8 @@ Object.assign(light.shadow.camera, {
 });
 light.shadow.normalBias = 0.006;
 scene.add(day.sky, light);
+const [rack, stand] = [new T.Group(), new T.Group()];
+scene.add(rack, stand);
 {
 	const field = new T.PlaneGeometry(120, 120).rotateX(-Math.PI / 2);
 	const splat = new Float32Array(16);
@@ -85,12 +89,28 @@ scene.add(day.sky, light);
 		const piece = new T.Mesh(new T.BoxGeometry(w, h, w), wood);
 		piece.position.set(x, y, 0);
 		piece.castShadow = piece.receiveShadow = true;
-		scene.add(piece);
+		rack.add(piece);
 		return piece;
 	};
 	for (const x of [-0.95, 0.95]) beam(x, 0.86, 0.1, 1.96);
 	beam(0, 1.88, 0.11, 2.15).rotation.z = Math.PI / 2;
 	scene.add(ground);
+	const table = new T.Mesh(
+		new T.CylinderGeometry(0.46, 0.46, standM - 0.012, 96),
+		wood,
+	);
+	table.position.y = (standM - 0.012) / 2;
+	const body = figure.children[0] as T.Mesh;
+	body.geometry.computeVertexNormals();
+	body.material = new T.MeshPhysicalMaterial({
+		color: 0xd9d2c6,
+		roughness: 0.42,
+		clearcoat: 0.25,
+		clearcoatRoughness: 0.35,
+	});
+	figure.position.y = standM - 0.012;
+	table.castShadow = table.receiveShadow = true;
+	stand.add(table, figure);
 	let seed = 11;
 	const random = () => {
 		seed = (seed * 16807) % 2147483647;
@@ -153,6 +173,7 @@ const ball = new T.Mesh(
 );
 ball.castShadow = ball.receiveShadow = true;
 scene.add(cloth, ball);
+const body = figure.children[0].userData as Body;
 let world: Application;
 new ResizeObserver(() => {
 	const w = canvas.clientWidth,
@@ -161,20 +182,26 @@ new ResizeObserver(() => {
 	renderer.setSize(w, h, false);
 	film.setSize(w, h);
 	camera.aspect = w / h;
-	camera.position.set(1.18, 1.34, Math.max(2.56, 2.4 / camera.aspect));
-	camera.lookAt(0, 1, 0);
-	camera.updateProjectionMatrix();
+	aim();
 	film.render(world?.readState().tick);
 }).observe(canvas);
+function aim() {
+	const near = shape === "gown" ? 3.1 : 2.56;
+	camera.position.set(1.18, 1.34, Math.max(near, 2.4 / camera.aspect));
+	camera.lookAt(0, shape === "gown" ? 0.9 : 1, 0);
+	camera.updateProjectionMatrix();
+}
 let spec: Pattern,
+	bodice: Pose["pins"] = [],
+	shape = "",
 	playing = false,
 	wet = false,
 	record: Pose[] = [],
 	replaying = false,
 	prior = performance.now(),
 	accumulator = 0;
-function show(frame: Frame, pose?: Pose) {
-	const s = frame.state.cloth as {
+function show(state: Frame, pose?: Pose) {
+	const s = state.state.cloth as {
 		positions: Pose["pins"];
 		maxStrain: number;
 		wetKg: number;
@@ -189,14 +216,18 @@ function show(frame: Frame, pose?: Pose) {
 	attribute.needsUpdate = true;
 	cloth.geometry.computeVertexNormals();
 	cloth.geometry.computeBoundingSphere();
-	garment!.update(s.positions);
+	stand.rotation.y = shape === "gown" ? yawAt(state.tick) : 0;
+	garment!.update([
+		...bodice.map((p) => turned(p, stand.rotation.y)),
+		...s.positions,
+	]);
 	ball.visible = !!pose?.sphere;
 	if (pose?.sphere) {
 		ball.position.set(...pose.sphere.center);
 		ball.scale.setScalar(pose.sphere.radiusM);
 	}
 	label("count", String(s.positions.length));
-	label("tick", "TICK " + frame.tick);
+	label("tick", "TICK " + state.tick);
 	label("strain", (100 * s.maxStrain).toFixed(1) + "%");
 	label("mass", (1000 * s.wetKg).toFixed(1) + " g");
 	label(
@@ -224,14 +255,24 @@ function reset(replay = false) {
 	accumulator = 0;
 	if (!replay) record = [];
 	const fabric = ui("material").value as Fabric;
-	const moving = ui("pattern").value === "cape";
-	spec = moving ? cape(fabric) : panel(13, 15, fabric);
-	if (ui("pins").value === "Left only") spec.pins = [0];
-	if (ui("pins").value === "Top edge")
+	shape = ui("pattern").value;
+	const moving = shape === "cape";
+	const worn = shape === "gown";
+	bodice = [];
+	if (worn) ({ bodice, ...spec } = gown(body, fabric, +ui("gravity").value));
+	else spec = moving ? cape(fabric) : panel(13, 15, fabric);
+	rack.visible = !worn;
+	stand.visible = ui("pins").disabled = worn;
+	aim();
+	if (!worn && ui("pins").value === "Left only") spec.pins = [0];
+	if (!worn && ui("pins").value === "Top edge")
 		spec.pins = spec.positions.flatMap((p, i) => (p[1] === 1.6 ? [i] : []));
 	spec.gravityMps2 = +ui("gravity").value;
 	label("acceleration", spec.gravityMps2 + " m/s²");
-	label("title", moving ? "Moving cape" : "Hanging panel");
+	label(
+		"title",
+		worn ? "Gown on a turntable" : moving ? "Moving cape" : "Hanging panel",
+	);
 	world?.dispose();
 	world = createApplication(60, [fabricSystem(spec)]);
 	cloth.geometry.dispose();
@@ -247,7 +288,18 @@ function reset(replay = false) {
 			if (o instanceof T.Mesh) o.geometry.dispose();
 		});
 	}
-	garment = drape(looks[fabric], moving ? [7, 7] : [13], 15, spec.pins, 1.825);
+	garment = worn
+		? drape(
+				looks[fabric],
+				[body.bodice[0].points.length],
+				body.bodice.length - 1 + rows,
+				[],
+				0,
+				1,
+				spacing,
+				true,
+			)
+		: drape(looks[fabric], moving ? [7, 7] : [13], 15, spec.pins, 1.825);
 	garment.mesh.visible = !ui("wire").checked;
 	scene.add(garment.mesh);
 	show(world.readState());
@@ -262,8 +314,9 @@ function step(present = true) {
 	const moving = ui("pattern").value === "cape";
 	const yaw = moving ? 0.55 * Math.sin(i / 55) : 0;
 	const dx = moving ? 0.2 * Math.sin(i / 80) : 0;
+	const windMps: Pose["windMps"] = [0, 0, +ui("wind").value];
 	const pose: Pose = record[i] ?? {
-		windMps: [0, 0, +ui("wind").value],
+		windMps,
 		pins: spec.pins.map((j) => {
 			const [x, y, z] = spec.positions[j];
 			return [
@@ -273,6 +326,7 @@ function step(present = true) {
 			];
 		}),
 		sphere: { center: [dx, 1.08, -0.17], radiusM: 0.24 },
+		...(shape === "gown" ? dressed(body, spec, yawAt(i + 1), windMps) : {}),
 		...(wet ? { exposure: { rainKg: 0.02, heatJ: 0 } } : {}),
 	};
 	wet = false;

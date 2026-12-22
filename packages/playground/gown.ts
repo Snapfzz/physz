@@ -1,0 +1,78 @@
+import type { Fabric, Limb, Pattern, Pose } from "@snapfzz/physz/cloth.js";
+
+type Vec = [number, number, number];
+/** What `bake-body.ts` stores beside the mannequin mesh. */
+export type Body = {
+	bodice: { y: number; points: [number, number][] }[];
+	limbs: Limb[];
+};
+export const rows = 28;
+export const spacing = 0.038;
+/** Turntable height under the feet. */
+export const standM = 0.06;
+
+/** Half-circle skirt: the cone rises 30 degrees from the waist seam. */
+export function gown(
+	body: Body,
+	fabric: Fabric,
+	gravityMps2: number,
+): Pattern & { bodice: Vec[] } {
+	const waist = body.bodice.at(-1)!;
+	const n = waist.points.length;
+	const positions = Array.from({ length: rows * n }, (_, i): Vec => {
+		const [x, z] = waist.points[i % n];
+		const down = Math.floor(i / n) * spacing;
+		const out = 1 + (0.5 * down) / Math.hypot(x, z);
+		return [x * out, standM + waist.y - down * Math.cos(Math.PI / 6), z * out];
+	});
+	const triangles: Vec[] = [];
+	for (let j = 0; j + 1 < rows; j++)
+		for (let i = 0; i < n; i++) {
+			const [a, b] = [j * n + i, j * n + ((i + 1) % n)];
+			triangles.push([a, a + n, b], [b, a + n, b + n]);
+		}
+	return {
+		positions,
+		triangles,
+		pins: waist.points.map((_, i) => i),
+		seams: [],
+		fabric,
+		gravityMps2,
+		thicknessM: 0.004,
+		substeps: 3,
+		// Boned and fitted, so it moves with the body instead of being solved.
+		bodice: body.bodice
+			.slice(0, -1)
+			.flatMap(({ y, points }) => points.map(([x, z]): Vec => [x, standM + y, z])),
+	};
+}
+export const turned = ([x, y, z]: Vec, yaw: number): Vec => [
+	x * Math.cos(yaw) + z * Math.sin(yaw),
+	y,
+	z * Math.cos(yaw) - x * Math.sin(yaw),
+];
+/** Host input: one full turn over 2.4 s, then 3.6 s of rest. */
+export function yawAt(tick: number) {
+	const seconds = Math.max(0, tick / 60 - 2.5);
+	const t = Math.min(1, (seconds % 6) / 2.4);
+	return 2 * Math.PI * (Math.floor(seconds / 6) + t * t * (3 - 2 * t));
+}
+export function dressed(
+	body: Body,
+	spec: Pattern,
+	yaw: number,
+	windMps: Vec,
+): Pose {
+	const place = ([x, y, z]: Vec) => turned([x, y + standM, z], yaw);
+	return {
+		windMps,
+		sphere: null,
+		pins: spec.pins.map((i) => turned(spec.positions[i], yaw)),
+		limbs: body.limbs.map(({ from, to, radiusM: [a, b] }) => ({
+			from: place(from),
+			to: place(to),
+			// Clear of the skin by more than the bow of one mesh edge.
+			radiusM: [a + 0.006, b + 0.006],
+		})),
+	};
+}

@@ -1,10 +1,12 @@
 import * as T from "three";
 import { sheet } from "./surfaces.ts";
 
-// Uniform Catmull-Rom weights through committed vertices, clamped at the hems.
-function weights(rows: number, fine: number) {
-	return Array.from({ length: (rows - 1) * fine + 1 }, (_, i) => {
-		const at = Math.min(Math.floor(i / fine), rows - 2),
+// Uniform Catmull-Rom weights through committed vertices, clamped at the hems
+// or wrapped around a closed tube.
+function weights(rows: number, fine: number, closed = false) {
+	const spans = closed ? rows : rows - 1;
+	return Array.from({ length: spans * fine + 1 }, (_, i) => {
+		const at = Math.min(Math.floor(i / fine), spans - 1),
 			t = i / fine - at;
 		const list = [
 			[-1, (-t + 2 * t ** 2 - t ** 3) / 2],
@@ -13,7 +15,13 @@ function weights(rows: number, fine: number) {
 			[2, (-(t ** 2) + t ** 3) / 2],
 		];
 		return list.map(
-			([k, w]) => [Math.max(0, Math.min(rows - 1, at + k)), w] as const,
+			([k, w]) =>
+				[
+					closed
+						? (at + k + rows) % rows
+						: Math.max(0, Math.min(rows - 1, at + k)),
+					w,
+				] as const,
 		);
 	});
 }
@@ -74,13 +82,14 @@ export function drape(
 	beamM = 1.8,
 	gathered = 1,
 	spacingM = 0.09,
+	closed = false,
 ) {
-	const fine = spacingM < 0.05 ? 2 : 6;
+	const fine = closed ? 3 : spacingM < 0.05 ? 2 : 6;
 	const down = weights(rows, fine);
 	const group = new T.Group();
 	let first = 0;
 	const panels = columns.map((n) => {
-		const across = weights(n, fine);
+		const across = weights(n, fine, closed);
 		const geometry = new T.PlaneGeometry(
 			1,
 			1,
@@ -93,10 +102,14 @@ export function drape(
 		for (let i = 0; i < uv.count; i++) {
 			uv.setXY(
 				i,
-				((i % across.length) * spacingM * 2) / fine,
+				// A tube has no side hems, so it starts far from either edge.
+				((i % across.length) * spacingM * 2) / fine + (closed ? 2 : 0),
 				(Math.floor(i / across.length) * spacingM * 2) / fine,
 			);
-			extent.set([(n - 1) * spacingM, (rows - 1) * spacingM], 2 * i);
+			extent.set(
+				[closed ? 1e3 : (n - 1) * spacingM, (rows - 1) * spacingM],
+				2 * i,
+			);
 		}
 		geometry.setAttribute("size", new T.BufferAttribute(extent, 2));
 		const mesh = new T.Mesh(geometry, material);
@@ -153,6 +166,16 @@ export function drape(
 							out[3 * j * wide + i] += v * half[3 * r * wide + i];
 				position.needsUpdate = true;
 				geometry.computeVertexNormals();
+				if (!closed) continue;
+				// Both sides of the joining column share one normal.
+				const { normal } = geometry.attributes;
+				const [a, b] = [new T.Vector3(), new T.Vector3()];
+				for (let i = 0; i < normal.count; i += wide) {
+					const j = i + wide - 1;
+					a.fromBufferAttribute(normal, i);
+					a.add(b.fromBufferAttribute(normal, j)).normalize();
+					normal.setXYZ(i, a.x, a.y, a.z).setXYZ(j, a.x, a.y, a.z);
+				}
 			}
 		},
 	};

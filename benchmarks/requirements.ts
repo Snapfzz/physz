@@ -105,6 +105,12 @@ const table = read("PLAN.md").split(
 assert.equal(table.length, 2);
 const procedures = table[1].trim().split("\n\n")[0].split("\n").slice(1);
 verifyProcedures(procedures, new Set(graph.keys()));
+const verdicts = read("PLAN.md").split("| Verdict | Features | Basis or gap |");
+assert.equal(verdicts.length, 2);
+const states = verdicts[1].trim().split("\n\n")[0].split("\n").slice(1);
+for (const row of states)
+	assert.match(row, /^\| (Passed|Failed|Unresolved)\b/, row);
+verifyProcedures(states, new Set(graph.keys()));
 console.log(
 	procedures.length,
 	"acceptance procedures cover",

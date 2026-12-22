@@ -33,7 +33,7 @@ A practical test of this vision is whether a host can exchange a contact provide
 
 ## Current engineering scope
 
-F07–F15 establish the [thermal reference](FOUNDATIONS.md#completion-record). F16–F24 exercise host boundaries through Godot. F25 requires a packaged Unreal player. F26 and F27 provide connectivity and direct scene assessment. The shared application runtime now drives both mechanics demos. F65–F70 implement the [portable world subset](WORLD-ENTITY.md#portable-description-v2). F71–F73 run storage and passive observations through the application runtime. The portable decoder currently accepts free flight and thermal pairs. Assessment remains clock-free.
+F07–F15 establish the [thermal reference](FOUNDATIONS.md#completion-record). F16–F24 exercise host boundaries through Godot. F25 requires a packaged Unreal player. F26 and F27 provide connectivity and direct scene assessment. The shared application runtime now drives both mechanics demos. F65–F70 implement the [portable world subset](WORLD-ENTITY.md#portable-description-v2). F71–F73 run storage and passive observations through the application runtime. The portable decoder accepts free flight, thermal pairs and sphere contacts, with optional parcel ledgers, regions, pressure, solar targets, stands and terrain. It runs in TypeScript. Assessment remains clock-free.
 
 ## Framework hardening
 
@@ -42,9 +42,9 @@ Owner: PhysZ maintainers. Implementation bdd6a13 and lifecycle checks d77e36a. S
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
 | F55 | Compose isolated physics applications | F08,F13 | APP-1 | Two worlds, malformed factory results, failed construction, [reset subscriptions, nested disposal and aggregated teardown errors](../../benchmarks/framework.ts) |
-| F56 | Inject replaceable providers | F55 | APP-2 | [Dependency snapshot on reset](../../benchmarks/framework.ts) · missing, duplicate and cyclic dependency rejection · [Rust scheduler](../../packages/core/src/modules.rs) · 256-provider chain and cycle in [WASM](../../benchmarks/framework.ts) and [C](../../benchmarks/native.c) |
+| F56 | Inject replaceable providers | F55 | APP-2 | [Dependency snapshot on reset](../../benchmarks/framework.ts) · missing, duplicate and cyclic dependency rejection · [Rust scheduler](../../packages/core/src/modules.rs) · 256-provider chain and cycle in [WASM](../../benchmarks/framework.ts) and [C](../../benchmarks/native.c) · [contact provider swap](../../benchmarks/fixtures/contact-heat-v1.txt) |
 | F57 | Resolve versioned material profiles | F56 | APP-3 | [Sand and padding limits](../../benchmarks/fixtures/material-v1.txt) across Rust, WASM and C · [custom resolver isolation](../../benchmarks/framework.ts) |
-| F58 | Schedule a physics pipeline | F55,F56 | APP-4, HEAT-2 | [Same-tick contact and heat](../../benchmarks/contact-heat.ts), [command routing, replay and invalid data rollback](../../benchmarks/framework.ts), loads, contacts, deformation, committed events |
+| F58 | Schedule a physics pipeline | F55,F56 | APP-4, HEAT-2 | [Rust tick transaction](../../benchmarks/fixtures/pipeline-v1.txt) across Rust, WASM and C, [Same-tick contact and heat](../../benchmarks/contact-heat.ts), [command routing, replay and invalid data rollback](../../benchmarks/framework.ts), loads, contacts, deformation, committed events |
 | F59 | Register independent plugins | F58 | APP-5 | External consumer composes thermal and mechanics providers · [Dependency isolation and nested event rejection](../../benchmarks/framework.ts) |
 | F60 | Run without graphics | F59 | APP-6 | [Headless and interactive equivalence](../../benchmarks/framework.ts) at 30, 60 and 120 fps and equal commit boundaries on mid-batch failure |
 | F61 | Replay inputs across domains | F58 | APP-7 | [Bounded replay](../../benchmarks/fixtures/replay-driver-v1.txt), [tick-zero recording and migration](GETTING-STARTED.md#application-recordings), first divergent tick and [observer mutation, injected commands and cleanup failures](../../benchmarks/framework.ts) |
@@ -74,7 +74,7 @@ A host supplies a loop, a finite replay or a single structured claim. Only simul
 
 Run `node benchmarks/requirements.ts` from the repository root to verify requirement coverage, dependency order and local document targets and linked sections. This checks the structure of the plan. Runtime verification is separate.
 
-The tables decompose each feature set into independently reviewable outcomes. IDs are stable. Each row names its prerequisites, requirement group and exit evidence. Done means implemented within the stated boundary. Planned means no completion claim. The workspace version identifies the repository snapshot. Establish package availability independently under LAB-11 and release readiness under REL-1.
+The tables decompose each feature set into independently reviewable outcomes. IDs are stable. Each row names its prerequisites, requirement group and exit evidence. Status words in a row describe its cited evidence. The [verdict table](#verdicts-at-72bbbfd) gives the current result for every feature. The workspace version identifies the repository snapshot. Establish package availability independently under LAB-11 and release readiness under REL-1.
 
 ## Foundation and measurement
 
@@ -271,10 +271,30 @@ Apply [ADR-005](../adrs/ADR-005-rust-ownership.md) to every shared capability. E
 
 1. F66–F68. Move mass, inertia and thermal derivations into Rust. Exercise identical valid and invalid inputs through Rust, WASM and C.
 2. F55–F62 and F69–F70. Reuse Rust clock and module resolution. Move authoritative state, transactions, scheduling and replay behind the bindings.
-3. F27–F40, F47–F54 and F71–F73. Move shared rules and solvers into Rust by domain. Preserve independent reference cases and host-owned evidence selection.
+3. F27–F40, F47–F54 and F71–F73. Move shared rules and solvers into Rust by domain. Preserve independent reference cases and host-owned evidence selection. F27–F31 and F33–F40 have not started.
 4. F14–F25 and F41–F46. Verify each advertised host against the migrated paths. Remove duplicate production calculations only after matching results and error behavior.
 
 ## Remaining acceptance work
+
+### Verdicts at 72bbbfd
+
+Checked on 2026-12-22 on gumpbox-dev, macOS arm64, using the [SRS verdict rules](SRS.md#verification-record). Passed covers the local engineering checks only. The [model inventory](MODELS.md) still has 15 of its groups awaiting scientific review, so no row here is accepted for release. A failed gate takes precedence over other evidence in the same feature.
+
+| Verdict | Features | Basis or gap |
+|---|---|---|
+| Passed | F01–F15, F20–F24, F26, F32, F42–F45, F51, F55–F74, F85, F89 | `bun run check`, `bun run native`, `bun run parity`, `bun run visual`, `bun run unity`, `bun run godot` and solver parity. Unity 6000.3.29f1 and Godot 4.4.1 ran as exported players |
+| Failed: distribution | F18–F19 | The five thermal files exceed the 15% gzip growth limit, which stops `bun run candidate`. Offline installation and reinstallation pass |
+| Failed: water | F41 | water@1 misses the 80–100 °C limit in Rust, TypeScript and the SDK. water@2 passes |
+| Failed: radiation | F80, F84 | dra173, dra180 and gwn173 exceed the bias limit |
+| Failed: erosion | F96 | Outlet volume, export and peak lowering fail refinement at 60 and 120 Hz |
+| Failed: review | F87 | 15 open groups in the current quarter, none overdue |
+| Unresolved: no Rust owner | F27–F31, F33–F40 | Rules run only in [scene.ts](../../packages/sdk/scene.ts), [evidence.ts](../../packages/sdk/evidence.ts) and [environment.ts](../../packages/sdk/environment.ts). Their local checks pass. C and engine hosts cannot call them. F30 and F31 also need independent labels |
+| Unresolved: cloth | F47–F50, F52–F54 | TypeScript builds constraints and runs the contact loop. Mesh convergence, default cape clipping and calibrated material data remain open |
+| Unresolved: hosts and review | F16–F17, F25, F46, F88, F90–F92 | Separate consumer hosts and the deployed archive were not rerun. Packaged Unreal, physical GPU, realism review and a stable release are missing |
+| Unresolved: scale and coupling | F75–F79, F81–F83, F86 | Dynamic exchanges, larger than memory runs, impact, the 120 Hz contact budget and field measurements remain open |
+| Unresolved: weather and fields | F93–F95, F97–F101 | Calibration, visible arrivals, open-system entropy and adapter restoration remain open |
+
+### Acceptance procedures
 
 PhysZ maintainers own the engineering checks below. Each row extends the existing feature and its SRS conditions. Record independent review separately from the implementing commit. A missing input keeps the affected claim incomplete.
 

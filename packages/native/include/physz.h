@@ -354,6 +354,31 @@ PhysZStatus physz_v1_flame(const double *input, uint32_t length, double *out, ui
    heights over the spout m. Output steam kg/s, then the seven values of physz_v1_flame per height,
    with the extinction of the water that condenses. */
 PhysZStatus physz_v1_steam(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Rain on a wood fire. Heat the dry fire puts into a pot W, the share of its
+   release that this is (0..1], radius of the bed m, rain in this step kg/m2,
+   wetness and glow from the last step (0..1), seconds. Output released W, heat
+   into the pot W, pot heat the embers alone stand for W, wetness, glow, water
+   boiled off kg and the part of it that condenses into view kg. At wetness 1
+   the flames are out. To light the fire again pass wetness 0 and glow 1. */
+PhysZStatus physz_v1_hearth(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* One raindrop on a thin film at 20 C. Diameter mm (1..3), film depth m (up to one
+   diameter), gravity, wind x and z m/s, duration s, time count (2..256). Output fall
+   speed, drift along x and z per metre of fall, splash number, its threshold, then
+   per time: ring radius m, distance and height m of the thrown beads (-1 if none).
+   Bead launch is an estimate. */
+PhysZStatus physz_v1_patter(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Rain mm/h, then distances m. Output extinction 1/m, then the share of the view
+   lost at each distance. */
+PhysZStatus physz_v1_haze(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Rows of film depth m, water held, what holds it, how much that holds per unit.
+   Output per row: how wet the surface looks and the share under standing water. */
+PhysZStatus physz_v1_gloss(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Temperature that gives red the value 1, then temperatures K (200..3000). Output
+   red, green and blue thermal radiance for each. */
+PhysZStatus physz_v1_incandescence(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Round vessel radius m, water kg, temperature C (0..100). Output depth m and
+   density kg/m3. */
+PhysZStatus physz_v1_pour(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Cell pitch, soil depth (m), porosity, then (bed, film m3, pore m3) triples.
    Output mean film depth (m) and saturation, then film depth, saturation and
    water surface elevation (m) per cell. */
@@ -393,7 +418,8 @@ PhysZStatus physz_v1_overtopping(const double *input, uint32_t length, uint32_t 
 PhysZStatus physz_v1_sound(uint32_t model, uint32_t yes, uint32_t no, uint32_t out[2]);
 /* Exact revision without its terminator: loose@1, packed@1 (restitution, friction,
    rolling, stopping m/s2), leather@1 (spring, damping), shot-put@1 (kg, radius,
-   release height). Illustrative values, not measured materials. */
+   release height), campfire@1 (share of heat into a pot, radiated share, smoke
+   kg/J, its extinction m2/kg). Illustrative values, not measured materials. */
 PhysZStatus physz_v1_material(const uint8_t *profile, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);

@@ -5,8 +5,11 @@
 // state from the previous one. Both once hid a whole environment in a page.
 // `// host input: <reason>` on the previous line admits one line that builds an
 // input or checks a declaration. Every admission is printed for review.
-// shortcut: quantities named without a unit and clock seconds pass, review
-// those by eye.
+// A page may combine lengths to draw, and format a value for a label. Any other
+// quantity that it combines, scales or squares is physics. In shader strings it
+// rejects free fall, known constants and radiation from a temperature.
+// shortcut: quantities named without a unit and clock seconds pass, and so do
+// other laws in a shader. Review those by eye.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,6 +41,20 @@ const priorState = (node: ts.Node): boolean =>
 			ts.isIdentifier(node.expression) &&
 			/^(previous|prior)$/.test(node.expression.text) &&
 			node.name.text !== "tick";
+/** Carries more than a length, or a plain mass as in `pot.kg`. */
+const heavy =
+	/([a-z0-9](M3|Kg|KgM[23]|Mps2?|Radps|K|J|N|Ns|Pa|W|MmPerHour|PerS|KgPerS)|^kg)$/;
+/** Free fall, Wien's law and gravity, as they look in GLSL. */
+const shader =
+	/\b(4\.9\d*|9\.8\d*)\s*\*|\b(\w*(?:age|time)|t)\s*\*\s*\2\b|kelvin|\b(23587|26160|30942)\b/i;
+/** `(1000 * x).toFixed(1)` and `Math.round(x * 1000)` only change a unit for a label. */
+const label = (node: ts.Node): boolean =>
+	ts.isParenthesizedExpression(node.parent)
+		? label(node.parent)
+		: (ts.isPropertyAccessExpression(node.parent) &&
+				node.parent.name.text === "toFixed") ||
+			(ts.isCallExpression(node.parent) &&
+				node.parent.expression.getText() === "Math.round");
 const hour = (node: ts.Node) =>
 	ts.isNumericLiteral(node) && [3600, 3600000].includes(Number(node.text));
 
@@ -46,7 +63,12 @@ export function hostPhysics(source: string, strict = true) {
 	const response = source.includes("@snapfzz/physz/application.js")
 		? /^(exp|log|pow|sqrt|cbrt)$/
 		: /^$/;
-	const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest);
+	const file = ts.createSourceFile(
+		"x.ts",
+		source,
+		ts.ScriptTarget.Latest,
+		true,
+	);
 	const found: string[] = [];
 	const admitted = new Set<string>();
 	function note(node: ts.Node, why: string) {
@@ -69,6 +91,14 @@ export function hostPhysics(source: string, strict = true) {
 					quantity(
 						ts.isPrefixUnaryExpression(node) ? node.operand : node.expression,
 					);
+	const name = (node: ts.Node): string =>
+		ts.isIdentifier(node)
+			? node.text
+			: ts.isPropertyAccessExpression(node)
+				? node.name.text
+				: ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node)
+					? name(node.expression)
+					: "";
 	const isText = (node: ts.Node): boolean =>
 		ts.isStringLiteralLike(node) ||
 		ts.isTemplateExpression(node) ||
@@ -80,7 +110,11 @@ export function hostPhysics(source: string, strict = true) {
 			!isText(node) &&
 			(strict
 				? quantity(node.left) || quantity(node.right)
-				: quantity(node.left) && quantity(node.right))
+				: (quantity(node.left) && quantity(node.right)) ||
+					((heavy.test(name(node.left)) || heavy.test(name(node.right))) &&
+						!label(node)) ||
+					(node.operatorToken.kind === K.AsteriskAsteriskToken &&
+						quantity(node.left)))
 		)
 			note(node, "arithmetic on a quantity");
 		if (ts.isBinaryExpression(node) && arithmetic.has(node.operatorToken.kind))
@@ -94,6 +128,13 @@ export function hostPhysics(source: string, strict = true) {
 			(strict ? transcendental : response).test(node.name.text)
 		)
 			note(node, "transcendental math");
+		if (
+			(ts.isStringLiteralLike(node) ||
+				ts.isTemplateHead(node) ||
+				ts.isTemplateMiddleOrTemplateTail(node)) &&
+			shader.test(node.text)
+		)
+			note(node, "physics in a shader: " + shader.exec(node.text)![0]);
 		if (ts.isNumericLiteral(node) && constants.has(Number(node.text)))
 			note(node, "physical constant");
 		ts.forEachChild(node, visit);
@@ -119,6 +160,23 @@ for (const good of [
 	"solve(new Float64Array([areaM2, rainMm]));",
 ])
 	assert.deepEqual(hostPhysics(good), [], good);
+// Pages may draw with lengths, but these slipped into one.
+for (const bad of [
+	"const heat = fire.releasedW * efficiency;",
+	"const dry = { releasedW: 1 }; const potW = heat / share, x = potW / share;",
+	"const areaM2 = Math.PI * bedRadiusM ** 2;",
+	"const waterM3 = kg / 1000;",
+	"const drenched = smoothstep(s.wetKg / s.dryKg, 1, 1.5);",
+	"const glsl = `vec2 c=v*age-vec2(0.,4.9*age*age);`;",
+	"const glsl = `vec3 glow(float kelvin){return exp(a-b/kelvin);}`;",
+])
+	assert(hostPhysics(bad, false).length, "Gate missed " + bad);
+for (const good of [
+	'text("mass", (1000 * s.wetKg).toFixed(1) + " g");',
+	"mesh.position.x = origin.x + radiusM;",
+	"const glsl = `float r=time*.3;`;",
+])
+	assert.deepEqual(hostPhysics(good, false), [], good);
 
 const failures: string[] = [];
 function scan(dir: string, test: (source: string, name: string) => string[]) {
@@ -133,7 +191,6 @@ function scan(dir: string, test: (source: string, name: string) => string[]) {
 scan("packages/sdk", (text, name) =>
 	name.endsWith(".ts") ? hostPhysics(text) : [],
 );
-// A page converts one quantity to millimetres or pixels. Combining two is physics.
 scan("packages/playground", (text, name) =>
 	name.endsWith(".ts") && !name.startsWith("bake")
 		? hostPhysics(text, false)

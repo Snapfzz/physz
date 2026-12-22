@@ -231,7 +231,7 @@ func check_surfaces() -> bool:
         if not close(out, wanted, 1e-9):
             return false
         stored[kernel] = true
-    if stored.size() != 10 or ClassDB.class_call_static("PhysZSurfaces", "material", "loose@1")[3] != 1400:
+    if stored.size() != 16 or ClassDB.class_call_static("PhysZSurfaces", "material", "loose@1")[3] != 1400:
         return false
     if not ClassDB.class_call_static("PhysZSurfaces", "material", "loose@2").is_empty():
         return false

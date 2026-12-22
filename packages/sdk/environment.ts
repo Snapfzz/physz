@@ -6,11 +6,18 @@ import {
 	fieldStep,
 	flameRow,
 	forcingStep,
+	glossRow,
+	hazeRow,
+	hearthRow,
+	incandescenceRow,
 	landscapeStep,
+	materialProfile,
 	meltStep,
 	observedElevation,
 	patchStep,
+	patterRow,
 	plungeRow,
+	pourRow,
 	pressureWaveBudget,
 	rainDepth,
 	rankQuantiles,
@@ -1222,6 +1229,124 @@ export function steam(input: {
 		input.heightsM,
 	);
 	return { steamKgPerS: row[0], column: gases(row, 1) };
+}
+
+/** A wood fire by exact revision, for {@link flame} and {@link hearth}. */
+export function fireMaterial(profile = "campfire@1") {
+	const row = materialProfile(profile);
+	requireValue(row.length === 4, "fire material");
+	const [potShare, radiantShare, smokeKgPerJ, smokeM2PerKg] = row;
+	return { potShare, radiantShare, smokeKgPerJ, smokeM2PerKg };
+}
+
+/** Rain on a wood fire. Pass the returned wetness and glow to the next step. At
+ * wetness 1 the flames are out. Light the fire again with wetness 0 and glow 1.
+ * `emberW` is the heat that the glowing bed still stands for. `mistKg` is the
+ * part of the steam that condenses into view, for {@link steam}. */
+export function hearth(input: {
+	/** Heat the dry fire puts into its pot. */
+	potW: number;
+	/** The part of the released heat that `potW` is, up to 1. */
+	potShare: number;
+	bedRadiusM: number;
+	/** Rain that fell in this step. */
+	rainKgM2: number;
+	wetness: number;
+	glow: number;
+	seconds: number;
+}) {
+	const [releasedW, potW, emberW, wetness, glow, steamKg, mistKg] = hearthRow(
+		input.potW,
+		input.potShare,
+		input.bedRadiusM,
+		input.rainKgM2,
+		input.wetness,
+		input.glow,
+		input.seconds,
+	);
+	return { releasedW, potW, emberW, wetness, glow, steamKg, mistKg };
+}
+
+/** One raindrop on a thin film of water. `drift` is how far the wind carries the
+ * drop along x and z per metre of fall. A bead height of -1 means none is up. */
+export function patter(input: {
+	diameterMm: number;
+	filmM: number;
+	gravityMps2: number;
+	windMps: readonly [number, number, number];
+	seconds: number;
+	times: number;
+}) {
+	const [x, , z] = input.windMps;
+	const row = patterRow(
+		input.diameterMm,
+		input.filmM,
+		input.gravityMps2,
+		x,
+		z,
+		input.seconds,
+		input.times,
+	);
+	return {
+		fallMps: row[0],
+		drift: [row[1], row[2]] as [number, number],
+		splashNumber: row[3],
+		splashThreshold: row[4],
+		/** Ring radius, bead distance and bead height, m. */
+		path: Array.from(
+			{ length: input.times },
+			(_, i) =>
+				Array.from(row.subarray(5 + 3 * i, 8 + 3 * i)) as [
+					number,
+					number,
+					number,
+				],
+		),
+	};
+}
+
+/** How wet a surface looks (0 to 1) and the share that standing water covers. */
+export function gloss(
+	surfaces: readonly {
+		filmM?: number;
+		/** Water inside, what holds it, and how much one unit of that can hold. */
+		held?: number;
+		base?: number;
+		capacity?: number;
+	}[],
+) {
+	const row = glossRow(
+		surfaces.flatMap(({ filmM = 0, held = 0, base = 1, capacity = 1 }) => [
+			filmM,
+			held,
+			base,
+			capacity,
+		]),
+	);
+	return surfaces.map((_, i) => ({ wet: row[2 * i], pooled: row[2 * i + 1] }));
+}
+
+/** Extinction of visible light in rain, and the share of the view lost at each
+ * distance. */
+export function haze(rainMmPerHour: number, distancesM: readonly number[]) {
+	const [extinctionPerM, ...veil] = hazeRow(rainMmPerHour, distancesM);
+	return { extinctionPerM, veil };
+}
+
+/** Thermal glow as red, green and blue for each temperature. Red is 1 at the
+ * reference temperature. */
+export function incandescence(referenceK: number, kelvins: readonly number[]) {
+	const row = incandescenceRow(referenceK, kelvins);
+	return kelvins.map(
+		(_, i) =>
+			Array.from(row.subarray(3 * i, 3 * i + 3)) as [number, number, number],
+	);
+}
+
+/** Depth and density of water in a round vessel. */
+export function pour(radiusM: number, massKg: number, waterC: number) {
+	const [depthM, densityKgM3] = pourRow(radiusM, massKg, waterC);
+	return { depthM, densityKgM3 };
 }
 
 /** One Fourier component. Commands are flat x,z point pairs in metres.

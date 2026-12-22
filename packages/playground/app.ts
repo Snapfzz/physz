@@ -20,7 +20,7 @@ let last = performance.now();
 function reset() {
 	samples = models.map(() => ({ kg: number("amount"), c: 20, trace: [20] }));
 	elapsed = 0;
-	fraction = 0;
+	fraction = drawn = 0;
 	last = performance.now();
 	draw();
 }
@@ -91,7 +91,7 @@ function draw() {
 		"points",
 		trace.map((v, i) => `${i},${105 - v}`).join(" "),
 	);
-	show("camp", elapsed + fraction, power, 62, kg, c);
+	show("camp", drawn, power, 1.2, kg, c, air);
 }
 $("play").onclick = () => {
 	running = !running;
@@ -105,19 +105,20 @@ $("step").onclick = () => {
 };
 $("power").oninput = $("air").oninput = draw;
 let fraction = 0;
+// Flames and steam move in real time at every speed of the clock above.
+let drawn = 0;
 function frame(now: number) {
 	if (running && !document.hidden) {
-		fraction +=
-			(Math.max(0, Math.min(now - last, 250)) *
-				Number(($("speed") as HTMLSelectElement).value)) /
-			1000;
+		const passed = Math.max(0, Math.min(now - last, 250)) / 1000;
+		drawn += passed;
+		fraction += passed * Number(($("speed") as HTMLSelectElement).value);
 		if (fraction >= 1) {
 			const n = Math.floor(fraction);
 			fraction -= n;
 			tick(n);
 		} else {
 			const { kg, c } = samples[selector.selectedIndex];
-			show("camp", elapsed + fraction, number("power"), 62, kg, c);
+			show("camp", drawn, number("power"), 1.2, kg, c, number("air"));
 		}
 	}
 	last = now;

@@ -159,5 +159,25 @@ The first drawing of it fired a flame across the camp in wind, because gas on th
 bed has no speed and the shader divided by it. Numbers were right and every check
 passed. Look at a calm, a windy and a wet frame after each change to a shader.
 
-Not moved yet: fog thickness from rain in `valley.ts`. It waits for a reviewed
-extinction law.
+## 2026-12-22 · A new kernel brought new glue with it
+
+The owner asked again whether physics was being written outside Rust. It was.
+Rain on the campfire had its kernel, `hearth`, and the page still computed the
+heat into the pot, the area of the bed, the heat of the embers and the wetness of
+the cloth. `pot.ts` turned kilograms into a depth. `rain.ts` was new and held
+free fall, a ring growing with the root of time and the slant of the drops in
+GLSL. The gate was green, because pages passed when only one operand had a unit
+and shaders were not read at all.
+
+Cause: the kernel was designed from its law, not from what the scene needs. The
+missing numbers appeared while writing the page. Now `hearth` takes and returns
+what the pot, the coals and the steam use, and `patter`, `gloss`, `haze`,
+`incandescence` and `pour` own the rest. The gate rejects a quantity scaled in a
+page and the laws above in a shader, with each slip as a test case.
+
+Prevention: before writing a page or a shader, list every number it shows or
+draws and name the kernel output it comes from. Then read the shader diff.
+
+Still in a shader: the flame test in `fire.ts` compares the solved gas
+temperature with a fixed excess to decide where fire is drawn, and the profile
+across a plume is a Gaussian drawn around the solved radius.

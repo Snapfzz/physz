@@ -1,0 +1,212 @@
+import { patter } from "@snapfzz/physz/environment.js";
+import * as T from "three";
+import { pattern } from "./world.ts";
+
+// PhysZ gives the speed and slant of the drops, the ring each one leaves in a thin
+// film and the path of its beads. A drop ends on the first surface under it. Their number and places are drawn: about
+// one in fifty of the real drops, and three times as many splashes. Nothing here
+// feeds back into the simulation.
+const drops = 30000,
+	splashes = 3 * drops;
+/** Side of the square of rain around the camera, m. */
+const side = 14;
+/** Drops start and vanish at these heights, m. */
+const high = 7,
+	low = -2;
+/** Objects on this layer stop the rain. */
+export const roof = 2;
+/** The drops that PhysZ solves, falling on a film of half a millimetre. */
+const drop = {
+	diameterMm: 2,
+	filmM: 5e-4,
+	gravityMps2: pattern.gravityMps2,
+	seconds: 0.18,
+	times: 24,
+};
+
+// A point and the place where a drop through it crosses height zero.
+const slanted = "uniform vec2 slant,middle;";
+export function rainfall(
+	time: T.IUniform,
+	level: T.IUniform,
+	rand: () => number,
+) {
+	const target = new T.WebGLRenderTarget(1024, 1024, {
+		type: T.HalfFloatType,
+		minFilter: T.NearestFilter,
+		magFilter: T.NearestFilter,
+	});
+	const uniforms = {
+		time,
+		level,
+		slant: { value: new T.Vector2() },
+		middle: { value: new T.Vector2() },
+		speed: { value: 1 },
+		rate: { value: 0 },
+		roofs: { value: target.texture },
+		path: {
+			value: Array.from({ length: drop.times }, () => new T.Vector3()),
+		},
+		pixels: { value: 1 },
+	};
+	// Heights of everything the rain can hit, seen along the falling drops.
+	const survey = new T.ShaderMaterial({
+		side: T.DoubleSide,
+		uniforms,
+		vertexShader: `${slanted}varying float y;void main(){vec4 p=vec4(position,1.);
+#ifdef USE_INSTANCING
+p=instanceMatrix*p;
+#endif
+p=modelMatrix*p;y=p.y;
+gl_Position=vec4((p.xz+slant*p.y-middle)/${(side / 2).toFixed(1)},-p.y/60.,1.);}`,
+		fragmentShader: "varying float y;void main(){gl_FragColor=vec4(y);}",
+	});
+	const above = new T.OrthographicCamera(-side, side, side, -side, 1, 90);
+	above.up.set(0, 0, -1);
+	above.layers.set(roof);
+
+	const quad = new T.PlaneGeometry(1, 1);
+	const seeds = new T.InstancedBufferAttribute(
+		Float32Array.from({ length: splashes * 4 }, rand),
+		4,
+	);
+	const fall = /* glsl */ `attribute vec4 drop;${slanted}
+uniform float time,level,speed,rate,pixels;uniform sampler2D roofs;
+// Height of this drop, its surface, and where it crosses height zero.
+void follow(out float y,out float floor_,out vec2 foot,out float near){
+float way=drop.z*${high - low}.+speed*time,turn=floor(way/${high - low}.);
+y=${high}.-(way-turn*${high - low}.);
+// Each round falls somewhere else.
+vec2 spot=fract(drop.xy+turn*vec2(.754877,.569840));
+foot=middle+(fract(spot-middle/${side}.)-.5)*${side}.;
+vec2 at=(foot-middle)/${side}.+.5;
+floor_=max(texture2D(roofs,at).r,level);
+vec2 rim=min(at,1.-at);near=step(drop.w,rate)*smoothstep(0.,.08,min(rim.x,rim.y));}
+vec3 along(vec2 foot,float y){return vec3(foot.x-slant.x*y,y,foot.y-slant.y*y);}
+`;
+	const layer = (
+		count: number,
+		vertexShader: string,
+		fragmentShader: string,
+	) => {
+		const geometry = new T.InstancedBufferGeometry();
+		geometry.index = quad.index;
+		geometry.setAttribute("position", quad.attributes.position);
+		geometry.setAttribute("drop", seeds);
+		geometry.instanceCount = count;
+		const mesh = new T.Mesh(
+			geometry,
+			new T.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				side: T.DoubleSide,
+				uniforms,
+				vertexShader: fall + vertexShader,
+				fragmentShader,
+			}),
+		);
+		mesh.frustumCulled = false;
+		mesh.renderOrder = 4;
+		return mesh;
+	};
+	const streaks = layer(
+		drops,
+		`varying float fade,across_;
+void main(){
+float y,ground,near;vec2 foot;follow(y,ground,foot,near);
+// Shutter time of 1/60 s. The surface cuts the streak.
+float a=max(mix(y,y+speed/60.,position.y+.5),ground);
+vec3 p=along(foot,a);float range=distance(p,cameraPosition);
+vec3 way=normalize(vec3(-slant.x,1.,-slant.y));
+vec3 wide=normalize(cross(way,p-cameraPosition));
+// Under a pixel the streak dims instead of shrinking.
+float pixel=2.*range/(pixels*projectionMatrix[1][1]);
+p+=wide*position.x*max(.002,1.6*pixel);
+across_=position.x*2.;
+fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,.002/pixel+.12);
+gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+if(fade<=0.)gl_Position=vec4(2.);}`,
+		"varying float fade,across_;void main(){gl_FragColor=vec4(vec3(.72,.78,.84),.42*fade*(1.-across_*across_));}",
+	);
+	// A splash: the ring with its thin wall, then a few beads.
+	const life = 0.17,
+		reach = 0.05;
+	const crowns = layer(
+		splashes,
+		`varying vec2 at;varying float age,seed,fade;
+void main(){
+float y,ground,near;vec2 foot;follow(y,ground,foot,near);
+age=(ground-y)/speed;seed=drop.w*91.+drop.x*37.;
+vec3 p=along(foot,ground);float range=distance(p,cameraPosition);
+vec3 wide=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));
+at=vec2(position.x*2.,position.y+.5);
+fade=near*step(0.,age)*step(age,${life})*step(level+.002,ground)*smoothstep(.3,.8,range);
+float pixel=2.*range/(pixels*projectionMatrix[1][1]);
+fade*=min(1.,.004/pixel+.25);
+p+=wide*at.x*${reach}+vec3(0.,at.y*${reach},0.);
+gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+if(fade<=0.)gl_Position=vec4(2.);}`,
+		`uniform vec3 path[${drop.times}];varying vec2 at;varying float age,seed,fade;
+float hash(float n){return fract(sin(n)*43758.5453);}
+// Ring radius, bead distance and bead height at an age.
+vec3 solved(float t){
+float k=clamp(t/${drop.seconds},0.,1.)*${drop.times - 1}.;int i=int(min(k,${drop.times - 2}.));
+return mix(path[i],path[i+1],k-float(i));}
+void main(){
+vec2 p=vec2(at.x,at.y)*${reach};float shine=0.;vec3 now=solved(age);
+// The wall over the ring is drawn as tall as the beads, up to a centimetre.
+float r=now.x,h=min(now.z,.01),old=age/.07;
+float wall=abs(abs(p.x)-r*(1.+18.*p.y));
+shine+=.55*smoothstep(.0016,.0004,wall)*step(p.y,h)*(1.-smoothstep(.3,.8,old));
+shine+=.5*smoothstep(.0014,.0003,abs(p.y))*step(abs(p.x),r)*max(0.,1.-old);
+for(int i=0;i<7;i++){
+float k=seed+float(i)*7.31,size=.0005+.0009*hash(k+1.);
+// Beads leave at less than full speed. The same arc then runs smaller and sooner.
+float part=.3+.5*hash(k+2.);vec3 fly=solved(age/part)*part*part;
+if(fly.z<0.)continue;
+vec2 c=vec2((hash(k)*2.-1.)*fly.y,fly.z);
+shine+=smoothstep(size*1.6,size*.5,length((p-c)*vec2(1.,.55)));}
+if(shine<.02)discard;
+gl_FragColor=vec4(vec3(.74,.8,.86),min(1.,shine)*.75*fade);}`,
+	);
+	const group = new T.Group().add(streaks, crowns);
+	group.visible = false;
+	const ahead = new T.Vector3();
+	return {
+		group,
+		/** One committed tick of rain. */
+		set(mmPerHour: number, windMps: [number, number, number]) {
+			group.visible = mmPerHour > 0;
+			uniforms.rate.value = mmPerHour / 90;
+			const { fallMps, drift, path } = patter({ ...drop, windMps });
+			uniforms.speed.value = fallMps;
+			uniforms.slant.value.set(...drift);
+			for (const [i, row] of path.entries()) uniforms.path.value[i].set(...row);
+		},
+		/** Find what the rain can hit near the camera. */
+		look(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
+			if (!group.visible) return;
+			uniforms.pixels.value = renderer.getDrawingBufferSize(
+				new T.Vector2(),
+			).height;
+			camera.getWorldDirection(ahead).setY(0).normalize();
+			// Whole steps keep every surface on the same texel as the camera turns.
+			const texel = side / target.width;
+			const snap = (v: number) => Math.round(v / texel) * texel;
+			const { x, z } = camera.position;
+			uniforms.middle.value.set(snap(x + ahead.x * 5), snap(z + ahead.z * 5));
+			above.position.set(uniforms.middle.value.x, 40, uniforms.middle.value.y);
+			above.lookAt(uniforms.middle.value.x, 0, uniforms.middle.value.y);
+			const { autoUpdate } = renderer.shadowMap;
+			renderer.shadowMap.autoUpdate = false;
+			scene.overrideMaterial = survey;
+			renderer.setRenderTarget(target);
+			renderer.setClearColor(0x000000, 0);
+			renderer.clear();
+			renderer.render(scene, above);
+			renderer.setRenderTarget(null);
+			scene.overrideMaterial = null;
+			renderer.shadowMap.autoUpdate = autoUpdate;
+		},
+	};
+}

@@ -1,6 +1,6 @@
 //! Time-averaged gas above an open fire and above a steaming spout. Measured
 //! centreline laws, not a flow solver. Sources, checks and limits are in
-//! RESEARCH.md under "Fire and steam plumes".
+//! RESEARCH.md under "Fire and steam plumes" and "Rain on the fire".
 const G: f64 = 9.80665;
 /// Buoyancy constant V / √(2 g z ΔT/T₀), McCaffrey (1979), table 1.
 const BUOYANCY: f64 = 0.9;
@@ -102,6 +102,88 @@ pub fn flame(input: &[f64]) -> Option<Vec<f64>> {
         let dose = smoke * delivered * heat / carried * extinction;
         out.extend([age, x * age, z * age, speed, air + rise, radius, dose]);
     }
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+/// Heat release lost per kilogram of water a wood fire receives (J/kg), Noaki et
+/// al. (2018).
+const QUENCH: f64 = 12e6;
+/// Rasbash (1986): 6 g/m² s put a wood crib out in a minute, and 2.5 g/m² s is the
+/// least that ever would. A first-order approach to the wet state then takes this
+/// many seconds: 60 / ln(6 / 3.5).
+const SOAK: f64 = 111.;
+/// Glowing charcoal needs about 10 g/m² s against 2.5 for flames, same review.
+const CHARCOAL: f64 = 4.;
+/// Latent heat of water at 20 °C, J/kg. Sensible over latent heat at which gas
+/// mixing into saturated air at 20 °C just follows the saturation curve:
+/// psychrometric constant 66.7 Pa/K over its slope 144.7 Pa/K.
+const BOIL: f64 = 2.45e6;
+const CLOUD: f64 = 0.46;
+
+/// Rain on a wood fire. Input: heat the dry fire puts into a pot (W), the share of
+/// its release that this is, radius of the fire bed (m), rain in this step (kg/m²),
+/// wetness and glow from the last step (0 to 1), seconds. Output: heat released (W),
+/// heat into the pot (W), heat into the pot that the embers alone still stand for
+/// (W), wetness, glow, water boiled off (kg) and the part of it that
+/// condenses into view (kg).
+///
+/// Steam mixed with enough hot gas never reaches its dew point and stays clear.
+/// In saturated air at 20 °C cloud forms once the heat carried by the gas falls
+/// under 0.46 of the latent heat of the steam. The output takes a linear share
+/// below that. Radiation and the heat of embers without flames are not counted.
+///
+/// Wetness 1 means the flames are out. They stay out until the host lights the
+/// fire again with wetness 0 and glow 1. Without heat the state is kept.
+pub fn hearth(input: &[f64]) -> Option<[f64; 7]> {
+    let &[pot, share, bed, rain, wetness, glow, dt] = input else {
+        return None;
+    };
+    if input.iter().any(|v| !v.is_finite() || *v < 0.)
+        || !(share > 0. && share <= 1.)
+        || wetness > 1.
+        || glow > 1.
+        || bed == 0.
+        || dt == 0.
+    {
+        return None;
+    }
+    if pot == 0. {
+        return Some([0., 0., 0., wetness, glow, 0., 0.]);
+    }
+    let dry = pot / share;
+    // The flow that would put the flames out after a long time.
+    let least = dry / QUENCH;
+    let caught = rain * std::f64::consts::PI * bed * bed;
+    let load = caught / dt / least;
+    let left = (-dt / SOAK).exp();
+    let hot = (1. - load / CHARCOAL).max(0.);
+    let ember = hot + (glow - hot) * left;
+    let next = (load + (wetness - load) * left).min(1.);
+    let out = if wetness == 1. || next == 1. {
+        // Embers without flames only cool. Their share of the water still boils.
+        let ember = ember.min(glow);
+        let steam = caught * ember;
+        [0., 0., pot * ember, 1., ember, steam, steam]
+    } else {
+        // Water that the wood does not keep has left as steam.
+        let steam = (caught - least * SOAK * (next - wetness)).max(0.);
+        let burns = 1. - next;
+        let latent = steam / dt * BOIL;
+        let cloud = if latent > 0. {
+            (1. - dry * burns * (1. - share) / latent / CLOUD).max(0.)
+        } else {
+            0.
+        };
+        [
+            dry * burns,
+            pot * burns,
+            pot * ember,
+            next,
+            ember,
+            steam,
+            steam * cloud,
+        ]
+    };
     out.iter().all(|v| v.is_finite()).then_some(out)
 }
 
@@ -239,6 +321,87 @@ mod tests {
         }
         assert!((age / rows[n as usize][0] - 1.).abs() < 2e-3);
         assert_eq!(rows[0][5], 0.15);
+    }
+
+    const BED: f64 = 0.24;
+    const SHARE: f64 = 0.145;
+
+    /// Seconds until the flames are out, or None within an hour.
+    fn douse(pot: f64, mm_per_hour: f64, hz: f64) -> Option<f64> {
+        let mut row = [pot, SHARE, BED, mm_per_hour / 3600. / hz, 0., 1., 1. / hz];
+        (1..=(3600. * hz) as u32).find_map(|i| {
+            let out = hearth(&row).unwrap();
+            row[4..6].copy_from_slice(&out[3..5]);
+            (out[3] == 1.).then_some(f64::from(i) / hz)
+        })
+    }
+
+    #[test]
+    fn rain_weakens_and_quenches_a_wood_fire() {
+        // The campfire of the playground: 22 kW on a bed 0.24 m in radius.
+        let dry = 3200. / SHARE;
+        let area = std::f64::consts::PI * BED * BED;
+        let limit = dry / QUENCH / area * 3600.;
+        assert!((limit - 36.6).abs() < 0.1, "{limit}");
+        assert_eq!(douse(3200., 0.99 * limit, 1.), None);
+        // Rasbash's crib: 6 against 2.5 g/m² s takes a minute.
+        let minute = douse(3200., 2.4 * limit, 60.).unwrap();
+        assert!((minute - 60.).abs() < 0.5, "{minute}");
+        for hz in [10., 30., 120.] {
+            assert!((douse(3200., 2.4 * limit, hz).unwrap() - minute).abs() <= 1. / hz);
+        }
+        // Steady light rain removes 12 kJ per gram and boils off completely.
+        let mut row = [3200., SHARE, BED, 10. / 3600., 0., 1., 1.];
+        let (mut boiled, mut fallen) = (0., 0.);
+        for _ in 0..3000 {
+            let out = hearth(&row).unwrap();
+            row[4..6].copy_from_slice(&out[3..5]);
+            boiled += out[5];
+            fallen += row[3] * area;
+        }
+        let out = hearth(&row).unwrap();
+        assert!(((dry - out[0]) / (row[3] * area) / QUENCH - 1.).abs() < 1e-9);
+        assert!((out[1] / out[0] - SHARE).abs() < 1e-12);
+        assert!((out[5] / (row[3] * area) - 1.).abs() < 1e-9);
+        let held = dry / QUENCH * SOAK * row[4];
+        assert!((fallen - boiled - held).abs() < 1e-9);
+        // The fire is far too hot for that steam to show.
+        assert!(out[6] == 0. && out[5] > 0.);
+        // Shortly before the flames go out it does.
+        let last = hearth(&[3200., SHARE, BED, 0.025, 0.98, 0.5, 1.]).unwrap();
+        assert!(last[6] > 0. && last[6] < last[5] && last[3] < 1.);
+        // The wood dries once the rain stops, and the flames come back.
+        row[3] = 0.;
+        for _ in 0..3000 {
+            let out = hearth(&row).unwrap();
+            row[4..6].copy_from_slice(&out[3..5]);
+        }
+        assert!(row[4] < 1e-9 && row[5] > 1. - 1e-9);
+    }
+
+    #[test]
+    fn a_dead_fire_stays_dead() {
+        let out = hearth(&[3200., SHARE, BED, 0., 1., 0.4, 60.]).unwrap();
+        assert_eq!(out, [0., 0., 1280., 1., 0.4, 0., 0.]);
+        let rained = hearth(&[3200., SHARE, BED, 0.025, 1., 0.4, 1.]).unwrap();
+        assert!(rained[0] == 0. && rained[4] < 0.4 && rained[5] > 0. && rained[5] < 0.0045);
+        let cold = hearth(&[0., SHARE, BED, 1., 0.5, 0.7, 1.]);
+        assert_eq!(cold, Some([0., 0., 0., 0.5, 0.7, 0., 0.]));
+        let row = [3200., SHARE, BED, 0.01, 0., 1., 1.];
+        assert!(hearth(&row).is_some() && hearth(&row[..6]).is_none());
+        for (at, bad) in [
+            (0, -1.),
+            (1, 1.1),
+            (2, 0.),
+            (3, f64::NAN),
+            (4, 1.1),
+            (5, -0.1),
+            (6, 0.),
+        ] {
+            let mut row = row;
+            row[at] = bad;
+            assert!(hearth(&row).is_none(), "{at}");
+        }
     }
 
     #[test]

@@ -406,6 +406,12 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wind_waves", "input"), &PhysZSurfaces::wind_waves);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("flame", "input"), &PhysZSurfaces::flame);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("steam", "input"), &PhysZSurfaces::steam);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("hearth", "input"), &PhysZSurfaces::hearth);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("patter", "input"), &PhysZSurfaces::patter);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("haze", "input"), &PhysZSurfaces::haze);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("gloss", "input"), &PhysZSurfaces::gloss);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("incandescence", "input"), &PhysZSurfaces::incandescence);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("pour", "input"), &PhysZSurfaces::pour);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("splash", "input"), &PhysZSurfaces::splash);
@@ -461,6 +467,23 @@ public:
     static PackedFloat64Array steam(const PackedFloat64Array &input) {
         return input.size() < 8 ? PackedFloat64Array() : solve(physz_v1_steam, input, 1 + 7 * (input.size() - 8));
     }
+    // Rain on a wood fire: released W, pot W, ember W, wetness, glow, steam and visible steam kg.
+    static PackedFloat64Array hearth(const PackedFloat64Array &input) { return solve(physz_v1_hearth, input, 7); }
+    // Raindrop on a thin film. Five header values, then ring radius, bead distance and height per time.
+    static PackedFloat64Array patter(const PackedFloat64Array &input) {
+        const bool sized = input.size() == 7 && input[6] >= 2 && input[6] <= 256;
+        return sized ? solve(physz_v1_patter, input, 5 + 3 * int64_t(input[6])) : PackedFloat64Array();
+    }
+    // Extinction per metre in rain, then the share of the view lost at each distance.
+    static PackedFloat64Array haze(const PackedFloat64Array &input) { return solve(physz_v1_haze, input, input.size()); }
+    // How wet a surface looks and the share under standing water, per row of four.
+    static PackedFloat64Array gloss(const PackedFloat64Array &input) { return solve(physz_v1_gloss, input, input.size() / 2); }
+    // Red, green and blue thermal radiance per temperature after the first.
+    static PackedFloat64Array incandescence(const PackedFloat64Array &input) {
+        return input.size() < 2 ? PackedFloat64Array() : solve(physz_v1_incandescence, input, 3 * (input.size() - 1));
+    }
+    // Water depth in a round vessel and its density.
+    static PackedFloat64Array pour(const PackedFloat64Array &input) { return solve(physz_v1_pour, input, 2); }
     static PackedFloat64Array wetness(const PackedFloat64Array &input) {
         return solve(physz_v1_wetness, input, input.size() - 1);
     }

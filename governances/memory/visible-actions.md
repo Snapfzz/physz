@@ -18,6 +18,13 @@ ground. The scene draws it and the solver takes its depth from it.
 [valley-rain.ts](../../benchmarks/valley-rain.ts) requires a fall, contact, a
 wave and rest on that ground.
 
+The same day the owner saw rain that never landed, a fire that burned on in a
+downpour and dry ground around it. The lake and the soil received the water, and
+nothing else in the picture did. An input must act on everything drawn that it
+would touch. For each slider, list the objects in view and what should change on
+each. Look at light, heavy and after states, because the first steam looked right
+from afar and hid the whole camera up close.
+
 Prevention:
 
 - After a change to a scene, press every action and look at frames before,

@@ -44,7 +44,7 @@ const [scans, day, tufts, blades] = await Promise.all([
 ]);
 scene.environment = day.environment;
 scene.environmentRotation.y = day.turn;
-scene.fog = new T.FogExp2(0x8fa6bb, 0.0021);
+scene.fog = new T.FogExp2(0x8fa6bb, 0.0013);
 const strength = Math.max(...day.irradiance.toArray());
 const sun = new T.DirectionalLight(
 	new T.Color(...day.irradiance.clone().divideScalar(strength).toArray()),

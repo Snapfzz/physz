@@ -164,6 +164,12 @@ fn environment_v1() {
             "breeze" => crate::waves::breeze(&row),
             "flame" => crate::plume::flame(&row),
             "steam" => crate::plume::steam(&row),
+            "hearth" => crate::plume::hearth(&row).map(Vec::from),
+            "patter" => crate::splash::patter(&row),
+            "haze" => crate::look::haze(&row),
+            "gloss" => crate::look::gloss(&row),
+            "incandescence" => crate::look::incandescence(&row),
+            "pour" => crate::storage::pour(&row).map(Vec::from),
             _ => panic!("{line}"),
         }
         .unwrap_or_default();

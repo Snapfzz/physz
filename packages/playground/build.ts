@@ -42,7 +42,7 @@ const download =
 const listings: Record<string, string[]> = {
 	world: ["world.ts", "viewer.ts", "plunge.ts"],
 	playground: ["app.ts", "renderer.ts"],
-	elements: ["elements.ts"],
+	elements: ["elements.ts", "renderer.ts", "pot.ts"],
 	cloth: ["cloth.ts", "gown.ts", "drape.ts"],
 	throw: ["throw.ts", "pose.ts"],
 	boxing: ["boxing.ts"],
@@ -150,27 +150,18 @@ for (const [name, entry, template] of pages) {
 	}
 	for (const token of new Set(
 		(style + source).match(
-			/asset:[\w-]+\.(webp|glb|hdr|woff2)|plate:(embers|alpine)|(bob|tripo):[a-z]+/g,
+			/asset:[\w-]+\.(webp|glb|hdr|woff2)|(bob|tripo):[a-z]+/g,
 		),
 	)) {
 		if (inlined.has(token)) continue;
 		const [kind, id] = token.split(":");
-		const path =
-			kind === "asset"
-				? `assets/${id}`
-				: kind === "plate"
-					? `assets/${id}.png`
-					: `models/${id}.glb`;
-		const from =
-			kind === "tripo"
-				? tree
-				: Bun.file(`${dir}/${kind === "plate" ? `${id}.png` : path}`);
+		const path = kind === "asset" ? `assets/${id}` : `models/${id}.glb`;
+		const from = kind === "tripo" ? tree : Bun.file(`${dir}/${path}`);
 		const file = await from.bytes();
 		if (source.includes(token)) bytes += file.length;
 		const type = {
 			glb: "model/gltf-binary",
 			webp: "image/webp",
-			png: "image/png",
 			woff2: "font/woff2",
 		}[path.split(".")[1]];
 		inlined.set(

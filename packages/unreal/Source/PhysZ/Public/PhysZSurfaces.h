@@ -91,6 +91,37 @@ inline PhysZStatus Steam(const std::vector<double>& input, std::vector<double>& 
 {
     return SolveSurface(physz_v1_steam, input, input.size() < 8 ? 0 : 1 + 7 * (input.size() - 8), out);
 }
+// Rain on a wood fire: released W, pot W, ember W, wetness, glow, steam and visible steam kg.
+inline PhysZStatus Hearth(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_hearth, input, 7, out);
+}
+// Raindrop on a thin film. Five header values, then ring radius, bead distance and height per time.
+inline PhysZStatus Patter(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = input.size() == 7 && input[6] >= 2 && input[6] <= 256;
+    return SolveSurface(physz_v1_patter, input, sized ? 5 + 3 * size_t(input[6]) : 0, out);
+}
+// Extinction per metre in rain, then the share of the view lost at each distance.
+inline PhysZStatus Haze(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_haze, input, input.size(), out);
+}
+// How wet a surface looks and the share under standing water, per row of four.
+inline PhysZStatus Gloss(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_gloss, input, input.size() / 2, out);
+}
+// Red, green and blue thermal radiance per temperature after the first.
+inline PhysZStatus Incandescence(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_incandescence, input, input.size() < 2 ? 0 : 3 * (input.size() - 1), out);
+}
+// Water depth in a round vessel and its density.
+inline PhysZStatus Pour(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_pour, input, 2, out);
+}
 inline PhysZStatus Wetness(const std::vector<double>& input, std::vector<double>& out)
 {
     return SolveSurface(physz_v1_wetness, input, input.size() < 6 ? 0 : input.size() - 1, out);

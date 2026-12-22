@@ -15,15 +15,18 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 
 - [x] F104 / PHOTO-3 · Alpine Valley uses [CC0 scans with digests](../../packages/playground/assets/SOURCES.json) and light from one captured sky.
 - [x] F104 / PHOTO-3 · Cloth, Throw and Boxing use the same scans. Boxing takes its light from one captured gym.
-- [ ] F104 / PHOTO-3 · Record texel density per surface. The Elements backdrops `embers.png` and `alpine.png` are generated images. Their C2PA records name OpenAI Media Service on 2026-12-21. Replace them with captures.
+- [ ] F104 / PHOTO-3 · Record texel density per surface.
+- [x] F104 / PHOTO-3 · Campfire and Elements show the scanned valley. The generated backdrops `embers.png` and `alpine.png` are removed.
 - [x] F102 / PHOTO-1 · [List every visible effect](GETTING-STARTED.md#alpine-valley-preview) in Alpine Valley with its committed state or mark it decorative.
 - [x] F105 / PHOTO-4 · [Select a flame, smoke and steam model](RESEARCH.md#fire-and-steam-plumes) driven by supplied heat, committed evaporation and wind.
+- [x] F105 / PHOTO-4 · Weaken and quench the campfire in rain, and check it in [valley-rain](../../benchmarks/valley-rain.ts).
 - [ ] F105 / PHOTO-4 · Check the wind tilt and a campfire against measurements, and obtain an independent review.
 - [x] F48 / F52 · [Take smaller steps](RESEARCH.md#2026-12-22--f48f52--smaller-steps-for-cloth): the peak thread strain of a turning silk skirt falls from 67% to 14%, its 95th percentile from 14% to 3%.
 - [ ] F48 / F52 · Compare thread strain and drape with measured silk. Remove the remaining peak below the waist.
 - [x] F103 / PHOTO-2 · A packaged [Godot yard](../../benchmarks/godot/scene/scene.gd) draws cloth, waves, wet soil, sand and fire under one wind from Rust.
 - [ ] F103 / PHOTO-2 · Draw limbs and splashes there, and the same yard in Unity.
-- [ ] F93 / PHOTO-1 · Splash rain on wet ground.
+- [x] F93 / PHOTO-1 · [Splash rain on wet ground](RESEARCH.md#2026-12-22--f93f105--rain-on-the-fire), wood, stone and the kettle.
+- [ ] F93 / PHOTO-1 · Compare the ring and bead heights on a film with measured drops.
 - [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.
 - [x] F103 / PHOTO-2 · Cloth, water, soil and sand surfaces run through [Unity](../../packages/unity/ClothWorld.cs) and [Godot](../../packages/godot/thermal.cpp) in packaged macOS arm64 players. The Unreal headers pass standalone C++.
 - [ ] F103 / PHOTO-2 · Run the Unreal adapter in a packaged player. Report wall-clock tick identity across the three hosts.

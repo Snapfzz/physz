@@ -3,7 +3,7 @@
 <meta name="description" content="Feed a fire with prescribed power or heat a small sample of water, and read the energy and temperature that PhysZ computes in your browser.">
 <!-- chrome -->
 <body data-loading><!-- site --><main>
-<article class="still-elements"><canvas aria-label="Animated procedural scene"></canvas></article>
+<article class="still-elements"><canvas aria-label="Campfire or a pot of water by a lake. Drag to orbit, scroll to zoom."></canvas></article>
 <header class="plate">
 <div class="scene"><h1 id="title">Fire</h1>
 <p class="state"><span>Simulated time</span><time id="elapsed"></time></p></div>
@@ -18,15 +18,16 @@
 <div class="dials">
 <div class="dial"><label for="power">Thermal power</label><output id="watts" aria-live="off"></output><input id="power" type="range" min="0" max="5000" step="100" aria-describedby="watts"></div>
 <div class="dial" id="amountRow"><label for="amount">Initial mass</label><output id="kg" aria-live="off"></output><input id="amount" type="range" min=".25" max="3" step=".25" aria-describedby="kg"></div>
-<div class="dial"><label for="motion" id="effect"></label><output id="level" aria-live="off"></output><input id="motion" type="range" min="0" max="100" aria-describedby="level"></div></div>
+<div class="dial"><label for="wind">Wind</label><output id="level" aria-live="off"></output><input id="wind" type="range" min="0" max="3" step=".1" aria-describedby="level"></div></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
-<section><h2>About this scene</h2><p>Two small energy scenes. Fire adds up the power you prescribe and reports the energy delivered. Water heats a small sample, evaporates it and lets it cool. The flames, waves and reflections are drawn by a shader. They do not predict combustion or flow.</p></section>
+<section><h2>About this scene</h2><p>Two small energy scenes. Fire adds up the power you prescribe and reports the energy delivered. Water heats a small sample, evaporates it and lets it cool. Flame, smoke and steam follow time-averaged columns that PhysZ computes. The eddies in them are drawn and do not predict flow.</p></section>
 <section><h2>What you see</h2><ul id="description"></ul></section>
 <section><h2>Controls</h2><ul>
 <li>Fire and Water each keep their own settings and readings while you look at the other.</li>
 <li>Reset keeps the current settings.</li>
-<li>Turbulence and surface roughness change the picture only.</li>
+<li>Wind bends flame, smoke and steam. It does not change the readings.</li>
+<li>Flames move in real time when the simulation runs faster.</li>
 <li>Thermal reference at 1 atm.</li></ul></section>
 <!-- credits --></aside></main>
 <!-- app --></body></html>

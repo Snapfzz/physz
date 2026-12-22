@@ -267,6 +267,40 @@ pub fn steam(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn hearth(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::plume::hearth(input)
+        .map(Vec::from)
+        .ok_or_else(|| "Invalid hearth".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn patter(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::splash::patter(input).ok_or_else(|| "Invalid raindrop".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn haze(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::look::haze(input).ok_or_else(|| "Invalid rain".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn gloss(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::look::gloss(input).ok_or_else(|| "Invalid wet surface".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn incandescence(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::look::incandescence(input).ok_or_else(|| "Invalid temperature".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn pour(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::storage::pour(input)
+        .map(Vec::from)
+        .ok_or_else(|| "Invalid vessel".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn wetness(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::storage::wetness(input).ok_or_else(|| "Invalid wetness".into())
 }

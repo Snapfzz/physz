@@ -11,19 +11,20 @@ const text = (id: string, v: string) => {
 	element(id).textContent = v;
 };
 const canvas = document.querySelector("canvas")!;
-const make = (power: number, motion: number) => ({
+const make = (power: number, wind: number) => ({
 	power,
-	motion,
+	wind,
 	amount: 1,
 	kg: 1,
 	c: 20,
 	energy: 0,
 	seconds: 0,
-
+	// Flames, steam and ripples move in real time at every simulation speed.
+	drawn: 0,
 	speed: 1,
 	playing: !matchMedia("(prefers-reduced-motion: reduce)").matches,
 });
-const scenes = { fire: make(2800, 62), water: make(0, 42) };
+const scenes = { fire: make(5000, 0.8), water: make(2400, 0.8) };
 let waterModel: "water@1" | "water@2" = "water@1";
 let key: keyof typeof scenes = "fire",
 	active = scenes.fire,
@@ -36,7 +37,7 @@ Object.defineProperty(canvas, "physicalSnapshot", {
 	},
 });
 function render() {
-	const { power, motion, c, kg, energy, seconds } = active;
+	const { power, wind, c, kg, energy, seconds, drawn } = active;
 	const water = key === "water";
 	text("first", water ? (kg ? `${c.toFixed(1)} °C` : "Dry") : `${power} W`);
 	text(
@@ -49,13 +50,12 @@ function render() {
 	);
 	text("play", active.playing ? "Pause" : "Play");
 	(element("play") as HTMLButtonElement).disabled = water && !kg;
-	canvas.style.opacity = String(water && !kg ? 0 : 1);
-	show(key, seconds, power, motion, kg, c);
+	show(key, drawn, power, wind, kg, c);
 }
 function controls() {
 	text("watts", `${active.power} W`);
 	text("kg", `${active.amount.toFixed(2)} kg`);
-	text("level", `${active.motion}%`);
+	text("level", `${active.wind.toFixed(1)} m/s`);
 	render();
 }
 function select(id: keyof typeof scenes) {
@@ -65,24 +65,24 @@ function select(id: keyof typeof scenes) {
 	document.body.classList.toggle("water", water);
 	for (const name of Object.keys(scenes))
 		element(name).setAttribute("aria-pressed", String(name === id));
-	for (const input of ["power", "motion", "speed", "amount"] as const)
+	for (const input of ["power", "wind", "speed", "amount"] as const)
 		(element(input) as HTMLInputElement).value = String(active[input]);
 	element("modelRow").hidden = !water;
 	element("amountRow").hidden = !water;
 	text("title", water ? "Water" : "Fire");
 	text("left", water ? "Temperature" : "Delivered power");
 	text("right", water ? "Water remaining" : "Energy delivered");
-	text("effect", water ? "Surface roughness" : "Turbulence");
 	element("description").replaceChildren(
 		...(water
 			? [
 					"A 20 °C sample heated in 20 °C air.",
-					"Mass controls the illustrated water level. Waves and reflections are procedural.",
+					"PhysZ gives the water level from the mass and the steam from the water boiled off. Ripples and bubbles are drawn.",
+					"Wind moves the picture. It does not cool the water.",
 					"Changing mass or heat capacity restarts the sample.",
 				]
 			: [
 					"Power is prescribed heat output. Energy accumulates over simulation time.",
-					"The flame and sparks illustrate that output without modelling fuel chemistry.",
+					"PhysZ gives the height, temperature, speed and lean of the flame from that power and the wind. Tongues, sparks and embers are drawn. Fuel chemistry is not modelled.",
 				]
 		).map((line) => {
 			const item = document.createElement("li");
@@ -97,7 +97,7 @@ function reset() {
 	Object.assign(active, {
 		seconds: 0,
 		energy: 0,
-
+		drawn: 0,
 		c: 20,
 		kg: active.amount,
 	});
@@ -119,7 +119,7 @@ element("play").onclick = () => {
 	last = performance.now();
 	render();
 };
-for (const id of ["power", "motion", "speed", "amount"] as const) {
+for (const id of ["power", "wind", "speed", "amount"] as const) {
 	element(id).oninput = () => {
 		active[id] = Number(
 			(element(id) as HTMLInputElement | HTMLSelectElement).value,
@@ -134,7 +134,7 @@ function frame(now: number) {
 	last = now;
 	if (active.playing && !document.hidden) {
 		const seconds = dt * active.speed;
-
+		active.drawn += dt;
 		active.seconds += seconds;
 		if (key === "water") {
 			Object.assign(

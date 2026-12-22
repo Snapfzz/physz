@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { verifyErosionRelease } from "./erosion-release.ts";
 import { verifyReviewRelease } from "./review-release.ts";
 import { verifySolarRelease } from "./solar-release.ts";
 import { verifyWaterIntervals, verifyWaterSamples } from "./water-release.ts";
@@ -28,6 +29,7 @@ const checks = {
 	...(waterOnly
 		? {}
 		: {
+				erosion: ["node", "benchmarks/valley-rain.ts", "--refine"],
 				solar: ["node", "benchmarks/world.ts", "--require-solar-closure"],
 				review: ["node", "benchmarks/requirements.ts", "--require-review"],
 			}),
@@ -63,7 +65,7 @@ ${stdout}${stderr}
 	);
 	for (const line of stdout.split("\n")) {
 		if (
-			/^\{"protocol":"(sdk-water-v1|sdk-boiling-v1|sdk-interval-v1|solar-timing-v2|surfrad-closure-v1|model-review-v1)"/.test(
+			/^\{"protocol":"(sdk-water-v1|sdk-boiling-v1|sdk-interval-v1|solar-timing-v2|surfrad-closure-v1|model-review-v1|valley-refinement-v1)"/.test(
 				line,
 			)
 		)
@@ -125,7 +127,9 @@ ${stdout}${stderr}
 				.split("\n")
 				.filter((line) => line.startsWith("{"))
 				.map((line) => JSON.parse(line));
-			if (name === "review") {
+			if (name === "erosion") {
+				verifyErosionRelease(records);
+			} else if (name === "review") {
 				verifyReviewRelease(records, new Date());
 			} else {
 				verifySolarRelease(records);

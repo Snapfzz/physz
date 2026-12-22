@@ -157,7 +157,7 @@ function dryDown(start: Basin, rate: number) {
 				next.evaporatedM3 > start.evaporatedM3 &&
 					next.rechargeM3 > start.rechargeM3,
 			);
-			console.log({
+			console.log("Drying", {
 				rate,
 				evaporatedM3: next.evaporatedM3,
 				rechargeM3: next.rechargeM3,
@@ -446,10 +446,11 @@ if (process.argv.includes("--refine")) {
 			close("refined load", loss, lake.detachedKg - lake.depositedKg);
 			console.log(
 				JSON.stringify({
+					protocol: "valley-refinement-v1",
 					pitchM,
 					rate,
-					discharge,
-					peak,
+					outletM3: discharge,
+					peakM: peak,
 					exportedKg: lake.exportedKg,
 				}),
 			);

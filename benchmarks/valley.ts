@@ -140,7 +140,7 @@ try {
 		await page.screenshot({ path: "dist/cam" + index + ".png" });
 	}
 	await page.selectOption("#focus", { index: 1 });
-	const sampleWorld = createValley(true);
+	const sampleWorld = createValley();
 	try {
 		const { frame } = sampleWorld.step({
 			wind: 1.5,
@@ -348,7 +348,7 @@ try {
 	assert.match((await snapshot()).join(" "), /TICK 16 /);
 	const actions = ["throw", "drop", "hit", "gust"];
 	const rainRates = [0, 0, 60, 60, 90, 90, 0, 0, 30, 30, 0, 0];
-	const reference = createValley(true);
+	const reference = createValley();
 	const expected: string[] = [];
 	try {
 		for (let i = 0; i < 12; i++)

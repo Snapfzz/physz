@@ -6,7 +6,12 @@ import {
 	restoreApplication,
 } from "@snapfzz/physz/application.js";
 import { fabricPose, fabricSystem, panel } from "@snapfzz/physz/cloth.js";
-import { hillside, wavesStep } from "@snapfzz/physz/environment.js";
+import {
+	breezeModes,
+	forcing,
+	hillside,
+	windWavesStep,
+} from "@snapfzz/physz/environment.js";
 import { simulateBed } from "./guided-bed.ts";
 export type Bed = { state: number[]; frame: number[] };
 export type Pot = { kg: number; c: number };
@@ -26,12 +31,12 @@ export const pattern = {
 };
 export const gathered = 0.68;
 /** Tie positions while the sheet is drawn along its beam in the first second. */
-function ties(tick: number, dx: number): [number, number, number][] {
+function ties(tick: number): [number, number, number][] {
 	const drawn = 1 - (1 - gathered) * Math.min(1, tick / hz);
 	return pattern.pins.map((pin) => {
 		const [x, y, z] = pattern.positions[pin];
 		const fold = (pin / 5) % 2 ? 0.11 : -0.11;
-		return [x * drawn + dx, y, z + fold * (1 - drawn)];
+		return [x * drawn, y, z + fold * (1 - drawn)];
 	});
 }
 export const stones = Array.from({ length: 9 }, (_, i) => i === 3 || i === 5);
@@ -42,33 +47,12 @@ export type Input = {
 	actions: string[];
 };
 const physz = await initialize();
-// Prescribed response for a 6 m periodic patch, not a wind forecast.
-let seed = 613;
-function sample() {
-	seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-	return seed / 4294967296;
-}
-const modes = Array.from({ length: 30 }, (_, i) => {
-	const x = 3 + Math.floor(i * 1.55 + sample()),
-		z = Math.round((sample() - 0.5) * x * 1.6);
-	const gain = 0.015 / (x * Math.sqrt(1 + (x * x) / 140));
-	return [
-		x,
-		z,
-		gain,
-		sample() * Math.PI * 2,
-		0,
-		-x,
-		z,
-		gain,
-		sample() * Math.PI * 2,
-		0,
-	];
-}).flat();
+// The one wind of this valley, off the lake and to the right, along x and z.
+// Cloth, water, smoke, rain and grass all receive it from `forcing`.
+const heading = [0.6, 0.8] as const;
+const modes = Array.from(breezeModes(613, 30, heading));
 export function slopes(state: number[]) {
-	return wavesStep(new Float64Array([0, 2, 0, 1.2, 6, 128, ...state])).subarray(
-		state.length,
-	);
+	return windWavesStep(0, 2, 0, 0, 1.2, 6, 128, state).subarray(state.length);
 }
 export function valleyLake() {
 	return hillside({
@@ -108,11 +92,21 @@ export function valleyLake() {
 		initialLakeM3: 200,
 	});
 }
-export function createValley(
-	surface: boolean,
-	saved?: { log: Recording; frame: Frame },
-) {
-	const gustTicks = 90;
+export function createValley(saved?: { log: Recording; frame: Frame }) {
+	// The sky before the first tick: calm and dry, no gust left.
+	const sky = (input: Input | null, gustLeftS: number) =>
+		forcing({
+			rainMmPerHour: input?.rain ?? 0,
+			windMps: input?.wind ?? 0,
+			heading,
+			gustMps: 4,
+			gustS: 1.5,
+			gustLeftS,
+			gustStarts: input?.actions.includes("gust") ?? false,
+			dropMm: 2,
+			seconds: 1 / hz,
+		});
+	type Sky = ReturnType<typeof forcing>;
 	const values = [1, 1, 4, 1000, pattern.gravityMps2, 120];
 	for (const stone of stones) {
 		values.push(2, 0, Number(stone));
@@ -125,41 +119,31 @@ export function createValley(
 		createApplication(hz, [
 			valleyLake(),
 			{
-				id: "gust",
-				revision: "1",
+				id: "weather",
+				revision: "forcing-v1",
 				phase: "loads",
-				config: { gustTicks },
+				config: { heading: [...heading] },
 				create: () => ({
-					initial: 0,
-					update({ previous, commands }) {
-						return commands.length
-							? gustTicks - 1
-							: Math.max(0, (previous.gust as number) - 1);
+					initial: sky(null, 0),
+					update({ commands }) {
+						if (commands.length !== 1) throw Error("Missing weather");
+						return commands[0];
 					},
 				}),
 			},
 			{
 				id: "waves",
-				revision: "linear-v1",
+				revision: "linear-v2",
 				phase: "integration",
-				config: [2, 1.2, 6, ...modes],
+				config: [2, 1.2, 6, ...heading, ...modes],
 				create: () => ({
 					initial: modes,
 					update({ previous, commands, dt }) {
 						const wind = commands[0];
-						if (typeof wind !== "number") throw Error("Missing wind");
+						if (!Array.isArray(wind)) throw Error("Missing wind");
+						const [x, , z] = wind as number[];
 						return Array.from(
-							wavesStep(
-								new Float64Array([
-									dt,
-									2,
-									wind,
-									1.2,
-									6,
-									0,
-									...(previous.waves as number[]),
-								]),
-							),
+							windWavesStep(dt, 2, x, z, 1.2, 6, 0, previous.waves as number[]),
 						);
 					},
 				}),
@@ -197,10 +181,7 @@ export function createValley(
 					},
 				}),
 			},
-			fabricSystem({
-				...pattern,
-				projectSphereSurface: surface,
-			}),
+			fabricSystem(pattern),
 			{
 				id: "motion",
 				revision: "2",
@@ -266,46 +247,40 @@ export function createValley(
 		app = restored;
 		failed.dispose();
 	}
-	function simulate(input: Input, wind: number, dx: number) {
+	function simulate(input: Input, now: Sky) {
 		const tick = app.readState().tick;
 		const next = tick + 1;
-		app.enqueue({ tick: next, target: "waves", value: wind });
-		const rainMm = input.rain / hz / 3600;
-		app.enqueue({ tick: next, target: "lake", value: rainMm });
+		app.enqueue({ tick: next, target: "weather", value: now });
+		app.enqueue({ tick: next, target: "waves", value: now.windMps });
+		app.enqueue({ tick: next, target: "lake", value: now.rainMm });
 		for (const action of input.actions) {
-			if (action === "gust")
-				app.enqueue({ tick: next, target: "gust", value: action });
-			else
-				app.enqueue({
-					tick: next,
-					target: action === "drop" ? "bed" : "motion",
-					value: action,
-				});
+			if (action === "gust") continue;
+			app.enqueue({
+				tick: next,
+				target: action === "drop" ? "bed" : "motion",
+				value: action,
+			});
 		}
 		app.enqueue({ tick: next, target: "pot", value: input.heat });
 		app.enqueue({
 			tick: tick + 1,
 			target: "cloth",
 			value: fabricPose({
-				pins: ties(next, dx),
-				windMps: [0, 0, wind],
-				sphere: { center: [dx, 1.08, -0.17], radiusM: 0.24 },
-				exposure: { rainKg: rainMm, heatJ: 0 },
+				pins: ties(next),
+				windMps: now.windMps,
+				sphere: null,
+				exposure: { rainKg: now.rainKgM2, heatJ: 0 },
 			}),
 		});
 		return app.step();
 	}
 
 	function step(input: Input) {
-		const tick = app.readState().tick;
-		const remaining = input.actions.includes("gust")
-			? gustTicks
-			: (app.readState().state.gust as number);
-		const wind = remaining > 0 ? 4 : input.wind;
-		const dx = 0.14 * Math.sin(tick / 80);
 		try {
-			const frame = simulate(input, wind, dx);
-			return { frame, wind, dx };
+			const { gustLeftS } = app.readState().state.weather as Sky;
+			const now = sky(input, gustLeftS);
+			const frame = simulate(input, now);
+			return { frame, sky: now };
 		} catch (error) {
 			try {
 				recover();

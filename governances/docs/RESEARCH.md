@@ -3076,3 +3076,29 @@ method out. Timings are single runs on a shared VM.
 
 Checks: a tilted sheet keeps its thread stiffness, both fixtures in Rust, the
 WASM kernels and the cloth suite. Status: experimental, independent review open.
+
+## 2026-12-22 · F93/F103 · Weather of one tick in Rust
+
+**Change.** `forcing` turns a rain rate and a wind into the depth, the gust and
+the drop speed that every model reads. `landscape` joins the hillside, the lake
+and its surface samples. `breeze` holds the prescribed wave gains. The first and
+last two are ports. The 131 port rows were recorded from the TypeScript at
+af7f22f and agree within 1e-12. Five closed-form rows cover the heading.
+
+**One wind.** The silk was blown along z while waves, flames, smoke and rain
+moved along x. `forcing` now returns one horizontal vector and every model and
+drawing reads it. The wave modes turn with the heading. The silk's ties and a
+hidden sphere no longer slide on a scripted sine. Over ticks 241 to 480 the mean
+silk position moves less than 1 cm in still air, and 0.21 m and 0.43 m along x
+and z at 3 m/s with heading 0.6, 0.8.
+
+**New output.** Rain streaks used a fixed 8.4 m/s fall and 0.55 of the wind.
+They now use the still-air speed from Atlas et al. (1973), already reviewed under
+F93, which gives 6.55 m/s for the 2 mm drop, and drift at the wind speed.
+In a steady uniform wind drag vanishes only when the drop moves with the air.
+The lag time is about v/g = 0.67 s for this drop, so a drop follows a gust
+within roughly 4 m of fall.
+
+**Limits.** No literature search was needed for a port, and none was run. Gust
+lag, wind shear near the ground, drop spectra in the visible streaks and rain
+fog are not modelled. The wave gains stay prescribed until F93 is calibrated.

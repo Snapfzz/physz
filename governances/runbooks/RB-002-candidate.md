@@ -2,7 +2,7 @@
 
 ## Scope
 
-The thermal candidate remains private. Engineering checks do not authorize publication. The host integrations live in separate repositories and require their respective changes plus the locally built SDK.
+The npm package is experimental. Engineering checks do not authorize publication. Each release needs the owner's instruction. The host integrations live in separate repositories and require their respective changes plus the locally built SDK.
 
 | Feature | Requirement | Local revision and evidence |
 | --- | --- | --- |
@@ -15,10 +15,41 @@ The thermal candidate remains private. Engineering checks do not authorize publi
 
 For a framework release including World radiation, run `bun run release:check` after the locked install. After the offline candidate passes, run all six gates in sequence even if one fails. Each run writes gate output and the release-checks-v1 summary to a fresh ignored `benchmarks/reports/<commit>-<suffix>/release.log`. Archive it outside the checkout before cleanup. Require water-rust, water-reference, water-sdk, erosion, solar and review with an empty failed list. The water-only command covers just the first three gates. A nonzero exit blocks acceptance. Archive six `valley-refinement-v1` rows. The erosion gate independently checks spatial differences for both tick rates. A successful producer exit alone only establishes accounting. Preserve the `surfrad-closure-v1` JSON line with the tested commit even on failure. Require all seven distinct site and day combinations, adequate coverage and `accepted: true`. The 2023 fixtures contain 49 timestamps per case. Table Mountain starts at minute 840 UTC with ten-minute spacing and excludes minute 1270. All other cases start at minute 960 with five-minute spacing and no exclusions. Archive all seven solar-timing-v2 records alongside closure, including minutesUTC, minusFluxWm2, fluxWm2 and plusFluxWm2. The verifier checks all three biases and zero-offset MAE. Historical v1 evidence permits zero-offset replay only and cannot authorize release. A missing report leaves the review incomplete. Complete the remaining manual reviews and RB-003 before publishing.
 
+## Publish to npm
+
+Publish only when the owner asks. The workspace manifest keeps `private: true`
+so a stray `npm publish` cannot run from a checkout.
+
+1. Raise the version in every manifest, merge, and check out that commit clean
+   in solo-engineer-dev. Run `bun run candidate`, the six gates above and the
+   browser and host checks. Archive the reports outside the checkout.
+2. Copy `*.js`, `*.d.ts`, `*.wasm`, `README.md`, `LICENSE` and
+   `THIRD_PARTY_NOTICES` from `dist/sdk` with its `package.json` to a staging
+   directory. Delete `private` there and run `npm pack`. Install the archive in
+   an empty project and run the [consumer module](../docs/GETTING-STARTED.md#registry-verification).
+3. Move the archive to linux-dev, which holds the npm key. Load
+   `~/.config/solo-engineer/env` and give npm a temporary `--userconfig` that
+   reads `${NPMJS_API_KEY}` by name. Never write the key itself to a file.
+   Confirm `npm whoami` prints 0xtrou, then run
+   `npm publish <archive> --access public --tag latest` with `--dry-run` first.
+4. Point `experimental` at the version with `npm dist-tag add`. Wait a few
+   minutes for the registry. Repeat the consumer check from the registry,
+   compare the integrity value, and remove both staging directories.
+5. A published version cannot be replaced. To roll back, move `latest` to the
+   previous version with `npm dist-tag add` and deprecate the bad one.
+
+**0.0.2 at af7f22f, 2026-12-22.** Published as experimental on the owner's
+instruction with known failures. The candidate stopped at the compressed size
+gate, 23.9% over f8bcf31 against a limit of 15%. All six scientific gates
+failed, as they did for 0.0.1: the three water gates on the legacy `water@1`
+profile, erosion, solar on three days, and review for want of an independent
+reviewer. The browser motion check and Godot did not run. The package README
+names the water and solar failures.
+
 ## Reproduce
 
 1. In an isolated, clean checkout follow [RB-001](RB-001-check.md). Run `bun install --frozen-lockfile` then `bun run candidate`. Save the final JSON outside the checkout. Reject incomplete reports, p95 at or above the configured 100-pair limit or compressed growth over the configured threshold. Review changes to the file list, workload and machine before accepting comparisons.
-2. Copy the generated JavaScript files from dist/sdk with LICENSE and THIRD_PARTY_NOTICES into the Basic Science web/static/vendor/physz or Orbit public/physz directory. Never combine outputs from different revisions. Keep the SDK private. For a public build review all transitive notices, the included WASM glue, the target toolchain and host assets separately.
+2. Copy the generated JavaScript files from dist/sdk with LICENSE and THIRD_PARTY_NOTICES into the Basic Science web/static/vendor/physz or Orbit public/physz directory. Never combine outputs from different revisions. For a public build review all transitive notices, the included WASM glue, the target toolchain and host assets separately.
 3. In Basic Science run the locked site build, simulation tests and the energy lesson with and without the query. In Orbit run the locked build and `node --test cargo.test.ts thermal.test.ts`. Check the thermal view with `?lab=thermal`. Without the query neither application needs the SDK.
 4. For this first candidate, remove the installed package and reinstall it into a clean consumer as exercised by [the candidate check](../../benchmarks/candidate.ts). Disable the query to return to the original host experience. For later releases retain the previous approved package and restore it as a unit, then rerun consumer checks and replay compatible fixtures before rollout.
 

@@ -172,14 +172,16 @@ export function turf(
 		"tuft",
 		sway,
 		[
-			["common", "@\nuniform float lean,time;varying float lift;"],
+			["common", "@\nuniform vec2 lean;uniform float time;varying float lift;"],
 			[
 				"begin_vertex",
 				`@
 lift=clamp(position.y*4.,0.,1.);
 vec2 root=instanceMatrix[3].xz;
-transformed.xz+=lift*lift*(.012+.02*abs(lean))*vec2(sin(time*2.3+root.x*2.+root.y),cos(time*1.9+root.y*2.3));
-transformed.x+=lift*lift*lean*.02;`,
+transformed.xz+=lift*lift*(.012+.02*length(lean))*vec2(sin(time*2.3+root.x*2.+root.y),cos(time*1.9+root.y*2.3));
+// Clumps are turned at random. Undo that turn so all of them lean downwind.
+vec3 downwind=vec3(lean.x,0.,lean.y)*mat3(instanceMatrix);
+transformed.xz+=lift*lift*.02*downwind.xz/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`,
 			],
 		],
 		[

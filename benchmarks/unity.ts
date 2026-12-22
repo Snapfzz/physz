@@ -45,6 +45,7 @@ for (const file of [
 	"runoff",
 	"erosion",
 	"storage-world",
+	"environment",
 ])
 	stage(`benchmarks/fixtures/${file}-v1.txt`, `Resources/${file}-v1.txt`);
 stage("benchmarks/unity/BuildCheck.cs", "Editor/BuildCheck.cs");

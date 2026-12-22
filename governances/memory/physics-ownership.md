@@ -123,3 +123,34 @@ entered through the SDK, so they passed either way.
 SDK replay in Rust, WASM and C. Ask whether a C program can get the number
 without copying a formula. Procedure:
 [physz-rust-ownership](../../.claude/skills/physz-rust-ownership/SKILL.md).
+
+## 2026-12-22 · Every kernel was in Rust and the environment was not
+
+The owner asked whether environment logic was slipping into the adapters. It
+was. The gate was green because no line computed a named quantity, yet
+`packages/playground/world.ts` converted the rain rate, timed the gust and
+built the wave spectrum. `packages/sdk/environment.ts` decided which rain
+lands on the lake. `valley.ts` let rain fall at an invented 8.4 m/s inside a
+shader. Unity, Godot and Unreal had the kernels and no way to join them
+without copying that TypeScript.
+
+We had checked kernels one at a time. The missing check is the scene: can a C
+program run it by passing outputs to inputs? `forcing`, `landscape` and
+`breeze` in [environment.rs](../../packages/core/src/environment.rs) and
+[waves.rs](../../packages/core/src/waves.rs) now answer that. 131 rows recorded
+from the old TypeScript replay in Rust, WASM and C. The gate also rejects
+`3600`, arithmetic on `previous`, and applies the SDK rules to pages that
+compose a world. It still cannot read shaders, so read those by eye.
+
+The owner then saw the silk, the fire and the water blown in different
+directions. Wind crossed the boundary as a bare speed, so each reader chose its
+own axis: silk z, waves, smoke and rain x, grass the random turn of its clump.
+The silk also followed a scripted sine and an invisible sphere left from the
+cloth demo. A quantity with a direction crosses the boundary as a vector, and a
+motion no input explains is a defect. `waves_follow_the_heading` and the silk
+check in [valley-rain.ts](../../benchmarks/valley-rain.ts) guard this. Flames,
+smoke, rain and grass turn in shaders, so look at a calm and a windy frame.
+
+Not moved yet: steam rate from the kettle in `viewer.ts`, flame lean and
+sparks in `fire.ts`, fog thickness from rain in `valley.ts`. They wait for the
+fire model (F105) and a reviewed extinction law.

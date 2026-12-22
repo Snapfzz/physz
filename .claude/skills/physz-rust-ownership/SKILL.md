@@ -17,6 +17,9 @@ Everything that decides a physical number or a verdict about one:
   film sums, cumulative totals, tick remainder
 - constants and profiles: gravity, density, fusion heat, sand, leather, shot
 - launch direction from an angle, sphere centre from its imprint
+- the coupling between models: which water reaches the lake surface, which wind
+  the waves and the cloth both read, when a gust ends, the wave spectrum a scene
+  starts from
 - validity ranges, thresholds, quantiles, interval coverage, evidence verdicts
 
 A host may pack inputs, choose a scenario, hold handles, select evidence by
@@ -49,8 +52,9 @@ An identical port needs no new scientific review. A changed result does
 ## The gate
 
 `benchmarks/ownership.ts` runs in `bun run lint`. It flags arithmetic on names
-with a unit suffix, transcendental `Math` in the SDK, known constants, and math
-calls in engine adapters. It cannot see a quantity named without its unit, so
+with a unit suffix, transcendental `Math` in the SDK and in pages that compose a
+world, known constants, `3600`, arithmetic on `previous`, and math calls in
+engine adapters. It does not read shader strings. It cannot see a quantity named without its unit, so
 name quantities with units and read the diff yourself.
 
 `// host input: <reason>` directly above a line admits that one line. Use it
@@ -65,6 +69,7 @@ result, move it. Do not rename a variable to get past the gate.
 | 9c04c03 `hillside` | "through a Rust grid" | lake stage, direct rain, film sum, sediment totals |
 | cloth, 13 commits | one operation moved at a time | constraint order, wet mass, fabric table |
 | `wetGround` in valley.ts | drawing code, no unit in any name | film depth and saturation per cell, missed by the gate |
+| `world.ts` and `hillside` | every kernel in Rust, gate green | rain rate to depth, gust timer, wave spectrum, rain on the lake, drop fall speed in GLSL |
 | Godot scene draft | adapter call for the flight | cos and sin of the launch, ball height |
 
 Tests passed each time because they called the SDK. Passing SDK tests says
@@ -73,6 +78,8 @@ nothing about who computed the number.
 ## Before saying it is done
 
 - [ ] Could a C program get this number without copying a formula?
+- [ ] Could a C program run the whole scene by passing one output to the next
+      input? If it must know an order, a rate or a rule, that is still glue.
 - [ ] Same fixture passes in Rust, WASM and C.
 - [ ] Gate passes and every new `host input` line is justified.
 - [ ] The report names engine players that were not run.

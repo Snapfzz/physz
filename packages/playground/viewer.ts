@@ -108,11 +108,6 @@ const cloth = new T.Mesh(
 );
 cloth.position.x = -2.1;
 cloth.castShadow = cloth.receiveShadow = true;
-const collider = new T.Mesh(
-	part("round").scale(0.24, 0.24, 0.24),
-	new T.MeshBasicMaterial({ wireframe: true, color: 0x51ffda }),
-);
-collider.position.set(-2.1, 1.08, -0.17);
 const garment = drape(
 	silkSheet(land.scans.denim),
 	[sheet.columns],
@@ -124,7 +119,7 @@ const garment = drape(
 );
 garment.mesh.position.x = -2.1;
 scene.add(garment.mesh);
-scene.add(cloth, collider);
+scene.add(cloth);
 const wire = new T.MeshBasicMaterial({ wireframe: true, color: 0x91caba });
 const normals = new T.MeshNormalMaterial({ side: T.DoubleSide });
 const swing = new T.Group();
@@ -158,7 +153,7 @@ const cells = stones.map((stoneHere, i) => {
 	scene.add(group);
 	return { surface, spheres, group };
 });
-const create = () => createValley(ui("solver").value.startsWith("Surface"));
+const create = () => createValley();
 let app = create();
 let tick = 0,
 	range = 0,
@@ -190,7 +185,8 @@ function present() {
 	const soil = state.lake as {
 		arrivals: number[];
 		cells: number[];
-		outletM3: number;
+		outletM3ps: number;
+		riseM: number;
 		saturation: number;
 	};
 	land.rainReceipts(soil.arrivals);
@@ -202,15 +198,13 @@ function present() {
 			"% · " +
 			(filmM * 1000).toFixed(3) +
 			" mm film · " +
-			(soil.outletM3 * hz * 1000).toFixed(4) +
+			(soil.outletM3ps * 1000).toFixed(4) +
 			" L/s",
 	);
 	const water = state.pot as Pot;
-	const { volumeM3: volume } = state.lake as { volumeM3: number };
 	const s = state.cloth as {
 		positions: number[][];
 		wetKg: number;
-		surfacePenetrationM: number;
 	};
 	if (garment.mesh.visible) garment.update(s.positions);
 	else {
@@ -220,9 +214,8 @@ function present() {
 		geometry.computeBoundingSphere();
 	}
 	text("temp", water.kg ? water.c.toFixed(2) + " °C" : "Dry");
-	text("level", ((volume - 200) * 10).toFixed(3) + " mm");
+	text("level", (soil.riseM * 1000).toFixed(3) + " mm");
 	text("mass", (1000 * s.wetKg).toFixed(2) + " g");
-	text("clip", (1000 * s.surfacePenetrationM).toFixed(4) + " mm");
 	text("clock", "TICK " + tick + "  /  " + (tick / hz).toFixed(2) + " s");
 	text(
 		"results",
@@ -258,7 +251,6 @@ function reset(again = false) {
 	path.reset();
 	if (stamped) land.strip.stamp();
 	stamped = false;
-	collider.position.x = -2.1;
 	debt = 0;
 	skin.array.set(base.array);
 	skin.needsUpdate = true;
@@ -267,7 +259,8 @@ function reset(again = false) {
 	rainPhase = 0;
 	steamKg = 1;
 	land.splashes.reset();
-	land.animate(0, inputs().heat, 0, inputs().rain);
+	const { dropMps } = app.readState().state.weather as { dropMps: number };
+	land.animate(0, inputs().heat, [0, 0, 0], inputs().rain, 0, dropMps);
 	if (!again) record.length = 0;
 	replay = playing = again;
 	status();
@@ -289,7 +282,7 @@ function advance() {
 	}
 	text("error", "");
 
-	const { frame, wind, dx } = result;
+	const { frame, sky } = result;
 	tick = frame.tick;
 	if (!replay) record.push(input);
 	actions = [];
@@ -312,7 +305,6 @@ function advance() {
 		if (stamped) land.strip.stamp();
 		stamped = false;
 	}
-	collider.position.x = -2.1 + dx;
 	const p = frame.state.motion as Motion;
 	swing.rotation.z = p.angle;
 	bag.rotation.y = p.twist;
@@ -344,11 +336,12 @@ function advance() {
 	land.animate(
 		tick / hz,
 		input.heat,
-		wind,
+		sky.windMps,
 		input.rain,
 		Math.min(2, Math.max(0, before - steamKg) * hz * 1000),
+		sky.dropMps,
 	);
-	readouts({ ...input, wind });
+	readouts({ ...input, wind: sky.speedMps });
 	if ((replay && tick === record.length) || tick === 3600) {
 		playing = replay = false;
 		status();
@@ -389,7 +382,6 @@ ui("step").onclick = () => {
 ui("replay").onclick = () => {
 	if (record.length) reset(true);
 };
-ui("solver").onchange = () => reset();
 function view() {
 	const mode = ui("view").value;
 	scene.overrideMaterial =
@@ -398,9 +390,8 @@ function view() {
 	garment.mesh.visible = mode === "Cinematic";
 	cloth.visible = mode !== "Cinematic";
 	present();
-	land.receipts.visible = collider.visible = mode === "Contact";
-	cloth.material.wireframe = collider.visible;
-	if (collider.visible && focus.selectedIndex !== 1) aim(3);
+	land.receipts.visible = cloth.material.wireframe = mode === "Contact";
+	if (land.receipts.visible && focus.selectedIndex !== 1) aim(3);
 }
 ui("view").onchange = view;
 let debt = 0;

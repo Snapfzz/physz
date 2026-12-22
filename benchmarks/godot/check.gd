@@ -220,14 +220,18 @@ func check_surfaces() -> bool:
         if not ClassDB.class_call_static("PhysZSurfaces", test[0], row.slice(0, test[1] - 1)).is_empty():
             return false
     var stored := {}
-    for line in FileAccess.get_file_as_string("res://storage-world-v1.txt").split("\n", false):
+    for line in (FileAccess.get_file_as_string("res://storage-world-v1.txt") + FileAccess.get_file_as_string("res://environment-v1.txt")).split("\n", false):
         var sides := line.split("=")
         var kernel := sides[0].get_slice(" ", 0)
         var out: PackedFloat64Array = ClassDB.class_call_static("PhysZSurfaces", kernel, numbers(sides[0].substr(kernel.length())))
-        if not close(out, numbers(sides[1]), 1e-9):
+        var wanted := numbers(sides[1])
+        # A dry landscape leaves the rest of its sample budget at zero.
+        if kernel == "landscape" and not wanted.is_empty():
+            wanted.resize(maxi(wanted.size(), out.size()))
+        if not close(out, wanted, 1e-9):
             return false
         stored[kernel] = true
-    if stored.size() != 4 or ClassDB.class_call_static("PhysZSurfaces", "material", "loose@1")[3] != 1400:
+    if stored.size() != 8 or ClassDB.class_call_static("PhysZSurfaces", "material", "loose@1")[3] != 1400:
         return false
     if not ClassDB.class_call_static("PhysZSurfaces", "material", "loose@2").is_empty():
         return false

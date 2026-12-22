@@ -1,6 +1,8 @@
 // ADR-005 gate: hosts pack inputs and show results, Rust computes physics.
 // Fails on arithmetic over quantities named with a unit, on transcendental
 // math and on physical constants in the SDK, playground and engine adapters.
+// Also on hour to second conversions and on a provider that computes its next
+// state from the previous one. Both once hid a whole environment in a page.
 // `// host input: <reason>` on the previous line admits one line that builds an
 // input or checks a declaration. Every admission is printed for review.
 // shortcut: quantities named without a unit and clock seconds pass, review
@@ -28,7 +30,22 @@ const arithmetic = new Set([
 ]);
 const transcendental = /^(exp|log|pow|sqrt|cbrt|sin|cos|tan|asin|acos|atan2?)$/;
 
+/** `previous.gust`, also inside parentheses or a cast. A tick count is no quantity. */
+const priorState = (node: ts.Node): boolean =>
+	ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+		? priorState(node.expression)
+		: ts.isPropertyAccessExpression(node) &&
+			ts.isIdentifier(node.expression) &&
+			/^(previous|prior)$/.test(node.expression.text) &&
+			node.name.text !== "tick";
+const hour = (node: ts.Node) =>
+	ts.isNumericLiteral(node) && [3600, 3600000].includes(Number(node.text));
+
 export function hostPhysics(source: string, strict = true) {
+	// A page that composes a world may move a camera or a pose with sin and cos.
+	const response = source.includes("@snapfzz/physz/application.js")
+		? /^(exp|log|pow|sqrt|cbrt)$/
+		: /^$/;
 	const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest);
 	const found: string[] = [];
 	const admitted = new Set<string>();
@@ -66,11 +83,15 @@ export function hostPhysics(source: string, strict = true) {
 				: quantity(node.left) && quantity(node.right))
 		)
 			note(node, "arithmetic on a quantity");
+		if (ts.isBinaryExpression(node) && arithmetic.has(node.operatorToken.kind))
+			for (const side of [node.left, node.right]) {
+				if (hour(side)) note(node, "rate conversion");
+				if (priorState(side)) note(node, "state computed by the host");
+			}
 		if (
-			strict &&
 			ts.isPropertyAccessExpression(node) &&
 			node.expression.getText(file) === "Math" &&
-			transcendental.test(node.name.text)
+			(strict ? transcendental : response).test(node.name.text)
 		)
 			note(node, "transcendental math");
 		if (ts.isNumericLiteral(node) && constants.has(Number(node.text)))
@@ -88,6 +109,8 @@ for (const bad of [
 	"total.rechargeM3 += rechargeM3;",
 	"const vx = speed * Math.cos(angle);",
 	"const shot = { gravity: 9.81 };",
+	"const depth = input.rain / hz / 3600;",
+	"update: ({ previous }) => Math.max(0, (previous.gust as number) - 1);",
 ])
 	assert(hostPhysics(bad).length, "Gate missed " + bad);
 for (const good of [

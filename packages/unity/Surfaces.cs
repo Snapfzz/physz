@@ -25,6 +25,14 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_hillside([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_landscape([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_forcing([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_breeze([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_wind_waves([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_wetness([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_splash([In] double[] input, uint length, [Out] double[] output, uint capacity);
@@ -59,6 +67,18 @@ namespace Snapfzz.PhysZ
         public static double[] Patch(params double[] input) => Solve(physz_v1_patch, input, 6);
         /// Lake and slope totals, then the cells in their input layout.
         public static double[] Hillside(params double[] input) => Solve(physz_v1_hillside, input, input.Length - 12);
+        /// Wind speed, wind x and z, rain mm, rain kg/m², gust time left and drop fall speed for one tick.
+        public static double[] Forcing(params double[] input) => Solve(physz_v1_forcing, input, 7);
+        /// Hillside output, outlet m³/s, lake rise, rain on the lake (4), then arrivals.
+        /// Sized for the full sample budget. The arrivals count says how many are used.
+        public static double[] Landscape(params double[] input) =>
+            Solve(physz_v1_landscape, input, input.Length < 11 ? 0 : checked(input.Length - 15 - 2 * (int)input[10] + 8 * (int)input[3]));
+        /// Waves with wind along x and along z after the depth.
+        public static double[] WindWaves(params double[] input) =>
+            Solve(physz_v1_wind_waves, input, input.Length < 7 ? 0 : checked(input.Length - 7 + 3 * (int)input[6] * (int)input[6]));
+        /// Still modes for WindWaves on a 6 m tile: seed, pair count, heading x and z.
+        public static double[] Breeze(params double[] input) =>
+            Solve(physz_v1_breeze, input, input.Length == 4 && input[1] <= 32 ? 10 * (int)input[1] : 0);
         /// Mean film depth and saturation, then depth, saturation and water surface per cell.
         public static double[] Wetness(params double[] input) => Solve(physz_v1_wetness, input, input.Length - 1);
         /// Raindrop entry: nine header values, then spray r, y and elevations per time.

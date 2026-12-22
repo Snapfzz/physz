@@ -36,9 +36,13 @@ import {
 	flight_step,
 	forcing,
 	friction,
+	gloss,
 	guided_bed,
+	haze,
+	hearth,
 	hillside,
 	hydrostatic,
+	incandescence,
 	initSync,
 	landscape,
 	MotionBuffer,
@@ -53,8 +57,10 @@ import {
 	ParcelLedger,
 	ProviderPipeline,
 	patch,
+	patter,
 	periodic_pressure,
 	plunge,
+	pour,
 	pressure,
 	pressure_budget,
 	profile_gravity,
@@ -302,6 +308,12 @@ export const breezeModes = checked(breeze);
 export const windWavesStep = checked(wind_waves);
 export const flameRow = checked(flame);
 export const steamRow = checked(steam);
+export const hearthRow = checked(hearth);
+export const patterRow = checked(patter);
+export const glossRow = checked(gloss);
+export const hazeRow = checked(haze);
+export const incandescenceRow = checked(incandescence);
+export const pourRow = checked(pour);
 export const wetnessRow = checked(wetness);
 export const splashRow = checked(splash);
 export const plungeRow = checked(plunge);

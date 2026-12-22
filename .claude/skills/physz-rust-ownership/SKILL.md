@@ -54,8 +54,10 @@ An identical port needs no new scientific review. A changed result does
 `benchmarks/ownership.ts` runs in `bun run lint`. It flags arithmetic on names
 with a unit suffix, transcendental `Math` in the SDK and in pages that compose a
 world, known constants, `3600`, arithmetic on `previous`, and math calls in
-engine adapters. It does not read shader strings. It cannot see a quantity named without its unit, so
-name quantities with units and read the diff yourself.
+engine adapters. A page may only combine lengths and format labels. In shader
+strings it finds free fall, `age*age`, gravity and radiation from a temperature,
+and no other law. It cannot see a quantity named without its unit, so name
+quantities with units and read the diff yourself, shaders first.
 
 `// host input: <reason>` directly above a line admits that one line. Use it
 only for an authored input or a declaration check. If the line computes a
@@ -70,7 +72,12 @@ result, move it. Do not rename a variable to get past the gate.
 | cloth, 13 commits | one operation moved at a time | constraint order, wet mass, fabric table |
 | `wetGround` in valley.ts | drawing code, no unit in any name | film depth and saturation per cell, missed by the gate |
 | `world.ts` and `hillside` | every kernel in Rust, gate green | rain rate to depth, gust timer, wave spectrum, rain on the lake, drop fall speed in GLSL |
+| rain on the camp | new `hearth` kernel in Rust, gate green | heat into the pot, bed area, ember heat, cloth wetness, pot depth, wet thresholds, and the splash arcs, ring and slant in GLSL |
 | Godot scene draft | adapter call for the flight | cos and sin of the launch, ball height |
+
+A new kernel is where this starts. Its first caller needs one more number and
+computes it. Before writing the caller, list every number the page will show or
+draw and make each one an output or an input of a kernel.
 
 Tests passed each time because they called the SDK. Passing SDK tests says
 nothing about who computed the number.

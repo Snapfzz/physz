@@ -12,7 +12,8 @@
 //! waves with viscous damping. Collapse is not small, so the rebound height is
 //! an estimate. The swell shape and the spray launch are declared closures.
 //!
-//! [`plunge`] is the same surface under a falling stone.
+//! [`plunge`] is the same surface under a falling stone. [`patter`] is the same
+//! drop on wet ground.
 use crate::arrivals::still_rain;
 use std::f64::consts::PI;
 
@@ -260,6 +261,85 @@ pub fn splash(input: &[f64]) -> Option<Vec<f64>> {
         });
     }
     out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+/// One raindrop on a thin film: rain on wet ground, stone or wood. Input: drop
+/// diameter (mm, 1 to 3), film depth (m, up to one diameter), gravity (m/s²), wind
+/// along x and z (m/s), duration (s, up to 2), time count (2 to 256).
+///
+/// Header: fall speed (m/s), sideways drift along x and z per metre of fall, the
+/// splash number We Oh^-0.4 and the number above which the drop breaks up after
+/// Cossali et al. (1997). Then per time: radius of the ring in the film (m), and
+/// distance and height (m) of the beads its rim throws. Beads below the threshold
+/// or back on the ground have height -1.
+///
+/// The ring is the front between film and drop water, moving at half the speed of
+/// the water behind it while the drop's kinetic energy is kept, the picture of
+/// Yarin and Weiss (1995) without losses. Beads leave as in [`splash`], a declared
+/// closure.
+pub fn patter(input: &[f64]) -> Option<Vec<f64>> {
+    let &[millimetres, film, gravity, x, z, duration, count] = input else {
+        return None;
+    };
+    let rows = (count.fract() == 0. && (2.0..=256.).contains(&count)).then_some(count as usize)?;
+    let speed = still_rain(&[millimetres, DENSITY, 0.])?[0];
+    let diameter = millimetres * 1e-3;
+    if input.iter().any(|v| !v.is_finite())
+        || !(film > 0. && film <= diameter)
+        || gravity <= 0.
+        || !(duration > 0. && duration <= 2.)
+    {
+        return None;
+    }
+    let weber = DENSITY * speed * speed * diameter / TENSION;
+    let ohnesorge = VISCOSITY * DENSITY / (DENSITY * TENSION * diameter).sqrt();
+    let number = weber * ohnesorge.powf(-0.4);
+    let least = 2100. + 5880. * (film / diameter).powf(1.44);
+    let cavity = Cavity::new(diameter / 2., speed, gravity, TENSION / DENSITY);
+    let outward = cavity.opening_speed(diameter);
+    let upward = outward * 2. / 3.;
+    let spread = speed * (diameter.powi(3) / (6. * film)).sqrt();
+    let mut out = vec![speed, x / speed, z / speed, number, least];
+    for i in 0..rows {
+        let t = duration * i as f64 / (rows - 1) as f64;
+        let height = upward * t - gravity * t * t / 2.;
+        out.push((spread * t).sqrt());
+        out.push(diameter + outward * t);
+        out.push(if number > least && height >= 0. {
+            height
+        } else {
+            -1.
+        });
+    }
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+#[test]
+fn rain_splashes_on_wet_ground() {
+    let row = [2., 3e-4, 9.81, 0.65, -1.3, 0.3, 101.];
+    let out = patter(&row).unwrap();
+    assert!((out[0] - 6.49).abs() < 0.13);
+    // Wind carries the drop as far sideways as its speed is a share of the fall.
+    assert!((out[1] * out[0] - 0.65).abs() < 1e-12 && (out[2] * out[0] + 1.3).abs() < 1e-12);
+    assert!(out[3] > 5. * out[4]);
+    let rows = out[5..].as_chunks::<3>().0;
+    // The water behind the ring holds the energy of the drop at every radius.
+    let (d, h) = (2e-3_f64, 3e-4);
+    for i in [10, 50, 90] {
+        let front = (rows[i + 1][0] - rows[i - 1][0]) / 0.006;
+        let film = PI * rows[i][0].powi(2) * h * (2. * front).powi(2);
+        let drop = PI * d.powi(3) / 6. * out[0].powi(2);
+        assert!((film / drop - 1.).abs() < 0.01, "{i}");
+    }
+    assert!(rows[1][2] > 0. && rows[100][2] == -1.);
+    // A fine drop on a film as deep as itself merges with it and throws nothing.
+    let calm = patter(&[1., 1e-3, 9.81, 0., 0., 0.2, 3.]).unwrap();
+    assert!(calm[3] < calm[4] && calm[7] == -1.);
+    for (at, bad) in [(0, 0.5), (1, 0.), (1, 0.003), (2, 0.), (5, 3.), (6, 1.)] {
+        let mut row = row;
+        row[at] = bad;
+        assert!(patter(&row).is_none(), "{at} {bad}");
+    }
 }
 
 const FULL: f64 = 0.5;

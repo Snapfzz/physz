@@ -1,4 +1,5 @@
-import { splash } from "@snapfzz/physz/environment.js";
+import { fabricProfile } from "@snapfzz/physz/cloth.js";
+import { gloss, splash } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { wornBag } from "./bag.ts";
@@ -6,11 +7,13 @@ import { drape, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { step as phase, shown } from "./loading.ts";
 import { model, trail } from "./models.ts";
+import { roof } from "./rain.ts";
 import { table } from "./splash.ts";
 import { valley } from "./valley.ts";
 import {
 	campfireAir,
 	createValley,
+	type Fire,
 	gathered,
 	hz,
 	type Input,
@@ -108,8 +111,10 @@ const cloth = new T.Mesh(
 );
 cloth.position.x = -2.1;
 cloth.castShadow = cloth.receiveShadow = true;
+const silk = silkSheet(land.scans.denim);
+const dry = { color: silk.color.clone(), roughness: silk.roughness };
 const garment = drape(
-	silkSheet(land.scans.denim),
+	silk,
 	[sheet.columns],
 	sheet.rows,
 	pattern.pins,
@@ -120,12 +125,14 @@ const garment = drape(
 garment.mesh.position.x = -2.1;
 scene.add(garment.mesh);
 scene.add(cloth);
+for (const o of [garment.mesh, bag])
+	o.traverse((part) => part.layers.enable(roof));
 const wire = new T.MeshBasicMaterial({ wireframe: true, color: 0x91caba });
 const normals = new T.MeshNormalMaterial({ side: T.DoubleSide });
 const swing = new T.Group();
 swing.position.set(2, 2.24, 0);
 swing.add(bag);
-wornBag(bag, land.scans.leather);
+wornBag(bag, land.scans.leather, land.wet);
 const mount = bag.getObjectByName("mount")!;
 scene.add(mount);
 mount.position.add(swing.position);
@@ -136,12 +143,15 @@ const base = skin.clone();
 scene.add(stone);
 const path = trail(scene);
 path.line.position.copy(land.strip.origin);
+const { capacityKgPerKg: silkKgPerKg } = fabricProfile("silk");
 let stamped = false;
 const create = () => createValley();
 let app = create();
 let tick = 0,
 	range = 0,
 	dent = 0;
+/** Longest run, ticks. A downpour needs over a minute to put out the fire. */
+const end = 120 * hz;
 let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
 	replay = false;
 
@@ -156,7 +166,16 @@ function inputs() {
 	};
 }
 function readouts(v: Input) {
-	text("heatOut", v.heat + " W");
+	const { potW, wetness } = app.readState().state.fire as Fire;
+	text(
+		"heatOut",
+		wetness === 1
+			? "Rained out"
+			: potW && wetness > 0.005
+				? Math.round(potW) + " of " + v.heat + " W"
+				: v.heat + " W",
+	);
+	(ui("light") as unknown as HTMLButtonElement).disabled = wetness < 0.005;
 	text("windOut", v.wind + " m/s");
 	text("rainOut", v.rain + " mm/h");
 }
@@ -200,8 +219,16 @@ function present() {
 	const water = state.pot as Pot;
 	const s = state.cloth as {
 		positions: number[][];
+		dryKg: number;
 		wetKg: number;
+		water: { retainedKg: number };
 	};
+	// Water fills the gaps between threads: wet silk is darker and shines.
+	const [{ wet: drenched }] = gloss([
+		{ held: s.water.retainedKg, base: s.dryKg, capacity: silkKgPerKg },
+	]);
+	silk.color.copy(dry.color).multiplyScalar(1 - 0.5 * drenched);
+	silk.roughness = T.MathUtils.lerp(dry.roughness, 0.3, drenched);
 	if (garment.mesh.visible) garment.update(s.positions);
 	else {
 		attr.array.set(s.positions.flat());
@@ -229,7 +256,7 @@ function status() {
 			? "REPLAY"
 			: playing
 				? "LIVE"
-				: tick === 3600
+				: tick === end
 					? "RUN COMPLETE"
 					: "PAUSED",
 	);
@@ -253,8 +280,7 @@ function reset(again = false) {
 	land.lake.position.y = -0.25;
 	rainPhase = 0;
 	land.splashes.reset();
-	const { dropMps } = app.readState().state.weather as { dropMps: number };
-	const { heat, rain } = inputs();
+	const { heat, rain } = again ? record[0] : inputs();
 	const camp = campfireAir({
 		heatW: heat,
 		rain,
@@ -262,7 +288,7 @@ function reset(again = false) {
 		beforeKg: 1,
 		afterKg: 1,
 	});
-	land.animate(0, heat, camp, rain, dropMps);
+	land.animate(0, heat, camp, rain);
 	if (!again) record.length = 0;
 	replay = playing = again;
 	status();
@@ -326,29 +352,30 @@ function advance() {
 		if (!point.resting) path.add(range, point.y);
 	}
 
-	land.animate(tick / hz, input.heat, camp, input.rain, sky.dropMps);
+	const { emberW } = frame.state.fire as Fire;
+	land.animate(tick / hz, emberW, camp, input.rain);
 	readouts({ ...input, wind: sky.speedMps });
-	if ((replay && tick === record.length) || tick === 3600) {
+	if ((replay && tick === record.length) || tick === end) {
 		playing = replay = false;
 		status();
 	}
 }
 function step() {
-	if (tick < 3600) {
+	if (tick < end) {
 		advance();
 		present();
 	}
 }
-for (const [i, id] of ["drop", "throw", "hit", "gust"].entries())
+for (const [i, id] of ["drop", "throw", "hit", "gust", "light"].entries())
 	ui(id).onclick = () => {
-		if (replay || tick === 3600) return;
-		aim([1, 5, 4, 3][i]);
+		if (replay || tick === end) return;
+		aim([1, 5, 4, 3, 2][i]);
 		actions.push(id);
 		playing = true;
 		status();
 	};
 ui("play").onclick = () => {
-	if (tick === 3600) reset();
+	if (tick === end) reset();
 	playing = !playing;
 	status();
 };
@@ -423,6 +450,7 @@ renderer.setAnimationLoop((now) => {
 				land.lake.position.y,
 				since && (since + rainPhase) / hz,
 			);
+			land.shower.look(renderer, scene, camera);
 			film.render(tick);
 		}
 		if (ui("view").value === "Cinematic")

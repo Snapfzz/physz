@@ -6,6 +6,7 @@ import { height, shoreM } from "../packages/playground/terrain.ts";
 import { sandSurface } from "../packages/playground/valley.ts";
 import {
 	createValley,
+	type Fire,
 	hz,
 	type Motion,
 	pattern,
@@ -360,6 +361,49 @@ assert(blown[0] > 0.01 && blown[1] > 0.05);
 	} finally {
 		lake.dispose();
 	}
+}
+
+// Rain weakens the campfire and its pot heats less. A downpour puts the flames
+// out for good, until someone lights the wood again.
+{
+	const camp = (
+		rain: number,
+		seconds: number,
+		act: Record<number, string> = {},
+	) => {
+		const app = createValley();
+		try {
+			let last = app.step({ wind: 1, rain, heat: 3200, actions: [] });
+			const seen = [];
+			for (let tick = 1; tick < seconds * hz; tick++) {
+				const actions = act[tick] ? [act[tick]] : [];
+				last = app.step({ wind: 1, rain, heat: 3200, actions });
+				seen.push({ ...(last.frame.state.fire as Fire), hiss: last.camp.hiss });
+			}
+			const { log, frame } = JSON.parse(JSON.stringify(app.checkpoint()));
+			const again = createValley({ log, frame });
+			assert.deepEqual(again.readState(), app.readState());
+			again.dispose();
+			return { seen, pot: last.frame.state.pot as { c: number } };
+		} finally {
+			app.dispose();
+		}
+	};
+	const dry = camp(0, 30),
+		light = camp(10, 30),
+		heavy = camp(90, 80, { [75 * hz]: "light" });
+	assert(dry.seen.every((f) => f.potW === 3200 && f.wetness === 0));
+	const weak = light.seen.at(-1) as Fire;
+	assert(weak.potW < 3150 && weak.potW > 2500 && light.pot.c < dry.pot.c);
+	assert(light.seen.every((f) => f.mistKg === 0));
+	const out = heavy.seen.findIndex((f) => f.wetness === 1);
+	console.log("Flames out after", out / hz, "s at 90 mm/h");
+	assert(out > 50 * hz && out < 66 * hz);
+	const dead = heavy.seen.slice(out, 75 * hz - 1);
+	assert(dead.every((f) => f.releasedW === 0 && f.potW === 0 && f.emberW > 0));
+	assert(dead.every((f, i) => !i || f.glow <= dead[i - 1].glow));
+	assert(dead.every((f) => f.mistKg > 0 && f.hiss.steamKgPerS > 0));
+	assert(heavy.seen[75 * hz].releasedW > 0);
 }
 
 const storm = { wind: 1, rain: 60, heat: 3200, actions: [] };

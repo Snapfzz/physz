@@ -8,7 +8,7 @@ Use a checkout of the repository and run commands from its root. The web build r
 
 Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/elements.html` locally in a WebGL 2 browser. Select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
 
-Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). The [Three.js shader](../../packages/playground/elements.glsl) illustrates power, water level and heat with procedural flames, waves and reflections over static AI-generated backgrounds (embers.png and alpine.png). The lake illustrates a small sample at an exaggerated scale. Motion follows simulation time. These effects do not predict combustion or fluid dynamics.
+Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). Both pages show the campfire of the Alpine Valley with [renderer.ts](../../packages/playground/renderer.ts). PhysZ returns the flame, smoke and steam from the power and the wind, and the water level from its mass and temperature. Tongues, bubbles and ripples are drawn. Power is heat into the pot, or all released heat on the Fire scene. Wind does not cool the water. The pages load the valley scans, about 21 MB instead of 4 MB.
 
 ## Campfire playground
 
@@ -300,10 +300,14 @@ reflections and repeated instances.
 | Sand dent and shot | Imprint sampled every 25 mm, shot pose | Grain texture |
 | Silk sheet | 1,312 cloth vertices, 40 mm apart, and nine moving ties | Smooth interpolation, sheen, hem and cords |
 | Heavy bag | Angle, twist and surface displacement | Leather grain |
-| Rain on the lake | Rain receipts and drop count of the last 0.4 s. Rings, jet and spray path from the Rust splash table | Samples repeat every 3.3 m and stop at 576 splashes per tick. Bead size and count. Falling streaks and overcast light follow the rain input |
+| Rain on the lake | Rain receipts and drop count of the last 0.4 s. Rings, jet and spray path from the Rust splash table | Samples repeat every 3.3 m and stop at 576 splashes per tick. Bead size and count. Overcast light follows the rain input |
 | Falling rocks | Height and speed of two spheres, lake elevation at 256 radii and spray path, solved once in Rust. The bed is the drawn ground | Stone shape and spin, foam, lumps on broken water, drop count and size. [Limits](RESEARCH.md#2026-12-22--f77--stone-into-the-lake) |
+| Rain in the air | Fall speed, drift with the wind, ring, bead distance and height from `patter`. Drops end on the drawn surface below them | Number and place of drops, about one in fifty. Bead size and count |
+| Wet surfaces | How wet each surface looks and its puddle share from `gloss`, for soil cells, silk, stone and timber | Runs and stains. All timber and stone share the mean film of the plot |
+| Distance in rain | Extinction and veil from `haze` | Cloud colour and dimmed sun |
+| Fire in rain | Heat, embers, wetness and steam from `hearth`. [Limits](RESEARCH.md#2026-12-22--f93f105--rain-on-the-fire) | Glow pattern of the coals |
 | Steam | Mass lost by the pot per tick, wind. Rust returns speed, width, drift and extinction every 29 mm | Eddies |
-| Flame, smoke | Pot heat, wind. Rust returns height, puffs per second and the same column every 48 mm | Tongues, eddies and colour. [Limits](RESEARCH.md#fire-and-steam-plumes) |
+| Flame, smoke | Pot heat, wind. Rust returns height, puffs per second and the same column every 48 mm | Tongues and eddies. Soot colours come from `incandescence`. [Limits](RESEARCH.md#fire-and-steam-plumes) |
 | Sparks | Speed and drift of the gas | Number, size and path across the plume |
 | Sky, light, trees, rocks, grass | None | Scans listed in [SOURCES.json](../../packages/playground/assets/SOURCES.json) |
 

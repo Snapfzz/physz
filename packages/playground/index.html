@@ -3,7 +3,7 @@
 <meta name="description" content="Heat a pot of water, watch it boil down and let it cool. Compare a constant and a temperature-dependent heat capacity in your browser.">
 <!-- chrome -->
 <body data-loading><!-- site --><main>
-<article class="still-playground"><canvas aria-label="Campfire heating a pot of water"></canvas></article>
+<article class="still-playground"><canvas aria-label="Campfire heating a kettle by a lake. Drag to orbit, scroll to zoom."></canvas></article>
 <header class="plate">
 <div class="scene"><h1>Campfire</h1>
 <p class="state"><span id="status"></span><time id="clock"></time></p></div>
@@ -21,7 +21,7 @@
 <div class="dial"><label for="air">Air</label><output id="ambient" aria-live="off"></output><input type="range" id="air" min="0" max="40" value="20" aria-label="Air temperature" aria-describedby="ambient"></div></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
-<section><h2>About this scene</h2><p>A pot of water over a fire. PhysZ computes its temperature, the water left and the net heat as you change the power, the starting water and the air. Heat loss is included, and surplus heat at 100 °C turns water into steam. The pot and the flames are drawn by Three.js.</p></section>
+<section><h2>About this scene</h2><p>A pot of water over a fire. PhysZ computes its temperature, the water left and the net heat as you change the power, the starting water and the air. Heat loss is included, and surplus heat at 100 °C turns water into steam. Flame, smoke and steam follow columns that PhysZ computes from that heat and the water boiled off. Three.js draws them.</p></section>
 <section><h2>Both models, same inputs</h2>
 <dl class="readings"><div><dt>V1, constant</dt><dd id="reading0"></dd></div><div><dt>V2, variable</dt><dd id="reading1"></dd></div></dl>
 <p>Bring the water to a boil, then cut the heat and watch it cool. Both models run together until both are dry. Switch between them without restarting.</p></section>
@@ -32,6 +32,7 @@
 <li>Experimental V2 uses ten temperature bands based on NIST water properties.</li></ul></section>
 <section><h2>Model limits</h2><ul>
 <li>No pot inertia, combustion, fluid flow or evaporation below boiling.</li>
-<li>The scene is illustrative.</li></ul></section>
+<li>The fire is assumed to pass 14.5% of its heat to the pot. The flame shows the rest.</li>
+<li>Flames move in real time when the simulation runs faster. The kettle hides the water.</li></ul></section>
 <!-- credits --></aside></main>
 <!-- app --></body></html>

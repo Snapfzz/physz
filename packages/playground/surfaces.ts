@@ -191,12 +191,23 @@ vec3 t=exp(-path*vec3(.95,.34,.3));
 return c*t+vec3(.016,.066,.074)*(1.-t);}
 `;
 
+// Light fades with distance as in Beer's law. Three.js squares the distance.
+const squared = "- fogDensity * fogDensity * vFogDepth * vFogDepth";
+if (!T.ShaderChunk.fog_fragment.includes(squared))
+	throw Error("Unexpected three.js fog chunk");
+T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace(
+	squared,
+	"- fogDensity * vFogDepth",
+);
+
 // Neutral inputs for ground without a plot, water or a fire.
 export const dryGround = () => ({
 	level: { value: -100 },
 	slopes: { value: null },
 	plot: { value: null },
 	soak: { value: new T.Vector2() },
+	wet: { value: 0 },
+	rings: { value: null },
 	// Below zero: no fire has burned here.
 	heat: { value: -1 },
 	time: { value: 0 },
@@ -420,7 +431,7 @@ transformed.y+=smoothstep(-.6,0.,min(inner.x,inner.y))*texture2D(plot,cell).z;`,
 			[
 				"common",
 				`@
-varying vec3 at;uniform sampler2D plot,wood,mirror;uniform mat4 mirrored;uniform vec2 soak;uniform float heat,time;
+varying vec3 at;uniform sampler2D plot,wood,mirror;uniform mat4 mirrored;uniform sampler2D rings;uniform vec2 soak;uniform float heat,time;
 ${sandOnly ? "" : "varying vec4 mixed;uniform vec4 props[16];"}
 ${names.map((n) => `uniform sampler2D ${n}C,${n}D;`).join("")}
 ${noise}${underwater}
@@ -453,8 +464,8 @@ vec2 inner=min(cell,1.-cell)*vec2(4.,10.);
 float inside=smoothstep(-.6,.1,min(inner.x,inner.y));
 vec2 wet=mix(soak,texture2D(plot,cell).xy,inside);
 float low=1.-smoothstep(.1,.5,dot(c,vec3(.33)))*.6-mottles(at.xz*2.7)*.5;
-damp=max(sqrt(clamp(wet.y,0.,1.)),smoothstep(.09,.0,at.y-level-.03*mottle(at.xz*3.)));
-film=smoothstep(.35,.95,sqrt(min(1.,wet.x*1000.))*1.5+low*.35)*(1.-.9*${sandOnly ? "0." : "mixed.x"});
+damp=max(wet.x,smoothstep(.09,.0,at.y-level-.03*mottle(at.xz*3.)));
+film=smoothstep(.35,.95,wet.y*.9+low*.35)*(1.-.9*${sandOnly ? "0." : "mixed.x"});
 glow=0.;
 ${
 	sandOnly
@@ -476,6 +487,8 @@ diffuseColor.rgb=c;`,
 				"normal_fragment_maps",
 				`vec3 up=inverseTransformDirection(normal,viewMatrix);
 up=normalize(up+vec3(landD.x,0.,landD.y)*1.15*(1.-film));
+// Puddles carry the rings of the drops that the lake receives.
+vec2 pelt=texture2D(rings,at.xz/3.3333).xy*film;up=normalize(up+vec3(-pelt.x,0.,-pelt.y));
 normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 			],
 			[

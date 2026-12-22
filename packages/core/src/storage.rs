@@ -86,6 +86,46 @@ pub fn wetness(input: &[f64]) -> Option<Vec<f64>> {
     Some(out)
 }
 
+/// Water in an upright round vessel. Input: inner radius (m), water (kg) and its
+/// temperature (°C, 0 to 100). Output: depth (m) and density (kg/m³) after Kell
+/// (1975), equation 16, at one atmosphere.
+pub fn pour(input: &[f64]) -> Option<[f64; 2]> {
+    let &[radius, kg, c] = input else {
+        return None;
+    };
+    if !(radius > 0. && radius.is_finite() && kg >= 0. && (0. ..=100.).contains(&c)) {
+        return None;
+    }
+    let top = [
+        -280.542_53e-12,
+        105.563_02e-9,
+        -46.170_461e-6,
+        -7.987_040_1e-3,
+        16.945_176,
+        999.839_52,
+    ]
+    .iter()
+    .fold(0., |sum, k| sum * c + k);
+    let density = top / (1. + 16.879_850e-3 * c);
+    let depth = kg / (density * std::f64::consts::PI * radius * radius);
+    depth.is_finite().then_some([depth, density])
+}
+
+#[test]
+fn water_in_a_pot() {
+    // IAPWS-95 at 101 325 Pa: 4, 20, 60 and 99.9 °C.
+    for (c, density) in [(4., 999.97), (20., 998.21), (60., 983.20), (99.9, 958.44)] {
+        assert!(
+            (pour(&[0.1, 1., c]).unwrap()[1] - density).abs() < 0.05,
+            "{c}"
+        );
+    }
+    let [depth, density] = pour(&[0.115, 1., 20.]).unwrap();
+    assert!((depth * std::f64::consts::PI * 0.115 * 0.115 * density - 1.).abs() < 1e-12);
+    assert_eq!(pour(&[0.1, 0., 20.]).unwrap()[0], 0.);
+    assert!(pour(&[0., 1., 20.]).is_none() && pour(&[0.1, 1., 101.]).is_none());
+}
+
 /// One tick of a bare patch. Area, depth, porosity, intake, drainage and
 /// evaporation rates (m/s), film, pore, recharge, evaporated and infiltrated
 /// volumes (m³), rain (mm), seconds. Output: film, pore, saturation and the

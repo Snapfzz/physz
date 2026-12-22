@@ -36,7 +36,10 @@ try {
 		const errors: string[] = [];
 		page.on("pageerror", (error: Error) => errors.push(error.message));
 		page.setDefaultTimeout(8000);
+		const opened = () =>
+			page.waitForSelector("body:not([data-loading])", { timeout: 60000 });
 		await page.goto(pathToFileURL(resolve("dist/playground.html")).href);
+		await opened();
 		await page.click("#step");
 		assert.equal(await page.innerText("#clock"), "0:30");
 		const first = await page.innerText("#reading0");
@@ -98,6 +101,7 @@ try {
 				assert.equal(await page.textContent("#tick"), "TICK 30");
 				assert.match(await page.innerText("#status"), /Pin error 0\.00 mm/);
 			} else {
+				await opened();
 				await page.click("#" + scene);
 				assert.equal(await page.innerText("#elapsed"), "0:00");
 			}
@@ -190,7 +194,7 @@ try {
 			const defaults: string[] = [];
 			let reference: unknown[] | undefined;
 			for (let run = 0; run < 3; run++) {
-				if (run === 2) await motion.locator("#motion").fill("100");
+				if (run === 2) await motion.locator("#wind").fill("3");
 				const trace: unknown[] = [];
 				const hashes: string[] = [];
 				let previous: Buffer = initial;

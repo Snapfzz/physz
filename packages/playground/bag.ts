@@ -41,10 +41,26 @@ function settled(material: T.Material) {
 	return material;
 }
 
-export function wornBag(bag: T.Object3D, leather: Loaded) {
+export function wornBag(
+	bag: T.Object3D,
+	leather: Loaded,
+	wet: T.IUniform = { value: 0 },
+) {
 	const part = (name: string) => bag.getObjectByName(name) as T.Mesh;
 	const hide = (color: T.Color, finish: string) =>
-		settled(scanned(leather, 0.3, { color, roughness: 0.75 }, finish, {}, 2));
+		settled(
+			scanned(
+				leather,
+				0.3,
+				{ color, roughness: 0.75 },
+				`${finish}
+// Waxed hide darkens a little and shines where water runs down it.
+float runs=wet*mix(.35,1.,smoothstep(.4,.62,mottles(vec2(atan(local.z,local.x)*9.,local.y*1.3))));
+diffuseColor.rgb*=1.-.35*runs;roughnessFactor=mix(roughnessFactor,.16,.8*runs);`,
+				{ wet },
+				2,
+			),
+		);
 	// Two panels meet in a stitched seam. Gloves have scuffed the middle.
 	part("bag").material = hide(
 		new T.Color(2.3, 1.7, 1.6),

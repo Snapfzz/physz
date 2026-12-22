@@ -8,8 +8,10 @@ import {
 import { fabricPose, fabricSystem, panel } from "@snapfzz/physz/cloth.js";
 import {
 	breezeModes,
+	fireMaterial,
 	flame,
 	forcing,
+	hearth,
 	hillside,
 	plunge,
 	steam,
@@ -23,6 +25,8 @@ export type Rocks = {
 	bodies: { heightM: number; speedMps: number }[];
 };
 export type Pot = { kg: number; c: number };
+/** The campfire under rain. Wetness 1 means its flames are out. */
+export type Fire = ReturnType<typeof hearth>;
 export type Motion = {
 	angle: number;
 	twist: number;
@@ -85,6 +89,27 @@ export const plunges = rocks.map(
 // Cloth, water, smoke, rain and grass all receive it from `forcing`.
 const heading = [0.6, 0.8] as const;
 const modes = Array.from(breezeModes(613, 30, heading));
+/** Steady wind of the valley, without gusts. */
+export const breeze = (windMps: number) =>
+	forcing({
+		rainMmPerHour: 0,
+		windMps,
+		heading,
+		gustMps: 0,
+		gustS: 1,
+		gustLeftS: 0,
+		gustStarts: false,
+		dropMm: 2,
+		seconds: 1 / hz,
+	}).windMps;
+/** The lake's waves after some seconds of that wind, from calm without a state. */
+export function ripple(
+	seconds: number,
+	[x, , z]: ReturnType<typeof breeze>,
+	state: number[] = modes,
+) {
+	return Array.from(windWavesStep(seconds, 2, x, z, 1.2, 6, 0, state));
+}
 export function slopes(state: number[]) {
 	return windWavesStep(0, 2, 0, 0, 1.2, 6, 128, state).subarray(state.length);
 }
@@ -126,6 +151,9 @@ export function valleyLake() {
 		initialLakeM3: 200,
 	});
 }
+const wood = fireMaterial();
+/** Radius of the burning part of the campfire, m. */
+export const bedRadiusM = 0.24;
 /** Heights in m above the fuel bed and the spout at which Rust reports the gas. */
 export const samples = 64;
 export const reach = { fire: 3, steam: 1.8 };
@@ -140,30 +168,38 @@ export function campfireAir(input: {
 	windMps: [number, number, number];
 	beforeKg: number;
 	afterKg: number;
+	/** Rain that boiled off the fire outside its flames in this tick. */
+	hissKg?: number;
+	/** Share of the released heat that `heatW` counts. */
+	potShare?: number;
 }) {
 	const air = { airC: 20, windMps: input.windMps };
+	const vapour = {
+		...air,
+		seconds: 1 / hz,
+		humidity: input.rain > 0 ? 0.95 : 0.55,
+		dropletRadiusM: 5e-6,
+		heightsM: heightsM.steam,
+	};
 	return {
 		...air,
-		// Three-stone fires pass 14 to 15% to the pot and give 700 to 1400 mg of
-		// smoke per MJ delivered (Jetter et al. 2012).
 		fire: flame({
 			...air,
+			...wood,
 			deliveredW: input.heatW,
-			efficiency: 0.145,
-			radiantShare: 0.2,
-			bedRadiusM: 0.24,
-			smokeKgPerJ: 1e-9,
-			smokeM2PerKg: 8700,
+			efficiency: input.potShare ?? wood.potShare,
+			bedRadiusM,
 			heightsM: heightsM.fire,
 		}),
 		steam: steam({
-			...air,
+			...vapour,
 			beforeKg: input.beforeKg,
 			afterKg: input.afterKg,
-			seconds: 1 / hz,
-			humidity: input.rain > 0 ? 0.95 : 0.55,
-			dropletRadiusM: 5e-6,
-			heightsM: heightsM.steam,
+		}),
+		hiss: steam({
+			...vapour,
+			beforeKg: input.hissKg ?? 0,
+			afterKg: 0,
 		}),
 	};
 }
@@ -219,16 +255,50 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 				}),
 			},
 			{
-				id: "pot",
-				revision: "1",
+				id: "fire",
+				revision: "hearth-v1",
 				phase: "integration",
-				config: "water@2",
+				requires: ["weather"],
+				config: { bedRadiusM, wood: "campfire@1" },
 				create: () => ({
-					initial: { kg: 1, c: 20 },
-					update({ previous, commands, dt }) {
+					initial: {
+						releasedW: 0,
+						potW: 0,
+						emberW: 0,
+						wetness: 0,
+						glow: 1,
+						steamKg: 0,
+						mistKg: 0,
+					},
+					update({ previous, commands, input, dt }) {
 						const heat = commands[0];
 						if (typeof heat !== "number") throw Error("Missing heat input");
-						return physz.sample(previous.pot as Pot, heat, 20, dt, "water@2");
+						const { wetness, glow } = commands.includes("light")
+							? { wetness: 0, glow: 1 }
+							: (previous.fire as Fire);
+						return hearth({
+							potW: heat,
+							potShare: wood.potShare,
+							bedRadiusM,
+							rainKgM2: (input("weather") as Sky).rainKgM2,
+							wetness,
+							glow,
+							seconds: dt,
+						});
+					},
+				}),
+			},
+			{
+				id: "pot",
+				revision: "2",
+				phase: "integration",
+				requires: ["fire"],
+				config: { water: "water@2" },
+				create: () => ({
+					initial: { kg: 1, c: 20 },
+					update({ previous, input, dt }) {
+						const { potW } = input("fire") as Fire;
+						return physz.sample(previous.pot as Pot, potW, 20, dt, "water@2");
 					},
 				}),
 			},
@@ -327,14 +397,16 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 		app.enqueue({ tick: next, target: "waves", value: now.windMps });
 		app.enqueue({ tick: next, target: "lake", value: now.rainMm });
 		for (const action of input.actions) {
-			if (action === "gust") continue;
+			if (action === "gust" || action === "light") continue;
 			app.enqueue({
 				tick: next,
 				target: action === "drop" ? "rocks" : "motion",
 				value: action,
 			});
 		}
-		app.enqueue({ tick: next, target: "pot", value: input.heat });
+		app.enqueue({ tick: next, target: "fire", value: input.heat });
+		if (input.actions.includes("light"))
+			app.enqueue({ tick: next, target: "fire", value: "light" });
 		app.enqueue({
 			tick: tick + 1,
 			target: "cloth",
@@ -354,8 +426,10 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 			const { gustLeftS } = weather as Sky;
 			const now = sky(input, gustLeftS);
 			const frame = simulate(input, now);
+			const fire = frame.state.fire as Fire;
 			const camp = campfireAir({
-				heatW: input.heat,
+				heatW: fire.potW,
+				hissKg: fire.mistKg,
 				rain: input.rain,
 				windMps: now.windMps,
 				beforeKg: (pot as Pot).kg,

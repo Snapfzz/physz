@@ -37,6 +37,18 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_steam([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_hearth([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_patter([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_haze([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_gloss([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_incandescence([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_pour([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_wetness([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_splash([In] double[] input, uint length, [Out] double[] output, uint capacity);
@@ -91,6 +103,20 @@ namespace Snapfzz.PhysZ
         /// Steam kg/s, then seven values per height.
         public static double[] Steam(params double[] input) =>
             Solve(physz_v1_steam, input, input.Length < 8 ? 0 : 1 + 7 * (input.Length - 8));
+        /// Rain on a wood fire: released W, pot W, ember W, wetness, glow, steam and visible steam kg.
+        public static double[] Hearth(params double[] input) => Solve(physz_v1_hearth, input, 7);
+        /// Raindrop on a thin film: five header values, then ring radius, bead distance and height per time.
+        public static double[] Patter(params double[] input) =>
+            Solve(physz_v1_patter, input, input.Length != 7 ? 0 : checked(5 + 3 * (int)input[6]));
+        /// Extinction per metre in rain, then the share of the view lost at each distance.
+        public static double[] Haze(params double[] input) => Solve(physz_v1_haze, input, input.Length);
+        /// How wet a surface looks and the share under standing water, per row of four.
+        public static double[] Gloss(params double[] input) => Solve(physz_v1_gloss, input, input.Length / 2);
+        /// Red, green and blue thermal radiance per temperature after the first.
+        public static double[] Incandescence(params double[] input) =>
+            Solve(physz_v1_incandescence, input, 3 * (input.Length - 1));
+        /// Water depth in a round vessel and its density.
+        public static double[] Pour(params double[] input) => Solve(physz_v1_pour, input, 2);
         /// Mean film depth and saturation, then depth, saturation and water surface per cell.
         public static double[] Wetness(params double[] input) => Solve(physz_v1_wetness, input, input.Length - 1);
         /// Raindrop entry: nine header values, then spray r, y and elevations per time.
@@ -100,7 +126,7 @@ namespace Snapfzz.PhysZ
         public static double[] Plunge(params double[] input) =>
             Solve(physz_v1_plunge, input, input.Length != 9 ? 0 : checked(13 + (int)input[7] * ((int)input[8] + 4)));
         /// Illustrative profile by exact revision: loose@1 and packed@1 (4 values),
-        /// leather@1 (2), shot-put@1 (3).
+        /// leather@1 (2), shot-put@1 (3), campfire@1 (4).
         public static double[] Material(string profile, int size)
         {
             var name = System.Text.Encoding.ASCII.GetBytes(profile);

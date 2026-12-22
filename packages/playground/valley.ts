@@ -1,4 +1,9 @@
-import { type splash, wetness } from "@snapfzz/physz/environment.js";
+import {
+	gloss,
+	haze,
+	type splash,
+	wetness,
+} from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
@@ -16,6 +21,7 @@ import {
 } from "./flora.ts";
 import { model } from "./models.ts";
 import { plungeGlsl, stoneSplash } from "./plunge.ts";
+import { rainfall, roof } from "./rain.ts";
 import * as scan from "./scans.ts";
 import { rainSplashes } from "./splash.ts";
 import {
@@ -32,6 +38,9 @@ import {
 } from "./surfaces.ts";
 import { bare, basin, height, pit, shoreM } from "./terrain.ts";
 import { type campfireAir, rocks as dropped } from "./world.ts";
+
+/** Extinction of the clear day in the photograph, 1/m. */
+const clearDay = 0.0013;
 
 export async function valley(
 	renderer: T.WebGLRenderer,
@@ -67,7 +76,7 @@ export async function valley(
 	scene.add(sky);
 	scene.environment = day.environment;
 	scene.environmentRotation.y = day.turn;
-	const fog = new T.FogExp2(0x8fa6bb, 0.0021);
+	const fog = new T.FogExp2(0x8fa6bb, clearDay);
 	scene.fog = fog;
 	const strength = Math.max(...day.irradiance.toArray());
 	const sunlight = new T.Color(
@@ -105,7 +114,7 @@ export async function valley(
 	tex.wrapS = tex.wrapT = T.RepeatWrapping;
 	tex.magFilter = T.LinearFilter;
 	tex.needsUpdate = true;
-	// Film depth, saturation and bed height of the 8 by 20 runoff cells.
+	// How wet each of the 8 by 20 runoff cells looks, its puddles and bed height.
 	const cellData = new Uint16Array(160 * 4);
 	const cellMap = new T.DataTexture(
 		cellData,
@@ -120,6 +129,8 @@ export async function valley(
 		slopes: { value: tex },
 		plot: { value: cellMap },
 		soak: { value: new T.Vector2() },
+		wet: { value: 0 },
+		rings: { value: null as T.Texture | null },
 		heat: { value: 0 },
 		time: { value: 0 },
 		wood: { value: null as T.Texture | null },
@@ -141,6 +152,7 @@ export async function valley(
 	};
 
 	const splashes = rainSplashes(drop);
+	shared.rings.value = splashes.slopes;
 	const lake = new Water(part("water").rotateX(Math.PI / 2), {
 		textureWidth: 1024,
 		textureHeight: 1024,
@@ -279,7 +291,7 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			],
 			[
 				"roughnessmap_fragment",
-				"@\nfloat damp=max(sqrt(clamp(soak.y,0.,1.)),smoothstep(.1,.0,at.y-level-.05*mottle(at.xz*7.)));diffuseColor.rgb*=mix(1.,.45,damp);roughnessFactor=at.y<level?1.:mix(roughnessFactor,.3,damp);",
+				"@\nfloat damp=max(soak.x,smoothstep(.1,.0,at.y-level-.05*mottle(at.xz*7.)));diffuseColor.rgb*=mix(1.,.45,damp);roughnessFactor=at.y<level?1.:mix(roughnessFactor,.3,damp);",
 			],
 			[
 				"opaque_fragment",
@@ -454,8 +466,10 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 		for (const crumb of [...crumbs, twigs]) minor(crumb.build());
 	}
 	for (const { big, small } of boulders) {
-		big.build();
-		minor(small.build());
+		big.build().layers.enable(roof);
+		const pebbles = small.build();
+		minor(pebbles);
+		pebbles.layers.enable(roof);
 	}
 
 	if (tree) {
@@ -602,52 +616,6 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			}
 	}
 
-	// Streaks around the camera fall and drift at the speed PhysZ gives for the
-	// drop size. Their positions and number are illustrative.
-	const shower = new T.Mesh(
-		new T.InstancedBufferGeometry(),
-		new T.ShaderMaterial({
-			transparent: true,
-			depthWrite: false,
-			side: T.DoubleSide,
-			uniforms: {
-				time: shared.time,
-				rate: { value: 0 },
-				wind: { value: new T.Vector2() },
-				speed: { value: 0 },
-			},
-			vertexShader: `attribute vec4 drop;uniform float time,rate,speed;uniform vec2 wind;varying float fade;varying float side;
-void main(){
-vec3 box=vec3(14.,8.,14.),fall=vec3(wind.x,-speed,wind.y);
-vec3 p=mod(drop.xyz*box+fall*time-cameraPosition+box*.5,box)-box*.5+cameraPosition;
-vec3 along=normalize(fall),ahead=normalize(p-cameraPosition);
-vec3 across=normalize(cross(along,ahead));
-float range=distance(p,cameraPosition);
-p+=along*position.y*(.16+.12*drop.w)+across*position.x*max(.0016,range*.0017);
-side=position.x*2.;
-fade=step(drop.w,rate)*smoothstep(.5,1.6,range)*smoothstep(7.,4.,range);
-gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-			fragmentShader:
-				"varying float fade,side;void main(){gl_FragColor=vec4(vec3(.75,.8,.85),.3*fade*max(0.,1.-side*side));}",
-		}),
-	);
-	{
-		const quad = new T.PlaneGeometry(1, 1);
-		const geometry = shower.geometry as T.InstancedBufferGeometry;
-		geometry.index = quad.index;
-		geometry.setAttribute("position", quad.attributes.position);
-		geometry.instanceCount = 5200;
-		geometry.setAttribute(
-			"drop",
-			new T.InstancedBufferAttribute(
-				Float32Array.from({ length: 5200 * 4 }, rand),
-				4,
-			),
-		);
-	}
-	shower.frustumCulled = shower.visible = false;
-	shower.renderOrder = 4;
-
 	function object(
 		g: T.BufferGeometry,
 		material: T.Material,
@@ -661,7 +629,12 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 		scene.add(m);
 		return m;
 	}
-	const timber = scanned(scans.timber, 0.9, { color: 0xe9e2d6 });
+	// Rain runs down the grain and leaves dry streaks under the edges.
+	const soaked =
+		"float runs=wet*smoothstep(.2,.55,mottles(vec2((at.x+at.z)*13.,at.y*1.7))+.3*step(.5,normalize(facing).y));diffuseColor.rgb*=1.-.56*runs;roughnessFactor=mix(roughnessFactor,.2,.75*runs);";
+	const timber = scanned(scans.timber, 0.9, { color: 0xe9e2d6 }, soaked, {
+		wet: shared.wet,
+	});
 	// Beams are cut along y so the grain follows their length.
 	const beam = (
 		x: number,
@@ -683,14 +656,18 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 		0.9,
 		{ color: 0xe9e2d6 },
 		`float wetfoot=smoothstep(.34,.02,at.y+.2*(mottles(vec2(at.x+at.z,at.y*.4)*24.)-.5));
-diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.36,.3)+vec3(.02,.014,.008),wetfoot);`,
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.36,.3)+vec3(.02,.014,.008),wetfoot);${soaked}`,
+		{ wet: shared.wet },
 	);
-	for (const x of [-2.9, -1.3])
-		beam(x, 0.86, 0, 1.96, 0.095, false, 0.095, footed);
-	beam(-2.1, 1.855, 0, 1.95, 0.11, true, 0.09);
-	beam(3, 1.13, 0, 2.52, 0.14, false, 0.14, footed);
-	beam(2.42, 2.375, 0, 1.55, 0.14, true, 0.13);
 	const brace = beam(2.74, 2.07, 0, 0.72, 0.085);
+	const posts = [
+		beam(-2.9, 0.86, 0, 1.96, 0.095, false, 0.095, footed),
+		beam(-1.3, 0.86, 0, 1.96, 0.095, false, 0.095, footed),
+		beam(-2.1, 1.855, 0, 1.95, 0.11, true, 0.09),
+		beam(3, 1.13, 0, 2.52, 0.14, false, 0.14, footed),
+		beam(2.42, 2.375, 0, 1.55, 0.14, true, 0.13),
+		brace,
+	];
 	brace.rotation.z = Math.PI / 4;
 
 	const trackBody = part("track").scale(1.25, 2, 1);
@@ -736,8 +713,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.36,.3)+vec3(.02
 		scans.bark,
 		0.55,
 		{ color: 0xc9b8a4 },
-		`vec2 skin=vec2(atan(local.x,local.z)*.035,local.y);
-float core=1.-smoothstep(.02,.3,length(at.xz)),coal=smoothstep(.5,.78,.6*mottles(skin*45.)+.4*mottles(skin*110.));
+		`vec2 skin=abs(facing.y)>.8?local.xz:vec2(atan(local.x,local.z)*.035,local.y);
+float core=1.-smoothstep(.02,.3,length(at.xz)),seam=1.-abs(2.*mottles(skin*vec2(52.,34.))-1.),split=1.-abs(2.*mottle(skin*vec2(120.,70.)+9.)-1.);
+// Charred wood splits into blocks and glows in the cracks.
+float coal=(smoothstep(.8,.99,seam)+.7*smoothstep(.86,.99,split)+.12)*(.25+.9*mottles(skin*24.+5.));
 float burnt=smoothstep(.46,.2,length(at.xz)+.12*(mottles(at.xz*14.)-.5));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.015)+.16*smoothstep(.55,.8,mottles(skin*60.+7.)),burnt);
 totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*4.*(.8+.2*sin(time*5.+at.x*30.));`,
@@ -754,6 +733,7 @@ totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*4.*(.8+.2*sin(time*5.+at.
 			0.06 + 0.35 * Math.cos(tilt + 0.35),
 			0.21 * Math.sin(a),
 		);
+		log.layers.enable(roof);
 		log.quaternion.setFromUnitVectors(
 			new T.Vector3(0, 1, 0),
 			new T.Vector3(
@@ -791,7 +771,8 @@ totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*5
 		for (const shape of shapes) minor(shape.build());
 	}
 	const fire = campfire(sun, sunlight.clone().multiplyScalar(strength));
-	fire.group.add(shower);
+	const shower = rainfall(shared.time, shared.level, rand);
+	fire.group.add(shower.group);
 	fire.group.traverse(minor);
 	scene.add(fire.group);
 
@@ -809,20 +790,21 @@ totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*5
 			0,
 			0,
 		);
-	for (const x of [-0.42, 0.42])
+	const rods = [-0.42, 0.42].map((x) =>
 		rod([
 			[x, -0.05, 0],
 			[x, 0.7, 0],
 			[x, 1.3, 0],
 			[x * 0.97, 1.345, 0.022],
 			[x * 1.05, 1.36, 0.01],
-		]);
-	rod([
+		]),
+	);
+	const bar = rod([
 		[-0.5, 1.325, 0],
 		[0, 1.318, 0],
 		[0.5, 1.325, 0],
 	]);
-	rod(
+	const hook = rod(
 		[
 			[0.012, 1.3, 0],
 			[0, 1.336, 0],
@@ -869,7 +851,7 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		}
 		spout.computeVertexNormals();
 	}
-	object(spout, enamel, 0, 0.84, 0);
+	const kettle = [object(spout, enamel, 0, 0.84, 0)];
 	const mouth = object(
 		new T.CircleGeometry(0.0155, 24),
 		new T.MeshStandardMaterial({ color: 0x050505, roughness: 1 }),
@@ -881,7 +863,10 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		new T.Vector3(0, 0, 1),
 		neck.getTangentAt(1),
 	);
-	for (const id of ["kettle", "handle"]) object(part(id), enamel, 0, 0.84, 0);
+	kettle.push(
+		mouth,
+		...["kettle", "handle"].map((id) => object(part(id), enamel, 0, 0.84, 0)),
+	);
 
 	const marks = new T.BufferGeometry();
 	const positions = new T.BufferAttribute(new Float32Array(64 * 3), 3);
@@ -897,6 +882,8 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			depthWrite: false,
 		}),
 	);
+	for (const o of [ground, sand, top, ...posts, ...rods, bar, hook, ...kettle])
+		o.layers.enable(roof);
 	receipts.frustumCulled = false;
 	receipts.renderOrder = 2;
 	scene.add(receipts);
@@ -913,19 +900,44 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		},
 		wetGround(cells: number[]) {
 			const { filmM, saturation, rows } = wetness(0.5, 0.002, 0.4, cells);
-			for (let i = 0; i < 160; i++)
-				for (const [k, v] of [
-					rows[3 * i],
-					rows[3 * i + 1],
-					cells[3 * i],
-				].entries())
+			// Stone and timber keep the film and soak up nothing.
+			const [mean, skin, ...looks] = gloss([
+				{ filmM, held: saturation },
+				{ filmM },
+				...Array.from({ length: 160 }, (_, i) => ({
+					filmM: rows[3 * i],
+					held: rows[3 * i + 1],
+				})),
+			]);
+			for (const [i, { wet, pooled }] of looks.entries())
+				for (const [k, v] of [wet, pooled, cells[3 * i]].entries())
 					cellData[4 * i + k] = T.DataUtils.toHalfFloat(v);
 			cellMap.needsUpdate = true;
-			shared.soak.value.set(filmM, saturation);
+			shared.soak.value.set(mean.wet, mean.pooled);
+			shared.wet.value = skin.wet;
 			return filmM;
 		},
 		lake,
+		shower,
+		wet: shared.wet,
 		scans,
+		iron,
+		fire,
+		/** Leave only the campfire, with or without the bar and its kettle. */
+		camp(hung: boolean, boiler: boolean) {
+			for (const o of posts) o.visible = false;
+			for (const o of [...rods, bar, hook]) o.visible = hung;
+			for (const o of kettle) o.visible = boiler;
+			fire.uniforms.vessel.value.set(
+				...((boiler
+					? [0.82, 0.215, 0.115]
+					: hung
+						? [0.835, 0.125, 0.09]
+						: [0, 0, 0]) as [number, number, number]),
+			);
+			for (const [i, spot] of shared.props.value.entries())
+				if (i !== 6) spot.w = hung && (i === 3 || i === 4) ? 0.5 : 0;
+		},
 		receipts,
 		splashes,
 		thrown,
@@ -955,28 +967,29 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			watts: number,
 			camp: ReturnType<typeof campfireAir>,
 			rain: number,
-			dropMps: number,
 		) {
 			const [x, , z] = camp.windMps;
 			const wind = sway.lean.value.set(x, z);
-			const veil = 1 - Math.exp(-rain / 14);
+			// The photographed mountains begin about 600 m away.
+			const {
+				extinctionPerM,
+				veil: [veil],
+			} = haze(rain, [600]);
 			sky.material.uniforms.veil.value = veil;
 			// A closed cloud deck hides the sun disc, so wet ground has no glare.
 			key.intensity = strength * (1 - veil);
 			scene.environmentIntensity = 1 - 0.72 * veil;
 			overcast.intensity = 1.5 * veil;
-			fog.density = 0.0021 + 0.006 * veil;
+			// The clear air of the photograph adds to the rain.
+			fog.density = clearDay + extinctionPerM;
 			sunlit.value = 1 - veil;
 			// Wet ground reads the mirror even when the lake is out of view.
 			lake.frustumCulled = rain === 0;
-			shower.visible = rain > 0;
-			shower.material.uniforms.rate.value = rain / 90;
-			shower.material.uniforms.wind.value.copy(wind);
-			shower.material.uniforms.speed.value = dropMps;
+			shower.set(rain, camp.windMps);
 			shared.level.value = lake.position.y;
 			shared.time.value = t;
-			shared.heat.value = watts / 3200;
-			fire.animate(t, camp.fire, camp.steam, camp.airC, wind);
+			shared.heat.value = Math.min(1.1, watts / 3200);
+			fire.animate(t, camp.fire, camp.steam, camp.hiss, camp.airC, wind);
 		},
 	};
 }

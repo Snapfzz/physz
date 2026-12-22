@@ -3297,6 +3297,55 @@ rise of the lake from the stones' volume is ignored. Rollback: remove the call.
 Next: a measured wave record from a large stone, and the depth error of light
 spheres.
 
+## 2026-12-22 · F93/F105 · Rain on the fire
+
+Question: what should rain do to the camp? The owner saw drops that never landed,
+a fire that ignored a downpour and dry surroundings. Owners: `hearth` in
+[plume.rs](../../packages/core/src/plume.rs), `patter` in
+[splash.rs](../../packages/core/src/splash.rs), `gloss`, `haze` and `incandescence`
+in [look.rs](../../packages/core/src/look.rs), `pour` in
+[storage.rs](../../packages/core/src/storage.rs). Status: experimental. No
+independent review.
+
+Sources read:
+
+- Rasbash 1986, [The extinction of fire with plain water](https://publications.iafss.org/publications/fss/1/1145),
+  for crib times and critical flows.
+- Takahashi 1986, [IAFSS paper 1197](https://publications.iafss.org/publications/fss/1/1197),
+  critical flows of 1.2 to 3.8 g/m² s.
+- Hansen 2012, [a review of water on solid fires](https://www.diva-portal.org/smash/get/diva2:588138/FULLTEXT01.pdf).
+- [arXiv 2310.02526](https://arxiv.org/pdf/2310.02526) and
+  [arXiv 2111.15572](https://arxiv.org/pdf/2111.15572) for splashing on films.
+
+Known from abstracts or citations only: Noaki and others 2018,
+[doi:10.1016/j.firesaf.2017.10.002](https://doi.org/10.1016/j.firesaf.2017.10.002),
+12 kJ of heat release lost per gram; Cossali and others 1997, the splash threshold;
+Yarin and Weiss 1995, the ring; Kell 1975, water density, checked here against
+IAPWS values; Carbonneau's rain law 1.076 R^0.67 dB/km, as listed by
+[a review of optical links](https://arxiv.org/pdf/1506.04836). The text of ITU-R
+P.1814 was not read. No search for corrections was made.
+
+| Part | Basis | Limit |
+|---|---|---|
+| Heat lost | 12 kJ per gram that reaches the bed | Wind, shelter by the kettle and drops lost in the flames are left out |
+| Flames out | First-order wetting, 111 s, from a crib that went out in 60 s at 6 g/m² s with 2.5 as the least | One crib fire sets the time |
+| Embers | Need four times the flow of the flames | Ratio from one review |
+| Relighting | By command only | Embers do not rekindle a fire |
+| Visible steam | Hot gas keeps steam above its dew point until its heat falls under 0.46 of the latent heat | Air saturated at 20 °C, a linear share below the limit |
+| Ring on a film | Energy of the drop kept, front at half the speed of the film | No friction. It overstates late rings, which are drawn faded |
+| Beads | Launch as in the drop splash, above the Cossali threshold | An estimate, not a measured crown |
+| Wet look | 20 µm hides the dry colour, 1 mm drowns the grain | Chosen by eye |
+| Extinction in rain | Carbonneau's law at 1.55 µm, near neutral for millimetre drops | One rain climate. Tropical rain departs from it |
+
+At 90 mm/h the 22 kW campfire goes out in 58 s, at 60 mm/h in about 104 s, and
+below 36.6 mm/h it only weakens. [valley-rain](../../benchmarks/valley-rain.ts)
+checks light rain, quenching, embers, steam, relighting and recovery.
+
+Negative results: a dense crib in O'Dogherty's tests took about 10 minutes at
+4 g/m² s where this model gives about 109 s. The first version showed steam in
+proportion to the wetness of the wood. It filled the view with fog under a fire
+that was still hot. The dew point rule replaced it.
+
 ## 2026-12-22 · F108 · First blind comparison with photographs
 
 Question: can a reader tell our frames from photographs? An AI agent that had not
@@ -3320,6 +3369,6 @@ bag were modelled again, and guide lines start off. These are presentation only.
 Chrome in the VM took 9.3 to 10.4 ms a frame on the valley page against 7.8 to
 8.7 before, and about the same on the other three.
 
-Still visible: the straight neckline of the gown, regular sand, generated
-backdrops on the Campfire and Elements pages. The comparison has not been
+Still visible: the straight neckline of the gown, regular sand. The generated
+backdrops on the Campfire and Elements pages are gone. The comparison has not been
 repeated. Next: repeat it with a fresh reviewer, then with a person.

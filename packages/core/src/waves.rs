@@ -160,7 +160,7 @@ pub fn pressure_budget(input: &[f64]) -> Option<Vec<f64>> {
         .as_chunks::<4>()
         .0
         .iter()
-        .zip(next.chunks_exact(2))
+        .zip(next.as_chunks::<2>().0)
     {
         let [k, p, h, v] = *mode;
         let energy = |z: f64, u: f64| 250. / k * (u * u + restoring(k) * z * z);
@@ -209,7 +209,7 @@ pub fn periodic_pressure(input: &[f64]) -> Option<Vec<f64>> {
         return None;
     }
     let mut modes = data.to_vec();
-    for band in modes.get_mut(2..)?.chunks_exact_mut(9) {
+    for band in modes.get_mut(2..)?.as_chunks_mut::<9>().0 {
         for (index, extent) in band[..2].iter_mut().zip([width, length]) {
             if index.fract() != 0. || index.abs() > i32::MAX as f64 {
                 return None;
@@ -218,7 +218,7 @@ pub fn periodic_pressure(input: &[f64]) -> Option<Vec<f64>> {
         }
     }
     let mut result = spectral_pressure(&modes)?;
-    let work: f64 = result.chunks_exact(6).map(|row| row[4]).sum();
+    let work: f64 = result.as_chunks::<6>().0.iter().map(|row| row[4]).sum();
     let amount = (work * area * 1e6) + carry;
     if !amount.is_finite() || amount.abs() >= (1_u64 << 52) as f64 {
         return None;

@@ -81,7 +81,7 @@ fn check_projection(oblique: bool, export: bool) {
             }
             let input = rows.clone();
             super::ContactExchange::step_rows(&mut rows, 60, 65536).unwrap();
-            for (row, expected) in rows.chunks_exact(10).zip(&target) {
+            for (row, expected) in rows.as_chunks::<10>().0.iter().zip(&target) {
                 for k in 0..3 {
                     assert!((row[7 + k] - expected[k]).abs() < 1e-7);
                 }

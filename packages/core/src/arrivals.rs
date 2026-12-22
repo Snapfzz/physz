@@ -85,7 +85,13 @@ fn surface_receipt() {
     for n in [0, 1, 3, 17, 4096] {
         input[10] = f64::from(n);
         let samples = arrivals(&input).unwrap();
-        let total = samples[0] + samples[2..].chunks_exact(8).map(|r| r[7]).sum::<f64>();
+        let total = samples[0]
+            + samples[2..]
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|r| r[7])
+                .sum::<f64>();
         assert!((total - input[9]).abs() < 1e-16);
     }
     input[9] = 0.;

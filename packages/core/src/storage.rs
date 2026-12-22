@@ -424,7 +424,7 @@ fn valley_outlet_reach() {
                     water += out[0];
                     losses += out[1] + out[2];
                     export += out[offset];
-                    for (i, c) in state[15..].chunks_exact_mut(5).enumerate() {
+                    for (i, c) in state[15..].as_chunks_mut::<5>().0.iter_mut().enumerate() {
                         c[..3].copy_from_slice(&out[4 + 3 * i..7 + 3 * i]);
                         c[3..].copy_from_slice(&out[offset + 3 + 2 * i..offset + 5 + 2 * i]);
                     }
@@ -432,7 +432,7 @@ fn valley_outlet_reach() {
                 let mut peak = 0_f64;
                 let mut sediment = export;
                 let mut strip = [0_f64; 8];
-                for (i, c) in state[15..].chunks_exact(5).enumerate() {
+                for (i, c) in state[15..].as_chunks::<5>().0.iter().enumerate() {
                     let drop = initial[15 + 5 * i] - c[0];
                     peak = peak.max(drop);
                     if i >= count - w * factor {

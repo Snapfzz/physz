@@ -389,7 +389,7 @@ ${
 float burned=step(0.,heat),ash=burned*(1.-smoothstep(.36,.5,r)),soot=burned*(1.-smoothstep(.45,1.25,r));
 c*=1.-.62*soot;
 c=mix(c,mix(vec3(.025),vec3(.24,.23,.22),pow(mottles(at.xz*31.),2.2)),ash);
-glow=max(0.,heat)*smoothstep(.34,.05,r)*pow(mottles(at.xz*24.+time*.05),3.)*2.2;`
+glow=max(0.,heat)*smoothstep(.34,.05,r)*smoothstep(.5,.78,.6*mottles(at.xz*42.)+.4*mottles(at.xz*105.+time*.05))*.8;`
 }
 c*=mix(1.,.4,damp)*mix(1.,.6,film);
 diffuseColor.rgb=c;`,

@@ -1,36 +1,32 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PhysZ · Cloth</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#090b0f;color:#f5f6fa;font:15px system-ui,sans-serif;--tone:#ffae6b;--line:#ffffff21}
-body.water{--tone:#79dcff}header,nav,footer,.row,label{display:flex;align-items:center;justify-content:space-between;gap:10px}
-header,main,footer{width:min(94%,1330px);margin:auto}header{padding:23px 0}strong{font-size:22px;letter-spacing:-1px}i,output,b{color:var(--tone)}small,footer,.note{font-size:13px;color:#a4adbb}nav{border:1px solid var(--line);padding:4px;border-radius:14px;background:#14171d}
-button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid var(--line);border-radius:10px;background:#232832;padding:10px 17px}nav button{background:none;border:0;color:#acb5c2;padding:9px 24px}
-[aria-pressed=true],#play{background:var(--tone);color:#14151a;font-weight:650}button:hover{filter:brightness(1.16)}
-main{display:grid;grid-template-columns:minmax(0,1fr) 315px;border:1px solid var(--line);border-radius:21px;background:#13161c;overflow:hidden}
-article{position:relative;background:#06070a;min-height:clamp(520px,72vh,850px)}canvas{width:100%;height:100%;display:block;position:absolute;inset:0}
-.overlay{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0004,transparent 25%,transparent 73%,#0008);text-shadow:0 1px 5px #000a;padding:28px;display:flex;flex-direction:column;justify-content:space-between}
-h1{margin:5px 0;font-size:clamp(34px,4vw,62px);letter-spacing:-2px;line-height:1.1}em{font:12px monospace;letter-spacing:1.6px;color:#eee}
-time{font:16px monospace}.metrics{display:flex;gap:34px}.metrics span{display:block;font-size:13px;color:#d5d9df}.metrics b{display:block;color:white;font-size:clamp(19px,2.1vw,32px);font-weight:550;font-variant-numeric:tabular-nums}
-aside{padding:26px 22px;display:flex;flex-direction:column;gap:22px}h2{font-size:18px;margin:0}input{accent-color:var(--tone);width:100%;margin:14px 0 0}output{font:14px monospace}hr{border:0;border-top:1px solid var(--line);width:100%;margin:0}
-.note{line-height:1.55;margin:0}footer{padding:18px 0 30px}a{color:inherit}#message{position:absolute;top:38%;padding:24px}#play{min-width:82px}
-@media(max-width:860px){main{grid-template-columns:1fr}article{min-height:clamp(350px,58vh,600px)}aside{padding:20px;gap:15px}.overlay{padding:18px}header small,header>em{display:none}nav button{padding:8px 16px}header{padding:16px 0}.metrics{gap:19px}}
-</style>
-<style>
-body{--tone:#70dfc2}aside{gap:16px}button,select{padding:9px 12px}select{max-width:175px}a{text-decoration:none;padding:6px}input[type=checkbox]{width:auto;margin:0}#status{font:12px monospace;color:var(--tone)}.metrics{gap:20px}h1{font-size:36px}#play{min-width:70px}
-</style>
-<header><strong>Phys<i>Z</i></strong><nav><a href="elements.html" target="_blank" rel="noopener">Fire & Water ↗</a><button aria-pressed="true" disabled>Cloth</button></nav><em>LAB　/　03</em></header>
-<main><article><canvas aria-label="Fabric simulation"></canvas><div class="overlay"><div><div class="row"><em>03　/　FABRIC</em><time id="tick"></time></div><h1 id="title">Hanging panel</h1></div>
-<div class="metrics"><div><span>Vertices</span><b id="count"></b></div><div><span>Max strain</span><b id="strain"></b></div><div><span>Wet mass</span><b id="mass"></b></div></div></div></article>
-<aside><h2>Simulation</h2>
-<div class="row"><button id="play">Play</button><button id="step">Step</button><button id="reset">Reset</button></div>
-<label>Pattern<select id="pattern"><option value="panel">Panel</option><option value="cape">Moving cape</option></select></label>
-<label>Material<select id="material"><option value="cotton">Cotton</option><option value="silk">Silk</option><option value="denim">Denim</option><option value="leather">Leather</option></select></label>
-<label>Anchors<select id="pins"><option>Both</option><option>Left only</option><option>Top edge</option></select></label>
-<div><label for="wind">Wind <output id="speed"></output></label><input id="wind" type="range" min="-4" max="4" step=".25" value="1.5"></div>
-<div><label for="gravity">Gravity <output id="acceleration"></output></label><input id="gravity" type="range" min="0" max="15" value="9.81" step=".01"></div>
-<label>Show mesh<input id="wire" type="checkbox"></label>
-<div class="row"><button id="wet">+ 20 g water</button><button id="replay">Replay</button></div>
-<div id="status" role="status"></div><p class="note">Illustrative presets. Changing the setup resets the cloth. Replay uses recorded inputs at 60 Hz.</p></aside></main>
-<footer><span>PhysZ · Three.js</span><span>Particle contact · 3 substeps</span></footer>
-<!-- app --></html>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cloth · PhysZ</title>
+<!-- chrome -->
+<body data-loading><main>
+<article class="still-cloth"><canvas aria-label="Fabric simulation"></canvas></article>
+<header class="plate"><!-- scenes -->
+<h1 id="title">Hanging panel</h1>
+<p class="state"><span id="live" class="case">LOADING</span><time id="tick" class="case"></time></p>
+<dl class="readings"><div><dt>Largest strain</dt><dd id="strain">—</dd></div><div><dt>Wet mass</dt><dd id="mass">—</dd></div></dl>
+<p id="message" role="alert"></p></header>
+<div class="plate tools">
+<label class="pick"><span>Shape</span><select id="pattern"><option value="panel">Panel</option><option value="cape">Cape</option></select></label>
+<label class="pick"><span>Fabric</span><select id="material"><option value="cotton">Cotton</option><option value="silk">Silk</option><option value="denim">Denim</option><option value="leather">Leather</option></select></label>
+<label class="pick"><span>Hung by</span><select id="pins"><option value="Both">Corners</option><option value="Left only">One corner</option><option>Top edge</option></select></label>
+<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<section class="plate dock" aria-label="Simulation controls">
+<div class="row"><button id="play" class="go">Play</button><button id="step">Step</button><button id="reset">Reset</button><button id="replay">Replay</button></div>
+<div class="dials">
+<div class="dial"><label for="wind">Wind</label><output id="speed" aria-live="off"></output><input id="wind" type="range" min="-4" max="4" step=".25" value="1.5" aria-describedby="speed"></div>
+<div class="dial"><label for="gravity">Gravity</label><output id="acceleration" aria-live="off"></output><input id="gravity" type="range" min="0" max="15" value="9.81" step=".01" aria-describedby="acceleration"></div></div>
+<div class="row switches"><button id="wet" class="act">Add 20 g water</button><label class="switch"><input id="wire" type="checkbox">Show mesh</label></div>
+</section>
+<aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>Solver readings</h2>
+<dl class="readings"><div><dt>Vertices</dt><dd id="count"></dd></div></dl><p id="status"></p></section>
+<section><h2>Good to know</h2><ul>
+<li>Fabric presets are illustrative.</li>
+<li>Changing the shape, fabric, hanging points or gravity resets the cloth.</li>
+<li>Replay repeats the recorded inputs at 60 Hz.</li>
+<li>Contact is solved at particles, with 3 substeps per tick.</li></ul></section>
+<!-- credits --></aside></main>
+<!-- app --></body></html>

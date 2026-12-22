@@ -1,40 +1,59 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Alpine Valley · PhysZ</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0b1116;color:#f4f7f7;font:14px/1.45 system-ui,sans-serif;--accent:#ffac56;--edge:#ffffff24}header,nav,footer,.row,section,label{display:flex;gap:10px;align-items:center}header,footer,label{justify-content:space-between}header,footer{padding:14px 22px;background:#10181e}strong{font-size:24px;letter-spacing:-1.6px}i,output{color:var(--accent)}small,output,b,time,summary{font:12px ui-monospace,monospace;letter-spacing:.04em}small,summary,p{color:#acbbc3}a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}nav{flex-wrap:wrap;gap:20px}main{display:grid;grid-template-columns:1fr 292px;min-height:calc(100dvh - 135px)}article{position:relative;min-width:0;overflow:hidden;background:#1b303d}article canvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none}h1,h2,p{margin:0}h1{font-size:clamp(27px,3vw,48px);letter-spacing:-.05em;line-height:1.15}h2{font-size:16px}aside{padding:20px;display:grid;align-content:start;gap:14px;border-left:1px solid var(--edge)}hr{width:100%;margin:0;border:0;border-top:1px solid var(--edge)}button,select{color:inherit;background:#202d36;font:inherit;border:1px solid var(--edge);border-radius:7px;cursor:pointer;padding:9px 12px}button:hover,select:hover{background:#384b58}#play{background:var(--accent);color:#141619;min-width:82px;font-weight:bold}input{accent-color:var(--accent);width:100%;margin:0}aside select{width:100%}.row>*{flex:1}#hud{position:absolute;top:0;left:0;padding:24px;text-shadow:0 2px 10px #0009;pointer-events:none}#hud small{color:white}.panel{position:absolute;bottom:16px;left:16px;right:16px;background:#08121bd9;border:1px solid var(--edge);border-radius:12px;backdrop-filter:blur(12px);padding:14px;display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.panel b{display:block;margin-top:5px;font-size:15px;letter-spacing:0}#error{color:#ffb08b}p,summary{font-size:12px}summary{cursor:pointer}time{color:#c2d1d9}#live{color:#8be6c6}#view{position:absolute;top:20px;right:18px;background:#0b141dd9}footer{border-top:1px solid var(--edge)}@media(max-width:820px){main{display:block}article{height:65dvh;min-height:440px}aside{padding:16px;gap:12px}.panel{grid-template-columns:repeat(3,1fr);padding:10px;left:8px;right:8px;bottom:8px}.panel b{font-size:13px}header,footer{padding:10px;flex-wrap:wrap}nav{gap:10px;font-size:12px}header small,footer small{display:none}#hud{padding:12px}#view{top:12px;right:10px;font-size:12px;padding:7px}#hud small{font-size:10px}h1{font-size:23px}}
-</style>
-<header><section><strong>Phys<i>Z</i></strong><small> / WORLD PLAYGROUND</small></section><nav><a href="elements.html">Elements</a><a href="cloth.html">Cloth</a><a href="throw.html">Throw</a><a href="boxing.html">Boxing</a><button id="audit">PhysZ SDK · Three.js</button></nav><small id="live">LOADING</small></header>
-<main><article><canvas aria-label="Interactive alpine campsite. Drag to orbit, scroll to zoom."></canvas><div id="hud"><small>01　/　FIELD STUDY</small><h1>Alpine Valley</h1></div>
-<select id="view" aria-label="Render mode"><option>Cinematic</option><option>Wireframe</option><option>Normals</option><option>Contact</option></select>
-<div class="panel"><div><small>WATER</small><b id="temp">—</b></div><div><small>LAKE Δ</small><b id="level">—</b></div><div><small>WET MASS</small><b id="mass">—</b></div><div><small>SEAM GAP</small><b id="seam">—</b></div><div><small>CLIPPING</small><b id="clip">—</b></div></div>
-</article><aside><h2>Field controls</h2>
-<select id="focus" aria-label="Camera"><option>Valley overview</option><option>Lakeshore</option><option>Campfire</option><option>Cloth rig</option><option>Training bag</option><option>Sand track</option></select>
-<label for="wind">Wind <output id="windOut"></output></label><input id="wind" type="range" min="-4" max="4" step=".25" value="1.5">
-<label for="rain">Rain <output id="rainOut"></output></label><input id="rain" type="range" min="0" max="90" step="5" value="0">
-<div>Surface soil <output id="soilOut"></output></div>
-<label for="heat">Pot heating <output id="heatOut"></output></label><input id="heat" type="range" min="0" max="5000" step="100" value="3200">
-<hr><h2>Interactions</h2>
-<div class="row"><button id="drop">Drop rocks</button><button id="throw">Throw shot</button></div>
-<div class="row"><button id="hit">Strike bag</button><button id="gust">Wind gust</button></div>
-<small id="stats"></small><p id="results"></p><hr>
-<label for="solver">Cape contact</label><select id="solver"><option>Surface · revision 22</option><option>Standard · revision 15</option></select>
-<p>Changing the solver restarts the world. Drag to orbit, scroll to zoom.</p>
-<details id="models"><summary>Models · GLB</summary><p>Download the assets used by the Three.js demos.</p><!-- models --></details>
-<!-- download -->
-<p>Scans and sky by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p>
-<details><summary>Model limits</summary><p>Wind and rain are prescribed. Rain feeds a 100 m² lake, a 40 m² soil plot and a separate 1 m² equivalent cloth collector. Cloth exposure is prescribed independently of its pose. Ground shading represents one uncalibrated 40 m² patch with a 2 mm skin. The ground outside the plot repeats the plot mean. Runoff uses a prescribed 4 × 10 m sloping grid feeding the lake. Select Runoff plot to see local wetting and bed elevation at 0.5 m spacing. Surface soil reports the plot mean and outlet flow. Experimental sediment transfer uses assumed material values. The plot margin blends into static terrain. The sand track shows one uncalibrated PhysZ imprint, cleared on reset or a new throw. Rock entry uses guided columns. Lake reflections use linear PhysZ waves with prescribed wind response at 2 m depth. Rain changes lake volume. In Contact view, blue points on the lake mark the last committed rain samples when available. Each represents a share of the rainfall, not an individual drop. Cinematic view fades the last two ticks of lake samples by age and volume. Airborne drops are not simulated. Rain ripples are not yet modeled. The light, sky, mountains, trees, rocks, grass, flame, smoke and airborne rain streaks are illustrative. Heat input sets flame size, committed evaporation sets steam, and rain input greys the sky. The lake samples the 6 m wave patch at two scales. Caustics use the committed wave slopes. The denim sheet is drawn smoothly through the solved vertices. The pot uses water@2. The sand, bag and cloth have separate contact domains. Contact view shows the cape collider and seam endpoints.</p></details><p id="error" role="alert"></p>
-</aside></main>
-<footer><section><button id="play">Pause</button><button id="step">Step</button><button id="reset">Reset</button><button id="replay">Replay</button></section><time id="clock">00:00</time><small>0.0.1　 /　EXPERIMENTAL</small></footer>
-<style>
-#source{background:#1e1e1e;color:white;width:96vw;height:92dvh;padding:0;border:1px solid #59626a;border-radius:10px}
-#source[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
-#source::backdrop{background:#000a}
-#models a{display:block;padding:6px 0;color:#ffbd7e}#download{padding:9px;border:1px solid var(--edge);border-radius:7px;text-align:center}
-#source form{display:flex;gap:8px;align-items:center;padding:10px;flex-wrap:wrap}
-#files{flex:1;min-width:120px}#editor{min-width:0;overflow:auto;white-space:pre}
-</style>
-<dialog id="source" aria-label="PhysZ SDK in Three.js">
-<form method="dialog"><b>PhysZ × Three.js · READ ONLY</b><select id="files" aria-label="Source file"></select><select id="jump" aria-label="PhysZ integration"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="hillside({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alpine valley · PhysZ</title>
+<!-- chrome -->
+<body data-loading><main>
+<article class="still-world"><canvas aria-label="Interactive alpine campsite. Drag to orbit, scroll to zoom."></canvas></article>
+<header class="plate"><!-- scenes -->
+<h1>Alpine valley</h1>
+<p class="state"><span id="live" class="case">LOADING</span><time id="clock" class="case"></time></p>
+<dl class="readings panel"><div><dt>Pot water</dt><dd id="temp">—</dd></div><div><dt>Lake rise</dt><dd id="level">—</dd></div><div><dt>Wet cloth</dt><dd id="mass">—</dd></div></dl>
+<p id="error" role="alert"></p></header>
+<div class="plate tools">
+<label class="pick"><span>Camera</span><select id="focus"><option>Valley overview</option><option>Lakeshore</option><option>Campfire</option><option>Cloth rig</option><option>Training bag</option><option>Sand track</option></select></label>
+<label class="pick"><span>View</span><select id="view"><option>Cinematic</option><option>Wireframe</option><option>Normals</option><option>Contact</option></select></label>
+<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<section class="plate dock" aria-label="Simulation controls">
+<div class="row"><button id="play" class="go">Pause</button><button id="step">Step</button><button id="reset">Reset</button><button id="replay">Replay</button></div>
+<div class="dials">
+<div class="dial"><label for="wind">Wind</label><output id="windOut" aria-live="off"></output><input id="wind" type="range" min="-4" max="4" step=".25" value="1.5" aria-describedby="windOut"></div>
+<div class="dial"><label for="rain">Rain</label><output id="rainOut" aria-live="off"></output><input id="rain" type="range" min="0" max="90" step="5" value="0" aria-describedby="rainOut"></div>
+<div class="dial"><label for="heat">Pot heat</label><output id="heatOut" aria-live="off"></output><input id="heat" type="range" min="0" max="5000" step="100" value="3200" aria-describedby="heatOut"></div></div>
+<div class="row"><button id="drop" class="act">Drop rocks</button><button id="throw" class="act">Throw shot</button><button id="hit" class="act">Strike bag</button><button id="gust" class="act">Wind gust</button></div>
+</section>
+<aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>More readings</h2>
+<dl class="readings panel"><div><dt>Soil surface</dt><dd id="soilOut"></dd></div><div><dt>Impacts</dt><dd id="results"></dd></div><div><dt>Cloth seam gap</dt><dd id="seam">—</dd></div><div><dt>Cloth clipping</dt><dd id="clip">—</dd></div></dl>
+<dl class="readings"><div><dt>Renderer</dt><dd id="stats"></dd></div></dl></section>
+<section><h2>Cape contact</h2><label class="pick"><span>Solver</span><select id="solver"><option>Surface · revision 22</option><option>Standard · revision 15</option></select></label>
+<p>Changing the solver restarts the world.</p></section>
+<section><h2>Code and files</h2><div class="row"><button id="audit">View SDK source</button><!-- download --></div></section>
+<details id="models" class="files"><summary>3D models</summary><p>GLB files used by the Three.js demos.</p><!-- models --></details>
+<details><summary>Model limits</summary>
+<h3>Weather and water</h3><ul>
+<li>Wind and rain are prescribed.</li>
+<li>Rain feeds a 100 m² lake, a 40 m² soil plot and a separate 1 m² equivalent cloth collector.</li>
+<li>Rain changes the lake volume. Airborne drops are not simulated. Rain ripples are not yet modeled.</li>
+<li>Lake reflections use linear PhysZ waves with prescribed wind response at 2 m depth. The lake samples the 6 m wave patch at two scales. Caustics use the committed wave slopes.</li>
+<li>The pot uses water@2.</li></ul>
+<h3>Ground</h3><ul>
+<li>Ground shading represents one uncalibrated 40 m² patch with a 2 mm skin. The ground outside the plot repeats the plot mean, and the plot margin blends into static terrain.</li>
+<li>Runoff uses a prescribed 4 × 10 m sloping grid feeding the lake. Choose the Runoff plot camera to see local wetting and bed elevation at 0.5 m spacing.</li>
+<li>Soil surface reports the plot mean wetness, film depth and outlet flow.</li>
+<li>Experimental sediment transfer uses assumed material values.</li></ul>
+<h3>Rocks, sand, bag and cloth</h3><ul>
+<li>Rock entry uses guided columns.</li>
+<li>The sand track shows one uncalibrated PhysZ imprint, cleared on reset or a new throw.</li>
+<li>Cloth exposure is prescribed independently of its pose. The denim sheet is drawn smoothly through the solved vertices.</li>
+<li>The sand, bag and cloth have separate contact domains.</li></ul>
+<h3>Drawn, not simulated</h3><ul>
+<li>The light, sky, mountains, trees, rocks, grass, flame, smoke and airborne rain streaks are illustrative.</li>
+<li>Heat input sets flame size, committed evaporation sets steam, and rain input greys the sky.</li></ul>
+<h3>What the views show</h3><ul>
+<li>Cinematic fades the last two ticks of lake samples by age and volume.</li>
+<li>Contact shows the cape collider and seam endpoints. Blue points on the lake mark the last committed rain samples when available. Each represents a share of the rainfall, not an individual drop.</li></ul></details>
+<!-- credits --></aside></main>
+<dialog id="source" class="plate" aria-label="PhysZ SDK in Three.js">
+<form method="dialog"><h2>PhysZ in Three.js, read only</h2><label class="pick"><span>File</span><select id="files"></select></label><select id="jump" aria-label="Jump to a PhysZ call"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="hillside({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>
 <div id="editor"></div></dialog>
 <script id="snapshot" type="application/json"><!-- sources --></script>
-<!-- app --></html>
+<!-- app --></body></html>

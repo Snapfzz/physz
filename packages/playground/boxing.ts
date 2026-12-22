@@ -16,10 +16,8 @@ const [sdk, bag, glove] = await Promise.all([
 const input = (id: string) => document.getElementById(id) as HTMLInputElement;
 const scene = new T.Scene(),
 	camera = new T.PerspectiveCamera(43, 1, 0.05, 3000);
-const renderer = new T.WebGLRenderer({
-	canvas: document.querySelector("canvas")!,
-	antialias: true,
-});
+const canvas = document.querySelector("canvas")!;
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 const film = develop(renderer, scene, camera, 1.15);
@@ -140,22 +138,30 @@ function punch() {
 input("action").disabled = false;
 input("action").onclick = punch;
 window.onkeydown = (e) => {
-	if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) {
+	const other = "a,select,summary,button,[type=checkbox]";
+	if (
+		e.code === "Space" &&
+		!(e.target instanceof Element && e.target.closest(other))
+	) {
 		e.preventDefault();
 		if (!e.repeat) punch();
 	}
 };
-window.onresize = () => {
+function size() {
+	const w = canvas.clientWidth,
+		h = canvas.clientHeight;
 	renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
-	renderer.setSize(innerWidth, innerHeight);
-	film.setSize(innerWidth, innerHeight);
-	camera.aspect = innerWidth / innerHeight;
+	renderer.setSize(w, h, false);
+	film.setSize(w, h);
+	camera.aspect = w / h;
 	camera.updateProjectionMatrix();
 	camera.position.set(-1.55, -0.74, camera.aspect < 0.85 ? 3.7 : 3.05);
 	mat.position.set(camera.position.x, -3.04, camera.position.z);
 	camera.lookAt(0, camera.aspect < 0.85 ? -1.47 : -1.12, 0);
-};
-window.dispatchEvent(new Event("resize"));
+}
+size();
+new ResizeObserver(size).observe(canvas);
+delete document.body.dataset.loading;
 document.onvisibilitychange = () => {
 	last = performance.now();
 };
@@ -217,9 +223,9 @@ renderer.setAnimationLoop(() => {
 	input("score").textContent = ((p.angle * 180) / Math.PI).toFixed(1) + "°";
 	input("peak").textContent = (peak * 1000).toFixed(1) + " mm";
 	input("read").textContent =
-		"Xoay " +
+		"Twist " +
 		((p.twist * 180) / Math.PI).toFixed(1) +
-		"° · " +
+		"°, dent now " +
 		(p.dent * 1000).toFixed(1) +
 		" mm";
 	film.render();

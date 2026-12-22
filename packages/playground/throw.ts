@@ -28,10 +28,8 @@ const sdk = mechanics(await initialize());
 const get = (id: string) => document.getElementById(id)!;
 const angle = get("angle") as HTMLInputElement;
 const action = get("action") as HTMLButtonElement;
-const renderer = new T.WebGLRenderer({
-	canvas: document.querySelector("canvas")!,
-	antialias: true,
-});
+const canvas = document.querySelector("canvas")!;
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 const scene = new T.Scene(),
 	camera = new T.PerspectiveCamera(53, 1, 0.05, 3000);
 camera.layers.enable(1);
@@ -277,8 +275,7 @@ let view = 0,
 const viewButton = get("view");
 viewButton.onclick = () => {
 	view = (view + 1) % 3;
-	viewButton.textContent =
-		"Góc nhìn · " + ["Bám tạ", "Điểm rơi", "Toàn cảnh"][view];
+	viewButton.textContent = "Camera: " + ["follow", "landing", "overview"][view];
 	place(stone.position.x, stone.position.y);
 };
 const cameraPoint = new T.Vector3(),
@@ -289,7 +286,7 @@ function place(x: number, y: number) {
 	cameraPoint.set(
 		x - 1.1,
 		Math.max(0.86, y + 0.49),
-		innerWidth < 650 ? 3.25 : 2.3,
+		canvas.clientWidth < 650 ? 3.25 : 2.3,
 	);
 	target.set(x + 0.18, Math.max(0.12, y - 0.12), 0);
 	if (view === 1 && landing !== null) {
@@ -336,10 +333,10 @@ function ready() {
 	imprint();
 	velocity.visible = false;
 	action.disabled = false;
-	action.textContent = "Giữ để lấy lực";
-	get("round").textContent = "Lượt " + (results.length + 1) + " / 3";
-	get("phase").textContent = "Tạ 7,26 kg · 120 Hz";
-	get("reading").textContent = "Ném xa nhất";
+	action.textContent = "Hold to throw";
+	get("round").textContent = "Attempt " + (results.length + 1) + " of 3";
+	get("phase").textContent = "7.26 kg shot";
+	get("reading").textContent = "Ready";
 	get("stats").textContent = "";
 	mark.visible = false;
 	arc.visible = true;
@@ -350,8 +347,7 @@ function ready() {
 }
 function reset() {
 	results.length = 0;
-	get("score").textContent = "— m";
-	get("log").textContent = "—　—　—";
+	get("score").textContent = get("log").textContent = "—";
 	ready();
 }
 get("restart").onclick = reset;
@@ -359,17 +355,23 @@ function finish(distance: number | null) {
 	state = "landed";
 	results.push(distance);
 	const best = Math.max(...results.map((v) => v ?? 0));
-	get("score").textContent = best ? best.toFixed(2) + " m" : "— m";
+	get("score").textContent = best ? best.toFixed(2) + " m" : "—";
 	get("log").textContent = results
-		.map((v) => (v === null ? "×" : v.toFixed(2)))
-		.join("　");
+		.map((v) => (v === null ? "Foul" : v.toFixed(2)))
+		.join(" · ");
 	get("phase").textContent =
-		results.length === 3 ? "Kết thúc · 3 lượt" : "Lượt " + results.length;
+		results.length === 3 ? "Match over" : "Attempt over";
 	get("reading").textContent =
-		distance === null ? "Phạm lỗi" : distance.toFixed(2) + " m";
-	if (distance === null) get("stats").textContent = "Thả sớm hơn ở vùng xanh";
+		distance === null ? "Foul" : distance.toFixed(2) + " m";
+	if (distance === null)
+		get("stats").textContent = "Let go earlier, in the green part.";
+	if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+		get("reading").animate(
+			{ translate: ["0 0.14em", "0 0"], opacity: [0, 1] },
+			{ duration: 455, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+		);
 	action.disabled = false;
-	action.textContent = results.length === 3 ? "Thi lại" : "Lượt tiếp theo";
+	action.textContent = results.length === 3 ? "New match" : "Next attempt";
 }
 function press() {
 	if (state === "landed") {
@@ -381,7 +383,7 @@ function press() {
 	started = performance.now();
 	state = "charge";
 	angle.disabled = true;
-	action.textContent = "Thả để ném";
+	action.textContent = "Let go to throw";
 }
 function release() {
 	if (state !== "charge") return;
@@ -400,11 +402,11 @@ function release() {
 	started = performance.now();
 	state = "air";
 	action.disabled = true;
-	action.textContent = "Đang bay…";
+	action.textContent = "In flight";
 	arc.visible = false;
 	get("phase").textContent =
 		shot.advance(0).speed.toFixed(2) + " m/s · " + angle.value + "°";
-	get("reading").textContent = "Đang bay";
+	get("reading").textContent = "In flight";
 }
 action.onpointerdown = (e) => {
 	if (e.button !== 0) return;
@@ -416,7 +418,11 @@ action.onpointercancel = () => {
 	if (state === "charge") ready();
 };
 window.onkeydown = (e) => {
-	if (e.code === "Space" && document.activeElement !== get("restart")) {
+	const other = "a,select,summary,button:not(#action),[type=checkbox]";
+	if (
+		e.code === "Space" &&
+		!(e.target instanceof Element && e.target.closest(other))
+	) {
 		e.preventDefault();
 		if (!e.repeat) press();
 	}
@@ -433,16 +439,20 @@ document.onvisibilitychange = () => {
 	if (document.hidden) hiddenAt = performance.now();
 	else if (state === "air") started += performance.now() - hiddenAt;
 };
-window.onresize = () => {
+function size() {
+	const w = canvas.clientWidth,
+		h = canvas.clientHeight;
 	renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
-	renderer.setSize(innerWidth, innerHeight);
-	film.setSize(innerWidth, innerHeight);
-	camera.aspect = innerWidth / innerHeight;
+	renderer.setSize(w, h, false);
+	film.setSize(w, h);
+	camera.aspect = w / h;
 	camera.updateProjectionMatrix();
 	place(stone.position.x, stone.position.y);
-};
-window.dispatchEvent(new Event("resize"));
+}
+size();
+new ResizeObserver(size).observe(canvas);
 ready();
+delete document.body.dataset.loading;
 renderer.setAnimationLoop(() => {
 	if (document.hidden) return;
 	const now = performance.now();
@@ -478,15 +488,15 @@ renderer.setAnimationLoop(() => {
 			mark.position.x = pt.firstContact;
 			get("reading").textContent = pt.firstContact.toFixed(2) + " m";
 			get("stats").textContent =
-				"Vị trí " +
+				"At " +
 				pt.x.toFixed(2) +
-				" m · " +
+				" m, impacts " +
 				pt.impacts +
-				" va chạm · Lún " +
+				", dent " +
 				(pt.depth * 1000).toFixed(0) +
 				" mm";
-			action.textContent = pt.vy === 0 ? "Đang lăn…" : "Đang nảy…";
-			get("phase").textContent = "Chạm đất lần đầu";
+			action.textContent = pt.vy === 0 ? "Rolling" : "Bouncing";
+			get("phase").textContent = "First contact";
 			if (pt.resting) finish(pt.firstContact);
 		}
 	}

@@ -1,33 +1,35 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Campfire & water · PhysZ</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0d1117;color:#edf3fa;font:15px system-ui,sans-serif;--muted:#a3afc1;--fire:#ffac64;--water:#73dbef}
-main,header{width:min(1190px,93%);margin:auto}header,.row,label,.transport{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:74px;border-bottom:1px solid #293240;color:var(--muted)}
-strong{color:white;font-size:21px;letter-spacing:-1px}strong i{color:var(--fire)}small,summary,p,footer{color:var(--muted)}small{font:12px ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase}
-h1{font-size:clamp(30px,4vw,46px);letter-spacing:-1.8px;margin:25px 0 4px}p{line-height:1.55;margin:4px 0 22px}
-.grid{display:grid;grid-template-columns:2.15fr 1fr;gap:18px}article,aside,section{background:#161d27;border:1px solid #2b3442;border-radius:18px;overflow:hidden}
-.scene{position:relative;background:#152339}.scene{min-height:250px;aspect-ratio:2}.scene canvas{position:absolute;inset:0;width:100%;height:100%}.badge,time{position:absolute;top:16px;background:#101621dd;padding:8px 14px;border-radius:18px;font:13px monospace}.badge{left:16px;color:var(--water)}time{right:16px}
-.transport{padding:14px 18px;justify-content:start;flex-wrap:wrap}button,select{font:inherit;background:#252f3d;color:white;border:1px solid #364352;cursor:pointer;padding:10px 15px;border-radius:10px}button:hover,select:hover{filter:brightness(1.25)}button:disabled{opacity:.5;cursor:default}#play{background:var(--fire);color:#19140e;font-weight:700;min-width:103px}select{margin-left:auto}
-aside,section{padding:22px}h2{font-size:18px;margin:0}output,b,time{font-variant-numeric:tabular-nums}label{margin-top:24px}output{color:var(--water);font:15px monospace}input{width:100%;margin:14px 0 0;accent-color:var(--water);cursor:pointer}#power{accent-color:var(--fire)}#heat{color:var(--fire)}details{border-top:1px solid #303946;margin-top:22px;padding-top:16px;font-size:14px}summary{cursor:pointer}details p{margin:10px 0}
-section{margin:18px 0;display:grid;grid-template-columns:1fr 1fr 1fr 2fr;gap:18px;align-items:center}b{display:block;font-size:clamp(20px,2.4vw,32px);margin-top:7px;font-weight:550}#temp{color:var(--fire)}#mass{color:var(--water)}#plot{display:block;width:100%;height:65px}footer{font-size:13px;margin-bottom:28px}
-@media(max-width:850px){.grid{grid-template-columns:1fr}section{grid-template-columns:1fr 1fr}aside,section{padding:16px}.transport{gap:6px;padding:12px}button,select{padding:9px;font-size:14px}#play{min-width:78px}header{height:58px}.badge,time{top:9px;font-size:11px}article{grid-column:1}section{grid-row:2;margin:0}footer{margin-top:20px}}
-@media(min-width:851px){section{grid-column:1/-1;margin:0 0 18px}.scene{display:grid;align-items:center;flex:1}article{display:flex;flex-direction:column}}
-#profile{width:100%;margin-top:8px}.compare{margin-top:12px;display:grid;grid-template-columns:auto 1fr;gap:6px;font-size:13px}.compare span{text-align:right;font-variant-numeric:tabular-nums}</style>
-<header><div><strong>Phys<i>Z</i></strong>　/　Playground</div><a href="world.html" style="color:inherit">Alpine Valley ↗</a></header>
-<main><h1>Campfire & water</h1><p>Bring the water to a boil, then cut the heat and watch it cool.</p>
-<div class="grid"><article>
-<div class="scene"><canvas aria-label="Campfire heating a pot of water"></canvas><span id="message" role="alert"></span><span class="badge" id="status"></span><time id="clock"></time></div>
-<div class="transport"><button id="play">Pause</button><button id="step">+30 s</button><button id="reset">Reset</button><select aria-label="Time scale" id="speed"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="60">60×</option></select></div>
-</article>
-<aside><div class="row"><h2>Conditions</h2><small>1 atm</small></div>
-<label for="profile">Displayed model</label>
-<select id="profile"><option value="water@1">V1 · Constant heat capacity</option><option value="water@2">V2 · Variable heat capacity</option></select>
-<div class="compare"><strong>V1</strong><span id="reading0"></span><strong>V2</strong><span id="reading1"></span></div>
-<label for="power">Heat into pot <output id="heat"></output></label><input type="range" id="power" min="0" max="5000" step="100" value="2400">
-<label for="amount">Starting water <output id="vol"></output></label><input type="range" id="amount" min="0.25" max="3" step=".25" value="1">
-<label for="air">Air temperature <output id="ambient"></output></label><input type="range" id="air" min="0" max="40" value="20">
-<details><summary>How this model works</summary><p>Water starts at 20 °C. Changing starting mass restarts the run. Reset keeps your settings. Heat loss is 5 W per degree above air temperature. At 100 °C surplus heat evaporates water. Both models run together until both are dry. Switch views without restarting.</p><p>V1 uses 4,184 J/(kg·K). Experimental V2 uses ten temperature bands based on NIST water properties. Latent heat 2,256 kJ/kg. No pot inertia, combustion, fluid flow or evaporation below boiling.</p></details>
-</aside>
-<section><div><small>Temperature</small><b id="temp"></b></div><div><small>Water left</small><b id="mass"></b></div><div><small>Net heat</small><b id="net"></b></div><div><small>°C · last 5 min</small><svg id="plot" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Temperature over simulated time"><path d="M0 5H300M0 55H300M0 105H300" stroke="#475167" stroke-dasharray="4 4"/><polyline id="curve" fill="none" stroke="#ffac64" stroke-width="4"/></svg></div></section>
-</div><footer>PhysZ · Rust / WASM　/　Illustrative scene · Fixed pressure</footer></main><!-- app --></html>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Campfire · PhysZ</title>
+<!-- chrome -->
+<body data-loading><main>
+<article><canvas aria-label="Campfire heating a pot of water"></canvas></article>
+<header class="plate"><!-- scenes -->
+<h1>Campfire</h1>
+<p class="state"><span id="status"></span><time id="clock"></time></p>
+<dl class="readings"><div><dt>Temperature</dt><dd id="temp"></dd></div><div><dt>Water left</dt><dd id="mass"></dd></div><div><dt>Net heat</dt><dd id="net"></dd></div></dl>
+<figure><svg id="plot" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Temperature over simulated time"><path d="M0 5H300M0 55H300M0 105H300" stroke="#b5c3bd" vector-effect="non-scaling-stroke"/><polyline id="curve" fill="none" stroke="#14211c" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><figcaption>Last 5 minutes, 0 to 100 °C</figcaption></figure>
+<p id="message" role="alert"></p></header>
+<div class="plate tools">
+<label class="pick"><span>Heat capacity</span><select id="profile"><option value="water@1">Constant · V1</option><option value="water@2">Variable · V2</option></select></label>
+<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<section class="plate dock" aria-label="Simulation controls">
+<div class="row"><button id="play" class="go">Pause</button><button id="step">+30 s</button><button id="reset">Reset</button><select id="speed" aria-label="Time scale"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="60">60×</option></select></div>
+<div class="dials">
+<div class="dial"><label for="power">Heat into pot</label><output id="heat" aria-live="off"></output><input type="range" id="power" min="0" max="5000" step="100" value="2400" aria-describedby="heat"></div>
+<div class="dial"><label for="amount">Starting water</label><output id="vol" aria-live="off"></output><input type="range" id="amount" min="0.25" max="3" step=".25" value="1" aria-describedby="vol"></div>
+<div class="dial"><label for="air">Air</label><output id="ambient" aria-live="off"></output><input type="range" id="air" min="0" max="40" value="20" aria-label="Air temperature" aria-describedby="ambient"></div></div>
+</section>
+<aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>Both models, same inputs</h2>
+<dl class="readings"><div><dt>V1, constant</dt><dd id="reading0"></dd></div><div><dt>V2, variable</dt><dd id="reading1"></dd></div></dl>
+<p>Bring the water to a boil, then cut the heat and watch it cool. Both models run together until both are dry. Switch between them without restarting.</p></section>
+<section><h2>How this model works</h2><ul>
+<li>Water starts at 20 °C under a fixed pressure of 1 atm. Changing the starting water restarts the run. Reset keeps your settings.</li>
+<li>Heat loss is 5 W per degree above air temperature. At 100 °C surplus heat evaporates water. Latent heat is 2,256 kJ/kg.</li>
+<li>V1 uses 4,184 J/(kg·K).</li>
+<li>Experimental V2 uses ten temperature bands based on NIST water properties.</li></ul></section>
+<section><h2>Model limits</h2><ul>
+<li>No pot inertia, combustion, fluid flow or evaporation below boiling.</li>
+<li>The scene is illustrative.</li></ul></section>
+<!-- credits --></aside></main>
+<!-- app --></body></html>

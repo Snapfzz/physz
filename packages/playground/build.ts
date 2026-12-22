@@ -16,18 +16,23 @@ for (const name of [...assets, ...((await tree.exists()) ? ["birch"] : [])]) {
 	archive[path] = bytes;
 	await Bun.write("dist/" + path, bytes);
 	links.push(
-		`<a download href="${path}">${name === "birch" ? "tripo" : "bob"}:${name} → ${path}</a>`,
+		`<a download href="${path}">${name}.glb, ${name === "birch" ? "Tripo3D" : "Bob"}</a>`,
 	);
 }
-for (const name of ["rocks.glb", "grass.glb", "SOURCES.json"]) {
+for (const name of [
+	"rocks.glb",
+	"grass.glb",
+	"SOURCES.json",
+	"figtree-OFL.txt",
+]) {
 	const path = `assets/${name}`;
 	archive[path] = await Bun.file(`${import.meta.dir}/${path}`).bytes();
 	await Bun.write(`dist/${path}`, archive[path]);
 	if (name.endsWith("glb"))
-		links.push(`<a download href="${path}">Poly Haven scan → ${path}</a>`);
+		links.push(`<a download href="${path}">${name}, Poly Haven scan</a>`);
 }
 const download =
-	'<a id="download" href="physz-playground.zip" download>Download playground ZIP</a>';
+	'<a id="download" class="button" href="physz-playground.zip" download>Download playground ZIP</a>';
 
 async function snapshot() {
 	const sources: Record<string, string> = {};
@@ -51,21 +56,45 @@ const licenses = await Promise.all([
 	Bun.file(new URL("../LICENSE", import.meta.resolve("three"))).text(),
 ]);
 await mkdir("dist", { recursive: true });
-for (const [name, entry, template] of [
-	["world", "viewer", "world"],
-	["playground", "app", "index"],
-	["elements", "elements", "elements"],
-	["throw", "throw", "throw"],
-	["boxing", "boxing", "boxing"],
-	["cloth", "cloth", "cloth"],
-]) {
+async function bundle(entry: string) {
 	const build = await Bun.build({
 		entrypoints: [`${dir}/${entry}.ts`],
 		target: "browser",
 		minify: true,
 	});
 	if (!build.success) throw new AggregateError(build.logs);
-	let page = await Bun.file(`${dir}/${template}.html`).text();
+	return (await build.outputs[0].text()).replaceAll("</script", "<\\/script");
+}
+const pages = [
+	["world", "viewer", "world", "Alpine valley", "Weather, water and impacts"],
+	["playground", "app", "index", "Campfire", "Boil a pot and let it cool"],
+	["elements", "elements", "elements", "Fire and water", "Energy up close"],
+	["cloth", "cloth", "cloth", "Cloth", "Hang, soak and swing fabric"],
+	["throw", "throw", "throw", "Shot put", "Three attempts into sand"],
+	["boxing", "boxing", "boxing", "Heavy bag", "Punch it and watch it swing"],
+];
+const { version } = await Bun.file("package.json").json();
+const style = `<style>${await Bun.file(`${dir}/chrome.css`).text()}${pages
+	.map(
+		([name]) =>
+			`.still-${name}{background-image:url("asset:still-${name}.webp")}`,
+	)
+	.join("")}</style>`;
+const chrome = `<script type="module">${await bundle("chrome")}</script>`;
+const close =
+	'<div class="brand"><span>Details</span><button id="close">Close</button></div>';
+const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
+for (const [name, entry, template] of pages) {
+	const scenes = `<div class="brand"><strong>PhysZ</strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
+		.map(
+			([file, , , title, note]) =>
+				`<a href="${file}.html"${file === name ? ' aria-current="page"' : ""}><i class="still-${file}"></i><b>${title}</b><span>${note}</span></a>`,
+		)
+		.join("")}</nav>`;
+	let page = (await Bun.file(`${dir}/${template}.html`).text())
+		.replace("<!-- scenes -->", scenes)
+		.replace("<!-- close -->", close)
+		.replace("<!-- credits -->", credits);
 	if (name === "world") {
 		const data = await snapshot();
 		page = page
@@ -77,7 +106,7 @@ for (const [name, entry, template] of [
 		))
 			archive["examples/" + name] = encode(code);
 	}
-	const source = await build.outputs[0].text();
+	const source = await bundle(entry);
 	const grown = await tree.exists();
 	const inlined = new Map<string, string>();
 	const linked = new Map<string, string>();
@@ -86,8 +115,8 @@ for (const [name, entry, template] of [
 		linked.set("tripo:birch", "");
 	}
 	for (const token of new Set(
-		source.match(
-			/asset:[\w-]+\.(webp|glb|hdr)|plate:(embers|alpine)|(bob|tripo):[a-z]+/g,
+		(style + source).match(
+			/asset:[\w-]+\.(webp|glb|hdr|woff2)|plate:(embers|alpine)|(bob|tripo):[a-z]+/g,
 		),
 	)) {
 		if (inlined.has(token)) continue;
@@ -107,6 +136,7 @@ for (const [name, entry, template] of [
 			glb: "model/gltf-binary",
 			webp: "image/webp",
 			png: "image/png",
+			woff2: "font/woff2",
 		}[path.split(".")[1]];
 		inlined.set(
 			token,
@@ -117,12 +147,18 @@ for (const [name, entry, template] of [
 	}
 	const fill = (urls: Map<string, string>) => {
 		let code = source;
-		for (const [token, url] of urls) code = code.replaceAll(token, url);
-		return page.replace(
-			"<!-- app -->",
-			() =>
-				`<script type="module">/*${licenses.join("\n").replaceAll("*/", "* /").replaceAll("</script", "<\\/script")}*/\n${code.replaceAll("</script", "<\\/script")}</script>`,
-		);
+		let look = style;
+		for (const [token, url] of urls) {
+			code = code.replaceAll(token, url);
+			look = look.replaceAll(token, url);
+		}
+		return page
+			.replace("<!-- chrome -->", () => look)
+			.replace(
+				"<!-- app -->",
+				() =>
+					`${chrome}<script type="module">/*${licenses.join("\n").replaceAll("*/", "* /").replaceAll("</script", "<\\/script")}*/\n${code}</script>`,
+			);
 	};
 	if (!page.includes("<!-- app -->"))
 		throw new Error("Missing playground entry point");

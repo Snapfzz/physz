@@ -1,7 +1,7 @@
 // ADR-005 gate: hosts pack inputs and show results, Rust computes physics.
 // Fails on arithmetic over quantities named with a unit, on transcendental
 // math and on physical constants in the SDK, playground and engine adapters.
-// Also on hour to second conversions and on a provider that computes its next
+// Also on a value given to a name with another unit, on hour to second conversions and on a provider that computes its next
 // state from the previous one. Both once hid a whole environment in a page.
 // `// host input: <reason>` on the previous line admits one line that builds an
 // input or checks a declaration. Every admission is printed for review.
@@ -122,6 +122,13 @@ export function hostPhysics(source: string, strict = true) {
 				if (hour(side)) note(node, "rate conversion");
 				if (priorState(side)) note(node, "state computed by the host");
 			}
+		// `rainKg: now.rainKgM2` once gave a cloth the rain of one square metre.
+		if (ts.isPropertyAssignment(node)) {
+			const [to, from] = [node.name.getText(file), name(node.initializer)].map(
+				(text) => unit.exec(text)?.[1],
+			);
+			if (to && from && to !== from) note(node, "unit changed");
+		}
 		if (
 			ts.isPropertyAccessExpression(node) &&
 			node.expression.getText(file) === "Math" &&
@@ -167,6 +174,7 @@ for (const bad of [
 	"const areaM2 = Math.PI * bedRadiusM ** 2;",
 	"const waterM3 = kg / 1000;",
 	"const drenched = smoothstep(s.wetKg / s.dryKg, 1, 1.5);",
+	"const exposure = { rainKg: now.rainKgM2, heatJ: 0 };",
 	"const glsl = `vec2 c=v*age-vec2(0.,4.9*age*age);`;",
 	"const glsl = `vec3 glow(float kelvin){return exp(a-b/kelvin);}`;",
 ])

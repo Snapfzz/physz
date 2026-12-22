@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { BoxGeometry } from "three";
-import { hillside, splash } from "../dist/sdk/environment.js";
+import { drench, hillside, splash } from "../dist/sdk/environment.js";
 import { rainSplashes, table } from "../packages/playground/splash.ts";
 import { height, shoreM } from "../packages/playground/terrain.ts";
 import { sandSurface } from "../packages/playground/valley.ts";
@@ -43,13 +43,13 @@ function close(label: string, actual: number, expected: number) {
 	);
 }
 
-// Receiver areas are independent prescribed inputs. Cloth has a 1 m² equivalent
-// collection area, not the projected area of the deformed mesh.
+// The areas of lake and plot are prescribed. The cloth catches rain on its shadow.
 function run(wind: number, fail: boolean) {
 	const app = createValley();
 	let depthM = 0,
 		outletM3 = 0,
-		clothLossKg = 0;
+		clothLossKg = 0,
+		caughtKg = 0;
 	const history = [];
 	const frames = [];
 	try {
@@ -60,7 +60,19 @@ function run(wind: number, fail: boolean) {
 				assert.throws(() => app.step({ ...input, rain: -60 }));
 				assert.deepEqual(structuredClone(app.readState()), before);
 			}
-			const { frame } = app.step(input);
+			const { positions } = app.readState().state.cloth as {
+				positions: [number, number, number][];
+			};
+			const { frame, sky } = app.step(input);
+			const catching = drench({
+				...sky,
+				fallMps: sky.dropMps,
+				positions,
+				triangles: pattern.triangles,
+			});
+			// Hung silk of 2 m² shades the wind over the fall speed of the drops.
+			assert(catching.shadowM2 < 0.1 + (2.5 * wind) / sky.dropMps);
+			caughtKg += catching.caughtKg;
 			assert.equal(frame.tick, history.length + 1);
 			const basin = frame.state.lake as Basin;
 			const rows = basin.arrivals;
@@ -101,14 +113,15 @@ function run(wind: number, fail: boolean) {
 				poreM3 + filmM3 + outletM3 + basin.rechargeM3 + basin.evaporatedM3,
 				40 * depthM,
 			);
-			close("cloth kg", fabric.water.retainedKg + clothLossKg, 1000 * depthM);
+			close("cloth kg", fabric.water.retainedKg + clothLossKg, caughtKg);
 			close("wet kg", fabric.wetKg, fabric.dryKg + fabric.water.retainedKg);
 			if (frame.tick === 3)
 				assert(
 					basin.volumeM3 > 200 &&
 						filmM3 > 0 &&
 						poreM3 > 0 &&
-						fabric.water.retainedKg > 0,
+						fabric.water.retainedKg > 0 === caughtKg > 0 &&
+						(wind === 0 || caughtKg > 0),
 				);
 			frames.push(frame);
 			history.push({ basin, water: fabric.water });
@@ -300,7 +313,14 @@ assert.notDeepEqual(
 	windy.frames[11].state.waves,
 	reference.frames[11].state.waves,
 );
-assert.deepEqual(windy.history, reference.history);
+// Wind turns the rain into the hanging silk and leaves lake and plot alone.
+const lakes = (run: typeof windy) => run.history.map(({ basin }) => basin);
+assert.deepEqual(lakes(windy), lakes(reference));
+const [caught, calm] = [windy, reference].map(
+	(run) => run.history[11].water.retainedKg,
+);
+console.log("Silk holds", caught, "kg in wind and", calm, "kg in calm air");
+assert(caught > 5 * calm);
 console.log(
 	"valley-rain-v1: 12 ticks, three independent receivers, rollback and wind comparison passed",
 );

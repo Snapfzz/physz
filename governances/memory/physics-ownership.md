@@ -184,6 +184,12 @@ of 65 m/h poured into the soil while the weather said it was dry. The gate had
 never read `benchmarks/godot/scene`. It does now. A demo scene for a new engine
 starts from the packed rows in `physz.h`, never from another scene's shader.
 
+A silent slip passed all of this: `rainKg: now.rainKgM2` handed a cloth the rain
+of one level square metre, in the browser and in Godot, and a benchmark repeated
+the assumption as its expected value. `drench` now takes shape, wind and fall
+speed. The gate compares the units of both names. An expected value that needs an
+"equivalent area" is a missing kernel.
+
 Still in a shader: the flame test in `fire.ts` compares the solved gas
 temperature with a fixed excess to decide where fire is drawn, and the profile
 across a plume is a Gaussian drawn around the solved radius.

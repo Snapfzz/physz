@@ -327,7 +327,7 @@ PhysZStatus physz_v1_hillside(const double *input, uint32_t length, double *out,
    drop diameter mm (1..3), seconds. Output wind speed m/s, wind x and z m/s, rain
    depth mm, rain kg/m2, gust time left, drop fall speed m/s. Give the same wind
    vector to waves, cloth, smoke and falling rain, the depth to the landscape and
-   kg/m2 to cloth. */
+   kg/m2, fall speed and wind to physz_v1_drench for a cloth. */
 PhysZStatus physz_v1_forcing(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Rain over a slope and its lake, one tick, ready to draw. Tick, seed, receiver,
    sample budget (0..4096), lake corner x and z, width, length (m), lake volume at
@@ -379,6 +379,10 @@ PhysZStatus physz_v1_incandescence(const double *input, uint32_t length, double 
 /* Round vessel radius m, water kg, temperature C (0..100). Output depth m and
    density kg/m3. */
 PhysZStatus physz_v1_pour(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Rain that a sheet catches in one tick. Rain kg/m2, fall speed m/s, wind x and z
+   m/s, vertex count, XYZ m per vertex, then vertex triples. Output kg caught, for
+   the pose of a cloth, and the level area m2 that it shades from the rain. */
+PhysZStatus physz_v1_drench(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Cell pitch, soil depth (m), porosity, then (bed, film m3, pore m3) triples.
    Output mean film depth (m) and saturation, then film depth, saturation and
    water surface elevation (m) per cell. */

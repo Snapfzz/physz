@@ -3346,6 +3346,34 @@ Negative results: a dense crib in O'Dogherty's tests took about 10 minutes at
 proportion to the wetness of the wood. It filled the view with fog under a fire
 that was still hot. The dew point rule replaced it.
 
+## 2026-12-22 · F48/F93 · Rain that a cloth catches
+
+Question: how much rain reaches a hanging cloth? The scenes passed it the rain on
+one square metre of level ground whatever its size, shape and the wind. Owner:
+`drench` in [environment.rs](../../packages/core/src/environment.rs). Status:
+experimental. No independent review.
+
+Model: every drop moves with the open wind sideways and with its fall speed
+downward. The rain caught is the level rain times the shadow of the cloth along
+that path, counted on 128 by 128 cells. Overlapping layers count once. For a flat
+upright sheet it gives rain times wind over fall speed, times the cosine to the
+wind.
+
+Building science splits slanted rain the same way, into a part through level
+ground and a part through a wall:
+[Blocken and Carmeliet 2004](https://researchportal.hw.ac.uk/en/publications/a-review-of-wind-driven-rain-research-in-building-science/).
+Only search extracts of that review were read. Its full text refused the request,
+so its measured catch ratios are not compared here.
+
+Limits: air that turns around the cloth, drops of other sizes, shelter by other
+objects, and water that runs from one layer to the next.
+
+Result: denim of 1.36 m² in 1.2 m/s wind and 90 mm/h holds 0.21 kg after a
+minute. Before, it was full at 0.46 kg within 20 s. In calm air the silk of the
+valley takes less than a fifth of what it takes at 2 m/s, checked in
+[valley-rain](../../benchmarks/valley-rain.ts). Next: compare with measured catch
+ratios.
+
 ## 2026-12-22 · F108 · First blind comparison with photographs
 
 Question: can a reader tell our frames from photographs? An AI agent that had not

@@ -51,6 +51,7 @@ var scans := {}
 var cloth: RefCounted
 var pattern: PackedFloat64Array
 var pins: PackedFloat64Array
+var faces: PackedFloat64Array
 var garment: ArrayMesh
 var garment_skin: ShaderMaterial
 var ball: MeshInstance3D
@@ -500,6 +501,7 @@ func build_cloth() -> void:
     pattern = ClassDB.class_call_static("PhysZCloth", "pattern", 2, GRAVITY, 0.01, 3, 1, positions, triangles, tied, seams)
     cloth = ClassDB.instantiate("PhysZCloth")
     require(cloth.open(pattern) == 0, "cloth")
+    faces = PackedFloat64Array(Array(triangles))
     for pin in tied:
         pins.append_array(positions.slice(3 * pin, 3 * pin + 3))
     garment = ArrayMesh.new()
@@ -805,7 +807,11 @@ func step() -> void:
         # Hand-drawn curtain folds: neighbouring ties sit either side of the beam.
         var fold := (1.0 - drawn) * (0.14 if i % 2 else -0.14)
         held.append_array([pins[3 * i] * drawn, pins[3 * i + 1], fold])
-    var pose := PackedFloat64Array([1, wind.x, 0, wind.y, 1, 0, 1.0, -0.26, 0.24, forcing[4], 0])
+    # Rain on the shadow of the cloth, from its last shape and the slant of the drops.
+    var sheet := PackedFloat64Array([forcing[4], forcing[6], wind.x, wind.y, pattern[11]])
+    sheet.append_array(cloth.read().positions)
+    sheet.append_array(faces)
+    var pose := PackedFloat64Array([1, wind.x, 0, wind.y, 1, 0, 1.0, -0.26, 0.24, surfaces("drench", sheet)[0], 0])
     pose.append_array(held)
     require(cloth.stage(pose) == 0 and cloth.step(1.0 / HZ) == 0, "cloth step")
     var next := PackedFloat64Array([1.0 / HZ, 0.6, wind.x, wind.y, 1.2, 6.0, 0])

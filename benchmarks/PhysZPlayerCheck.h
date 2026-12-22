@@ -110,7 +110,7 @@ inline int PhysZClothCheck()
         at += 1 + expected.size();
         std::vector<double> out;
         constexpr decltype(&Basin) solve[] = {Basin, Melt, Patch, Hillside, Forcing, Landscape, Breeze, WindWaves, Flame, Steam,
-            Hearth, Patter, Gloss, Incandescence, Haze, Pour};
+            Hearth, Patter, Gloss, Incandescence, Haze, Pour, Drench};
         const auto status = solve[kernel](input, out);
         PHYSZ_REQUIRE((status == PHYSZ_OK) == !expected.empty());
         // A dry landscape leaves the rest of its sample budget at zero.

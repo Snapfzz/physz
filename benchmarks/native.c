@@ -880,7 +880,7 @@ static void check_rows(const char *path, unsigned expected_rows) {
     } kernels[] = {{"basin", physz_v1_basin}, {"melt", physz_v1_melt}, {"patch", physz_v1_patch},
         {"hillside", physz_v1_hillside}, {"landscape", physz_v1_landscape},
         {"forcing", physz_v1_forcing}, {"breeze", physz_v1_breeze}, {"flame", physz_v1_flame}, {"steam", physz_v1_steam}, {"hearth", physz_v1_hearth}, {"patter", physz_v1_patter}, {"gloss", physz_v1_gloss}, {"haze", physz_v1_haze},
-        {"incandescence", physz_v1_incandescence}, {"pour", physz_v1_pour}, {"wind_waves", physz_v1_wind_waves}, {"rainfall", physz_v1_rainfall},
+        {"incandescence", physz_v1_incandescence}, {"pour", physz_v1_pour}, {"drench", physz_v1_drench}, {"wind_waves", physz_v1_wind_waves}, {"rainfall", physz_v1_rainfall},
         {"resolve", physz_v1_resolve_weather}, {"quantiles", physz_v1_quantiles}};
     FILE *rows = fopen(path, "r");
     assert(rows);
@@ -989,7 +989,7 @@ int main(int argc, char **argv) {
     check_rows("benchmarks/fixtures/storage-world-v1.txt", 112);
     check_rows("benchmarks/fixtures/weather-v1.txt", 105);
     check_rows("benchmarks/fixtures/assess-v1.txt", 87);
-    check_rows("benchmarks/fixtures/environment-v1.txt", 176);
+    check_rows("benchmarks/fixtures/environment-v1.txt", 179);
     check_profiles();
     check_motion_split();
     check_motion_transfer();

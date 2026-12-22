@@ -2,6 +2,7 @@ import type { ObservationRule, Plugin, Value } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
 	basinStep,
+	drenchRow,
 	fieldSpectrum,
 	fieldStep,
 	flameRow,
@@ -1303,6 +1304,32 @@ export function patter(input: {
 				],
 		),
 	};
+}
+
+/** Rain that a sheet catches in one tick, for the exposure of a cloth, and the
+ * level area that it shades. Drops slant with the open wind. Layers behind another
+ * one stay dry. Other things that shelter the sheet are left out. */
+export function drench(input: {
+	rainKgM2: number;
+	fallMps: number;
+	windMps: readonly [number, number, number];
+	positions: readonly (readonly [number, number, number])[];
+	triangles: readonly (readonly [number, number, number])[];
+}) {
+	const [x, , z] = input.windMps;
+	const { positions, triangles } = input;
+	const row = new Float64Array(5 + 3 * (positions.length + triangles.length));
+	row.set([input.rainKgM2, input.fallMps, x, z, positions.length]);
+	// A cloth has thousands of these and this runs every tick, so no `flat`.
+	let at = 5;
+	for (const rows of [positions, triangles])
+		for (const [a, b, c] of rows) {
+			row[at++] = a;
+			row[at++] = b;
+			row[at++] = c;
+		}
+	const [caughtKg, shadowM2] = drenchRow(row);
+	return { caughtKg, shadowM2 };
 }
 
 /** How wet a surface looks (0 to 1) and the share that standing water covers. */

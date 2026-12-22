@@ -1787,6 +1787,21 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_drench(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<17>(input, length, out, capacity, |row| {
+                physz_core::environment::drench(row).map(Vec::from)
+            })
+        }
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_wetness(
         input: *const f64,
         length: u32,

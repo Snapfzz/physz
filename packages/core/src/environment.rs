@@ -125,6 +125,155 @@ fn gust_ends_on_its_tick() {
     }
 }
 
+/// Cells across the shadow of a sheet.
+const SHADE: usize = 128;
+
+/// Rain that a sheet catches in one tick. Input: rain on level ground (kg/m²),
+/// fall speed (m/s), wind along x and z (m/s), vertex count, XYZ (m) per vertex,
+/// then vertex triples. Output: rain caught (kg) and the level area it would have
+/// covered (m²).
+///
+/// That area is the shadow of the sheet along the path of the drops, so a layer
+/// behind another one stays dry. Counting cell centres finds it. Drops keep the
+/// speed of the open wind: the air that turns around the sheet is left out, and so
+/// is anything that shelters it.
+pub fn drench(input: &[f64]) -> Option<[f64; 2]> {
+    let (&[rain, fall, x, z, count], rest) = input.split_first_chunk::<5>()?;
+    if input.iter().any(|v| !v.is_finite()) || rain < 0. || fall <= 0. || count < 3. {
+        return None;
+    }
+    let size = count as usize;
+    if size as f64 != count || rest.len() / 3 < size {
+        return None;
+    }
+    let (points, faces) = rest.split_at(3 * size);
+    let (faces, tail) = faces.as_chunks::<3>();
+    if faces.is_empty() || !tail.is_empty() {
+        return None;
+    }
+    if faces
+        .iter()
+        .flatten()
+        .any(|&i| i < 0. || i >= count || i.fract() != 0.)
+    {
+        return None;
+    }
+    // Where the drop through each vertex would cross height zero.
+    let feet: Vec<[f64; 2]> = points
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|p| [p[0] + p[1] * x / fall, p[2] + p[1] * z / fall])
+        .collect();
+    let (mut low, mut high) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for foot in &feet {
+        for k in 0..2 {
+            low[k] = low[k].min(foot[k]);
+            high[k] = high[k].max(foot[k]);
+        }
+    }
+    let cell = [0, 1].map(|k| (high[k] - low[k]) / SHADE as f64);
+    if cell.iter().any(|c| !c.is_finite()) {
+        return None;
+    }
+    if cell.contains(&0.) {
+        return Some([0., 0.]);
+    }
+    let mut covered = vec![false; SHADE * SHADE];
+    for face in faces {
+        let corner = face.map(|i| {
+            let foot = feet[i as usize];
+            [0, 1].map(|k| (foot[k] - low[k]) / cell[k])
+        });
+        // Cells whose centre the corners span.
+        let span = [0, 1].map(|k| {
+            let of = corner.map(|c| c[k] - 0.5);
+            let first = of.iter().copied().fold(f64::INFINITY, f64::min).ceil();
+            let last = of.iter().copied().fold(f64::NEG_INFINITY, f64::max).floor();
+            (first.max(0.) as usize, (last.max(-1.) + 1.) as usize)
+        });
+        let side = |a: [f64; 2], b: [f64; 2], p: [f64; 2]| {
+            (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+        };
+        let [a, b, c] = corner;
+        for j in span[1].0..span[1].1.min(SHADE) {
+            for i in span[0].0..span[0].1.min(SHADE) {
+                let p = [i as f64 + 0.5, j as f64 + 0.5];
+                let turns = [side(a, b, p), side(b, c, p), side(c, a, p)];
+                if turns.iter().all(|&t| t >= 0.) || turns.iter().all(|&t| t <= 0.) {
+                    covered[j * SHADE + i] = true;
+                }
+            }
+        }
+    }
+    let shadow = covered.iter().filter(|&&hit| hit).count() as f64 * cell[0] * cell[1];
+    let caught = rain * shadow;
+    caught.is_finite().then_some([caught, shadow])
+}
+
+#[test]
+fn a_sheet_catches_the_rain_on_its_shadow() {
+    let square = |a: [f64; 3], b: [f64; 3]| {
+        let mut out = vec![0.; 3];
+        out.extend(a);
+        out.extend(b);
+        out.extend([0, 1, 2].map(|i| a[i] + b[i]));
+        out
+    };
+    let run = |wind: [f64; 2], count: f64, points: &[f64], faces: &[f64]| {
+        let mut row = vec![0.5, 6., wind[0], wind[1], count];
+        row.extend(points);
+        row.extend(faces);
+        drench(&row)
+    };
+    let pair = [0., 1., 2., 1., 3., 2.];
+    let near = |a: Option<[f64; 2]>, area: f64| {
+        let [caught, shadow] = a.unwrap();
+        assert!((shadow - area).abs() < 1e-12, "{shadow} {area}");
+        assert_eq!(caught, 0.5 * shadow);
+    };
+    let flat = square([2., 0., 0.], [0., 0., 1.]);
+    near(run([0., 0.], 4., &flat, &pair), 2.);
+    // Wind moves the shadow of a level sheet and keeps its size.
+    near(run([3., 2.], 4., &flat, &pair), 2.);
+    // A hanging sheet catches nothing in still air, then wind over fall speed.
+    let hung = square([2., 0., 0.], [0., 1., 0.]);
+    near(run([0., 0.], 4., &hung, &pair), 0.);
+    near(run([0., 1.2], 4., &hung, &pair), 2. * 0.2);
+    near(run([0., -1.2], 4., &hung, &pair), 2. * 0.2);
+    // Rain that blows along the sheet misses it.
+    near(run([1.2, 0.], 4., &hung, &pair), 0.);
+    // A second layer above the first one takes its rain.
+    let mut both = flat.clone();
+    both.extend(
+        flat.as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|p| [p[0], 1., p[2]]),
+    );
+    let mut faces = pair.to_vec();
+    faces.extend(pair.map(|i| i + 4.));
+    near(run([0., 0.], 8., &both, &faces), 2.);
+    // A disc of many small faces stays within three parts in a thousand.
+    let mut disc = vec![0.; 3];
+    let mut fan = vec![];
+    for i in 0..360 {
+        let turn = f64::from(i).to_radians();
+        disc.extend([turn.cos(), 0., turn.sin()]);
+        fan.extend([0., f64::from(i + 1), f64::from((i + 1) % 360 + 1)]);
+    }
+    let [_, area] = run([0., 0.], 361., &disc, &fan).unwrap();
+    assert!((area / std::f64::consts::PI - 1.).abs() < 3e-3, "{area}");
+    for (count, bad) in [
+        (4., &[0., 1., 4.][..]),
+        (4., &[0., 1.]),
+        (4., &[]),
+        (2.5, &pair),
+    ] {
+        assert!(run([0., 0.], count, &flat, bad).is_none());
+    }
+}
+
 /// Wave crests must travel with the wind that fills the cloth, for any heading.
 #[test]
 fn waves_follow_the_heading() {
@@ -170,6 +319,7 @@ fn environment_v1() {
             "gloss" => crate::look::gloss(&row),
             "incandescence" => crate::look::incandescence(&row),
             "pour" => crate::storage::pour(&row).map(Vec::from),
+            "drench" => drench(&row).map(Vec::from),
             _ => panic!("{line}"),
         }
         .unwrap_or_default();

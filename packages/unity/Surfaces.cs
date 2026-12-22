@@ -33,6 +33,10 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_wind_waves([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_flame([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_steam([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_wetness([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_splash([In] double[] input, uint length, [Out] double[] output, uint capacity);
@@ -79,6 +83,12 @@ namespace Snapfzz.PhysZ
         /// Still modes for WindWaves on a 6 m tile: seed, pair count, heading x and z.
         public static double[] Breeze(params double[] input) =>
             Solve(physz_v1_breeze, input, input.Length == 4 && input[1] <= 32 ? 10 * (int)input[1] : 0);
+        /// Released and radiated W, flame tops, puffs per second, then seven values per height.
+        public static double[] Flame(params double[] input) =>
+            Solve(physz_v1_flame, input, input.Length < 9 ? 0 : 5 + 7 * (input.Length - 9));
+        /// Steam kg/s, then seven values per height.
+        public static double[] Steam(params double[] input) =>
+            Solve(physz_v1_steam, input, input.Length < 8 ? 0 : 1 + 7 * (input.Length - 8));
         /// Mean film depth and saturation, then depth, saturation and water surface per cell.
         public static double[] Wetness(params double[] input) => Solve(physz_v1_wetness, input, input.Length - 1);
         /// Raindrop entry: nine header values, then spray r, y and elevations per time.

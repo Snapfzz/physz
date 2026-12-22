@@ -22,7 +22,7 @@
 <div class="row"><button id="drop" class="act">Drop rocks</button><button id="throw" class="act">Throw shot</button><button id="hit" class="act">Strike bag</button><button id="gust" class="act">Wind gust</button></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
-<section><h2>About this scene</h2><p>One valley, one clock. PhysZ computes the water in the pot, the lake and its waves, wetness and runoff on a soil plot, a sheet of silk, a heavy bag and a steel shot. You set the wind, the rain and the heat, drop rocks, throw the shot or strike the bag. The mountains, trees, flame and smoke are drawn by Three.js.</p></section>
+<section><h2>About this scene</h2><p>One valley, one clock. PhysZ computes the water in the pot, the lake and its waves, wetness and runoff on a soil plot, a sheet of silk, a heavy bag and a steel shot. You set the wind, the rain and the heat, drop rocks, throw the shot or strike the bag. Fire, smoke and steam follow the heat, the water lost and the wind. The mountains and trees are drawn by Three.js.</p></section>
 <section><h2>More readings</h2>
 <dl class="readings panel"><div><dt>Soil surface</dt><dd id="soilOut"></dd></div><div><dt>Impacts</dt><dd id="results"></dd></div></dl>
 <dl class="readings"><div><dt>Renderer</dt><dd id="stats"></dd></div></dl></section>
@@ -46,8 +46,9 @@
 <li>Cloth exposure is prescribed independently of its pose. The silk sheet is drawn smoothly through the solved vertices.</li>
 <li>The sand, bag and cloth have separate contact domains.</li></ul>
 <h3>Drawn, not simulated</h3><ul>
-<li>The light, sky, mountains, trees, rocks, grass, flame, smoke and airborne rain streaks are illustrative.</li>
-<li>Heat input sets flame size, committed evaporation sets steam, and rain input greys the sky.</li></ul>
+<li>The light, sky, mountains, trees, rocks, grass and airborne rain streaks are illustrative.</li>
+<li>PhysZ gives the average height, heat, speed and drift of flames, smoke and steam. Their tongues, eddies and sparks are drawn. Wind does not shorten the flame or cool the pot.</li>
+<li>Rain input greys the sky.</li></ul>
 <h3>What the views show</h3><ul>
 <li>Cinematic fades the last two ticks of lake samples by age and volume.</li>
 <li>Contact shows the solved cloth mesh. Blue points on the lake mark the last committed rain samples when available. Each represents a share of the rainfall, not an individual drop.</li></ul></details>

@@ -31,6 +31,7 @@ import {
 	field,
 	field_sample,
 	field_spectrum,
+	flame,
 	flight_batch,
 	flight_step,
 	forcing,
@@ -75,6 +76,7 @@ import {
 	spectral_pressure,
 	sphere_pairs,
 	splash,
+	steam,
 	still_rain,
 	storage_balance,
 	surface_depth,
@@ -297,6 +299,8 @@ export const landscapeStep = checked(landscape);
 export const breezeModes = checked(breeze);
 /** As wavesStep, with wind along x and along z after the depth. */
 export const windWavesStep = checked(wind_waves);
+export const flameRow = checked(flame);
+export const steamRow = checked(steam);
 export const wetnessRow = checked(wetness);
 export const splashRow = checked(splash);
 export const rainDepth = checked(rainfall);

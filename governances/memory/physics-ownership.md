@@ -154,6 +154,10 @@ The first version of this fix broke the grass on the cloth and shot pages, which
 still passed a number through an untyped uniform. Only the valley's own check had
 run. Type shared uniforms and run the check of every page that imports the module.
 
-Not moved yet: steam rate from the kettle in `viewer.ts`, flame lean and
-sparks in `fire.ts`, fog thickness from rain in `valley.ts`. They wait for the
-fire model (F105) and a reviewed extinction law.
+Flame, smoke and steam moved with F105: [plume.rs](../../packages/core/src/plume.rs).
+The first drawing of it fired a flame across the camp in wind, because gas on the
+bed has no speed and the shader divided by it. Numbers were right and every check
+passed. Look at a calm, a windy and a wet frame after each change to a shader.
+
+Not moved yet: fog thickness from rain in `valley.ts`. It waits for a reviewed
+extinction law.

@@ -301,8 +301,9 @@ reflections and repeated instances.
 | Silk sheet | 1,312 cloth vertices, 40 mm apart, and nine moving ties | Smooth interpolation, sheen, hem and cords |
 | Heavy bag | Angle, twist and surface displacement | Leather grain |
 | Rain on the lake | Rain receipts and drop count of the last 0.4 s. Rings, jet and spray path from the Rust splash table | Samples repeat every 3.3 m and stop at 576 splashes per tick. Bead size and count. Falling streaks and overcast light follow the rain input |
-| Steam | Mass lost by the pot per tick | Shape and drift |
-| Flame, smoke, sparks | None. The heat input sets their size, wind their lean | All of it |
+| Steam | Mass lost by the pot per tick, wind. Rust returns speed, width, drift and extinction every 29 mm | Eddies |
+| Flame, smoke | Pot heat, wind. Rust returns height, puffs per second and the same column every 48 mm | Tongues, eddies and colour. [Limits](RESEARCH.md#fire-and-steam-plumes) |
+| Sparks | Speed and drift of the gas | Number, size and path across the plume |
 | Sky, light, trees, rocks, grass | None | Scans listed in [SOURCES.json](../../packages/playground/assets/SOURCES.json) |
 
 Rebuild the scanned assets with `PLAYWRIGHT_HOST=/path/to/host bun

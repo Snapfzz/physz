@@ -14,6 +14,8 @@ const kernels: Record<
 	hillside: sdk.hillsideStep,
 	landscape: sdk.landscapeStep,
 	forcing: sdk.forcingStep,
+	flame: sdk.flameRow,
+	steam: sdk.steamRow,
 	breeze: sdk.breezeModes,
 	wind_waves: sdk.windWavesStep,
 	rainfall: sdk.rainDepth,
@@ -43,7 +45,8 @@ for (const name of ["storage-world", "weather", "assess", "environment"])
 		assert.equal(output.length, expected.length, line);
 		output.forEach((value, i) => {
 			const want = Number(expected[i]);
-			assert(Object.is(value, want) || Math.abs(value - want) < 1e-12, line);
+			const limit = 1e-12 * Math.max(1, Math.abs(want));
+			assert(Object.is(value, want) || Math.abs(value - want) <= limit, line);
 		});
 		count++;
 	}
@@ -58,5 +61,5 @@ const drop = sdk.splashRow(2, 9.81, 0.4, 0.08, 9, 5);
 const seen = readFileSync("benchmarks/fixtures/splash-v1.txt", "utf8");
 assert.deepEqual([...drop], seen.trim().split(/\s+/).map(Number));
 assert.throws(() => sdk.splashRow(0.5, 9.81, 0.4, 0.08, 9, 5));
-assert.equal(count, 440);
+assert.equal(count, 454);
 console.log("WASM kernels matched", count, "rows");

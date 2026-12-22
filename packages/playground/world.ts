@@ -8,8 +8,10 @@ import {
 import { fabricPose, fabricSystem, panel } from "@snapfzz/physz/cloth.js";
 import {
 	breezeModes,
+	flame,
 	forcing,
 	hillside,
+	steam,
 	windWavesStep,
 } from "@snapfzz/physz/environment.js";
 import { simulateBed } from "./guided-bed.ts";
@@ -91,6 +93,47 @@ export function valleyLake() {
 		},
 		initialLakeM3: 200,
 	});
+}
+/** Heights in m above the fuel bed and the spout at which Rust reports the gas. */
+export const samples = 64;
+export const reach = { fire: 3, steam: 1.8 };
+const heights = (top: number) =>
+	Array.from({ length: samples }, (_, i) => (top * i) / (samples - 1));
+const heightsM = { fire: heights(reach.fire), steam: heights(reach.steam) };
+/** The air at the campfire, from the heat and the water its pot exchanged. The
+ * shares, smoke, humidity and droplet size are inputs of this scene. */
+export function campfireAir(input: {
+	heatW: number;
+	rain: number;
+	windMps: [number, number, number];
+	beforeKg: number;
+	afterKg: number;
+}) {
+	const air = { airC: 20, windMps: input.windMps };
+	return {
+		...air,
+		// Three-stone fires pass 14 to 15% to the pot and give 700 to 1400 mg of
+		// smoke per MJ delivered (Jetter et al. 2012).
+		fire: flame({
+			...air,
+			deliveredW: input.heatW,
+			efficiency: 0.145,
+			radiantShare: 0.2,
+			bedRadiusM: 0.24,
+			smokeKgPerJ: 1e-9,
+			smokeM2PerKg: 8700,
+			heightsM: heightsM.fire,
+		}),
+		steam: steam({
+			...air,
+			beforeKg: input.beforeKg,
+			afterKg: input.afterKg,
+			seconds: 1 / hz,
+			humidity: input.rain > 0 ? 0.95 : 0.55,
+			dropletRadiusM: 5e-6,
+			heightsM: heightsM.steam,
+		}),
+	};
 }
 export function createValley(saved?: { log: Recording; frame: Frame }) {
 	// The sky before the first tick: calm and dry, no gust left.
@@ -277,10 +320,18 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 
 	function step(input: Input) {
 		try {
-			const { gustLeftS } = app.readState().state.weather as Sky;
+			const { weather, pot } = app.readState().state;
+			const { gustLeftS } = weather as Sky;
 			const now = sky(input, gustLeftS);
 			const frame = simulate(input, now);
-			return { frame, sky: now };
+			const camp = campfireAir({
+				heatW: input.heat,
+				rain: input.rain,
+				windMps: now.windMps,
+				beforeKg: (pot as Pot).kg,
+				afterKg: (frame.state.pot as Pot).kg,
+			});
+			return { frame, sky: now, camp };
 		} catch (error) {
 			try {
 				recover();

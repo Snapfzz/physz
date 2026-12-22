@@ -3102,3 +3102,64 @@ within roughly 4 m of fall.
 **Limits.** No literature search was needed for a port, and none was run. Gust
 lag, wind shear near the ground, drop spectra in the visible streaks and rain
 fog are not modelled. The wave gains stay prescribed until F93 is calibrated.
+
+## Fire and steam plumes
+
+2026-12-22 · F105. Owner: [plume.rs](../../packages/core/src/plume.rs). Question:
+how tall, how hot, how fast and how opaque is the gas over a campfire and a
+kettle, given only the heat into the pot, the water it lost and the wind?
+
+**Selected.** Measured centreline laws of a buoyant fire, McCaffrey,
+[NBSIR 79-1910](https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir79-1910.pdf),
+1979: speed in three regions, temperature rise from the speed, top of the
+continuous and of the visible flame. The plume width follows from the heat that
+was not radiated. Smoke is delivered heat times a measured emission factor.
+Steam uses the plume region with the buoyancy of water vapour at 100 °C. Vapour
+above saturation condenses and sets the extinction. Saturation follows Alduchov
+and Eskridge, [1996](https://www.osti.gov/biblio/548871). Wind carries the gas
+for the time since its release.
+
+**Rejected.** A flow solver with combustion: far beyond a browser frame, and it
+would need fuel data we lack. Heskestad's
+[flame height](https://publications.iafss.org/publications/fss/5/427/view/fss_5-427.pdf)
+gives a lower mean height on a wide bed and no speed or temperature column.
+
+**Checks outside the fit.** A 252 kW fire gives 1.90 m against 1.90 m reported
+for Thomas. McCaffrey's film of a 33 kW fire shows 0.3 m, 0.8 m and about 3 puffs
+per second, matched within 0.03 m and 0.3 Hz. The gas at the visible tip is
+320 °C above the room within 10 °C. The drawn profiles carry the heat that was
+not radiated within 1e-4. Cloud height grows with the 2/5 power of the steam flow
+and with cold and damp air. That is a consistency check, not a measurement.
+
+**Scene inputs, not results.** A three-stone fire passes 14 to 15% of its heat to
+the pot and emits 700 to 1400 mg of particles per MJ delivered, Jetter and others,
+[2012](https://doi.org/10.1021/es301693f). The valley uses 14.5% and 1000. Smoke
+blocks 8.7 ± 1.1 m²/g in well-ventilated flames, from an
+[abstract](https://firedoc.nist.gov/article/JHcyXYQBWEcjUZEY8eM6) by Mulholland and
+Johnsson, 1999. Their data were not read. The radiated share of 20%, the 0.24 m bed, 5 µm drops and the
+humidity of 55 or 95% are assumed. At 3200 W into the pot the fire releases 22 kW,
+its flames reach 0.69 m above the fuel and it puffs twice a second.
+
+**Limits.**
+
+- The fits come from a 0.3 m square gas burner at 14 to 58 kW in still air. This
+  bed gives less heat per area than any of those fires.
+- Wind only carries the gas. It does not cool, shorten or feed the flame. At
+  3 m/s the 22 kW flame leans about 50° from the vertical. One published tilt fit would
+  give about 71°, so the lean is probably too small.
+- The puffing law 1.5/√D is Cetegen and Ahmed, read in a
+  [later paper](https://shepherd.caltech.edu/EDL/publications/reprints/AM_JFM_PuffingFlames_August_2013.pdf).
+  The original was not read.
+- Fire and steam plumes ignore each other and the pot. Wind that blows the flame
+  off the pot does not reduce its prescribed heat.
+- Rust returns the time average. Tongues, eddies and sparks are drawn noise around
+  it, lit for the share of time that the mean temperature implies.
+- No comparison with a photograph or a measured campfire was made.
+
+Checks run: core, 454 kernel rows in WASM, the C program, a packaged Unity player,
+the Unreal headers in plain C++ and the four browser checks in Chrome. The Godot
+binding was changed and not run. Four alternating Chrome runs in the VM gave 50 to
+71 frames per second uncapped at 3 m/s, against 40 to 73 for the former drawing.
+
+Status: experimental, independent review open. Rollback: remove `flame` and
+`steam` and restore the decorative volume at 786c837.

@@ -879,7 +879,7 @@ static void check_rows(const char *path, unsigned expected_rows) {
         PhysZStatus (*solve)(const double *, uint32_t, double *, uint32_t);
     } kernels[] = {{"basin", physz_v1_basin}, {"melt", physz_v1_melt}, {"patch", physz_v1_patch},
         {"hillside", physz_v1_hillside}, {"landscape", physz_v1_landscape},
-        {"forcing", physz_v1_forcing}, {"breeze", physz_v1_breeze}, {"wind_waves", physz_v1_wind_waves}, {"rainfall", physz_v1_rainfall},
+        {"forcing", physz_v1_forcing}, {"breeze", physz_v1_breeze}, {"flame", physz_v1_flame}, {"steam", physz_v1_steam}, {"wind_waves", physz_v1_wind_waves}, {"rainfall", physz_v1_rainfall},
         {"resolve", physz_v1_resolve_weather}, {"quantiles", physz_v1_quantiles}};
     FILE *rows = fopen(path, "r");
     assert(rows);
@@ -979,7 +979,7 @@ int main(int argc, char **argv) {
     check_rows("benchmarks/fixtures/storage-world-v1.txt", 112);
     check_rows("benchmarks/fixtures/weather-v1.txt", 105);
     check_rows("benchmarks/fixtures/assess-v1.txt", 87);
-    check_rows("benchmarks/fixtures/environment-v1.txt", 136);
+    check_rows("benchmarks/fixtures/environment-v1.txt", 150);
     check_profiles();
     check_motion_split();
     check_motion_transfer();

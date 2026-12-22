@@ -2,6 +2,8 @@
 
 Use an isolated checkout containing the proposed change and both lockfiles. Follow the workspace environment rules in AGENTS.md. Record revision and tool versions.
 
+Between releases run the [targeted checks](#targeted-checks) that match the change ([ADR-008](../adrs/ADR-008-targeted-checks.md)) and step 4. The numbered steps as a whole are the full check for a release.
+
 1. Run `bun install --frozen-lockfile`. Stop on lockfile drift and review manifest changes.
 2. Run `bun run check`. This builds Rust, checks SDK types, runs formatting checks, Clippy, Biome, Rust tests and the TypeScript reference evaluations. Use `bun run format` in a working copy and review its diff before accepting edits.
 3. Inspect benchmarks/latest.json and benchmarks/campfire-latest.json from the combined check per benchmarks/README.md. Keep historical samples immutable. For playground changes open dist/playground.html at 375 and 1280 px, check the initial readings, step through boiling, cut power, run to dry after restoring power and reset.
@@ -10,3 +12,20 @@ Use an isolated checkout containing the proposed change and both lockfiles. Foll
 
 6. For changes to thermal physics or replay, run [cross-runtime replay](../../benchmarks/README.md#cross-runtime-replay) after the workspace checks. Require both target traces and a passing verdict. Verify missing-browser handling with an invalid CHROME_BIN, then restore the passing report.
 7. Open dist/elements.html with WebGL 2. Check Fire at zero and positive power, then switch to Water. At 5,000 W and 60× verify boiling and mass loss. Reset and return to Fire. Its energy should persist. Repeat at 375 px and check the console for shader errors.
+
+## Targeted checks
+
+Format, lint and type-check what you touched: `cargo clippy -p <crate> --all-targets -- -D warnings`, `biome check <files>`, `tsc -p tsconfig.json`. Then pick every row that matches.
+
+| Changed | Run |
+|---|---|
+| A Rust crate | `cargo test -p <crate>`, and the host rows below only if its interface or results changed |
+| Packed kernels in core | `cargo test -p physz-core`, `node benchmarks/kernels.ts`, `bun run native` |
+| C ABI | `bun run native` |
+| SDK or playground TypeScript | `node benchmarks/ownership.ts`, `bun run sdk`, the benchmark named after the module: `environment`, `evidence`, `scene`, `cloth`, `world`, `sdk` or `framework` |
+| A playground page | `bun run playground` and the browser check for that page |
+| One engine adapter | That engine only: `bun run unity`, `bun run godot` or `bun run unreal:adapter` |
+| Thermal physics or replay | `bun run parity` |
+| MODELS, PLAN or SRS | `node benchmarks/requirements.ts` |
+
+List the checks you ran and the relevant ones you skipped in the commit or pull request.

@@ -1,0 +1,78 @@
+---
+name: physz-rust-ownership
+description: Keep every physical calculation of PhysZ in Rust. Use before adding or editing a solver, material constant, unit conversion, running total, threshold or verdict in packages/sdk, packages/playground, packages/unity, packages/godot or packages/unreal, when porting host code to packages/core, when benchmarks/ownership.ts reports "Physics outside Rust", or when reviewing such a change.
+---
+
+# Physics belongs in Rust, including the glue
+
+ADR-005 decides this. The rule kept breaking because each slip looked too small
+to count: the kernel was in Rust, and the lines around it were not.
+
+## What counts as physics
+
+Everything that decides a physical number or a verdict about one:
+
+- the law and its solver
+- glue around a solver: mm to m³, lake stage from volume and area, saturation,
+  film sums, cumulative totals, tick remainder
+- constants and profiles: gravity, density, fusion heat, sand, leather, shot
+- launch direction from an angle, sphere centre from its imprint
+- validity ranges, thresholds, quantiles, interval coverage, evidence verdicts
+
+A host may pack inputs, choose a scenario, hold handles, select evidence by
+name, format text and draw. A renderer may add detail that never feeds back.
+
+## Steps
+
+1. Search `packages/core/src` and `packages/thermal/src` for the owner. Extend
+   it. If there is none, create one there first and list it in
+   `governances/docs/MODELS.md`.
+2. When porting, record a fixture from the **old** host code before deleting
+   it: `kernel inputs = outputs`, one row per call, nothing after `=` for a
+   rejected row. Include boundaries, NaN where allowed, and invalid input.
+   See `benchmarks/fixtures/storage-world-v1.txt`.
+3. Write the Rust function over a packed row, output included totals and
+   derived values, so no caller has to finish the calculation.
+4. Replay the fixture in a Rust unit test, then expose the same function:
+   - WASM: `packages/supports`, `packages/replay` or `packages/bag`, then
+     `packages/sdk/shared.ts`. Row in `benchmarks/kernels.ts`.
+   - C: `packages/native/src/lib.rs` and `include/physz.h`. Row in
+     `check_rows` of `benchmarks/native.c`.
+   - Engines that need it: `packages/unity`, `packages/godot`,
+     `packages/unreal`. They call C and convert axes, nothing else.
+5. Delete the host calculation. Keep no fallback.
+6. Run the targeted checks in RB-001 and `node benchmarks/ownership.ts`.
+
+An identical port needs no new scientific review. A changed result does
+(ADR-006), and it never goes into a commit called a port.
+
+## The gate
+
+`benchmarks/ownership.ts` runs in `bun run lint`. It flags arithmetic on names
+with a unit suffix, transcendental `Math` in the SDK, known constants, and math
+calls in engine adapters. It cannot see a quantity named without its unit, so
+name quantities with units and read the diff yourself.
+
+`// host input: <reason>` directly above a line admits that one line. Use it
+only for an authored input or a declaration check. If the line computes a
+result, move it. Do not rename a variable to get past the gate.
+
+## Slips so far
+
+| Commit | What looked fine | What stayed in the host |
+|---|---|---|
+| 3345f1b `soilPatch` | soil kernel in Rust | rain volume, saturation, three totals |
+| 9c04c03 `hillside` | "through a Rust grid" | lake stage, direct rain, film sum, sediment totals |
+| cloth, 13 commits | one operation moved at a time | constraint order, wet mass, fabric table |
+| `wetGround` in valley.ts | drawing code, no unit in any name | film depth and saturation per cell, missed by the gate |
+| Godot scene draft | adapter call for the flight | cos and sin of the launch, ball height |
+
+Tests passed each time because they called the SDK. Passing SDK tests says
+nothing about who computed the number.
+
+## Before saying it is done
+
+- [ ] Could a C program get this number without copying a formula?
+- [ ] Same fixture passes in Rust, WASM and C.
+- [ ] Gate passes and every new `host input` line is justified.
+- [ ] The report names engine players that were not run.

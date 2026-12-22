@@ -1,0 +1,29 @@
+// Behaviour shared by every page. It runs before the scene, so navigation
+// works while scans load and a failed start is reported.
+export {};
+
+const about = document.getElementById("about")!;
+const opener = document.getElementById("details")!;
+function toggle(open: boolean) {
+	if (!open && about.contains(document.activeElement)) opener.focus();
+	about.hidden = !open;
+	opener.setAttribute("aria-expanded", String(open));
+}
+opener.onclick = () => toggle(about.hidden);
+document.getElementById("close")!.onclick = () => toggle(false);
+window.addEventListener("keydown", (event) => {
+	if (event.key !== "Escape" || event.target instanceof HTMLSelectElement)
+		return;
+	if (!document.querySelector(":popover-open, dialog[open]")) toggle(false);
+});
+
+function failed() {
+	if (!("loading" in document.body.dataset)) return;
+	const alert = document.querySelector("[role=alert]")!;
+	alert.textContent ||=
+		"The scene could not start. Check that WebGL 2 and hardware acceleration are on, then reload.";
+	const live = document.getElementById("live");
+	if (live) live.textContent = "NOT RUNNING";
+}
+window.addEventListener("error", failed);
+window.addEventListener("unhandledrejection", failed);

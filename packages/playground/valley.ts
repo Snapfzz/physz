@@ -1,3 +1,4 @@
+import { wetness } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
@@ -704,18 +705,17 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			tex.needsUpdate = true;
 		},
 		wetGround(cells: number[]) {
-			let film = 0,
-				soaked = 0;
-			for (let i = 0; i < 160; i++) {
-				const depth = cells[3 * i + 1] / 0.25,
-					saturation = cells[3 * i + 2] / (0.25 * 0.002 * 0.4);
-				film += depth / 160;
-				soaked += saturation / 160;
-				for (const [k, v] of [depth, saturation, cells[3 * i]].entries())
+			const { filmM, saturation, rows } = wetness(0.5, 0.002, 0.4, cells);
+			for (let i = 0; i < 160; i++)
+				for (const [k, v] of [
+					rows[3 * i],
+					rows[3 * i + 1],
+					cells[3 * i],
+				].entries())
 					cellData[4 * i + k] = T.DataUtils.toHalfFloat(v);
-			}
 			cellMap.needsUpdate = true;
-			shared.soak.value.set(film, soaked);
+			shared.soak.value.set(filmM, saturation);
+			return filmM;
 		},
 		lake,
 		scans,

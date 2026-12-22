@@ -1551,6 +1551,211 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_basin(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<9>(input, length, out, capacity, |v| {
+                physz_core::storage::basin(v.try_into().ok()?).map(Vec::from)
+            })
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_melt(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<5>(input, length, out, capacity, |v| {
+                physz_core::storage::melt(v.try_into().ok()?).map(Vec::from)
+            })
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_patch(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<13>(input, length, out, capacity, |v| {
+                physz_core::storage::patch(v.try_into().ok()?).map(Vec::from)
+            })
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_hillside(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<26>(input, length, out, capacity, physz_core::storage::hillside) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_wetness(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<6>(input, length, out, capacity, physz_core::storage::wetness) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_rainfall(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe {
+            packed_buffer::<2>(input, length, out, capacity, |v| {
+                physz_core::weather::rainfall(v).ok()
+            })
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_resolve_weather(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<2>(input, length, out, capacity, physz_core::weather::resolve) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_quantiles(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<3>(input, length, out, capacity, physz_core::weather::quantiles) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_within(value: f64, low: f64, high: f64) -> i32 {
+        physz_core::weather::within(value, low, high).map_or(-1, i32::from)
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_overtopping(
+        input: *const f64,
+        length: u32,
+        out: *mut [u32; 2],
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            if length < 1 || length as usize > isize::MAX as usize / 8 {
+                return Err(Error::Preset);
+            }
+            // SAFETY: caller provides length initialized doubles.
+            let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
+            let verdict = physz_core::assess::overtopping(data).ok_or(Error::Step)?;
+            // SAFETY: caller supplies two writable words.
+            unsafe { out.write(verdict) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_sound(
+        model: u32,
+        yes: u32,
+        no: u32,
+        out: *mut [u32; 2],
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let verdict = physz_core::assess::sound(model, yes, no).ok_or(Error::Preset)?;
+            // SAFETY: caller supplies two writable words.
+            unsafe { out.write(verdict) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_material(
+        profile: *const u8,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(profile)?;
+            check(out)?;
+            if !(1..=64).contains(&length) {
+                return Err(Error::Preset);
+            }
+            // SAFETY: the caller supplies length readable bytes, bounded above.
+            let bytes = unsafe { std::slice::from_raw_parts(profile, length as usize) };
+            let values = physz_core::material(bytes).ok_or(Error::Preset)?;
+            if values.len() > capacity as usize {
+                return Err(Error::Short);
+            }
+            // SAFETY: capacity covers every output double.
+            unsafe { out.copy_from_nonoverlapping(values.as_ptr(), values.len()) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_shot_aim(input: *const [f64; 9], out: *mut u64) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            // SAFETY: caller supplies nine readable doubles.
+            let shot =
+                physz_replay::SphereFlight::aim(unsafe { &*input }).map_err(|_| Error::Preset)?;
+            let id = NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
+                .map_err(|_| Error::Limit)?;
+            SHOTS.with_borrow_mut(|all| all.insert(id, shot));
+            // SAFETY: caller supplies a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_shot_center(id: u64, depth: f64, out: *mut f64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let height = SHOTS.with_borrow(|all| {
+                all.get(&id)
+                    .ok_or(Error::Handle)?
+                    .center(depth)
+                    .map_err(|_| Error::Step)
+            })?;
+            // SAFETY: caller supplies one writable double.
+            unsafe { out.write(height) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_erosion(
         input: *const f64,
         length: u32,

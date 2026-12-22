@@ -94,6 +94,16 @@ pub fn thermal_sample_model(
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn material(profile: &[u8]) -> Option<Vec<f64>> {
+    physz_core::material(profile).map(<[f64]>::to_vec)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
+    physz_core::profile_gravity(profile)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn body_force(
     mass: f64,
     gravity: &[f64],
@@ -120,7 +130,7 @@ pub fn body_force(
         .map_err(|e| format!("{e:?}"))
 }
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
-pub struct SphereFlight(physz_core::projectile::Projectile);
+pub struct SphereFlight(physz_core::projectile::Projectile, f64);
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 impl SphereFlight {
     pub fn launch(p: &[f64]) -> Result<SphereFlight, String> {
@@ -154,8 +164,50 @@ impl SphereFlight {
             [dx, dy],
             impulse,
         )
-        .map(Self)
+        .map(|flight| Self(flight, 0.))
         .ok_or_else(|| "Invalid launch".into())
+    }
+    /// Same fields with one elevation angle in degrees instead of the direction.
+    pub fn aim(p: &[f64]) -> Result<SphereFlight, String> {
+        let &[
+            g,
+            restitution,
+            friction,
+            rolling,
+            mass,
+            radius,
+            height,
+            degrees,
+            impulse,
+        ] = p
+        else {
+            return Err("Invalid fields".into());
+        };
+        let [dx, dy] = physz_core::projectile::aim(degrees).ok_or("Invalid launch angle")?;
+        Self::launch(&[
+            g,
+            restitution,
+            friction,
+            rolling,
+            mass,
+            radius,
+            height,
+            dx,
+            dy,
+            impulse,
+        ])
+    }
+    /// Whole 120 Hz ticks inside up to one second. The rest waits for the next call.
+    pub fn elapse(&mut self, seconds: f64) -> Result<Vec<f64>, String> {
+        let [ticks, fraction, _] =
+            physz_core::clock::plan(120, 120, self.1, seconds).ok_or("Expected 0–1 seconds")?;
+        self.1 = fraction;
+        self.advance(ticks as u32)
+    }
+    pub fn center(&self, depth: f64) -> Result<f64, String> {
+        self.0
+            .center(depth)
+            .ok_or_else(|| "Invalid sand depth".into())
     }
     pub fn sand_depth(&self, stopping: f64) -> Result<f64, String> {
         self.0

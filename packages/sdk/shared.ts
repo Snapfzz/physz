@@ -2,6 +2,7 @@ import { bytes } from "./linkbytes.js";
 import {
 	apply_energy,
 	arrivals,
+	basin,
 	bed_floor,
 	ClothWorld,
 	CommandTimeline,
@@ -10,6 +11,7 @@ import {
 	canopy_sway,
 	cloth_endpoint_batch,
 	cloth_exposure,
+	cloth_fabric,
 	cloth_face_batch,
 	cloth_faces,
 	cloth_mass,
@@ -32,22 +34,31 @@ import {
 	flight_step,
 	friction,
 	guided_bed,
+	hillside,
 	hydrostatic,
 	initSync,
 	MotionBuffer,
 	mass_properties,
+	material,
+	measurement,
+	melt,
 	motion_pairs,
 	observed_elevation,
 	observed_transition,
+	overtopping,
 	ParcelLedger,
 	ProviderPipeline,
+	patch,
 	periodic_pressure,
 	pressure,
 	pressure_budget,
 	profile_gravity,
+	quantiles,
 	rain_spectrum,
+	rainfall,
 	registry_edit,
 	replay_frames,
+	resolve_weather,
 	ripple,
 	route_regions,
 	runoff,
@@ -56,6 +67,8 @@ import {
 	slope_balance,
 	soil_step,
 	solar_tick,
+	sound,
+	sound_conditions,
 	spectral_pressure,
 	sphere_pairs,
 	still_rain,
@@ -71,6 +84,8 @@ import {
 	valid_sand,
 	wake_regions,
 	waves,
+	wetness,
+	within,
 } from "./links.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
@@ -211,6 +226,7 @@ export const createClothWorld: (pattern: Float64Array) => {
 	positions(): Float64Array;
 	triangles(): Uint32Array;
 	summary(): Float64Array;
+	wet_kg(): number;
 	free(): void;
 } = ClothWorld.create;
 export const clothPredict: (row: Float64Array) => Float64Array = cloth_predict;
@@ -251,13 +267,54 @@ export function observedTransition(
 	);
 	return edge === 0 ? null : edge === 1 ? "enter" : "exit";
 }
-export function storageBalance(input: Float64Array): Float64Array {
-	try {
-		return storage_balance(input);
-	} catch (error) {
-		if (typeof error !== "string") throw error;
-		throw RangeError(error);
-	}
+/** Rust reports rejected input as text. Hosts expect a RangeError. */
+const checked =
+	(kernel: (input: Float64Array) => Float64Array) =>
+	(...input: (number | readonly number[])[]): Float64Array => {
+		try {
+			return kernel(new Float64Array(input.flat()));
+		} catch (error) {
+			if (typeof error !== "string") throw error;
+			throw RangeError(error);
+		}
+	};
+export const storageBalance = (input: Float64Array) =>
+	checked(storage_balance)(Array.from(input));
+// Packed rows of the interval, soil and evidence kernels are listed in physz.h.
+export const basinStep = checked(basin);
+export const meltStep = checked(melt);
+export const patchStep = checked(patch);
+export const hillsideStep = checked(hillside);
+export const wetnessRow = checked(wetness);
+export const rainDepth = checked(rainfall);
+export const resolveWeather = checked(resolve_weather);
+export const rankQuantiles = checked(quantiles);
+export const validMeasurement: (kind: number, value: number) => boolean =
+	measurement;
+export const withinRange: (
+	value: number,
+	low: number,
+	high: number,
+) => boolean | undefined = within;
+export const judgeOvertopping: (
+	input: Float64Array,
+) => Uint32Array | undefined = overtopping;
+export const judgeSound: (
+	model: number,
+	yes: number,
+	no: number,
+) => Uint32Array | undefined = sound;
+export const soundConditions: (model: number) => number = sound_conditions;
+/** Coefficients of an exact Rust profile such as loose@1. */
+export function materialProfile(key: string): Float64Array {
+	const values = material(new TextEncoder().encode(key));
+	if (!values) throw Error("Unknown material " + key);
+	return values;
+}
+export function fabricValues(index: number): Float64Array {
+	const values = cloth_fabric(index);
+	if (!values) throw RangeError("Unknown fabric");
+	return values;
 }
 export const solveBasin: (input: Float64Array) => Float64Array = hydrostatic;
 

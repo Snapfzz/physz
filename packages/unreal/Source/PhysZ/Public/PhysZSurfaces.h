@@ -1,5 +1,7 @@
 #pragma once
 #include "physz.h"
+#include <array>
+#include <string>
 #include <vector>
 
 // Water and soil grids as packed SI rows in PhysZ axes, listed in physz.h.
@@ -38,5 +40,31 @@ inline PhysZStatus Runoff(const std::vector<double>& input, std::vector<double>&
 inline PhysZStatus Erosion(const std::vector<double>& input, std::vector<double>& out)
 {
     return SolveSurface(physz_v1_erosion, input, input.size() < 9 ? 0 : input.size() - 8, out);
+}
+inline PhysZStatus Basin(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_basin, input, 4, out);
+}
+inline PhysZStatus Melt(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_melt, input, 4, out);
+}
+inline PhysZStatus Patch(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_patch, input, 6, out);
+}
+inline PhysZStatus Hillside(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_hillside, input, input.size() < 13 ? 0 : input.size() - 12, out);
+}
+inline PhysZStatus Wetness(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_wetness, input, input.size() < 6 ? 0 : input.size() - 1, out);
+}
+// Exact revision such as loose@1. SI values in the order listed in physz.h.
+inline PhysZStatus Material(const std::string& profile, std::array<double, 4>& out)
+{
+    return physz_v1_material(reinterpret_cast<const uint8_t*>(profile.data()),
+        static_cast<uint32_t>(profile.size()), out.data(), 4);
 }
 }

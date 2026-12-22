@@ -1,41 +1,35 @@
-<!doctype html>
-<html lang="vi">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shot Put · PhysZ</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:white;background:#102734;font:600 15px system-ui;overflow:hidden}canvas{display:block}main{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#07223966,transparent 22%,transparent 68%,#051d3299);text-shadow:0 1px 5px #000a;padding:clamp(14px,3vw,48px)}
-header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
-small,label{font:bold 12px ui-monospace,monospace;letter-spacing:1.5px;text-transform:uppercase}
-h1{font:italic 1000 clamp(24px,3vw,55px)/1 Arial;margin:5px 0;letter-spacing:-.06em}em{color:#ffbf48}
-#score{font-size:clamp(21px,2.5vw,42px);font-variant-numeric:tabular-nums;text-align:right}
-footer{position:absolute;bottom:4vh;left:4vw;right:4vw;align-items:flex-end}
-section,button{pointer-events:auto}
-section{background:#092133ed;border:1px solid #ffffff30;border-radius:16px;padding:20px;width:min(350px,33vw);box-shadow:0 8px 30px #04192235}
-button{font:inherit;color:#092133;padding:16px 22px;border:none;border-radius:10px;background:#ffb530;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
-button:disabled{opacity:.7}button:hover{background:#ffd372}input{width:100%;accent-color:#ffb530;margin:10px 0 16px}
-#track{height:11px;background:linear-gradient(90deg,#ffffff29 82%,#54d9a8 82% 94%,#f9644d 94%);margin:12px 0;border-radius:3px;position:relative}
-#needle{position:absolute;top:-4px;height:19px;width:4px;background:white;box-shadow:0 0 4px #000}
-#action{width:100%;font-weight:850}p{font-size:13px;color:#dceaf1;margin:10px 0 0;line-height:1.5}#result{text-align:right;text-shadow:0 2px 9px #102334;max-width:46vw}h2{font:italic 900 clamp(26px,4vw,74px)/1 Arial;margin:10px 0}#log{font:600 14px monospace}#restart{background:#0a2333aa;color:white;padding:9px 14px;margin-top:12px}
-@media(max-width:650px){section{padding:12px;width:100%}footer{flex-direction:column-reverse;bottom:2vh;gap:8px}#result{max-width:100%;width:100%}h2{font-size:23px;margin:4px 0}#log,small,label{font-size:10px}#restart{font-size:12px;margin:0}p{font-size:11px;margin:4px 0}input{margin:5px 0}#action{padding:12px}}
-@media(max-height:530px){section{padding:10px}input{margin:3px 0}p{display:none}#action{padding:8px}footer{flex-direction:row}}
-aside{flex-wrap:wrap;max-width:92vw;position:absolute;left:4vw;top:calc(3vw + 88px);display:flex;gap:10px;align-items:center;background:#081c2ed9;padding:9px;border-radius:9px;pointer-events:auto}aside input{margin:0;width:auto}aside label,select{letter-spacing:0;font-size:11px}select{background:#162e40;color:white;padding:5px;border:none} @media(max-width:650px){aside{top:88px}}
-</style>
-<canvas></canvas>
-<main>
-<header><div><small>⚡ PHYSZ / 01</small><h1>SHOT <em>PUT</em></h1><small id="round">Lượt 1 / 3</small></div>
-<div style="text-align:right"><small>Kỷ lục trận</small><div id="score">— m</div><span id="log">—　—　—</span></div></header>
-<aside><select id="surface" aria-label="Vật liệu"><option value="loose">Cát rời</option><option value="firm">Cát nén</option></select><label><input type="checkbox" checked id="overlays"> Quỹ đạo + v</label><label><input type="checkbox" checked id="dent"> Vết lún</label><label><input type="checkbox" id="slow"> ×¼</label></aside>
-<footer>
-<section>
-<div class="row"><label for="angle">Góc ném</label><output id="degrees">42°</output></div>
-<input id="angle" type="range" min="10" max="80" value="42">
-<div class="row"><small>Lực ném</small><output id="power">0%</output></div>
-<div id="track"><i id="needle"></i></div>
-<button id="action" disabled>Đang tải…</button>
-<p>Giữ nút hoặc phím cách. Thả ở vùng xanh để ném xa. Vào vùng đỏ sẽ phạm lỗi.</p>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shot put · PhysZ</title>
+<!-- chrome -->
+<body data-loading><main>
+<article class="still-throw"><canvas aria-label="Shot put sector with a sand landing strip"></canvas></article>
+<header class="plate"><!-- scenes -->
+<h1>Shot put</h1>
+<p class="state"><span id="round">Attempt 1 of 3</span><span id="phase">Loading</span></p>
+<p id="reading" class="result" aria-live="polite">—</p><p id="stats"></p>
+<dl class="readings"><div><dt>Best</dt><dd id="score">—</dd></div><div><dt>Attempts</dt><dd id="log">—</dd></div></dl>
+<p id="message" role="alert"></p></header>
+<div class="plate tools">
+<label class="pick"><span>Sand</span><select id="surface"><option value="loose">Loose sand</option><option value="firm">Packed sand</option></select></label>
+<button id="view">Camera: follow</button>
+<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<section class="plate dock" aria-label="Throw controls">
+<div class="row"><button id="action" class="go hold" disabled>Loading</button><button id="restart">Restart</button></div>
+<div class="dials">
+<div class="dial"><label for="angle">Angle</label><output id="degrees" aria-live="off">42°</output><input id="angle" type="range" min="10" max="80" value="42" aria-describedby="degrees"></div>
+<div class="dial"><span>Power</span><output id="power" aria-live="off">0%</output><div id="track"><i id="needle"></i></div></div></div>
+<div class="switches"><label class="switch"><input type="checkbox" checked id="overlays">Path</label><label class="switch"><input type="checkbox" checked id="dent">Dent</label><label class="switch"><input type="checkbox" id="slow">Slow motion</label></div>
 </section>
-<div id="result"><small id="phase">Tạ 7,26 kg · 120 Hz</small><h2 id="reading" aria-live="polite">Ném xa nhất</h2><div id="stats"></div><button id="view" style="padding:9px">Góc nhìn · Bám tạ</button> <button id="restart">↻ Chơi lại</button></div>
-</footer></main>
-<!-- app -->
-</html>
+<aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>How to throw</h2><ul>
+<li>Hold the button or the space bar to build power, then let go.</li>
+<li>Let go in the green part for a long throw. Entering the red part is a foul and costs the attempt.</li>
+<li>Escape cancels a charge.</li>
+<li>Slow motion runs at quarter speed.</li></ul></section>
+<section><h2>Model limits</h2><ul>
+<li>A uniform 7.26 kg steel sphere advances at 120 Hz. The solver excludes wind and drag.</li>
+<li>Distance is scored at the first contact, marked by the orange ring.</li>
+<li>Sand values are illustrative. The dent is an estimate from the first impact. Individual grains are not simulated.</li>
+<li>The contact solver assumes a flat plane. Later rolls do not displace sand.</li></ul></section>
+<!-- credits --></aside></main>
+<!-- app --></body></html>

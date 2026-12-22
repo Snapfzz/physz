@@ -157,14 +157,14 @@ func check_contacts() -> bool:
 func numbers(line: String) -> PackedFloat64Array:
     var row := PackedFloat64Array()
     for word in line.split(" ", false):
-        row.append(word.to_float())
+        row.append(NAN if word == "NaN" else word.to_float())
     return row
 
 func close(a, b, tolerance: float) -> bool:
     if a.size() != b.size():
         return false
     for i in a.size():
-        if not (abs(a[i] - b[i]) <= tolerance):
+        if not (abs(a[i] - b[i]) <= tolerance or is_nan(a[i]) and is_nan(b[i])):
             return false
     return true
 
@@ -219,6 +219,25 @@ func check_surfaces() -> bool:
             return false
         if not ClassDB.class_call_static("PhysZSurfaces", test[0], row.slice(0, test[1] - 1)).is_empty():
             return false
+    var stored := {}
+    for line in FileAccess.get_file_as_string("res://storage-world-v1.txt").split("\n", false):
+        var sides := line.split("=")
+        var kernel := sides[0].get_slice(" ", 0)
+        var out: PackedFloat64Array = ClassDB.class_call_static("PhysZSurfaces", kernel, numbers(sides[0].substr(kernel.length())))
+        if not close(out, numbers(sides[1]), 1e-9):
+            return false
+        stored[kernel] = true
+    if stored.size() != 4 or ClassDB.class_call_static("PhysZSurfaces", "material", "loose@1")[3] != 1400:
+        return false
+    if not ClassDB.class_call_static("PhysZSurfaces", "material", "loose@2").is_empty():
+        return false
+    var level = ClassDB.instantiate("PhysZShot")
+    if level.aim(PackedFloat64Array([8, 0, 0.25, 0.125, 2, 0.5, 1, 0, 14])) or level.center(0.04).height != 1.5:
+        return false
+    if not (abs(level.advance(90).state[6] - 3.5) < 1e-9):
+        return false
+    if level.close():
+        return false
     var shot = ClassDB.instantiate("PhysZShot")
     if shot.open(PackedFloat64Array([8, 0, 0.25, 0.125, 2, 0.5, 1, 1, 0, 14])) or shot.sand_depth(200).depth != 0.04:
         return false

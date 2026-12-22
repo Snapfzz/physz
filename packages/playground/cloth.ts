@@ -209,8 +209,7 @@ function show(frame: Frame, pose?: Pose) {
 	label("mass", (1000 * s.wetKg).toFixed(1) + " g");
 	label(
 		"status",
-		(replaying ? "Replay · " : "") +
-			"Seam " +
+		"Seam " +
 			(1000 * s.seamGapM).toFixed(2) +
 			" mm · Pin error " +
 			(1000 * s.pinErrorM).toFixed(2) +
@@ -224,6 +223,7 @@ function play(run: boolean) {
 	playing = run;
 	prior = performance.now();
 	label("play", run ? "Pause" : "Play");
+	label("live", run ? (replaying ? "REPLAY" : "LIVE") : "PAUSED");
 }
 function reset(replay = false) {
 	play(false);
@@ -264,7 +264,7 @@ function step(present = true) {
 	const i = world.readState().tick;
 	if (i >= 3600) {
 		play(false);
-		label("status", "Trace full · Replay or reset");
+		label("live", "RUN COMPLETE");
 		return;
 	}
 	const moving = ui("pattern").value === "cape";
@@ -323,6 +323,7 @@ ui("wind").oninput = () => label("speed", ui("wind").value + " m/s");
 label("speed", ui("wind").value + " m/s");
 reset();
 play(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+delete document.body.dataset.loading;
 document.onvisibilitychange = () => {
 	prior = performance.now();
 };

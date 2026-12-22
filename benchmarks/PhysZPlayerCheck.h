@@ -90,6 +90,28 @@ inline int PhysZClothCheck()
     PHYSZ_REQUIRE(surface(Ripple, PhysZ_ripple, 9, {0,1,2,3}));
     PHYSZ_REQUIRE(surface(Runoff, PhysZ_runoff, 17, {0,5,8}));
     PHYSZ_REQUIRE(surface(Erosion, PhysZ_erosion, 20, {7,8,9,10,11}));
+    // Kernel, input count, inputs, output count (0 when rejected), outputs.
+    for (const double* at = PhysZ_storage; at != std::end(PhysZ_storage);) {
+        const int kernel = static_cast<int>(*at++);
+        const std::vector<double> input(at + 1, at + 1 + static_cast<int>(*at));
+        at += 1 + input.size();
+        const std::vector<double> expected(at + 1, at + 1 + static_cast<int>(*at));
+        at += 1 + expected.size();
+        std::vector<double> out;
+        const auto status = (kernel == 0 ? Basin : kernel == 1 ? Melt : kernel == 2 ? Patch : Hillside)(input, out);
+        PHYSZ_REQUIRE((status == PHYSZ_OK) == !expected.empty() && out.size() == expected.size());
+        for (size_t i = 0; i < out.size(); ++i)
+            PHYSZ_REQUIRE(std::abs(out[i] - expected[i]) < 1e-9 || (std::isnan(out[i]) && std::isnan(expected[i])));
+    }
+    std::array<double, 4> sand{};
+    PHYSZ_REQUIRE(Material("loose@1", sand) == PHYSZ_OK && sand[3] == 1400);
+    PHYSZ_REQUIRE(Material("loose@2", sand) == PHYSZ_PRESET && sand[3] == 1400);
+    SphereShot level;
+    ShotState leveled;
+    double center = 0;
+    PHYSZ_REQUIRE(level.Aim({8, 0, 0.25, 0.125, 2, 0.5, 1, 0, 14}) == PHYSZ_OK);
+    PHYSZ_REQUIRE(level.Center(4, center) == PHYSZ_OK && std::abs(center - 150) < 1e-9);
+    PHYSZ_REQUIRE(level.Advance(90, leveled) == PHYSZ_OK && std::abs(leveled.firstContactYCm - 350) < 1e-7);
     SphereShot shot;
     ShotState state;
     double depth = 0, offset = 1;

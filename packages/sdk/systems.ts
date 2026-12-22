@@ -6,7 +6,12 @@ import {
 } from "./application.js";
 import { decodeWorldPreset } from "./preset.js";
 import type { initialize } from "./runtime.js";
-import { spherePairs, validPadding, validSand } from "./shared.js";
+import {
+	materialProfile,
+	spherePairs,
+	validPadding,
+	validSand,
+} from "./shared.js";
 
 export * from "./application.js";
 
@@ -27,26 +32,25 @@ type Material = {
 	| { kind: "bag"; springPerS2: number; dampingPerS: number }
 );
 const sample = { revision: 1, source: "PhysZ demo", illustrative: true };
+function sand(id: string): Material {
+	const [restitution, friction, rolling, stoppingMps2] = materialProfile(
+		id + "@1",
+	);
+	return {
+		...sample,
+		id,
+		kind: "sand",
+		restitution,
+		friction,
+		rolling,
+		stoppingMps2,
+	};
+}
+const [springPerS2, dampingPerS] = materialProfile("leather@1");
 const defaults: Material[] = [
-	{
-		...sample,
-		id: "loose",
-		kind: "sand",
-		restitution: 0.09,
-		friction: 0.84,
-		rolling: 1.15,
-		stoppingMps2: 1400,
-	},
-	{
-		...sample,
-		id: "packed",
-		kind: "sand",
-		restitution: 0.28,
-		friction: 0.58,
-		rolling: 0.56,
-		stoppingMps2: 3900,
-	},
-	{ ...sample, id: "leather", kind: "bag", springPerS2: 900, dampingPerS: 46 },
+	sand("loose"),
+	sand("packed"),
+	{ ...sample, id: "leather", kind: "bag", springPerS2, dampingPerS },
 ];
 export function materials(profiles: readonly Material[] = defaults) {
 	const entries = new Map<string, Readonly<Material>>();

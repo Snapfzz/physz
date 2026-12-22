@@ -6,6 +6,7 @@ pub fn tick_seconds(hz: NonZeroU32) -> f64 {
 }
 
 pub mod arrivals;
+pub mod assess;
 pub mod bag;
 pub mod canopy;
 pub mod channel;
@@ -29,6 +30,7 @@ pub mod spatial;
 pub mod storage;
 pub mod timeline;
 pub mod waves;
+pub mod weather;
 
 /// Exact World v2 profile revision to signed Y acceleration in SI units.
 pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
@@ -37,4 +39,17 @@ pub fn profile_gravity(profile: &[u8]) -> Option<f64> {
         b"zero-gravity@1" => Some(0.),
         _ => None,
     }
+}
+
+/// Exact profile revision to illustrative coefficients, not measured materials.
+/// Sand: restitution, friction, rolling, stopping (m/s²). Padding: spring (1/s²),
+/// damping (1/s). Shot: mass (kg), radius and release height of its bottom (m).
+pub fn material(profile: &[u8]) -> Option<&'static [f64]> {
+    Some(match profile {
+        b"loose@1" => &[0.09, 0.84, 1.15, 1400.],
+        b"packed@1" => &[0.28, 0.58, 0.56, 3900.],
+        b"leather@1" => &[900., 46.],
+        b"shot-put@1" => &[7.26, 0.06, 1.9],
+        _ => return None,
+    })
 }

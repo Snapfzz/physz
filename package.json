@@ -29,8 +29,8 @@
     "benchmark:water": "bun run eval && bun run sdk && node benchmarks/run.ts --water-sdk",
     "benchmark:cloth": "node benchmarks/cloth-profile.ts",
     "format": "cargo fmt --all && biome format --write packages/sdk/*.ts packages/sdk/package.json packages/playground/*.ts benchmarks/*.ts",
-    "lint": "bun benchmarks/sources.ts && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk/*.ts packages/sdk/package.json packages/playground/*.ts benchmarks/*.ts",
-    "check": "node benchmarks/requirements.ts && bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts && node benchmarks/scene.ts && node benchmarks/framework.ts && node benchmarks/evidence.ts && node benchmarks/environment.ts && node benchmarks/valley-rain.ts && node benchmarks/cloth.ts && node benchmarks/world.ts"
+    "lint": "bun benchmarks/sources.ts && node benchmarks/ownership.ts && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && biome check packages/sdk/*.ts packages/sdk/package.json packages/playground/*.ts benchmarks/*.ts",
+    "check": "node benchmarks/requirements.ts && bun run build && bun run lint && bun run test && bun run benchmark && bun run playground && tsc -p tsconfig.json && node benchmarks/sdk.ts && node benchmarks/scene.ts && node benchmarks/framework.ts && node benchmarks/evidence.ts && node benchmarks/kernels.ts && node benchmarks/environment.ts && node benchmarks/valley-rain.ts && node benchmarks/cloth.ts && node benchmarks/world.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

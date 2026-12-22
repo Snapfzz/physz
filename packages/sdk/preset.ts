@@ -78,7 +78,8 @@ export function decodeWorldPreset(json: string): ThermalPreset {
 		if (celsius && b.temperatureK !== undefined)
 			throw new PresetError(`${p}.temperatureC`, "ConflictingUnits");
 		const temperatureK = celsius
-			? numeric(b.temperatureC, `${p}.temperatureC`, -273.15) + 273.15
+			? // host input: declared unit, decoded again by Rust from the same preset.
+				numeric(b.temperatureC, `${p}.temperatureC`, -273.15) + 273.15
 			: numeric(b.temperatureK, `${p}.temperatureK`);
 		const capacity = numeric(b.heatCapacityJPerK, `${p}.heatCapacityJPerK`);
 		if (!capacity) throw new PresetError(`${p}.heatCapacityJPerK`);

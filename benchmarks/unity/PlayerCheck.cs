@@ -99,6 +99,29 @@ public static class PlayerCheck
         CheckSurface("ripple-v1", Surfaces.Ripple, 9, 0, 1, 2, 3);
         CheckSurface("runoff-v1", Surfaces.Runoff, 17, 0, 5, 8);
         CheckSurface("erosion-v1", Surfaces.Erosion, 20, 7, 8, 9, 10, 11);
+        var stored = new System.Collections.Generic.HashSet<string>();
+        foreach (var line in Lines("storage-world-v1"))
+        {
+            var sides = line.Split('=');
+            int space = sides[0].IndexOf(' ');
+            string name = sides[0].Substring(0, space);
+            var input = Numbers(sides[0].Substring(space));
+            var expected = Numbers(sides[1].Trim());
+            Func<double[], double[]> solve = name == "basin" ? Surfaces.Basin : name == "melt" ? Surfaces.Melt :
+                name == "patch" ? Surfaces.Patch : (Func<double[], double[]>)Surfaces.Hillside;
+            double[] output;
+            try { output = solve(input); }
+            catch (ArgumentException) { Require(expected.Length == 0); continue; }
+            Require(output.Length == expected.Length);
+            for (int i = 0; i < output.Length; i++)
+                Require(Math.Abs(output[i] - expected[i]) < 1e-9 || double.IsNaN(output[i]) && double.IsNaN(expected[i]));
+            stored.Add(name);
+        }
+        Require(stored.Count == 4 && Surfaces.Material("loose@1", 4)[3] == 1400);
+        try { Surfaces.Material("loose@2", 4); Require(false); }
+        catch (ArgumentException) {}
+        using (var level = SphereShot.Aim(8, 0, 0.25, 0.125, 2, 0.5, 1, 0, 14))
+            Require(level.CenterM(0.04) == 1.5 && Math.Abs(level.Advance(90).FirstContactXM - 3.5) < 1e-9);
         using (var shot = new SphereShot(8, 0, 0.25, 0.125, 2, 0.5, 1, 1, 0, 14))
         {
             Require(shot.SandDepth(200) == 0.04 && shot.SandOffset(0.04, 3.5, 0) == 0);

@@ -1,3 +1,5 @@
+import { judgeOvertopping } from "./shared.js";
+
 /** A host-resolved scene. Time is an opaque story coordinate, never elapsed seconds. */
 export interface SceneScope {
 	location: string;
@@ -34,6 +36,14 @@ type Reason =
 	| "unknown_model"
 	| "unknown_version";
 const quantities = ["waterLevel", "bankElevation"] as const;
+/** Indexed by the verdict code in core/src/assess.rs. */
+const outcomes: readonly (readonly [Verdict, Reason])[] = [
+	["plausible", "above_bank"],
+	["contradicted", "at_or_below_bank"],
+	["insufficient_evidence", "conflicting_measurements"],
+	["insufficient_evidence", "missing_measurement"],
+	["insufficient_evidence", "uncertain_margin"],
+];
 
 function valid(ok: boolean, path: string): asserts ok {
 	if (!ok) throw new TypeError("Invalid scene input at " + path);
@@ -77,7 +87,7 @@ export function assessScene(request: SceneRequest) {
 	for (const [key, value] of Object.entries(scope))
 		identifier(value, "scope." + key);
 	const ids = new Set<string>();
-	const bounds = new Map<SceneFact["quantity"], [number, number]>();
+	const rows = [toleranceM];
 	for (const group of ["facts", "assumptions"] as const) {
 		const list = request[group];
 		valid(Array.isArray(list), group);
@@ -99,13 +109,7 @@ export function assessScene(request: SceneRequest) {
 					r[0] <= r[1],
 				path + ".range",
 			);
-			const prev = bounds.get(f.quantity);
-			bounds.set(
-				f.quantity,
-				prev
-					? [Math.max(prev[0], r[0]), Math.min(prev[1], r[1])]
-					: [r[0], r[1]],
-			);
+			rows.push(quantities.indexOf(f.quantity), ...f.range);
 		}
 	}
 	const supported = model === "bank_overtopping" && version === 1;
@@ -137,26 +141,11 @@ export function assessScene(request: SceneRequest) {
 			"unsupported",
 			model === "bank_overtopping" ? "unknown_version" : "unknown_model",
 		);
-	const conflict = quantities.filter((q) => {
-		const b = bounds.get(q);
-		return b && b[0] > b[1];
-	});
-	if (conflict.length)
-		return report(
-			"insufficient_evidence",
-			"conflicting_measurements",
-			conflict,
-		);
-	const water = bounds.get("waterLevel"),
-		bank = bounds.get("bankElevation");
-	if (!water || !bank)
-		return report(
-			"insufficient_evidence",
-			"missing_measurement",
-			quantities.filter((q) => !bounds.has(q)),
-		);
-	if (water[0] > bank[1] + toleranceM) return report("plausible", "above_bank");
-	if (water[1] <= bank[0] - toleranceM)
-		return report("contradicted", "at_or_below_bank");
-	return report("insufficient_evidence", "uncertain_margin", [...quantities]);
+	const judged = judgeOvertopping(new Float64Array(rows));
+	valid(!!judged, "facts");
+	const [code, mask] = judged;
+	return report(
+		...outcomes[code],
+		quantities.filter((_, i) => mask & (1 << i)),
+	);
 }

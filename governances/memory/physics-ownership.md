@@ -108,3 +108,18 @@ frames. Bun uses JavaScriptCore and Chromium uses V8. Both the old and new
 revisions failed alike, so the change under review was not the cause. Run
 the previous revision before blaming a diff. Give that checkout its own
 cargo target, because a shared one served a stale WASM module.
+
+## 2026-12-22 · The glue around a Rust kernel stayed in TypeScript
+
+The owner had to repeat that all physics belongs in Rust. ADR-005 was
+accepted on 2026-12-20. A day later 3345f1b and 9c04c03 added soil and
+hillside models whose kernels were Rust while the SDK still computed rain
+volume, lake stage, saturation, film and totals. Cloth moved in 13 pieces
+before the solver followed. Three causes repeated: the rule was prose with no
+check, the ADR called SDK code "migration work" without a limit, and tests
+entered through the SDK, so they passed either way.
+
+`benchmarks/ownership.ts` now fails lint, and 304 rows recorded from the old
+SDK replay in Rust, WASM and C. Ask whether a C program can get the number
+without copying a formula. Procedure:
+[physz-rust-ownership](../../.claude/skills/physz-rust-ownership/SKILL.md).

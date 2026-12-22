@@ -303,7 +303,9 @@ class PhysZShot : public RefCounted {
 protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open", "input"), &PhysZShot::open);
+        ClassDB::bind_method(D_METHOD("aim", "input"), &PhysZShot::aim);
         ClassDB::bind_method(D_METHOD("advance", "ticks"), &PhysZShot::advance);
+        ClassDB::bind_method(D_METHOD("center", "depth_m"), &PhysZShot::center);
         ClassDB::bind_method(D_METHOD("sand_depth", "stopping_mps2"), &PhysZShot::sand_depth);
         ClassDB::bind_method(D_METHOD("sand_offsets", "depth_m", "xz"), &PhysZShot::sand_offsets);
         ClassDB::bind_method(D_METHOD("close"), &PhysZShot::close);
@@ -316,6 +318,22 @@ public:
         uint32_t abi = 0;
         if (physz_negotiate(1, 1, &abi) || abi != 1) return PHYSZ_VERSION;
         return input.size() == 10 ? physz_v1_shot_create(input.ptr(), &handle) : PHYSZ_PRESET;
+    }
+    // Nine values: the direction becomes one elevation angle in degrees.
+    int aim(const PackedFloat64Array &input) {
+        if (handle) return PHYSZ_LIMIT;
+        uint32_t abi = 0;
+        if (physz_negotiate(1, 1, &abi) || abi != 1) return PHYSZ_VERSION;
+        return input.size() == 9 ? physz_v1_shot_aim(input.ptr(), &handle) : PHYSZ_PRESET;
+    }
+    // Sphere centre above the undisturbed plane, lowered by its own imprint.
+    Dictionary center(double depth) const {
+        Dictionary result;
+        double height;
+        const int status = physz_v1_shot_center(handle, depth, &height);
+        result["status"] = status;
+        if (!status) result["height"] = height;
+        return result;
     }
     Dictionary advance(int64_t ticks) {
         Dictionary result;
@@ -373,6 +391,12 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("ripple", "input"), &PhysZSurfaces::ripple);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("runoff", "input"), &PhysZSurfaces::runoff);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("erosion", "input"), &PhysZSurfaces::erosion);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("basin", "input"), &PhysZSurfaces::basin);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("melt", "input"), &PhysZSurfaces::melt);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("patch", "input"), &PhysZSurfaces::patch);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("hillside", "input"), &PhysZSurfaces::hillside);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
     }
     // Sample count per axis or radius. Zero outside the kernel limits.
     static int64_t samples(const PackedFloat64Array &input) {
@@ -392,6 +416,23 @@ public:
     }
     static PackedFloat64Array erosion(const PackedFloat64Array &input) {
         return solve(physz_v1_erosion, input, input.size() - 8);
+    }
+    static PackedFloat64Array basin(const PackedFloat64Array &input) { return solve(physz_v1_basin, input, 4); }
+    static PackedFloat64Array melt(const PackedFloat64Array &input) { return solve(physz_v1_melt, input, 4); }
+    static PackedFloat64Array patch(const PackedFloat64Array &input) { return solve(physz_v1_patch, input, 6); }
+    static PackedFloat64Array hillside(const PackedFloat64Array &input) {
+        return solve(physz_v1_hillside, input, input.size() - 12);
+    }
+    static PackedFloat64Array wetness(const PackedFloat64Array &input) {
+        return solve(physz_v1_wetness, input, input.size() - 1);
+    }
+    // Four slots, unused ones NaN. Empty for an unknown revision.
+    static PackedFloat64Array material(const String &profile) {
+        const PackedByteArray name = profile.to_ascii_buffer();
+        PackedFloat64Array values;
+        values.resize(4);
+        values.fill(NAN);
+        return physz_v1_material(name.ptr(), name.size(), values.ptrw(), 4) ? PackedFloat64Array() : values;
     }
 };
 

@@ -197,6 +197,98 @@ pub fn soil_step(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn basin(input: &[f64]) -> Result<Vec<f64>, String> {
+    input
+        .try_into()
+        .ok()
+        .and_then(physz_core::storage::basin)
+        .map(Vec::from)
+        .ok_or_else(|| "Invalid water balance".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn melt(input: &[f64]) -> Result<Vec<f64>, String> {
+    input
+        .try_into()
+        .ok()
+        .and_then(physz_core::storage::melt)
+        .map(Vec::from)
+        .ok_or_else(|| "Invalid phase change".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn patch(input: &[f64]) -> Result<Vec<f64>, String> {
+    input
+        .try_into()
+        .ok()
+        .and_then(physz_core::storage::patch)
+        .map(Vec::from)
+        .ok_or_else(|| "Invalid soil input".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn hillside(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::storage::hillside(input).ok_or_else(|| "Invalid hillside".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn wetness(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::storage::wetness(input).ok_or_else(|| "Invalid wetness".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn rainfall(input: &[f64]) -> Result<Vec<f64>, String> {
+    Ok(physz_core::weather::rainfall(input)?)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn resolve_weather(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::weather::resolve(input).ok_or_else(|| "Invalid weather measurement".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn quantiles(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::weather::quantiles(input).ok_or_else(|| "Invalid quantiles".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn measurement(kind: u32, value: f64) -> bool {
+    physz_core::weather::measurement(kind, value)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn within(value: f64, low: f64, high: f64) -> Option<bool> {
+    physz_core::weather::within(value, low, high)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn overtopping(input: &[f64]) -> Option<Vec<u32>> {
+    physz_core::assess::overtopping(input).map(Vec::from)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn sound_conditions(model: u32) -> u32 {
+    physz_core::assess::sound_conditions(model)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn sound(model: u32, yes: u32, no: u32) -> Option<Vec<u32>> {
+    physz_core::assess::sound(model, yes, no).map(Vec::from)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn material(profile: &[u8]) -> Option<Vec<f64>> {
+    physz_core::material(profile).map(<[f64]>::to_vec)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn cloth_fabric(index: u32) -> Option<Vec<f64>> {
+    physz_thermal::cloth::FABRICS
+        .get(index as usize)
+        .map(|fabric| fabric.to_vec())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn hydrostatic(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::hydrostatic::solve(input)
         .ok_or_else(|| "Invalid or unresolved hydrostatic basin".into())
@@ -372,6 +464,9 @@ impl ClothWorld {
     }
     pub fn triangles(&self) -> Vec<u32> {
         self.0.triangles().collect()
+    }
+    pub fn wet_kg(&self) -> f64 {
+        self.0.wet_kg()
     }
     pub fn summary(&self) -> Vec<f64> {
         self.0.summary().to_vec()

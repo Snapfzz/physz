@@ -16,6 +16,18 @@ namespace Snapfzz.PhysZ
         static extern int physz_v1_runoff([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_erosion([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_basin([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_melt([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_patch([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_hillside([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_wetness([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_material([In] byte[] profile, uint length, [Out] double[] output, uint capacity);
 
         delegate int Kernel(double[] input, uint length, double[] output, uint capacity);
         static double[] Solve(Kernel kernel, double[] input, int size)
@@ -37,5 +49,25 @@ namespace Snapfzz.PhysZ
         public static double[] Runoff(params double[] input) => Solve(physz_v1_runoff, input, input.Length - 7);
         /// Runoff output, exported, detached, deposited kg, then bed and suspended kg per cell.
         public static double[] Erosion(params double[] input) => Solve(physz_v1_erosion, input, input.Length - 8);
+        /// Final volume, change, water surface elevation, residual.
+        public static double[] Basin(params double[] input) => Solve(physz_v1_basin, input, 4);
+        /// Water, snow and ice kg, then unused heat.
+        public static double[] Melt(params double[] input) => Solve(physz_v1_melt, input, 4);
+        /// Film, pore, saturation, then recharge, evaporated and infiltrated totals.
+        public static double[] Patch(params double[] input) => Solve(physz_v1_patch, input, 6);
+        /// Lake and slope totals, then the cells in their input layout.
+        public static double[] Hillside(params double[] input) => Solve(physz_v1_hillside, input, input.Length - 12);
+        /// Mean film depth and saturation, then depth, saturation and water surface per cell.
+        public static double[] Wetness(params double[] input) => Solve(physz_v1_wetness, input, input.Length - 1);
+        /// Illustrative profile by exact revision: loose@1 and packed@1 (4 values),
+        /// leather@1 (2), shot-put@1 (3).
+        public static double[] Material(string profile, int size)
+        {
+            var name = System.Text.Encoding.ASCII.GetBytes(profile);
+            var output = new double[size];
+            if (physz_v1_material(name, (uint)name.Length, output, (uint)size) != 0)
+                throw new ArgumentException("Unknown PhysZ profile or short size: " + profile);
+            return output;
+        }
     }
 }

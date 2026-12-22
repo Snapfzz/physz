@@ -1,20 +1,26 @@
 import type { ObservationRule, Plugin, Value } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
-	erosionStep,
+	basinStep,
 	fieldSpectrum,
 	fieldStep,
+	hillsideStep,
+	meltStep,
 	observedElevation,
+	patchStep,
 	pressureWaveBudget,
 	rainArrivals,
+	rainDepth,
 	rainSpectrum,
-	runoffStep,
+	rankQuantiles,
+	resolveWeather,
 	sampleField,
-	soilStep,
 	solveBasin,
 	spectralPressure,
 	stillRain,
-	storageBalance,
+	validMeasurement,
+	wetnessRow,
+	withinRange,
 } from "./shared.js";
 
 function requireValue(ok: boolean, name: string): asserts ok {
@@ -30,6 +36,7 @@ function positive(...values: number[]) {
 		"nonnegative quantity",
 	);
 }
+const known = (value: number) => (Number.isNaN(value) ? null : value);
 function labels(...values: string[]) {
 	requireValue(
 		values.every((v) => typeof v === "string" && !!v.trim()),
@@ -46,7 +53,7 @@ export interface Budget {
 	evaporationM3: number | null;
 	observedEndM3?: number;
 }
-export function waterBalance(b: Budget) {
+function balanceOn(b: Budget, bedM: number) {
 	positive(b.areaM2, b.initialM3);
 	requireValue(b.areaM2 > 0, "area");
 	if (b.observedEndM3 !== undefined) positive(b.observedEndM3);
@@ -63,25 +70,35 @@ export function waterBalance(b: Budget) {
 		else positive(v);
 	}
 	if (missing.length)
-		return { missing, finalM3: null, residualM3: null, changeM3: null };
-	const [finalM3, changeM3] = storageBalance(
-		new Float64Array([
-			b.areaM2,
-			b.initialM3,
-			b.rainMm!,
-			b.upstreamM3!,
-			b.runoffM3!,
-			b.infiltrationM3!,
-			b.evaporationM3!,
-		]),
+		return {
+			missing,
+			finalM3: null,
+			residualM3: null,
+			changeM3: null,
+			surfaceM: null,
+		};
+	const [finalM3, changeM3, surfaceM, residualM3] = basinStep(
+		bedM,
+		b.observedEndM3 ?? NaN,
+		b.areaM2,
+		b.initialM3,
+		b.rainMm!,
+		b.upstreamM3!,
+		b.runoffM3!,
+		b.infiltrationM3!,
+		b.evaporationM3!,
 	);
 	return {
 		missing,
 		finalM3,
 		changeM3,
-		residualM3:
-			b.observedEndM3 === undefined ? null : finalM3 - b.observedEndM3,
+		surfaceM: known(surfaceM),
+		residualM3: known(residualM3),
 	};
+}
+export function waterBalance(b: Budget) {
+	const { surfaceM: _, ...balance } = balanceOn(b, NaN);
+	return balance;
 }
 
 /** Constant horizontal cross section only. Never infer channel geometry from rain. */
@@ -94,17 +111,16 @@ export function flood(
 	bank: { datum: string; elevationM: number },
 	toleranceM: number,
 ) {
-	const balance = waterBalance(b);
 	labels(bank.datum);
 	numbers(bank.elevationM);
 	if (bed) {
 		labels(bed.datum);
 		numbers(bed.elevationM);
 	}
-	const level =
-		bed && bank.datum === bed.datum && balance.finalM3 !== null
-			? bed.elevationM + balance.finalM3 / b.areaM2
-			: null;
+	const { surfaceM: level, ...balance } = balanceOn(
+		b,
+		bed && bank.datum === bed.datum ? bed.elevationM : NaN,
+	);
 	return {
 		balance,
 		assessment: assessScene({
@@ -141,16 +157,14 @@ export function phaseChange(
 	positive(s.waterKg, s.snowKg, s.iceKg, fusionJPerKg);
 	requireValue(fusionJPerKg > 0, "fusion heat");
 	if (energyJ === null) return null;
-	numbers(energyJ);
-	const snow = Math.min(s.snowKg, Math.max(0, energyJ / fusionJPerKg));
-	const ice = Math.max(
-		-s.waterKg,
-		Math.min(s.iceKg, energyJ / fusionJPerKg - snow),
+	const [waterKg, snowKg, iceKg, remainingJ] = meltStep(
+		s.waterKg,
+		s.snowKg,
+		s.iceKg,
+		energyJ,
+		fusionJPerKg,
 	);
-	const waterKg = s.waterKg + (snow + ice);
-	const remainingJ = energyJ - (snow + ice) * fusionJPerKg;
-	numbers(waterKg, s.iceKg - ice, remainingJ);
-	return { waterKg, snowKg: s.snowKg - snow, iceKg: s.iceKg - ice, remainingJ };
+	return { waterKg, snowKg, iceKg, remainingJ };
 }
 
 type Interval = {
@@ -174,11 +188,7 @@ function matching(a: Interval, b: Interval) {
 }
 export function rainfall(period: Interval, observations: readonly Rain[]) {
 	interval(period);
-	let through = period.startS,
-		mm = 0,
-		gap = false;
-	const sources: string[] = [];
-	for (const row of [...observations].sort((a, b) => a.startS - b.startS)) {
+	for (const row of observations) {
 		interval(row);
 		labels(row.source);
 		positive(row.value);
@@ -186,28 +196,19 @@ export function rainfall(period: Interval, observations: readonly Rain[]) {
 			row.kind === "rateMmPerHour" || row.kind === "totalMm",
 			"precipitation unit",
 		);
-		if (
-			!matching(period, row) ||
-			row.endS <= period.startS ||
-			row.startS >= period.endS
-		)
-			continue;
-		const start = Math.max(period.startS, row.startS),
-			end = Math.min(period.endS, row.endS);
-		requireValue(start >= through, "overlapping precipitation");
-		if (start > through) gap = true;
-		if (row.kind === "totalMm")
-			requireValue(
-				start === row.startS && end === row.endS,
-				"partial accumulated total",
-			);
-		mm +=
-			row.kind === "totalMm" ? row.value : (row.value * (end - start)) / 3600;
-		through = end;
-		sources.push(row.source);
 	}
-	positive(mm);
-	return { mm: gap || through !== period.endS ? null : mm, sources };
+	const rows = observations.filter((row) => matching(period, row));
+	const [mm, ...used] = rainDepth(
+		period.startS,
+		period.endS,
+		rows.flatMap((row) => [
+			Number(row.kind === "totalMm"),
+			row.value,
+			row.startS,
+			row.endS,
+		]),
+	);
+	return { mm: known(mm), sources: used.map((i) => rows[i].source) };
 }
 
 export type Weather = Interval & {
@@ -218,73 +219,50 @@ export type Weather = Interval & {
 	humidityPct: number | null;
 	visibilityM: number | null;
 };
+/** Order fixes the measurement code shared with Rust. */
+const measurements = [
+	"windMps",
+	"windFromDeg",
+	"temperatureC",
+	"humidityPct",
+	"visibilityM",
+] as const;
+const celsius = measurements.indexOf("temperatureC");
 export function weather(period: Interval, observations: readonly Weather[]) {
 	interval(period);
-	const matches = observations.filter((o) => {
+	for (const o of observations) {
 		interval(o);
 		labels(o.source);
-		for (const [v, min, max] of [
-			[o.windMps, 0, Infinity],
-			[o.windFromDeg, 0, 360],
-			[o.temperatureC, -273.15, Infinity],
-			[o.humidityPct, 0, 100],
-			[o.visibilityM, 0, Infinity],
-		] as const) {
-			if (v !== null)
-				requireValue(
-					Number.isFinite(v) && v >= min && v <= max,
-					"weather measurement",
-				);
-		}
-		return (
-			matching(period, o) && o.startS < period.endS && o.endS > period.startS
+		for (const [kind, k] of measurements.entries())
+			requireValue(
+				o[k] === null || validMeasurement(kind, o[k]),
+				"weather measurement",
+			);
+	}
+	function resolve(k: (typeof measurements)[number]) {
+		const rows = observations.flatMap((o) =>
+			o[k] === null || !matching(period, o) ? [] : [{ ...o, value: o[k] }],
 		);
-	});
-	matches.sort((a, b) => a.startS - b.startS);
-	function resolve(
-		k:
-			| "temperatureC"
-			| "windMps"
-			| "windFromDeg"
-			| "humidityPct"
-			| "visibilityM",
-	) {
-		const evidence = matches.flatMap((o) =>
-			o[k] === null
-				? []
-				: [
-						{
-							value: o[k],
-							source: o.source,
-							startS: Math.max(period.startS, o.startS),
-							endS: Math.min(period.endS, o.endS),
-						},
-					],
+		const kind = measurements.indexOf(k);
+		const [value, conflict, count, ...rest] = resolveWeather(
+			period.startS,
+			period.endS,
+			rows.flatMap((o) => [kind, o.value, o.startS, o.endS]),
 		);
-		let through = period.startS,
-			covering: number | null = null,
-			conflict = false;
 		const gaps = [];
-		const values = new Set<number>();
-		for (const row of evidence) {
-			const value = k === "windFromDeg" && row.value === 360 ? 0 : row.value;
-			values.add(value);
-			if (row.startS > through)
-				gaps.push({ startS: through, endS: row.startS });
-			if (row.startS < through && value !== covering) conflict = true;
-			if (row.endS > through) {
-				through = row.endS;
-				covering = value;
-			}
+		for (let i = 0; i < 2 * count; i += 2)
+			gaps.push({ startS: rest[i], endS: rest[i + 1] });
+		const evidence = [];
+		for (let i = 2 * count; i < rest.length; i += 3) {
+			const { value, source } = rows[rest[i]];
+			evidence.push({
+				value,
+				source,
+				startS: rest[i + 1],
+				endS: rest[i + 2],
+			});
 		}
-		if (through < period.endS)
-			gaps.push({ startS: through, endS: period.endS });
-		return {
-			value: !gaps.length && values.size === 1 ? covering : null,
-			conflict,
-			gaps,
-			evidence,
-		};
+		return { value: known(value), conflict: conflict === 1, gaps, evidence };
 	}
 	return {
 		temperatureC: resolve("temperatureC"),
@@ -298,7 +276,7 @@ export function visible(distanceM: number, visibilityM: number | null) {
 	positive(distanceM);
 	if (visibilityM === null) return null;
 	positive(visibilityM);
-	return distanceM <= visibilityM;
+	return withinRange(distanceM, 0, visibilityM)!;
 }
 type Region = {
 	region: string;
@@ -341,17 +319,13 @@ export function climateRange(
 	for (const [index, value] of slots.entries()) {
 		if (value === null) missing.push(index);
 		else {
-			numbers(value);
-			requireValue(value >= -273.15, "temperature");
+			requireValue(validMeasurement(celsius, value), "temperature");
 			values.push(value);
 		}
 	}
-	values.sort((a, b) => a - b);
-	function quantile(p: number) {
-		const rank = (values.length - 1) * p;
-		const i = Math.floor(rank);
-		return values[i] + (values[Math.ceil(rank)] - values[i]) * (rank - i);
-	}
+	const [lowerC, upperC] = values.length
+		? rankQuantiles(lower, upper, values)
+		: [];
 	const {
 		region: area,
 		elevationM,
@@ -381,9 +355,7 @@ export function climateRange(
 		expected: slots.length,
 		missing,
 		coverage: values.length / slots.length,
-		profile: values.length
-			? { ...identity, lowerC: quantile(lower), upperC: quantile(upper) }
-			: null,
+		profile: values.length ? { ...identity, lowerC, upperC } : null,
 	};
 }
 
@@ -394,15 +366,18 @@ export function climate(
 ) {
 	region(scope);
 	if (scope.source !== undefined) labels(scope.source);
-	if (temperatureC !== null) {
-		numbers(temperatureC);
-		requireValue(temperatureC >= -273.15, "temperature");
-	}
+	requireValue(
+		temperatureC === null || validMeasurement(celsius, temperatureC),
+		"temperature",
+	);
 	const matches = profiles.filter((p) => {
 		region(p);
 		labels(p.source);
 		numbers(p.lowerC, p.upperC);
-		requireValue(p.lowerC >= -273.15 && p.lowerC <= p.upperC, "climate range");
+		requireValue(
+			validMeasurement(celsius, p.lowerC) && p.lowerC <= p.upperC,
+			"climate range",
+		);
 		return (
 			(
 				[
@@ -432,7 +407,7 @@ export function climate(
 		anomaly:
 			!p || temperatureC === null
 				? null
-				: temperatureC < p.lowerC || temperatureC > p.upperC,
+				: !withinRange(temperatureC, p.lowerC, p.upperC),
 	};
 }
 
@@ -471,12 +446,14 @@ export function storage({
 	positive(areaM2, initialM3);
 	numbers(bedM);
 	requireValue(areaM2 > 0, "area");
-	function state(volumeM3: number) {
-		const surfaceM = bedM + volumeM3 / areaM2;
-		numbers(surfaceM);
-		return { volumeM3, surfaceM, datum };
-	}
-	const initial = state(initialM3);
+	const [volumeM3, , surfaceM] = basinStep(
+		bedM,
+		NaN,
+		areaM2,
+		initialM3,
+		[0, 0, 0, 0, 0],
+	);
+	const initial = { volumeM3, surfaceM, datum };
 	return {
 		id,
 		revision: gauge ? "2" : "1",
@@ -531,18 +508,20 @@ export function storage({
 						rainMm = budget.rainMm;
 					}
 					labels(budget.source);
-					const prior = previous[id] as ReturnType<typeof state>;
-					const result = waterBalance({
-						...budget,
-						rainMm,
-						areaM2,
-						initialM3: prior.volumeM3,
-					});
+					const prior = previous[id] as typeof initial;
+					const result = balanceOn(
+						{ ...budget, rainMm, areaM2, initialM3: prior.volumeM3 },
+						bedM,
+					);
 					requireValue(
 						result.finalM3 !== null,
 						"incomplete interval: " + result.missing.join(", "),
 					);
-					return state(result.finalM3);
+					return {
+						volumeM3: result.finalM3,
+						surfaceM: result.surfaceM!,
+						datum,
+					};
 				},
 			};
 		},
@@ -676,23 +655,35 @@ export function soilPatch(config: {
 		evaporationMps,
 		initialPoreM3,
 	);
-	const capacity = areaM2 * depthM * porosity;
-	requireValue(
-		areaM2 > 0 &&
-			depthM > 0 &&
-			porosity <= 1 &&
-			Number.isFinite(capacity) &&
-			initialPoreM3 <= capacity,
-		"soil capacity",
-	);
-	const initial = {
-		filmM3: 0,
-		poreM3: initialPoreM3,
-		saturation: capacity ? initialPoreM3 / capacity : 0,
-		rechargeM3: 0,
-		evaporatedM3: 0,
-		infiltratedM3: 0,
+	const read = (stores: number[], rainMm: number, seconds: number) => {
+		const [
+			filmM3,
+			poreM3,
+			saturation,
+			rechargeM3,
+			evaporatedM3,
+			infiltratedM3,
+		] = patchStep(
+			areaM2,
+			depthM,
+			porosity,
+			intakeMps,
+			drainMps,
+			evaporationMps,
+			stores,
+			rainMm,
+			seconds,
+		);
+		return {
+			filmM3,
+			poreM3,
+			saturation,
+			rechargeM3,
+			evaporatedM3,
+			infiltratedM3,
+		};
 	};
+	const initial = read([0, initialPoreM3, 0, 0, 0], 0, 0);
 	return {
 		id,
 		revision: "soil-v1",
@@ -705,38 +696,36 @@ export function soilPatch(config: {
 				if (commands.length !== 1 || typeof rain !== "number")
 					throw RangeError("Expected one direct rainfall depth in mm");
 				const prior = previous[id] as typeof initial;
-				const [
-					filmM3,
-					poreM3,
-					infiltratedM3,
-					rechargeM3,
-					evaporatedM3,
-					saturation,
-				] = soilStep(
-					new Float64Array([
-						areaM2,
-						depthM,
-						porosity,
+				return read(
+					[
 						prior.filmM3,
 						prior.poreM3,
-						(rain * areaM2) / 1000,
-						intakeMps,
-						drainMps,
-						evaporationMps * areaM2 * dt,
-						dt,
-					]),
+						prior.rechargeM3,
+						prior.evaporatedM3,
+						prior.infiltratedM3,
+					],
+					rain,
+					dt,
 				);
-				return {
-					filmM3,
-					poreM3,
-					saturation,
-					rechargeM3: prior.rechargeM3 + rechargeM3,
-					evaporatedM3: prior.evaporatedM3 + evaporatedM3,
-					infiltratedM3: prior.infiltratedM3 + infiltratedM3,
-				};
 			},
 		}),
 	};
+}
+
+/** Film depth (m), saturation and water surface (m) for (bed, film, pore) cells. */
+export function wetness(
+	pitchM: number,
+	depthM: number,
+	porosity: number,
+	cells: readonly number[],
+) {
+	const [filmM, saturation, ...rows] = wetnessRow(
+		pitchM,
+		depthM,
+		porosity,
+		cells,
+	);
+	return { filmM, saturation, rows };
 }
 
 /** Bare square cells with a common vertical datum and a one-way lake boundary. */
@@ -839,6 +828,7 @@ export function hillside(options: {
 		const { seed, receiver: id, budget, xM, zM, widthM, lengthM } = receiver;
 		numbers(seed, id, budget, xM, zM, widthM, lengthM);
 		requireValue(
+			// host input: the declared receiver must match the declared lake.
 			widthM * lengthM === lakeAreaM2 &&
 				widthM > 0 &&
 				lengthM > 0 &&
@@ -879,25 +869,92 @@ export function hillside(options: {
 			incomingRain: { speedMps, equivalentDrops, downwardKgMps, energyJ },
 		};
 	}
+	const count = bedM.length;
+	type Lake = {
+		volumeM3: number;
+		surfaceM: number;
+		saturation: number;
+		filmM3: number;
+		outletM3: number;
+		rechargeM3: number;
+		evaporatedM3: number;
+		exportedKg?: number;
+		detachedKg?: number;
+		depositedKg?: number;
+		cells: number[];
+		masses?: number[];
+	};
+	function read(prior: Partial<Lake>, rainMm: number, seconds: number) {
+		const out = Array.from(
+			hillsideStep(
+				lakeBedM,
+				lakeAreaM2,
+				prior.volumeM3!,
+				rainMm,
+				prior.rechargeM3 ?? 0,
+				prior.evaporatedM3 ?? 0,
+				prior.exportedKg ?? 0,
+				prior.detachedKg ?? 0,
+				prior.depositedKg ?? 0,
+				material
+					? [
+							1,
+							material.criticalPa,
+							material.erodibilitySpM,
+							material.densityKgM3,
+							material.capacityKgM3,
+						]
+					: [0, 0, 0, 0, 0],
+				columns,
+				pitchM,
+				seconds,
+				roughness,
+				depthM,
+				porosity,
+				intakeMps,
+				drainMps,
+				evaporationMps,
+				prior.cells!,
+				prior.masses ?? [],
+			),
+		);
+		const [volumeM3, surfaceM, saturation, filmM3, outletM3] = out;
+		const [rechargeM3, evaporatedM3, exportedKg, detachedKg, depositedKg] =
+			out.slice(5);
+		const directM3 = out[10];
+		const lake: Lake = {
+			...(material && {
+				masses: out.slice(11 + 3 * count),
+				exportedKg,
+				detachedKg,
+				depositedKg,
+			}),
+			cells: out.slice(11, 11 + 3 * count),
+			volumeM3,
+			surfaceM,
+			saturation,
+			filmM3,
+			outletM3,
+			rechargeM3,
+			evaporatedM3,
+		};
+		return { lake, directM3 };
+	}
 	const initial = {
 		...incoming(0),
 		...(receiver && { arrivals: [0, 0] }),
-		...(material && {
-			masses: bedM.flatMap(() => [material.availableKgPerCell, 0]),
-			exportedKg: 0,
-			detachedKg: 0,
-			depositedKg: 0,
-		}),
-		cells: bedM.flatMap((z) => [z, 0, 0]),
-		volumeM3: initialLakeM3,
-		surfaceM: lakeBedM + initialLakeM3 / lakeAreaM2,
-		saturation: 0,
-		filmM3: 0,
-		outletM3: 0,
-		rechargeM3: 0,
-		evaporatedM3: 0,
+		...read(
+			{
+				volumeM3: initialLakeM3,
+				cells: bedM.flatMap((z) => [z, 0, 0]),
+				masses: material
+					? bedM.flatMap(() => [material.availableKgPerCell, 0])
+					: [],
+			},
+			0,
+			0,
+		).lake,
 	};
-	numbers(initial.surfaceM);
 	return {
 		id,
 		revision: material ? "erosion-v1" : "hillside-v1",
@@ -909,111 +966,42 @@ export function hillside(options: {
 				const rainMm = commands[0];
 				if (commands.length !== 1 || typeof rainMm !== "number")
 					throw RangeError("Expected a single rainfall depth");
-				const prior = previous[id] as typeof initial;
-				const data = new Float64Array(11 + prior.cells.length);
-				data.set([
-					columns,
-					pitchM,
+				const { lake, directM3 } = read(
+					previous[id] as typeof initial,
+					rainMm,
 					dt,
-					roughness,
-					prior.surfaceM,
-					rainMm / 1000,
-					depthM,
-					porosity,
-					intakeMps,
-					drainMps,
-					evaporationMps,
-				]);
-				data.set(prior.cells, 11);
-				let result: Float64Array;
-				let sediment = {};
-				if (material) {
-					const packed = new Float64Array(15 + 5 * bedM.length);
-					packed.set([
-						material.criticalPa,
-						material.erodibilitySpM,
-						material.densityKgM3,
-						material.capacityKgM3,
-					]);
-					packed.set(data.subarray(0, 11), 4);
-					for (let i = 0; i < bedM.length; i++) {
-						packed.set(data.subarray(11 + 3 * i, 14 + 3 * i), 15 + 5 * i);
-						packed[18 + 5 * i] = prior.masses![2 * i];
-						packed[19 + 5 * i] = prior.masses![2 * i + 1];
-					}
-					const out = erosionStep(packed);
-					const offset = 4 + prior.cells.length;
-					result = out.subarray(0, offset);
-					sediment = {
-						masses: Array.from(out.subarray(offset + 3)),
-						exportedKg: prior.exportedKg! + out[offset],
-						detachedKg: prior.detachedKg! + out[offset + 1],
-						depositedKg: prior.depositedKg! + out[offset + 2],
-					};
-				} else result = runoffStep(data);
-				const [outletM3, recharge, evaporation, saturation] = result;
-				const [volumeM3] = storageBalance(
-					new Float64Array([
-						lakeAreaM2,
-						prior.volumeM3,
-						rainMm,
-						outletM3,
-						0,
-						0,
-						0,
-					]),
 				);
-				const surfaceM = lakeBedM + volumeM3 / lakeAreaM2;
-				let samples = {};
-				if (receiver) {
-					// The outlet is already in storage. Only direct precipitation produces arrivals.
-					const [direct] = storageBalance(
-						new Float64Array([lakeAreaM2, 0, rainMm, 0, 0, 0, 0]),
-					);
-					const {
-						seed,
-						receiver: id,
-						budget,
-						xM,
-						zM,
-						widthM,
-						lengthM,
-					} = receiver;
-					samples = {
-						...incoming(direct),
-						arrivals: Array.from(
-							rainArrivals(
-								new Float64Array([
-									seed,
-									id,
-									tick,
-									dt,
-									xM,
-									zM,
-									widthM,
-									lengthM,
-									surfaceM,
-									direct,
-									budget,
-								]),
-							),
-						),
-					};
-				}
-				const cells = Array.from(result.subarray(4));
-				let filmM3 = 0;
-				for (let i = 1; i < cells.length; i += 3) filmM3 += cells[i];
+				if (!receiver) return lake;
+				// The outlet is already in storage. Only direct precipitation produces arrivals.
+				const {
+					seed,
+					receiver: target,
+					budget,
+					xM,
+					zM,
+					widthM,
+					lengthM,
+				} = receiver;
 				return {
-					...sediment,
-					...samples,
-					cells,
-					volumeM3,
-					surfaceM,
-					saturation,
-					filmM3,
-					outletM3,
-					rechargeM3: prior.rechargeM3 + recharge,
-					evaporatedM3: prior.evaporatedM3 + evaporation,
+					...lake,
+					...incoming(directM3),
+					arrivals: Array.from(
+						rainArrivals(
+							new Float64Array([
+								seed,
+								target,
+								tick,
+								dt,
+								xM,
+								zM,
+								widthM,
+								lengthM,
+								lake.surfaceM,
+								directM3,
+								budget,
+							]),
+						),
+					),
 				};
 			},
 		}),
@@ -1184,7 +1172,9 @@ export function fieldTiles(
 				const packed = new Float64Array(6 + 2 * side * side);
 				packed.set([kx, kz, mean, sd, a, b]);
 				for (let i = 0; i < side * side; i++) {
+					// host input: sample positions.
 					packed[6 + 2 * i] = (x * side + (i % side)) * pitchM;
+					// host input: sample positions.
 					packed[7 + 2 * i] = (z * side + Math.floor(i / side)) * pitchM;
 				}
 				data = sampleField(packed);

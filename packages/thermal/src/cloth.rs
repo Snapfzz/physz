@@ -729,6 +729,9 @@ impl Cloth {
     pub fn report(&self) -> Report {
         self.state.report
     }
+    pub fn wet_kg(&self) -> f64 {
+        self.mesh.dry + self.state.water[0]
+    }
     /// Dry kg, water[6], then the report in field order.
     pub fn summary(&self) -> [f64; 19] {
         let [a, b, c, d, e, f] = self.state.water;

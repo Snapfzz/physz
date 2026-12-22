@@ -95,7 +95,7 @@ try {
 				await page.evaluate(() => {
 					for (let i = 0; i < 30; i++) document.getElementById("step")?.click();
 				});
-				assert.equal(await page.innerText("#tick"), "TICK 30");
+				assert.equal(await page.textContent("#tick"), "TICK 30");
 				assert.match(await page.innerText("#status"), /Pin error 0\.00 mm/);
 			} else {
 				await page.click("#" + scene);
@@ -103,14 +103,19 @@ try {
 			}
 			const file = dir + "/" + scene + "-" + width;
 			const article = page.locator("article");
-			const first = await article.screenshot({ path: file + ".png" });
+			// Panels lie over the scene and their text can antialias differently.
+			// Compare scene pixels without them and the readings as text.
+			const style = ".plate{visibility:hidden}";
+			const first = await article.screenshot({ path: file + ".png", style });
+			const readings = await page.textContent("header");
 			if (cloth) {
 				await page.click("#replay");
 				await page.waitForFunction(
 					() => document.querySelector("#tick")?.textContent === "TICK 30",
 				);
 			} else await page.click("#reset");
-			const repeat = await article.screenshot();
+			const repeat = await article.screenshot({ style });
+			assert.equal(await page.textContent("header"), readings);
 			assert.ok(first.equals(repeat), "Different pixels on repeat: " + scene);
 			const renderer = await page.evaluate(() => {
 				const gl = document.querySelector("canvas")!.getContext("webgl2")!;

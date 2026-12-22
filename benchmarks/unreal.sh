@@ -24,6 +24,9 @@ cp benchmarks/UnrealPlayer.cpp "$private/PhysZ.cpp"
     echo 'static constexpr double PhysZClothFixture[] = {'
     awk '{k = index("patt pose summ posi", substr($1,1,4)); printf "%d,%d,", (k-1)/5, NF-1; for(i=2;i<=NF;i++) printf "%s,", $i; print ""}' benchmarks/fixtures/cloth-world-v1.txt
     echo '};'
+    echo 'static constexpr double PhysZ_storage[] = {'
+    awk -F= '{n=split($1,a," "); m=split($2,b," "); printf "%d,%d,", index("basmelpathil",substr(a[1],1,3))/3, n-1; for(i=2;i<=n;i++) printf "%s,",a[i]; printf "%d,",m; for(i=1;i<=m;i++) printf "%s,",b[i]; print ""}' benchmarks/fixtures/storage-world-v1.txt | sed s/NaN/NAN/g
+    echo '};'
     for name in waves ripple runoff erosion; do
         echo "static constexpr double PhysZ_${name}[] = {"
         head -1 "benchmarks/fixtures/$name-v1.txt" | tr -s ' ' ','

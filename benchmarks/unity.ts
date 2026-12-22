@@ -38,7 +38,14 @@ stage("packages/unity/SuspendedBag.cs", "SuspendedBag.cs");
 stage("packages/unity/ThermalWorld.cs", "ThermalWorld.cs");
 for (const file of ["ClothWorld", "SphereShot", "Surfaces"])
 	stage(`packages/unity/${file}.cs`, `${file}.cs`);
-for (const file of ["cloth-world", "waves", "ripple", "runoff", "erosion"])
+for (const file of [
+	"cloth-world",
+	"waves",
+	"ripple",
+	"runoff",
+	"erosion",
+	"storage-world",
+])
 	stage(`benchmarks/fixtures/${file}-v1.txt`, `Resources/${file}-v1.txt`);
 stage("benchmarks/unity/BuildCheck.cs", "Editor/BuildCheck.cs");
 stage("benchmarks/unity/PlayerCheck.cs", "PlayerCheck.cs");

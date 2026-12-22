@@ -1,4 +1,5 @@
 import { assessScene, type SceneFact, type SceneRequest } from "./scene.js";
+import { judgeSound, soundConditions } from "./shared.js";
 
 export type Moment = {
 	world: string;
@@ -127,12 +128,17 @@ export function assessCrossing(
 	};
 }
 
-const soundConditions = {
-	excitation: ["movingAir", "looseLeaves", "agitation"],
-	propagation: ["airPath", "sourceActive"],
-	hearing: ["airPath", "sourceActive", "audibleAtListener"],
-} as const;
-type Condition = (typeof soundConditions)[keyof typeof soundConditions][number];
+/** Bit order and model codes shared with core/src/assess.rs. */
+const conditions = [
+	"movingAir",
+	"looseLeaves",
+	"agitation",
+	"airPath",
+	"sourceActive",
+	"audibleAtListener",
+] as const;
+const soundModels = ["excitation", "propagation", "hearing"] as const;
+type Condition = (typeof conditions)[number];
 export interface SoundRequest {
 	claimId: string;
 	scope: string;
@@ -159,11 +165,11 @@ export function assessSound(r: SoundRequest) {
 		!Array.isArray(r.evidence)
 	)
 		throw TypeError("Invalid sound claim");
-	const needed: readonly Condition[] = Object.hasOwn(soundConditions, r.model)
-		? soundConditions[r.model]
-		: [];
+	const rule = soundModels.indexOf(r.model);
+	const needed = rule < 0 ? 0 : soundConditions(rule);
 	const ids = new Set<string>();
-	const inputs = new Map<Condition, Set<boolean>>();
+	let yes = 0,
+		no = 0;
 	const evidenceIds: string[] = [],
 		assumptions: string[] = [];
 	for (const fact of r.evidence) {
@@ -171,17 +177,17 @@ export function assessSound(r: SoundRequest) {
 			typeof fact.id !== "string" ||
 			!fact.id.trim() ||
 			ids.has(fact.id) ||
-			!Object.values(soundConditions).flat().includes(fact.condition) ||
+			!conditions.includes(fact.condition) ||
 			(fact.value !== null && typeof fact.value !== "boolean") ||
 			(fact.assumed !== undefined && typeof fact.assumed !== "boolean")
 		)
 			throw TypeError("Invalid sound evidence");
 		ids.add(fact.id);
-		if (fact.value === null || !needed.includes(fact.condition)) continue;
+		const bit = 1 << conditions.indexOf(fact.condition);
+		if (fact.value === null || !(needed & bit)) continue;
 		(fact.assumed ? assumptions : evidenceIds).push(fact.id);
-		const values = inputs.get(fact.condition) ?? new Set<boolean>();
-		values.add(fact.value);
-		inputs.set(fact.condition, values);
+		if (fact.value) yes |= bit;
+		else no |= bit;
 	}
 	const base = {
 		claimId: r.claimId,
@@ -204,17 +210,17 @@ export function assessSound(r: SoundRequest) {
 			missing,
 		};
 	}
-	if (!needed.length || r.version !== 1)
-		return decide("unsupported", "unknown_rule");
-	const conflicts = needed.filter((k) => inputs.get(k)?.size === 2);
-	if (conflicts.length)
-		return decide("insufficient_evidence", "conflict", conflicts);
-	const excluded = needed.find((k) => inputs.get(k)?.has(false));
-	if (excluded) return decide("contradicted", "excluded_" + excluded);
-	const missing = needed.filter((k) => !inputs.has(k));
-	return missing.length
-		? decide("insufficient_evidence", "missing_conditions", missing)
-		: decide("plausible", "conditions_met");
+	const judged = r.version === 1 ? judgeSound(rule, yes, no) : undefined;
+	if (!judged) return decide("unsupported", "unknown_rule");
+	const [code, mask] = judged;
+	const named = conditions.filter((_, i) => mask & (1 << i));
+	if (code === 0) return decide("plausible", "conditions_met");
+	if (code === 1) return decide("contradicted", "excluded_" + named[0]);
+	return decide(
+		"insufficient_evidence",
+		code === 2 ? "conflict" : "missing_conditions",
+		named,
+	);
 }
 
 export type Claim = SceneRequest | SoundRequest;

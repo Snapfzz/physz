@@ -2,6 +2,8 @@
 import {
 	body_force,
 	initSync,
+	material as materialValues,
+	profile_gravity,
 	SphereFlight,
 	ThermalWorld,
 	thermal_sample,
@@ -237,6 +239,16 @@ function submitLoads(
 	);
 	body.apply(force, impulse);
 }
+/** Rust reports rejected input as text. Hosts expect a RangeError. */
+function ranged<T>(run: () => T) {
+	try {
+		return run();
+	} catch (error) {
+		throw typeof error === "string" ? RangeError(error) : error;
+	}
+}
+const bytesOf = (key: string) => new TextEncoder().encode(key);
+
 function launchSphere({
 	angleDegrees,
 	impulseNs,
@@ -258,9 +270,6 @@ function launchSphere({
 	friction: number;
 	rolling: number;
 }) {
-	if (!Number.isFinite(angleDegrees) || angleDegrees < 0 || angleDegrees > 90)
-		throw RangeError("Invalid launch angle");
-	const angle = (angleDegrees * Math.PI) / 180;
 	const params = [
 		gravity,
 		restitution,
@@ -269,49 +278,32 @@ function launchSphere({
 		massKg,
 		radiusM,
 		heightM,
-		Math.cos(angle),
-		Math.sin(angle),
+		angleDegrees,
 		impulseNs,
 	];
-	if (!params.every(Number.isFinite)) throw RangeError("Invalid parameters");
-	const raw = SphereFlight.launch(new Float64Array(params));
-	let remainder = 0;
+	const raw = ranged(() => SphereFlight.aim(new Float64Array(params)));
+	function advance(seconds: number, imprintM = 0) {
+		const [x, , rotationZ, vx, vy, spin, first, impacts, theory, speed, rest] =
+			ranged(() => raw.elapse(seconds));
+		return {
+			x,
+			y: raw.center(imprintM),
+			rotationZ,
+			vx,
+			vy,
+			spin,
+			firstContact: first < 0 ? null : first,
+			impacts,
+			theory,
+			speed,
+			resting: rest === 1,
+		};
+	}
 	return {
 		sandDepth: (stopping: number) => raw.sand_depth(stopping),
 		sandOffset: (depth: number, x: number, z: number) =>
 			raw.sand_offset(depth, x, z),
-		advance(seconds: number) {
-			if (!Number.isFinite(seconds) || seconds < 0 || seconds > 1)
-				throw RangeError("Expected 0–1 seconds");
-			const ticks = seconds * 120 + remainder;
-			const [
-				x,
-				h,
-				rotationZ,
-				vx,
-				vy,
-				spin,
-				first,
-				impacts,
-				theory,
-				speed,
-				rest,
-			] = raw.advance(Math.floor(ticks));
-			remainder = ticks - Math.floor(ticks);
-			return {
-				x,
-				y: h + radiusM,
-				rotationZ,
-				vx,
-				vy,
-				spin,
-				firstContact: first < 0 ? null : first,
-				impacts,
-				theory,
-				speed,
-				resting: rest === 1,
-			};
-		},
+		advance,
 		dispose() {
 			raw.free();
 		},
@@ -330,20 +322,27 @@ function launchOnSand(
 		stoppingMps2: number;
 	},
 ) {
-	const stopping = material?.stoppingMps2 ?? (loose ? 1400 : 3900);
+	if (typeof loose !== "boolean") throw TypeError("Expected sand setting");
+	const profile = materialValues(bytesOf(loose ? "loose@1" : "packed@1"))!;
+	const {
+		restitution = profile[0],
+		friction = profile[1],
+		rolling = profile[2],
+		stoppingMps2: stopping = profile[3],
+	} = material ?? {};
 	if (!Number.isFinite(stopping) || stopping <= 0)
 		throw RangeError("Invalid stopping acceleration");
-	if (typeof loose !== "boolean") throw TypeError("Expected sand setting");
+	const [massKg, radiusM, heightM] = materialValues(bytesOf("shot-put@1"))!;
 	const shot = launchSphere({
 		angleDegrees,
 		impulseNs,
-		massKg: 7.26,
-		radiusM: 0.06,
-		heightM: 1.9,
-		gravity: 9.81,
-		restitution: material?.restitution ?? (loose ? 0.09 : 0.28),
-		friction: material?.friction ?? (loose ? 0.84 : 0.58),
-		rolling: material?.rolling ?? (loose ? 1.15 : 0.56),
+		massKg,
+		radiusM,
+		heightM,
+		gravity: -profile_gravity(bytesOf("earth-vacuum@1"))!,
+		restitution,
+		friction,
+		rolling,
 	});
 	const depth = shot.sandDepth(stopping);
 	const imprint = (x: number, z: number) => shot.sandOffset(depth, x, z);
@@ -351,12 +350,8 @@ function launchOnSand(
 		dispose: shot.dispose,
 		imprint,
 		advance(dt: number) {
-			const p = shot.advance(dt);
-			return {
-				...p,
-				y: p.y + imprint(p.x, 0),
-				depth: p.firstContact === null ? 0 : depth,
-			};
+			const p = shot.advance(dt, depth);
+			return { ...p, depth: p.firstContact === null ? 0 : depth };
 		},
 	};
 }

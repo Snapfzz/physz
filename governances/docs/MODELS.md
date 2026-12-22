@@ -29,8 +29,8 @@ current index. Keep previous evidence in the register and Git history.
 | Radiation | core/src/solar.rs | failed | 2027-Q1 | F84 summer field bias remains outside limits |
 | Thermal | thermal/src/lib.rs thermal/src/preset.rs sdk/preset.ts | failed | 2026-Q4 | F02 relaxation checked, F41 v1 upper interval failed, v2 property checks passed, preset calibration still due |
 | Fabric | core/src/fabric.rs thermal/src/cloth.rs sdk/cloth.ts | gap | 2026-Q4 | Measured stretch, drape and contact |
-| Environment | core/src/arrivals.rs core/src/field.rs core/src/storage.rs core/src/waves.rs sdk/environment.ts | gap | 2026-Q4 | Audit wind forcing, slope spectra and material assumptions |
-| Evidence | sdk/evidence.ts sdk/scene.ts | gap | 2026-Q4 | Independent labels for crossing and sound judgments |
+| Environment | core/src/arrivals.rs core/src/field.rs core/src/storage.rs core/src/waves.rs core/src/weather.rs sdk/environment.ts | gap | 2026-Q4 | Audit wind forcing, slope spectra and material assumptions |
+| Evidence | core/src/assess.rs sdk/evidence.ts sdk/scene.ts | gap | 2026-Q4 | Independent labels for crossing and sound judgments |
 | Runtime | core/src/observation.rs core/src/lib.rs core/src/clock.rs core/src/modules.rs core/src/pipeline.rs core/src/registry.rs core/src/timeline.rs | infrastructure | 2027-Q1 | Check timing and execution order when models change |
 | Bindings | bag/src/lib.rs native/src/lib.rs supports/src/lib.rs replay/src/input.rs replay/src/lib.rs replay/src/main.rs replay/src/world.rs | infrastructure | 2027-Q1 | Trace each conversion to its model and check parity |
 | SDK | sdk/application.ts sdk/bag.ts sdk/shared.ts sdk/bindings.ts sdk/build.ts sdk/index.ts sdk/notices.ts sdk/runtime.ts sdk/supports.ts sdk/systems.ts sdk/world.ts | infrastructure | 2027-Q1 | Audit orchestration and units with the relevant model |

@@ -38,6 +38,14 @@ pub fn valid_sand(restitution: f64, friction: f64, rolling: f64, stopping: f64) 
     valid_contact(restitution, friction, rolling) && positive(stopping)
 }
 
+/// Unit launch direction from an elevation angle, 0 to 90 degrees.
+pub fn aim(degrees: f64) -> Option<[f64; 2]> {
+    let angle = degrees * std::f64::consts::PI / 180.;
+    (0.0..=90.)
+        .contains(&degrees)
+        .then(|| [angle.cos(), angle.sin()])
+}
+
 impl Projectile {
     pub fn launch(
         hz: NonZeroU32,
@@ -101,6 +109,11 @@ impl Projectile {
             return Some(0.);
         }
         Some(depth * (0.16 * q - 1.) * (-0.65 * q).exp())
+    }
+
+    /// Sphere center above the undisturbed plane, resting in its own imprint.
+    pub fn center(&self, depth: f64) -> Option<f64> {
+        Some(self.clearance + self.radius + self.sand_offset(depth, self.x, 0.)?)
     }
 
     pub fn resting(&self) -> bool {

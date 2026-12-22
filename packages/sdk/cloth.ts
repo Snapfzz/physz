@@ -1,16 +1,18 @@
 import type { Plugin, Value } from "./application.js";
-import { clothExposure, clothMoisture, createClothWorld } from "./shared.js";
+import {
+	clothExposure,
+	clothMoisture,
+	createClothWorld,
+	fabricValues,
+	profileGravity,
+} from "./shared.js";
 
 type Vec = [number, number, number];
 export type Fabric = "cotton" | "silk" | "denim" | "leather";
-const profiles = {
-	cotton: [0.18, 0.84, 0.5, 0.09, 1.4, 0.4, 0.65],
-	silk: [0.08, 0.72, 0.42, 0.035, 0.9, 0.24, 0.3],
-	denim: [0.42, 0.92, 0.7, 0.22, 1.8, 0.52, 0.8],
-	leather: [0.8, 0.96, 0.76, 0.38, 2.1, 0.61, 0.18],
-} as const;
+/** Order fixes the fabric index shared with Rust. */
+const fabrics = ["cotton", "silk", "denim", "leather"];
 export function fabricProfile(fabric: Fabric) {
-	valid(Object.hasOwn(profiles, fabric));
+	valid(fabrics.includes(fabric));
 	const [
 		kgPerM2,
 		stretch,
@@ -19,7 +21,7 @@ export function fabricProfile(fabric: Fabric) {
 		dampingPerS,
 		friction,
 		capacityKgPerKg,
-	] = profiles[fabric];
+	] = fabricValues(fabrics.indexOf(fabric));
 	return {
 		fabric,
 		revision: 1,
@@ -140,6 +142,7 @@ export function panel(
 	for (let j = 0; j < rows; j++)
 		for (let i = 0; i < cols; i++) {
 			const n = positions.length;
+			// host input: rest layout of a rectangular panel.
 			positions.push([(i - (cols - 1) / 2) * spacingM, 1.6 - j * spacingM, 0]);
 			if (i && j)
 				triangles.push([n - cols - 1, n - 1, n - cols], [n - cols, n - 1, n]);
@@ -150,7 +153,7 @@ export function panel(
 		fabric,
 		pins: [0, cols - 1],
 		seams: [],
-		gravityMps2: 9.81,
+		gravityMps2: -profileGravity(new TextEncoder().encode("earth-vacuum@1"))!,
 		thicknessM: 0.01,
 		substeps: 3,
 	};
@@ -185,7 +188,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	valid(
 		(spec.measureSelfSurface === undefined ||
 			typeof spec.measureSelfSurface === "boolean") &&
-			Object.hasOwn(profiles, fabric) &&
+			fabrics.includes(fabric) &&
 			positions.length <= 4225 &&
 			triangles.length <= 8192 &&
 			seams.every((pair) => pair.length === 2),
@@ -193,7 +196,7 @@ export function fabricSystem(input: Pattern): Plugin {
 	positions.forEach(vec);
 	triangles.forEach(vec);
 	const pattern = pack(
-		...profiles[fabric],
+		...fabricValues(fabrics.indexOf(fabric)),
 		spec.gravityMps2,
 		spec.thicknessM,
 		spec.substeps,
@@ -276,7 +279,7 @@ export function fabricSystem(input: Pattern): Plugin {
 						temperatureC,
 						unusedJ,
 					},
-					wetKg: dryKg + retainedKg,
+					wetKg: world.wet_kg(),
 					maxStrain,
 					pinErrorM,
 					seamGapM,

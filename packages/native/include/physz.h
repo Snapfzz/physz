@@ -114,6 +114,8 @@ PhysZStatus physz_v1_ledger_destroy(PhysZHandle id);
    (rad/s), first contact x (-1 before impact), impact count, theoretical
    range, launch speed, resting flag. Zero ticks reads the current snapshot. */
 PhysZStatus physz_v1_shot_create(const double input[10], PhysZHandle *out);
+/* Same launch with one elevation angle in degrees, 0 to 90, before the impulse. */
+PhysZStatus physz_v1_shot_aim(const double input[9], PhysZHandle *out);
 PhysZStatus physz_v1_shot_advance(PhysZHandle id, uint32_t ticks, double out[11]);
 /* Cache depth in metres before first impact using positive stopping acceleration
    (m/s^2). The signed offset in metres is zero before impact, then centered
@@ -121,6 +123,8 @@ PhysZStatus physz_v1_shot_advance(PhysZHandle id, uint32_t ticks, double out[11]
    Both queries preserve the trajectory and leave output unchanged on error. */
 PhysZStatus physz_v1_shot_depth(PhysZHandle id, double stopping, double *out);
 PhysZStatus physz_v1_shot_offset(PhysZHandle id, double depth, double x, double z, double *out);
+/* Sphere centre above the undisturbed plane, lowered by its own imprint. */
+PhysZStatus physz_v1_shot_center(PhysZHandle id, double depth, double *out);
 PhysZStatus physz_v1_shot_destroy(PhysZHandle id);
 /* Suspended bag. Mass 15..100 kg, spring (0,10000] /s^2, damping (0,200] /s.
    Strike impulse (0,60] N s, height 0.92..1.48 m below pivot, offset +/-0.09 m.
@@ -297,6 +301,45 @@ PhysZStatus physz_v1_runoff(const double *input, uint32_t length, double *out, u
    limit kg/m³. Append bed and suspended kg to each input cell. Output runoff
    plus exported, detached, deposited kg and N (bed, suspended) kg pairs. */
 PhysZStatus physz_v1_erosion(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Bed (m) and observed final volume (m3), NaN when unknown, then the seven
+   storage_balance inputs. Output final volume, change, surface elevation, residual. */
+PhysZStatus physz_v1_basin(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Melting point only: water, snow, ice (kg), heat (J), fusion heat (J/kg).
+   Output the three masses and unused heat. */
+PhysZStatus physz_v1_melt(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Bare patch, one tick: area, depth, porosity, intake, drain, evaporation rates,
+   film, pore, recharge, evaporated, infiltrated m3, rain mm, seconds. Output film,
+   pore, saturation and the three totals. Zero seconds reads the state. */
+PhysZStatus physz_v1_patch(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Slope into a lake, one tick: lake bed, area, volume, rain mm, recharge and
+   evaporated m3, exported, detached and deposited kg, sediment flag, critical Pa,
+   erodibility, bulk density, capacity, then columns, pitch, seconds, Manning n,
+   depth, porosity, intake, drain, evaporation. Then all (bed, film, pore) triples and,
+   with sediment, all (bed, suspended) kg pairs. Output lake volume, surface,
+   saturation, film, outlet, the five totals, direct rain m3, then the same cells. */
+PhysZStatus physz_v1_hillside(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Period start and end s, then (kind, value, start, end) rows for one place.
+   Rainfall kinds: 0 mm/h, 1 total mm. Output depth mm, NaN with gaps, then used rows. */
+PhysZStatus physz_v1_rainfall(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Same layout. Kinds: 0 wind m/s, 1 origin deg, 2 temperature C, 3 humidity %,
+   4 visibility m. Output value or NaN, conflict, gap count, gaps, then
+   (row, start, end) for each used row. */
+PhysZStatus physz_v1_resolve_weather(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Two probabilities then temperatures C. Output both linear-rank quantiles. */
+PhysZStatus physz_v1_quantiles(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Closed interval. Returns 1 inside, 0 outside, -1 invalid. */
+int32_t physz_v1_within(double value, double low, double high);
+/* Tolerance m, then (0 water or 1 bank, low, high) rows. Output verdict: 0 above,
+   1 at or below, 2 conflict, 3 missing, 4 uncertain, then a mask of quantities. */
+PhysZStatus physz_v1_overtopping(const double *input, uint32_t length, uint32_t out[2]);
+/* Model 0 excitation, 1 propagation, 2 hearing. Masks of conditions seen true and
+   false: moving air, loose leaves, agitation, air path, active source, audible.
+   Output verdict: 0 met, 1 excluded, 2 conflict, 3 missing, then a condition mask. */
+PhysZStatus physz_v1_sound(uint32_t model, uint32_t yes, uint32_t no, uint32_t out[2]);
+/* Exact revision without its terminator: loose@1, packed@1 (restitution, friction,
+   rolling, stopping m/s2), leather@1 (spring, damping), shot-put@1 (kg, radius,
+   release height). Illustrative values, not measured materials. */
+PhysZStatus physz_v1_material(const uint8_t *profile, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Same input. Per mode: h, v, initial and final J/m², work and signed remainder J/m². */

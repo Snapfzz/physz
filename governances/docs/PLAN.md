@@ -20,7 +20,7 @@ The NestJS analogy is inversion of control. The application chooses the rules an
 
 **Integration checkpoint · F56 and F58.** The [contact and heat example](GETTING-STARTED.md#drive-heat-transfer-from-contact) connects a Rust sphere query to a Rust thermal pair through the SDK. Replacing geometry with recorded observations preserves the host loop. The [six-tick comparison](../../benchmarks/fixtures/contact-heat-v1.txt) covers separation, tangency, overlap and reconnection. A thermal failure leaves the previous frame and temperatures intact. Chromium renders the same committed states and events as headless execution at controlled 30, 60 and 120 Hz.
 
-**Remaining integration work.** The SDK and the [C host](../../benchmarks/native.c) commit ticks through the same [Rust pipeline](../../packages/core/src/pipeline.rs). Hosts still stage payloads. The elapsed clock state and most cloth physics remain in TypeScript. After a late failure the SDK rebuilds private solvers from the recording, so recovery cost grows with elapsed ticks. Run the scenario in packaged engine players. Keep this example separate from Alpine Valley, where the [viewer](../../packages/playground/viewer.ts) and headless runner share one [simulation](../../packages/playground/world.ts) but several domains still advance independently. See the [checklist](FOUNDATIONS.md#runtime-and-playground--app-4-and-lab-7).
+**Remaining integration work.** The SDK and the [C host](../../benchmarks/native.c) commit ticks through the same [Rust pipeline](../../packages/core/src/pipeline.rs). Hosts still stage payloads. Clock, cloth, soil, weather intervals and verdicts run in Rust. The SDK packs inputs and holds state between calls. After a late failure the SDK rebuilds private solvers from the recording, so recovery cost grows with elapsed ticks. Run the scenario in packaged engine players. Keep this example separate from Alpine Valley, where the [viewer](../../packages/playground/viewer.ts) and headless runner share one [simulation](../../packages/playground/world.ts) but several domains still advance independently. See the [checklist](FOUNDATIONS.md#runtime-and-playground--app-4-and-lab-7).
 
 - **Define a world.** Compose parameterized modules and versioned material profiles. Declare units, boundary conditions, model limits and any fictional laws. Changing a law creates a distinct, reproducible profile.
 - **Run a world.** Advance in real time, step through an experiment, or replay a recorded workload in a headless process. Independent worlds can use different clocks, providers and laws without sharing mutable state.
@@ -285,7 +285,7 @@ Apply [ADR-005](../adrs/ADR-005-rust-ownership.md) to every shared capability. E
 
 1. F66–F68. Move mass, inertia and thermal derivations into Rust. Exercise identical valid and invalid inputs through Rust, WASM and C.
 2. F55–F62 and F69–F70. Reuse Rust clock and module resolution. Move authoritative state, transactions, scheduling and replay behind the bindings.
-3. F27–F40, F47–F54 and F71–F73. Move shared rules and solvers into Rust by domain. Preserve independent reference cases and host-owned evidence selection. F27–F31 and F33–F40 have not started.
+3. F27–F40, F47–F54 and F71–F73. Move shared rules and solvers into Rust by domain. Preserve independent reference cases and host-owned evidence selection. F27–F31 and F33–F40 now have Rust owners in [storage](../../packages/core/src/storage.rs), [weather](../../packages/core/src/weather.rs) and [assess](../../packages/core/src/assess.rs). Selecting evidence by name stays in hosts.
 4. F14–F25 and F41–F46. Verify each advertised host against the migrated paths. Remove duplicate production calculations only after matching results and error behavior.
 
 ## Remaining acceptance work
@@ -302,8 +302,8 @@ Checked on 2026-12-22 on gumpbox-dev, macOS arm64, using the [SRS verdict rules]
 | Failed: radiation | F80, F84 | dra173, dra180 and gwn173 exceed the bias limit |
 | Failed: erosion | F96 | Outlet volume, export and peak lowering fail refinement at 60 and 120 Hz |
 | Failed: review | F87 | 15 open groups in the current quarter, none overdue |
-| Unresolved: no Rust owner | F27–F31, F33–F40 | Rules run only in [scene.ts](../../packages/sdk/scene.ts), [evidence.ts](../../packages/sdk/evidence.ts) and [environment.ts](../../packages/sdk/environment.ts). Their local checks pass. C and engine hosts cannot call them. F30 and F31 also need independent labels |
-| Unresolved: cloth | F47–F50, F52–F54 | TypeScript builds constraints and runs the contact loop. Mesh convergence, default cape clipping and calibrated material data remain open |
+| Unresolved: acceptance | F27–F31, F33–F40 | Moved to Rust after 72bbbfd. The same 304 rows pass in Rust, WASM and C. Engine adapters expose the soil and storage rows. F30 and F31 also need independent labels |
+| Unresolved: cloth | F47–F50, F52–F54 | The solver, constraints and contact loop run in Rust, and hosts supply the rest layout. Mesh convergence, default cape clipping and calibrated material data remain open |
 | Unresolved: hosts and review | F16–F17, F25, F46, F88, F90–F92 | Separate consumer hosts and the deployed archive were not rerun. Packaged Unreal, physical GPU, realism review and a stable release are missing |
 | Unresolved: scale and coupling | F75–F79, F81–F83, F86 | Dynamic exchanges, larger than memory runs, impact, the 120 Hz contact budget and field measurements remain open |
 | Unresolved: photorealism | F102–F108 | Alpine Valley was rebuilt with scans on 2026-12-22 and checked only by its implementer. Reference photographs, an independent verdict and physical GPU timing are missing |

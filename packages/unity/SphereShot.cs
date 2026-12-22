@@ -20,6 +20,10 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_shot_create([In] double[] input, out ulong handle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_shot_aim([In] double[] input, out ulong handle);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_shot_center(ulong handle, double depth, out double height);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_shot_advance(ulong handle, uint ticks, out State state);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_shot_depth(ulong handle, double stopping, out double depth);
@@ -45,6 +49,20 @@ namespace Snapfzz.PhysZ
                 clearanceM, directionX, directionY, impulseNs}, out handle));
         }
 
+        SphereShot() {}
+
+        /// The same launch at an elevation angle, 0 to 90 degrees.
+        public static SphereShot Aim(double gravity, double restitution, double friction, double rolling,
+            double massKg, double radiusM, double clearanceM, double degrees, double impulseNs)
+        {
+            Check(physz_negotiate(1, 1, out uint version));
+            if (version != 1) throw new NotSupportedException("Expected PhysZ ABI v1");
+            var shot = new SphereShot();
+            Check(physz_v1_shot_aim(new[] {gravity, restitution, friction, rolling, massKg, radiusM,
+                clearanceM, degrees, impulseNs}, out shot.handle));
+            return shot;
+        }
+
         /// 0..120 ticks of 1/120 s.
         public State Advance(uint ticks)
         {
@@ -56,6 +74,13 @@ namespace Snapfzz.PhysZ
         {
             Check(physz_v1_shot_depth(Live, stoppingMps2, out double depth));
             return depth;
+        }
+
+        /// Sphere centre above the undisturbed plane, lowered by its own imprint.
+        public double CenterM(double depthM)
+        {
+            Check(physz_v1_shot_center(Live, depthM, out double height));
+            return height;
         }
 
         /// Signed height change of the sand at PhysZ x,z.

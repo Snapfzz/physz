@@ -31,6 +31,22 @@ public:
         if (physz_negotiate(1, 1, &selected) != PHYSZ_OK || selected != 1) return PHYSZ_VERSION;
         return physz_v1_shot_create(launch.data(), &handle);
     }
+    // Nine SI values: the direction becomes one elevation angle in degrees.
+    PhysZStatus Aim(const std::array<double, 9>& launch)
+    {
+        if (handle) return PHYSZ_LIMIT;
+        uint32_t selected = 0;
+        if (physz_negotiate(1, 1, &selected) != PHYSZ_OK || selected != 1) return PHYSZ_VERSION;
+        return physz_v1_shot_aim(launch.data(), &handle);
+    }
+    // Sphere centre above the undisturbed plane, lowered by its own imprint.
+    PhysZStatus Center(double depthCm, double& heightCm) const
+    {
+        double height;
+        const auto status = physz_v1_shot_center(handle, depthCm / 100, &height);
+        if (status == PHYSZ_OK) heightCm = 100*height;
+        return status;
+    }
     PhysZStatus Advance(int64_t ticks, ShotState& state)
     {
         if (ticks < 0 || ticks > 120) return PHYSZ_LIMIT;

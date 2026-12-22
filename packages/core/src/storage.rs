@@ -20,6 +20,249 @@ pub fn balance(input: [f64; 7]) -> Option<[f64; 2]> {
     (end.is_finite() && end >= 0.).then_some([end, change])
 }
 
+/// `balance` on a flat bed. Bed elevation and observed final volume, NaN when
+/// unknown, then the seven balance inputs. Output: final volume, change,
+/// surface elevation and residual against the observation.
+pub fn basin(input: [f64; 9]) -> Option<[f64; 4]> {
+    let [bed, observed, flux @ ..] = input;
+    let [end, change] = balance(flux)?;
+    if bed.is_infinite() || observed.is_infinite() || observed < 0. {
+        return None;
+    }
+    let surface = bed + end / flux[0];
+    (!surface.is_infinite()).then_some([end, change, surface, end - observed])
+}
+
+/// Melting point only. Liquid water, snow and ice (kg), supplied heat (J) and
+/// latent heat of fusion (J/kg). Snow melts first. Output: the three masses and
+/// the heat left for the caller.
+pub fn melt(input: [f64; 5]) -> Option<[f64; 4]> {
+    let [water, snow, ice, heat, fusion] = input;
+    if input.iter().any(|v| !v.is_finite())
+        || [water, snow, ice].iter().any(|v| *v < 0.)
+        || fusion <= 0.
+    {
+        return None;
+    }
+    let melted = snow.min((heat / fusion).max(0.));
+    let thawed = (-water).max(ice.min(heat / fusion - melted));
+    let result = [
+        water + (melted + thawed),
+        snow - melted,
+        ice - thawed,
+        heat - (melted + thawed) * fusion,
+    ];
+    result.iter().all(|v| v.is_finite()).then_some(result)
+}
+
+/// One tick of a bare patch. Area, depth, porosity, intake, drainage and
+/// evaporation rates (m/s), film, pore, recharge, evaporated and infiltrated
+/// volumes (m³), rain (mm), seconds. Output: film, pore, saturation and the
+/// three running totals. Zero seconds reads the state.
+pub fn patch(input: [f64; 13]) -> Option<[f64; 6]> {
+    let [
+        area,
+        depth,
+        porosity,
+        intake,
+        drain,
+        evaporation,
+        film,
+        pore,
+        recharge,
+        evaporated,
+        infiltrated,
+        rain,
+        dt,
+    ] = input;
+    let capacity = area * depth * porosity;
+    if input.iter().any(|x| !x.is_finite() || *x < 0.)
+        || area == 0.
+        || depth == 0.
+        || porosity > 1.
+        || !capacity.is_finite()
+        || pore > capacity
+    {
+        return None;
+    }
+    if dt == 0. {
+        let saturation = if capacity > 0. { pore / capacity } else { 0. };
+        return Some([film, pore, saturation, recharge, evaporated, infiltrated]);
+    }
+    let next = soil([
+        area,
+        depth,
+        porosity,
+        film,
+        pore,
+        (rain * area) / 1000.,
+        intake,
+        drain,
+        evaporation * area * dt,
+        dt,
+    ])?;
+    let result = [
+        next[0],
+        next[1],
+        next[5],
+        recharge + next[3],
+        evaporated + next[4],
+        infiltrated + next[2],
+    ];
+    result.iter().all(|v| v.is_finite()).then_some(result)
+}
+
+/// One tick of a slope that drains into a lake. Header: lake bed (m), lake area
+/// (m²), lake volume (m³), rain (mm), recharge and evaporated totals (m³),
+/// exported, detached and deposited totals (kg), sediment flag, critical shear,
+/// erodibility, bulk density, capacity, then columns, pitch, seconds, Manning n,
+/// soil depth, porosity, intake, drainage and evaporation. Cells follow as
+/// (bed, film, pore) triples, then (bed, suspended) kg pairs with sediment.
+/// Output: lake volume, lake surface, saturation, film, outlet, the five totals,
+/// direct rain (m³), then the same cells. Zero seconds reads the state.
+pub fn hillside(input: &[f64]) -> Option<Vec<f64>> {
+    let (
+        &[
+            lake_bed,
+            lake_area,
+            volume,
+            rain,
+            recharge,
+            evaporated,
+            exported,
+            detached,
+            deposited,
+            sediment,
+        ],
+        rest,
+    ) = input.split_first_chunk::<10>()?;
+    let (material, rest) = rest.split_first_chunk::<4>()?;
+    let (
+        &[
+            columns,
+            pitch,
+            dt,
+            manning,
+            depth,
+            porosity,
+            intake,
+            drain,
+            evaporation,
+        ],
+        cells,
+    ) = rest.split_first_chunk::<9>()?;
+    let eroding = sediment == 1.;
+    let stride = if eroding { 5 } else { 3 };
+    if !(eroding || sediment == 0.) || cells.is_empty() || !cells.len().is_multiple_of(stride) {
+        return None;
+    }
+    let count = cells.len() / stride;
+    let (cells, masses) = cells.split_at(3 * count);
+    let still = |volume, rain, inflow| {
+        basin([
+            lake_bed,
+            f64::NAN,
+            lake_area,
+            volume,
+            rain,
+            inflow,
+            0.,
+            0.,
+            0.,
+        ])
+    };
+    let [_, _, stage, _] = still(volume, 0., 0.)?;
+    let mut totals = [recharge, evaporated, exported, detached, deposited];
+    let direct = still(0., rain, 0.)?[0];
+    let mut out = vec![0.; 11];
+    let mut outlet = 0.;
+    let mut saturation = 0.;
+    if dt == 0. {
+        out.extend_from_slice(cells);
+        out.extend_from_slice(masses);
+    } else {
+        let water = [
+            columns,
+            pitch,
+            dt,
+            manning,
+            stage,
+            rain / 1000.,
+            depth,
+            porosity,
+            intake,
+            drain,
+            evaporation,
+        ];
+        let next = if eroding {
+            let mut packed = material.to_vec();
+            packed.extend(water);
+            for (cell, mass) in cells
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .zip(masses.as_chunks::<2>().0)
+            {
+                packed.extend_from_slice(cell);
+                packed.extend_from_slice(mass);
+            }
+            erosion(&packed)?
+        } else {
+            let mut packed = water.to_vec();
+            packed.extend_from_slice(cells);
+            runoff(&packed)?
+        };
+        let (flow, tail) = next.split_at(4 + 3 * count);
+        outlet = flow[0];
+        saturation = flow[3];
+        totals[0] += flow[1];
+        totals[1] += flow[2];
+        out.extend_from_slice(&flow[4..]);
+        if let Some((sums, masses)) = tail.split_first_chunk::<3>() {
+            for (total, sum) in totals[2..].iter_mut().zip(sums) {
+                *total += sum;
+            }
+            out.extend_from_slice(masses);
+        }
+    }
+    let [volume, _, surface, _] = still(volume, rain, outlet)?;
+    let film = out[11..11 + 3 * count].iter().skip(1).step_by(3).sum();
+    out[..5].copy_from_slice(&[volume, surface, saturation, film, outlet]);
+    out[5..10].copy_from_slice(&totals);
+    out[10] = direct;
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+#[test]
+fn storage_world_v1() {
+    for line in include_str!("../../../benchmarks/fixtures/storage-world-v1.txt").lines() {
+        let (call, expected) = line.split_once('=').unwrap();
+        let mut words = call.split_whitespace();
+        let kernel = words.next().unwrap();
+        let input: Vec<f64> = words.map(|v| v.parse().unwrap()).collect();
+        let row = input.as_slice();
+        let actual = match kernel {
+            "basin" => basin(row.try_into().unwrap()).map(Vec::from),
+            "melt" => melt(row.try_into().unwrap()).map(Vec::from),
+            "patch" => patch(row.try_into().unwrap()).map(Vec::from),
+            "hillside" => hillside(row),
+            _ => panic!("{line}"),
+        };
+        let expected: Vec<f64> = expected
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let actual = actual.unwrap_or_default();
+        assert_eq!(actual.len(), expected.len(), "{line}: {actual:?}");
+        for (a, b) in actual.iter().zip(expected) {
+            assert!(
+                (a - b).abs() < 1e-12 || a.is_nan() && b.is_nan(),
+                "{line}: {actual:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn storage_v1() {
     for row in include_str!("../../../benchmarks/fixtures/storage-v1.txt").lines() {

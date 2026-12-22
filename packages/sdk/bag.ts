@@ -5,24 +5,27 @@ initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
 
 export const createBag: (
 	mass: number,
-	spring: number,
-	damping: number,
+	spring?: number,
+	damping?: number,
 ) => {
 	strike(impulse: number, height: number, offset: number): void;
 	displacement(x: number, y: number, z: number): number;
-	advance(ticks: number): Float64Array;
+	elapse(seconds: number): Float64Array;
 	free(): void;
 } = SuspendedBag.create;
 
 // Physical pendulum about the swivel, axial torsion and a damped local compression mode.
-export function suspendedBag(massKg: number, spring = 900, damping = 46) {
+export function suspendedBag(
+	massKg: number,
+	spring?: number,
+	damping?: number,
+) {
 	let raw: ReturnType<typeof createBag>;
 	try {
 		raw = createBag(massKg, spring, damping);
 	} catch (error) {
 		throw RangeError(String(error));
 	}
-	let remaining = 0;
 	let disposed = false;
 	return {
 		strike(impulseNs: number, belowPivotM: number, offsetM: number) {
@@ -36,13 +39,13 @@ export function suspendedBag(massKg: number, spring = 900, damping = 46) {
 			return raw.displacement(x, y, z);
 		},
 		advance(dt: number) {
-			if (!Number.isFinite(dt) || dt < 0 || dt > 1)
-				throw RangeError("Invalid duration");
-			const ticks = remaining + dt * 240;
-			const [angle, twist, dent, peak, x, y, height, offset] = raw.advance(
-				Math.floor(ticks),
-			);
-			remaining = ticks - Math.floor(ticks);
+			let state: Float64Array;
+			try {
+				state = raw.elapse(dt);
+			} catch (error) {
+				throw typeof error === "string" ? RangeError(error) : error;
+			}
+			const [angle, twist, dent, peak, x, y, height, offset] = state;
 			return { angle, twist, dent, peak, x, y, height, offset };
 		},
 		dispose() {

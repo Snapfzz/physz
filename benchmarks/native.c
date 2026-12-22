@@ -869,6 +869,77 @@ static void cloth_world(void)
     assert(physz_v1_cloth_step(id, 1. / 60) == PHYSZ_INVALID_HANDLE);
 }
 
+/* "kernel inputs = outputs" rows. Nothing after "=" means rejected. */
+static void check_rows(const char *path, unsigned expected_rows) {
+    static const struct {
+        const char *name;
+        PhysZStatus (*solve)(const double *, uint32_t, double *, uint32_t);
+    } kernels[] = {{"basin", physz_v1_basin}, {"melt", physz_v1_melt}, {"patch", physz_v1_patch},
+        {"hillside", physz_v1_hillside}, {"rainfall", physz_v1_rainfall},
+        {"resolve", physz_v1_resolve_weather}, {"quantiles", physz_v1_quantiles}};
+    FILE *rows = fopen(path, "r");
+    assert(rows);
+    char line[8192];
+    unsigned count = 0;
+    while (fgets(line, sizeof line, rows)) {
+        double in[128], want[128], got[128];
+        unsigned n = 0, m = 0;
+        char *right = strchr(line, '='), *at = strchr(line, ' '), *end;
+        assert(right && at);
+        *right++ = *at++ = 0;
+        for (double v; (v = strtod(at, &end), end != at); at = end) { assert(n < 128); in[n++] = v; }
+        for (double v; (v = strtod(right, &end), end != right); right = end) { assert(m < 128); want[m++] = v; }
+        for (int i = 0; i < 128; i++) got[i] = -77;
+        int status = -1;
+        if (!strcmp(line, "within")) {
+            const int32_t inside = physz_v1_within(in[0], in[1], in[2]);
+            status = inside < 0;
+            if (!status) got[0] = inside;
+        } else if (!strcmp(line, "overtopping") || !strcmp(line, "sound")) {
+            uint32_t out[2] = {77, 77};
+            status = line[0] == 'o' ? physz_v1_overtopping(in, n, out)
+                                    : physz_v1_sound((uint32_t)in[0], (uint32_t)in[1], (uint32_t)in[2], out);
+            assert(status == PHYSZ_OK || out[0] == 77);
+            if (!status) { got[0] = out[0]; got[1] = out[1]; }
+        } else {
+            for (unsigned i = 0; i < sizeof kernels / sizeof *kernels; i++)
+                if (!strcmp(line, kernels[i].name)) {
+                    status = kernels[i].solve(in, n, got, 128);
+                    double small = -77;
+                    if (m > 1) assert(kernels[i].solve(in, n, &small, 1) == PHYSZ_SHORT_BUFFER && small == -77);
+                }
+            assert(status != -1);
+        }
+        assert((status == PHYSZ_OK) == (m > 0) && got[m] == -77);
+        for (unsigned i = 0; i < m; i++)
+            assert(fabs(got[i] - want[i]) < 1e-9 || (isnan(got[i]) && isnan(want[i])));
+        count++;
+    }
+    fclose(rows);
+    assert(count == expected_rows);
+}
+
+static void check_profiles(void) {
+    double value[4], pose[11], same[11], height, depth;
+    assert(physz_v1_material((const uint8_t *)"loose@1", 7, value, 4) == PHYSZ_OK && value[3] == 1400);
+    assert(physz_v1_material((const uint8_t *)"loose@2", 7, value, 4) == PHYSZ_PRESET && value[3] == 1400);
+    assert(physz_v1_material((const uint8_t *)"loose@1", 7, value, 3) == PHYSZ_SHORT_BUFFER);
+    const double level[9] = {8, 0, 0.25, 0.125, 2, 0.5, 1, 0, 14};
+    const double steep[9] = {8, 0, 0.25, 0.125, 2, 0.5, 1, 91, 14};
+    const double launch[10] = {8, 0, 0.25, 0.125, 2, 0.5, 1, 1, 0, 14};
+    PhysZHandle a = 0, b = 0;
+    assert(physz_v1_shot_aim(steep, &a) == PHYSZ_PRESET && a == 0);
+    assert(physz_v1_shot_aim(level, &a) == PHYSZ_OK && physz_v1_shot_create(launch, &b) == PHYSZ_OK);
+    assert(physz_v1_shot_depth(a, 1400, &depth) == PHYSZ_OK);
+    assert(physz_v1_shot_advance(a, 90, pose) == PHYSZ_OK && physz_v1_shot_advance(b, 90, same) == PHYSZ_OK);
+    assert(!memcmp(pose, same, sizeof pose));
+    assert(physz_v1_shot_center(a, depth, &height) == PHYSZ_OK);
+    assert(height <= pose[1] + 0.5 && height > pose[1] + 0.5 - depth - 1e-12);
+    assert(physz_v1_shot_center(a, NAN, &height) == PHYSZ_STEP);
+    assert(physz_v1_shot_destroy(a) == PHYSZ_OK && physz_v1_shot_destroy(b) == PHYSZ_OK);
+    assert(physz_v1_shot_center(a, depth, &height) == PHYSZ_INVALID_HANDLE);
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--mixed")) {
         double input[1620], expected;
@@ -884,6 +955,10 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+    check_rows("benchmarks/fixtures/storage-world-v1.txt", 112);
+    check_rows("benchmarks/fixtures/weather-v1.txt", 105);
+    check_rows("benchmarks/fixtures/assess-v1.txt", 87);
+    check_profiles();
     check_motion_split();
     check_motion_transfer();
     check_shot();

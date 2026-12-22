@@ -96,7 +96,7 @@ export function createValley(
 	saved?: { log: Recording; frame: Frame },
 ) {
 	const gustTicks = 90;
-	const values = [1, 1, 4, 1000, 9.81, 120];
+	const values = [1, 1, 4, 1000, pattern.gravityMps2, 120];
 	for (const stone of stones) {
 		values.push(2, 0, Number(stone));
 		if (Number(stone)) values.push(0.5, 2.5, 0.5, 0.2, 80, 0);

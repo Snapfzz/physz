@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded;
 #include "photo.gdshaderinc"
+#include "rain.gdshaderinc"
 uniform sampler2D waves : repeat_enable, filter_linear;
 uniform sampler2D ring : repeat_disable, filter_linear;
 uniform vec4 drop;
@@ -30,7 +31,7 @@ vec3 world(vec2 uv, float z, mat4 inverse_projection, mat4 inverse_view) {
 // March the depth buffer along the reflected ray, then fall back to the photo.
 vec3 mirrored(vec3 from, vec3 ray, mat4 view, mat4 projection, mat4 inverse_projection) {
 	vec3 far = vec3(0.);
-	for (int i = -2; i <= 2; i++) far += .2 * backdrop(normalize(ray + vec3(0., .05 * float(i), 0.)));
+	for (int i = -2; i <= 2; i++) far += .2 * backdrop(normalize(ray + vec3(0., (.05 + .1 * shown) * float(i), 0.)));
 	vec3 o = (view * vec4(from, 1.)).xyz, r = (view * vec4(ray, 0.)).xyz;
 	float before = 0., t = .04;
 	for (int i = 0; i < 56; i++) {
@@ -58,7 +59,7 @@ vec3 mirrored(vec3 from, vec3 ray, mat4 view, mat4 projection, mat4 inverse_proj
 	return far;
 }
 void fragment() {
-	vec2 s = slopes(at.xz);
+	vec2 s = slopes(at.xz) + rings(at.xz, max(length(dFdx(at.xz)), length(dFdy(at.xz))));
 	vec3 up = normalize(vec3(-s.x, 1., -s.y));
 	vec3 straight = world(SCREEN_UV, texture(depth, SCREEN_UV).r, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 	float shallow = clamp((at.y - straight.y) * 6., 0., 1.);
@@ -78,7 +79,7 @@ void fragment() {
 	vec3 ray = reflect(-view, up);
 	ray = normalize(vec3(ray.x, max(ray.y, .015), ray.z));
 	vec3 sky = mirrored(at, ray, VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-	sky += sun_colour * smoothstep(.9992, .99985, dot(ray, sun));
+	sky += sun_colour * (1. - veil) * smoothstep(.9992, .99985, dot(ray, sun));
 	vec3 under = textureLod(screen, uv, 0.).rgb * caustic * pass + vec3(.012, .034, .03) * (1. - pass);
 	ALBEDO = mix(under, sky, fresnel);
 	ALPHA = smoothstep(0., .012, d);

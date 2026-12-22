@@ -22,7 +22,7 @@ void fragment() {
 	ALBEDO = c * mix(1., .5, wet);
 	ROUGHNESS = mix(d.b, .45, wet * .6);
 	SPECULAR = .3;
-	RIM = .12;
+	RIM = .12 * (1. - wet);
 	RIM_TINT = .6;
 	NORMAL_MAP = vec3(d.xy, 1.);
 }

@@ -208,6 +208,23 @@ for (const dir of ["packages/unity", "packages/godot", "packages/unreal"])
 					)
 			: [],
 	);
+// The engine scenes show the same results. Their scripts pose and their shaders
+// draw, so only free fall, known constants and thermal radiation are rejected.
+export const scenePhysics = (text: string) =>
+	text
+		.split("\n")
+		.flatMap((line, i, lines) =>
+			(shader.test(line) || /\b(9\.8\d*|7\.26|273\.15|334000)\b/.test(line)) &&
+			!/^\s*(#|\/\/) host input: ./.test(lines[i - 1] ?? "")
+				? [`${i + 1}: physics in a scene: ${line.trim()}`]
+				: [],
+		);
+assert(scenePhysics("vec3 glow(float kelvin) {").length);
+assert(scenePhysics("shot.aim([9.81, 1])").length);
+assert.deepEqual(scenePhysics("# host input: gravity\nconst G := 9.81"), []);
+scan("benchmarks/godot/scene", (text, name) =>
+	/\.gd(shader(inc)?)?$/.test(name) ? scenePhysics(text) : [],
+);
 assert.equal(
 	failures.length,
 	0,

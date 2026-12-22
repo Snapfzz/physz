@@ -178,6 +178,12 @@ page and the laws above in a shader, with each slip as a test case.
 Prevention: before writing a page or a shader, list every number it shows or
 draws and name the kernel output it comes from. Then read the shader diff.
 
+The Godot yard was a third copy of the same slip: Wien's law in `fire.gdshader`,
+the stove and smoke numbers of `campfire@1` typed into `scene.gd`, and a cloudburst
+of 65 m/h poured into the soil while the weather said it was dry. The gate had
+never read `benchmarks/godot/scene`. It does now. A demo scene for a new engine
+starts from the packed rows in `physz.h`, never from another scene's shader.
+
 Still in a shader: the flame test in `fire.ts` compares the solved gas
 temperature with a fixed excess to decide where fire is drawn, and the profile
 across a plume is a Gaussian drawn around the solved radius.

@@ -1,12 +1,13 @@
 extends Node3D
 # One outdoor yard drawn by Godot from committed PhysZ state. Cloth, waves, the
-# drop ring, soil water, the sand crater, the fire and one wind for all of them
-# come through the GDExtension.
+# drop ring, soil water, the sand crater, the fire, the rain and one wind for all
+# of them come through the GDExtension.
 # Scans, light and film response are presentation and never write state.
 # Run: PhysZScene --fixed-fps 60 -- <output dir>
 
 const HZ := 60.0
-const LEVEL := -0.1
+# host input: gravity of the yard, m/s².
+const GRAVITY := 9.81
 # The bed sits below the turf by this much.
 const DROP := 0.03
 const GATHER := 0.78
@@ -18,6 +19,15 @@ const IMPACT := Vector2(-4.0, 1.3)
 const HEARTH := Vector3(2.15, 0.22, 1.9)
 # Metres of gas column drawn above the hearth, in 64 rows.
 const REACH := 3.0
+# The pond the plot drains into: bed (m), area (m²) and water at the start (m³).
+const POND := [-0.6, 26.0, 13.0]
+# A dry fire puts this into a pot, W.
+const FIRE := 3200.0
+# Rain of 90 mm/h between these ticks, in drops of 2 mm.
+const RAIN := Vector2i(185, 3745)
+const DOWNPOUR := 90.0
+const DROP_MM := 2.0
+const STREAKS := 30000
 const HEADING := Vector2(0.6, -0.8)
 const VIEWS := {
     "wide": [Vector3(1.6, 1.75, 6.6), Vector3(0.1, 0.75, 0.0), 46.0],
@@ -27,7 +37,10 @@ const VIEWS := {
     "soil": [Vector3(0.75, 0.62, 7.0), Vector3(0.0, -0.05, 4.9), 44.0],
     "fire": [Vector3(3.0, 0.95, 3.75), Vector3(2.2, 0.5, 1.9), 42.0],
 }
-const SHOTS := {150: "cloth", 160: "water", 168: "sand", 176: "soil", 180: "fire", 184: "wide"}
+# File name and view by tick. The wood takes about a minute to go out.
+const SHOTS := {150: ["cloth", "cloth"], 160: ["water", "water"], 168: ["sand", "sand"], 180: ["fire", "fire"], 184: ["wide", "wide"],
+    1400: ["rain-fire", "fire"], 3700: ["rain-out", "fire"], 3710: ["rain-cloth", "cloth"], 3720: ["rain-water", "water"],
+    3730: ["rain-soil", "soil"], 3740: ["rain-wide", "wide"], 3900: ["after", "wide"]}
 
 var film := ShaderMaterial.new()
 var sunlight := []
@@ -51,7 +64,26 @@ var embers: Array[ShaderMaterial] = []
 var firelight := OmniLight3D.new()
 var water_skin: ShaderMaterial
 var ground_skin: ShaderMaterial
+var water: MeshInstance3D
 var soil: PackedFloat64Array
+var wood: PackedFloat64Array
+# Heat into the pot, embers, wetness, glow and steam of the last step.
+var hearth := PackedFloat64Array([0, 0, 0, 0, 1, 0, 0])
+var forcing: PackedFloat64Array
+# Bare timber and stone: the outer tenth of a millimetre takes up water.
+var skin_water := PackedFloat64Array([0, 0, 0, 0, 0, 0])
+var environment := Environment.new()
+var sun_light := DirectionalLight3D.new()
+var sun_energy := 0.0
+var sky_skin: ShaderMaterial
+var grass_skin: ShaderMaterial
+var rain: Array[MultiMeshInstance3D] = []
+# Everything a drop shows on: the pond, the ground, streaks and splashes.
+var rained: Array[ShaderMaterial] = []
+# Bare timber, leather and stone with their dry colours.
+var bare := {}
+var patter: PackedFloat64Array
+var busy := false
 var shot: RefCounted
 var stone: Node3D
 var crater := 0.0
@@ -124,7 +156,14 @@ func scanned(name: String, tile: float, color := Color.WHITE, relief := 1.0) -> 
     material.uv1_scale = Vector3.ONE / tile
     material.uv1_offset = Vector3(random.randf(), random.randf(), random.randf())
     material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+    bare[material] = material.albedo_color
     return material
+
+func stone_skin(mesh: Mesh) -> void:
+    for i in mesh.get_surface_count():
+        var material: BaseMaterial3D = mesh.surface_get_material(i)
+        if not bare.has(material):
+            bare[material] = material.albedo_color
 
 # The clamped probe lights the scene. What it loses becomes one shadowed sun.
 func build_light() -> void:
@@ -151,10 +190,10 @@ func build_light() -> void:
         sun += excess.y * Vector3(cos(elevation) * cos(azimuth), sin(elevation), cos(elevation) * sin(azimuth))
     sun = sun.normalized()
     var strength := maxf(irradiance.x, maxf(irradiance.y, irradiance.z))
-    var light := DirectionalLight3D.new()
+    var light := sun_light
     var tint := irradiance / strength
     light.light_color = Color(tint.x, tint.y, tint.z).linear_to_srgb()
-    light.light_energy = strength / PI
+    sun_energy = strength / PI
     light.shadow_enabled = true
     light.light_angular_distance = 0.5
     light.directional_shadow_max_distance = 45.0
@@ -166,8 +205,8 @@ func build_light() -> void:
     var sky := Sky.new()
     sky.radiance_size = Sky.RADIANCE_SIZE_512
     sky.process_mode = Sky.PROCESS_MODE_QUALITY
-    sky.sky_material = shader("sky", {"probe": ImageTexture.create_from_image(probe), "photo": sunlight[2].photo, "turn": turn, "limit": limit})
-    var environment := Environment.new()
+    sky_skin = shader("sky", {"probe": ImageTexture.create_from_image(probe), "photo": sunlight[2].photo, "turn": turn, "limit": limit})
+    sky.sky_material = sky_skin
     environment.background_mode = Environment.BG_SKY
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -217,7 +256,7 @@ func build_ground() -> void:
     ground_skin = shader("ground", {
         "grass_c": scans.grass[0], "grass_d": scans.grass[1], "dirt_c": scans.dirt[0], "dirt_d": scans.dirt[1],
         "pebbles_c": scans.pebbles[0], "pebbles_d": scans.pebbles[1], "sand_c": scans.sand[0], "sand_d": scans.sand[1],
-        "plot_rect": Vector4(PLOT.position.x, PLOT.position.y, PLOT.size.x, PLOT.size.y), "level": LEVEL, "plot_drop": DROP})
+        "plot_rect": Vector4(PLOT.position.x, PLOT.position.y, PLOT.size.x, PLOT.size.y)})
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     var vertices := PackedVector3Array()
@@ -303,7 +342,7 @@ func build_pit() -> void:
     var loose := surfaces("material", "loose@1")
     var iron := surfaces("material", "shot-put@1")
     # Gravity, sand contact, ball, launch angle in degrees, impulse in N s.
-    require(shot.aim(PackedFloat64Array([9.81, loose[0], loose[1], loose[2], iron[0], iron[1], iron[2], 42.0, 43.56])) == 0, "shot")
+    require(shot.aim(PackedFloat64Array([GRAVITY, loose[0], loose[1], loose[2], iron[0], iron[1], iron[2], 42.0, 43.56])) == 0, "shot")
     var depth: Dictionary = shot.sand_depth(loose[3])
     require(depth.status == 0, "sand depth")
     crater = depth.depth
@@ -332,8 +371,9 @@ func build_soil() -> void:
     for j in CELLS.y:
         for i in CELLS.x:
             beds.append(0.002 * (CELLS.y - j) + 0.016 * bumps(i * 2.3, j * 1.7) + 0.012 * random.randf())
-    # runoff header: columns, pitch, dt, Manning, lake, rain, soil depth, porosity, rates
-    soil = PackedFloat64Array([CELLS.x, 0.25, 1.0 / HZ, 0.035, -1.0, 0.0, 0.002, 0.4, 1e-4, 2e-7, 1e-7])
+    # hillside header: pond, rain mm, totals, no sediment, then columns, pitch, dt,
+    # Manning, soil depth, porosity and rates.
+    soil = PackedFloat64Array(POND + [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, CELLS.x, 0.25, 1.0 / HZ, 0.035, 0.002, 0.4, 1e-4, 2e-7, 1e-7])
     for bed in beds:
         soil.append_array([bed, 0.0, 0.0])
     var lift := func(xz: PackedFloat64Array) -> PackedFloat64Array:
@@ -361,7 +401,8 @@ func build_water() -> void:
     plane.size = Vector2(9, 8)
     plane.subdivide_width = 300
     plane.subdivide_depth = 260
-    add(plane, water_skin, Vector3(4.9, LEVEL, -1.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    water = add(plane, water_skin, Vector3(4.9, 0, -1.5))
+    water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func build_fire() -> void:
     var bark := {"colour": scans.bark[0], "detail": scans.bark[1], "bed": HEARTH}
@@ -385,7 +426,13 @@ func build_fire() -> void:
     noise.fractal_octaves = 3
     var cloud := ImageTexture3D.new()
     require(cloud.create(Image.FORMAT_L8, 32, 32, 32, false, noise.get_seamless_image_3d(32, 32, 32)) == OK, "noise")
-    fire_skin = shader("fire", {"cloud": cloud, "bed": HEARTH, "reach": REACH, "sun": sunlight[0], "sunlight": sunlight[1] / 15.0})
+    wood = surfaces("material", "campfire@1")
+    # Soot sheets of a wood flame, K.
+    var glow := surfaces("incandescence", PackedFloat64Array([1500, 1330, 1365, 1400, 1434, 1469, 1504, 1538, 1573]))
+    var soots := PackedVector3Array()
+    for i in 8:
+        soots.append(Vector3(glow[3 * i], glow[3 * i + 1], glow[3 * i + 2]))
+    fire_skin = shader("fire", {"cloud": cloud, "soots": soots, "bed": HEARTH, "reach": REACH, "sun": sunlight[0], "sunlight": sunlight[1] / 15.0})
     fire = add(BoxMesh.new(), fire_skin)
     fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     fire.extra_cull_margin = 10.0
@@ -395,36 +442,44 @@ func build_fire() -> void:
     firelight.position = HEARTH + Vector3(0, 0.25, 0)
     add_child(firelight)
 
-# The hearth passes 3.2 kW to a pot at 14.5%, as in the browser playground.
 func show_fire() -> void:
-    var row := PackedFloat64Array([3200, 0.145, 0.2, 0.24, 20, wind.x, wind.y, 1e-9, 8700])
+    var heights := PackedFloat64Array()
     for i in 64:
-        row.append(REACH * i / 63.0)
+        heights.append(REACH * i / 63.0)
+    var row := PackedFloat64Array([hearth[1], wood[0], wood[1], 0.24, 20, wind.x, wind.y, wood[2], wood[3]])
+    row.append_array(heights)
     var gas := surfaces("flame", row)
+    # Rain that boiled off in this step, in saturated air, as 5 µm droplets.
+    row = PackedFloat64Array([hearth[6], 0, 1.0 / HZ, 20, 0.95, wind.x, wind.y, 5e-6])
+    row.append_array(heights)
+    var steam := surfaces("steam", row)
     var texels := PackedFloat32Array()
-    texels.resize(64 * 2 * 4)
+    texels.resize(64 * 4 * 4)
     var low := HEARTH + Vector3(-0.5, -0.2, -0.5)
     var high := HEARTH + Vector3(0.5, REACH, 0.5)
-    for i in 64:
-        # Per height: age, drift x and z, speed, gas in °C, radius, extinction.
-        var g := gas.slice(5 + 7 * i, 12 + 7 * i)
-        for k in 4:
-            texels[4 * i + k] = [g[1], g[2], g[0], g[5]][k]
-            texels[256 + 4 * i + k] = [g[4], g[6], g[3], 0.0][k]
-        var wide := Vector3(2.0 * g[5], 0, 2.0 * g[5])
-        var middle := HEARTH + Vector3(g[1], 0, g[2])
-        low = low.min(middle - wide)
-        high = high.max(middle + wide)
+    for column in 2:
+        for i in 64:
+            # Per height: age, drift x and z, speed, gas in °C, radius, extinction.
+            var g := gas.slice(5 + 7 * i, 12 + 7 * i) if column == 0 else steam.slice(1 + 7 * i, 8 + 7 * i)
+            for k in 4:
+                texels[512 * column + 4 * i + k] = [g[1], g[2], g[0], g[5]][k]
+                texels[512 * column + 256 + 4 * i + k] = [g[4], g[6], g[3], 0.0][k]
+            var wide := Vector3(2.0 * g[5] + 0.3 * column, 0, 2.0 * g[5] + 0.3 * column)
+            var middle := HEARTH + Vector3(g[1], 0, g[2])
+            low = low.min(middle - wide)
+            high = high.max(middle + wide)
     low.y = HEARTH.y - 0.2
-    var image := Image.create_from_data(64, 2, false, Image.FORMAT_RGBAF, texels.to_byte_array())
+    var image := Image.create_from_data(64, 4, false, Image.FORMAT_RGBAF, texels.to_byte_array())
     fire.position = (low + high) / 2.0
     fire.scale = high - low
     var now := tick / HZ
-    var values := {"column": ImageTexture.create_from_image(image), "low": low, "high": high, "wind": wind, "time": now, "air": 20.0, "tip": gas[3], "puffs": gas[4]}
+    var values := {"column": ImageTexture.create_from_image(image), "low": low, "high": high, "wind": wind, "time": now, "air": 20.0, "tip": gas[3], "puffs": gas[4], "steaming": steam[0] > 0.0}
+    fire.visible = gas[0] > 0.0 or steam[0] > 0.0
     for key in values:
         fire_skin.set_shader_parameter(key, values[key])
     for skin in embers:
         skin.set_shader_parameter("time", now)
+        skin.set_shader_parameter("heat", hearth[4])
     firelight.light_energy = gas[1] * 0.0003 * (1.0 + 0.14 * sin(TAU * gas[4] * now) + 0.08 * sin(2.7 * TAU * gas[4] * now))
 
 func build_cloth() -> void:
@@ -442,7 +497,7 @@ func build_cloth() -> void:
     for j in 29:
         seams.append_array([13 * j + 12, 377 + 13 * j])
     var tied := PackedInt32Array(TIES)
-    pattern = ClassDB.class_call_static("PhysZCloth", "pattern", 2, 9.81, 0.01, 3, 1, positions, triangles, tied, seams)
+    pattern = ClassDB.class_call_static("PhysZCloth", "pattern", 2, GRAVITY, 0.01, 3, 1, positions, triangles, tied, seams)
     cloth = ClassDB.instantiate("PhysZCloth")
     require(cloth.open(pattern) == 0, "cloth")
     for pin in tied:
@@ -537,7 +592,7 @@ func build_plants() -> void:
     for child in tufts.find_children("*", "MeshInstance3D", true, false):
         meshes.append(child.mesh)
     meshes.sort_custom(func(a, b): return a.surface_get_array_index_len(0) < b.surface_get_array_index_len(0))
-    var skin := shader("grass", {"colour": meshes[0].surface_get_material(0).albedo_texture, "cover": picture("blades-alpha")})
+    grass_skin = shader("grass", {"colour": meshes[0].surface_get_material(0).albedo_texture, "cover": picture("blades-alpha")})
     var sets: Array = [[], [], [], [], []]
     for i in 52000:
         var far := 36.0 * pow(random.randf(), 1.2)
@@ -554,7 +609,7 @@ func build_plants() -> void:
         var basis := Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3(size + 0.35, size, size + 0.35))
         sets[random.randi() % (5 if far < 7.0 else 3 if far < 14.0 else 2)].append(Transform3D(basis, Vector3(x, height(x, z) - 0.006, z)))
     for i in 5:
-        scatter(meshes[i], skin, sets[i], true)
+        scatter(meshes[i], grass_skin, sets[i], true)
     tufts.free()
     var skin2 := shader("conifer", {"colour": picture("conifers-color"), "detail": picture("conifers-detail")})
     var quad := QuadMesh.new()
@@ -585,6 +640,8 @@ func build_plants() -> void:
     scatter(quad, skin2, spots, true, rects)
     var rocks := model("rocks")
     var stones := rocks.find_children("*", "MeshInstance3D", true, false)
+    for source in stones:
+        stone_skin(source.mesh)
     for i in 46:
         var turn := random.randf() * TAU
         var at := Vector2(4.9 + 3.35 * cos(turn), -1.5 + 2.65 * sin(turn)) * (0.96 + 0.1 * random.randf())
@@ -619,6 +676,74 @@ func scatter(mesh: Mesh, material: Material, transforms: Array, shadow: bool, re
     node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(node)
 
+# Streaks and splashes. One drawn drop stands for about fifty real ones.
+func build_rain() -> void:
+    var wet := surfaces("patter", PackedFloat64Array([DROP_MM, 5e-4, GRAVITY, 0, 0, 0.18, 64]))
+    var table := surfaces("splash", PackedFloat64Array([DROP_MM, GRAVITY, 0.4, 0.08, 64, 128]))
+    var path := PackedFloat64Array()
+    path.append_array(wet.slice(5))
+    var swell := PackedFloat64Array()
+    for i in 64:
+        var row := table.slice(9 + 130 * i, 9 + 130 * (i + 1))
+        path.append_array([0, row[0], row[1]])
+        swell.append_array(row.slice(2))
+    var shared := {"swell": grid(swell, 0, 1, 128, 64), "path": grid(path, 0, 3, 64, 2), "lasts": Vector2(0.18, 0.4)}
+    rained = [water_skin, ground_skin]
+    for kind in ["streak", "splash"]:
+        rained.append(shader(kind, {}))
+        rained[-1].render_priority = 1
+        var many := MultiMesh.new()
+        many.transform_format = MultiMesh.TRANSFORM_3D
+        many.use_custom_data = true
+        many.mesh = QuadMesh.new()
+        many.instance_count = STREAKS if kind == "streak" else 3 * STREAKS
+        for i in many.instance_count:
+            many.set_instance_transform(i, Transform3D.IDENTITY)
+            many.set_instance_custom_data(i, Color(random.randf(), random.randf(), random.randf(), random.randf()))
+        var node := MultiMeshInstance3D.new()
+        node.multimesh = many
+        node.material_override = rained[-1]
+        node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        node.custom_aabb = AABB(Vector3(-50, -3, -50), Vector3(100, 11, 100))
+        node.visible = false
+        add_child(node)
+        rain.append(node)
+    for skin in rained:
+        for key in shared:
+            skin.set_shader_parameter(key, shared[key])
+
+# Heights that stop the drops around the view, found along their fall.
+func shelter() -> void:
+    var slant := Vector2(patter[1], patter[2])
+    var ahead := -camera.global_basis.z
+    var middle := Vector2(camera.position.x, camera.position.z) + Vector2(ahead.x, ahead.z).normalized() * 5.0
+    var body := StaticBody3D.new()
+    add_child(body)
+    for node in find_children("*", "MeshInstance3D", true, false):
+        if node in [fire, water]:
+            continue
+        var collider := CollisionShape3D.new()
+        collider.shape = node.mesh.create_trimesh_shape()
+        collider.shape.backface_collision = true
+        body.add_child(collider)
+        collider.global_transform = node.global_transform
+    await get_tree().physics_frame
+    await get_tree().physics_frame
+    var space := get_world_3d().direct_space_state
+    var texels := PackedFloat32Array()
+    for j in 512:
+        for i in 512:
+            var foot := middle + (Vector2(i + 0.5, j + 0.5) / 512.0 - Vector2(0.5, 0.5)) * 14.0
+            var from := foot - slant * 7.0
+            var to := foot + slant * 2.0
+            var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(from.x, 7, from.y), Vector3(to.x, -2, to.y)))
+            texels.append(hit.position.y if hit else -100.0)
+    body.free()
+    var roofs := ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RF, texels.to_byte_array()))
+    for skin in rained:
+        for pair in [["roofs", roofs], ["middle", middle], ["slant", slant]]:
+            skin.set_shader_parameter(pair[0], pair[1])
+
 func _ready() -> void:
     var words := OS.get_cmdline_user_args()
     out = words[0] if words.size() else ""
@@ -633,6 +758,7 @@ func _ready() -> void:
     build_cloth()
     build_fire()
     build_plants()
+    build_rain()
     add_child(camera)
     camera.near = 0.03
     camera.far = 600.0
@@ -668,27 +794,33 @@ func look(view: String) -> void:
 # One committed tick. Everything visible below reads its result.
 func step() -> void:
     tick += 1
-    # Calm rain-free air at 1.2 m/s with one gust. Output: speed, x, z, rain depth and mass, gust left.
-    var sky := surfaces("forcing", PackedFloat64Array([0, 1.2, HEADING.x, HEADING.y, 2.0, 1.5, gust_left, 1 if tick == 60 else 0, 2, 1.0 / HZ]))
-    wind = Vector2(sky[1], sky[2])
-    gust_left = sky[5]
+    # Air at 1.2 m/s with one gust. Output: speed, x, z, rain depth and mass, gust left.
+    forcing = surfaces("forcing", PackedFloat64Array([rate(), 1.2, HEADING.x, HEADING.y, 2.0, 1.5, gust_left, 1 if tick == 60 else 0, DROP_MM, 1.0 / HZ]))
+    wind = Vector2(forcing[1], forcing[2])
+    gust_left = forcing[5]
+    hearth = surfaces("hearth", PackedFloat64Array([FIRE, wood[0], 0.24, forcing[4], hearth[3], hearth[4], 1.0 / HZ]))
     var held := PackedFloat64Array()
     var drawn := lerpf(1.0, GATHER, smoothstep(0.0, 50.0, tick))
     for i in TIES.size():
         # Hand-drawn curtain folds: neighbouring ties sit either side of the beam.
         var fold := (1.0 - drawn) * (0.14 if i % 2 else -0.14)
         held.append_array([pins[3 * i] * drawn, pins[3 * i + 1], fold])
-    var pose := PackedFloat64Array([1, wind.x, 0, wind.y, 1, 0, 1.0, -0.26, 0.24, 0, 0])
+    var pose := PackedFloat64Array([1, wind.x, 0, wind.y, 1, 0, 1.0, -0.26, 0.24, forcing[4], 0])
     pose.append_array(held)
     require(cloth.stage(pose) == 0 and cloth.step(1.0 / HZ) == 0, "cloth step")
     var next := PackedFloat64Array([1.0 / HZ, 0.6, wind.x, wind.y, 1.2, 6.0, 0])
     next.append_array(modes)
     modes = surfaces("wind_waves", next)
-    # A cloudburst fills the hollows, then the plot drains.
-    soil[5] = 0.0003 if tick <= 120 else 0.0
-    var wet := surfaces("runoff", soil)
-    for i in wet.size() - 4:
-        soil[11 + i] = wet[4 + i]
+    # What runs off a post is gone, so its film starts dry in each step.
+    skin_water = surfaces("patch", PackedFloat64Array([1, 2e-4, 0.5, 1e-4, 0, 1e-7, 0, skin_water[1], 0, 0, 0, forcing[3], 1.0 / HZ]))
+    soil[3] = forcing[3]
+    var land := surfaces("hillside", soil)
+    soil[2] = land[0]
+    for i in 5:
+        soil[4 + i] = land[5 + i]
+    for i in land.size() - 11:
+        soil[23 + i] = land[11 + i]
+    water.position.y = land[1]
     var state: Dictionary = shot.advance(2)
     require(state.status == 0, "shot")
     var s: PackedFloat64Array = state.state
@@ -697,6 +829,9 @@ func step() -> void:
         pit.mesh = patch(PIT, Vector2i(320, 220), sand, func(_x, _z): return Color(0, 0, 0, 1))
     stone.position = Vector3(IMPACT.x + s[0] - (landing if landing > 0.0 else 7.0), shot.center(crater).height - DROP, IMPACT.y)
     stone.rotation.z = s[2]
+
+func rate() -> float:
+    return DOWNPOUR if tick >= RAIN.x and tick < RAIN.y else 0.0
 
 func present() -> void:
     show_cloth()
@@ -707,24 +842,64 @@ func present() -> void:
     var age := fmod(tick / HZ, 2.4)
     var ring := surfaces("ripple", PackedFloat64Array([maxf(age, 0.02), 1e-6, 0.0011, 0.012, 0.004, 401, 1.5, 200, 256]))
     water_skin.set_shader_parameter("ring", grid(ring, 0, 2, 401, 1))
-    water_skin.set_shader_parameter("drop", Vector4(4.35, 0.15, 1.6, 0))
-    var wet := PackedFloat64Array([soil[1], soil[6], soil[7]])
-    wet.append_array(soil.slice(11))
-    ground_skin.set_shader_parameter("plot", grid(surfaces("wetness", wet), 2, 3, CELLS.x, CELLS.y))
+    water_skin.set_shader_parameter("drop", Vector4(4.35, 0.15, 1.6 if rate() == 0.0 else 0.0, 0))
+    show_wet()
     film.set_shader_parameter("grain", tick % 61)
 
+# How wet everything looks, and how much of the view the rain hides.
+func show_wet() -> void:
+    var cells := PackedFloat64Array([soil[15], soil[18], soil[19]])
+    cells.append_array(soil.slice(23))
+    var damp := surfaces("wetness", cells)
+    var state: PackedFloat64Array = cloth.read().summary
+    # Ground, then bare timber and stone that soak up nothing, then the cloth.
+    var rows := PackedFloat64Array([damp[0], damp[1], 1, 1, 0, skin_water[2], 1, 1, 0, state[1], state[0], pattern[6]])
+    for i in CELLS.x * CELLS.y:
+        rows.append_array([damp[2 + 3 * i], damp[3 + 3 * i], 1, 1])
+    var looks := surfaces("gloss", rows)
+    ground_skin.set_shader_parameter("soak", Vector2(looks[0], looks[1]))
+    ground_skin.set_shader_parameter("plot", grid(looks, 6, 2, CELLS.x, CELLS.y))
+    garment_skin.set_shader_parameter("wet", looks[4])
+    for skin in embers + [grass_skin]:
+        skin.set_shader_parameter("wet", looks[2])
+    for material in bare:
+        material.albedo_color = bare[material] * lerpf(1.0, 0.45, looks[2])
+        material.roughness = lerpf(1.0, 0.35, looks[2])
+    # The photographed mountains begin about 600 m away.
+    var air := surfaces("haze", PackedFloat64Array([rate(), 600]))
+    sun_light.light_energy = sun_energy * (1.0 - air[1])
+    # The clear air of the photograph adds to the rain.
+    environment.fog_density = 0.0025 + air[0]
+    environment.fog_light_color = Color(0.56, 0.66, 0.8).lerp(Color(0.68, 0.71, 0.74), air[1])
+    for skin in [sky_skin, water_skin, fire_skin]:
+        skin.set_shader_parameter("veil", air[1])
+    patter = surfaces("patter", PackedFloat64Array([DROP_MM, 5e-4, GRAVITY, wind.x, wind.y, 0.18, 2]))
+    for skin in rained:
+        for pair in [["now", tick / HZ], ["speed", patter[0]], ["shown", rate() / DOWNPOUR], ["level", water.position.y]]:
+            skin.set_shader_parameter(pair[0], pair[1])
+    for node in rain:
+        node.visible = rate() > 0.0
+
 func _process(_delta: float) -> void:
-    if tick > 184:
+    if busy or tick >= SHOTS.keys().max():
         return
-    step()
+    busy = true
+    # Nothing is seen between the shots, so a capture steps without drawing.
+    for i in 60 if out else 1:
+        step()
+        if SHOTS.has(tick):
+            break
     if out and SHOTS.has(tick):
-        look(SHOTS[tick])
+        look(SHOTS[tick][1])
     present()
+    if rate() > 0.0 and (SHOTS.has(tick) if out else tick == RAIN.x):
+        await shelter()
     if out and SHOTS.has(tick):
         await RenderingServer.frame_post_draw
-        var name: String = SHOTS[tick]
+        var name: String = SHOTS[tick][0]
         require(get_viewport().get_texture().get_image().save_png(out.path_join("godot-%s.png" % name)) == OK, "capture")
         var s: PackedFloat64Array = cloth.read().summary
-        print("PHYSZ_SCENE %s tick %d strain %.4f sphere depth %.7f m" % [name, tick, s[7], s[12]])
-        if tick == 184:
+        print("PHYSZ_SCENE %s tick %d strain %.4f sphere depth %.7f m cloth water %.3f kg fire %.0f W wetness %.3f pond %.4f m" % [name, tick, s[7], s[12], s[1], hearth[0], hearth[3], water.position.y])
+        if tick == SHOTS.keys().max():
             get_tree().quit()
+    busy = false

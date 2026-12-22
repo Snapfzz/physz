@@ -2875,3 +2875,31 @@ from tick 1,800. The starting bed already slopes toward the middle.
 Outlet loss alone cannot establish spontaneous channel formation. Keep
 the original vertical scale and require independent spatial evidence
 before interpreting a visible channel as erosion.
+
+### Valley erosion refinement
+
+2026-12-22 · F96 / RAIN-4 · e2d49d1 solver. After the SDK build run
+`node benchmarks/valley-rain.ts --refine`. Sample the 4 × 10 m Valley
+bed at cell centres, keeping 15 kg/m² available. Rain at 90 mm/h for
+10 s, then stop for 20 s. Each run balances 10 L of plot input, 25 L
+of direct lake input and the sediment budget within 1e-10 m³ or kg.
+
+| Cell (m) | Hz | Outlet (mL) | Export (g) | Maximum lowering (µm) |
+|---|---:|---:|---:|---:|
+| 0.5 | 60 | 155.920 | 0.62243 | 0.21324 |
+| 0.25 | 60 | 121.183 | 0.52301 | 0.36392 |
+| 0.125 | 60 | 84.459 | 0.37665 | 0.61925 |
+| 0.5 | 120 | 155.895 | 0.62160 | 0.21293 |
+| 0.25 | 120 | 121.166 | 0.52201 | 0.36331 |
+| 0.125 | 120 | 84.460 | 0.37548 | 0.61770 |
+
+At both rates the second spatial difference exceeds the first in
+absolute value for all three observables. The spatial check fails.
+The acceptance screen was added after seeing these results. A passing
+process exit checks accounting only.
+
+In [route](../../packages/core/src/storage.rs) the last face uses lake
+head and divides the head difference by cell width for shear. Refining
+the grid also shortens that distance. Isolate this effect with a fixed
+outlet reach and preserve the original bed and lake forcing. These runs
+alone cannot attribute the discrepancy to that boundary.

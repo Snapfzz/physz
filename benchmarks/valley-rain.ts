@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { BoxGeometry } from "three";
+import { hillside } from "../dist/sdk/environment.js";
 import { rainGlints, sandSurface } from "../packages/playground/valley.ts";
 import {
 	createValley,
@@ -382,4 +383,76 @@ try {
 	}
 } finally {
 	continuous.dispose();
+}
+
+// Sample the same V-shaped bed at cell centres, with the outlet at y = -0.0025 m.
+if (process.argv.includes("--refine")) {
+	const base = valleyLake().config as Parameters<typeof hillside>[0];
+	for (const factor of [1, 2, 4]) {
+		const columns = base.columns * factor;
+		const pitchM = base.pitchM / factor;
+		const bedM = Array.from(
+			{ length: base.bedM.length * factor ** 2 },
+			(_, i) => {
+				const x = ((i % columns) + 0.5) * pitchM;
+				const z = (Math.floor(i / columns) + 0.5) * pitchM;
+				return 0.01 * (9.75 - z + Math.abs(x - 2));
+			},
+		);
+		if (factor === 1) assert.deepEqual(bedM, base.bedM);
+		const sediment = {
+			...base.sediment!,
+			availableKgPerCell: base.sediment!.availableKgPerCell / factor ** 2,
+		};
+		for (const rate of [60, 120]) {
+			const provider = hillside({
+				...base,
+				bedM,
+				columns,
+				pitchM,
+				sediment,
+			}).create(rate);
+			let lake = provider.initial as Basin;
+			let discharge = 0;
+			for (let tick = 1; tick <= 30 * rate; tick++) {
+				lake = provider.update({
+					tick,
+					dt: 1 / rate,
+					previous: { lake },
+					commands: [tick <= 10 * rate ? 90 / (3600 * rate) : 0],
+					input: () => assert.fail(),
+					emit: () => assert.fail(),
+				}) as Basin;
+				discharge += lake.outletM3;
+			}
+			let stored = 0,
+				loss = 0,
+				suspended = 0,
+				peak = 0;
+			for (const [i, z] of bedM.entries()) {
+				stored += lake.cells[3 * i + 1] + lake.cells[3 * i + 2];
+				const drop = z - lake.cells[3 * i];
+				peak = Math.max(peak, drop);
+				loss += drop * pitchM ** 2 * sediment.densityKgM3;
+				suspended += lake.masses[2 * i + 1];
+			}
+			close(
+				"refined soil",
+				stored + discharge + lake.rechargeM3 + lake.evaporatedM3,
+				0.01,
+			);
+			close("refined lake", lake.volumeM3 - 200, 0.025 + discharge);
+			close("refined bed", loss, lake.exportedKg + suspended);
+			close("refined load", loss, lake.detachedKg - lake.depositedKg);
+			console.log(
+				JSON.stringify({
+					pitchM,
+					rate,
+					discharge,
+					peak,
+					exportedKg: lake.exportedKg,
+				}),
+			);
+		}
+	}
 }

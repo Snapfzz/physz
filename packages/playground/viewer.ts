@@ -247,7 +247,16 @@ function present() {
 	);
 }
 function status() {
-	text("live", replay ? "REPLAY" : playing ? "● LIVE" : "PAUSED");
+	text(
+		"live",
+		replay
+			? "REPLAY"
+			: playing
+				? "LIVE"
+				: tick === 3600
+					? "RUN COMPLETE"
+					: "PAUSED",
+	);
 	text("play", playing ? "Pause" : "Play");
 }
 function reset(again = false) {
@@ -449,6 +458,7 @@ renderer.setAnimationLoop((now) => {
 		present();
 	}
 });
+delete document.body.dataset.loading;
 audit(() => {
 	if (playing) ui("play").click();
 });

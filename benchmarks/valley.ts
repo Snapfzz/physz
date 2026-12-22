@@ -52,7 +52,18 @@ try {
 		await page.screenshot({ path: "dist/leaves.png" });
 		await page.selectOption("#focus", { index: 0 });
 	}
+	assert.deepEqual(
+		await page
+			.locator("#scenes a")
+			.evaluateAll((links: Element[]) =>
+				links.map((link) => link.getAttribute("href")),
+			),
+		["world", "playground", "elements", "cloth", "throw", "boxing"].map(
+			(name) => name + ".html",
+		),
+	);
 	assert.equal(await page.locator("#download").count(), offline ? 0 : 1);
+	await page.click("#details");
 	await page.click("#models summary");
 	await page.screenshot({ path: "dist/references.png", fullPage: true });
 	for (const link of await page.locator("#models a").all()) {
@@ -115,6 +126,14 @@ try {
 	await page.waitForSelector(".view-lines .view-line");
 	await page.screenshot({ path: "dist/audit.png" });
 	await page.click("#source button");
+	// Escape returns to the scene and hands focus back to the opener.
+	await page.focus("#audit");
+	await page.keyboard.press("Escape");
+	assert.equal(await page.isVisible("#about"), false);
+	assert.equal(
+		await page.evaluate(() => document.activeElement?.id),
+		"details",
+	);
 	for (const index of [1, 2, 3, 4, 6, 0]) {
 		await page.selectOption("#focus", { index });
 		await page.waitForTimeout(320);

@@ -68,16 +68,26 @@ function select(id: keyof typeof scenes) {
 		(element(input) as HTMLInputElement).value = String(active[input]);
 	element("modelRow").hidden = !water;
 	element("amountRow").hidden = !water;
-	text("chapter", water ? "02　/　LIQUID" : "01　/　ENERGY");
 	text("title", water ? "Water" : "Fire");
 	text("left", water ? "Temperature" : "Delivered power");
 	text("right", water ? "Water remaining" : "Energy delivered");
 	text("effect", water ? "Surface roughness" : "Turbulence");
-	text(
-		"description",
-		water
-			? "A 20 °C sample heated in 20 °C air. Mass controls the illustrated water level. Waves and reflections are procedural. Changing mass or heat capacity restarts the sample."
-			: "Power is prescribed heat output. Energy accumulates over simulation time. The flame and sparks illustrate that output without modelling fuel chemistry.",
+	element("description").replaceChildren(
+		...(water
+			? [
+					"A 20 °C sample heated in 20 °C air.",
+					"Mass controls the illustrated water level. Waves and reflections are procedural.",
+					"Changing mass or heat capacity restarts the sample.",
+				]
+			: [
+					"Power is prescribed heat output. Energy accumulates over simulation time.",
+					"The flame and sparks illustrate that output without modelling fuel chemistry.",
+				]
+		).map((line) => {
+			const item = document.createElement("li");
+			item.textContent = line;
+			return item;
+		}),
 	);
 	last = performance.now();
 	controls();
@@ -137,6 +147,7 @@ function frame(now: number) {
 	frameId = requestAnimationFrame(frame);
 }
 select("fire");
+delete document.body.dataset.loading;
 frameId = requestAnimationFrame(frame);
 window.addEventListener("pagehide", (event) => {
 	if (event.persisted) return;

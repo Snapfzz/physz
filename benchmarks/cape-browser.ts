@@ -141,12 +141,15 @@ try {
 			);
 		const capture = async () => {
 			const clip = await burst.locator("canvas").boundingBox();
-			return burst.screenshot({ clip });
+			// Scene pixels without the panels over them. Readings compare as text.
+			const style = ".plate{visibility:hidden}";
+			return burst.screenshot({ clip, style });
 		};
 		for (const ticks of [4, 6]) {
 			await click("reset");
 			for (let i = 0; i < ticks; i++) await click("step");
 			const expected = await capture();
+			const readings = await burst.textContent("header");
 			await click("replay");
 			await burst.evaluate(() => {
 				const observer = new MutationObserver((records) => {
@@ -158,9 +161,10 @@ try {
 				observer.observe(document.getElementById("tick")!, { childList: true });
 			});
 			await burst.clock.fastForward(100);
-			assert.equal(await burst.innerText("#tick"), "TICK " + ticks);
+			assert.equal(await burst.textContent("#tick"), "TICK " + ticks);
 			assert.equal(await burst.innerText("#play"), "Play");
 			assert.equal(await burst.getAttribute("body", "data-updates"), "1");
+			assert.equal(await burst.textContent("header"), readings);
 			assert.ok(
 				expected.equals(await capture()),
 				"catch-up canvas differs from single stepping",

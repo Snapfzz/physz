@@ -123,4 +123,5 @@ function frame(now: number) {
 	requestAnimationFrame(frame);
 }
 reset();
+delete document.body.dataset.loading;
 requestAnimationFrame(frame);

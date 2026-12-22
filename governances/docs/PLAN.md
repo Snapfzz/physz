@@ -232,12 +232,12 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|
-| F102 | Publish render-ready physical state from Rust | F58,F64 | PHOTO-1 | Partial. Wave slopes, film depth, bed height, sand imprint, bag displacement and cloth positions exist. Flame, smoke, steam and surface temperature have no provider. |
+| F102 | Publish render-ready physical state from Rust | F58,F64 | PHOTO-1 | Partial. [Effect list](GETTING-STARTED.md#alpine-valley-preview). Wave slopes, film depth, bed height, sand imprint, bag displacement, evaporation and cloth positions exist. Flame, smoke and surface temperature have no provider. |
 | F103 | Carry that state through every adapter | F102,F23,F24,F25 | PHOTO-2 | Planned. The three engine adapters call 13 of the 119 native functions and cover no cloth, water or soil surface. |
-| F104 | Render with scanned materials and image-based light | F88 | PHOTO-3 | Planned. The current scene uses generated noise, flat colours and a procedural sky. |
-| F105 | Drive fire, smoke and steam from released heat | F42,F102 | PHOTO-4 | Planned. Flames are decorative meshes scaled by the heating input. A physical model needs a review under ADR-006. |
-| F106 | Present scenes with cinematic light and camera | F104 | PHOTO-5 | Planned. Exposure, depth of field, bloom and camera motion leave committed state unchanged. |
-| F107 | Hold up in hyperrealistic close-ups | F102,F104 | PHOTO-6 | Planned. Fabric weave, wet soil, bark, metal, impact marks and droplets at close range. |
+| F104 | Render with scanned materials and image-based light | F88 | PHOTO-3 | Partial. Alpine Valley uses [recorded CC0 scans](../../packages/playground/assets/SOURCES.json), a photographed sky and one sun taken from the same capture. Cloth, Throw and Boxing still use flat colours. |
+| F105 | Drive fire, smoke and steam from released heat | F42,F102 | PHOTO-4 | Partial. A decorative [flame volume](../../packages/playground/fire.ts) follows the heating input and steam follows committed evaporation. A physical model needs a review under ADR-006. |
+| F106 | Present scenes with cinematic light and camera | F104 | PHOTO-5 | Partial. Bloom, film response and grain run after the frame. [Browser frames](../../benchmarks/valley.ts) match headless frames at 30, 60 and 120 fps. Depth of field and camera motion are open. |
+| F107 | Hold up in hyperrealistic close-ups | F102,F104 | PHOTO-6 | Partial. Weave, wet soil, bark and metal use scans. Droplets, soil clods and wrinkles below the 90 mm cloth grid are open. |
 | F108 | Accept scenes against photographs within a budget | F46,F103,F105,F106,F107 | PHOTO-7 | Planned. Needs named reference photographs, an independent reviewer and measurements on a physical GPU. |
 
 ### Shared physical processes
@@ -306,7 +306,7 @@ Checked on 2026-12-22 on gumpbox-dev, macOS arm64, using the [SRS verdict rules]
 | Unresolved: cloth | F47–F50, F52–F54 | TypeScript builds constraints and runs the contact loop. Mesh convergence, default cape clipping and calibrated material data remain open |
 | Unresolved: hosts and review | F16–F17, F25, F46, F88, F90–F92 | Separate consumer hosts and the deployed archive were not rerun. Packaged Unreal, physical GPU, realism review and a stable release are missing |
 | Unresolved: scale and coupling | F75–F79, F81–F83, F86 | Dynamic exchanges, larger than memory runs, impact, the 120 Hz contact budget and field measurements remain open |
-| Unresolved: photorealism | F102–F108 | The frames captured on 2026-12-22 look like a low-polygon game. Most of this work has not started |
+| Unresolved: photorealism | F102–F108 | Alpine Valley was rebuilt with scans on 2026-12-22 and checked only by its implementer. Reference photographs, an independent verdict and physical GPU timing are missing |
 | Unresolved: weather and fields | F93–F95, F97–F101 | Calibration, visible arrivals, open-system entropy and adapter restoration remain open |
 
 ### Acceptance procedures

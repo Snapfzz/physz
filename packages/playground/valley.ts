@@ -1,256 +1,352 @@
 import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
-import { Sky } from "three/addons/objects/Sky.js";
 import { Water } from "three/addons/objects/Water.js";
 import { cutBirch } from "./birch.ts";
+import { campfire } from "./fire.ts";
+import { model } from "./models.ts";
+import {
+	daylight,
+	extend,
+	groundMaterial,
+	image,
+	loadScans,
+	noise as noiseCode,
+	place,
+	scanned,
+	underwater,
+} from "./surfaces.ts";
 
-export function valley(
+// Impostor cells baked from scanned trees: x, y and size in atlas pixels, then
+// the cell height in metres. See bake-page.ts.
+const firs = [21.265, 18.856, 21.374].flatMap((metres, i) =>
+	[0, 1, 2, 3].map((k) => [(4 * i + k) * 341, 1408, 341, 1024, metres]),
+);
+const saplings = [9.353, 9.353, 7.777, 7.777, 7.704].map((metres, i) => [
+	i * 819,
+	0,
+	819,
+	1408,
+	metres,
+]);
+
+export async function valley(
+	renderer: T.WebGLRenderer,
 	scene: T.Scene,
 	part: (key: string) => T.BufferGeometry,
 	tree: T.Group | null,
 ) {
+	const [scans, day, rocks, tufts, blades] = await Promise.all([
+		loadScans(),
+		daylight(renderer),
+		model("asset:rocks.glb"),
+		model("asset:grass.glb"),
+		image("asset:blades-alpha.webp"),
+	]);
 	let seed = 125;
 	const rand = () => {
 		seed = (seed * 16807) % 2147483647;
 		return seed / 2147483647;
 	};
 	const noise = new ImprovedNoise();
-	const sun = new T.Vector3(-0.65, 0.27, -1).normalize();
-	const sky = new Sky();
-	sky.scale.setScalar(1400);
-	const skyU = sky.material.uniforms;
-	skyU.sunPosition.value.copy(sun);
-	skyU.turbidity.value = 2;
-	skyU.rayleigh.value = 1.6;
+	const { sun, sky } = day;
 	scene.add(sky);
-	scene.fog = new T.FogExp2(0xb4c8d3, 0.016);
-	const key = new T.DirectionalLight(0xffdda3, 3.4);
-	key.position.copy(sun).multiplyScalar(28);
+	scene.environment = day.environment;
+	scene.environmentRotation.y = day.turn;
+	const fog = new T.FogExp2(0x8fa6bb, 0.0021);
+	scene.fog = fog;
+	const strength = Math.max(...day.irradiance.toArray());
+	const sunlight = new T.Color(
+		...day.irradiance.clone().divideScalar(strength).toArray(),
+	);
+	const key = new T.DirectionalLight(sunlight, strength);
+	key.position.copy(sun).multiplyScalar(60);
 	key.castShadow = true;
-	key.shadow.mapSize.set(1536, 1536);
+	key.shadow.mapSize.set(4096, 4096);
 	Object.assign(key.shadow.camera, {
-		left: -11,
-		right: 11,
-		top: 11,
-		bottom: -11,
+		left: -17,
+		right: 17,
+		top: 17,
+		bottom: -17,
 		near: 1,
-		far: 55,
+		far: 110,
 	});
-	key.shadow.normalBias = 0.012;
-	scene.add(key, new T.HemisphereLight(0xddefff, 0x997056, 1.55));
-	const normals = new Uint8Array(128 * 128 * 4);
-	const tex = new T.DataTexture(normals, 128, 128);
+	key.shadow.normalBias = 0.004;
+	key.shadow.bias = -0.00035;
+	const overcast = new T.HemisphereLight(0xd9dee2, 0x6b675c, 0);
+	scene.add(key, overcast);
+
+	// Committed PhysZ slopes on a 6 m periodic patch.
+	const slopes = new Uint16Array(128 * 128 * 4);
+	const tex = new T.DataTexture(
+		slopes,
+		128,
+		128,
+		T.RGBAFormat,
+		T.HalfFloatType,
+	);
 	tex.generateMipmaps = true;
 	tex.minFilter = T.LinearMipmapLinearFilter;
 	tex.wrapS = tex.wrapT = T.RepeatWrapping;
 	tex.magFilter = T.LinearFilter;
 	tex.needsUpdate = true;
+	// Film depth, saturation and bed height of the 8 by 20 runoff cells.
+	const cellData = new Uint16Array(160 * 4);
+	const cellMap = new T.DataTexture(
+		cellData,
+		8,
+		20,
+		T.RGBAFormat,
+		T.HalfFloatType,
+	);
+	cellMap.magFilter = cellMap.minFilter = T.LinearFilter;
+	const shared = {
+		level: { value: -0.25 },
+		slopes: { value: tex },
+		plot: { value: cellMap },
+		soak: { value: new T.Vector2() },
+		heat: { value: 0 },
+		time: { value: 0 },
+		// x, z, reach and strength of the sky each prop hides from the ground.
+		props: {
+			value: [
+				[-2.9, 0, 0.16, 0.55],
+				[-1.3, 0, 0.16, 0.55],
+				[3, 0, 0.2, 0.6],
+				[-0.42, 0, 0.1, 0.5],
+				[0.42, 0, 0.1, 0.5],
+				[2, 0, 0.42, 0.4],
+				[0, 0, 0.72, 0.5],
+				...Array.from({ length: 9 }, () => [0, 0, 1, 0]),
+			].map((v) => new T.Vector4(...v)),
+		},
+	};
+
 	const lake = new Water(part("water").rotateX(Math.PI / 2), {
-		textureWidth: 512,
-		textureHeight: 512,
+		textureWidth: 1024,
+		textureHeight: 1024,
 		waterNormals: tex,
 		sunDirection: sun,
-		sunColor: 0xffead2,
-		waterColor: 0x07525b,
-		distortionScale: 0.65,
-		alpha: 1,
+		sunColor: sunlight,
 	});
 	lake.rotation.x = -Math.PI / 2;
-	lake.material.transparent = true;
-	// Texels store signed PhysZ slopes. Sample at cell centres in world metres.
-	// Schlick normal-incidence reflectance for air and freshwater (n = 1.333).
-	const shader = lake.material.fragmentShader
-		.replace("float rf0 = 0.3;", "float rf0 = 0.02037;")
-		.replace(
-			"sunColor * diffuseLight * 0.3 + scatter",
-			"waterColor * (0.35 + diffuseLight)",
-		);
-	const start = shader.indexOf("vec4 noise = getNoise(");
-	const end = shader.indexOf(
-		";",
-		shader.indexOf("vec3 surfaceNormal =", start),
-	);
-	if (start < 0 || end < start)
-		throw Error("Incompatible Three.js Water shader");
-	lake.material.fragmentShader =
-		shader.slice(0, start) +
-		`vec2 slope = (texture2D(normalSampler,worldPosition.xz/6.0+0.5/128.0).rg*255.0-128.0)/256.0;
-vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
-		shader.slice(end);
+	const water = lake.material;
+	water.transparent = water.premultipliedAlpha = true;
+	water.uniforms.mirrorSampler.value.type = T.HalfFloatType;
+	water.uniforms.sunColor.value.multiplyScalar(strength);
+	const sunlit = { value: 1 };
+	water.uniforms.sunlit = sunlit;
+	// Reflection only. The ground shader absorbs light under the surface.
+	// Schlick reflectance for air and freshwater (n = 1.333). The 6 m patch is
+	// sampled twice, the second time turned and enlarged, to hide its repeat.
+	water.fragmentShader = `
+uniform sampler2D mirrorSampler,normalSampler;uniform vec3 eye,sunColor,sunDirection;uniform float sunlit;
+varying vec4 mirrorCoord,worldPosition;
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+void main(){
+#include <logdepthbuf_fragment>
+vec2 p=worldPosition.xz/6.+.5/128.;
+mat2 r=mat2(.76,.65,-.65,.76);
+vec2 far=(texture2D(normalSampler,r*p*.31).xy)*r;
+vec2 slope=texture2D(normalSampler,p).xy+.7*far;
+vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
+vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
+float facing=max(dot(n,view),.0);
+float f=.02037+.97963*pow(1.-max(facing,.06),5.);
+vec2 uv=mirrorCoord.xy/mirrorCoord.w;
+// Reflected rays turn by twice the slope. Unresolved slopes stretch the image.
+vec2 bend=n.xz*vec2(.9,1.5)*(.06+.9/(1.+range*.35));
+vec3 seen=vec3(0.);float sum=0.;
+float smear=.05*smoothstep(4.,45.,range);
+for(int i=-3;i<=3;i++){
+float k=float(i)/3.,w=1.-.75*k*k;
+seen+=w*texture2D(mirrorSampler,clamp(uv+bend+vec2(k*smear*.12,k*smear),.001,.999)).rgb;sum+=w;}
+seen/=sum;
+vec3 h=normalize(view+sunDirection);
+float a=.00035+.00002*range,c=dot(n,h);
+float g=a/(3.14159*pow(c*c*(a-1.)+1.,2.));
+vec3 glint=sunColor*sunlit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
+gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
+}`;
 	scene.add(lake);
-	const terrain = part("ridge");
-	const levels = new Map<number, number>();
-	const keyAt = (x: number, z: number) => Math.round(x) * 512 + Math.round(z);
+
+	// Signed metres into the lake from its shore.
+	const basin = (x: number, z: number) =>
+		(1 - Math.hypot(x / 46, (z + 36) / 31.5)) * 31.5 +
+		1.1 * noise.noise(x * 0.17, z * 0.17, 1) +
+		0.35 * noise.noise(x * 0.8, z * 0.8, 3);
+	const pit = (x: number, z: number) =>
+		Math.max(Math.abs(x) - 5, Math.abs(z - 2) - 0.65);
+	const bare = (x: number, z: number) =>
+		Math.max(Math.abs(x - 7.5) - 2, Math.abs(z - 1) - 5);
+	const { smoothstep } = T.MathUtils;
 	function height(x: number, z: number) {
-		return levels.get(keyAt(x, z)) ?? 0;
-	}
-	const pos = terrain.attributes.position,
-		colors = [];
-	for (let i = 0; i < pos.count; i++) {
-		const x = pos.getX(i),
-			z = pos.getZ(i),
-			r = Math.hypot(x, z),
-			shore = z + 4 + Math.sin(x * 0.73) * 0.45 + Math.cos(x * 2) * 0.12,
-			h =
-				pos.getY(i) < -1.4
-					? -4
-					: r < 27
-						? Math.max(-3, Math.min(0, shore, 14 - r) * 0.52) *
-							Math.min(1, (27 - r) / 4)
-						: pos.getY(i) * 0.52;
-		levels.set(keyAt(x, z), Math.max(h, levels.get(keyAt(x, z)) ?? -4));
-		pos.setY(i, h);
-		const c = new T.Color(
-			h > 13 + noise.noise(x * 0.11, z * 0.11, 2) * 12
-				? 0xe6edf3
-				: h > 4
-					? 0x746f68
-					: h > 0
-						? 0x445335
-						: 0x99805b,
-		);
-		colors.push(...c.multiplyScalar(0.71 + rand() * 0.44).toArray());
-	}
-	terrain.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-	const uv = new Float32Array(pos.count * 2);
-	for (let i = 0; i < pos.count; i++) {
-		uv[i * 2] = pos.getX(i) / 320;
-		uv[i * 2 + 1] = pos.getZ(i) / 320;
-	}
-	terrain.setAttribute("uv", new T.BufferAttribute(uv, 2));
-	terrain.computeVertexNormals();
-	const grit = new Uint8Array(512 * 512 * 4);
-	for (let i = 0; i < 512 * 512; i++) {
-		const x = i % 512,
-			z = Math.floor(i / 512);
-		const n =
-			155 +
-			65 * noise.noise(x / 42, z / 42, 0) +
-			50 * noise.noise(x / 9, z / 9, 1) +
-			80 * (rand() - 0.5);
-		grit.set([n, n, n, 255], i * 4);
-	}
-	const soil = new T.DataTexture(grit, 512, 512);
-	soil.wrapS = soil.wrapT = T.RepeatWrapping;
-	soil.repeat.set(96, 96);
-	soil.magFilter = T.LinearFilter;
-	soil.minFilter = T.LinearMipmapLinearFilter;
-	soil.generateMipmaps = true;
-	soil.needsUpdate = true;
-	const ground = new T.Mesh(
-		terrain,
-		new T.MeshStandardMaterial({
-			vertexColors: true,
-			map: soil,
-			bumpMap: soil,
-			bumpScale: 0.02,
-		}),
-	);
-	ground.receiveShadow = true;
-	scene.add(ground);
-	const dummy = new T.Object3D();
-	const canopy = document.createElement("canvas");
-	canopy.width = canopy.height = 512;
-	const ctx = canopy.getContext("2d")!;
-	for (let i = 0; i < 6800; i++) {
-		const x = rand() * 512,
-			y = rand() * 512;
-		const shade = 75 + rand() * 135 + 45 * noise.noise(x * 0.024, y * 0.024, 4);
-		ctx.fillStyle = "rgb(" + shade + "," + shade + "," + shade + ")";
-		ctx.beginPath();
-		ctx.ellipse(
-			x,
-			y,
-			6 + rand() * 7,
-			2 + rand() * 3,
-			rand() * Math.PI,
-			0,
-			2 * Math.PI,
-		);
-		ctx.fill();
-	}
-	const foliage = new T.CanvasTexture(canopy);
-	foliage.wrapS = foliage.wrapT = T.RepeatWrapping;
-	function scatter(geo: T.BufferGeometry, count: number, leafy = false) {
-		if (leafy || count === 2700) {
-			const a = geo.attributes.position,
-				uv = [];
-			for (let i = 0; i < a.count; i++) {
-				const x = a.getX(i),
-					y = a.getY(i),
-					z = a.getZ(i);
-				const n = noise.noise(x * 9, y * 9, z * 9);
-				if (leafy)
-					a.setXYZ(
-						i,
-						x + n * 0.04,
-						y + noise.noise(z * 10, x * 10, y * 10) * 0.07,
-						z + n * 0.05,
-					);
-				else
-					a.setXYZ(
-						i,
-						x * (1 + n * 0.2),
-						y * (1 + n * 0.22),
-						z * (1 + n * 0.24),
-					);
-				uv.push(
-					(x + z * 0.65) * (leafy ? 2 : 0.018),
-					(y + z * 0.27) * (leafy ? 2 : 0.018),
-				);
-			}
-			geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-			geo.computeVertexNormals();
+		const d = basin(x, z),
+			r = Math.hypot(x, z - 1);
+		let h =
+			d > 0
+				? -0.25 - Math.min(2.6, 0.2 * d + 0.012 * d * d)
+				: -0.25 + 0.25 * smoothstep(-d, 0, 1.1);
+		if (d < 0) {
+			h +=
+				smoothstep(r, 9, 80) *
+				(7 + 7 * noise.noise(x * 0.021, z * 0.021, 5)) *
+				smoothstep(-d, 0, 26);
+			h +=
+				0.05 *
+				noise.noise(x * 0.9, z * 0.9, 8) *
+				smoothstep(-d, 0.2, 1.5) *
+				smoothstep(r, 3, 6) *
+				smoothstep(bare(x, z), 0, 0.8) *
+				smoothstep(pit(x, z), 0.1, 0.5);
 		}
-		const mesh = new T.InstancedMesh(
-			geo,
-			new T.MeshStandardMaterial({
-				roughness: 0.95,
-				side: T.DoubleSide,
-				...(leafy
-					? { map: foliage, alphaTest: 0.74 }
-					: count === 2700
-						? { map: soil, bumpMap: soil, bumpScale: 0.075 }
-						: {}),
-			}),
-			count,
+		// The pit is dug into the ground and filled level with the sand track.
+		return h - 0.05 * (1 - smoothstep(pit(x, z), -0.1, 0));
+	}
+	// Dense rows near the camp, coarse rows by the far shore.
+	const steps = 420;
+	const terrain = new T.PlaneGeometry(2, 2, steps, steps).rotateX(-Math.PI / 2);
+	const pos = terrain.attributes.position;
+	const splat = new Float32Array(pos.count * 4);
+	const spread = (t: number) => t * (11 + 170 * t ** 4);
+	for (let i = 0; i < pos.count; i++) {
+		const x = spread(pos.getX(i)),
+			z = spread(pos.getZ(i)) - 1,
+			d = basin(x, z);
+		pos.setXYZ(i, x, height(x, z), z);
+		const wander =
+			noise.noise(x * 0.55, z * 0.55, 6) +
+			0.5 * noise.noise(x * 1.9, z * 1.9, 2);
+		const pebbles =
+			smoothstep(d + wander * 0.7, -1.7, -0.5) *
+			(1 - 0.75 * smoothstep(d, 3, 9));
+		const camp = Math.max(
+			1 - smoothstep(Math.hypot(x * 0.8, z - 0.6) + wander * 1.3, 2.7, 4.6),
+			1 - smoothstep(bare(x, z) + wander * 0.4, 0, 0.7),
+			0.75 * smoothstep(wander, 0.45, 0.8),
 		);
-		mesh.count = 0;
-		mesh.castShadow = mesh.receiveShadow = true;
-		scene.add(mesh);
-		return (
-			x: number,
-			y: number,
-			z: number,
-			w: number,
-			h: number,
-			d: number,
-			color: number,
-			angle = 0,
-			yaw = rand() * 6.28,
-		) => {
-			dummy.position.set(x, y, z);
-			dummy.rotation.set(0, yaw, angle);
-			dummy.scale.set(w, h, d);
-			dummy.updateMatrix();
-			mesh.setMatrixAt(mesh.count, dummy.matrix);
-			mesh.setColorAt(
-				mesh.count++,
-				new T.Color(color).multiplyScalar(0.55 + 0.75 * rand()),
-			);
+		const sand = 1 - smoothstep(pit(x, z) + wander * 0.09, 0.02, 0.24);
+		splat[4 * i + 3] = sand;
+		splat[4 * i + 2] = pebbles * (1 - sand);
+		splat[4 * i + 1] =
+			Math.max(camp, smoothstep(d, 1, 6)) * (1 - pebbles) * (1 - sand);
+		splat[4 * i] =
+			(1 - camp) * (1 - smoothstep(d, 1, 6)) * (1 - pebbles) * (1 - sand);
+	}
+	terrain.setAttribute("splat", new T.BufferAttribute(splat, 4));
+	terrain.computeVertexNormals();
+	const ground = new T.Mesh(terrain, groundMaterial(scans, shared));
+	ground.receiveShadow = true;
+	ground.frustumCulled = false;
+	scene.add(ground);
+
+	const dummy = new T.Object3D();
+	const reserved = (x: number, z: number) =>
+		pit(x, z) < 0.12 || bare(x, z) < 0.1;
+	// Small plants and stones skip the mirror pass.
+	const minor = (mesh: T.Object3D) => mesh.layers.set(1);
+	function instances(geometry: T.BufferGeometry, material: T.Material) {
+		const list: T.Matrix4[] = [],
+			tints: T.Color[] = [];
+		return {
+			add(shade = 1) {
+				dummy.updateMatrix();
+				list.push(dummy.matrix.clone());
+				tints.push(new T.Color(shade, shade, shade));
+			},
+			build() {
+				const mesh = new T.InstancedMesh(geometry, material, list.length);
+				for (const [i, m] of list.entries()) {
+					mesh.setMatrixAt(i, m);
+					mesh.setColorAt(i, tints[i]);
+				}
+				mesh.castShadow = mesh.receiveShadow = true;
+				scene.add(mesh);
+				return mesh;
+			},
 		};
 	}
-	const reserved = (x: number, z: number) =>
-		(Math.abs(x - 7.5) < 2.5 && Math.abs(z - 1) < 5.5) ||
-		(Math.abs(x) < 5.15 && Math.abs(z - 2) < 0.85);
-	const rock = scatter(part("rock"), 2700);
-	for (let i = 0; i < 2600; i++) {
-		const x = rand() * 22 - 11,
-			z = rand() * 13 - 5;
-		const r = 0.018 + rand() ** 5 * (z < -2.6 ? 0.58 : 0.078);
-		if (!reserved(x, z))
-			rock(x, height(x, z), z, r, r * 0.7, r * 0.75, 0x776e60);
+
+	const stoneSkins = new Map<T.Material, T.Material>();
+	const boulders = rocks.children.map((o) => {
+		const { geometry, material } = o as T.Mesh<
+			T.BufferGeometry,
+			T.MeshStandardMaterial
+		>;
+		let skin = stoneSkins.get(material);
+		if (!skin) {
+			material.roughness = 0.88;
+			skin = extend(material, "stone", shared, place, [
+				[
+					"common",
+					`@\nvarying vec3 at;uniform vec2 soak;${noiseCode}${underwater}`,
+				],
+				[
+					"roughnessmap_fragment",
+					"@\nfloat damp=max(sqrt(clamp(soak.y,0.,1.)),smoothstep(.1,.0,at.y-level-.05*mottle(at.xz*7.)));diffuseColor.rgb*=mix(1.,.45,damp);roughnessFactor=at.y<level?1.:mix(roughnessFactor,.3,damp);",
+				],
+				[
+					"opaque_fragment",
+					"outgoingLight=submerge(caustic(outgoingLight,at),at);\n@",
+				],
+			]);
+			stoneSkins.set(material, skin);
+		}
+		geometry.computeBoundingBox();
+		const box = geometry.boundingBox!;
+		const big = instances(geometry, skin),
+			small = instances(geometry, skin);
+		return {
+			width: box.max.x - box.min.x,
+			low: box.min.y,
+			tall: box.max.y - box.min.y,
+			big,
+			small,
+		};
+	});
+	function stone(x: number, z: number, width: number, sink = 0.28, shade = 1) {
+		const rock = boulders[Math.floor(rand() * boulders.length)];
+		const scale = width / rock.width;
+		dummy.position.set(
+			x,
+			height(x, z) - scale * (rock.low + sink * rock.tall),
+			z,
+		);
+		dummy.rotation.set(rand() * 0.3, rand() * 6.28, rand() * 0.3);
+		dummy.scale.setScalar(scale);
+		rock[width > 0.3 ? "big" : "small"].add(shade * (0.8 + 0.4 * rand()));
 	}
+	for (let i = 0; i < 15; i++) {
+		const a = ((i + 0.3 * rand()) * 2 * Math.PI) / 15;
+		stone(
+			0.54 * Math.cos(a),
+			0.54 * Math.sin(a),
+			0.2 + rand() * 0.06,
+			0.2,
+			0.6,
+		);
+	}
+	for (let i = 0, placed = 0; placed < 64 && i < 4000; i++) {
+		const x = rand() * 34 - 17,
+			z = rand() * 12 - 9,
+			d = basin(x, z);
+		if (d < -1.1 || d > 2.4 || reserved(x, z)) continue;
+		stone(x, z, 0.16 + 1.15 * rand() ** 4, 0.35);
+		placed++;
+	}
+	for (let i = 0; i < 130; i++) {
+		const x = rand() * 22 - 11,
+			z = rand() * 14 - 5,
+			d = basin(x, z);
+		if (d > 1 || reserved(x, z) || Math.hypot(x, z) < 0.8) continue;
+		stone(x, z, 0.035 + 0.13 * rand() ** 3, 0.3);
+	}
+	for (const { big, small } of boulders) {
+		big.build();
+		minor(small.build());
+	}
+
 	if (tree) {
 		const trunk = tree.children[0];
 		if (!(trunk instanceof T.Mesh)) throw Error("Missing birch mesh");
@@ -287,155 +383,450 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 			birches.setMatrixAt(i, dummy.matrix.clone().multiply(transform));
 		}
 	}
-	const wood = scatter(part("branches"), 950);
-	const leaves = scatter(part("crown"), 950, true);
-	const sprig = scatter(part("sprig"), 950 * 96, true);
-	const tips = part("crown").attributes.position;
-	for (let i = tree ? 6 : 0; i < 930; i++) {
-		const a = rand() * 6.28,
-			r = 25 + rand() * 42;
-		const x =
-			i < 22
-				? (i % 2 ? 1 : -1) * (4.9 + rand() * 6)
-				: Math.round(r * Math.cos(a));
-		const z = i < 22 ? rand() * 10 - 3 : Math.round(r * Math.sin(a));
-		const y = height(x, z);
-		if (reserved(x, z) || y < -0.05 || y > 8) continue;
-		const h = 2 + rand() * 4.3,
-			w = h * (0.64 + 0.5 * rand()),
-			yaw = rand() * 6.28;
-		const tone = [0x668037, 0x46682b, 0x43643b, 0x768738, 0x87914e][i % 5];
-		wood(x, y, z, w, h, w, 0x574230, 0, yaw);
-		leaves(x, y, z, w, h, w, tone, 0, yaw);
-		for (let j = 0; j < (r < 34 || i < 22 ? 96 : 28); j++) {
-			const v = Math.floor(rand() * tips.count);
-			const u = tips.getX(v) * w,
-				d = tips.getZ(v) * w;
-			sprig(
-				x + u * Math.cos(yaw) + d * Math.sin(yaw),
-				y + tips.getY(v) * h,
-				z + d * Math.cos(yaw) - u * Math.sin(yaw),
-				w,
-				h,
-				w,
-				tone,
-				rand() - 0.5,
-			);
+
+	// Billboards that carry the scanned tree's colour, normals and outline.
+	{
+		const atlas = scans.conifers;
+		for (const map of [atlas.color, atlas.detail])
+			map.wrapS = map.wrapT = T.ClampToEdgeWrapping;
+		const uniforms = {
+			crown: { value: atlas.color },
+			outline: { value: atlas.detail },
+			...shared,
+		};
+		const turned: [string, string][] = [
+			[
+				"common",
+				"@\nattribute vec4 cell;varying vec2 leaf;varying vec3 toward;varying vec3 at;",
+			],
+			[
+				"begin_vertex",
+				`vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+toward=isOrthographic?vec3(viewMatrix[0][2],0.,viewMatrix[2][2]):vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z);
+toward=normalize(toward);
+vec3 transformed=vec3(toward.z,0.,-toward.x)*position.x+vec3(0.,position.y,0.);
+leaf=mix(cell.xy,cell.zw,uv);`,
+			],
+			place[1],
+		];
+		const cut = `vec4 pack=texture2D(outline,leaf);
+vec2 px=leaf*vec2(4096.,2432.);
+float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
+float cover=pack.b*(1.+.28*mip);`;
+		const pars =
+			"@\nuniform sampler2D crown,outline;varying vec2 leaf;varying vec3 toward;varying vec3 at;";
+		const material = extend(
+			new T.MeshStandardMaterial({
+				roughness: 0.85,
+				alphaTest: 0.5,
+				alphaToCoverage: true,
+				shadowSide: T.DoubleSide,
+			}),
+			"conifer",
+			uniforms,
+			turned,
+			[
+				["common", pars],
+				[
+					"map_fragment",
+					cut +
+						"\ndiffuseColor.rgb*=texture2D(crown,leaf).rgb*1.15;diffuseColor.a=cover;",
+				],
+				[
+					"normal_fragment_maps",
+					`vec2 m=pack.xy*2.-1.;vec3 face=normalize(toward);
+vec3 bent=vec3(face.z,0.,-face.x)*m.x+vec3(0.,m.y,0.)+face*sqrt(max(.04,1.-dot(m,m)));
+normal=normalize((viewMatrix*vec4(normalize(bent),0.)).xyz);`,
+				],
+				[
+					"lights_fragment_end",
+					`@
+// Needles pass some low sun toward a camera that faces it.
+float through=pow(max(0.,dot(-normalize(toward),directionalLights[0].direction*mat3(viewMatrix))),2.);
+reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*through*.05;`,
+				],
+			],
+		);
+		const depth = extend(
+			new T.MeshDepthMaterial({
+				depthPacking: T.RGBADepthPacking,
+				alphaTest: 0.5,
+			}),
+			"conifer-depth",
+			uniforms,
+			turned,
+			[
+				["common", pars],
+				["map_fragment", cut + "\ndiffuseColor.a=cover;"],
+			],
+		);
+		const spots: [number, number, number[], number][] = [];
+		const crowd = (x: number, z: number) =>
+			spots.some(([u, v]) => Math.hypot(u - x, v - z) < 2);
+		const plant = (x: number, z: number, cells: number[][], scale: number) =>
+			spots.push([x, z, cells[Math.floor(rand() * cells.length)], scale]);
+		for (const [x, z, scale] of [
+			[-10.5, -3.2, 0.72],
+			[-13, 0.5, 0.95],
+			[-9.2, 5, 0.6],
+			[12.6, -3.4, 0.8],
+			[14.5, 1, 1],
+			[12.4, 6, 0.66],
+			[-15.5, -5.5, 1],
+			[17, -6, 0.95],
+		])
+			plant(x, z, saplings, scale);
+		for (let i = 0; spots.length < 1500 && i < 40000; i++) {
+			const x = rand() * 230 - 115,
+				z = rand() * 220 - 125,
+				d = basin(x, z),
+				r = Math.hypot(x, z);
+			if (d > -2 || r < 19 || crowd(x, z)) continue;
+			// Clearings keep the wood from reading as a wall.
+			const open = noise.noise(x * 0.045, z * 0.045, 11);
+			if (open < -0.3 + 0.3 * rand() || (r < 34 && rand() < 0.7)) continue;
+			if (rand() < (d > -9 ? 0.8 : 0.35))
+				plant(x, z, saplings, 0.45 + 0.85 * rand());
+			else plant(x, z, firs, 0.55 + 0.6 * rand());
 		}
+		// Low growth along the banks and the wood's edge.
+		for (let i = 0, placed = 0; placed < 1500 && i < 40000; i++) {
+			const x = rand() * 170 - 85,
+				z = rand() * 150 - 105,
+				d = basin(x, z);
+			if (d > -1.2 || Math.hypot(x, z) < 17) continue;
+			if (noise.noise(x * 0.11, z * 0.11, 17) < 0.05 + 0.4 * rand()) continue;
+			plant(x, z, saplings, 0.07 + 0.2 * rand() ** 2);
+			placed++;
+		}
+		const mesh = new T.InstancedMesh(
+			new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
+			material,
+			spots.length,
+		);
+		const cells = new Float32Array(spots.length * 4);
+		for (const [i, [x, z, cell, scale]] of spots.entries()) {
+			const [u, v, w, h, metres] = cell;
+			dummy.position.set(x, height(x, z) - 0.1 * scale, z);
+			dummy.rotation.set(0, 0, 0);
+			dummy.scale.set(((metres * w) / h) * scale, metres * scale, 1);
+			dummy.updateMatrix();
+			mesh.setMatrixAt(i, dummy.matrix);
+			const shade = 0.75 + 0.4 * rand();
+			mesh.setColorAt(
+				i,
+				new T.Color(shade * (0.92 + 0.16 * rand()), shade, shade * 0.95),
+			);
+			const edges = [(u + 2) / 4096, (u + w - 2) / 4096];
+			if (rand() < 0.5) edges.reverse();
+			cells.set([edges[0], v / 2432, edges[1], (v + h - 2) / 2432], 4 * i);
+		}
+		mesh.geometry.setAttribute(
+			"cell",
+			new T.InstancedBufferAttribute(cells, 4),
+		);
+		mesh.customDepthMaterial = depth;
+		mesh.castShadow = mesh.receiveShadow = true;
+		mesh.frustumCulled = false;
+		scene.add(mesh);
+		sky.userData.wood = mesh;
 	}
-	const grass = scatter(part("blade"), 19000);
-	for (let i = 0; i < 18500; i++) {
-		const x = rand() * 18 - 9,
-			z = rand() * 12 - 4;
-		if (reserved(x, z)) continue;
-		if (Math.abs(x) < 3.9 && z < 3 && z > -2.1) continue;
-		const h = 0.06 + 0.29 * rand();
-		grass(
-			x,
-			height(x, z) + h * 0.35,
-			z,
-			0.014,
-			h,
-			0.014,
-			rand() < 0.6 ? 0x807532 : 0x697636,
-			rand() - 0.5,
+
+	// Meadow
+	const sway = { lean: { value: 0 }, time: shared.time };
+	{
+		const skin = (tufts.children[0] as T.Mesh)
+			.material as T.MeshStandardMaterial;
+		skin.alphaMap = blades;
+		blades.flipY = false;
+		blades.needsUpdate = true;
+		skin.alphaTest = 0.42;
+		skin.alphaToCoverage = true;
+		skin.side = T.DoubleSide;
+		skin.roughness = 0.75;
+		extend(
+			skin,
+			"tuft",
+			sway,
+			[
+				["common", "@\nuniform float lean,time;varying float lift;"],
+				[
+					"begin_vertex",
+					`@
+lift=clamp(position.y*4.,0.,1.);
+vec2 root=instanceMatrix[3].xz;
+transformed.xz+=lift*lift*(.012+.02*abs(lean))*vec2(sin(time*2.3+root.x*2.+root.y),cos(time*1.9+root.y*2.3));
+transformed.x+=lift*lift*lean*.02;`,
+				],
+			],
+			[
+				["common", "@\nvarying float lift;"],
+				["map_fragment", "@\ndiffuseColor.rgb*=mix(.6,1.9,lift);"],
+				[
+					"normal_fragment_maps",
+					// Blades scatter light through, so both faces read the open sky.
+					"normal=normalize(mix(normal*faceDirection,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,.72));",
+				],
+			],
+		);
+		const clumps = tufts.children
+			.map((o) => (o as T.Mesh).geometry)
+			.filter((g) => g.index!.count < 2500)
+			.sort((a, b) => a.index!.count - b.index!.count);
+		// Distant clumps use the three lightest scans and cast no shadow.
+		const groups = [clumps, clumps.slice(0, 3)].map((list) =>
+			list.map((g) => instances(g, skin)),
+		);
+		for (let i = 0, placed = 0; placed < 11000 && i < 90000; i++) {
+			const near = i % 3;
+			const a = rand() * 6.28,
+				r = near ? 3 + 8 * rand() : 11 + 12 * rand() ** 1.4;
+			const x = r * Math.cos(a) * 1.15,
+				z = r * Math.sin(a) + 1,
+				d = basin(x, z);
+			if (d > -0.35 || reserved(x, z)) continue;
+			const wander =
+				noise.noise(x * 0.55, z * 0.55, 6) +
+				0.5 * noise.noise(x * 1.9, z * 1.9, 2);
+			const camp = smoothstep(
+				Math.hypot(x * 0.8, z - 0.6) + wander * 1.3,
+				3.1,
+				4.6,
+			);
+			if (rand() > camp * (0.35 + 0.9 * smoothstep(-wander, -0.6, 0.3)))
+				continue;
+			dummy.position.set(x, height(x, z) - 0.006, z);
+			dummy.rotation.set(0, rand() * 6.28, 0);
+			const s = 1 + 1.2 * rand() ** 2;
+			dummy.scale.set(s * 1.25, s * (0.8 + 0.45 * rand()), s * 1.25);
+			const group = groups[r < 9 ? 0 : 1];
+			group[Math.floor(rand() * group.length)].add(0.7 + 0.45 * rand());
+			placed++;
+		}
+		for (const [i, group] of groups.entries())
+			for (const clump of group) {
+				const mesh = clump.build();
+				mesh.castShadow = i === 0;
+				minor(mesh);
+			}
+	}
+
+	// Illustrative streaks around the camera. Committed samples only mark the
+	// lake. Drop size and airborne motion are not simulated.
+	const shower = new T.Mesh(
+		new T.InstancedBufferGeometry(),
+		new T.ShaderMaterial({
+			transparent: true,
+			depthWrite: false,
+			side: T.DoubleSide,
+			uniforms: {
+				time: shared.time,
+				rate: { value: 0 },
+				wind: { value: 0 },
+			},
+			vertexShader: `attribute vec4 drop;uniform float time,rate,wind;varying float fade;varying float side;
+void main(){
+vec3 box=vec3(14.,8.,14.),fall=vec3(wind*.55,-8.4,0.);
+vec3 p=mod(drop.xyz*box+fall*time-cameraPosition+box*.5,box)-box*.5+cameraPosition;
+vec3 along=normalize(fall),ahead=normalize(p-cameraPosition);
+vec3 across=normalize(cross(along,ahead));
+float range=distance(p,cameraPosition);
+p+=along*position.y*(.16+.12*drop.w)+across*position.x*max(.0016,range*.0017);
+side=position.x*2.;
+fade=step(drop.w,rate)*smoothstep(.5,1.6,range)*smoothstep(7.,4.,range);
+gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+			fragmentShader:
+				"varying float fade,side;void main(){gl_FragColor=vec4(vec3(.75,.8,.85),.3*fade*max(0.,1.-side*side));}",
+		}),
+	);
+	{
+		const quad = new T.PlaneGeometry(1, 1);
+		const geometry = shower.geometry as T.InstancedBufferGeometry;
+		geometry.index = quad.index;
+		geometry.setAttribute("position", quad.attributes.position);
+		geometry.instanceCount = 5200;
+		geometry.setAttribute(
+			"drop",
+			new T.InstancedBufferAttribute(
+				Float32Array.from({ length: 5200 * 4 }, rand),
+				4,
+			),
 		);
 	}
+	shower.frustumCulled = shower.visible = false;
+	shower.renderOrder = 4;
+
 	function object(
 		g: T.BufferGeometry,
-		color: number,
+		material: T.Material,
 		x: number,
 		y: number,
 		z: number,
 	) {
-		const m = new T.Mesh(
-			g,
-			new T.MeshStandardMaterial({ color, roughness: 0.8 }),
-		);
+		const m = new T.Mesh(g, material);
 		m.position.set(x, y, z);
 		m.castShadow = m.receiveShadow = true;
 		scene.add(m);
 		return m;
 	}
-	const bark = soil.clone();
-	bark.repeat.set(2, 0.08);
-	const beam = (x: number, y: number, z: number, w: number, h: number) => {
-		const g = part("timber");
-		const a = g.attributes.position,
-			uv = [];
-		for (let i = 0; i < a.count; i++) uv.push(a.getX(i) + a.getZ(i), a.getY(i));
-		g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-		const piece = object(g.scale(w, h, 0.085), 0xaf8056, x, y, z);
-		piece.material.map = piece.material.bumpMap = bark;
-		piece.material.bumpScale = 0.004;
+	const timber = scanned(scans.timber, 0.9, { color: 0xe9e2d6 });
+	// Beams are cut along y so the grain follows their length.
+	const beam = (
+		x: number,
+		y: number,
+		z: number,
+		length: number,
+		w: number,
+		flat = false,
+		d = w,
+	) => {
+		const piece = object(part("timber").scale(w, length, d), timber, x, y, z);
+		if (flat) piece.rotation.z = Math.PI / 2;
 		return piece;
 	};
-	for (const x of [-2.9, -1.3]) beam(x, 0.9, 0, 0.08, 1.8);
-	beam(-2.1, 1.8, 0, 1.78, 0.09);
-	beam(3, 1.17, 0, 0.11, 2.34);
-	beam(2.47, 2.31, 0, 1.2, 0.12);
+	for (const x of [-2.9, -1.3]) beam(x, 0.86, 0, 1.96, 0.095);
+	beam(-2.1, 1.855, 0, 1.95, 0.11, true, 0.09);
+	beam(3, 1.13, 0, 2.52, 0.14);
+	beam(2.42, 2.375, 0, 1.55, 0.14, true, 0.13);
+	const brace = beam(2.74, 2.07, 0, 0.72, 0.085);
+	brace.rotation.z = Math.PI / 4;
+
 	const trackBody = part("track").scale(1.25, 2, 1);
-	const sand = object(trackBody, 0xceab77, 0, 0, 2);
+	const sandSkin = groundMaterial(scans, shared, true);
+	const sand = object(trackBody, sandSkin, 0, 0, 2);
 	const strip = sandSurface(trackBody);
 	sand.position.y = strip.origin.y - strip.height;
-	const track = soil.clone();
-	track.repeat.set(4, 1);
-	sand.material.map = track;
-	sand.material.bumpMap = track;
-	sand.material.bumpScale = 0.008;
-	const top = new T.Mesh(strip.geometry, sand.material.clone());
-	top.material.vertexColors = true;
+	const top = new T.Mesh(strip.geometry, sandSkin);
+	trackBody.setAttribute(
+		"color",
+		new T.BufferAttribute(
+			new Float32Array(trackBody.attributes.position.count * 3).fill(1),
+			3,
+		),
+	);
 	top.position.y = strip.height;
 	top.receiveShadow = true;
 	sand.add(top);
-	for (let i = 0; i < 16; i++) beam(-3.75 + 0.5 * i, 0.021, 2.56, 0.034, 0.01);
-	for (let i = 0; i < 15; i++) {
-		const a = (i * 2 * Math.PI) / 15;
-		rock(
-			0.55 * Math.cos(a),
-			0.085,
-			0.55 * Math.sin(a),
-			0.13 + rand() * 0.06,
-			0.12 + rand() * 0.08,
-			0.13 + rand() * 0.06,
-			0x474138,
+	// Sleepers hold the pit. Nails mark every half metre along the front one.
+	for (const z of [1.3, 2.7])
+		for (const x of [-2.52, 2.52]) beam(x, 0.018, z, 5.06, 0.13, true, 0.11);
+	for (const x of [-5.08, 5.08])
+		beam(x, 0.018, 2, 1.3, 0.13).rotation.x = Math.PI / 2;
+	const iron = new T.MeshStandardMaterial({
+		color: 0x55504a,
+		metalness: 1,
+		roughness: 0.5,
+	});
+	const nails = instances(
+		new T.CylinderGeometry(0.007, 0.007, 0.006, 12),
+		iron,
+	);
+	for (let i = 0; i < 16; i++) {
+		dummy.position.set(-3.75 + 0.5 * i, 0.085, 2.68);
+		dummy.rotation.set(0, 0, 0);
+		dummy.scale.setScalar(1);
+		nails.add();
+	}
+	nails.build();
+
+	const charred = scanned(
+		scans.bark,
+		0.55,
+		{ color: 0xc9b8a4 },
+		`float core=1.-smoothstep(.02,.34,length(at.xz)),cracks=pow(mottles(vec2(atan(local.x,local.z)*5.,local.y*26.)),2.5);
+float burnt=smoothstep(.46,.2,length(at.xz)+.12*(mottles(at.xz*14.)-.5));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.015)+.1*smoothstep(.6,.8,mottles(local.xy*40.)),burnt);
+totalEmissiveRadiance+=vec3(1.,.17,.02)*core*cracks*heat*22.*(.8+.2*sin(time*5.+at.x*30.));`,
+		{ heat: shared.heat, time: shared.time },
+	);
+	// Leaning logs that meet under the kettle.
+	for (let i = 0; i < 7; i++) {
+		const a = i * 0.9 + 0.25 * rand(),
+			tilt = 0.62 + 0.3 * rand();
+		const log = object(
+			part("logwood").scale(0.62, 0.92, 0.62),
+			charred,
+			0.21 * Math.cos(a),
+			0.06 + 0.35 * Math.cos(tilt + 0.35),
+			0.21 * Math.sin(a),
+		);
+		log.quaternion.setFromUnitVectors(
+			new T.Vector3(0, 1, 0),
+			new T.Vector3(
+				-Math.cos(a) * Math.sin(tilt + 0.3),
+				Math.cos(tilt + 0.3),
+				-Math.sin(a) * Math.sin(tilt + 0.3),
+			).normalize(),
 		);
 	}
-	for (let i = 0; i < 6; i++) {
-		const log = object(part("logwood"), 0x3b251b, 0, 0.08 + i * 0.046, 0);
-		log.rotation.set(Math.PI / 2, i * 1.4, 0, "YXZ");
-	}
-	const light = new T.PointLight(0xff740f, 8, 4);
-	light.position.y = 0.58;
-	scene.add(light);
-	const fire = new T.Group();
-	scene.add(fire);
-	for (let i = 0; i < 21; i++) {
-		const flame = new T.Mesh(
-			part("flame"),
-			new T.MeshBasicMaterial({
-				color: i % 3 ? 0xff6d09 : 0xffd52c,
-				transparent: true,
-				opacity: 0.28,
-				blending: T.AdditiveBlending,
-				depthWrite: false,
-			}),
+	const fire = campfire(sun, sunlight.clone().multiplyScalar(strength));
+	fire.group.add(shower);
+	fire.group.traverse(minor);
+	scene.add(fire.group);
+
+	// Forged tripod bar and hook.
+	const rod = (points: number[][], radius = 0.009) =>
+		object(
+			new T.TubeGeometry(
+				new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
+				40,
+				radius,
+				12,
+			),
+			iron,
+			0,
+			0,
+			0,
 		);
-		const vertices = flame.geometry.attributes.position;
-		for (let j = 0; j < vertices.count; j++)
-			vertices.setX(
-				j,
-				vertices.getX(j) + 0.036 * Math.sin(vertices.getY(j) * 40 + i),
-			);
-		flame.position.set((rand() - 0.5) * 0.54, 0.36, (rand() - 0.5) * 0.54);
-		fire.add(flame);
-	}
-	for (const x of [-0.36, 0.36]) beam(x, 0.67, 0, 0.036, 1.34);
-	beam(0, 1.32, 0, 0.76, 0.035);
-	beam(0, 1.215, 0, 0.016, 0.21);
-	const pot = object(part("kettle"), 0x333b40, 0, 0.84, 0);
-	for (const id of ["handle", "spout"]) object(part(id), 0x34332f, 0, 0.84, 0);
-	pot.material.metalness = 0.55;
+	for (const x of [-0.42, 0.42])
+		rod([
+			[x, -0.05, 0],
+			[x, 0.7, 0],
+			[x, 1.3, 0],
+			[x * 0.97, 1.345, 0.022],
+			[x * 1.05, 1.36, 0.01],
+		]);
+	rod([
+		[-0.5, 1.325, 0],
+		[0, 1.318, 0],
+		[0.5, 1.325, 0],
+	]);
+	rod(
+		[
+			[0.012, 1.3, 0],
+			[0, 1.336, 0],
+			[-0.012, 1.31, 0],
+			[0, 1.24, 0],
+			[0, 1.14, 0],
+			[0.014, 1.105, 0],
+			[0, 1.092, 0],
+			[-0.014, 1.108, 0],
+		],
+		0.005,
+	);
+	const enamel = scanned(
+		scans.leather,
+		0.35,
+		{ color: 0xffffff, metalness: 0.9, roughness: 1 },
+		`float grime=smoothstep(.06,-.1,local.y+.07*(mottles(local.xz*13.+local.y*9.)-.5));
+float worn=mottles(vec2(atan(local.x,local.z)*6.,local.y*30.));
+diffuseColor.rgb=mix(vec3(.17,.175,.18)*(.75+.5*worn),vec3(.014),grime);
+metalnessFactor=mix(.95,0.,grime);roughnessFactor=mix(.24+.28*worn,.92,grime);
+normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
+	);
+	const mouth = object(
+		new T.CircleGeometry(0.0255, 24),
+		new T.MeshStandardMaterial({ color: 0x050505, roughness: 1 }),
+		0.3065,
+		0.9443,
+		0,
+	);
+	mouth.rotation.set(0, Math.PI / 2, 0);
+	mouth.rotateX(-0.59);
+	mouth.position.add(new T.Vector3(0.0008, 0.0006, 0));
+	for (const id of ["kettle", "handle", "spout"])
+		object(part(id), enamel, 0, 0.84, 0);
+
 	const marks = new T.BufferGeometry();
 	const positions = new T.BufferAttribute(new Float32Array(64 * 3), 3);
 	marks.setAttribute("position", positions);
@@ -455,93 +846,30 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 	scene.add(receipts);
 	const glints = rainGlints();
 	scene.add(glints.mesh);
-	const plot = new T.PlaneGeometry(4.5, 10.5, 9, 21).rotateX(-Math.PI / 2);
-	const tint = new T.BufferAttribute(
-		new Float32Array(plot.attributes.position.count * 4),
-		4,
-	);
-	const uvPlot = plot.attributes.uv;
-	for (let i = 0; i < uvPlot.count; i++) {
-		uvPlot.setXY(
-			i,
-			(plot.attributes.position.getX(i) + 7.5) / 320,
-			(plot.attributes.position.getZ(i) + 1) / 320,
-		);
-	}
-	const sheet = plot.clone();
-	const opacity = new T.BufferAttribute(new Float32Array(tint.count * 4), 4);
-	sheet.setAttribute("color", opacity);
-	const filmMesh = new T.Mesh(
-		sheet,
-		new T.MeshStandardMaterial({
-			transparent: true,
-			vertexColors: true,
-			depthWrite: false,
-			roughness: 0.15,
-			polygonOffset: true,
-			polygonOffsetFactor: -1,
-			polygonOffsetUnits: -1,
-		}),
-	);
-	filmMesh.receiveShadow = true;
-	plot.setAttribute("color", tint);
-	const patch = new T.Mesh(plot, ground.material.clone());
-	patch.material.transparent = true;
-	filmMesh.renderOrder = 1;
-	patch.position.set(7.5, 0, 1);
-	patch.receiveShadow = true;
-	patch.add(filmMesh);
-	scene.add(patch);
-	const dry = new T.Color(0x99805b);
-	const damp = new T.Color(0x53412e);
-	const color = new T.Color();
+
 	return {
 		waterSlopes(field: Float64Array) {
-			for (let i = 0; i < field.length / 3; i++) {
+			for (let i = 0; i < field.length / 3; i++)
 				for (let j = 0; j < 2; j++)
-					normals[4 * i + j] = T.MathUtils.clamp(
-						Math.round(128 + 256 * field[3 * i + j + 1]),
-						0,
-						255,
-					);
-			}
+					slopes[4 * i + j] = T.DataUtils.toHalfFloat(field[3 * i + j + 1]);
 			tex.needsUpdate = true;
 		},
 		wetGround(cells: number[]) {
-			const pos = plot.attributes.position;
-			filmMesh.visible = false;
-			for (let i = 0; i < pos.count; i++) {
-				const row = Math.floor(i / 10),
-					col = i % 10;
-				// Outer ring joins the half-cell margins to the surrounding terrain.
-				const edge = row === 0 || row === 21 || col === 0 || col === 9;
-				const k =
-					3 *
-					((20 - T.MathUtils.clamp(row, 1, 20)) * 8 +
-						T.MathUtils.clamp(col, 1, 8) -
-						1);
-				const film = cells[k + 1] / 0.25;
-				// Display response only. Keep the measured sheet height in metres.
-				const sheen = Math.sqrt(Math.min(1, film / 0.001));
-				const saturation = cells[k + 2] / (0.25 * 0.002 * 0.4);
-				pos.setY(i, edge ? 0.001 : cells[k]);
-				sheet.attributes.position.setY(i, edge ? 0.001 : cells[k] + film);
-				if (!edge && film > 0) filmMesh.visible = true;
-				opacity.setXYZW(i, 0.14, 0.19, 0.19, edge ? 0 : 0.55 * sheen);
-				color.copy(dry).lerp(damp, Math.min(1, Math.sqrt(saturation)));
-				color.multiplyScalar(1 - 0.65 * sheen);
-				tint.setXYZW(i, color.r, color.g, color.b, edge ? 0 : 1);
+			let film = 0,
+				soaked = 0;
+			for (let i = 0; i < 160; i++) {
+				const depth = cells[3 * i + 1] / 0.25,
+					saturation = cells[3 * i + 2] / (0.25 * 0.002 * 0.4);
+				film += depth / 160;
+				soaked += saturation / 160;
+				for (const [k, v] of [depth, saturation, cells[3 * i]].entries())
+					cellData[4 * i + k] = T.DataUtils.toHalfFloat(v);
 			}
-			pos.needsUpdate = tint.needsUpdate = true;
-			plot.computeVertexNormals();
-			plot.computeBoundingSphere();
-			if (filmMesh.visible) {
-				sheet.attributes.position.needsUpdate = opacity.needsUpdate = true;
-				sheet.computeVertexNormals();
-				sheet.computeBoundingSphere();
-			}
+			cellMap.needsUpdate = true;
+			shared.soak.value.set(film, soaked);
 		},
 		lake,
+		scans,
 		receipts,
 		glints,
 		rainReceipts(rows?: number[]) {
@@ -556,18 +884,24 @@ vec3 surfaceNormal=normalize(vec3(-slope.x,1.0,-slope.y))` +
 			marks.setDrawRange(0, count);
 		},
 		strip,
-		sky,
-		animate(t: number, watts: number, wind: number) {
-			light.intensity = watts * 0.003;
-			fire.visible = watts > 0;
-			for (const [i, f] of fire.children.entries()) {
-				f.scale.y =
-					((1.9 + Math.sin(t * 11 + i * 7) + 0.5 * Math.sin(t * 23 + i)) *
-						watts) /
-					2800;
-				f.position.y = 0.26 + 0.075 * f.scale.y;
-				f.rotation.x = wind * 0.1 + Math.sin(t * 9 + i) * 0.16;
-			}
+		// Photographic layers that have no diagnostic meaning.
+		scenery: [sky, sky.userData.wood as T.Object3D, fire.group],
+		animate(t: number, watts: number, wind: number, rain = 0, steam = 0) {
+			const veil = 1 - Math.exp(-rain / 14);
+			sky.material.uniforms.veil.value = veil;
+			key.intensity = strength * (1 - 0.97 * veil);
+			scene.environmentIntensity = 1 - 0.72 * veil;
+			overcast.intensity = 1.5 * veil;
+			fog.density = 0.0021 + 0.006 * veil;
+			sunlit.value = 1 - veil;
+			shower.visible = rain > 0;
+			shower.material.uniforms.rate.value = rain / 90;
+			shower.material.uniforms.wind.value = wind;
+			shared.level.value = lake.position.y;
+			shared.time.value = t;
+			shared.heat.value = watts / 3200;
+			sway.lean.value = wind;
+			fire.animate(t, watts, wind, steam);
 		},
 	};
 }

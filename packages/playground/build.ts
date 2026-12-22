@@ -18,6 +18,13 @@ for (const name of [...assets, ...((await tree.exists()) ? ["birch"] : [])]) {
 		`<a download href="${path}">${name === "birch" ? "tripo" : "bob"}:${name} → ${path}</a>`,
 	);
 }
+for (const name of ["rocks.glb", "grass.glb", "SOURCES.json"]) {
+	const path = `assets/${name}`;
+	archive[path] = await Bun.file(`${import.meta.dir}/${path}`).bytes();
+	await Bun.write(`dist/${path}`, archive[path]);
+	if (name.endsWith("glb"))
+		links.push(`<a download href="${path}">Poly Haven scan → ${path}</a>`);
+}
 const download =
 	'<a id="download" href="physz-playground.zip" download>Download playground ZIP</a>';
 
@@ -77,6 +84,17 @@ for (const [name, entry, template] of [
 				? "data:model/gltf-binary;base64," +
 						Buffer.from(await tree.arrayBuffer()).toString("base64")
 				: "",
+		);
+	}
+	for (const token of new Set(code.match(/asset:[\w-]+\.(webp|glb|hdr)/g))) {
+		const file = token.slice(6);
+		const type = { glb: "model/gltf-binary", webp: "image/webp" }[
+			file.split(".")[1]
+		];
+		const bytes = await Bun.file(dir + "/assets/" + file).bytes();
+		code = code.replaceAll(
+			token,
+			`data:${type ?? "application/octet-stream"};base64,${Buffer.from(bytes).toString("base64")}`,
 		);
 	}
 	for (const name of ["embers", "alpine"]) {

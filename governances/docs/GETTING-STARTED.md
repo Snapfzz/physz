@@ -288,15 +288,33 @@ choose a camera and switch the view while paused. The rain input feeds a
 100 m² lake budget and a separate 1 m² cloth exposure. The nine guided
 columns constrain rock entry independently of the lake budget. Cinematic draws glints at the last two ticks of lake samples. Their area
 encodes age and represented volume. Contact shows only the latest tick.
-Airborne drops and rain-driven ripples remain unresolved. Fire and water
-reflections are visual effects. Trees are static.
-The counter reports renderer work including repeated instances.
+Airborne drops and rain-driven ripples remain unresolved.
+The counter reports renderer work in all passes, including shadows,
+reflections and repeated instances.
+
+| Visible effect | Committed state behind it | Decorative part |
+|---|---|---|
+| Lake ripples and caustics | Wave slopes, 128² samples on a 6 m patch, 60 Hz | The patch repeats and is sampled at a second scale. Reflection, absorption and colour |
+| Wet ground and puddles | Film depth and pore saturation of 160 cells, 0.5 m | Puddle outlines inside a cell. Ground outside the plot repeats the plot mean |
+| Runoff bed | Bed height of the same cells | Stones, plants and terrain |
+| Sand dent and shot | Imprint sampled every 25 mm, shot pose | Grain texture |
+| Denim sheet | 210 cloth vertices and two pins | Smooth interpolation, weave, stitching and cords |
+| Heavy bag | Angle, twist and surface displacement | Leather grain |
+| Lake glints | Rain receipts of the last two ticks | Falling streaks and overcast light follow the rain input |
+| Steam | Mass lost by the pot per tick | Shape and drift |
+| Flame, smoke, sparks | None. The heat input sets their size, wind their lean | All of it |
+| Sky, light, trees, rocks, grass | None | Scans listed in [SOURCES.json](../../packages/playground/assets/SOURCES.json) |
+
+Rebuild the scanned assets with `PLAYWRIGHT_HOST=/path/to/host bun
+packages/playground/bake.ts <cache directory>`. It downloads CC0 files from
+Poly Haven, checks each MD5 digest and writes `assets/`.
 
 Export `models/alpine.pipe` from the playground directory with Bob
 `fbf9854ed4dabd3878961c0d22536ad9e3d58404` using
 `bob eval --scene --out models/alpine.glb models/alpine.pipe`.
-Bob supplies the meshes. Three.js shapes the shoreline, instances the
-vegetation, textures the surfaces and binds both cloth sheets to PhysZ.
+Bob supplies the props. Unused parts were removed from the GLB and its recipe
+on 2026-12-22 without a new Bob export. Three.js shapes the terrain, places
+the scans and binds both cloth sheets to PhysZ.
 Run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/valley.ts` after
 building to capture the cameras and compare displayed metrics on replay.
 

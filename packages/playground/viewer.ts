@@ -1,8 +1,14 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { audit } from "./audit.ts";
+import { drape } from "./drape.ts";
 import { presentBed } from "./guided-bed.ts";
 import { model, trail } from "./models.ts";
+import { scanned } from "./surfaces.ts";
 import { valley } from "./valley.ts";
 import {
 	type Bed,
@@ -38,14 +44,42 @@ const canvas = document.querySelector("canvas")!;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
-renderer.toneMapping = T.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.87;
+renderer.toneMapping = T.AgXToneMapping;
+renderer.toneMappingExposure = 1.3;
+renderer.info.autoReset = false;
 const controls = new OrbitControls(camera, canvas);
 controls.maxPolarAngle = Math.PI * 0.492;
 controls.maxDistance = 19;
 controls.minDistance = 0.8;
 controls.enablePan = false;
-const land = valley(scene, part, tree);
+const land = await valley(renderer, scene, part, tree);
+camera.layers.enable(1);
+// Film response: linear light until the last pass, then a little lens falloff.
+const composer = new EffectComposer(
+	renderer,
+	new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }),
+);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new T.Vector2(), 0.09, 0.55, 1.6));
+const print = new ShaderPass({
+	uniforms: { tDiffuse: { value: null }, grain: { value: 0 } },
+	vertexShader:
+		"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
+	fragmentShader: `uniform sampler2D tDiffuse;uniform float grain;varying vec2 at;
+void main(){
+gl_FragColor=vec4(texture2D(tDiffuse,at).rgb,1.);
+vec2 c=at-.5;gl_FragColor.rgb*=1.-.55*dot(c,c);
+#include <tonemapping_fragment>
+vec3 g=gl_FragColor.rgb;
+g=mix(vec3(dot(g,vec3(.2126,.7152,.0722))),g,1.14);
+g=mix(g,g*g*(3.-2.*g),.62);
+gl_FragColor.rgb=max(g,0.);
+#include <colorspace_fragment>
+float n=fract(sin(dot(gl_FragCoord.xy+grain,vec2(12.9898,78.233)))*43758.5453);
+gl_FragColor.rgb+=(n-.5)*.018;
+}`,
+});
+composer.addPass(print);
 const focus = document.querySelector<HTMLSelectElement>("#focus")!;
 focus.add(new Option("Runoff plot"));
 if (tree) focus.add(new Option("Birch · Tripo3D"));
@@ -75,6 +109,8 @@ function size() {
 		h = canvas.clientHeight;
 	renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
 	renderer.setSize(w, h, false);
+	composer.setPixelRatio(renderer.getPixelRatio());
+	composer.setSize(w, h);
 	camera.aspect = w / h;
 	camera.updateProjectionMatrix();
 }
@@ -91,29 +127,12 @@ const links = Array.from(
 		Math.round(rest.getX(i) / 0.09) - 7 * Math.round(rest.getY(i) / 0.09),
 );
 if (new Set(links).size !== 105) throw Error("Panel topology");
-const weave = new Uint8Array(128 * 128 * 4);
-for (let i = 0; i < 16384; i++) {
-	const n =
-		145 +
-		55 * Math.sin(i * 1.57 + Math.floor(i / 128) * 1.57) +
-		45 * Math.sin(i * 133.1);
-	weave.set([n, n, n, 255], 4 * i);
-}
-const thread = new T.DataTexture(weave, 128, 128);
-thread.wrapS = thread.wrapT = T.RepeatWrapping;
-thread.minFilter = T.LinearMipmapLinearFilter;
-thread.generateMipmaps = thread.needsUpdate = true;
-const uv = [];
-for (let i = 0; i < rest.count; i++)
-	uv.push(rest.getX(i) * 4, rest.getY(i) * 4);
-geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+// Contact, Normals and Wireframe draw the solved panels. Cinematic draws a
+// smooth sheet through the same committed vertices.
 const cloth = new T.Mesh(
 	geometry,
 	new T.MeshStandardMaterial({
 		color: 0xe07034,
-		map: thread,
-		bumpMap: thread,
-		bumpScale: 0.002,
 		side: T.DoubleSide,
 		roughness: 0.88,
 	}),
@@ -136,6 +155,9 @@ const seams = new T.Points(
 );
 seams.position.x = -2.1;
 seams.renderOrder = 9;
+const garment = drape(land.scans.denim, pattern.pins);
+garment.mesh.position.x = -2.1;
+scene.add(garment.mesh);
 scene.add(cloth, collider, seams);
 const wire = new T.MeshBasicMaterial({ wireframe: true, color: 0x91caba });
 const normals = new T.MeshNormalMaterial({ side: T.DoubleSide });
@@ -149,6 +171,15 @@ scene.add(swing);
 const skin = (bag.getObjectByName("bag") as T.Mesh).geometry.attributes
 	.position;
 const base = skin.clone();
+const hide = scanned(
+	land.scans.leather,
+	0.3,
+	{ color: 0xff8a78, roughness: 0.75 },
+	"",
+	{},
+	2,
+);
+(bag.getObjectByName("bag") as T.Mesh).material = hide;
 scene.add(stone);
 const path = trail(scene);
 path.line.position.copy(land.strip.origin);
@@ -194,6 +225,7 @@ function readouts(v: Input) {
 }
 for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
+let steamKg = 1;
 let rainPhase = 0;
 let previousRain: number[] = [];
 function present() {
@@ -228,6 +260,7 @@ function present() {
 	};
 	attr.array.set(s.positions.flat());
 	attr.needsUpdate = true;
+	garment.update(s.positions);
 	for (const [side, g] of [geometry, other.geometry].entries()) {
 		const a = g.attributes.position;
 		for (const [i, id] of links.entries()) {
@@ -276,8 +309,9 @@ function reset(again = false) {
 	swing.rotation.z = bag.rotation.y = 0;
 	land.lake.position.y = -0.25;
 	rainPhase = 0;
+	steamKg = 1;
 	previousRain = [];
-	land.animate(0, inputs().heat, 0);
+	land.animate(0, inputs().heat, 0, inputs().rain);
 	if (!again) record.length = 0;
 	replay = playing = again;
 	status();
@@ -344,7 +378,16 @@ function advance() {
 		if (!point.resting) path.add(range, point.y);
 	}
 
-	land.animate(tick / hz, input.heat, wind);
+	const before = steamKg;
+	steamKg = (frame.state.pot as Pot).kg;
+	// Committed evaporation in grams per second sets the visible steam.
+	land.animate(
+		tick / hz,
+		input.heat,
+		wind,
+		input.rain,
+		Math.min(2, Math.max(0, before - steamKg) * hz * 1000),
+	);
 	readouts({ ...input, wind });
 	if ((replay && tick === record.length) || tick === 3600) {
 		playing = replay = false;
@@ -391,7 +434,9 @@ function view() {
 	const mode = ui("view").value;
 	scene.overrideMaterial =
 		mode === "Wireframe" ? wire : mode === "Normals" ? normals : null;
-	land.sky.visible = !scene.overrideMaterial;
+	for (const layer of land.scenery) layer.visible = !scene.overrideMaterial;
+	garment.mesh.visible = mode === "Cinematic";
+	cloth.visible = other.visible = mode !== "Cinematic";
 	land.glints.mesh.visible = mode === "Cinematic";
 	land.receipts.visible = collider.visible = seams.visible = mode === "Contact";
 	cloth.material.wireframe = collider.visible;
@@ -426,12 +471,17 @@ renderer.setAnimationLoop((now) => {
 			present();
 		}
 
-		renderer.render(scene, camera);
+		renderer.info.reset();
+		if (scene.overrideMaterial) renderer.render(scene, camera);
+		else {
+			print.uniforms.grain.value = tick % 61;
+			composer.render();
+		}
 		if (ui("view").value === "Cinematic")
 			text(
 				"stats",
 				renderer.info.render.triangles.toLocaleString("en-US") +
-					" triangles · camera pass",
+					" triangles · all passes",
 			);
 	} catch (error) {
 		playing = false;

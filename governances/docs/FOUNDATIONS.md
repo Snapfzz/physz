@@ -13,8 +13,9 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 
 ### Photorealistic scenes
 
-- [ ] F104 / PHOTO-3 · Replace generated textures, faceted trees and the procedural sky in Alpine Valley with scanned materials and captured light. Record each source and license.
-- [ ] F102 / PHOTO-1 · List every visible effect with its Rust provider or mark it decorative. Fire, smoke and steam have none today.
+- [x] F104 / PHOTO-3 · Alpine Valley uses [CC0 scans with digests](../../packages/playground/assets/SOURCES.json) and light from one captured sky.
+- [ ] F104 / PHOTO-3 · Replace flat colours and low-polygon scenery in Cloth, Throw and Boxing.
+- [x] F102 / PHOTO-1 · [List every visible effect](GETTING-STARTED.md#alpine-valley-preview) in Alpine Valley with its committed state or mark it decorative.
 - [ ] F105 / PHOTO-4 · Review and select a flame, smoke and steam model driven by supplied heat and committed evaporation.
 - [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.
 - [ ] F103 / PHOTO-2 · Carry water, soil and cloth surfaces through the Unity, Godot and Unreal adapters.

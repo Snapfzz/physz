@@ -49,6 +49,8 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_pour([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_drench([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_wetness([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_splash([In] double[] input, uint length, [Out] double[] output, uint capacity);
@@ -117,6 +119,8 @@ namespace Snapfzz.PhysZ
             Solve(physz_v1_incandescence, input, 3 * (input.Length - 1));
         /// Water depth in a round vessel and its density.
         public static double[] Pour(params double[] input) => Solve(physz_v1_pour, input, 2);
+        /// <summary>Rain that a cloth catches in this tick, from its shape and the slant of the drops.</summary>
+        public static double[] Drench(params double[] input) => Solve(physz_v1_drench, input, 2);
         /// Mean film depth and saturation, then depth, saturation and water surface per cell.
         public static double[] Wetness(params double[] input) => Solve(physz_v1_wetness, input, input.Length - 1);
         /// Raindrop entry: nine header values, then spray r, y and elevations per time.

@@ -26,7 +26,8 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 - [x] F103 / PHOTO-2 · A packaged [Godot yard](../../benchmarks/godot/scene/scene.gd) draws cloth, waves, wet soil, sand and fire under one wind from Rust.
 - [x] F103 / PHOTO-2 · Rain falls on that yard: streaks, splashes, rings, puddles, wet cloth and timber, haze and a quenched fire, each from a Rust kernel.
 - [ ] F103 / PHOTO-2 · Draw limbs there, and the same yard in Unity.
-- [ ] F48 / PHOTO-1 · Take the rain that a cloth catches from its shape and the slant of the rain. The scenes pass the rain on one square metre of level ground.
+- [x] F48 / PHOTO-1 · [Take the rain that a cloth catches](RESEARCH.md#2026-12-22--f48f93--rain-that-a-cloth-catches) from its shape and the slant of the rain.
+- [ ] F48 / PHOTO-1 · Compare it with measured catch ratios.
 - [x] F93 / PHOTO-1 · [Splash rain on wet ground](RESEARCH.md#2026-12-22--f93f105--rain-on-the-fire), wood, stone and the kettle.
 - [ ] F93 / PHOTO-1 · Compare the ring and bead heights on a film with measured drops.
 - [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.

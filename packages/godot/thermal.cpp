@@ -412,6 +412,7 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("gloss", "input"), &PhysZSurfaces::gloss);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("incandescence", "input"), &PhysZSurfaces::incandescence);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("pour", "input"), &PhysZSurfaces::pour);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("drench", "input"), &PhysZSurfaces::drench);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("splash", "input"), &PhysZSurfaces::splash);
@@ -484,6 +485,7 @@ public:
     }
     // Water depth in a round vessel and its density.
     static PackedFloat64Array pour(const PackedFloat64Array &input) { return solve(physz_v1_pour, input, 2); }
+    static PackedFloat64Array drench(const PackedFloat64Array &input) { return solve(physz_v1_drench, input, 2); }
     static PackedFloat64Array wetness(const PackedFloat64Array &input) {
         return solve(physz_v1_wetness, input, input.size() - 1);
     }

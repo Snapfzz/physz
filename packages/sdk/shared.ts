@@ -25,6 +25,7 @@ import {
 	contact_step,
 	contact_step_accelerated,
 	dispatch,
+	drench,
 	entity_providers,
 	erosion,
 	face_sweep,
@@ -285,9 +286,14 @@ export function observedTransition(
 /** Rust reports rejected input as text. Hosts expect a RangeError. */
 const checked =
 	(kernel: (input: Float64Array) => Float64Array) =>
-	(...input: (number | readonly number[])[]): Float64Array => {
+	(...input: (number | readonly number[])[] | [Float64Array]): Float64Array => {
 		try {
-			return kernel(new Float64Array(input.flat()));
+			const [row] = input;
+			return kernel(
+				row instanceof Float64Array
+					? row
+					: new Float64Array((input as (number | readonly number[])[]).flat()),
+			);
 		} catch (error) {
 			if (typeof error !== "string") throw error;
 			throw RangeError(error);
@@ -314,6 +320,7 @@ export const glossRow = checked(gloss);
 export const hazeRow = checked(haze);
 export const incandescenceRow = checked(incandescence);
 export const pourRow = checked(pour);
+export const drenchRow = checked(drench);
 export const wetnessRow = checked(wetness);
 export const splashRow = checked(splash);
 export const plungeRow = checked(plunge);

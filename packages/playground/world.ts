@@ -8,12 +8,14 @@ import {
 import { fabricPose, fabricSystem, panel } from "@snapfzz/physz/cloth.js";
 import {
 	breezeModes,
+	drench,
 	fireMaterial,
 	flame,
 	forcing,
 	hearth,
 	hillside,
 	plunge,
+	soilPatch,
 	steam,
 	windWavesStep,
 } from "@snapfzz/physz/environment.js";
@@ -324,6 +326,17 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 					},
 				}),
 			},
+			// The outer tenth of a millimetre of bare wood and stone takes up water.
+			soilPatch({
+				id: "timber",
+				areaM2: 1,
+				depthM: 2e-4,
+				porosity: 0.5,
+				intakeMps: 1e-4,
+				drainMps: 0,
+				evaporationMps: 1e-7,
+				initialPoreM3: 0,
+			}),
 			fabricSystem(pattern),
 			{
 				id: "motion",
@@ -391,11 +404,20 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 		failed.dispose();
 	}
 	function simulate(input: Input, now: Sky) {
-		const tick = app.readState().tick;
+		const { tick, state } = app.readState();
 		const next = tick + 1;
 		app.enqueue({ tick: next, target: "weather", value: now });
 		app.enqueue({ tick: next, target: "waves", value: now.windMps });
 		app.enqueue({ tick: next, target: "lake", value: now.rainMm });
+		app.enqueue({ tick: next, target: "timber", value: now.rainMm });
+		const { caughtKg } = drench({
+			rainKgM2: now.rainKgM2,
+			fallMps: now.dropMps,
+			windMps: now.windMps,
+			positions: (state.cloth as { positions: [number, number, number][] })
+				.positions,
+			triangles: pattern.triangles,
+		});
 		for (const action of input.actions) {
 			if (action === "gust" || action === "light") continue;
 			app.enqueue({
@@ -414,7 +436,7 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 				pins: ties(next),
 				windMps: now.windMps,
 				sphere: null,
-				exposure: { rainKg: now.rainKgM2, heatJ: 0 },
+				exposure: { rainKg: caughtKg, heatJ: 0 },
 			}),
 		});
 		return app.step();

@@ -301,6 +301,13 @@ pub fn pour(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn drench(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::environment::drench(input)
+        .map(Vec::from)
+        .ok_or_else(|| "Invalid sheet in the rain".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn wetness(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::storage::wetness(input).ok_or_else(|| "Invalid wetness".into())
 }

@@ -194,7 +194,10 @@ function present() {
 		saturation: number;
 	};
 	land.rainReceipts(soil.arrivals);
-	const filmM = land.wetGround(soil.cells);
+	const filmM = land.wetGround(
+		soil.cells,
+		(state.timber as { saturation: number }).saturation,
+	);
 	const falling = state.rocks as Rocks | null;
 	for (const [i, mesh] of land.thrown.entries()) {
 		mesh.visible = falling !== null;

@@ -898,12 +898,11 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 					slopes[4 * i + j] = T.DataUtils.toHalfFloat(field[3 * i + j + 1]);
 			tex.needsUpdate = true;
 		},
-		wetGround(cells: number[]) {
+		wetGround(cells: number[], timber: number) {
 			const { filmM, saturation, rows } = wetness(0.5, 0.002, 0.4, cells);
-			// Stone and timber keep the film and soak up nothing.
 			const [mean, skin, ...looks] = gloss([
 				{ filmM, held: saturation },
-				{ filmM },
+				{ held: timber },
 				...Array.from({ length: 160 }, (_, i) => ({
 					filmM: rows[3 * i],
 					held: rows[3 * i + 1],

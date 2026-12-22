@@ -122,6 +122,11 @@ inline PhysZStatus Pour(const std::vector<double>& input, std::vector<double>& o
 {
     return SolveSurface(physz_v1_pour, input, 2, out);
 }
+// Rain that a cloth catches in this tick, from its shape and the slant of the drops.
+inline PhysZStatus Drench(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_drench, input, 2, out);
+}
 inline PhysZStatus Wetness(const std::vector<double>& input, std::vector<double>& out)
 {
     return SolveSurface(physz_v1_wetness, input, input.size() < 6 ? 0 : input.size() - 1, out);

@@ -274,9 +274,9 @@ The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physi
 
   - Lake volume change minus 100 m² × D minus cumulative plot exports, in m³.
   - Sum of film, pore storage, cumulative recharge, evaporation and exports minus 40 m² × D, in m³. Check all 160 cells for nonnegative film and pore storage. The outlet must carry positive water during the run.
-  - Retained water plus cumulative fabric runoff and evaporation minus 1000 kg/m³ × 1 m² × D, in kg. The equivalent collector is prescribed independently of garment geometry.
+  - Retained water plus cumulative fabric runoff and evaporation minus the summed catch of `drench` for the shape and wind of each tick, in kg.
 
-  Require the first wet tick at tick 3. Reject a negative rain command before tick 6 and compare all committed frames after recovery with an uninterrupted run. Changing wind from 0 to 2 m/s must change wave state while preserving receiver budgets for this prescribed exposure. This control measures interval receipts. Individual impact timing requires the separate RAIN-1 comparison.
+  Require the first wet tick at tick 3. Reject a negative rain command before tick 6 and compare all committed frames after recovery with an uninterrupted run. Changing wind from 0 to 2 m/s must change wave state, preserve the lake and plot budgets and raise the water in the hanging cloth more than fivefold. This control measures interval receipts. Individual impact timing requires the separate RAIN-1 comparison.
 
 ### PROCESS · F98–F101
 

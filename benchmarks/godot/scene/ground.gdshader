@@ -1,0 +1,86 @@
+// Scans blended by the vertex colour: grass, dirt, pebbles, sand. The plot
+// texture holds PhysZ film depth, pore saturation and water surface height.
+shader_type spatial;
+render_mode diffuse_lambert;
+#include "noise.gdshaderinc"
+uniform sampler2D grass_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D grass_d : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D dirt_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D dirt_d : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pebbles_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pebbles_d : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sand_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sand_d : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D plot : filter_linear, repeat_disable;
+uniform vec4 plot_rect;
+uniform float plot_drop = 0.;
+uniform float level = -100.;
+varying vec3 at;
+varying vec4 blend;
+
+void vertex() {
+	blend = COLOR;
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+}
+void scan(sampler2D colour, sampler2D detail, vec2 p, out vec3 c, out vec3 d) {
+	mat2 r = mat2(vec2(.8, .6), vec2(-.6, .8));
+	vec2 q = r * p * .83 + .37;
+	float k = smoothstep(.42, .58, mottles(p * 1.3));
+	c = mix(texture(colour, p).rgb, texture(colour, q).rgb, k);
+	vec3 a = texture(detail, p).rgb, b = texture(detail, q).rgb;
+	d = vec3(mix(a.xy * 2. - 1., (b.xy * 2. - 1.) * r, k), mix(a.b, b.b, k));
+}
+void pile(float weight, vec3 c, vec3 d, inout vec4 colour, inout vec3 detail) {
+	float k = pow(weight * (.35 + min(1., 2.2 * dot(c, vec3(.33)))), 3.);
+	colour += vec4(c, 1.) * k;
+	detail += d * k;
+}
+void fragment() {
+	vec3 eye = CAMERA_POSITION_WORLD - at;
+	float foot = .001 * dot(eye, eye) / max(.3, abs(eye.y));
+	vec4 sum = vec4(0.);
+	vec3 land = vec3(0.), c, d;
+	if (blend.r > .01) {
+		scan(grass_c, grass_d, at.xz / 2.2, c, d);
+		c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .8) * vec3(.4, .52, .24);
+		float dry = mottles(at.xz * .23 + 4.);
+		float bush = mix(mottles(at.xz * 1.1 + 2.), .5, smoothstep(.08, .45, foot));
+		vec3 tuft = mix(vec3(.6, .66, .56), mix(vec3(1.), vec3(1.24, 1.04, .95), smoothstep(.45, .7, dry)), smoothstep(.3, .62, bush));
+		c *= mix(vec3(1.), tuft, smoothstep(9., 30., length(at.xz)));
+		pile(blend.r, c, d, sum, land);
+	}
+	if (blend.g > .01) {
+		scan(dirt_c, dirt_d, at.xz / 2.3, c, d);
+		pile(blend.g, c, d, sum, land);
+	}
+	if (blend.b > .01) {
+		scan(pebbles_c, pebbles_d, at.xz / 1.5, c, d);
+		pile(blend.b, c * .78, d, sum, land);
+	}
+	if (blend.a > .01) {
+		scan(sand_c, sand_d, at.xz / 1.3, c, d);
+		c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .62) * vec3(1.12, 1.2, .98);
+		pile(blend.a, c, d, sum, land);
+	}
+	c = sum.rgb / max(sum.a, 1e-5);
+	land /= max(sum.a, 1e-5);
+	c *= mix(.6, .98, mix(mottles(at.xz * .31), .5, smoothstep(.3, 1.6, foot)));
+	c *= mix(.8, 1.1, mottles(at.xz * .043 + 9.));
+	vec2 cell = (at.xz - plot_rect.xy) / plot_rect.zw;
+	vec2 inner = min(cell, 1. - cell) * plot_rect.zw;
+	float inside = smoothstep(0., .12, min(inner.x, inner.y));
+	vec3 soil = texture(plot, cell).rgb * vec3(1., inside, 1.);
+	float low = 1. - smoothstep(.1, .5, dot(c, vec3(.33))) * .6 - mottles(at.xz * 2.7) * .5;
+	float shore = smoothstep(.09, .0, at.y - level - .03 * mottle(at.xz * 3.));
+	float damp = max(sqrt(clamp(soil.g, 0., 1.)), shore);
+	// Grains stand a few millimetres above the bed the solver sees.
+	float stands = soil.b - (at.y + plot_drop) + .004 * (low - .55);
+	float film = smoothstep(-.001, .0015, stands) * smoothstep(.0002, .001, soil.r) * inside;
+	c *= mix(1., .4, damp) * mix(1., .6, film);
+	ALBEDO = c;
+	ROUGHNESS = at.y < level ? 1. : mix(mix(.88 + .12 * land.b, .42, .7 * damp), .03, film);
+	SPECULAR = .5;
+	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz);
+	up = normalize(up + vec3(land.x, 0., -land.y) * 1.15 * (1. - film));
+	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.)).xyz);
+}

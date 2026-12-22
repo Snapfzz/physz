@@ -26,6 +26,7 @@ Format, lint and type-check what you touched: `cargo clippy -p <crate> --all-tar
 | A playground page | `bun run playground` and the browser check for that page. For a module that `valley.ts`, `splash.ts` or `world.ts` imports, also `node benchmarks/valley-rain.ts`, which loads them without a page |
 | A module several pages draw with, such as `flora.ts`, `fire.ts`, `surfaces.ts` or `loading.ts` | The browser checks of every page that imports it: `valley.ts`, `cape-browser.ts`, `surface.ts` and `visual.ts` |
 | One engine adapter | That engine only: `bun run unity`, `bun run godot` or `bun run unreal:adapter` |
+| The Godot yard | `bash benchmarks/godot/run.sh scene <folder>`, then look at the six frames. It is a picture, not a check of values |
 | Thermal physics or replay | `bun run parity` |
 | MODELS, PLAN or SRS | `node benchmarks/requirements.ts` |
 

@@ -104,6 +104,12 @@ await Promise.all([
 ]);
 sources.sort((a, b) => String(a.id).localeCompare(String(b.id)));
 mkdirSync(out, { recursive: true });
+// Assets from elsewhere, such as the mannequin of bake-body.ts, keep their entry.
+sources.push(
+	...JSON.parse(readFileSync(out + "SOURCES.json", "utf8")).filter(
+		(s: { page: string }) => !s.page.startsWith("https://polyhaven.com/"),
+	),
+);
 writeFileSync(out + "SOURCES.json", JSON.stringify(sources, null, "\t") + "\n");
 
 const page = await Bun.build({

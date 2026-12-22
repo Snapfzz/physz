@@ -56,6 +56,8 @@ struct Mesh {
     seams: Vec<[usize; 2]>,
     adjacent: Vec<Vec<usize>>,
     constraints: Vec<spatial::Constraint>,
+    /// Constraints that follow a thread. The rest resist shear or folding.
+    threads: Vec<usize>,
     anchors: Vec<f64>,
     inverse: Vec<f64>,
     faces: Vec<f64>,
@@ -211,6 +213,7 @@ impl Mesh {
         let mut mesh = Self {
             adjacent: vec![Vec::new(); n],
             constraints: Vec::new(),
+            threads: Vec::new(),
             anchors: Vec::with_capacity(2 * n),
             inverse: mass
                 .iter()
@@ -238,6 +241,24 @@ impl Mesh {
             pinned,
         };
         let [_, stretch, shear, bend, ..] = p.fabric;
+        // The hypotenuse of a woven cell runs across the threads: it is the
+        // longest side of every face it borders. Unlike a test against the
+        // axes, this also holds for a sheet cut to a curved shape.
+        let mut threads = std::collections::HashSet::new();
+        for &[a, b, c] in &mesh.triangles {
+            let sides = [[a, b], [b, c], [c, a]];
+            let mut length = [0.; 3];
+            for (l, [i, j]) in length.iter_mut().zip(sides) {
+                *l = norm(sub(mesh.rest[i], mesh.rest[j]))?;
+            }
+            for k in 0..3 {
+                let other = length[(k + 1) % 3].max(length[(k + 2) % 3]);
+                if length[k] <= other * (1. + 1e-9) {
+                    let [i, j] = sides[k];
+                    threads.insert([i.min(j), i.max(j)]);
+                }
+            }
+        }
         // Opposite vertex of an edge seen once, None after its second face.
         let mut edges: HashMap<[usize; 2], Option<usize>> = HashMap::new();
         for t in 0..mesh.triangles.len() {
@@ -246,9 +267,12 @@ impl Mesh {
                 let key = [i.min(j), i.max(j)];
                 match edges.get(&key).copied() {
                     None => {
-                        let delta = sub(mesh.rest[i], mesh.rest[j]);
-                        let diagonal = delta.iter().filter(|x| x.abs() > 1e-9).count() > 1;
-                        mesh.connect(i, j, norm(delta)?, if diagonal { shear } else { stretch });
+                        let length = norm(sub(mesh.rest[i], mesh.rest[j]))?;
+                        let woven = threads.contains(&key);
+                        if woven {
+                            mesh.threads.push(mesh.constraints.len());
+                        }
+                        mesh.connect(i, j, length, if woven { stretch } else { shear });
                         edges.insert(key, Some(k));
                     }
                     Some(Some(other)) => {
@@ -453,11 +477,12 @@ impl Mesh {
     fn measure(&self, state: &State) -> Option<Report> {
         let p = &state.positions;
         let mut report = Report::default();
-        for &([a, b], rest, _) in &self.constraints {
-            if rest > 0. {
-                let gap = norm(sub(p[a], p[b]))?;
-                report.max_strain = report.max_strain.max((gap / rest - 1.).abs());
-            }
+        // Along threads only: a fold shortens the span across it without
+        // straining the fabric.
+        for &t in &self.threads {
+            let ([a, b], rest, _) = self.constraints[t];
+            let gap = norm(sub(p[a], p[b]))?;
+            report.max_strain = report.max_strain.max((gap / rest - 1.).abs());
         }
         for &[a, b] in &self.seams {
             report.seam_gap = report.seam_gap.max(norm(sub(p[a], p[b]))?);
@@ -646,8 +671,15 @@ impl Mesh {
         positions: &mut [Vec3],
     ) -> Option<()> {
         for (old, limb) in from.iter().zip(to) {
+            // A sphere around the whole limb rules most vertices out cheaply.
+            let [a, b] = limb;
+            let middle: Vec3 = std::array::from_fn(|k| (a[k] + b[k]) / 2.);
+            let half = norm(sub([a[0], a[1], a[2]], middle))?;
+            let reach = half + a[3].max(b[3]) + self.thickness;
+            let far = reach * reach * (1. + 1e-9);
             for (i, p) in positions.iter_mut().enumerate() {
-                if self.inverse[i] == 0. {
+                let [x, y, z] = sub(*p, middle);
+                if self.inverse[i] == 0. || x * x + y * y + z * z > far {
                     continue;
                 }
                 let (t, [x, y, z, radius]) = on_axis(limb, *p);
@@ -1036,4 +1068,40 @@ fn sheet_rests_on_a_limb() {
         cloth.step(1. / 60.).unwrap();
     }
     assert!(cloth.positions()[3 * (side * 6 + 6) + 1] < lifted - 0.3);
+}
+
+#[test]
+fn threads_do_not_depend_on_the_cut() {
+    let sheet = |turn: f64| {
+        let (sin, cos) = turn.sin_cos();
+        let mut positions = Vec::new();
+        let mut triangles = Vec::new();
+        for j in 0..4_u32 {
+            for i in 0..4_u32 {
+                let [x, y] = [i, j].map(|k| 0.05 * f64::from(k));
+                positions.extend([x * cos, y * cos - x * sin * sin, x * sin * cos + y * sin]);
+                if i < 3 && j < 3 {
+                    let a = 4 * j + i;
+                    triangles.extend([a, a + 4, a + 1, a + 1, a + 4, a + 5]);
+                }
+            }
+        }
+        let pattern = Pattern {
+            fabric: FABRICS[1],
+            gravity: 9.80665,
+            thickness: 0.004,
+            substeps: 3,
+            flags: 0,
+            positions: &positions,
+            triangles: &triangles,
+            pins: &[],
+            seams: &[],
+        };
+        let mesh = Mesh::new(&pattern).unwrap();
+        let stiffness: Vec<f64> = mesh.constraints.iter().map(|c| c.2).collect();
+        (mesh.threads, stiffness)
+    };
+    let flat = sheet(0.);
+    assert_eq!(flat.0.len(), 24);
+    assert_eq!(flat, sheet(0.7));
 }

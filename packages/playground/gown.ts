@@ -39,11 +39,13 @@ export function gown(
 		fabric,
 		gravityMps2,
 		thicknessM: 0.004,
-		substeps: 3,
+		substeps: 4,
 		// Boned and fitted, so it moves with the body instead of being solved.
 		bodice: body.bodice
 			.slice(0, -1)
-			.flatMap(({ y, points }) => points.map(([x, z]): Vec => [x, standM + y, z])),
+			.flatMap(({ y, points }) =>
+				points.map(([x, z]): Vec => [x, standM + y, z]),
+			),
 	};
 }
 export const turned = ([x, y, z]: Vec, yaw: number): Vec => [
@@ -51,11 +53,11 @@ export const turned = ([x, y, z]: Vec, yaw: number): Vec => [
 	y,
 	z * Math.cos(yaw) - x * Math.sin(yaw),
 ];
-/** Host input: one full turn over 2.4 s, then 3.6 s of rest. */
+/** Host input: one full turn over 4 s, then 3 s of rest. */
 export function yawAt(tick: number) {
 	const seconds = Math.max(0, tick / 60 - 2.5);
-	const t = Math.min(1, (seconds % 6) / 2.4);
-	return 2 * Math.PI * (Math.floor(seconds / 6) + t * t * (3 - 2 * t));
+	const t = Math.min(1, (seconds % 7) / 4);
+	return 2 * Math.PI * (Math.floor(seconds / 7) + t * t * (3 - 2 * t));
 }
 export function dressed(
 	body: Body,

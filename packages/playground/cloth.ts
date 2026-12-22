@@ -16,7 +16,16 @@ import * as T from "three";
 import { denimSheet, drape, hem, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { instances, turf } from "./flora.ts";
-import { type Body, dressed, gown, rows, spacing, standM, turned, yawAt } from "./gown.ts";
+import {
+	type Body,
+	dressed,
+	gown,
+	rows,
+	spacing,
+	standM,
+	turned,
+	yawAt,
+} from "./gown.ts";
 import { step as phase, shown } from "./loading.ts";
 import { model } from "./models.ts";
 import { alps, denim, grass, leather, timber } from "./scans.ts";
@@ -104,8 +113,8 @@ scene.add(rack, stand);
 	const body = figure.children[0] as T.Mesh;
 	body.geometry.computeVertexNormals();
 	body.material = new T.MeshPhysicalMaterial({
-		color: 0xd9d2c6,
-		roughness: 0.42,
+		color: 0xa89c8b,
+		roughness: 0.38,
 		clearcoat: 0.25,
 		clearcoatRoughness: 0.35,
 	});
@@ -127,6 +136,7 @@ scene.add(rack, stand);
 		const far = 9 * random() ** 0.7,
 			turn = random() * 6.28;
 		at.position.set(far * Math.cos(turn), -0.006, far * Math.sin(turn) - 2);
+		if (Math.hypot(at.position.x, at.position.z) < 0.6) continue;
 		at.rotation.y = random() * 6.28;
 		at.scale.setScalar(0.6 + 0.7 * random() ** 2);
 		sets[Math.floor(random() * sets.length)].add(at, 0.7 + 0.45 * random());
@@ -187,7 +197,7 @@ new ResizeObserver(() => {
 	film.render(world?.readState().tick);
 }).observe(canvas);
 function aim() {
-	const near = shape === "gown" ? 3.1 : 2.56;
+	const near = shape === "gown" ? 2.7 : 2.56;
 	camera.position.set(1.18, 1.34, Math.max(near, 2.4 / camera.aspect));
 	camera.lookAt(0, shape === "gown" ? 0.9 : 1, 0);
 	camera.updateProjectionMatrix();

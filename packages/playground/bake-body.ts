@@ -26,7 +26,8 @@ const zip = unzipSync(new Uint8Array(file), {
 });
 const load = (name: string) => {
 	const bytes = zip[name + ".npy"];
-	const start = 10 + new DataView(bytes.buffer, bytes.byteOffset).getUint16(8, true);
+	const start =
+		10 + new DataView(bytes.buffer, bytes.byteOffset).getUint16(8, true);
 	return bytes.slice(start).buffer;
 };
 const floats = (name: string) => new Float32Array(load(name));
@@ -92,9 +93,7 @@ function ring(y: number, columns = 72): Point[] {
 		for (const p of list) {
 			while (hull.length > 1) {
 				const [a, b] = hull.slice(-2);
-				if (
-					(b[0] - a[0]) * (p[1] - a[1]) > (b[1] - a[1]) * (p[0] - a[0])
-				)
+				if ((b[0] - a[0]) * (p[1] - a[1]) > (b[1] - a[1]) * (p[0] - a[0]))
 					break;
 				hull.pop();
 			}
@@ -239,7 +238,8 @@ const json = pad(
 		JSON.stringify({
 			asset: {
 				version: "2.0",
-				copyright: "GNM Body, Google, Apache-2.0. Arms lowered, 16-bit positions.",
+				copyright:
+					"GNM Body, Google, Apache-2.0. Arms lowered, 16-bit positions.",
 			},
 			extensionsUsed: ["KHR_mesh_quantization"],
 			extensionsRequired: ["KHR_mesh_quantization"],
@@ -264,10 +264,20 @@ const json = pad(
 					min: low,
 					max: high,
 				},
-				{ bufferView: 1, componentType: 5123, count: index.length, type: "SCALAR" },
+				{
+					bufferView: 1,
+					componentType: 5123,
+					count: index.length,
+					type: "SCALAR",
+				},
 			],
 			bufferViews: [
-				{ buffer: 0, byteLength: packed.byteLength, byteStride: 8, target: 34962 },
+				{
+					buffer: 0,
+					byteLength: packed.byteLength,
+					byteStride: 8,
+					target: 34962,
+				},
 				{
 					buffer: 0,
 					byteOffset: packed.byteLength,

@@ -1,16 +1,17 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Heavy bag · PhysZ</title>
+<title>Heavy bag, punch it and watch it swing · PhysZ</title>
+<meta name="description" content="Choose the impulse, height and offset, then punch a 35 or 55 kg heavy bag. PhysZ computes swing, twist and dent in your browser.">
 <!-- chrome -->
-<body data-loading><main>
+<body data-loading><!-- site --><main>
 <article class="still-boxing"><canvas aria-label="Heavy bag hanging in a basement gym"></canvas></article>
-<header class="plate"><!-- scenes -->
+<header class="plate">
 <div class="scene"><h1>Heavy bag</h1></div>
 <div class="score"><p class="result"><span id="peak">0.0 mm</span> <small>deepest dent</small></p><p id="read"></p></div>
 <dl class="readings"><div><dt>Swing</dt><dd id="score">0.0°</dd></div></dl>
 <p id="message" role="alert"></p></header>
-<div class="plate tools">
-<label class="pick"><span>Bag</span><select id="mass"><option value="35">35 kg</option><option value="55">55 kg</option></select></label>
-<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<div class="plate tools"><div class="picks">
+<label class="pick"><span>Bag</span><select id="mass"><option value="35">35 kg</option><option value="55">55 kg</option></select></label></div>
+<!-- open --></div>
 <section class="plate dock" aria-label="Punch controls">
 <div class="row"><button id="action" class="go hold" disabled>Punch</button><button id="restart">Reset</button></div>
 <div class="dials">
@@ -20,6 +21,7 @@
 <div class="switches"><label class="switch"><input type="checkbox" checked id="trace">Path</label><label class="switch"><input type="checkbox" checked id="skin">Dent</label><label class="switch"><input type="checkbox" id="slow">Slow motion</label></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>About this scene</h2><p>A heavy bag on a swivel. PhysZ computes its swing, its twist and the local dent at 240 steps per second after a punch of your choice. The bag is a uniform cylinder of 35 or 55 kg. The gym and the glove are drawn by Three.js. The glove only shows the strike you set.</p></section>
 <section><h2>How to punch</h2><ul>
 <li>Set the impulse and where it lands, then press Punch or the space bar.</li>
 <li>Changing the bag mass resets the bag.</li>

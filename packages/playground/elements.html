@@ -1,17 +1,18 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fire and water · PhysZ</title>
+<title>Fire and water, energy up close · PhysZ</title>
+<meta name="description" content="Feed a fire with prescribed power or heat a small sample of water, and read the energy and temperature that PhysZ computes in your browser.">
 <!-- chrome -->
-<body data-loading><main>
+<body data-loading><!-- site --><main>
 <article class="still-elements"><canvas aria-label="Animated procedural scene"></canvas></article>
-<header class="plate"><!-- scenes -->
+<header class="plate">
 <div class="scene"><h1 id="title">Fire</h1>
 <p class="state"><span>Simulated time</span><time id="elapsed"></time></p></div>
 <dl class="readings"><div><dt id="left"></dt><dd id="first"></dd></div><div><dt id="right"></dt><dd id="second"></dd></div></dl>
 <p id="message" role="alert"></p></header>
-<div class="plate tools">
+<div class="plate tools"><div class="picks">
 <div class="tabs" role="group" aria-label="Scene"><button id="fire">Fire</button><button id="water">Water</button></div>
-<label id="modelRow" class="pick" hidden><span>Heat capacity</span><select id="model"><option value="water@1">Constant · V1</option><option value="water@2">Variable · V2</option></select></label>
-<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<label id="modelRow" class="pick" hidden><span>Heat capacity</span><select id="model"><option value="water@1">Constant · V1</option><option value="water@2">Variable · V2</option></select></label></div>
+<!-- open --></div>
 <section class="plate dock" aria-label="Simulation controls">
 <div class="row"><button id="play" class="go">Pause</button><button id="reset">Reset</button><select id="speed" aria-label="Simulation speed"><option value="1">1×</option><option value="10">10×</option><option value="60">60×</option></select></div>
 <div class="dials">
@@ -20,6 +21,7 @@
 <div class="dial"><label for="motion" id="effect"></label><output id="level" aria-live="off"></output><input id="motion" type="range" min="0" max="100" aria-describedby="level"></div></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>About this scene</h2><p>Two small energy scenes. Fire adds up the power you prescribe and reports the energy delivered. Water heats a small sample, evaporates it and lets it cool. The flames, waves and reflections are drawn by a shader. They do not predict combustion or flow.</p></section>
 <section><h2>What you see</h2><ul id="description"></ul></section>
 <section><h2>Controls</h2><ul>
 <li>Fire and Water each keep their own settings and readings while you look at the other.</li>

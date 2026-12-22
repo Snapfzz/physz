@@ -1,17 +1,18 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Alpine valley · PhysZ</title>
+<title>Alpine valley, a weather and water physics playground · PhysZ</title>
+<meta name="description" content="Change wind, rain and heat in one shared world. PhysZ computes the pot, the lake, wet soil, silk, a heavy bag and a steel shot in your browser.">
 <!-- chrome -->
-<body data-loading><main>
+<body data-loading><!-- site --><main>
 <article class="still-world"><canvas aria-label="Interactive alpine campsite. Drag to orbit, scroll to zoom."></canvas></article>
-<header class="plate"><!-- scenes -->
+<header class="plate">
 <div class="scene"><h1>Alpine valley</h1>
 <p class="state"><span id="live" class="case">LOADING</span><time id="clock" class="case"></time></p></div>
 <dl class="readings panel"><div><dt>Pot water</dt><dd id="temp">—</dd></div><div><dt>Lake rise</dt><dd id="level">—</dd></div><div><dt>Wet cloth</dt><dd id="mass">—</dd></div></dl>
 <p id="error" role="alert"></p></header>
-<div class="plate tools">
+<div class="plate tools"><div class="picks">
 <label class="pick"><span>Camera</span><select id="focus"><option>Valley overview</option><option>Lakeshore</option><option>Campfire</option><option>Cloth rig</option><option>Training bag</option><option>Sand track</option></select></label>
-<label class="pick"><span>View</span><select id="view"><option>Cinematic</option><option>Wireframe</option><option>Normals</option><option>Contact</option></select></label>
-<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<label class="pick"><span>View</span><select id="view"><option>Cinematic</option><option>Wireframe</option><option>Normals</option><option>Contact</option></select></label></div>
+<!-- open --></div>
 <section class="plate dock" aria-label="Simulation controls">
 <div class="row"><button id="play" class="go">Pause</button><button id="step">Step</button><button id="reset">Reset</button><button id="replay">Replay</button></div>
 <div class="dials">
@@ -21,6 +22,7 @@
 <div class="row"><button id="drop" class="act">Drop rocks</button><button id="throw" class="act">Throw shot</button><button id="hit" class="act">Strike bag</button><button id="gust" class="act">Wind gust</button></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>About this scene</h2><p>One valley, one clock. PhysZ computes the water in the pot, the lake and its waves, wetness and runoff on a soil plot, a sheet of silk, a heavy bag and a steel shot. You set the wind, the rain and the heat, drop rocks, throw the shot or strike the bag. The mountains, trees, flame and smoke are drawn by Three.js.</p></section>
 <section><h2>More readings</h2>
 <dl class="readings panel"><div><dt>Soil surface</dt><dd id="soilOut"></dd></div><div><dt>Impacts</dt><dd id="results"></dd></div><div><dt>Cloth clipping</dt><dd id="clip">—</dd></div></dl>
 <dl class="readings"><div><dt>Renderer</dt><dd id="stats"></dd></div></dl></section>

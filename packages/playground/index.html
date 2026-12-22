@@ -1,17 +1,18 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Campfire · PhysZ</title>
+<title>Campfire, boil and cool a pot of water · PhysZ</title>
+<meta name="description" content="Heat a pot of water, watch it boil down and let it cool. Compare a constant and a temperature-dependent heat capacity in your browser.">
 <!-- chrome -->
-<body data-loading><main>
+<body data-loading><!-- site --><main>
 <article class="still-playground"><canvas aria-label="Campfire heating a pot of water"></canvas></article>
-<header class="plate"><!-- scenes -->
+<header class="plate">
 <div class="scene"><h1>Campfire</h1>
 <p class="state"><span id="status"></span><time id="clock"></time></p></div>
 <dl class="readings"><div><dt>Temperature</dt><dd id="temp"></dd></div><div><dt>Water left</dt><dd id="mass"></dd></div><div><dt>Net heat</dt><dd id="net"></dd></div></dl>
 <figure><svg id="plot" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Temperature over simulated time"><path d="M0 5H300M0 55H300M0 105H300" vector-effect="non-scaling-stroke"/><polyline id="curve" fill="none" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><figcaption>Last 5 minutes, 0 to 100 °C</figcaption></figure>
 <p id="message" role="alert"></p></header>
-<div class="plate tools">
-<label class="pick"><span>Heat capacity</span><select id="profile"><option value="water@1">Constant · V1</option><option value="water@2">Variable · V2</option></select></label>
-<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<div class="plate tools"><div class="picks">
+<label class="pick"><span>Heat capacity</span><select id="profile"><option value="water@1">Constant · V1</option><option value="water@2">Variable · V2</option></select></label></div>
+<!-- open --></div>
 <section class="plate dock" aria-label="Simulation controls">
 <div class="row"><button id="play" class="go">Pause</button><button id="step">+30 s</button><button id="reset">Reset</button><select id="speed" aria-label="Time scale"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="60">60×</option></select></div>
 <div class="dials">
@@ -20,6 +21,7 @@
 <div class="dial"><label for="air">Air</label><output id="ambient" aria-live="off"></output><input type="range" id="air" min="0" max="40" value="20" aria-label="Air temperature" aria-describedby="ambient"></div></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>About this scene</h2><p>A pot of water over a fire. PhysZ computes its temperature, the water left and the net heat as you change the power, the starting water and the air. Heat loss is included, and surplus heat at 100 °C turns water into steam. The pot and the flames are drawn by Three.js.</p></section>
 <section><h2>Both models, same inputs</h2>
 <dl class="readings"><div><dt>V1, constant</dt><dd id="reading0"></dd></div><div><dt>V2, variable</dt><dd id="reading1"></dd></div></dl>
 <p>Bring the water to a boil, then cut the heat and watch it cool. Both models run together until both are dry. Switch between them without restarting.</p></section>

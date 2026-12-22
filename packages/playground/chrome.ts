@@ -11,12 +11,11 @@ function toggle(open: boolean) {
 }
 opener.onclick = () => toggle(about.hidden);
 document.getElementById("close")!.onclick = () => toggle(false);
-// Every page's Download menu links to the model files here.
+// Other pages link to the model files here.
 function models() {
 	if (location.hash !== "#models") return;
 	const files = document.querySelector<HTMLDetailsElement>("#models");
 	if (!files) return;
-	document.getElementById("get")!.hidePopover();
 	toggle(true);
 	files.open = true;
 	files.scrollIntoView();

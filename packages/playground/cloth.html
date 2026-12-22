@@ -1,18 +1,19 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cloth · PhysZ</title>
+<title>Cloth simulation with cotton, silk, denim and leather · PhysZ</title>
+<meta name="description" content="Hang a panel or a cape, change the wind, add water and replay the run. PhysZ solves the fabric at 60 steps per second in your browser.">
 <!-- chrome -->
-<body data-loading><main>
+<body data-loading><!-- site --><main>
 <article class="still-cloth"><canvas aria-label="Fabric simulation"></canvas></article>
-<header class="plate"><!-- scenes -->
+<header class="plate">
 <div class="scene"><h1 id="title">Hanging panel</h1>
 <p class="state"><span id="live" class="case">LOADING</span><time id="tick" class="case"></time></p></div>
 <dl class="readings"><div><dt>Largest strain</dt><dd id="strain">—</dd></div><div><dt>Wet mass</dt><dd id="mass">—</dd></div></dl>
 <p id="message" role="alert"></p></header>
-<div class="plate tools">
+<div class="plate tools"><div class="picks">
 <label class="pick"><span>Shape</span><select id="pattern"><option value="panel">Panel</option><option value="cape">Cape</option></select></label>
 <label class="pick"><span>Fabric</span><select id="material"><option value="cotton">Cotton</option><option value="silk">Silk</option><option value="denim">Denim</option><option value="leather">Leather</option></select></label>
-<label class="pick"><span>Hung by</span><select id="pins"><option value="Both">Corners</option><option value="Left only">One corner</option><option>Top edge</option></select></label>
-<button id="details" aria-controls="about" aria-expanded="false">Details</button></div>
+<label class="pick"><span>Hung by</span><select id="pins"><option value="Both">Corners</option><option value="Left only">One corner</option><option>Top edge</option></select></label></div>
+<!-- open --></div>
 <section class="plate dock" aria-label="Simulation controls">
 <div class="row"><button id="play" class="go">Play</button><button id="step">Step</button><button id="reset">Reset</button><button id="replay">Replay</button></div>
 <div class="dials">
@@ -21,6 +22,7 @@
 <div class="row switches"><button id="wet" class="act">Add 20 g water</button><label class="switch"><input id="wire" type="checkbox">Show mesh</label></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
+<section><h2>About this scene</h2><p>A sheet of fabric on a wooden frame. PhysZ solves its shape, strain and wet mass at 60 steps per second for cotton, silk, denim or leather. You choose the shape, the hanging points, wind and gravity, and add water. The weave, light and meadow are drawn by Three.js.</p></section>
 <section><h2>Solver readings</h2>
 <dl class="readings"><div><dt>Vertices</dt><dd id="count"></dd></div></dl><p id="status"></p></section>
 <section><h2>Good to know</h2><ul>

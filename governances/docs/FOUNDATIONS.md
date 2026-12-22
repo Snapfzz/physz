@@ -12,6 +12,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
 ### Thermal replay
 
+- [x] F43 / LAB-3 · [Failure injection](../../benchmarks/timing.test.ts) in the evaluation suite rejects a stuck SDK sample at tick one and preserves all three prior timing files.
+
 - [x] F44 / LAB-4 · [Profile comparison](RESEARCH.md#campfire-profile-impact) records phase ticks and peak differences for both targets.
 - [ ] F41 / LAB-1 · Resolve the default property conflict through the [compatibility review](PLAN.md#f41--compatibility-and-property-acceptance). Preserve historical traces.
 

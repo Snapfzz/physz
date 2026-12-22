@@ -63,12 +63,6 @@ const results = [20, budgets.referencePairs, 500].map((pairs) => {
 	};
 });
 
-writeFileSync(
-	new URL("latest.json", import.meta.url),
-	JSON.stringify({ ...report, results }, null, 2) + "\n",
-);
-console.table(results);
-
 // Independent workload and protocol so the historical pair series stays comparable.
 const times = [];
 const steps = 600;
@@ -104,12 +98,6 @@ const campfire = {
 		},
 	],
 };
-console.log("Campfire", campfire.results);
-writeFileSync(
-	new URL("campfire-latest.json", import.meta.url),
-	JSON.stringify(campfire, null, 2) + "\n",
-);
-
 if (process.argv.includes("--water-sdk")) {
 	const { initializeThermal } = await import("../dist/sdk/runtime.js");
 	const sdk = await initializeThermal();
@@ -161,3 +149,16 @@ if (process.argv.includes("--water-sdk")) {
 		JSON.stringify({ ...campfire, backend: "node-wasm-water", results }),
 	);
 }
+
+// Publish only after every requested workload has passed its correctness checks.
+writeFileSync(
+	new URL("latest.json", import.meta.url),
+	JSON.stringify({ ...report, results }, null, 2) + "\n",
+);
+console.table(results);
+
+console.log("Campfire", campfire.results);
+writeFileSync(
+	new URL("campfire-latest.json", import.meta.url),
+	JSON.stringify(campfire, null, 2) + "\n",
+);

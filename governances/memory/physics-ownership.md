@@ -53,3 +53,12 @@ the first tick after expiry, even when the base wind equals the gust at save tim
 For bag recovery, probe the struck face at negative local x and negative
 strike height. The opposite face always returns zero. Require a positive
 control before accepting equality between two deformation histories.
+
+## Timing publication after correctness checks
+
+At 4d12de9 the paired SDK benchmark could overwrite two timing reports
+before checking the SDK workload. A failed command could therefore leave
+mixed revisions. Defer publication until the last requested correctness
+check. Run the [failure injection](../../benchmarks/timing.test.ts) and
+check the process exit before consuming any previous report. A successful
+timing run still leaves the physical property checks separate.

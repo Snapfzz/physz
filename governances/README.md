@@ -8,6 +8,7 @@ Snapfzz maintainers review technical changes. The owner approves license selecti
 
 - [ADR-007 · Physics for photorealistic applications](adrs/ADR-007-photorealistic-applications.md)
 - [ADR-006 · Continuous scientific review](adrs/ADR-006-scientific-review.md) · [Procedure](runbooks/RB-003-scientific-review.md) · [Research register](docs/RESEARCH.md)
+- [Playground site](runbooks/RB-004-playground-site.md) · Deploy and roll back the public demonstration
 - [ADR-005 · Rust ownership and binding acceptance](adrs/ADR-005-rust-ownership.md)
 - [Review lesson · SDK demos and incomplete core coverage](memory/physics-ownership.md)
 

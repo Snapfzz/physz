@@ -15,7 +15,7 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 
 - [x] F104 / PHOTO-3 · Alpine Valley uses [CC0 scans with digests](../../packages/playground/assets/SOURCES.json) and light from one captured sky.
 - [x] F104 / PHOTO-3 · Cloth, Throw and Boxing use the same scans. Boxing takes its light from one captured gym.
-- [ ] F104 / PHOTO-3 · Record texel density per surface. Record source and license of `embers.png` and `alpine.png` on the Elements page or replace them.
+- [ ] F104 / PHOTO-3 · Record texel density per surface. The Elements backdrops `embers.png` and `alpine.png` are generated images. Their C2PA records name OpenAI Media Service on 2026-12-21. Replace them with captures.
 - [x] F102 / PHOTO-1 · [List every visible effect](GETTING-STARTED.md#alpine-valley-preview) in Alpine Valley with its committed state or mark it decorative.
 - [ ] F105 / PHOTO-4 · Review and select a flame, smoke and steam model driven by supplied heat and committed evaporation.
 - [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.

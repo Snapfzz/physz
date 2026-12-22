@@ -6,6 +6,7 @@ Snapfzz maintainers review technical changes. The owner approves license selecti
 
 ## Decisions and project memory
 
+- [ADR-009 · What PhysZ owns when an application shows a person](adrs/ADR-009-framework-boundary.md)
 - [ADR-008 · Targeted checks during work, full checks at release](adrs/ADR-008-targeted-checks.md)
 - [ADR-007 · Physics for photorealistic applications](adrs/ADR-007-photorealistic-applications.md)
 - [ADR-006 · Continuous scientific review](adrs/ADR-006-scientific-review.md) · [Procedure](runbooks/RB-003-scientific-review.md) · [Research register](docs/RESEARCH.md)

@@ -13,7 +13,7 @@ import {
 	panel,
 } from "@snapfzz/physz/cloth.js";
 import * as T from "three";
-import { denimSheet, drape, hem } from "./drape.ts";
+import { denimSheet, drape, hem, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
 import { instances, turf } from "./flora.ts";
 import { model } from "./models.ts";
@@ -134,15 +134,7 @@ const looks: Record<Fabric, T.Material> = {
 		sheenColor: new T.Color(0xfff4e0),
 		normalScale: new T.Vector2(0.3, 0.3),
 	}),
-	silk: plain("silk", 0x7a1838, "vec3(.36,.1,.18)", 0.18, {
-		roughness: 0.62,
-		sheen: 0.5,
-		sheenRoughness: 0.35,
-		sheenColor: new T.Color(0xd98aa6),
-		specularIntensity: 0.55,
-		specularColor: new T.Color(0xf07a9c),
-		normalScale: new T.Vector2(0.12, 0.12),
-	}),
+	silk: silkSheet(scans.denim),
 	leather: sheet(
 		scans.leather,
 		"hide",

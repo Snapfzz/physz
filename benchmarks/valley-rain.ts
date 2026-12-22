@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { BoxGeometry } from "three";
-import { hillside } from "../dist/sdk/environment.js";
-import { rainGlints, sandSurface } from "../packages/playground/valley.ts";
+import { hillside, splash } from "../dist/sdk/environment.js";
+import { rainSplashes, table } from "../packages/playground/splash.ts";
+import { sandSurface } from "../packages/playground/valley.ts";
 import {
 	createValley,
 	hz,
 	type Motion,
+	pattern,
 	valleyLake,
 } from "../packages/playground/world.ts";
 
@@ -240,69 +242,53 @@ try {
 	drainage.dispose();
 }
 const reference = run(0, false);
-const glints = rainGlints();
-let prior: number[] = [];
-for (const { basin } of reference.history) {
-	const rows = basin.arrivals;
-	glints.update(rows, prior, hz);
-	const { count, instanceMatrix } = glints.mesh;
-	assert.equal(count, rows[1] + (prior[1] ?? 0));
-	const data = instanceMatrix.array;
-	for (let i = 0; i < count; i++) {
-		const source = i < rows[1] ? rows : prior;
-		const j = 6 + 8 * (i % 64);
-		assert.deepEqual(
-			Array.from(data.slice(i * 16 + 12, i * 16 + 15)),
-			source.slice(j, j + 3).map(Math.fround),
-		);
-		assert(data[i * 16] > 0 && data[i * 16] <= 1);
-		if (i % 64) assert(data[i * 16] > data[(i - 1) * 16]);
-	}
-	const before = rows.slice();
-	glints.update(rows, prior, hz, 0.5);
-	let visible = 0;
-	for (const source of [rows, prior]) {
-		for (let j = 2; j < source.length; j += 8) {
-			const age = (source === rows ? 1.5 : 2.5) - source[j + 3] * hz;
-			if (age >= 2) continue;
-			const scale = Math.sqrt(Math.min(1, source[j + 7] * 1e6) * (1 - age / 2));
-			assert.equal(data[visible++ * 16], Math.fround(scale));
-		}
-	}
-	assert.equal(glints.mesh.count, visible);
-	assert.deepEqual(rows, before);
-	prior = rows;
-}
-// Compare the two-frame renderer with the full committed history in absolute time.
+// The renderer keeps 24 ticks of samples. Compare it with the full committed
+// history in absolute time, during rain and until the last ring is gone.
+const splashes = rainSplashes(
+	splash({ ...table, gravityMps2: pattern.gravityMps2 }),
+	8,
+);
 for (const fps of [30, 60, 120]) {
 	for (const offset of [0, 0.25]) {
-		for (
-			let time = 2 + offset;
-			time <= reference.history.length;
-			time += hz / fps
-		) {
-			const tick = Math.floor(time);
-			const rows = reference.history[tick - 1].basin.arrivals;
-			const previous = reference.history[tick - 2].basin.arrivals;
-			glints.update(rows, previous, hz, time - tick);
-			const expected = [];
-			for (let k = tick - 1; k >= 0; k--) {
-				const arrivals = reference.history[k].basin.arrivals;
-				for (let j = 2; j < arrivals.length; j += 8) {
-					const arrival = k + arrivals[j + 3] * hz;
-					if (time >= arrival && time < arrival + 2)
-						expected.push(arrivals.slice(j + 4, j + 7).map(Math.fround));
-				}
+		splashes.reset();
+		let added = 0;
+		for (let time = 1 + offset; time <= 40; time += hz / fps) {
+			for (; added < Math.floor(time); added++) {
+				const rows = reference.history[added]?.basin.arrivals;
+				const before = rows?.slice();
+				if (rows) splashes.add(rows, 1e9, hz);
+				assert.deepEqual(rows, before);
 			}
-			const actual = Array.from({ length: glints.mesh.count }, (_, i) =>
-				Array.from(
-					glints.mesh.instanceMatrix.array.slice(16 * i + 12, 16 * i + 15),
-				),
-			);
-			assert.deepEqual(actual, expected, `${fps} Hz at tick ${time}`);
+			const alive = (born: number) =>
+				time / hz >= born && time / hz < born + splashes.seconds;
+			const expected = reference.history
+				.slice(0, added)
+				.flatMap(({ basin: { arrivals } }, k) =>
+					Array.from({ length: arrivals[1] }, (_, i) =>
+						arrivals.slice(5 + 8 * i, 9 + 8 * i),
+					).map(([at, x, , z]) => [x, z, k / hz + at].map(Math.fround)),
+				)
+				.filter(([, , born]) => alive(born));
+			const data = splashes.hit.array;
+			const actual = Array.from({ length: splashes.hit.count }, (_, i) =>
+				Array.from(data.slice(4 * i, 4 * i + 3)),
+			).filter(([, , born]) => alive(born) && born > 0);
+			const order = (a: number[], b: number[]) => a[2] - b[2];
+			assert.deepEqual(actual.sort(order), expected.sort(order), `${fps} Hz`);
+			if (time > 37) assert.equal(actual.length, 0);
 		}
 	}
 }
+// Light rain shows the counted drops, not every sample.
+const [wetRow] = reference.history.flatMap(({ basin }) =>
+	basin.arrivals[1] ? [basin.arrivals] : [],
+);
+splashes.reset();
+splashes.add(wetRow, 288, hz);
+assert.equal(
+	Array.from(splashes.hit.array).filter((v, i) => i % 4 === 2 && v >= 0).length,
+	32,
+);
 assert.deepEqual(run(0, true), reference);
 const windy = run(2, false);
 assert.notDeepEqual(

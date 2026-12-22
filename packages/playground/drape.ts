@@ -1,9 +1,8 @@
 import * as T from "three";
 import { sheet } from "./surfaces.ts";
 
-const fine = 6;
 // Uniform Catmull-Rom weights through committed vertices, clamped at the hems.
-function weights(rows: number) {
+function weights(rows: number, fine: number) {
 	return Array.from({ length: (rows - 1) * fine + 1 }, (_, i) => {
 		const at = Math.min(Math.floor(i / fine), rows - 2),
 			t = i / fine - at;
@@ -33,6 +32,31 @@ export const denimSheet = (scan: Scan) =>
 		},
 		hem("vec3(.55,.26,.07)"),
 	);
+// Satin: long warp floats stretch a soft highlight across the threads. Light
+// that returns through dyed fibre is coloured, so nothing reflects pure white.
+// A narrow rolled hem replaces the stitching of heavier cloth.
+export const silkSheet = (scan: Scan) =>
+	sheet(
+		scan,
+		"silk",
+		{
+			map: null,
+			side: T.DoubleSide,
+			color: 0x7a0f20,
+			roughness: 0.56,
+			anisotropy: 0.85,
+			anisotropyRotation: Math.PI / 2,
+			specularIntensity: 0.9,
+			specularColor: new T.Color(0xff6f72),
+			sheen: 1,
+			sheenRoughness: 0.42,
+			sheenColor: new T.Color(0x7d1f2c),
+			normalScale: new T.Vector2(0.12, 0.12),
+		},
+		`vec2 inch=vNormalMapUv*.5;vec2 rim=min(inch,extent-inch);
+diffuseColor.rgb*=1.-.35*smoothstep(.006,.0045,min(rim.x,rim.y))*smoothstep(.0,.0015,min(rim.x,rim.y));`,
+		0.5,
+	);
 export const hem = (thread: string) => `vec2 inch=vNormalMapUv*.5;
 vec2 rim=min(inch,extent-inch);float e=min(rim.x,rim.y);
 float run=rim.x<rim.y?inch.y:inch.x;
@@ -48,12 +72,15 @@ export function drape(
 	rows: number,
 	pins: number[],
 	beamM = 1.8,
+	gathered = 1,
+	spacingM = 0.09,
 ) {
-	const down = weights(rows);
+	const fine = spacingM < 0.05 ? 2 : 6;
+	const down = weights(rows, fine);
 	const group = new T.Group();
 	let first = 0;
 	const panels = columns.map((n) => {
-		const across = weights(n);
+		const across = weights(n, fine);
 		const geometry = new T.PlaneGeometry(
 			1,
 			1,
@@ -66,10 +93,10 @@ export function drape(
 		for (let i = 0; i < uv.count; i++) {
 			uv.setXY(
 				i,
-				((i % across.length) * 0.09 * 2) / fine,
-				(Math.floor(i / across.length) * 0.09 * 2) / fine,
+				((i % across.length) * spacingM * 2) / fine,
+				(Math.floor(i / across.length) * spacingM * 2) / fine,
 			);
-			extent.set([(n - 1) * 0.09, (rows - 1) * 0.09], 2 * i);
+			extent.set([(n - 1) * spacingM, (rows - 1) * spacingM], 2 * i);
 		}
 		geometry.setAttribute("size", new T.BufferAttribute(extent, 2));
 		const mesh = new T.Mesh(geometry, material);
@@ -99,7 +126,7 @@ export function drape(
 		mesh: group,
 		update(positions: number[][]) {
 			const at = pins.map((pin) => new T.Vector3(...positions[pin]));
-			ties ??= at.map((p) => new T.Vector3(p.x, beamM, 0));
+			ties ??= at.map((p) => new T.Vector3(p.x * gathered, beamM, 0));
 			for (const [i, { cord, wrap }] of cords.entries()) {
 				const line = ties[i].clone().sub(at[i]);
 				cord.position.copy(at[i]).addScaledVector(line, 0.5);
@@ -109,20 +136,21 @@ export function drape(
 			}
 			for (const { geometry, across, n, start } of panels) {
 				const { position } = geometry.attributes;
-				for (const [j, vertical] of down.entries())
-					for (const [i, horizontal] of across.entries()) {
-						let x = 0,
-							y = 0,
-							z = 0;
-						for (const [r, v] of vertical)
-							for (const [c, u] of horizontal) {
-								const p = positions[start + r * n + c];
-								x += u * v * p[0];
-								y += u * v * p[1];
-								z += u * v * p[2];
-							}
-						position.setXYZ(j * across.length + i, x, y, z);
-					}
+				// Columns first, then rows. Both passes blend four neighbours.
+				const wide = across.length;
+				const half = new Float32Array(rows * wide * 3);
+				for (let r = 0; r < rows; r++)
+					for (let i = 0; i < wide; i++)
+						for (const [c, u] of across[i]) {
+							const p = positions[start + r * n + c];
+							for (let k = 0; k < 3; k++)
+								half[3 * (r * wide + i) + k] += u * p[k];
+						}
+				const out = position.array.fill(0);
+				for (let j = 0; j < down.length; j++)
+					for (const [r, v] of down[j])
+						for (let i = 0; i < 3 * wide; i++)
+							out[3 * j * wide + i] += v * half[3 * r * wide + i];
 				position.needsUpdate = true;
 				geometry.computeVertexNormals();
 			}

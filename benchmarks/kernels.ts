@@ -49,5 +49,10 @@ const row = [0.5, 0.002, 0.4, 0.1, 0.00025, 0.0001, 0.2, 0, 0];
 	assert(Math.abs(sdk.wetnessRow(row)[i] - want) < 1e-15);
 });
 assert.throws(() => sdk.wetnessRow(row.slice(0, 8)), RangeError);
+// Same drop as the C check.
+const drop = sdk.splashRow(2, 9.81, 0.4, 0.08, 9, 5);
+const seen = readFileSync("benchmarks/fixtures/splash-v1.txt", "utf8");
+assert.deepEqual([...drop], seen.trim().split(/\s+/).map(Number));
+assert.throws(() => sdk.splashRow(0.5, 9.81, 0.4, 0.08, 9, 5));
 assert.equal(count, 304);
 console.log("WASM kernels matched", count, "rows");

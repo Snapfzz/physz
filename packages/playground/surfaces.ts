@@ -148,6 +148,9 @@ export const dryGround = () => ({
 	// Below zero: no fire has burned here.
 	heat: { value: -1 },
 	time: { value: 0 },
+	wood: { value: null },
+	mirror: { value: null },
+	mirrored: { value: new T.Matrix4() },
 	props: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 0, 1, 0)) },
 });
 
@@ -338,7 +341,7 @@ transformed.y+=smoothstep(-.6,0.,min(inner.x,inner.y))*texture2D(plot,cell).z;`,
 			[
 				"common",
 				`@
-varying vec3 at;uniform sampler2D plot;uniform vec2 soak;uniform float heat,time;
+varying vec3 at;uniform sampler2D plot,wood,mirror;uniform mat4 mirrored;uniform vec2 soak;uniform float heat,time;
 ${sandOnly ? "" : "varying vec4 mixed;uniform vec4 props[16];"}
 ${names.map((n) => `uniform sampler2D ${n}C,${n}D;`).join("")}
 ${noise}${underwater}
@@ -383,17 +386,17 @@ c*=1.-.62*soot;
 c=mix(c,mix(vec3(.025),vec3(.24,.23,.22),pow(mottles(at.xz*31.),2.2)),ash);
 glow=max(0.,heat)*smoothstep(.34,.05,r)*pow(mottles(at.xz*24.+time*.05),3.)*2.2;`
 }
-c*=mix(1.,.42,damp)*mix(1.,.72,film);
+c*=mix(1.,.4,damp)*mix(1.,.6,film);
 diffuseColor.rgb=c;`,
 			],
 			[
 				"roughnessmap_fragment",
-				"float roughnessFactor=at.y<level?1.:mix(mix(.88+.12*landD.b,.42,.7*damp),.05,film);",
+				"float roughnessFactor=at.y<level?1.:mix(mix(.88+.12*landD.b,.42,.7*damp),.03,film);",
 			],
 			[
 				"normal_fragment_maps",
 				`vec3 up=inverseTransformDirection(normal,viewMatrix);
-up=normalize(up+vec3(landD.x,0.,-landD.y)*1.15*(1.-.93*film));
+up=normalize(up+vec3(landD.x,0.,-landD.y)*1.15*(1.-film));
 normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 			],
 			[
@@ -405,11 +408,25 @@ normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 				sandOnly
 					? "@"
 					: `float open=1.;for(int i=0;i<16;i++){vec4 b=props[i];vec2 o=at.xz-b.xy;open*=1.-b.w*exp(-dot(o,o)/(b.z*b.z));}
-reflectedLight.indirectDiffuse*=open;reflectedLight.indirectSpecular*=open;`,
+reflectedLight.indirectDiffuse*=open;reflectedLight.indirectSpecular*=open;
+// Shade of the wood beyond the reach of the shadow map.
+float under=texture2D(wood,at.xz/240.+.5).r*smoothstep(13.,17.,max(abs(at.x),abs(at.z)));
+reflectedLight.directDiffuse*=1.-.92*under;reflectedLight.directSpecular*=1.-under;reflectedLight.indirectDiffuse*=1.-.45*under;`,
 			],
 			[
 				"opaque_fragment",
-				"outgoingLight=submerge(caustic(outgoingLight,at),at);\n@",
+				`${
+					sandOnly
+						? ""
+						: `// Standing films mirror the lake's last reflection pass. The planes differ
+// by about 0.25 m, which only shows on props right beside the film.
+vec3 gaze=normalize(cameraPosition-at);vec4 seat=mirrored*vec4(at,1.);
+vec2 ripple=(texture2D(slopes,at.xz/1.7).xy+texture2D(slopes,at.zx/.6+.3).xy)*.35;
+float fresnel=.02037+.97963*pow(1.-max(gaze.y,.02),5.);
+outgoingLight=mix(outgoingLight,outgoingLight*(1.-fresnel)+fresnel*texture2D(mirror,clamp(seat.xy/seat.w+ripple,.001,.999)).rgb,film*step(level,at.y));`
+				}
+outgoingLight=submerge(caustic(outgoingLight,at),at);
+@`,
 			],
 		],
 	);

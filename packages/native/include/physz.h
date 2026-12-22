@@ -154,6 +154,10 @@ PhysZStatus physz_v1_cloth_create(const double *pattern, uint32_t length, PhysZH
    replace the pose and add rain and heat. Step takes (0,1/30] s. A rejected
    call keeps the committed state. */
 PhysZStatus physz_v1_cloth_stage(PhysZHandle id, const double *pose, uint32_t length);
+/* Body for the next step and those after it. Up to 64 tapered capsules, each
+   XYZ and radius of one end, then of the other. Count zero removes the body.
+   Keep the order between ticks. Sphere depth in the summary includes limbs. */
+PhysZStatus physz_v1_cloth_limbs(PhysZHandle id, const double *rows, uint32_t count);
 PhysZStatus physz_v1_cloth_step(PhysZHandle id, double seconds);
 /* XYZ per vertex. Summary: dry kg, retained, absorbed, evaporated, runoff kg,
    water C, unused J, max strain, then metres for pin error, seam gap, self,
@@ -322,6 +326,12 @@ PhysZStatus physz_v1_hillside(const double *input, uint32_t length, double *out,
    Output mean film depth (m) and saturation, then film depth, saturation and
    water surface elevation (m) per cell. */
 PhysZStatus physz_v1_wetness(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* One raindrop in deep calm water at 20 C. Diameter mm (1..3), gravity,
+   duration s, extent m, then time and radius counts (2..256). Output impact speed, Froude, Weber, widest cavity m and its
+   time, highest rebound m and its time, spray speed outward and upward m/s. Then
+   per time: spray distance and height, elevation m per radius. Total 9 plus
+   times x (radii + 2). Rebound, swell shape and spray are estimates. */
+PhysZStatus physz_v1_splash(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Period start and end s, then (kind, value, start, end) rows for one place.
    Rainfall kinds: 0 mm/h, 1 total mm. Output depth mm, NaN with gaps, then used rows. */
 PhysZStatus physz_v1_rainfall(const double *input, uint32_t length, double *out, uint32_t capacity);

@@ -45,6 +45,7 @@ inline int PhysZClothCheck()
             take(p.pins, row[13]);
             take(p.seams, 2*row[14]);
             PHYSZ_REQUIRE(at == count);
+            if (compared) PHYSZ_REQUIRE(cloth.Close() == PHYSZ_OK);
             PHYSZ_REQUIRE(cloth.Read(vertices, summary) == PHYSZ_INVALID_HANDLE);
             PHYSZ_REQUIRE(cloth.Open(p) == PHYSZ_OK && cloth.Open(p) == PHYSZ_LIMIT);
             std::vector<uint32_t> faces;
@@ -61,6 +62,11 @@ inline int PhysZClothCheck()
             for (size_t i = 11; i < count; i += 3) p.pinsCm.push_back(point(i));
             PHYSZ_REQUIRE(cloth.Stage(p) == PHYSZ_OK);
             PHYSZ_REQUIRE(cloth.Step(1) == PHYSZ_STEP && cloth.Step(1./60) == PHYSZ_OK);
+        } else if (kind == 4) {
+            std::vector<Cloth::Limb> body;
+            for (size_t i = 0; i < count; i += 8) body.push_back({point(i), point(i+4), 100*row[i+3], 100*row[i+7]});
+            PHYSZ_REQUIRE(cloth.Limbs(std::vector<Cloth::Limb>(65)) == PHYSZ_PRESET);
+            PHYSZ_REQUIRE(cloth.Limbs(body) == PHYSZ_OK);
         } else if (kind == 2) {
             PHYSZ_REQUIRE(cloth.Read(vertices, summary) == PHYSZ_OK);
             for (size_t i = 0; i < count; ++i) PHYSZ_REQUIRE(std::abs(summary[i] - row[i]) < 1e-9);
@@ -76,7 +82,7 @@ inline int PhysZClothCheck()
             ++compared;
         }
     }
-    PHYSZ_REQUIRE(compared == 6 && cloth.Close() == PHYSZ_OK && cloth.Step(1./60) == PHYSZ_INVALID_HANDLE);
+    PHYSZ_REQUIRE(compared == 12 && cloth.Close() == PHYSZ_OK && cloth.Step(1./60) == PHYSZ_INVALID_HANDLE);
     const auto surface = [](PhysZStatus (*solve)(const std::vector<double>&, std::vector<double>&),
         const double* row, size_t inputs, const std::vector<size_t>& picked) {
         std::vector<double> out;
@@ -90,6 +96,9 @@ inline int PhysZClothCheck()
     PHYSZ_REQUIRE(surface(Ripple, PhysZ_ripple, 9, {0,1,2,3}));
     PHYSZ_REQUIRE(surface(Runoff, PhysZ_runoff, 17, {0,5,8}));
     PHYSZ_REQUIRE(surface(Erosion, PhysZ_erosion, 20, {7,8,9,10,11}));
+    std::vector<double> drop;
+    PHYSZ_REQUIRE(Splash({2, 9.81, 0.4, 0.08, 9, 5}, drop) == PHYSZ_OK && drop.size() == 72 && drop[3] > 0.006);
+    PHYSZ_REQUIRE(Splash({2, 9.81, 0.4, 0.08, 9}, drop) != PHYSZ_OK);
     // Kernel, input count, inputs, output count (0 when rejected), outputs.
     for (const double* at = PhysZ_storage; at != std::end(PhysZ_storage);) {
         const int kernel = static_cast<int>(*at++);

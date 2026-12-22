@@ -999,21 +999,20 @@ for (const line of readFileSync(
 	}
 }
 
-let world: ReturnType<typeof createClothWorld> | undefined;
-for (const line of readFileSync(
-	"benchmarks/fixtures/cloth-world-v1.txt",
-	"utf8",
-)
-	.trim()
-	.split("\n")) {
-	const [kind, ...words] = line.split(" ");
-	const row = new Float64Array(words.map(Number));
-	if (kind === "pattern") world = createClothWorld(row);
-	assert(world);
-	if (kind === "pose") {
-		world.stage(row);
-		world.step(1 / 60);
-	} else if (kind === "positions") assert.deepEqual(world.positions(), row);
-	else if (kind === "summary") assert.deepEqual(world.summary(), row);
+for (const name of ["cloth-world-v1", "cloth-limbs-v1"]) {
+	let world: ReturnType<typeof createClothWorld> | undefined;
+	const rows = readFileSync(`benchmarks/fixtures/${name}.txt`, "utf8");
+	for (const line of rows.trim().split("\n")) {
+		const [kind, ...words] = line.split(" ");
+		const row = new Float64Array(words.map(Number));
+		if (kind === "pattern") world = createClothWorld(row);
+		assert(world);
+		if (kind === "limbs") world.limbs(row);
+		else if (kind === "pose") {
+			world.stage(row);
+			world.step(1 / 60);
+		} else if (kind === "positions") assert.deepEqual(world.positions(), row);
+		else if (kind === "summary") assert.deepEqual(world.summary(), row);
+	}
+	world?.free();
 }
-world?.free();

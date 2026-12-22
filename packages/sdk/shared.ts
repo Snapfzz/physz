@@ -71,6 +71,7 @@ import {
 	sound_conditions,
 	spectral_pressure,
 	sphere_pairs,
+	splash,
 	still_rain,
 	storage_balance,
 	surface_depth,
@@ -222,6 +223,7 @@ export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
 export const createClothWorld: (pattern: Float64Array) => {
 	stage(pose: Float64Array): void;
+	limbs(rows: Float64Array): void;
 	step(seconds: number): void;
 	positions(): Float64Array;
 	triangles(): Uint32Array;
@@ -286,6 +288,7 @@ export const meltStep = checked(melt);
 export const patchStep = checked(patch);
 export const hillsideStep = checked(hillside);
 export const wetnessRow = checked(wetness);
+export const splashRow = checked(splash);
 export const rainDepth = checked(rainfall);
 export const resolveWeather = checked(resolve_weather);
 export const rankQuantiles = checked(quantiles);

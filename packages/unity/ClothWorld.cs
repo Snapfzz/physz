@@ -35,6 +35,8 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_cloth_stage(ulong handle, [In] double[] pose, uint length);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_cloth_limbs(ulong handle, [In] double[] rows, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_cloth_step(ulong handle, double seconds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_cloth_read(ulong handle, [Out] double[] positions, uint capacity, out State state);
@@ -104,6 +106,14 @@ namespace Snapfzz.PhysZ
         /// One packed pose. See physz.h.
         public void Stage(params double[] pose) =>
             Check(physz_v1_cloth_stage(Live, pose, (uint)pose.Length));
+
+        /// Up to 64 tapered capsules: end xyz, radius, other end xyz, radius.
+        /// They stay until replaced. No values remove the body.
+        public void Limbs(params double[] rows)
+        {
+            if (rows.Length % 8 != 0) throw new ArgumentException("Expected eight values per limb");
+            Check(physz_v1_cloth_limbs(Live, rows, (uint)rows.Length / 8));
+        }
 
         public State Step(double seconds)
         {

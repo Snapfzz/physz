@@ -27,6 +27,7 @@ pub mod registry;
 pub mod slope;
 pub mod solar;
 pub mod spatial;
+pub mod splash;
 pub mod storage;
 pub mod timeline;
 pub mod waves;

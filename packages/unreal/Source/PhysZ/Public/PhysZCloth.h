@@ -69,6 +69,20 @@ public:
         for (Vector v : p.pinsCm) Append(row, Meters(v));
         return physz_v1_cloth_stage(handle, row.data(), static_cast<uint32_t>(row.size()));
     }
+    struct Limb { Vector fromCm, toCm; double fromRadiusCm = 0, toRadiusCm = 0; };
+    // Up to 64 tapered capsules. They stay until replaced.
+    PhysZStatus Limbs(const std::vector<Limb>& body)
+    {
+        if (body.size() > 64) return PHYSZ_PRESET;
+        std::vector<double> rows;
+        for (const Limb& limb : body) {
+            Append(rows, Meters(limb.fromCm));
+            rows.push_back(limb.fromRadiusCm / 100);
+            Append(rows, Meters(limb.toCm));
+            rows.push_back(limb.toRadiusCm / 100);
+        }
+        return physz_v1_cloth_limbs(handle, rows.data(), static_cast<uint32_t>(body.size()));
+    }
     PhysZStatus Step(double seconds) { return physz_v1_cloth_step(handle, seconds); }
     // Summary order follows physz_v1_cloth_read.
     PhysZStatus Read(std::vector<Vector>& verticesCm, std::array<double, 19>& summary) const

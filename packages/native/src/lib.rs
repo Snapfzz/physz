@@ -806,6 +806,26 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_limbs(id: u64, rows: *const f64, count: u32) -> i32 {
+        boundary(|| {
+            if count > 64 {
+                return Err(Error::Preset);
+            }
+            let data = if count == 0 {
+                &[]
+            } else {
+                check(rows)?;
+                // SAFETY: caller provides eight initialized doubles per limb.
+                unsafe { std::slice::from_raw_parts(rows, 8 * count as usize) }
+            };
+            CLOTHS.with_borrow_mut(|all| {
+                let cloth = all.get_mut(&id).ok_or(Error::Handle)?;
+                cloth.limbs(data).ok_or(Error::Preset)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn physz_v1_cloth_step(id: u64, seconds: f64) -> i32 {
         boundary(|| {
             CLOTHS.with_borrow_mut(|all| {
@@ -1615,6 +1635,17 @@ mod ffi {
     ) -> i32 {
         // SAFETY: same buffer contract as the exported function.
         unsafe { packed_buffer::<6>(input, length, out, capacity, physz_core::storage::wetness) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_splash(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<6>(input, length, out, capacity, physz_core::splash::splash) }
     }
 
     #[unsafe(no_mangle)]

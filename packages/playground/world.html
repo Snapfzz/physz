@@ -22,7 +22,7 @@
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
 <section><h2>More readings</h2>
-<dl class="readings panel"><div><dt>Soil surface</dt><dd id="soilOut"></dd></div><div><dt>Impacts</dt><dd id="results"></dd></div><div><dt>Cloth seam gap</dt><dd id="seam">—</dd></div><div><dt>Cloth clipping</dt><dd id="clip">—</dd></div></dl>
+<dl class="readings panel"><div><dt>Soil surface</dt><dd id="soilOut"></dd></div><div><dt>Impacts</dt><dd id="results"></dd></div><div><dt>Cloth clipping</dt><dd id="clip">—</dd></div></dl>
 <dl class="readings"><div><dt>Renderer</dt><dd id="stats"></dd></div></dl></section>
 <section><h2>Cape contact</h2><label class="pick"><span>Solver</span><select id="solver"><option>Surface · revision 22</option><option>Standard · revision 15</option></select></label>
 <p>Changing the solver restarts the world.</p></section>
@@ -43,14 +43,14 @@
 <h3>Rocks, sand, bag and cloth</h3><ul>
 <li>Rock entry uses guided columns.</li>
 <li>The sand track shows one uncalibrated PhysZ imprint, cleared on reset or a new throw.</li>
-<li>Cloth exposure is prescribed independently of its pose. The denim sheet is drawn smoothly through the solved vertices.</li>
+<li>Cloth exposure is prescribed independently of its pose. The silk sheet is drawn smoothly through the solved vertices.</li>
 <li>The sand, bag and cloth have separate contact domains.</li></ul>
 <h3>Drawn, not simulated</h3><ul>
 <li>The light, sky, mountains, trees, rocks, grass, flame, smoke and airborne rain streaks are illustrative.</li>
 <li>Heat input sets flame size, committed evaporation sets steam, and rain input greys the sky.</li></ul>
 <h3>What the views show</h3><ul>
 <li>Cinematic fades the last two ticks of lake samples by age and volume.</li>
-<li>Contact shows the cape collider and seam endpoints. Blue points on the lake mark the last committed rain samples when available. Each represents a share of the rainfall, not an individual drop.</li></ul></details>
+<li>Contact shows the sphere the silk can rest on and the solved cloth mesh. Blue points on the lake mark the last committed rain samples when available. Each represents a share of the rainfall, not an individual drop.</li></ul></details>
 <!-- credits --></aside></main>
 <dialog id="source" class="plate" aria-label="PhysZ SDK in Three.js">
 <form method="dialog"><h2>PhysZ in Three.js, read only</h2><label class="pick"><span>File</span><select id="files"></select></label><select id="jump" aria-label="Jump to a PhysZ call"><option value="from &quot;@snapfzz/physz">SDK imports</option><option value="initialize()">Runtime</option><option value="createApplication(hz">Cloth · 60 Hz</option><option value="physz.launchOnSand(">Throw</option><option value="hillside({">Water</option><option value="physz.sample(">Heat</option><option value="app.step()">Simulation step</option><option value="pendulum.advance(dt)">Bag → Three.js</option></select><button>Close</button></form>

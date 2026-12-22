@@ -2971,3 +2971,76 @@ about 1e-15 m.
 
 This entry records ownership and parity. It adds no physical validation.
 Stretch, drape and contact still lack independent fabric measurements.
+
+## 2026-12-22 · F93 · Drop splash
+
+Question: what surface does one raindrop leave on calm deep water, so that a
+renderer can show rings, jet and spray without inventing them? Owner:
+[splash.rs](../../packages/core/src/splash.rs). Status: experimental.
+
+Source read: Lherm and Deguen 2023, Velocity field and cavity dynamics in drop
+impact experiments, J. Fluid Mech. 962, A21,
+[doi:10.1017/jfm.2023.297](https://doi.org/10.1017/jfm.2023.297), equations
+3.1 and 3.2. The energy balance opens a hemispherical cavity with
+Φ = Fr^−0.156 and ξ = 0.34, which the paper takes from Lherm et al. 2022. That
+original was not read. Froude and Weber numbers use the drop radius. The
+search was not exhaustive, and no replication or correction search was made.
+
+| Part | Basis | Limit |
+|---|---|---|
+| Opening | Published balance plus a surface energy term | Tank data cover Fr 100–1000. A 2 mm raindrop has Fr 4370, so this extrapolates |
+| Swell outside the cavity | Closure: r⁻⁴, conserves displaced water | Not measured |
+| Collapse, jet and rings | Linear gravity-capillary waves with viscous damping | Collapse is nonlinear. Pinch-off, trapped bubbles and jet breakup are absent |
+| Spray launch | Closure: rim speed when the cavity is twice the drop width | No air drag, no size or count |
+
+Checks: with surface tension off, widest radius and opening time return the
+published closed forms at Fr 103, 444, 706 and 979 within 1e-3. Bessel values
+match Abramowitz and Stegun. The water moved balances within 12% of the cavity
+volume while opening. For 2 mm at 9.81 m/s²: 6.55 m/s, widest cavity 6.57 mm at
+17.1 ms, highest rebound 6.06 mm at 42.3 ms, spray 1.65 m/s outward and
+1.10 m/s upward. [Fixture](../../benchmarks/fixtures/splash-v1.txt) agrees in
+Rust, WASM, C and the C++ adapter. No measured raindrop profile has been
+compared.
+
+Decision: retain as an optional output. It takes no part in lake storage or
+wave forcing. Next: compare with measured cavity depth and ring profiles for
+drops at terminal speed, then thin water on ground, which this model excludes.
+Rollback: remove the call. No other state depends on it.
+
+## 2026-12-22 · F50/F52 · Cloth against limbs
+
+Question: how does cloth rest on a posed body? Owner:
+[cloth.rs](../../packages/thermal/src/cloth.rs). Each limb is a capsule with a
+radius at each end. A vertex takes its nearest axis point, interpolates the
+radius, is pushed along the axis normal, and gets the same friction as the
+sphere. Ends move linearly over the substeps. This is the existing sphere
+contact applied to a segment, not a new law. No literature search was made for
+it.
+
+Limits: only vertices touch, there is no sweep, and the normal ignores the
+taper. With 9 cm cells a limb thinner than one cell can poke through a face.
+The host should enlarge radii. Fabric stiffness on a body has no measurement.
+Checks: a sheet settles on a limb,
+[90 ticks over two moving limbs](../../benchmarks/fixtures/cloth-limbs-v1.txt)
+replay in Rust, WASM, C and the C++ adapter, and the earlier fixture without
+limbs is unchanged. Status: experimental, independent review open.
+
+## 2026-12-22 · F47–F50 · Length in cloth kernels
+
+Question: can a finer cloth grid run at 60 Hz in a browser? A 41 × 32 silk
+sheet with nine ties, a sphere and wind took 18.6 ms per tick in WASM. Two
+thirds of that was the `hypot` library call. The kernels in
+[spatial.rs](../../packages/core/src/spatial.rs) now take one square root and
+keep `hypot` for squares that overflow or vanish. The self-contact grid uses a
+cheaper hash, and constraints are checked once when the cloth is created. A
+stretch, shear or bend stiffness outside 0–1 is now rejected at creation
+instead of at the first step.
+
+The same sheet takes 6.2 to 6.5 ms per tick, and 55 × 43 vertices take 11.3 to
+11.8 instead of 35.0. Each figure is the mean of one 240-tick run on a shared
+VM. No equation or parameter changed, only rounding. After 90 ticks the largest
+position change was 1.6e-13 m, the sum of the two recorded steps. The two cloth
+world fixtures were recorded again. All other kernel fixtures passed unchanged.
+
+Decision: adopt as an optimization. It adds no physical validation. Rollback:
+restore `hypot` and the previous fixtures.

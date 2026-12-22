@@ -17,6 +17,7 @@ import {
 	sampleField,
 	solveBasin,
 	spectralPressure,
+	splashRow,
 	stillRain,
 	validMeasurement,
 	wetnessRow,
@@ -726,6 +727,58 @@ export function wetness(
 		cells,
 	);
 	return { filmM, saturation, rows };
+}
+
+/**
+ * One raindrop (1 to 3 mm) entering deep calm water (20 C) at terminal speed. `heights`
+ * holds one row of elevations (m) per time, from the centre to `extentM`.
+ * `spray` holds distance and height (m) per time and is airborne while its
+ * height is not negative. Rebound, swell shape and spray are estimates.
+ */
+export function splash(options: {
+	diameterMm: number;
+	seconds: number;
+	extentM: number;
+	times: number;
+	radii: number;
+	gravityMps2: number;
+}) {
+	const { diameterMm, gravityMps2, seconds, extentM, times, radii } = options;
+	const out = splashRow(
+		diameterMm,
+		gravityMps2,
+		seconds,
+		extentM,
+		times,
+		radii,
+	);
+	const [
+		speedMps,
+		froude,
+		weber,
+		cavityM,
+		openedS,
+		reboundM,
+		reboundS,
+		sprayOutMps,
+		sprayUpMps,
+	] = out;
+	const rows = Array.from({ length: times }, (_, i) =>
+		out.subarray(9 + i * (radii + 2), 9 + (i + 1) * (radii + 2)),
+	);
+	return {
+		speedMps,
+		froude,
+		weber,
+		cavityM,
+		openedS,
+		reboundM,
+		reboundS,
+		sprayOutMps,
+		sprayUpMps,
+		spray: rows.map((row) => row.subarray(0, 2)),
+		heights: rows.map((row) => row.subarray(2)),
+	};
 }
 
 /** Bare square cells with a common vertical datum and a one-way lake boundary. */

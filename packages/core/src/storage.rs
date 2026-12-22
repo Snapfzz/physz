@@ -122,7 +122,7 @@ fn soil_v1() {
 /// Cells: bed elevation, film and pore volumes. Output: lake receipt,
 /// recharge, evaporation, mean saturation then updated cell triples.
 pub fn runoff(input: &[f64]) -> Option<Vec<f64>> {
-    route(input, None)
+    route(input, None, None)
 }
 
 #[derive(Default)]
@@ -136,6 +136,10 @@ struct Flux {
 /// and suspended kg to each cell. The result extends runoff with exported,
 /// detached and deposited kg followed by updated mass pairs.
 pub fn erosion(input: &[f64]) -> Option<Vec<f64>> {
+    erosion_with_reach(input, None)
+}
+
+fn erosion_with_reach(input: &[f64], reach: Option<f64>) -> Option<Vec<f64>> {
     let (&[critical, k, rho, capacity], input) = input.split_first_chunk::<4>()?;
     if rho <= 0.
         || [critical, k, rho, capacity]
@@ -157,7 +161,7 @@ pub fn erosion(input: &[f64]) -> Option<Vec<f64>> {
         water.extend_from_slice(&cell[..3]);
     }
     let mut flux = Vec::with_capacity(cells.len());
-    let mut out = route(&water, Some(&mut flux))?;
+    let mut out = route(&water, Some(&mut flux), reach)?;
     let area = header[1] * header[1];
     let dt = header[2];
     let offset = out.len();
@@ -207,7 +211,7 @@ pub fn erosion(input: &[f64]) -> Option<Vec<f64>> {
     out.iter().all(|x| x.is_finite()).then_some(out)
 }
 
-fn route(input: &[f64], mut flux: Option<&mut Vec<Flux>>) -> Option<Vec<f64>> {
+fn route(input: &[f64], mut flux: Option<&mut Vec<Flux>>, reach: Option<f64>) -> Option<Vec<f64>> {
     let (
         &[
             width,
@@ -281,7 +285,13 @@ fn route(input: &[f64], mut flux: Option<&mut Vec<Flux>>) -> Option<Vec<f64>> {
             if dh <= 0. || h <= 0. {
                 return Some(());
             }
-            let courant = h.powf(2. / 3.) * (dh / dx).sqrt() * dt / (n * dx);
+            // Only the boundary gradient changes. Cell storage and face width still use dx.
+            let distance = if j >= cells.len() {
+                reach.unwrap_or(dx)
+            } else {
+                dx
+            };
+            let courant = h.powf(2. / 3.) * (dh / distance).sqrt() * dt / (n * dx);
             // Limit each face to one quarter of the head gap to prevent overshoot.
             if !courant.is_finite() {
                 return None;
@@ -291,7 +301,7 @@ fn route(input: &[f64], mut flux: Option<&mut Vec<Flux>>) -> Option<Vec<f64>> {
             if let Some(f) = flux.as_mut()
                 && volume > 0.
             {
-                f[i].faces.push((j, volume, 9810. * h * dh / dx));
+                f[i].faces.push((j, volume, 9810. * h * dh / distance));
             }
             result[5 + 3 * i] -= volume;
             if j < cells.len() {
@@ -373,6 +383,92 @@ fn erosion_v1() {
         }
         if lake == 2. {
             assert_eq!(exported, 0.);
+        }
+    }
+}
+
+#[test]
+fn valley_outlet_reach() {
+    // Prescribe the same receiving head for both arms to exclude lake feedback.
+    for factor in [1, 2, 4] {
+        let w = 8 * factor;
+        let count = w * 20 * factor;
+        let dx = 0.5 / factor as f64;
+        for rate in [60, 120] {
+            let dt = 1. / rate as f64;
+            let mut initial = vec![
+                0.1, 0.001, 1500., 5., w as f64, dx, dt, 0.035, -0.25, 0., 0.002, 0.4, 1e-5, 2e-7,
+                1e-7,
+            ];
+            for i in 0..count {
+                let x = ((i % w) as f64 + 0.5) * dx;
+                let z = ((i / w) as f64 + 0.5) * dx;
+                initial.extend([
+                    0.01 * (9.75 - z + (x - 2.).abs()),
+                    0.,
+                    0.,
+                    15. * dx * dx,
+                    0.,
+                ]);
+            }
+            let mut baseline: Option<[f64; 3]> = None;
+            for reach in [None, Some(0.5)] {
+                let mut state = initial.clone();
+                let mut water = 0.;
+                let mut losses = 0.;
+                let mut export = 0.;
+                let offset = 4 + 3 * count;
+                for tick in 0..30 * rate {
+                    state[9] = if tick < 10 * rate { 2.5e-5 * dt } else { 0. };
+                    let out = erosion_with_reach(&state, reach).unwrap();
+                    water += out[0];
+                    losses += out[1] + out[2];
+                    export += out[offset];
+                    for (i, c) in state[15..].chunks_exact_mut(5).enumerate() {
+                        c[..3].copy_from_slice(&out[4 + 3 * i..7 + 3 * i]);
+                        c[3..].copy_from_slice(&out[offset + 3 + 2 * i..offset + 5 + 2 * i]);
+                    }
+                }
+                let mut peak = 0_f64;
+                let mut sediment = export;
+                let mut strip = [0_f64; 8];
+                for (i, c) in state[15..].chunks_exact(5).enumerate() {
+                    let drop = initial[15 + 5 * i] - c[0];
+                    peak = peak.max(drop);
+                    if i >= count - w * factor {
+                        strip[(i % w) / factor] += drop / (factor * factor) as f64;
+                    } else {
+                        assert_eq!(drop, 0.);
+                    }
+                    losses += c[1] + c[2];
+                    sediment += c[3] + c[4];
+                }
+                assert!((losses + water - 0.01).abs() < 1e-10);
+                assert!((sediment - 600.).abs() < 1e-8);
+                eprintln!(
+                    "{dx} {rate} {reach:?} outlet_ml={:.4} export_g={:.6} peak_um={:.6}",
+                    water * 1e6,
+                    export * 1e3,
+                    peak * 1e6
+                );
+                assert!((strip.iter().sum::<f64>() * 0.25 * 1500. - export).abs() < 1e-10);
+                eprintln!(
+                    "strip peak um {:.6}",
+                    strip.into_iter().fold(0_f64, f64::max) * 1e6
+                );
+                let metrics = [water, export, peak];
+                if let Some(control) = baseline {
+                    if factor == 1 {
+                        assert_eq!(metrics, control);
+                    } else {
+                        for (fixed, original) in metrics.into_iter().zip(control) {
+                            assert!(fixed > 0. && fixed < original);
+                        }
+                    }
+                } else {
+                    baseline = Some(metrics);
+                }
+            }
         }
     }
 }

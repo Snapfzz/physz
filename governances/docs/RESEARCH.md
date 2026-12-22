@@ -2903,3 +2903,39 @@ head and divides the head difference by cell width for shear. Refining
 the grid also shortens that distance. Isolate this effect with a fixed
 outlet reach and preserve the original bed and lake forcing. These runs
 alone cannot attribute the discrepancy to that boundary.
+
+### Outlet gradient control
+
+2026-12-22 · F96 / RAIN-4 · Environment. Run
+`cargo test --release -p physz-core valley_outlet_reach -- --nocapture`.
+The [Rust test](../../packages/core/src/storage.rs) repeats the Valley storm
+with the receiving head fixed at −0.25 m in both arms. Only the outlet
+gradient denominator changes for velocity and shear. The cell width
+still determines storage and transport across a face. Public APIs retain
+the one-cell distance.
+
+Reviewed the [USACE hydraulic reference, diffusion wave approximation](https://www.hec.usace.army.mil/software/hec-ras/documentation/HEC-RAS_6.0_Reference_Manual.pdf#page=92)
+for the role of surface gradient in friction-limited flow. The 0.5 m
+distance is the original coarse spacing chosen for sensitivity analysis.
+It has no site calibration.
+
+Values below pair the one-cell result with the fixed-distance result.
+Both arms close plot water to 1e-10 m³ and sediment to 1e-8 kg.
+
+| Cell (m) | Hz | Outlet (mL) | Export (g) | Peak lowering (µm) |
+|---|---:|---:|---:|---:|
+| 0.5 | 60 | 155.949 / 155.949 | .622645 / .622645 | .213307 / .213307 |
+| 0.25 | 60 | 121.194 / 111.488 | .523099 / .405395 | .363979 / .294936 |
+| 0.125 | 60 | 84.463 / 78.576 | .376684 / .246024 | .619292 / .468130 |
+| 0.5 | 120 | 155.924 / 155.924 | .621820 / .621820 | .213001 / .213001 |
+| 0.25 | 120 | 121.178 / 111.473 | .522103 / .404745 | .363372 / .294535 |
+| 0.125 | 120 | 84.463 / 78.574 | .375520 / .245569 | .617741 / .467516 |
+
+At both rates the fixed distance gives shrinking differences for water
+and export. Peak lowering still fails. Each maximum samples a different
+cell area. Average lowering over eight fixed 0.5 × 0.5 m outlet squares before
+taking the maximum. At 60 Hz, the fixed-distance peaks become 0.213307,
+0.139665 and 0.088617 µm. At 120 Hz they become 0.213001, 0.139459 and
+0.088469 µm. Outside the final 0.5 m strip no net bed change remained
+in any run. Integrated strip loss matches export within 1e-10 kg.
+Shrinking footprint differences do not qualify the unresolved cell peak.

@@ -49,7 +49,8 @@ named result. Revisit [model evidence](RESEARCH.md) before tuning.
 - [ ] F97 / RAIN-5 · Inspect rendering after complete soil drying and the straight shoreline edge. Chrome dry and 600-tick captures at 90 mm/h show darker wet soil and blended sides at 0.147 mm mean film depth. The optical response remains uncalibrated.
 - [ ] F93 / RAIN-1 · Schedule visible drop arrivals from committed impacts. Verify that enabling surface response changes neither precipitation volume nor the time of first contact.
 - [x] F96 / RAIN-4 · Check the sediment balance of 160 Valley cells over 1,800 ticks. Cells 152–159 retain outlet lowering after surface depletion and both dry continuations. See [measurement limits](RESEARCH.md#valley-outlet-lowering).
-- [ ] F96 / RAIN-4 · [Grid refinement](RESEARCH.md#valley-erosion-refinement) fails the shrinking-difference check. Compare a fixed physical outlet reach against the current one-cell distance at the same lake head. Keep the original run as a control.
+- [x] F96 / RAIN-4 · [Outlet gradient control](RESEARCH.md#outlet-gradient-control) isolates distance at a fixed head on six grids.
+- [ ] F96 / RAIN-4 · Peak lowering still fails refinement. The fixed footprint check locates all net loss in the outlet strip. Verify against independent spatial observations before claiming interior incision.
 - [ ] F94–F96 / RAIN-2–4 · Calibrate soil and outlet parameters, refine terrain and time steps, check drainage, drying and persistent incision against independent observations.
 - [x] F99 / PROCESS-2 · [World v2 regional replay](../../benchmarks/world.ts) checks two opposing providers over 30 ticks, zero energy residuals, duplicate and stale windows, and recovery after rejection.
 - [x] F99 / PROCESS-2 · [C ABI regional control](../../benchmarks/native.c) rejects duplicate windows and repeated commits, preserves receipts and checks ±875,000 µJ per tick for 30 ticks.

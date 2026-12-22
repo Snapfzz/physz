@@ -57,6 +57,30 @@ inline PhysZStatus Hillside(const std::vector<double>& input, std::vector<double
 {
     return SolveSurface(physz_v1_hillside, input, input.size() < 13 ? 0 : input.size() - 12, out);
 }
+// Wind speed, wind x and z, rain mm, rain kg/m2, gust time left and drop fall speed for one tick.
+inline PhysZStatus Forcing(const std::vector<double>& input, std::vector<double>& out)
+{
+    return SolveSurface(physz_v1_forcing, input, 7, out);
+}
+// Sized for the full sample budget. The arrivals count says how many are used.
+inline PhysZStatus Landscape(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = input.size() > 36 && input[3] >= 0 && input[3] <= 4096 && input[10] >= 0 && input[10] <= 64;
+    const size_t bins = sized ? 2 * size_t(input[10]) : 0;
+    return SolveSurface(physz_v1_landscape, input,
+        sized && input.size() > 15 + bins ? input.size() - 15 - bins + 8 * size_t(input[3]) : 0, out);
+}
+inline PhysZStatus WindWaves(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = input.size() > 11 && input[6] >= 0 && input[6] <= 256;
+    const size_t n = sized ? size_t(input[6]) : 0;
+    return SolveSurface(physz_v1_wind_waves, input, sized ? input.size() - 7 + 3*n*n : 0, out);
+}
+inline PhysZStatus Breeze(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = input.size() == 4 && input[1] >= 1 && input[1] <= 32;
+    return SolveSurface(physz_v1_breeze, input, sized ? 10 * size_t(input[1]) : 0, out);
+}
 inline PhysZStatus Wetness(const std::vector<double>& input, std::vector<double>& out)
 {
     return SolveSurface(physz_v1_wetness, input, input.size() < 6 ? 0 : input.size() - 1, out);

@@ -441,7 +441,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 	}
 
 	// Meadow
-	const sway = { lean: { value: 0 }, time: shared.time };
+	const sway = { lean: { value: new T.Vector2() }, time: shared.time };
 	{
 		const { skin, clumps } = turf(tufts, blades, sway);
 		// Distant clumps use the three lightest scans and cast no shadow.
@@ -483,8 +483,8 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			}
 	}
 
-	// Illustrative streaks around the camera. Committed samples only mark the
-	// lake. Drop size and airborne motion are not simulated.
+	// Streaks around the camera fall and drift at the speed PhysZ gives for the
+	// drop size. Their positions and number are illustrative.
 	const shower = new T.Mesh(
 		new T.InstancedBufferGeometry(),
 		new T.ShaderMaterial({
@@ -494,11 +494,12 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			uniforms: {
 				time: shared.time,
 				rate: { value: 0 },
-				wind: { value: 0 },
+				wind: { value: new T.Vector2() },
+				speed: { value: 0 },
 			},
-			vertexShader: `attribute vec4 drop;uniform float time,rate,wind;varying float fade;varying float side;
+			vertexShader: `attribute vec4 drop;uniform float time,rate,speed;uniform vec2 wind;varying float fade;varying float side;
 void main(){
-vec3 box=vec3(14.,8.,14.),fall=vec3(wind*.55,-8.4,0.);
+vec3 box=vec3(14.,8.,14.),fall=vec3(wind.x,-speed,wind.y);
 vec3 p=mod(drop.xyz*box+fall*time-cameraPosition+box*.5,box)-box*.5+cameraPosition;
 vec3 along=normalize(fall),ahead=normalize(p-cameraPosition);
 vec3 across=normalize(cross(along,ahead));
@@ -759,7 +760,15 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		strip,
 		// Photographic layers that have no diagnostic meaning.
 		scenery: [sky, sky.userData.wood as T.Object3D, fire.group, splashes.above],
-		animate(t: number, watts: number, wind: number, rain = 0, steam = 0) {
+		animate(
+			t: number,
+			watts: number,
+			[x, , z]: readonly number[],
+			rain: number,
+			steam: number,
+			dropMps: number,
+		) {
+			const wind = sway.lean.value.set(x, z);
 			const veil = 1 - Math.exp(-rain / 14);
 			sky.material.uniforms.veil.value = veil;
 			// A closed cloud deck hides the sun disc, so wet ground has no glare.
@@ -772,11 +781,11 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			lake.frustumCulled = rain === 0;
 			shower.visible = rain > 0;
 			shower.material.uniforms.rate.value = rain / 90;
-			shower.material.uniforms.wind.value = wind;
+			shower.material.uniforms.wind.value.copy(wind);
+			shower.material.uniforms.speed.value = dropMps;
 			shared.level.value = lake.position.y;
 			shared.time.value = t;
 			shared.heat.value = watts / 3200;
-			sway.lean.value = wind;
 			fire.animate(t, watts, wind, steam);
 		},
 	};

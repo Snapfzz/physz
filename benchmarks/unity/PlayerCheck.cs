@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Snapfzz.PhysZ;
 using UnityEngine;
 
@@ -100,7 +101,7 @@ public static class PlayerCheck
         CheckSurface("runoff-v1", Surfaces.Runoff, 17, 0, 5, 8);
         CheckSurface("erosion-v1", Surfaces.Erosion, 20, 7, 8, 9, 10, 11);
         var stored = new System.Collections.Generic.HashSet<string>();
-        foreach (var line in Lines("storage-world-v1"))
+        foreach (var line in Lines("storage-world-v1").Concat(Lines("environment-v1")))
         {
             var sides = line.Split('=');
             int space = sides[0].IndexOf(' ');
@@ -108,16 +109,23 @@ public static class PlayerCheck
             var input = Numbers(sides[0].Substring(space));
             var expected = Numbers(sides[1].Trim());
             Func<double[], double[]> solve = name == "basin" ? Surfaces.Basin : name == "melt" ? Surfaces.Melt :
-                name == "patch" ? Surfaces.Patch : (Func<double[], double[]>)Surfaces.Hillside;
+                name == "patch" ? Surfaces.Patch : name == "forcing" ? Surfaces.Forcing :
+                name == "landscape" ? Surfaces.Landscape : name == "breeze" ? Surfaces.Breeze :
+                name == "wind_waves" ? Surfaces.WindWaves :
+                (Func<double[], double[]>)Surfaces.Hillside;
             double[] output;
             try { output = solve(input); }
             catch (ArgumentException) { Require(expected.Length == 0); continue; }
-            Require(output.Length == expected.Length);
+            // A dry landscape leaves the rest of its sample budget at zero.
+            Require(name == "landscape" ? output.Length >= expected.Length : output.Length == expected.Length);
             for (int i = 0; i < output.Length; i++)
-                Require(Math.Abs(output[i] - expected[i]) < 1e-9 || double.IsNaN(output[i]) && double.IsNaN(expected[i]));
+            {
+                double want = i < expected.Length ? expected[i] : 0;
+                Require(Math.Abs(output[i] - want) < 1e-9 || double.IsNaN(output[i]) && double.IsNaN(want));
+            }
             stored.Add(name);
         }
-        Require(stored.Count == 4 && Surfaces.Material("loose@1", 4)[3] == 1400);
+        Require(stored.Count == 8 && Surfaces.Material("loose@1", 4)[3] == 1400);
         try { Surfaces.Material("loose@2", 4); Require(false); }
         catch (ArgumentException) {}
         using (var level = SphereShot.Aim(8, 0, 0.25, 0.125, 2, 0.5, 1, 0, 14))

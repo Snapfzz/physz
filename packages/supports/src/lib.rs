@@ -232,6 +232,31 @@ pub fn hillside(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn landscape(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::environment::landscape(input).ok_or_else(|| "Invalid landscape".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn forcing(input: &[f64]) -> Result<Vec<f64>, String> {
+    input
+        .try_into()
+        .ok()
+        .and_then(physz_core::environment::forcing)
+        .map(Vec::from)
+        .ok_or_else(|| "Invalid weather forcing".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn wind_waves(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::wind_waves(input).ok_or_else(|| "Invalid wave input".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn breeze(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::waves::breeze(input).ok_or_else(|| "Invalid wave modes".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn wetness(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::storage::wetness(input).ok_or_else(|| "Invalid wetness".into())
 }

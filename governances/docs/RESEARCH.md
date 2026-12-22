@@ -3157,8 +3157,8 @@ its flames reach 0.69 m above the fuel and it puffs twice a second.
 - No comparison with a photograph or a measured campfire was made.
 
 Checks run: core, 454 kernel rows in WASM, the C program, a packaged Unity player,
-the Unreal headers in plain C++ and the four browser checks in Chrome. The Godot
-binding was changed and not run. Four alternating Chrome runs in the VM gave 50 to
+the Unreal headers in plain C++, the four browser checks in Chrome and the
+packaged Godot 4.4 player. Four alternating Chrome runs in the VM gave 50 to
 71 frames per second uncapped at 3 m/s, against 40 to 73 for the former drawing.
 
 Status: experimental, independent review open. Rollback: remove `flame` and

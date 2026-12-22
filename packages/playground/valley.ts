@@ -2,20 +2,24 @@ import { type splash, wetness } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { cutBirch } from "./birch.ts";
 import { campfire } from "./fire.ts";
 import {
 	conifers,
 	firs,
 	instances,
+	lawn,
 	type Spot,
 	saplings,
 	turf,
 } from "./flora.ts";
 import { model } from "./models.ts";
+import { plungeGlsl, stoneSplash } from "./plunge.ts";
 import * as scan from "./scans.ts";
 import { rainSplashes } from "./splash.ts";
 import {
+	disc,
 	extend,
 	groundMaterial,
 	image,
@@ -26,7 +30,8 @@ import {
 	scanned,
 	underwater,
 } from "./surfaces.ts";
-import type { campfireAir } from "./world.ts";
+import { bare, basin, height, pit, shoreM } from "./terrain.ts";
+import { type campfireAir, rocks as dropped } from "./world.ts";
 
 export async function valley(
 	renderer: T.WebGLRenderer,
@@ -80,6 +85,7 @@ export async function valley(
 		near: 1,
 		far: 110,
 	});
+	disc(key);
 	key.shadow.normalBias = 0.004;
 	key.shadow.bias = -0.00035;
 	const overcast = new T.HemisphereLight(0xd9dee2, 0x6b675c, 0);
@@ -154,6 +160,7 @@ export async function valley(
 	// Schlick reflectance for air and freshwater (n = 1.333). The 6 m patch is
 	// sampled twice, the second time turned and enlarged, to hide its repeat.
 	water.fragmentShader = `
+${plungeGlsl}
 uniform sampler2D mirrorSampler,normalSampler,rings;uniform vec3 eye,sunColor,sunDirection;uniform float sunlit;
 varying vec4 mirrorCoord,worldPosition;
 #include <common>
@@ -161,11 +168,18 @@ varying vec4 mirrorCoord,worldPosition;
 #include <logdepthbuf_pars_fragment>
 void main(){
 #include <logdepthbuf_fragment>
+#ifndef PATCH
+if(covered(worldPosition.xz))discard;
+#endif
 vec2 p=worldPosition.xz/6.+.5/128.;
 mat2 r=mat2(.76,.65,-.65,.76);
 vec2 far=(texture2D(normalSampler,r*p*.31).xy)*r;
 vec3 pelt=texture2D(rings,worldPosition.xz/${splashes.repeat}).xyz;
-vec2 slope=texture2D(normalSampler,p).xy+.7*far+pelt.xy;
+// Ripples finer than the solved grid are drawn from the same field, scaled down.
+mat2 q=mat2(.43,.9,-.9,.43);
+vec2 fine=(texture2D(normalSampler,q*p*5.3).xy)*q+.6*(texture2D(normalSampler,r*p*13.7).xy)*r;
+vec2 slope=texture2D(normalSampler,p).xy+.7*far+.55*fine+pelt.xy;
+vec3 stone=swell(worldPosition.xz);slope+=clamp(stone.yz,-1.6,1.6);
 vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
 vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
 float facing=max(dot(n,view),.0);
@@ -178,50 +192,26 @@ vec3 seen=vec3(0.);float sum=0.;
 float smear=max(.05*smoothstep(4.,45.,range),1.5*turn*sqrt(max(0.,pelt.z-dot(pelt.xy,pelt.xy))));
 for(int i=-3;i<=3;i++){
 float k=float(i)/3.,w=1.-.75*k*k;
-seen+=w*texture2D(mirrorSampler,clamp(uv+bend+vec2(k*smear*.12,k*smear),.001,.999)).rgb;sum+=w;}
+vec2 at=uv+bend+vec2(k*smear*.12,k*smear);
+// The glint below stands for the sun, so its photographed disc is left out.
+seen+=w*min(texture2D(mirrorSampler,1.-abs(1.-abs(at))).rgb,vec3(6.));sum+=w;}
 seen/=sum;
 vec3 h=normalize(view+sunDirection);
 float a=.00035+.00002*range,c=dot(n,h);
 float g=a/(3.14159*pow(c*c*(a-1.)+1.,2.));
 vec3 glint=sunColor*sunlit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
+// Raised water scatters light. Broken water is full of air and turns white.
+float body=.4*smoothstep(.04,.35,stone.x);
+gl_FragColor=mix(gl_FragColor,vec4(.05,.13,.13,1.),body*(1.-f));
+float white=churn(worldPosition.xz,stone.x,mottles(worldPosition.xz*9.+stoneAge*.35)*.6+mottles(worldPosition.xz*27.-stoneAge*.5)*.4);
+if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sunDirection),0.)+vec3(.2,.27,.32))*(.55+.75*mottles(worldPosition.xz*14.+stoneAge)),1.),white*.93);
 }`;
 	shared.mirrored = water.uniforms.textureMatrix as typeof shared.mirrored;
-	scene.add(lake);
+	const plunge = stoneSplash(water);
+	scene.add(lake, plunge.group);
 
-	// Signed metres into the lake from its shore.
-	const basin = (x: number, z: number) =>
-		(1 - Math.hypot(x / 46, (z + 36) / 31.5)) * 31.5 +
-		1.1 * noise.noise(x * 0.17, z * 0.17, 1) +
-		0.35 * noise.noise(x * 0.8, z * 0.8, 3);
-	const pit = (x: number, z: number) =>
-		Math.max(Math.abs(x) - 5, Math.abs(z - 2) - 0.65);
-	const bare = (x: number, z: number) =>
-		Math.max(Math.abs(x - 7.5) - 2, Math.abs(z - 1) - 5);
 	const { smoothstep } = T.MathUtils;
-	function height(x: number, z: number) {
-		const d = basin(x, z),
-			r = Math.hypot(x, z - 1);
-		let h =
-			d > 0
-				? -0.25 - Math.min(2.6, 0.2 * d + 0.012 * d * d)
-				: -0.25 + 0.25 * smoothstep(-d, 0, 1.1);
-		if (d < 0) {
-			h +=
-				smoothstep(r, 9, 80) *
-				(7 + 7 * noise.noise(x * 0.021, z * 0.021, 5)) *
-				smoothstep(-d, 0, 26);
-			h +=
-				0.05 *
-				noise.noise(x * 0.9, z * 0.9, 8) *
-				smoothstep(-d, 0.2, 1.5) *
-				smoothstep(r, 3, 6) *
-				smoothstep(bare(x, z), 0, 0.8) *
-				smoothstep(pit(x, z), 0.1, 0.5);
-		}
-		// The pit is dug into the ground and filled level with the sand track.
-		return h - 0.05 * (1 - smoothstep(pit(x, z), -0.1, 0));
-	}
 	// Dense rows near the camp, coarse rows by the far shore.
 	const steps = 420;
 	const terrain = new T.PlaneGeometry(2, 2, steps, steps).rotateX(-Math.PI / 2);
@@ -237,7 +227,12 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			noise.noise(x * 0.55, z * 0.55, 6) +
 			0.5 * noise.noise(x * 1.9, z * 1.9, 2);
 		const pebbles =
-			smoothstep(d + wander * 0.7, -1.7, -0.5) *
+			// The far shore is a wide cobble beach.
+			smoothstep(
+				d + wander * 0.7,
+				-1.7 - 2.6 * smoothstep(Math.hypot(x, z), 22, 40),
+				-0.5,
+			) *
 			(1 - 0.75 * smoothstep(d, 3, 9));
 		const camp = Math.max(
 			1 - smoothstep(Math.hypot(x * 0.8, z - 0.6) + wander * 1.3, 2.7, 4.6),
@@ -249,8 +244,8 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		splat[4 * i + 2] = pebbles * (1 - sand);
 		// Needles cover the ground where the wood stands.
 		const litter =
-			0.72 *
-			smoothstep(noise.noise(x * 0.045, z * 0.045, 11), -0.3, 0.1) *
+			0.94 *
+			smoothstep(noise.noise(x * 0.045, z * 0.045, 11), -0.65, -0.25) *
 			smoothstep(Math.hypot(x, z), 19, 36) *
 			smoothstep(-d, 3, 9);
 		const soil = Math.max(camp, litter, smoothstep(d, 1, 6));
@@ -276,6 +271,21 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 	// Small plants and stones skip the mirror pass.
 	const minor = (mesh: T.Object3D) => mesh.layers.set(1);
 	const stoneSkins = new Map<T.Material, T.Material>();
+	const stoneSkin = (material: T.Material, name: string, light = "") =>
+		extend(material, name, shared, place, [
+			[
+				"common",
+				`@\nvarying vec3 at;uniform vec2 soak;${noiseCode}${underwater}`,
+			],
+			[
+				"roughnessmap_fragment",
+				"@\nfloat damp=max(sqrt(clamp(soak.y,0.,1.)),smoothstep(.1,.0,at.y-level-.05*mottle(at.xz*7.)));diffuseColor.rgb*=mix(1.,.45,damp);roughnessFactor=at.y<level?1.:mix(roughnessFactor,.3,damp);",
+			],
+			[
+				"opaque_fragment",
+				`${light}outgoingLight=submerge(caustic(outgoingLight,at),at);\n@`,
+			],
+		]);
 	const boulders = rocks.children.map((o) => {
 		const { geometry, material } = o as T.Mesh<
 			T.BufferGeometry,
@@ -284,20 +294,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		let skin = stoneSkins.get(material);
 		if (!skin) {
 			material.roughness = 0.88;
-			skin = extend(material, "stone", shared, place, [
-				[
-					"common",
-					`@\nvarying vec3 at;uniform vec2 soak;${noiseCode}${underwater}`,
-				],
-				[
-					"roughnessmap_fragment",
-					"@\nfloat damp=max(sqrt(clamp(soak.y,0.,1.)),smoothstep(.1,.0,at.y-level-.05*mottle(at.xz*7.)));diffuseColor.rgb*=mix(1.,.45,damp);roughnessFactor=at.y<level?1.:mix(roughnessFactor,.3,damp);",
-				],
-				[
-					"opaque_fragment",
-					"outgoingLight=submerge(caustic(outgoingLight,at),at);\n@",
-				],
-			]);
+			skin = stoneSkin(material, "stone");
 			stoneSkins.set(material, skin);
 		}
 		geometry.computeBoundingBox();
@@ -312,14 +309,52 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			small,
 		};
 	});
+	// Falling stones are scans with the mean width of the solved spheres. The
+	// roundest scans fit best.
+	const above = new T.Group();
+	above.position.y = shoreM;
+	scene.add(above);
+	const thrown = rocks.children
+		.map((o) => {
+			const { geometry, material } = o as T.Mesh;
+			const size = geometry.boundingBox!.getSize(new T.Vector3());
+			return { geometry, material, size };
+		})
+		.sort((a, b) => {
+			const flat = ({ size: { x, y, z } }: typeof a) =>
+				Math.max(x, y, z) / Math.min(x, y, z);
+			return flat(a) - flat(b);
+		})
+		.slice(0, dropped.length)
+		.map(({ geometry, material, size }, i) => {
+			// Below them is the lake, not the meadow of the photographed sky.
+			const skin = stoneSkin(
+				(material as T.Material).clone(),
+				"thrown",
+				"outgoingLight*=mix(vec3(.42,.75,.95),vec3(1.),.5+.5*inverseTransformDirection(normal,viewMatrix).y);",
+			);
+			const mesh = new T.Mesh(geometry.clone().center(), skin);
+			mesh.scale.setScalar(
+				(2 * dropped[i].radiusM) / Math.cbrt(size.x * size.y * size.z),
+			);
+			mesh.castShadow = mesh.receiveShadow = true;
+			mesh.visible = false;
+			above.add(mesh);
+			return mesh;
+		});
 	function stone(x: number, z: number, width: number, sink = 0.28, shade = 1) {
 		const rock = boulders[Math.floor(rand() * boulders.length)];
 		const scale = width / rock.width;
-		dummy.position.set(
-			x,
-			height(x, z) - scale * (rock.low + sink * rock.tall),
-			z,
+		// A stone on a slope rests on its lowest side, never on air.
+		const r = width * 0.4;
+		const bed = Math.min(
+			height(x, z),
+			height(x + r, z),
+			height(x - r, z),
+			height(x, z + r),
+			height(x, z - r),
 		);
+		dummy.position.set(x, bed - scale * (rock.low + sink * rock.tall), z);
 		dummy.rotation.set(rand() * 0.3, rand() * 6.28, rand() * 0.3);
 		dummy.scale.setScalar(scale);
 		rock[width > 0.3 ? "big" : "small"].add(
@@ -351,6 +386,72 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			d = basin(x, z);
 		if (d > 1 || reserved(x, z) || Math.hypot(x, z) < 0.8) continue;
 		stone(x, z, 0.035 + 0.13 * rand() ** 3, 0.3);
+	}
+	// Lumps with few faces, for stones across the lake and coals in the fire.
+	const lumps = [1, 2, 3].map((k) => {
+		const ball = new T.IcosahedronGeometry(1, 3);
+		ball.deleteAttribute("uv");
+		ball.deleteAttribute("normal");
+		const g = mergeVertices(ball);
+		const p = g.attributes.position;
+		for (let i = 0; i < p.count; i++) {
+			const [a, b, c] = [p.getX(i), p.getY(i), p.getZ(i)];
+			const s =
+				1 +
+				0.55 * noise.noise(a * 1.1 + 9 * k, b * 1.1, c * 1.1) +
+				0.2 * noise.noise(a * 2.7, b * 2.7 + 5 * k, c * 2.7);
+			p.setXYZ(i, a * s, b * s * 0.62, c * s * 0.8);
+		}
+		g.computeVertexNormals();
+		return g;
+	});
+	{
+		const skin = scanned(scans.dirt, 1.1, { color: 0xb9bcbd, roughness: 0.9 });
+		const shapes = lumps.map((g) => instances(scene, g, skin));
+		for (let i = 0, placed = 0; placed < 700 && i < 30000; i++) {
+			const x = rand() * 110 - 55,
+				z = rand() * 80 - 76,
+				d = basin(x, z);
+			if (d > 0.9 || d < -4.5 || Math.hypot(x, z) < 18) continue;
+			dummy.position.set(x, height(x, z), z);
+			dummy.rotation.set(0.3 * rand(), 6.28 * rand(), 0.3 * rand());
+			dummy.scale.setScalar(0.1 + 0.75 * rand() ** 4);
+			shapes[placed % 3].add(dummy, 0.65 + 0.6 * rand());
+			placed++;
+		}
+		for (const shape of shapes) shape.build();
+	}
+	// Crumbs of soil, gravel and dropped twigs over the trodden camp.
+	{
+		const soil = scanned(scans.dirt, 0.35, { color: 0xd8cdbd, roughness: 1 });
+		const crumbs = lumps.map((g) => instances(scene, g, soil));
+		const twigs = instances(
+			scene,
+			new T.CylinderGeometry(0.5, 0.8, 1, 6, 4),
+			scanned(scans.bark, 0.2, { color: 0xb8a288 }),
+		);
+		for (let i = 0; i < 1500; i++) {
+			const post = [-2.9, -1.3, 3][i % 3];
+			const foot = i < 210;
+			const a = 6.28 * rand(),
+				r = foot ? 0.07 + 0.16 * rand() : 0.7 + 5.5 * rand() ** 0.8;
+			const x = (foot ? post : 0) + r * Math.cos(a) * (foot ? 1 : 1.2),
+				z = (foot ? 0 : 0.3) + r * Math.sin(a);
+			if (reserved(x, z) || basin(x, z) > -0.3) continue;
+			dummy.position.set(x, height(x, z) + 0.001, z);
+			if (i % 9 === 8) {
+				const s = 0.0012 + 0.0025 * rand();
+				dummy.rotation.set(Math.PI / 2, 0, 6.28 * rand());
+				dummy.scale.set(s, 0.03 + 0.12 * rand() ** 2, s);
+				dummy.position.y += 0.003;
+				twigs.add(dummy, 0.6 + 0.6 * rand());
+				continue;
+			}
+			dummy.rotation.set(rand(), 6.28 * rand(), rand());
+			dummy.scale.setScalar(0.003 + 0.014 * rand() ** 3);
+			crumbs[i % 3].add(dummy, 0.6 + 0.6 * rand());
+		}
+		for (const crumb of [...crumbs, twigs]) minor(crumb.build());
 	}
 	for (const { big, small } of boulders) {
 		big.build();
@@ -398,7 +499,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 	{
 		const spots: Spot[] = [];
 		const crowd = (x: number, z: number) =>
-			spots.some(([u, v]) => Math.hypot(u - x, v - z) < 2);
+			spots.some(([u, v]) => Math.hypot(u - x, v - z) < 1.7);
 		const plant = (x: number, z: number, cells: number[][], scale: number) =>
 			spots.push([x, z, cells[Math.floor(rand() * cells.length)], scale]);
 		for (const [x, z, scale] of [
@@ -412,7 +513,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			[17, -6, 0.95],
 		])
 			plant(x, z, saplings, scale);
-		for (let i = 0; spots.length < 2100 && i < 60000; i++) {
+		for (let i = 0; spots.length < 3400 && i < 90000; i++) {
 			const x = rand() * 230 - 115,
 				z = rand() * 220 - 125,
 				d = basin(x, z),
@@ -420,19 +521,19 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 			if (d > -2 || r < 19 || crowd(x, z)) continue;
 			// Clearings keep the wood from reading as a wall.
 			const open = noise.noise(x * 0.045, z * 0.045, 11);
-			if (open < -0.42 + 0.3 * rand() || (r < 34 && rand() < 0.7)) continue;
-			if (rand() < (d > -9 ? 0.8 : 0.35))
+			if (open < -0.62 + 0.25 * rand() || (r < 34 && rand() < 0.7)) continue;
+			if (rand() < (d > -5 ? 0.55 : 0.25))
 				plant(x, z, saplings, 0.45 + 0.85 * rand());
 			else plant(x, z, firs, 0.55 + 0.6 * rand());
 		}
 		// Low growth along the banks and the wood's edge.
-		for (let i = 0, placed = 0; placed < 1500 && i < 40000; i++) {
+		for (let i = 0, placed = 0; placed < 4200 && i < 90000; i++) {
 			const x = rand() * 170 - 85,
 				z = rand() * 150 - 105,
 				d = basin(x, z);
 			if (d > -1.2 || Math.hypot(x, z) < 17) continue;
-			if (noise.noise(x * 0.11, z * 0.11, 17) < 0.05 + 0.4 * rand()) continue;
-			plant(x, z, saplings, 0.07 + 0.2 * rand() ** 2);
+			if (noise.noise(x * 0.11, z * 0.11, 17) < -0.25 + 0.4 * rand()) continue;
+			plant(x, z, saplings, 0.06 + 0.26 * rand() ** 2);
 			placed++;
 		}
 		const mesh = conifers(scans.conifers, shared, spots, height, rand);
@@ -449,6 +550,30 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 		const groups = [clumps, clumps.slice(0, 3)].map((list) =>
 			list.map((g) => instances(scene, g, skin)),
 		);
+		const roam = (x: number, z: number) =>
+			noise.noise(x * 0.55, z * 0.55, 6) +
+			0.5 * noise.noise(x * 1.9, z * 1.9, 2);
+		// Trodden bare around the fire, grown over a few metres out.
+		const grown = (x: number, z: number) =>
+			smoothstep(Math.hypot(x * 0.8, z - 0.6) + roam(x, z) * 1.3, 3.1, 4.6);
+		lawn(
+			scene,
+			rand,
+			30000,
+			() => {
+				const a = 6.283 * rand(),
+					r = 3 + 11 * rand() ** 0.8;
+				const x = r * Math.cos(a) * 1.15,
+					z = r * Math.sin(a) + 1;
+				const keep =
+					basin(x, z) < -0.5 &&
+					!reserved(x, z) &&
+					rand() < grown(x, z) * (0.2 + smoothstep(-roam(x, z), -0.6, 0.3));
+				return keep ? [x, z] : undefined;
+			},
+			(x, z) => height(x, z) - 0.004,
+			([x, z]) => 1 - (Math.hypot(x / 1.15, z - 1) / 14) ** 3,
+		);
 		for (let i = 0, placed = 0; placed < 15000 && i < 120000; i++) {
 			const near = i % 3;
 			const a = rand() * 6.28,
@@ -457,15 +582,8 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 				z = r * Math.sin(a) + 1,
 				d = basin(x, z);
 			if (d > -0.35 || reserved(x, z)) continue;
-			const wander =
-				noise.noise(x * 0.55, z * 0.55, 6) +
-				0.5 * noise.noise(x * 1.9, z * 1.9, 2);
-			const camp = smoothstep(
-				Math.hypot(x * 0.8, z - 0.6) + wander * 1.3,
-				3.1,
-				4.6,
-			);
-			if (rand() > camp * (0.35 + 0.9 * smoothstep(-wander, -0.6, 0.3)))
+			const wander = roam(x, z);
+			if (rand() > grown(x, z) * (0.35 + 0.9 * smoothstep(-wander, -0.6, 0.3)))
 				continue;
 			dummy.position.set(x, height(x, z) - 0.006, z);
 			dummy.rotation.set(0, rand() * 6.28, 0);
@@ -553,14 +671,24 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 		w: number,
 		flat = false,
 		d = w,
+		skin: T.Material = timber,
 	) => {
-		const piece = object(part("timber").scale(w, length, d), timber, x, y, z);
+		const piece = object(part("timber").scale(w, length, d), skin, x, y, z);
 		if (flat) piece.rotation.z = Math.PI / 2;
 		return piece;
 	};
-	for (const x of [-2.9, -1.3]) beam(x, 0.86, 0, 1.96, 0.095);
+	// Splashed soil and rising damp stain the feet.
+	const footed = scanned(
+		scans.timber,
+		0.9,
+		{ color: 0xe9e2d6 },
+		`float wetfoot=smoothstep(.34,.02,at.y+.2*(mottles(vec2(at.x+at.z,at.y*.4)*24.)-.5));
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.36,.3)+vec3(.02,.014,.008),wetfoot);`,
+	);
+	for (const x of [-2.9, -1.3])
+		beam(x, 0.86, 0, 1.96, 0.095, false, 0.095, footed);
 	beam(-2.1, 1.855, 0, 1.95, 0.11, true, 0.09);
-	beam(3, 1.13, 0, 2.52, 0.14);
+	beam(3, 1.13, 0, 2.52, 0.14, false, 0.14, footed);
 	beam(2.42, 2.375, 0, 1.55, 0.14, true, 0.13);
 	const brace = beam(2.74, 2.07, 0, 0.72, 0.085);
 	brace.rotation.z = Math.PI / 4;
@@ -612,7 +740,7 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 float core=1.-smoothstep(.02,.3,length(at.xz)),coal=smoothstep(.5,.78,.6*mottles(skin*45.)+.4*mottles(skin*110.));
 float burnt=smoothstep(.46,.2,length(at.xz)+.12*(mottles(at.xz*14.)-.5));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.015)+.16*smoothstep(.55,.8,mottles(skin*60.+7.)),burnt);
-totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*7.*(.8+.2*sin(time*5.+at.x*30.));`,
+totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*4.*(.8+.2*sin(time*5.+at.x*30.));`,
 		{ heat: shared.heat, time: shared.time },
 	);
 	// Leaning logs that meet under the kettle.
@@ -634,6 +762,33 @@ totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*7.*(.8+.2*sin(time*5.+at.
 				-Math.sin(a) * Math.sin(tilt + 0.3),
 			).normalize(),
 		);
+	}
+	// A bed of charcoal: ash on top, glow where neighbours keep the heat in.
+	{
+		const skin = scanned(
+			scans.bark,
+			0.2,
+			{ color: 0xffffff, roughness: 0.95 },
+			`float top=normalize(vNormal*mat3(viewMatrix)).y,grain=mottles(at.xz*90.+at.y*70.);
+diffuseColor.rgb=mix(vec3(.012),vec3(.2,.19,.18),smoothstep(.45,.85,top*.7+grain*.5));
+float ember=(1.-smoothstep(.03,.3,length(at.xz)))*smoothstep(.55,-.35,top)*smoothstep(.35,.7,grain);
+totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*50.+at.z*70.));`,
+			{ heat: shared.heat, time: shared.time },
+		);
+		const shapes = lumps.map((g) => instances(scene, g, skin));
+		for (let i = 0; i < 260; i++) {
+			const a = 6.28 * rand(),
+				r = 0.36 * rand() ** 0.7;
+			dummy.position.set(
+				r * Math.cos(a),
+				0.012 + 0.03 * (1 - r / 0.36) * rand(),
+				r * Math.sin(a),
+			);
+			dummy.rotation.set(6.28 * rand(), 6.28 * rand(), 6.28 * rand());
+			dummy.scale.setScalar(0.008 + 0.02 * rand() ** 2);
+			shapes[i % 3].add(dummy);
+		}
+		for (const shape of shapes) minor(shape.build());
 	}
 	const fire = campfire(sun, sunlight.clone().multiplyScalar(strength));
 	fire.group.add(shower);
@@ -684,24 +839,49 @@ totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*7.*(.8+.2*sin(time*5.+at.
 		scans.leather,
 		0.35,
 		{ color: 0xffffff, metalness: 0.9, roughness: 1 },
-		`float grime=smoothstep(.06,-.1,local.y+.07*(mottles(local.xz*13.+local.y*9.)-.5));
+		`float grime=smoothstep(.12,-.09,local.y+.07*(mottles(local.xz*13.+local.y*9.)-.5));
 float worn=mottles(vec2(atan(local.x,local.z)*6.,local.y*30.));
 diffuseColor.rgb=mix(vec3(.17,.175,.18)*(.75+.5*worn),vec3(.014),grime);
 metalnessFactor=mix(.95,0.,grime);roughnessFactor=mix(.24+.28*worn,.92,grime);
 normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	);
+	// A gooseneck that narrows to the mouth, where the steam starts.
+	const neck = new T.CatmullRomCurve3(
+		[
+			[0.165, -0.05],
+			[0.226, -0.036],
+			[0.262, 0.03],
+			[0.306, 0.104],
+		].map(([x, y]) => new T.Vector3(x, y, 0)),
+	);
+	const spout = new T.TubeGeometry(neck, 36, 1, 20);
+	{
+		const p = spout.attributes.position,
+			ring = new T.Vector3(),
+			at = new T.Vector3();
+		for (let i = 0; i < p.count; i++) {
+			const u = Math.floor(i / 21) / 36;
+			neck.getPointAt(u, ring);
+			const wide =
+				0.04 * (1 - u) ** 1.6 + 0.0145 + 0.003 * smoothstep(u, 0.93, 1);
+			at.fromBufferAttribute(p, i).sub(ring).multiplyScalar(wide).add(ring);
+			p.setXYZ(i, at.x, at.y, at.z);
+		}
+		spout.computeVertexNormals();
+	}
+	object(spout, enamel, 0, 0.84, 0);
 	const mouth = object(
-		new T.CircleGeometry(0.0255, 24),
+		new T.CircleGeometry(0.0155, 24),
 		new T.MeshStandardMaterial({ color: 0x050505, roughness: 1 }),
-		0.3065,
-		0.9443,
+		0.3052,
+		0.9428,
 		0,
 	);
-	mouth.rotation.set(0, Math.PI / 2, 0);
-	mouth.rotateX(-0.59);
-	mouth.position.add(new T.Vector3(0.0008, 0.0006, 0));
-	for (const id of ["kettle", "handle", "spout"])
-		object(part(id), enamel, 0, 0.84, 0);
+	mouth.quaternion.setFromUnitVectors(
+		new T.Vector3(0, 0, 1),
+		neck.getTangentAt(1),
+	);
+	for (const id of ["kettle", "handle"]) object(part(id), enamel, 0, 0.84, 0);
 
 	const marks = new T.BufferGeometry();
 	const positions = new T.BufferAttribute(new Float32Array(64 * 3), 3);
@@ -748,6 +928,8 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		scans,
 		receipts,
 		splashes,
+		thrown,
+		plunge,
 		rainReceipts(rows?: number[]) {
 			const count = rows?.[1] ?? 0;
 			if (rows) {
@@ -761,7 +943,13 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		},
 		strip,
 		// Photographic layers that have no diagnostic meaning.
-		scenery: [sky, sky.userData.wood as T.Object3D, fire.group, splashes.above],
+		scenery: [
+			sky,
+			sky.userData.wood as T.Object3D,
+			fire.group,
+			splashes.above,
+			plunge.group,
+		],
 		animate(
 			t: number,
 			watts: number,

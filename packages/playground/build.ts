@@ -40,7 +40,7 @@ const download =
 
 // What each page's code viewer opens, first file first.
 const listings: Record<string, string[]> = {
-	world: ["world.ts", "viewer.ts", "guided-bed.ts"],
+	world: ["world.ts", "viewer.ts", "plunge.ts"],
 	playground: ["app.ts", "renderer.ts"],
 	elements: ["elements.ts"],
 	cloth: ["cloth.ts", "gown.ts", "drape.ts"],

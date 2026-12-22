@@ -54,6 +54,7 @@ import {
 	ProviderPipeline,
 	patch,
 	periodic_pressure,
+	plunge,
 	pressure,
 	pressure_budget,
 	profile_gravity,
@@ -303,6 +304,7 @@ export const flameRow = checked(flame);
 export const steamRow = checked(steam);
 export const wetnessRow = checked(wetness);
 export const splashRow = checked(splash);
+export const plungeRow = checked(plunge);
 export const rainDepth = checked(rainfall);
 export const resolveWeather = checked(resolve_weather);
 export const rankQuantiles = checked(quantiles);

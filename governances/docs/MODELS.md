@@ -29,7 +29,7 @@ current index. Keep previous evidence in the register and Git history.
 | Radiation | core/src/solar.rs | failed | 2027-Q1 | F84 summer field bias remains outside limits |
 | Thermal | thermal/src/lib.rs thermal/src/preset.rs sdk/preset.ts | failed | 2026-Q4 | F02 relaxation checked, F41 v1 upper interval failed, v2 property checks passed, preset calibration still due |
 | Fabric | core/src/fabric.rs thermal/src/cloth.rs sdk/cloth.ts | gap | 2026-Q4 | Measured stretch, drape and contact |
-| Environment | core/src/arrivals.rs core/src/environment.rs core/src/field.rs core/src/splash.rs core/src/storage.rs core/src/waves.rs core/src/weather.rs sdk/environment.ts | gap | 2026-Q4 | Audit wind forcing, slope spectra, material assumptions and [drop splashes](RESEARCH.md#2026-12-22--f93--drop-splash) |
+| Environment | core/src/arrivals.rs core/src/environment.rs core/src/field.rs core/src/splash.rs core/src/storage.rs core/src/waves.rs core/src/weather.rs sdk/environment.ts | gap | 2026-Q4 | Audit wind forcing, slope spectra, material assumptions and [drop splashes](RESEARCH.md#2026-12-22--f93--drop-splash) and [falling stones](RESEARCH.md#2026-12-22--f77--stone-into-the-lake) |
 | Fire and steam | core/src/plume.rs | pending | 2027-Q1 | F105 [plume laws](RESEARCH.md#fire-and-steam-plumes), wind tilt, campfire measurements and independent review |
 | Evidence | core/src/assess.rs sdk/evidence.ts sdk/scene.ts | gap | 2026-Q4 | Independent labels for crossing and sound judgments |
 | Runtime | core/src/observation.rs core/src/lib.rs core/src/clock.rs core/src/modules.rs core/src/pipeline.rs core/src/registry.rs core/src/timeline.rs | infrastructure | 2027-Q1 | Check timing and execution order when models change |

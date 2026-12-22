@@ -41,6 +41,8 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_splash([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_plunge([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_material([In] byte[] profile, uint length, [Out] double[] output, uint capacity);
 
         delegate int Kernel(double[] input, uint length, double[] output, uint capacity);
@@ -94,6 +96,9 @@ namespace Snapfzz.PhysZ
         /// Raindrop entry: nine header values, then spray r, y and elevations per time.
         public static double[] Splash(params double[] input) =>
             Solve(physz_v1_splash, input, input.Length != 6 ? 0 : checked(9 + (int)input[4] * ((int)input[5] + 2)));
+        /// Stone entry: thirteen header values, then centre y, speed, spray r, y and elevations per time.
+        public static double[] Plunge(params double[] input) =>
+            Solve(physz_v1_plunge, input, input.Length != 9 ? 0 : checked(13 + (int)input[7] * ((int)input[8] + 4)));
         /// Illustrative profile by exact revision: loose@1 and packed@1 (4 values),
         /// leather@1 (2), shot-put@1 (3).
         public static double[] Material(string profile, int size)

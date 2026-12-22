@@ -1,16 +1,14 @@
 import { splash } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { wornBag } from "./bag.ts";
 import { drape, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
-import { presentBed } from "./guided-bed.ts";
 import { step as phase, shown } from "./loading.ts";
 import { model, trail } from "./models.ts";
 import { table } from "./splash.ts";
-import { hide } from "./surfaces.ts";
 import { valley } from "./valley.ts";
 import {
-	type Bed,
 	campfireAir,
 	createValley,
 	gathered,
@@ -19,9 +17,10 @@ import {
 	type Motion,
 	type Pot,
 	pattern,
+	type Rocks,
+	rocks,
 	sheet,
 	slopes,
-	stones,
 } from "./world.ts";
 
 const ui = (id: string) => document.getElementById(id) as HTMLInputElement;
@@ -62,7 +61,7 @@ if (tree) focus.add(new Option("Birch · Tripo3D"));
 focus.add(new Option("Sand impact"));
 const cameras = [
 	[0, 2.05, 6.7, 0, 1.55, 0],
-	[0, 1.05, -3.3, 0, 0.05, -7.3],
+	[0.5, 1.2, -4.3, 0, 0.75, -9.6],
 	[1.45, 1.32, 1.86, 0, 0.62, 0],
 	[-1.46, 1.4, 2.4, -2.1, 0.91, 0],
 	[2.4, 1.52, 3.25, 2, 1.1, 0],
@@ -126,6 +125,7 @@ const normals = new T.MeshNormalMaterial({ side: T.DoubleSide });
 const swing = new T.Group();
 swing.position.set(2, 2.24, 0);
 swing.add(bag);
+wornBag(bag, land.scans.leather);
 const mount = bag.getObjectByName("mount")!;
 scene.add(mount);
 mount.position.add(swing.position);
@@ -133,27 +133,10 @@ scene.add(swing);
 const skin = (bag.getObjectByName("bag") as T.Mesh).geometry.attributes
 	.position;
 const base = skin.clone();
-(bag.getObjectByName("bag") as T.Mesh).material = hide(land.scans.leather);
 scene.add(stone);
 const path = trail(scene);
 path.line.position.copy(land.strip.origin);
 let stamped = false;
-const cells = stones.map((stoneHere, i) => {
-	const group = new T.Group();
-	group.position.set(i - 4.5, -2.25, -5.5);
-	const surface = new T.Object3D();
-	const spheres = stoneHere
-		? [
-				new T.Mesh(
-					part("round").scale(0.2, 0.2, 0.2),
-					new T.MeshStandardMaterial({ color: 0x554940 }),
-				),
-			]
-		: [];
-	group.add(surface, ...spheres);
-	scene.add(group);
-	return { surface, spheres, group };
-});
 const create = () => createValley();
 let app = create();
 let tick = 0,
@@ -180,6 +163,8 @@ function readouts(v: Input) {
 for (const id of ["wind", "rain", "heat"])
 	ui(id).oninput = () => readouts(inputs());
 let rainPhase = 0;
+// Ticks since the stones were released, 0 before.
+let since = 0;
 function present() {
 	const { state } = app.readState();
 	const soil = state.lake as {
@@ -191,6 +176,17 @@ function present() {
 	};
 	land.rainReceipts(soil.arrivals);
 	const filmM = land.wetGround(soil.cells);
+	const falling = state.rocks as Rocks | null;
+	for (const [i, mesh] of land.thrown.entries()) {
+		mesh.visible = falling !== null;
+		if (!falling) continue;
+		const { x, z } = rocks[i];
+		const { heightM } = falling.bodies[i];
+		mesh.position.set(x, heightM, z);
+		// The spin is drawn. It ends when the stone lies on the bed.
+		mesh.rotation.set(1.7 * heightM, i, 0.9 * heightM);
+	}
+	since = falling?.ticks ?? 0;
 	land.waterSlopes(slopes(state.waves as number[]));
 	text(
 		"soilOut",
@@ -246,7 +242,6 @@ function reset(again = false) {
 	tick = range = dent = 0;
 	actions = [];
 
-	for (const cell of cells) cell.group.visible = false;
 	stone.visible = false;
 	path.reset();
 	if (stamped) land.strip.stamp();
@@ -300,12 +295,6 @@ function advance() {
 	};
 	land.lake.position.y = lake.surfaceM;
 	land.splashes.add(lake.arrivals, lake.incomingRain.equivalentDrops, hz);
-	const bed = frame.state.bed as Bed | null;
-	if (bed) {
-		if (input.actions.includes("drop"))
-			for (const cell of cells) cell.group.visible = true;
-		presentBed(bed.state, bed.frame, cells);
-	}
 	if (input.actions.includes("throw")) {
 		stone.visible = true;
 		path.reset();
@@ -428,6 +417,11 @@ renderer.setAnimationLoop((now) => {
 				camera,
 				land.lake.position.y,
 				(tick + rainPhase) / hz,
+			);
+			land.plunge.show(
+				renderer,
+				land.lake.position.y,
+				since && (since + rainPhase) / hz,
 			);
 			film.render(tick);
 		}

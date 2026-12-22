@@ -15,7 +15,7 @@ import {
 import * as T from "three";
 import { denimSheet, drape, hem, silkSheet } from "./drape.ts";
 import { develop } from "./film.ts";
-import { instances, turf } from "./flora.ts";
+import { instances, lawn, turf } from "./flora.ts";
 import {
 	type Body,
 	dressed,
@@ -30,6 +30,7 @@ import { step as phase, shown } from "./loading.ts";
 import { model } from "./models.ts";
 import { alps, denim, grass, leather, timber } from "./scans.ts";
 import {
+	disc,
 	dryGround,
 	groundMaterial,
 	hide,
@@ -47,9 +48,10 @@ const label = (id: string, value: string) => {
 const canvas = document.querySelector("canvas")!;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(40, 1, 0.03, 3000);
+camera.layers.enable(1);
 const film = develop(renderer, scene, camera);
 const [scans, day, tufts, blades, figure] = await Promise.all([
 	loadScans({ denim, grass, leather, timber }),
@@ -77,6 +79,7 @@ Object.assign(light.shadow.camera, {
 	near: 1,
 	far: 16,
 });
+disc(light);
 light.shadow.normalBias = 0.006;
 scene.add(day.sky, light);
 const lean = new T.Vector2();
@@ -143,6 +146,21 @@ scene.add(rack, stand);
 		sets[Math.floor(random() * sets.length)].add(at, 0.7 + 0.45 * random());
 	}
 	for (const set of sets) set.build().castShadow = false;
+	// Dense near the stand, thinner toward the field behind it.
+	lawn(
+		scene,
+		random,
+		12000,
+		() => {
+			const far = 11 * random() ** 0.75,
+				turn = random() * 6.283;
+			const x = far * Math.cos(turn),
+				z = far * Math.sin(turn);
+			return Math.hypot(x, z) < 0.5 ? undefined : [x, z];
+		},
+		() => -0.006,
+		([x, z]) => 1 - (Math.hypot(x, z) / 11) ** 3,
+	);
 }
 const plain = (
 	name: string,

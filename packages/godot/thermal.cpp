@@ -409,6 +409,7 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("splash", "input"), &PhysZSurfaces::splash);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("plunge", "input"), &PhysZSurfaces::plunge);
     }
     // Sample count per axis or radius. Zero outside the kernel limits.
     static int64_t samples(const PackedFloat64Array &input) {
@@ -467,6 +468,11 @@ public:
     static PackedFloat64Array splash(const PackedFloat64Array &input) {
         const bool sized = input.size() == 6 && input[4] >= 2 && input[4] <= 256 && input[5] >= 2 && input[5] <= 256;
         return sized ? solve(physz_v1_splash, input, 9 + int64_t(input[4]) * (int64_t(input[5]) + 2)) : PackedFloat64Array();
+    }
+    // Stone entry. Thirteen header values, then centre y, speed, spray r, y and elevations per time.
+    static PackedFloat64Array plunge(const PackedFloat64Array &input) {
+        const bool sized = input.size() == 9 && input[7] >= 2 && input[7] <= 1024 && input[8] >= 2 && input[8] <= 256;
+        return sized ? solve(physz_v1_plunge, input, 13 + int64_t(input[7]) * (int64_t(input[8]) + 4)) : PackedFloat64Array();
     }
     // Four slots, unused ones NaN. Empty for an unknown revision.
     static PackedFloat64Array material(const String &profile) {

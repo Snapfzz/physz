@@ -1,26 +1,23 @@
 import { initialize } from "@snapfzz/physz";
 import { mechanics } from "@snapfzz/physz/systems.js";
 import * as T from "three";
+import { wornBag } from "./bag.ts";
 import { develop } from "./film.ts";
+import { striker } from "./glove.ts";
 import { shown, step } from "./loading.ts";
 import { model, trail } from "./models.ts";
 import { gym, leather, timber } from "./scans.ts";
-import { hide, loadScans, photograph, scanned } from "./surfaces.ts";
+import { disc, loadScans, photograph, scanned } from "./surfaces.ts";
 
 const bagURL = "bob:heavybag";
-const gloveURL = "bob:glove";
-const [sdk, bag, glove] = await Promise.all([
-	initialize(),
-	model(bagURL),
-	model(gloveURL),
-]);
+const [sdk, bag] = await Promise.all([initialize(), model(bagURL)]);
 const input = (id: string) => document.getElementById(id) as HTMLInputElement;
 const scene = new T.Scene(),
 	camera = new T.PerspectiveCamera(43, 1, 0.05, 3000);
 const canvas = document.querySelector("canvas")!;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap;
 const film = develop(renderer, scene, camera, 1.15);
 const [scans, day] = await Promise.all([
 	loadScans({ leather, timber }),
@@ -50,7 +47,8 @@ Object.assign(key.shadow.camera, {
 	near: 0.5,
 	far: 9,
 });
-key.shadow.radius = 14;
+// A row of tubes spans about four degrees.
+disc(key, 0.07);
 key.shadow.normalBias = 0.01;
 scene.add(key, key.target);
 // The photographed mat only receives the shadow of the bag. It ends at the
@@ -71,25 +69,11 @@ scene.add(mat, beam);
 const swing = new T.Group();
 scene.add(swing);
 swing.add(bag);
+wornBag(bag, scans.leather);
 scene.add(bag.getObjectByName("mount")!);
 const shell = bag.getObjectByName("bag") as T.Mesh;
-// Panels meet in a stitched seam. Years of gloves have scuffed the middle.
-shell.material = hide(
-	scans.leather,
-	new T.Color(2.3, 1.7, 1.6),
-	`float along=atan(local.z,local.x)*.18-.3;
-float worn=mottles(vec2(along,local.y)*7.);
-diffuseColor.rgb*=mix(.62,1.12,worn);roughnessFactor*=mix(1.15,.8,worn);
-diffuseColor.rgb*=1.-.75*smoothstep(.003,.0006,abs(along));
-float stitch=step(abs(abs(along)-.009),.0011)*step(fract(local.y*95.),.62);
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.48,.38),stitch);`,
-);
-for (const part of glove.children as T.Mesh<
-	T.BufferGeometry,
-	T.MeshStandardMaterial
->[])
-	if (part.material.name === "leather")
-		part.material = hide(scans.leather, 0x3d7dff);
+const glove = striker(scans.leather);
+scene.add(glove);
 const geo = shell.geometry;
 const pos = geo.attributes.position,
 	base = pos.clone();
@@ -104,7 +88,8 @@ const arrow = new T.ArrowHelper(
 	0.44,
 	0xffca36,
 );
-bag.add(glove, point, arrow);
+bag.add(point, arrow);
+const touch = new T.Vector3();
 let previous = 0;
 const physics = mechanics(sdk);
 let body = physics.bag(35),
@@ -194,11 +179,12 @@ renderer.setAnimationLoop(() => {
 	const y = hit ? -p.height : +input("height").value / 100;
 	const x =
 		-Math.sqrt(0.18 ** 2 - z * z) + (input("skin").checked ? p.dent : 0);
-	glove.position.set(
-		x - 0.112 - 0.39 * Math.min(1, since < 0 ? -since / 0.16 : since / 0.28),
-		y,
-		z,
-	);
+	// The ram follows the hide while it touches, then draws straight back.
+	const back = Math.min(1, since < 0 ? -since / 0.16 : since / 0.28);
+	touch.set(x, y, z);
+	glove.position.copy(touch).add(bag.position);
+	glove.position.lerp(bag.localToWorld(touch), 1 - back);
+	glove.position.x -= 0.112 + 0.39 * back;
 	point.position.set(x - 0.005, y, z);
 	point.visible = visible;
 	arrow.position.set(x - 0.46, y + 0.14, z);

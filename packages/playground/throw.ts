@@ -5,18 +5,12 @@ const shotUrl = "bob:shot";
 import { initialize } from "@snapfzz/physz";
 import * as T from "three";
 import { develop } from "./film.ts";
-import {
-	conifers,
-	firs,
-	instances,
-	type Spot,
-	saplings,
-	turf,
-} from "./flora.ts";
+import { instances, lawn, turf } from "./flora.ts";
 import { shown, step } from "./loading.ts";
 import { model, trail } from "./models.ts";
 import * as scan from "./scans.ts";
 import {
+	disc,
 	dryGround,
 	groundMaterial,
 	image,
@@ -35,7 +29,7 @@ const scene = new T.Scene(),
 	camera = new T.PerspectiveCamera(53, 1, 0.05, 3000);
 camera.layers.enable(1);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap;
 const film = develop(renderer, scene, camera);
 const [scans, day, tufts, blades] = await Promise.all([
 	loadScans({
@@ -43,7 +37,6 @@ const [scans, day, tufts, blades] = await Promise.all([
 		dirt: scan.dirt,
 		sand: scan.sand,
 		timber: scan.timber,
-		conifers: scan.conifers,
 	}),
 	photograph(renderer, { ...scan.alps, turn: 0.8 }),
 	model("asset:grass.glb"),
@@ -67,6 +60,7 @@ Object.assign(sun.shadow.camera, {
 	near: 1,
 	far: 70,
 });
+disc(sun);
 sun.shadow.normalBias = 0.004;
 sun.shadow.bias = -0.0003;
 scene.add(day.sky, sun, sun.target);
@@ -92,7 +86,13 @@ function box(
 	h: number,
 	d: number,
 ) {
-	const m = new T.Mesh(new T.BoxGeometry(w, h, d), material);
+	// Grain runs along the local y axis, so a long plank is built upright.
+	const long = material === wood && w > h;
+	const m = new T.Mesh(
+		long ? new T.BoxGeometry(h, w, d) : new T.BoxGeometry(w, h, d),
+		material,
+	);
+	if (long) m.rotation.z = Math.PI / 2;
 	m.position.set(x, y, z);
 	m.castShadow = m.receiveShadow = true;
 	scene.add(m);
@@ -120,22 +120,6 @@ function box(
 	ground.position.y = -0.03;
 	ground.receiveShadow = true;
 	scene.add(ground);
-	const spots: Spot[] = [];
-	for (let i = 0; spots.length < 150 && i < 9000; i++) {
-		const x = -90 + random() * 230,
-			z = (random() < 0.75 ? -1 : 1) * (42 + random() * 80);
-		// Stands with open meadow between them.
-		if (Math.sin(x * 0.07 + 1) + Math.sin(z * 0.11 + x * 0.03) < 0.5) continue;
-		if (spots.some(([u, v]) => Math.hypot(u - x, v - z) < 2.6)) continue;
-		const cells = random() < 0.5 ? firs : saplings;
-		spots.push([
-			x,
-			z,
-			cells[Math.floor(random() * cells.length)],
-			0.55 + 0.6 * random(),
-		]);
-	}
-	scene.add(conifers(scans.conifers, neutral, spots, () => -0.03, random));
 	const sway = { lean: { value: new T.Vector2(0.5, 0) }, time: neutral.time };
 	const { skin, clumps } = turf(tufts, blades, sway);
 	const sets = clumps.slice(0, 4).map((g) => instances(scene, g, skin));
@@ -154,6 +138,14 @@ function box(
 		mesh.castShadow = false;
 		mesh.layers.set(1);
 	}
+	lawn(
+		scene,
+		random,
+		18000,
+		() => [-7 + 44 * random(), -(8.1 + 16 * random() ** 1.7)],
+		() => -0.036,
+		([, z]) => 1 - ((-8.1 - z) / 16) ** 3,
+	);
 }
 const sand = new T.Mesh(
 	new T.PlaneGeometry(38, 16, 1140, 160).rotateX(-Math.PI / 2),
@@ -202,6 +194,8 @@ const velocity = new T.ArrowHelper(
 scene.add(velocity);
 overlays.onchange = () => {
 	path.line.visible = overlays.checked;
+	arc.visible = overlays.checked && state === "ready";
+	mark.material.visible = overlays.checked;
 	velocity.visible = overlays.checked && state === "air";
 };
 for (const side of [-1, 1]) {
@@ -235,6 +229,7 @@ for (let x = 5; x <= 30; x += 5) {
 		new T.MeshStandardMaterial({ map, roughness: 0.6 }),
 	);
 	face.position.z = 0.0135;
+	face.rotation.z = -Math.PI / 2;
 	board.add(face);
 	for (const dx of [-0.24, 0.24])
 		box(wood, x + dx, 0.2, z - 0.03, 0.045, 0.72, 0.03);
@@ -253,6 +248,32 @@ ring.position.set(-1.1, 0.034, 0);
 scene.add(circle, ring);
 box(paint, 0.03, 0.06, 0, 0.114, 0.1, 1.21);
 const stone = await model(shotUrl);
+// Turned iron that has been thrown often: dull, scuffed and dusty.
+const worn = (map: T.Texture) => {
+	const copy = map.clone();
+	copy.wrapS = copy.wrapT = T.RepeatWrapping;
+	copy.repeat.set(2, 1);
+	return copy;
+};
+const iron = new T.MeshStandardMaterial({
+	color: 0x8a857e,
+	map: worn(scans.dirt.color),
+	bumpMap: worn(scans.dirt.color),
+	bumpScale: 0.6,
+	metalness: 0.45,
+	roughness: 0.58,
+});
+stone.traverse((part) => {
+	if (!(part instanceof T.Mesh)) return;
+	part.geometry.computeBoundingSphere();
+	part.geometry = new T.SphereGeometry(
+		part.geometry.boundingSphere!.radius,
+		96,
+		64,
+	);
+	part.material = iron;
+	part.castShadow = part.receiveShadow = true;
+});
 scene.add(stone);
 const mark = new T.Mesh(
 	new T.TorusGeometry(0.26, 0.004, 8, 64),
@@ -261,6 +282,7 @@ const mark = new T.Mesh(
 mark.position.y = 0.009;
 scene.add(mark);
 mark.rotation.x = Math.PI / 2;
+mark.material.visible = path.line.visible = overlays.checked;
 const arc = new T.Line(
 	new T.BufferGeometry(),
 	new T.LineDashedMaterial({ color: 0xffffff, dashSize: 0.23, gapSize: 0.16 }),
@@ -340,7 +362,7 @@ function ready() {
 	get("reading").textContent = "Ready";
 	get("stats").textContent = "";
 	mark.visible = false;
-	arc.visible = true;
+	arc.visible = overlays.checked;
 	meter(0);
 	stone.rotation.z = 0;
 	place(0, 1.96);

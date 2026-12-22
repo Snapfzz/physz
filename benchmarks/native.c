@@ -941,6 +941,15 @@ static void check_profiles(void) {
     assert(rows);
     for (int i = 0; i < 72; i++) assert(fscanf(rows, "%lf", &want) == 1 && fabs(entry[i] - want) < 1e-9 * fmax(1, fabs(want)));
     fclose(rows);
+    const double stone[9] = {0.12, 2650, 2.4, 1.2, 9.81, 3, 4, 16, 6};
+    double fall[173];
+    assert(physz_v1_plunge(stone, 9, fall, 172) == PHYSZ_SHORT_BUFFER);
+    assert(physz_v1_plunge(stone, 9, fall, 173) == PHYSZ_OK);
+    assert(physz_v1_plunge(stone, 8, fall, 173) == PHYSZ_PRESET);
+    rows = fopen("benchmarks/fixtures/plunge-v1.txt", "r");
+    assert(rows);
+    for (int i = 0; i < 173; i++) assert(fscanf(rows, "%lf", &want) == 1 && fabs(fall[i] - want) < 1e-9 * fmax(1, fabs(want)));
+    fclose(rows);
     double value[4], pose[11], same[11], height, depth;
     assert(physz_v1_material((const uint8_t *)"loose@1", 7, value, 4) == PHYSZ_OK && value[3] == 1400);
     assert(physz_v1_material((const uint8_t *)"loose@2", 7, value, 4) == PHYSZ_PRESET && value[3] == 1400);

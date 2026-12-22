@@ -10,6 +10,11 @@ Follow the [feature dependencies](PLAN.md#shared-physical-processes) and
 [acceptance criteria](SRS.md). A checked control establishes only the
 named result. Revisit [model evidence](RESEARCH.md) before tuning.
 
+### Thermal replay
+
+- [x] F44 / LAB-4 · [Profile comparison](RESEARCH.md#campfire-profile-impact) records phase ticks and peak differences for both targets.
+- [ ] F41 / LAB-1 · Resolve the default property conflict through the [compatibility review](PLAN.md#f41--compatibility-and-property-acceptance). Preserve historical traces.
+
 ### Radiation release evidence
 
 - [x] F80 / REGION-2 · Recompute all three timing biases from 342 observations in [release verification](../../benchmarks/solar-release.ts).

@@ -76,8 +76,9 @@ The [runner](parity.ts) supplies each value before its tick. Record readings aft
 | pair-connected | Same as pair-v1 | Connected for all 300 ticks | Both temperatures in K |
 | pair-reconnect | Same as pair-v1 | Disconnect at tick 120, reconnect at tick 180 | Both temperatures in K |
 | campfire-v1 | 1 kg, 20 °C water and air | 900 one-second steps, 2,400 W through step 210, off through 270, then 5,000 W | Temperature in °C and mass in kg |
+| campfire-v2 | Same as campfire-v1 | Same power schedule with banded heat capacity | Temperature in °C and mass in kg |
 
-Inspect parity-latest.json for the input arrays and 7,200 scalar comparisons. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.
+Inspect parity-latest.json for the input arrays and 10,800 scalar comparisons. The migration array lists sampled phase transitions and the earliest largest absolute changes in temperature and mass, signed as candidate minus legacy. Each target must reproduce its own profile’s reference events at the same ticks. A dry pot retains its last temperature internally. The UI hides that reading. Compare each native and WASM sample to JavaScript with absolute tolerance 1e-9 in its reported unit plus 1e-12 times the absolute reference. A mismatch reports the first failing row. Missing tools or traces produce incomplete. Both outcomes exit nonzero. This tests numerical agreement. The analytical evaluations check the underlying model separately.
 
 ## Cloth and clothing
 

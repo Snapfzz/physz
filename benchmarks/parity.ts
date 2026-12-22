@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,14 +90,34 @@ function browserTraces(dir: string) {
 	return JSON.parse(dom.match(/<body>(\[.*\])<\/body>/)?.[1] ?? "null");
 }
 
+function phaseChanges(trace: number[]) {
+	let phase = "liquid";
+	const events = [];
+	for (let i = 0; i < trace.length; i += 2) {
+		const next =
+			trace[i + 1] === 0 ? "dry" : trace[i] === 100 ? "boiling" : "liquid";
+		if (phase !== next) events.push({ tick: i / 2 + 1, phase: next });
+		phase = next;
+	}
+	return events;
+}
+const legacy = new Map<string, number[]>();
+
 const report: {
+	migration: unknown[];
 	schemaVersion?: number;
 	protocol?: string;
 	verdict: string;
 	rows: { verdict: string; [key: string]: string | number }[];
 	reason?: string;
 	scenarios: Scenario[];
-} = { schemaVersion: 1, verdict: "incomplete", scenarios, rows: [] };
+} = {
+	schemaVersion: 1,
+	verdict: "incomplete",
+	scenarios,
+	rows: [],
+	migration: [],
+};
 const dir = mkdtempSync(join(tmpdir(), "physz-"));
 try {
 	run("cargo", [
@@ -161,6 +182,39 @@ try {
 					verdict: error <= tolerance ? "pass" : "fail",
 				});
 			}
+			if (id.startsWith("campfire-")) {
+				const events = phaseChanges(trace);
+				assert.deepEqual(
+					events,
+					phaseChanges(expected),
+					`${backend} ${id} phase mismatch`,
+				);
+				if (id === "campfire-v1") legacy.set(backend, trace);
+				else {
+					const old = legacy.get(backend)!;
+					const peak = (channel: number) => {
+						let tick = 0,
+							delta = 0;
+						for (let i = channel; i < trace.length; i += 2) {
+							const change = trace[i] - old[i];
+							if (Math.abs(change) > Math.abs(delta)) {
+								tick = 1 + Math.floor(i / 2);
+								delta = change;
+							}
+						}
+						return { tick, delta };
+					};
+					const impact = {
+						backend,
+						legacyEvents: phaseChanges(old),
+						candidateEvents: events,
+						peakC: peak(0),
+						peakKg: peak(1),
+					};
+					report.migration.push(impact);
+					console.log(JSON.stringify(impact));
+				}
+			}
 		}
 	}
 	const first = report.rows
@@ -169,6 +223,7 @@ try {
 	report.verdict = first ? "fail" : "pass";
 	if (first) console.error("First mismatch", first);
 } catch (error) {
+	if (error instanceof assert.AssertionError) report.verdict = "fail";
 	report.reason = String(error);
 	console.error(report.reason);
 } finally {

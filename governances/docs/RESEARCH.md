@@ -2939,3 +2939,17 @@ taking the maximum. At 60 Hz, the fixed-distance peaks become 0.213307,
 0.088469 µm. Outside the final 0.5 m strip no net bed change remained
 in any run. Integrated strip loss matches export within 1e-10 kg.
 Shrinking footprint differences do not qualify the unresolved cell peak.
+
+### Campfire profile impact
+
+2026-12-22 · F41 and F44. On the 1c6a21e solver, run `bun run parity`
+with the [900-step schedule](../../benchmarks/parity.ts). Native Rust and
+Chrome WASM each reproduced their corresponding TypeScript reference.
+Both profiles first boiled at tick 153, cooled below boiling at 211,
+returned to boiling at 276 and ran dry at 741. One-second observations
+cannot resolve subsecond timing differences.
+
+On each backend water@2 minus water@1 reached −0.100669474 °C at tick
+152 and +0.000193506 kg at tick 276 by maximum absolute difference.
+Replaying old traces with the candidate would change their values.
+Keep explicit profile selection and the existing LAB-1 failure.

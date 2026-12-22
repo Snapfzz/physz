@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { BoxGeometry } from "three";
 import { rainGlints, sandSurface } from "../packages/playground/valley.ts";
-import { createValley, hz, type Motion } from "../packages/playground/world.ts";
+import {
+	createValley,
+	hz,
+	type Motion,
+	valleyLake,
+} from "../packages/playground/world.ts";
 
 type Basin = {
 	arrivals: number[];
@@ -102,6 +107,58 @@ function run(wind: number, fail: boolean) {
 		app.dispose();
 	}
 }
+// Continue only the lake provider once all surface flow has stopped.
+function dryDown(start: Basin, rate: number) {
+	const provider = valleyLake().create(rate);
+	let lake = start;
+	const remaining =
+		start.cells.reduce((sum, v, i) => (i % 3 === 2 ? sum + v : sum), 0) +
+		start.evaporatedM3 +
+		start.rechargeM3;
+	for (let tick = 1; tick <= 1200 * rate; tick++) {
+		const next = provider.update({
+			tick,
+			dt: 1 / rate,
+			commands: [0],
+			previous: { lake },
+			input: () => assert.fail(),
+			emit: () => assert.fail(),
+		}) as Basin;
+		assert.equal(next.volumeM3, start.volumeM3);
+		assert.equal(next.outletM3, 0);
+		assert.equal(next.filmM3, 0);
+		let stored = 0;
+		for (let i = 2; i < next.cells.length; i += 3) {
+			assert(next.cells[i] >= 0 && next.cells[i] <= lake.cells[i]);
+			stored += next.cells[i];
+		}
+		assert(
+			next.evaporatedM3 >= lake.evaporatedM3 &&
+				next.rechargeM3 >= lake.rechargeM3,
+		);
+
+		close(
+			"drying balance",
+			stored + next.evaporatedM3 + next.rechargeM3,
+			remaining,
+		);
+		if (stored === 0 && lake.cells.every((v, i) => i % 3 !== 2 || v === 0)) {
+			assert.deepEqual(next, lake);
+			assert(
+				next.evaporatedM3 > start.evaporatedM3 &&
+					next.rechargeM3 > start.rechargeM3,
+			);
+			console.log({
+				rate,
+				evaporatedM3: next.evaporatedM3,
+				rechargeM3: next.rechargeM3,
+			});
+			return (tick - 1) / rate;
+		}
+		lake = next;
+	}
+	assert.fail("Soil retained water beyond the drying window");
+}
 // A rounded 0.000 mm readout alone cannot establish an empty surface.
 const drainage = createValley(true);
 try {
@@ -132,6 +189,18 @@ try {
 			assert.equal(film, 0);
 			assert.equal(lake.outletM3, 0);
 			assert(pore > 0);
+			const coarse = dryDown(lake, 1),
+				fine = dryDown(lake, 2);
+			// After film depletion, the wettest cell drains last at 0.3 µm/s.
+			const wettest = Math.max(...lake.cells.filter((_, i) => i % 3 === 2));
+			const seconds = wettest / (0.25 * 3e-7);
+			assert.equal(coarse, Math.ceil(seconds));
+			assert.equal(fine, Math.ceil(seconds * 2) / 2);
+			console.log(
+				"Seconds to zero pore water after tick 1800 at 1 and 2 Hz",
+				coarse,
+				fine,
+			);
 		}
 		lastFilm = film;
 	}

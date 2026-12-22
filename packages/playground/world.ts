@@ -54,6 +54,43 @@ export function slopes(state: number[]) {
 		state.length,
 	);
 }
+export function valleyLake() {
+	return hillside({
+		id: "lake",
+		columns: 8,
+		pitchM: 0.5,
+		roughness: 0.035,
+		sediment: {
+			criticalPa: 0.1,
+			erodibilitySpM: 0.001,
+			densityKgM3: 1500,
+			capacityKgM3: 5,
+			availableKgPerCell: 3.75,
+		},
+		bedM: Array.from(
+			{ length: 160 },
+			(_, i) => 0.005 * (19 - Math.floor(i / 8) + Math.abs((i % 8) - 3.5)),
+		),
+
+		depthM: 0.002,
+		porosity: 0.4,
+		intakeMps: 0.00001,
+		drainMps: 0.0000002,
+		evaporationMps: 0.0000001,
+		lakeBedM: -2.25,
+		lakeAreaM2: 100,
+		arrivals: {
+			seed: 613,
+			receiver: 7,
+			budget: 64,
+			xM: -5,
+			zM: -16,
+			widthM: 10,
+			lengthM: 10,
+		},
+		initialLakeM3: 200,
+	});
+}
 export function createValley(
 	surface: boolean,
 	saved?: { log: Recording; frame: Frame },
@@ -69,41 +106,7 @@ export function createValley(
 	let body: ReturnType<typeof physz.suspendedBag>;
 	const create = () =>
 		createApplication(hz, [
-			hillside({
-				id: "lake",
-				columns: 8,
-				pitchM: 0.5,
-				roughness: 0.035,
-				sediment: {
-					criticalPa: 0.1,
-					erodibilitySpM: 0.001,
-					densityKgM3: 1500,
-					capacityKgM3: 5,
-					availableKgPerCell: 3.75,
-				},
-				bedM: Array.from(
-					{ length: 160 },
-					(_, i) => 0.005 * (19 - Math.floor(i / 8) + Math.abs((i % 8) - 3.5)),
-				),
-
-				depthM: 0.002,
-				porosity: 0.4,
-				intakeMps: 0.00001,
-				drainMps: 0.0000002,
-				evaporationMps: 0.0000001,
-				lakeBedM: -2.25,
-				lakeAreaM2: 100,
-				arrivals: {
-					seed: 613,
-					receiver: 7,
-					budget: 64,
-					xM: -5,
-					zM: -16,
-					widthM: 10,
-					lengthM: 10,
-				},
-				initialLakeM3: 200,
-			}),
+			valleyLake(),
 			{
 				id: "gust",
 				revision: "1",

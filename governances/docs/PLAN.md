@@ -4,7 +4,7 @@ Workspace 0.0.1 · [Foundations implementation checklist](FOUNDATIONS.md) · [Re
 
 ## Vision
 
-The visual ambition is photorealistic materials and motion, cinematic composition and light, and hyperrealistic close-ups that reveal effects such as evaporation or surface deformation. A renderer should preserve scale and continuity across frames. Changing the camera, exposure or level of detail must preserve the underlying simulation and replay. Headless use remains a first-class path.
+PhysZ is a physics framework for photorealistic applications, including cinematic and hyperrealistic work. [ADR-007](../adrs/ADR-007-photorealistic-applications.md) applies that goal to the core, the adapters and the playground. Materials and motion should hold up against a photograph, composition and light should work in motion, and close-ups should reveal effects such as evaporation or surface deformation. A renderer should preserve scale and continuity across frames. Changing the camera, exposure or level of detail must preserve the underlying simulation and replay. Headless use remains a first-class path.
 
 PhysZ aims to make the physical rules of a world portable, programmable and testable. An application should be able to describe a world once, run it interactively or headlessly, and explain why a physical outcome followed from its inputs. A game, a science lesson, a simulation service and a novel can share the same definitions of materials, units and laws.
 
@@ -29,7 +29,7 @@ The NestJS analogy is inversion of control. The application chooses the rules an
 - **Move between hosts.** Reuse the same physical definitions and fixtures across Rust, browser WASM, Three.js and Unity, Godot and future Unreal adapters. Compare observable results within declared tolerances. Expose unsupported capabilities at the boundary.
 - **Explain and verify.** Trace a result to inputs, model revision, solver settings and events. A failing replay should identify the first divergent tick or claim. Report numerical accuracy, performance and visual quality separately.
 
-A practical test of this vision is whether a host can exchange a contact provider, replay the same contact history without graphics, and recover the same thermal state within tolerance. A separate test is whether an assessment can state exactly which evidence is missing. Neither depends on the visual realism of a demo.
+A practical test of this vision is whether a host can exchange a contact provider, replay the same contact history without graphics, and recover the same thermal state within tolerance. A separate test is whether an assessment can state exactly which evidence is missing. Neither depends on visual realism, which has its own acceptance under ADR-007 and LAB-6.
 
 ## Current engineering scope
 
@@ -226,6 +226,20 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F96 | Resolve detachment, transport and deposition | F95 | RAIN-4 | Experimental. [Six shared fixtures](../../benchmarks/fixtures/erosion-v1.txt) and [100-step budgets](../../packages/core/src/storage.rs) cover open and closed transport. [Valley](../../benchmarks/valley-rain.ts) verifies persistent outlet lowering through dry equilibrium. The original channel shape cannot establish rill formation. [Six refinement runs](RESEARCH.md#valley-erosion-refinement) conserve mass but show strong grid dependence. [Prescribed head](RESEARCH.md#outlet-gradient-control) isolates the boundary distance. Maximum lowering still fails spatial refinement. Compare fixed-area profiles before field calibration. |
 | F97 | Render and replay a coupled storm | F93,F96 | RAIN-5 | Headless Three.js checks glint positions against full committed history at 30, 60 and 120 Hz with aligned and quarter-tick offsets. The [headless rain budget](../../benchmarks/valley-rain.ts) checks lake, soil and cloth through a failed tick. Runoff plot binds bed and film at cell centres. The outer ring blends into terrain. Compare runoff-dry.png and runoff.png at the same camera pose. Cinematic uses the last two committed lake intervals for glints. [Chrome replay](../../benchmarks/valley.ts) compares 12 ticks of changing rain online and offline at three simulated display rates. Verify spatial alignment, dry-down and visible rain impacts before acceptance. |
 
+### Photorealistic applications
+
+[ADR-007](../adrs/ADR-007-photorealistic-applications.md) makes this the purpose of the framework. Core and adapter work comes first where a scene lacks the state it needs. Scene work can start in parallel on state that already exists.
+
+| ID | Feature | Needs | SRS | Status and exit evidence |
+|---|---|---|---|---|
+| F102 | Publish render-ready physical state from Rust | F58,F64 | PHOTO-1 | Partial. Wave slopes, film depth, bed height, sand imprint, bag displacement and cloth positions exist. Flame, smoke, steam and surface temperature have no provider. |
+| F103 | Carry that state through every adapter | F102,F23,F24,F25 | PHOTO-2 | Planned. The three engine adapters call 13 of the 119 native functions and cover no cloth, water or soil surface. |
+| F104 | Render with scanned materials and image-based light | F88 | PHOTO-3 | Planned. The current scene uses generated noise, flat colours and a procedural sky. |
+| F105 | Drive fire, smoke and steam from released heat | F42,F102 | PHOTO-4 | Planned. Flames are decorative meshes scaled by the heating input. A physical model needs a review under ADR-006. |
+| F106 | Present scenes with cinematic light and camera | F104 | PHOTO-5 | Planned. Exposure, depth of field, bloom and camera motion leave committed state unchanged. |
+| F107 | Hold up in hyperrealistic close-ups | F102,F104 | PHOTO-6 | Planned. Fabric weave, wet soil, bark, metal, impact marks and droplets at close range. |
+| F108 | Accept scenes against photographs within a budget | F46,F103,F105,F106,F107 | PHOTO-7 | Planned. Needs named reference photographs, an independent reviewer and measurements on a physical GPU. |
+
 ### Shared physical processes
 
 Track [open work and verified controls](FOUNDATIONS.md). PhysZ owns shared
@@ -292,6 +306,7 @@ Checked on 2026-12-22 on gumpbox-dev, macOS arm64, using the [SRS verdict rules]
 | Unresolved: cloth | F47–F50, F52–F54 | TypeScript builds constraints and runs the contact loop. Mesh convergence, default cape clipping and calibrated material data remain open |
 | Unresolved: hosts and review | F16–F17, F25, F46, F88, F90–F92 | Separate consumer hosts and the deployed archive were not rerun. Packaged Unreal, physical GPU, realism review and a stable release are missing |
 | Unresolved: scale and coupling | F75–F79, F81–F83, F86 | Dynamic exchanges, larger than memory runs, impact, the 120 Hz contact budget and field measurements remain open |
+| Unresolved: photorealism | F102–F108 | The frames captured on 2026-12-22 look like a low-polygon game. Most of this work has not started |
 | Unresolved: weather and fields | F93–F95, F97–F101 | Calibration, visible arrivals, open-system entropy and adapter restoration remain open |
 
 ### Acceptance procedures
@@ -329,6 +344,7 @@ Run each procedure on the revision under review after the [locked setup](../runb
 | World, source audit and offline delivery | F88–F92 | Build the playground from a clean SDK consumer. Run [valley.ts](../../benchmarks/valley.ts) with PLAYWRIGHT_HOST set to the Playwright project, first against the build and then with PHYSZ_OFFLINE_DIR pointing at the extracted archive. Compare replay, audited Three.js sources, GLB inventory and birch close-ups. Test removal and reinstall separately. Software rendering cannot qualify hardware performance. |
 | Water surface and impact | F93 | Run the [transfer regression](../../benchmarks/ring-transfer.rs) through `bun run test`. Archive the full profile comparison, trace calibration and timing bounds. Require independent impact generation and wind evidence under RAIN-1 before connecting the provider. |
 | Hillslope, channel and bed | F94–F96 | Run `node benchmarks/valley-rain.ts --refine` after building the SDK. Require the [erosion gate](../../benchmarks/erosion-release.ts) in `bun run release:check` to accept all six records. Run [environment.ts](../../benchmarks/environment.ts) after the SDK build. Compare the same catchment before rain, at outlet activation, after drainage and after drying. Record water and sediment closure, refinement and independently observed wetting fronts, outlet discharge and bed change. |
+| Photorealistic applications | F102–F108 | Run [valley.ts](../../benchmarks/valley.ts) and `bun run visual`, then compare every fixed camera, wide and close, with its named reference photograph. Trace each visible physical effect to a committed value and repeat it in the packaged engine players. Replay with different visual settings and require identical frames. Record asset sources and licenses, download size, frame time and the independent verdict under LAB-6 and PHOTO-7. |
 | Storm presentation | F97 | Replay identical forcing and commands in the headless runtime, browser and extracted ZIP. Compare committed ticks and fixed-camera captures under RAIN-5. Reject visual changes that alter any physical inventory. |
 | Stochastic forcing and replay | F98, F101 | Measure field statistics independently of presentation. Evict and restore a tile with pending commands, then compare samples and world snapshots at common ticks across adapters. Require both statistical and replay evidence. |
 | Energy and entropy | F99–F100 | Trace each transfer to one producer and one receipt. Exercise equilibrium, forced, dissipative and open boundaries. Reconcile work and heat before scoring entropy production. Record missing fluxes as unresolved. |

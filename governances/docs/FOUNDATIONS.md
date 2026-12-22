@@ -4,12 +4,21 @@
 
 [Feature plan](PLAN.md#engineering-acceptance-gates) · [Requirements](SRS.md) · [Architecture](ARCHITECTURE.md) · [Validation runbook](../runbooks/RB-001-check.md)
 
-## Current priorities · F93–F101
+## Current priorities · F93–F108
 
 Follow the [feature dependencies](PLAN.md#shared-physical-processes) and
 [acceptance criteria](SRS.md). A checked control establishes only the
 named result. This list covers selected work. Read the [verdict table](PLAN.md#verdicts-at-72bbbfd)
-for the state of all 101 features. Revisit [model evidence](RESEARCH.md) before tuning.
+for the state of every feature. Revisit [model evidence](RESEARCH.md) before tuning.
+
+### Photorealistic scenes
+
+- [ ] F104 / PHOTO-3 · Replace generated textures, faceted trees and the procedural sky in Alpine Valley with scanned materials and captured light. Record each source and license.
+- [ ] F102 / PHOTO-1 · List every visible effect with its Rust provider or mark it decorative. Fire, smoke and steam have none today.
+- [ ] F105 / PHOTO-4 · Review and select a flame, smoke and steam model driven by supplied heat and committed evaporation.
+- [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.
+- [ ] F103 / PHOTO-2 · Carry water, soil and cloth surfaces through the Unity, Godot and Unreal adapters.
+- [ ] F108 / PHOTO-7 · Obtain an independent review against named photographs and physical GPU timing.
 
 ### Thermal replay
 

@@ -1,6 +1,6 @@
 # Snapfzz PhysZ
 
-**A modular framework for physical simulation and plausibility checks.**
+**A physics framework for photorealistic, cinematic and hyperrealistic applications.**
 
 [Playground](https://snapfzz.com/playground.html) · [Getting started](governances/docs/GETTING-STARTED.md) · [Roadmap](governances/docs/PLAN.md) · [Benchmarks and evaluations](benchmarks/README.md)
 
@@ -8,7 +8,9 @@ PhysZ helps developers describe a physical world, run it over time and check the
 
 ## Vision
 
-Our visual goal is photorealistic motion and materials, cinematic lighting and framing, and hyperrealistic detail that reveals subtle physical changes. A close-up and a headless experiment should tell the same physical story.
+PhysZ exists to help people build photorealistic applications. Water, cloth, fire, soil and impacts should hold up in a wide cinematic shot and in a hyperrealistic close-up. The core supplies the physical state, the adapters carry it to your engine, and the playground shows what it can look like. A close-up and a headless experiment should tell the same physical story.
+
+The current playground has not reached that standard yet. See the [decision](governances/adrs/ADR-007-photorealistic-applications.md) for what it requires of each layer.
 
 Define the physics once and use it across applications. The host supplies observations and decides what to display. PhysZ coordinates the models, their dependencies and the order in which the world changes.
 

@@ -608,10 +608,11 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 		scans.bark,
 		0.55,
 		{ color: 0xc9b8a4 },
-		`float core=1.-smoothstep(.02,.34,length(at.xz)),cracks=pow(mottles(vec2(atan(local.x,local.z)*5.,local.y*26.)),2.5);
+		`vec2 skin=vec2(atan(local.x,local.z)*.035,local.y);
+float core=1.-smoothstep(.02,.3,length(at.xz)),coal=smoothstep(.5,.78,.6*mottles(skin*45.)+.4*mottles(skin*110.));
 float burnt=smoothstep(.46,.2,length(at.xz)+.12*(mottles(at.xz*14.)-.5));
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.015)+.1*smoothstep(.6,.8,mottles(local.xy*40.)),burnt);
-totalEmissiveRadiance+=vec3(1.,.17,.02)*core*cracks*heat*22.*(.8+.2*sin(time*5.+at.x*30.));`,
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.015)+.16*smoothstep(.55,.8,mottles(skin*60.+7.)),burnt);
+totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*7.*(.8+.2*sin(time*5.+at.x*30.));`,
 		{ heat: shared.heat, time: shared.time },
 	);
 	// Leaning logs that meet under the kettle.

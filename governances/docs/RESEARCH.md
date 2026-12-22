@@ -3153,7 +3153,7 @@ its flames reach 0.69 m above the fuel and it puffs twice a second.
 - Fire and steam plumes ignore each other and the pot. Wind that blows the flame
   off the pot does not reduce its prescribed heat.
 - Rust returns the time average. Tongues, eddies and sparks are drawn noise around
-  it, lit for the share of time that the mean temperature implies.
+  it: always lit in the measured continuous flame, almost never past its tip.
 - No comparison with a photograph or a measured campfire was made.
 
 Checks run: core, 454 kernel rows in WASM, the C program, a packaged Unity player,

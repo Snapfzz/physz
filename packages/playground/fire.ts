@@ -133,12 +133,12 @@ float r=length(c)/(a.w*(1.+.2*beat*smoothstep(.1,.7,y)));
 if(r<2.6){
 float body=exp(-r*r);
 float eddy=puff(vec3(c.x*2.1,-age*2.3,c.y*2.1))*.68+puff(vec3(c.x*4.7+.3,-age*4.1,c.y*4.7))*.32;
-// The mean gas is flame at about 1300 °C part of the time and cooler gas the
-// rest. That share of the noise is lit, so the picture averages to the mean.
-float share=body*(b.x-air)/(1300.-air);
+// McCaffrey's flame always burns where the mean gas is 850 °C above the air and
+// is gone where it is 320 °C above. In between it burns part of the time.
+float share=body*(b.x-air)/1000.;
 // A pot in the way of the column stops the flames at its base.
 share*=mix(1.,smoothstep(.1,.3,length(gas((.7-${bedM})/${reach.fire}.,0.).xy)),smoothstep(.66,.74,p.y));
-float lit=share+(eddy-.5)*2.4+.16*beat*min(y,1.)-.5-smoothstep(.2,.04,share);
+float lit=2.*(share-.55)+(eddy-.5)*2.4+.16*beat*min(y,1.)-smoothstep(.2,.04,share);
 float soot=smoothstep(-.06,.3,lit)*smoothstep(-.16,.02,h);
 if(soot>0.){light+=T*glow(mix(1330.,1573.,smoothstep(0.,.7,lit)))*soot*dt*FLAME;T*=exp(-soot*dt*2.5);}
 s=b.y*body*max(0.,1.+(eddy-.5)*4.)*(1.-soot)*smoothstep(.5,1.1,y);}}

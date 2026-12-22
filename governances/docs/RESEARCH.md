@@ -3071,8 +3071,8 @@ Rejected: Macklin and others, [Small Steps in Physics Simulation](https://doi.or
 2019, trade iterations for substeps. One iteration in 12 substeps and two in 6
 or 8 did not lower the old reading enough to justify 12 to 14 ms per tick
 against 8.6. Alternating the sweep direction did not help either. Those trials
-used the old reading, which folds dominated, so repeat them before ruling the
-method out. Timings are single runs on a shared VM.
+used the old reading, which folds dominated. The
+[repeat](#2026-12-22--f48f52--smaller-steps-for-cloth) reversed this decision. Timings are single runs on a shared VM.
 
 Checks: a tilted sheet keeps its thread stiffness, both fixtures in Rust, the
 WASM kernels and the cloth suite. Status: experimental, independent review open.
@@ -3163,3 +3163,76 @@ packaged Godot 4.4 player. Four alternating Chrome runs in the VM gave 50 to
 
 Status: experimental, independent review open. Rollback: remove `flame` and
 `steam` and restore the decorative volume at 786c837.
+
+## 2026-12-22 · F48/F52 · Smaller steps for cloth
+
+Question: why do threads below the waist of a turning silk skirt stretch by half?
+Owner: [cloth.rs](../../packages/thermal/src/cloth.rs).
+
+**Cause.** The solver had not converged. One hundred iterations instead of four
+gave 8% along the skirt and 10% around it. Each substep starts from no tension,
+so with load T, vertex mass m and n sweeps of stiffness k the threads keep a
+stretch near T h² (2/m) / (n k). A waist vertex carries about 68 times its own
+mass. Below the waist the thread bends over the hip, where the straight-line
+reach limit has no effect.
+
+**Change.** A substep now takes four steps, each with gravity, wind, one sweep
+and body contact, in place of four sweeps after one step. A quarter of h leaves a
+sixteenth of the stretch per sweep. Fold stiffness is divided by four, so folds
+keep their force. Self-contact and pinned faces act once per substep, and their
+push sets a speed over the whole substep. The method is Macklin and others,
+[Small Steps in Physics Simulation](https://doi.org/10.1145/3309486.3340247),
+2019. Its abstract reports lower constraint error than the same number of
+iterations. The abstract was read, not the full paper. Shear is not divided, so
+it now resists four times harder per second.
+
+| Peak thread strain | Before | After |
+|---|---:|---:|
+| Skirt turning at up to 2.4 rad/s, along / around | 29% / 67% | 14% / 10% |
+| The same, 95th percentile along / around | 14% / 11% | 3% / 3% |
+| Skirt at rest | 12% | 4% |
+| Cotton panel under gravity, 17 / 33 / 65 vertices a side | 4.5 / 16 / 74% | 1.8 / 7.0 / 26% |
+| Same panel, wind reversal, 65 a side, refined steps | 25% | 11% |
+| Trajectory gap 33 to 65 in that wind | 22 to 29 mm | 17 to 19 mm |
+
+The skirt runs six substeps instead of four. Its median tick was 8.6 to 8.7 ms
+against 8.2 in the two quiet pairs of four alternating runs in Bun. Two pairs
+were disturbed by other work on the host. Chrome readings swung by more than the
+difference. The cost was held by searching self-contact in larger cells and by
+advancing the cloth in place instead of packing it for every step.
+
+**Rejected.**
+
+- Pulling only the lower vertex of a stretched edge, over-relaxation above one
+  and starting from the last tension: the first and last threw the skirt into
+  the air, the second raised the peak at the waist.
+- Applying the whole fold stiffness once per substep. Strain was as low, but a
+  denim sheet on two limbs then moved at 5 mm/s forever. A test now requires a
+  settled sheet to stay still.
+- Limits between vertices 1, 2, 4 and more edges apart. They allowed a softer
+  shear at the same strain but were not needed. They also resemble the subject
+  of [US 8,996,337](https://patents.google.com/patent/US8996337), a hierarchical
+  solver listed there as active until 2033. No legal review was made.
+
+**Limits.**
+
+- Peaks vary by a few percent between runs that differ by rounding. A 1e-17 m
+  change of input grows to 6e-7 m in 90 ticks of a loose swinging sheet. The
+  Unreal check, which passes centimetres, now allows 1e-6 m. Metre hosts still
+  agree within 1e-9 m.
+- Grids do not converge in wind: the gap between 17 and 33 vertices is about the
+  same as between 33 and 65.
+- What silk allows is not known here. Two articles with fabric tests could not be
+  opened. The weight of the skirt is far below the loads such tests use, so a
+  real thread should stretch less than any figure above.
+- Drape was judged by eye against the former solver, not against a photograph.
+  The skirt now forms fewer and broader folds.
+
+Checks: core and thermal tests, 454 kernel rows, cloth, world, valley-rain and
+framework suites, the cape in Chrome, the C program, packaged Unity and Godot
+players and the Unreal headers in plain C++. Both cloth fixtures were recorded
+again. Cloth provider revisions 23 to 27 replace 15, 16, 17, 21 and 22, so old
+recordings are refused. Use 0878074 to replay them.
+
+Status: experimental, independent review open. Rollback: revert to 0878074.
+Next review: measured silk extension, or a grid that converges.

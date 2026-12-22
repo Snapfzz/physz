@@ -19,7 +19,8 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 - [x] F102 / PHOTO-1 · [List every visible effect](GETTING-STARTED.md#alpine-valley-preview) in Alpine Valley with its committed state or mark it decorative.
 - [x] F105 / PHOTO-4 · [Select a flame, smoke and steam model](RESEARCH.md#fire-and-steam-plumes) driven by supplied heat, committed evaporation and wind.
 - [ ] F105 / PHOTO-4 · Check the wind tilt and a campfire against measurements, and obtain an independent review.
-- [ ] F48 / F52 · Bring the peak thread strain of a turning silk skirt from about a third to what silk allows. See [threads on a curved garment](RESEARCH.md#2026-12-22--f48f52--threads-on-a-curved-garment).
+- [x] F48 / F52 · [Take smaller steps](RESEARCH.md#2026-12-22--f48f52--smaller-steps-for-cloth): the peak thread strain of a turning silk skirt falls from 67% to 14%, its 95th percentile from 14% to 3%.
+- [ ] F48 / F52 · Compare thread strain and drape with measured silk. Remove the remaining peak below the waist.
 - [x] F103 / PHOTO-2 · A packaged [Godot yard](../../benchmarks/godot/scene/scene.gd) draws cloth, waves, wet soil, sand and fire under one wind from Rust.
 - [ ] F103 / PHOTO-2 · Draw limbs and splashes there, and the same yard in Unity.
 - [ ] F93 / PHOTO-1 · Splash rain on wet ground.

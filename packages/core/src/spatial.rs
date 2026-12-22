@@ -203,7 +203,7 @@ fn spatial_v1() {
 /// A square root is one WASM instruction and rounds the same on every host.
 /// hypot is a library call that took two thirds of a cloth tick. It remains for
 /// squares that overflow or vanish.
-fn span([x, y, z]: [f64; 3]) -> f64 {
+pub(crate) fn span([x, y, z]: [f64; 3]) -> f64 {
     let square = x * x + y * y + z * z;
     if square.is_normal() {
         square.sqrt()
@@ -890,7 +890,7 @@ fn face_projection(row: &[f64; 23], endpoint: bool) -> Option<[f64; 9]> {
     result.iter().all(|x| x.is_finite()).then_some(result)
 }
 
-/// Project ordered sphere contacts with the revision 22 endpoint pass.
+/// Project ordered sphere contacts with the revision 27 endpoint pass.
 pub fn cloth_endpoint_batch(input: &[f64]) -> Option<Vec<f64>> {
     face_batch(input, true)
 }
@@ -1171,16 +1171,15 @@ pub fn relax(
     if let Some(bounds) = limits {
         crate::fabric::limit_reach(p, inv, bounds)?;
     }
+    let points = p.as_chunks_mut::<3>().0;
     for &([i, j], rest, k) in rows {
         let sum = inv[i] + inv[j];
         if sum == 0. || k == 0. {
             continue;
         }
-        let mut diff: [f64; 3] = std::array::from_fn(|axis| p[3 * j + axis] - p[3 * i + axis]);
+        let [from, to] = [points[i], points[j]];
+        let mut diff: [f64; 3] = std::array::from_fn(|axis| to[axis] - from[axis]);
         let r = span(diff);
-        if !r.is_finite() || !sum.is_finite() {
-            return None;
-        }
         if r == 0. {
             diff[2] = 1.;
         }
@@ -1189,10 +1188,9 @@ pub fn relax(
             return None;
         }
         let scale = k * (r - rest) / divisor;
-        for (axis, d) in diff.into_iter().enumerate() {
-            p[3 * i + axis] += d * (scale * inv[i]);
-            p[3 * j + axis] -= d * (scale * inv[j]);
-        }
+        let [a, b] = [scale * inv[i], scale * inv[j]];
+        points[i] = std::array::from_fn(|axis| from[axis] + diff[axis] * a);
+        points[j] = std::array::from_fn(|axis| to[axis] - diff[axis] * b);
     }
     p.iter().all(|x| x.is_finite()).then_some(())
 }

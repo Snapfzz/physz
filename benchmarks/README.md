@@ -151,7 +151,7 @@ F18 and F19 use two distinct size measurements. The sdk-pair-v2 growth check app
 
 The [first panel run](results/cloth-panel-v1-70e5106.json) on a macOS arm64 VM measured p95 step times of 8.87, 36.83 and 136.69 ms in ascending resolution. Peak pin error was zero. Peak strain increased from 0.388 to 2.370 to 17.928. These samples expose mesh sensitivity. Do not approve them as a physical reference. Investigate constraint convergence under refinement before using the higher resolutions for material comparisons.
 
-The [revision 3 run](results/cloth-panel-v1-062a9d6.json) uses simultaneous wind loads. The free-sheet check compares one step with displacement 0.6 × 2² / (0.18 × 60²) m at every vertex within 1e-12 m. Peak strain on the pinned 33×33 and 65×65 panels remained unchanged. Investigate the gravity-only interval and spatial distribution of strain before attributing the peaks to wind or interpreting pointwise strain as a material property.
+The [revision 3 run](results/cloth-panel-v1-062a9d6.json) uses simultaneous wind loads. At that revision the free-sheet check compared one step with displacement 0.6 × 2² / (0.18 × 60²) m at every vertex within 1e-12 m. Since revision 23 it follows four steps with damping. Peak strain on the pinned 33×33 and 65×65 panels remained unchanged. Investigate the gravity-only interval and spatial distribution of strain before attributing the peaks to wind or interpreting pointwise strain as a material property.
 
 ### Wind refinement
 
@@ -576,7 +576,7 @@ contacts before attributing the residuals to a particular projection.
 ### Cape sphere surface projection
 
 Use `fabricSystem({ ...cape("denim"), projectSphereSurface: true })` for
-experimental provider revision 22. The [pose replay](#cape-pose-replay)
+experimental provider revision 22, now 27. The [pose replay](#cape-pose-replay)
 command runs both revisions. At 3a3400c both sets of summary rows repeated
 byte for byte. The [revision 22 results](results/cape-poses-v2-3a3400c.jsonl)
 show zero tick samples above 1 µm across 540 ticks versus 46 previously.
@@ -599,7 +599,8 @@ sphere. No C adapter or real garment measurements were evaluated here.
 `bun run native`, `bun run unity`, `bun run godot` and `bun run unreal:adapter`
 replay [cloth-world-v1](fixtures/cloth-world-v1.txt): a 210-vertex denim cape,
 90 ticks at 60 Hz with wind, a late sphere and one 20 g rain load. Each host
-compares positions and summary within 1e-9 m. The same players read the first
+compares positions and summary within 1e-9 m. Unreal passes centimetres and
+allows 1e-6 m, because a loose sheet amplifies the rounding. The same players read the first
 row of waves-v1, ripple-v1, runoff-v1 and erosion-v1 within 1e-12 and check one
 sand crater before and after impact. Require `PHYSZ_CLOTH_PASS 90 steps` and
 `PHYSZ_SURFACE_PASS water soil sand` in the Godot log.

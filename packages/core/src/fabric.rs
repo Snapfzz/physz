@@ -23,59 +23,83 @@ pub fn predict(input: &[f64]) -> Option<Vec<f64>> {
     if inverse.iter().any(|x| *x < 0.) || faces.is_empty() || !faces.len().is_multiple_of(3) {
         return None;
     }
-    let mut delta = vec![0.; width];
-    let wind = [wx, wy, wz];
-    for face in faces.as_chunks::<3>().0 {
-        let [a, b, c] = face.map(|x| x as usize);
-        if [a, b, c]
-            .iter()
-            .zip(face)
-            .any(|(&i, &x)| i >= n || i as f64 != x)
-            || a == b
-            || a == c
-            || b == c
-        {
-            return None;
-        }
-        if known == 0. {
-            continue;
-        }
-        let edge = |i: usize| std::array::from_fn(|k| positions[3 * i + k] - positions[3 * a + k]);
-        let [x, y, z] = edge(b);
-        let [u, v, w] = edge(c);
+    let faces: Vec<[usize; 3]> = faces
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|face| {
+            let [a, b, c] = face.map(|x| x as usize);
+            let whole = [a, b, c].iter().zip(face).all(|(&i, &x)| i as f64 == x);
+            (whole && a != b && a != c && b != c).then_some([a, b, c])
+        })
+        .collect::<Option<_>>()?;
+    let mut next = positions.as_chunks::<3>().0.to_vec();
+    advance(
+        h,
+        gravity,
+        wet,
+        (known == 1.).then_some([wx, wy, wz]),
+        inverse,
+        &faces,
+        &mut next,
+        velocity.as_chunks::<3>().0,
+    )?;
+    Some(next.into_flattened())
+}
+
+/// Move free vertices under wind on every face and gravity. One inverse mass and
+/// one velocity per position. None if a face or a result is out of range.
+#[allow(clippy::too_many_arguments)]
+pub fn advance(
+    h: f64,
+    gravity: f64,
+    wet: f64,
+    wind: Option<[f64; 3]>,
+    inverse: &[f64],
+    faces: &[[usize; 3]],
+    positions: &mut [[f64; 3]],
+    velocity: &[[f64; 3]],
+) -> Option<()> {
+    let mut gain = vec![[0.; 3]; positions.len()];
+    for &[a, b, c] in faces {
+        let [from, to, last] = [*positions.get(a)?, *positions.get(b)?, *positions.get(c)?];
+        let Some(wind) = wind else { continue };
+        let [x, y, z]: [f64; 3] = std::array::from_fn(|k| to[k] - from[k]);
+        let [u, v, w]: [f64; 3] = std::array::from_fn(|k| last[k] - from[k]);
         let normal = [y * w - z * v, z * u - x * w, x * v - y * u];
-        let size = norm(normal)?;
+        let size = crate::spatial::span(normal);
         if size < 1e-12 {
             continue;
         }
         let mut speed = 0.;
         for k in 0..3 {
-            let mean = (velocity[3 * a + k] + velocity[3 * b + k] + velocity[3 * c + k]) / 3.;
+            let mean = (velocity[a][k] + velocity[b][k] + velocity[c][k]) / 3.;
             speed += normal[k] * (wind[k] - mean);
         }
         speed /= size;
+        let load = 0.1 * speed * speed.abs() * h;
         for i in [a, b, c] {
-            let factor = 0.1 * speed * speed.abs() * h * inverse[i] * wet;
+            let factor = load * inverse[i] * wet;
             for k in 0..3 {
-                delta[3 * i + k] += normal[k] * factor;
+                gain[i][k] += normal[k] * factor;
             }
         }
     }
-    for (i, v) in delta.iter_mut().enumerate() {
-        *v = if inverse[i / 3] == 0. {
-            positions[i]
-        } else {
-            let mut speed = velocity[i] + *v;
-            if i % 3 == 1 {
+    let mut finite = true;
+    for (((p, v), gain), inverse) in positions.iter_mut().zip(velocity).zip(gain).zip(inverse) {
+        if *inverse == 0. {
+            continue;
+        }
+        for k in 0..3 {
+            let mut speed = v[k] + gain[k];
+            if k == 1 {
                 speed -= gravity * h;
             }
-            positions[i] + speed * h
-        };
-        if !v.is_finite() {
-            return None;
+            p[k] += speed * h;
+            finite &= p[k].is_finite();
         }
     }
-    Some(delta)
+    finite.then_some(())
 }
 
 #[test]
@@ -94,30 +118,10 @@ fn prediction_v1() {
     }
 }
 
-/// Scaled and compensated length. None if it overflows.
+/// Length of a vector. None if it is not finite.
 pub fn norm(vector: [f64; 3]) -> Option<f64> {
-    if !vector.iter().all(|x| x.is_finite()) {
-        return None;
-    }
-    let scale = vector.iter().fold(0_f64, |m, x| m.max(x.abs()));
-    if scale == 0. {
-        return Some(0.);
-    }
-    let mut sum = 0.;
-    let mut compensation = 0.;
-    for x in vector {
-        let q = x / scale;
-        let term = q * q - compensation;
-        let next = sum + term;
-        compensation = (next - sum) - term;
-        sum = next;
-    }
-    let size = scale * sum.sqrt();
-    if !size.is_finite() {
-        return None;
-    }
-
-    Some(size)
+    let size = crate::spatial::span(vector);
+    size.is_finite().then_some(size)
 }
 
 /// Apply unilateral reach limits before local distance constraints.
@@ -138,8 +142,9 @@ pub(crate) fn limit_reach(p: &mut [f64], inv: &[f64], limits: &[f64]) -> Option<
             return None;
         }
         let delta: [f64; 3] = std::array::from_fn(|k| p[3 * j + k] - p[3 * i + k]);
-        let r = norm(delta)?;
-        if r > reach {
+        let [x, y, z] = delta;
+        if x * x + y * y + z * z > reach * reach {
+            let r = norm(delta)?;
             let factor = (r - reach) / r;
             for k in 0..3 {
                 p[3 * i + k] += delta[k] * factor;
@@ -154,23 +159,31 @@ pub fn velocity(input: &[f64]) -> Option<Vec<f64>> {
     let (&[n, h, damping], data) = input.split_first_chunk::<3>()?;
     if !(1.0..=4225.).contains(&n)
         || n.fract() != 0.
-        || h <= 0.
-        || damping < 0.
         || !input.iter().all(|v| v.is_finite())
         || data.len() != 6 * n as usize
     {
         return None;
     }
-    let scale = (-damping * h).exp() / h;
     let (before, after) = data.split_at(data.len() / 2);
-    after
-        .iter()
-        .zip(before)
-        .map(|(b, a)| {
-            let v = (b - a) * scale;
-            v.is_finite().then_some(v)
-        })
-        .collect()
+    let mut speeds = before.as_chunks::<3>().0.to_vec();
+    settle(h, damping, &mut speeds, after.as_chunks::<3>().0)?;
+    Some(speeds.into_flattened())
+}
+
+/// Replace each old position by the damped velocity that reaches the new one.
+pub fn settle(h: f64, damping: f64, old: &mut [[f64; 3]], new: &[[f64; 3]]) -> Option<()> {
+    if h <= 0. || damping < 0. {
+        return None;
+    }
+    let scale = (-damping * h).exp() / h;
+    let mut finite = true;
+    for (a, b) in old.iter_mut().zip(new) {
+        for k in 0..3 {
+            a[k] = (b[k] - a[k]) * scale;
+            finite &= a[k].is_finite();
+        }
+    }
+    finite.then_some(())
 }
 
 #[test]

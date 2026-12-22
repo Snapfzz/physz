@@ -96,6 +96,7 @@ export interface Pattern {
 	fabric: Fabric;
 	gravityMps2: number;
 	thicknessM: number;
+	/** 1 to 16. Each takes four solver steps. */
 	substeps: number;
 }
 export interface Pose {
@@ -235,18 +236,18 @@ export function fabricSystem(input: Pattern): Plugin {
 		id: "cloth",
 		phase: "deformation",
 		revision: spec.projectSphereSurface
-			? "22"
+			? "27"
 			: spec.sweepPinnedFaces === "rounded"
-				? "21"
+				? "26"
 				: spec.sweepPinnedFaces
-					? "17"
+					? "25"
 					: spec.measureSelfSurface
-						? "16"
-						: "15",
+						? "24"
+						: "23",
 		config: {
 			...structuredClone(spec),
 			profile: fabricProfile(fabric),
-			iterations: 4,
+			stepsPerSubstep: 4,
 			predictor: "cloth-predict-v1",
 			correction: "cloth-correct-v1",
 			threads: "cloth-threads-v1",

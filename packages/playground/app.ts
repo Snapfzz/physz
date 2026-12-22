@@ -1,3 +1,4 @@
+import { shown, step } from "./loading.ts";
 import { show } from "./renderer.ts";
 import { sample as advance, waterNetWatts } from "./runtime.ts";
 
@@ -122,6 +123,7 @@ function frame(now: number) {
 	last = now;
 	requestAnimationFrame(frame);
 }
+await step("Compiling shaders");
 reset();
-delete document.body.dataset.loading;
 requestAnimationFrame(frame);
+await shown();

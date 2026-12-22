@@ -125,12 +125,13 @@ try {
 		burst.on("pageerror", (e: Error) => errors.push(e.message));
 		await burst.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
 		await burst.clock.pauseAt(new Date("2026-01-01T00:00:05Z"));
+		// The page opens after its first frame, so a paused clock has to run.
+		const opened = async () => {
+			while (await burst.locator("body[data-loading]").count())
+				await burst.clock.runFor(50);
+		};
 		await burst.goto(pathToFileURL(resolve("dist/cloth.html")).href);
-		await burst.waitForFunction(
-			() => document.querySelector("#tick")?.textContent?.startsWith("TICK"),
-			null,
-			{ polling: 100 },
-		);
+		await opened();
 		await burst.selectOption("#pattern", "cape");
 		await burst.selectOption("#material", "denim");
 		await burst.clock.fastForward(50);
@@ -170,6 +171,7 @@ try {
 				"catch-up canvas differs from single stepping",
 			);
 			await burst.reload();
+			await opened();
 			await burst.selectOption("#pattern", "cape");
 			await burst.selectOption("#material", "denim");
 			await burst.clock.fastForward(50);

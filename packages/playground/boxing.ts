@@ -2,6 +2,7 @@ import { initialize } from "@snapfzz/physz";
 import { mechanics } from "@snapfzz/physz/systems.js";
 import * as T from "three";
 import { develop } from "./film.ts";
+import { shown, step } from "./loading.ts";
 import { model, trail } from "./models.ts";
 import { gym, leather, timber } from "./scans.ts";
 import { hide, loadScans, photograph, scanned } from "./surfaces.ts";
@@ -161,7 +162,7 @@ function size() {
 }
 size();
 new ResizeObserver(size).observe(canvas);
-delete document.body.dataset.loading;
+await step("Compiling shaders");
 document.onvisibilitychange = () => {
 	last = performance.now();
 };
@@ -230,3 +231,4 @@ renderer.setAnimationLoop(() => {
 		" mm";
 	film.render();
 });
+await shown();

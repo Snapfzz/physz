@@ -1,3 +1,4 @@
+import { shown, step } from "./loading.ts";
 import { show } from "./renderer.ts";
 import { sample } from "./runtime.ts";
 
@@ -146,10 +147,11 @@ function frame(now: number) {
 	}
 	frameId = requestAnimationFrame(frame);
 }
+await step("Compiling shaders");
 select("fire");
-delete document.body.dataset.loading;
 frameId = requestAnimationFrame(frame);
 window.addEventListener("pagehide", (event) => {
 	if (event.persisted) return;
 	cancelAnimationFrame(frameId);
 });
+await shown();

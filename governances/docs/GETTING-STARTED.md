@@ -329,9 +329,9 @@ To try the experimental SDK from an empty project, run `npm install https://snap
 
 ### Registry verification
 
-For the experimental release, pin the version with `npm install --save-exact @snapfzz/physz@0.0.2`. Both `latest` and `experimental` resolved to this version on 2026-12-22. A registry tag does not indicate scientific acceptance.
+For the experimental release, pin the version with `npm install --save-exact @snapfzz/physz@0.0.3`. Both `latest` and `experimental` resolved to this version on 2026-12-22. A registry tag does not indicate scientific acceptance.
 
-The F92 check used a fresh directory on solo-engineer-dev with an empty package manifest. Install with scripts disabled, run the following TypeScript module, uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-Q10iRWmE+llj4s06lUjDvzYgR360YHCFVG0k6YmqoltvSyJlAhW7sTESif1bp8aAtsY9LUT+9ivqj3WGqGmg1Q==`.
+The F92 check used a fresh directory on solo-engineer-dev with an empty package manifest. Install with scripts disabled, run the following TypeScript module, uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-yv52EiqG8vUFmGuClCYiwFoA7ExZoaL99BJg+eYCNxPp6eCcswtJqzQj0lrVod1c6VBlVGVoPBfb9tWRwvf4EQ==`.
 
 ```ts
 import { initialize } from "@snapfzz/physz";

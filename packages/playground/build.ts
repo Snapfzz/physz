@@ -31,6 +31,10 @@ for (const name of [
 	if (name.endsWith("glb"))
 		links.push(`<a download href="${path}">${name}, Poly Haven scan</a>`);
 }
+const { version } = await Bun.file("package.json").json();
+const sdk = `snapfzz-physz-${version}.tgz`;
+// Offline copies drop these links: nothing serves the files there.
+const packages = `<p><a href="physz-playground.zip" download>Playground ZIP</a>, runs offline. <a href="${sdk}" download>SDK package</a>, JavaScript and WebAssembly.</p>`;
 const download =
 	'<a id="download" class="button" href="physz-playground.zip" download>Download playground ZIP</a>';
 
@@ -73,7 +77,6 @@ const pages = [
 	["throw", "throw", "throw", "Shot put", "Three attempts into sand"],
 	["boxing", "boxing", "boxing", "Heavy bag", "Punch it and watch it swing"],
 ];
-const { version } = await Bun.file("package.json").json();
 const style = `<style>${await Bun.file(`${dir}/chrome.css`).text()}${pages
 	.map(
 		([name]) =>
@@ -83,9 +86,9 @@ const style = `<style>${await Bun.file(`${dir}/chrome.css`).text()}${pages
 const chrome = `<script type="module">${await bundle("chrome")}</script>`;
 const close =
 	'<div class="brand"><span>Details</span><button id="close">Close</button></div>';
-const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
+const credits = `<section><h2>About PhysZ</h2><p>Version ${version}, experimental. Physics in Rust and WebAssembly, drawn with Three.js.</p><p><a href="https://github.com/Snapfzz/physz">Source code</a>, Apache-2.0.</p>${packages}<p>Scans and skies by Poly Haven, CC0. <a href="assets/SOURCES.json">Sources and authors</a></p><p>Typeface Figtree, SIL Open Font License. <a href="assets/figtree-OFL.txt">Licence</a></p></section>`;
 for (const [name, entry, template] of pages) {
-	const scenes = `<div class="brand"><strong>PhysZ</strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
+	const scenes = `<div class="brand"><strong>PhysZ <small>${version}</small></strong><button popovertarget="scenes">Scenes</button></div><nav id="scenes" class="plate" popover aria-label="Scenes">${pages
 		.map(
 			([file, , , title, note]) =>
 				`<a href="${file}.html"${file === name ? ' aria-current="page"' : ""}><i class="still-${file}"></i><b>${title}</b><span>${note}</span></a>`,
@@ -164,9 +167,11 @@ for (const [name, entry, template] of pages) {
 		throw new Error("Missing playground entry point");
 	const html = fill(inlined);
 	await Bun.write(`dist/${name}.html`, html);
-	archive[`${name}.html`] = encode(html.replace(download, ""));
-	// The hosted copy loads shared files once. The ZIP is too large for the host.
-	site[`${name}.html`] = encode(fill(linked).replace(download, ""));
+	archive[`${name}.html`] = encode(
+		html.replace(download, "").replace(packages, ""),
+	);
+	// The hosted copy loads shared files once.
+	site[`${name}.html`] = encode(fill(linked));
 	console.log(`Open dist/${name}.html`);
 }
 archive["index.html"] = encode(
@@ -179,10 +184,24 @@ for (const path of new Bun.Glob("vs/**/*").scanSync({
 	archive[path] = await Bun.file("dist/" + path).bytes();
 archive.LICENSE = await Bun.file("LICENSE").bytes();
 archive["README.txt"] = encode(
-	"Extract the entire ZIP, then open index.html in a WebGL 2 browser. No server or installation required. The HTML includes the runtime and embedded models. The models/ directory contains matching GLB references. The examples/ folder contains TypeScript excerpts for inspection, not a build workspace. Tripo3D assets, if included, are separate from the code license.",
+	`PhysZ ${version}. Extract the entire ZIP, then open index.html in a WebGL 2 browser. No server or installation required. The HTML includes the runtime and embedded models. The models/ directory contains matching GLB references. The examples/ folder contains TypeScript excerpts for inspection, not a build workspace. Tripo3D assets, if included, are separate from the code license. Source code: https://github.com/Snapfzz/physz`,
 );
 await Bun.write("dist/physz-playground.zip", zipSync(archive, { level: 1 }));
 // The hosted copy reuses every archived file that has no smaller version.
 await rm("dist/site", { recursive: true, force: true });
 for (const [path, bytes] of Object.entries({ ...archive, ...site }))
 	if (path !== "README.txt") await Bun.write(`dist/site/${path}`, bytes);
+// The host refuses files above 25 MiB, so its build splits the ZIP beside this
+// folder. It also reads the version and commit from here.
+const run = (cmd: string[], cwd = ".") => {
+	const { success, stdout, stderr } = Bun.spawnSync(cmd, { cwd });
+	if (!success) throw new Error(stderr.toString());
+	return stdout.toString().trim();
+};
+run(
+	["bun", "pm", "pack", "--ignore-scripts", "--destination", ".."],
+	"dist/sdk",
+);
+await cp(`dist/${sdk}`, `dist/site/${sdk}`);
+const commit = run(["git", "rev-parse", "HEAD"]);
+await Bun.write("dist/site/version.json", JSON.stringify({ version, commit }));

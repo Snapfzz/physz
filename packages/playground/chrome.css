@@ -119,6 +119,12 @@ header {
 	font-weight: 760;
 	letter-spacing: -0.02em;
 }
+.brand small {
+	color: var(--quiet);
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0;
+}
 .brand button {
 	font-size: 15px;
 	letter-spacing: 0;

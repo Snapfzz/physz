@@ -24,6 +24,7 @@ thread_local! {
     static SUPPORTS: RefCell<HashMap<u64, physz_core::mechanics::Supports>> = RefCell::new(HashMap::new());
     static LEDGERS: RefCell<HashMap<u64, physz_core::ledger::PackedLedger>> = RefCell::new(HashMap::new());
     static BAGS: RefCell<HashMap<u64, physz_core::bag::Bag>> = RefCell::new(HashMap::new());
+    static CLOTHS: RefCell<HashMap<u64, physz_thermal::cloth::Cloth>> = RefCell::new(HashMap::new());
     static MOTION:RefCell<HashMap<u64,physz_thermal::WorldState>>=RefCell::new(HashMap::new());
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
     static PIPELINES:RefCell<HashMap<u64,physz_core::pipeline::Pipeline>>=RefCell::new(HashMap::new());
@@ -750,6 +751,120 @@ mod ffi {
     #[unsafe(no_mangle)]
     pub extern "C" fn physz_v1_bag_destroy(id: u64) -> i32 {
         boundary(|| BAGS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_fabric(index: u32, out: *mut [f64; 7]) -> i32 {
+        boundary(|| {
+            check(out)?;
+            let fabric = physz_thermal::cloth::FABRICS
+                .get(index as usize)
+                .ok_or(Error::Preset)?;
+            // SAFETY: caller supplies seven writable doubles.
+            unsafe { out.write(*fabric) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_create(
+        input: *const f64,
+        length: u32,
+        out: *mut u64,
+    ) -> i32 {
+        boundary(|| {
+            check(input)?;
+            check(out)?;
+            if length as usize > isize::MAX as usize / 8 {
+                return Err(Error::Preset);
+            }
+            // SAFETY: caller provides length initialized doubles.
+            let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
+            let cloth = physz_thermal::cloth::Cloth::decode(data).ok_or(Error::Preset)?;
+            let id = fresh_id()?;
+            CLOTHS.with_borrow_mut(|all| all.insert(id, cloth));
+            // SAFETY: caller provides a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_stage(id: u64, input: *const f64, length: u32) -> i32 {
+        boundary(|| {
+            check(input)?;
+            if length as usize > isize::MAX as usize / 8 {
+                return Err(Error::Preset);
+            }
+            // SAFETY: caller provides length initialized doubles.
+            let data = unsafe { std::slice::from_raw_parts(input, length as usize) };
+            CLOTHS.with_borrow_mut(|all| {
+                let cloth = all.get_mut(&id).ok_or(Error::Handle)?;
+                cloth.stage(data).ok_or(Error::Preset)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_cloth_step(id: u64, seconds: f64) -> i32 {
+        boundary(|| {
+            CLOTHS.with_borrow_mut(|all| {
+                let cloth = all.get_mut(&id).ok_or(Error::Handle)?;
+                cloth.step(seconds).ok_or(Error::Step)
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_read(
+        id: u64,
+        out: *mut f64,
+        capacity: u32,
+        summary: *mut [f64; 19],
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            check(summary)?;
+            CLOTHS.with_borrow(|all| {
+                let cloth = all.get(&id).ok_or(Error::Handle)?;
+                let positions = cloth.positions();
+                if positions.len() > capacity as usize {
+                    return Err(Error::Short);
+                }
+                // SAFETY: capacity covers positions, summary holds 19 doubles.
+                unsafe {
+                    out.copy_from_nonoverlapping(positions.as_ptr(), positions.len());
+                    summary.write(cloth.summary());
+                }
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_cloth_triangles(
+        id: u64,
+        out: *mut u32,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            CLOTHS.with_borrow(|all| {
+                let cloth = all.get(&id).ok_or(Error::Handle)?;
+                let ids: Vec<u32> = cloth.triangles().collect();
+                if ids.len() > capacity as usize {
+                    return Err(Error::Short);
+                }
+                // SAFETY: capacity covers every index.
+                unsafe { out.copy_from_nonoverlapping(ids.as_ptr(), ids.len()) };
+                Ok(())
+            })
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_cloth_destroy(id: u64) -> i32 {
+        boundary(|| CLOTHS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
     }
 
     #[unsafe(no_mangle)]

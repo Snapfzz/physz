@@ -1,6 +1,7 @@
 #include "physz.h"
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/godot.hpp>
+#include <utility>
 
 using namespace godot;
 
@@ -203,6 +204,197 @@ public:
     }
 };
 
+// Input and summary use PhysZ axes, which match Godot. vertices() and
+// triangles() are ready for an ArrayMesh.
+class PhysZCloth : public RefCounted {
+    GDCLASS(PhysZCloth, RefCounted)
+    PhysZHandle handle = 0;
+    int64_t vertex_count = 0, face_count = 0;
+
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_static_method("PhysZCloth", D_METHOD("pattern", "fabric", "gravity", "thickness_m",
+            "substeps", "flags", "positions", "triangles", "pins", "seams"), &PhysZCloth::pattern);
+        ClassDB::bind_method(D_METHOD("open", "pattern"), &PhysZCloth::open);
+        ClassDB::bind_method(D_METHOD("stage", "pose"), &PhysZCloth::stage);
+        ClassDB::bind_method(D_METHOD("step", "seconds"), &PhysZCloth::step);
+        ClassDB::bind_method(D_METHOD("read"), &PhysZCloth::read);
+        ClassDB::bind_method(D_METHOD("triangles"), &PhysZCloth::triangles);
+        ClassDB::bind_method(D_METHOD("close"), &PhysZCloth::close);
+    }
+
+public:
+    // Packed create row, empty for an unknown fabric. See physz.h.
+    static PackedFloat64Array pattern(int64_t fabric, double gravity, double thickness, int64_t substeps,
+            int64_t flags, const PackedFloat64Array &positions, const PackedInt32Array &triangles,
+            const PackedInt32Array &pins, const PackedInt32Array &seams) {
+        PackedFloat64Array row;
+        double words[7];
+        if (fabric < 0 || fabric > UINT32_MAX ||
+            physz_v1_cloth_fabric(static_cast<uint32_t>(fabric), words)) return row;
+        for (double word : words) row.push_back(word);
+        for (double word : {gravity, thickness, double(substeps), double(flags), positions.size() / 3.0,
+                triangles.size() / 3.0, double(pins.size()), seams.size() / 2.0}) row.push_back(word);
+        row.append_array(positions);
+        for (const auto &ids : {triangles, pins, seams})
+            for (int64_t i = 0; i < ids.size(); ++i) row.push_back(ids[i]);
+        return row;
+    }
+    int open(const PackedFloat64Array &row) {
+        if (handle) return PHYSZ_LIMIT;
+        uint32_t abi = 0;
+        if (physz_negotiate(1, 1, &abi) || abi != 1) return PHYSZ_VERSION;
+        if (row.is_empty() || row.size() > UINT32_MAX) return PHYSZ_PRESET;
+        const int status = physz_v1_cloth_create(row.ptr(), row.size(), &handle);
+        if (!status) {
+            vertex_count = row[11];
+            face_count = row[12];
+        }
+        return status;
+    }
+    int stage(const PackedFloat64Array &pose) {
+        if (pose.is_empty() || pose.size() > UINT32_MAX) return PHYSZ_PRESET;
+        return physz_v1_cloth_stage(handle, pose.ptr(), pose.size());
+    }
+    int step(double seconds) { return physz_v1_cloth_step(handle, seconds); }
+    Dictionary read() const {
+        Dictionary result;
+        PackedFloat64Array positions, summary;
+        positions.resize(3 * vertex_count);
+        summary.resize(19);
+        const int status = handle ? physz_v1_cloth_read(handle, positions.ptrw(), positions.size(),
+            summary.ptrw()) : PHYSZ_INVALID_HANDLE;
+        result["status"] = status;
+        if (status) return result;
+        PackedVector3Array vertices;
+        vertices.resize(vertex_count);
+        auto *out = vertices.ptrw();
+        const double *xyz = positions.ptr();
+        for (int64_t i = 0; i < vertex_count; ++i, xyz += 3) out[i] = Vector3(xyz[0], xyz[1], xyz[2]);
+        result["positions"] = positions;
+        result["vertices"] = vertices;
+        result["summary"] = summary;
+        return result;
+    }
+    // Clockwise fronts, as Godot expects. Empty without a live world.
+    PackedInt32Array triangles() const {
+        PackedInt32Array faces;
+        if (!handle) return faces;
+        faces.resize(3 * face_count);
+        auto *ids = faces.ptrw();
+        if (physz_v1_cloth_triangles(handle, reinterpret_cast<uint32_t *>(ids), faces.size()))
+            return PackedInt32Array();
+        for (int64_t i = 0; i < faces.size(); i += 3) std::swap(ids[i + 1], ids[i + 2]);
+        return faces;
+    }
+    int close() {
+        if (!handle) return PHYSZ_OK;
+        const int status = physz_v1_cloth_destroy(handle);
+        if (!status) handle = 0;
+        return status;
+    }
+    ~PhysZCloth() override { close(); }
+};
+
+class PhysZShot : public RefCounted {
+    GDCLASS(PhysZShot, RefCounted)
+    PhysZHandle handle = 0;
+
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_method(D_METHOD("open", "input"), &PhysZShot::open);
+        ClassDB::bind_method(D_METHOD("advance", "ticks"), &PhysZShot::advance);
+        ClassDB::bind_method(D_METHOD("sand_depth", "stopping_mps2"), &PhysZShot::sand_depth);
+        ClassDB::bind_method(D_METHOD("sand_offsets", "depth_m", "xz"), &PhysZShot::sand_offsets);
+        ClassDB::bind_method(D_METHOD("close"), &PhysZShot::close);
+    }
+
+public:
+    // Ten launch values in the order of physz_v1_shot_create.
+    int open(const PackedFloat64Array &input) {
+        if (handle) return PHYSZ_LIMIT;
+        uint32_t abi = 0;
+        if (physz_negotiate(1, 1, &abi) || abi != 1) return PHYSZ_VERSION;
+        return input.size() == 10 ? physz_v1_shot_create(input.ptr(), &handle) : PHYSZ_PRESET;
+    }
+    Dictionary advance(int64_t ticks) {
+        Dictionary result;
+        PackedFloat64Array state;
+        state.resize(11);
+        const int status = ticks < 0 || ticks > 120 ? PHYSZ_LIMIT :
+            physz_v1_shot_advance(handle, static_cast<uint32_t>(ticks), state.ptrw());
+        result["status"] = status;
+        if (!status) result["state"] = state;
+        return result;
+    }
+    Dictionary sand_depth(double stopping) const {
+        Dictionary result;
+        double depth;
+        const int status = physz_v1_shot_depth(handle, stopping, &depth);
+        result["status"] = status;
+        if (!status) result["depth"] = depth;
+        return result;
+    }
+    // One signed height change per x,z pair.
+    Dictionary sand_offsets(double depth, const PackedFloat64Array &xz) const {
+        Dictionary result;
+        PackedFloat64Array values;
+        values.resize(xz.size() / 2);
+        int status = xz.size() % 2 ? PHYSZ_PRESET : PHYSZ_OK;
+        for (int64_t i = 0; !status && i < values.size(); ++i)
+            status = physz_v1_shot_offset(handle, depth, xz[2 * i], xz[2 * i + 1], values.ptrw() + i);
+        result["status"] = status;
+        if (!status) result["values"] = values;
+        return result;
+    }
+    int close() {
+        if (!handle) return PHYSZ_OK;
+        const int status = physz_v1_shot_destroy(handle);
+        if (!status) handle = 0;
+        return status;
+    }
+    ~PhysZShot() override { close(); }
+};
+
+// Water and soil grids as packed SI rows, listed in physz.h. Empty on rejection.
+class PhysZSurfaces : public RefCounted {
+    GDCLASS(PhysZSurfaces, RefCounted)
+    using Kernel = PhysZStatus (*)(const double *, uint32_t, double *, uint32_t);
+    static PackedFloat64Array solve(Kernel kernel, const PackedFloat64Array &input, int64_t size) {
+        PackedFloat64Array output;
+        if (size <= 0 || size > 1 << 24 || output.resize(size) != OK ||
+            kernel(input.ptr(), input.size(), output.ptrw(), size)) return PackedFloat64Array();
+        return output;
+    }
+
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("waves", "input"), &PhysZSurfaces::waves);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("ripple", "input"), &PhysZSurfaces::ripple);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("runoff", "input"), &PhysZSurfaces::runoff);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("erosion", "input"), &PhysZSurfaces::erosion);
+    }
+    // Sample count per axis or radius. Zero outside the kernel limits.
+    static int64_t samples(const PackedFloat64Array &input) {
+        return input.size() > 5 && input[5] >= 0 && input[5] <= 4096 ? int64_t(input[5]) : 0;
+    }
+
+public:
+    static PackedFloat64Array waves(const PackedFloat64Array &input) {
+        const int64_t n = samples(input);
+        return n > 256 ? PackedFloat64Array() : solve(physz_v1_waves, input, input.size() - 6 + 3 * n * n);
+    }
+    static PackedFloat64Array ripple(const PackedFloat64Array &input) {
+        return solve(physz_v1_ripple, input, 2 * samples(input));
+    }
+    static PackedFloat64Array runoff(const PackedFloat64Array &input) {
+        return solve(physz_v1_runoff, input, input.size() - 7);
+    }
+    static PackedFloat64Array erosion(const PackedFloat64Array &input) {
+        return solve(physz_v1_erosion, input, input.size() - 8);
+    }
+};
+
 static void start(ModuleInitializationLevel level) {
     if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(PhysZThermal);
@@ -210,6 +402,9 @@ static void start(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(PhysZSchedule);
         GDREGISTER_CLASS(PhysZSphereContacts);
         GDREGISTER_CLASS(PhysZFieldFrame);
+        GDREGISTER_CLASS(PhysZCloth);
+        GDREGISTER_CLASS(PhysZShot);
+        GDREGISTER_CLASS(PhysZSurfaces);
     }
 }
 static void stop(ModuleInitializationLevel) {}

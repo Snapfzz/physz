@@ -347,6 +347,38 @@ impl MotionBuffer {
 pub use physz_bag::SuspendedBag;
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct ClothWorld(physz_thermal::cloth::Cloth);
+
+/// Packed rows follow `Cloth::decode`, `Cloth::stage` and `Cloth::summary`.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+impl ClothWorld {
+    pub fn create(pattern: &[f64]) -> Result<Self, String> {
+        physz_thermal::cloth::Cloth::decode(pattern)
+            .map(Self)
+            .ok_or_else(|| "Invalid fabric input".into())
+    }
+    pub fn stage(&mut self, pose: &[f64]) -> Result<(), String> {
+        self.0
+            .stage(pose)
+            .ok_or_else(|| "Invalid fabric input".into())
+    }
+    pub fn step(&mut self, seconds: f64) -> Result<(), String> {
+        self.0
+            .step(seconds)
+            .ok_or_else(|| "Unresolved fabric step".into())
+    }
+    pub fn positions(&self) -> Vec<f64> {
+        self.0.positions().to_vec()
+    }
+    pub fn triangles(&self) -> Vec<u32> {
+        self.0.triangles().collect()
+    }
+    pub fn summary(&self) -> Vec<f64> {
+        self.0.summary().to_vec()
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub struct ParcelLedger(physz_core::ledger::PackedLedger);
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]

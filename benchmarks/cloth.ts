@@ -17,6 +17,7 @@ import {
 	clothReach,
 	clothVelocity,
 	contactFriction,
+	createClothWorld,
 	faceSweep,
 	surfaceDepth,
 	sweepRadius,
@@ -997,3 +998,22 @@ for (const line of readFileSync(
 			assert.ok(Math.abs(got[i] - words[n + i]) < 1e-12);
 	}
 }
+
+let world: ReturnType<typeof createClothWorld> | undefined;
+for (const line of readFileSync(
+	"benchmarks/fixtures/cloth-world-v1.txt",
+	"utf8",
+)
+	.trim()
+	.split("\n")) {
+	const [kind, ...words] = line.split(" ");
+	const row = new Float64Array(words.map(Number));
+	if (kind === "pattern") world = createClothWorld(row);
+	assert(world);
+	if (kind === "pose") {
+		world.stage(row);
+		world.step(1 / 60);
+	} else if (kind === "positions") assert.deepEqual(world.positions(), row);
+	else if (kind === "summary") assert.deepEqual(world.summary(), row);
+}
+world?.free();

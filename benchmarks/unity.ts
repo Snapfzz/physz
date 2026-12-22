@@ -36,6 +36,10 @@ stage("benchmarks/fixtures/field-v1.txt", "Resources/field-v1.txt");
 stage("packages/unity/ProviderSchedule.cs", "ProviderSchedule.cs");
 stage("packages/unity/SuspendedBag.cs", "SuspendedBag.cs");
 stage("packages/unity/ThermalWorld.cs", "ThermalWorld.cs");
+for (const file of ["ClothWorld", "SphereShot", "Surfaces"])
+	stage(`packages/unity/${file}.cs`, `${file}.cs`);
+for (const file of ["cloth-world", "waves", "ripple", "runoff", "erosion"])
+	stage(`benchmarks/fixtures/${file}-v1.txt`, `Resources/${file}-v1.txt`);
 stage("benchmarks/unity/BuildCheck.cs", "Editor/BuildCheck.cs");
 stage("benchmarks/unity/PlayerCheck.cs", "PlayerCheck.cs");
 stage("benchmarks/fixtures/world.json", "Resources/world.json");
@@ -73,7 +77,7 @@ const result = readFileSync(log, "utf8")
 	.split("\n")
 	.find((line) =>
 		line.includes(
-			"PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload 80 contacts",
+			"PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload 80 contacts cloth water soil sand",
 		),
 	);
 if (!result) throw Error("Player did not confirm completion");

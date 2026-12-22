@@ -133,6 +133,32 @@ PhysZStatus physz_v1_bag_strike(PhysZHandle id, double impulse, double height, d
 PhysZStatus physz_v1_bag_advance(PhysZHandle id, uint32_t ticks, double out[8]);
 PhysZStatus physz_v1_bag_displacement(PhysZHandle id, double x, double y, double z, double *out);
 PhysZStatus physz_v1_bag_destroy(PhysZHandle id);
+/* Fabric world. Metres, kilograms, seconds, Y up. All indices zero-based.
+   Fabric 0 cotton, 1 silk, 2 denim, 3 leather. Illustrative, not measured.
+   Fabric row: kg/m2, stretch, shear, bend, damping /s, friction, water kg/kg.
+   Pattern: fabric[7], gravity, thickness, substeps 1..16, flags, then counts of
+   vertices (3..4225), triangles (1..8192), pins and seams, vertex XYZ, triangle
+   triples, pins, seam pairs. Length counts doubles. */
+enum {
+    PHYSZ_CLOTH_PROJECT_SURFACE = 1, PHYSZ_CLOTH_MEASURE_SELF = 2,
+    PHYSZ_CLOTH_SWEEP_PINNED = 4, PHYSZ_CLOTH_SWEEP_ROUNDED = 8
+};
+PhysZStatus physz_v1_cloth_fabric(uint32_t index, double out[7]);
+PhysZStatus physz_v1_cloth_create(const double *pattern, uint32_t length, PhysZHandle *out);
+/* Pose for the next step: wind flag, wind XYZ m/s, sphere flag, center XYZ,
+   radius, rain kg, heat J, then XYZ per pin in pattern order. Later calls
+   replace the pose and add rain and heat. Step takes (0,1/30] s. A rejected
+   call keeps the committed state. */
+PhysZStatus physz_v1_cloth_stage(PhysZHandle id, const double *pose, uint32_t length);
+PhysZStatus physz_v1_cloth_step(PhysZHandle id, double seconds);
+/* XYZ per vertex. Summary: dry kg, retained, absorbed, evaporated, runoff kg,
+   water C, unused J, max strain, then metres for pin error, seam gap, self,
+   self surface, sphere and sphere surface depth, then seconds of continuous
+   overlap for self surface, sphere surface, sphere, self and any. */
+PhysZStatus physz_v1_cloth_read(PhysZHandle id, double *positions, uint32_t capacity, double summary[19]);
+/* Consistently oriented faces. Counterclockwise seen from the front. */
+PhysZStatus physz_v1_cloth_triangles(PhysZHandle id, uint32_t *out, uint32_t capacity);
+PhysZStatus physz_v1_cloth_destroy(PhysZHandle id);
 /* 1 sphere (radius,0,0), 2 box (full lengths). Source 0 none (value=0),
    1 kg, 2 kg/m^3. spin 0/1. Output m^3, kg, Ixx/Iyy/Izz in kg m^2.
    Unrequested outputs are zero. Invalid inputs return PHYSZ_PRESET without writing. */

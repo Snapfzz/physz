@@ -6,7 +6,7 @@ out=$(mktemp -d "$PWD/dist/godot.XXXXXX")
 project="$out/project"
 mkdir "$project"
 bun benchmarks/mixed.ts > "$project/mixed.txt"
-cp benchmarks/godot/{project.godot,main.tscn,check.gd,export_presets.cfg} benchmarks/fixtures/{world.json,field-v1.txt} packages/godot/physz.gdextension "$project"
+cp benchmarks/godot/{project.godot,main.tscn,check.gd,export_presets.cfg} benchmarks/fixtures/{world.json,field-v1.txt,cloth-world-v1.txt,waves-v1.txt,ripple-v1.txt,runoff-v1.txt,erosion-v1.txt} packages/godot/physz.gdextension "$project"
 cargo build --locked --release -p physz-native
 clang++ -std=c++17 -dynamiclib -arch arm64 -fvisibility=hidden -O2 -Ipackages/native/include \
     -I"$cpp/include" -I"$cpp/gen/include" -I"$cpp/gdextension" packages/godot/thermal.cpp \
@@ -32,3 +32,5 @@ grep -Fxq 'PHYSZ_SCHEDULE_PASS' "$out/player.log"
 grep -Fxq 'PHYSZ_FIELD_PASS' "$out/player.log"
 grep -Fxq 'PHYSZ_FIELD_RELOAD_PASS' "$out/player.log"
 grep -Fxq 'PHYSZ_CONTACT_PASS 80 networks' "$out/player.log"
+grep -Fxq 'PHYSZ_CLOTH_PASS 90 steps' "$out/player.log"
+grep -Fxq 'PHYSZ_SURFACE_PASS water soil sand' "$out/player.log"

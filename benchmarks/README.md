@@ -593,3 +593,17 @@ cannot move. The pass limit does not guarantee clearance. Read
 correction does not detect between-sample crossings and may change seam
 strain and self-contact. Tests cover Rust and the SDK via WASM on a single
 sphere. No C adapter or real garment measurements were evaluated here.
+
+## F103 · Cloth, water, soil and sand in engine players
+
+`bun run native`, `bun run unity`, `bun run godot` and `bun run unreal:adapter`
+replay [cloth-world-v1](fixtures/cloth-world-v1.txt): a 210-vertex denim cape,
+90 ticks at 60 Hz with wind, a late sphere and one 20 g rain load. Each host
+compares positions and summary within 1e-9 m. The same players read the first
+row of waves-v1, ripple-v1, runoff-v1 and erosion-v1 within 1e-12 and check one
+sand crater before and after impact. Require `PHYSZ_CLOTH_PASS 90 steps` and
+`PHYSZ_SURFACE_PASS water soil sand` in the Godot log.
+
+Unity and Godot return faces with clockwise fronts. Unity vertices use the
+reflected basis. The Unreal headers convert to centimetres and pass outside
+Unreal only.

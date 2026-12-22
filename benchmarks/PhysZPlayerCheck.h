@@ -4,15 +4,109 @@
 #include <algorithm>
 #include <limits>
 #include "PhysZBag.h"
+#include "PhysZCloth.h"
 #include "PhysZSchedule.h"
+#include "PhysZShot.h"
+#include "PhysZSurfaces.h"
 #include "PhysZFixture.h"
 #include <cmath>
 
 
 #define PHYSZ_REQUIRE(expr) do { if (!(expr)) return __LINE__; } while (false)
+inline int PhysZClothCheck()
+{
+    using namespace PhysZ;
+    Cloth cloth;
+    int compared = 0;
+    std::vector<Vector> vertices;
+    std::array<double, 19> summary;
+    const double* cursor = PhysZClothFixture;
+    const double* end = cursor + sizeof(PhysZClothFixture) / sizeof(double);
+    while (cursor < end) {
+        const int kind = static_cast<int>(*cursor++);
+        const auto count = static_cast<size_t>(*cursor++);
+        const double* row = cursor;
+        cursor += count;
+        PHYSZ_REQUIRE(cursor <= end);
+        const auto point = [&](size_t i) { return Centimeters({row[i], row[i+1], row[i+2]}); };
+        if (kind == 0) {
+            ClothPattern p;
+            p.fabric = 2;
+            p.gravityCmPerS2 = 100*row[7];
+            p.thicknessCm = 100*row[8];
+            p.substeps = static_cast<uint32_t>(row[9]);
+            p.flags = static_cast<uint32_t>(row[10]);
+            size_t at = 15;
+            for (int i = 0; i < row[11]; ++i, at += 3) p.verticesCm.push_back(point(at));
+            const auto take = [&](std::vector<uint32_t>& ids, double n) {
+                for (int i = 0; i < n; ++i) ids.push_back(static_cast<uint32_t>(row[at++]));
+            };
+            take(p.triangles, 3*row[12]);
+            take(p.pins, row[13]);
+            take(p.seams, 2*row[14]);
+            PHYSZ_REQUIRE(at == count);
+            PHYSZ_REQUIRE(cloth.Read(vertices, summary) == PHYSZ_INVALID_HANDLE);
+            PHYSZ_REQUIRE(cloth.Open(p) == PHYSZ_OK && cloth.Open(p) == PHYSZ_LIMIT);
+            std::vector<uint32_t> faces;
+            PHYSZ_REQUIRE(cloth.Triangles(faces) == PHYSZ_OK && faces.size() == p.triangles.size());
+        } else if (kind == 1) {
+            ClothPose p;
+            p.hasWind = row[0] != 0;
+            p.windCmPerS = point(1);
+            p.hasSphere = row[4] != 0;
+            p.sphereCm = point(5);
+            p.sphereRadiusCm = 100*row[8];
+            p.rainKg = row[9];
+            p.heatJ = row[10];
+            for (size_t i = 11; i < count; i += 3) p.pinsCm.push_back(point(i));
+            PHYSZ_REQUIRE(cloth.Stage(p) == PHYSZ_OK);
+            PHYSZ_REQUIRE(cloth.Step(1) == PHYSZ_STEP && cloth.Step(1./60) == PHYSZ_OK);
+        } else if (kind == 2) {
+            PHYSZ_REQUIRE(cloth.Read(vertices, summary) == PHYSZ_OK);
+            for (size_t i = 0; i < count; ++i) PHYSZ_REQUIRE(std::abs(summary[i] - row[i]) < 1e-9);
+            ++compared;
+        } else {
+            PHYSZ_REQUIRE(cloth.Read(vertices, summary) == PHYSZ_OK && 3*vertices.size() == count);
+            for (size_t i = 0; i < vertices.size(); ++i) {
+                const auto expected = point(3*i);
+                PHYSZ_REQUIRE(std::abs(vertices[i].x - expected.x) < 1e-7);
+                PHYSZ_REQUIRE(std::abs(vertices[i].y - expected.y) < 1e-7);
+                PHYSZ_REQUIRE(std::abs(vertices[i].z - expected.z) < 1e-7);
+            }
+            ++compared;
+        }
+    }
+    PHYSZ_REQUIRE(compared == 6 && cloth.Close() == PHYSZ_OK && cloth.Step(1./60) == PHYSZ_INVALID_HANDLE);
+    const auto surface = [](PhysZStatus (*solve)(const std::vector<double>&, std::vector<double>&),
+        const double* row, size_t inputs, const std::vector<size_t>& picked) {
+        std::vector<double> out;
+        if (solve({row, row + inputs - 1}, out) == PHYSZ_OK || !out.empty()) return false;
+        if (solve({row, row + inputs}, out) != PHYSZ_OK) return false;
+        for (size_t i = 0; i < picked.size(); ++i)
+            if (!(std::abs(out.at(picked[i]) - row[inputs + i]) < 1e-12)) return false;
+        return true;
+    };
+    PHYSZ_REQUIRE(surface(Waves, PhysZ_waves, 11, {5,6,7,8,9,10}));
+    PHYSZ_REQUIRE(surface(Ripple, PhysZ_ripple, 9, {0,1,2,3}));
+    PHYSZ_REQUIRE(surface(Runoff, PhysZ_runoff, 17, {0,5,8}));
+    PHYSZ_REQUIRE(surface(Erosion, PhysZ_erosion, 20, {7,8,9,10,11}));
+    SphereShot shot;
+    ShotState state;
+    double depth = 0, offset = 1;
+    PHYSZ_REQUIRE(shot.Open({8, 0, 0.25, 0.125, 2, 0.5, 1, 1, 0, 14}) == PHYSZ_OK);
+    PHYSZ_REQUIRE(shot.SandDepth(200, depth) == PHYSZ_OK && std::abs(depth - 4) < 1e-12);
+    PHYSZ_REQUIRE(shot.SandOffset(depth, {0,350,0}, offset) == PHYSZ_OK && offset == 0);
+    PHYSZ_REQUIRE(shot.Advance(121, state) == PHYSZ_LIMIT && shot.Advance(90, state) == PHYSZ_OK);
+    PHYSZ_REQUIRE(std::abs(state.firstContactYCm - 350) < 1e-7 && std::abs(state.bottomCm.y - 493.75) < 1e-7 && state.impacts == 1);
+    PHYSZ_REQUIRE(shot.SandOffset(depth, {0,350,0}, offset) == PHYSZ_OK && offset < -3);
+    PHYSZ_REQUIRE(shot.Close() == PHYSZ_OK && shot.Advance(0, state) == PHYSZ_INVALID_HANDLE);
+    return 0;
+}
+
 inline int PhysZPlayerCheck()
 {
     using namespace PhysZ;
+    if (const int failure = PhysZClothCheck()) return failure;
     const double* cursor = PhysZContactFixture;
     const double* end = cursor + sizeof(PhysZContactFixture) / sizeof(double);
     for (int i = 0; i < 80; ++i) {

@@ -815,6 +815,60 @@ static void check_motion_split(void) {
     for(int i=0;i<2;i++) assert(physz_v1_motion_destroy(h[i])==PHYSZ_OK);
 }
 
+static void near(const double *a, const double *b, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++) assert(fabs(a[i] - b[i]) < 1e-9);
+}
+
+static void cloth_world(void)
+{
+    static char line[65536];
+    static double row[4096], out[4096];
+    double summary[19];
+    uint32_t faces[3];
+    unsigned vertices = 0, checked = 0;
+    PhysZHandle id = 0;
+    FILE *file = fopen("benchmarks/fixtures/cloth-world-v1.txt", "r");
+    assert(file);
+    while (fgets(line, sizeof line, file)) {
+        char kind[16];
+        int used;
+        uint32_t n = 0;
+        assert(sscanf(line, "%15s%n", kind, &used) == 1);
+        for (char *p = line + used, *end;; p = end) {
+            const double value = strtod(p, &end);
+            if (end == p) break;
+            assert(n < 4096);
+            row[n++] = value;
+        }
+        if (!strcmp(kind, "pattern")) {
+            double fabric[7];
+            assert(physz_v1_cloth_fabric(2, fabric) == PHYSZ_OK);
+            assert(physz_v1_cloth_fabric(4, fabric) == PHYSZ_PRESET);
+            assert(!memcmp(fabric, row, sizeof fabric));
+            assert(physz_v1_cloth_create(row, n - 1, &id) == PHYSZ_PRESET && !id);
+            assert(physz_v1_cloth_create(row, n, &id) == PHYSZ_OK && id);
+            vertices = (unsigned)row[11];
+            assert(physz_v1_cloth_triangles(id, faces, 3) == PHYSZ_SHORT_BUFFER);
+        } else if (!strcmp(kind, "pose")) {
+            assert(physz_v1_cloth_stage(id, row, n - 1) == PHYSZ_PRESET);
+            assert(physz_v1_cloth_stage(id, row, n) == PHYSZ_OK);
+            assert(physz_v1_cloth_step(id, 1) == PHYSZ_STEP);
+            assert(physz_v1_cloth_step(id, 1. / 60) == PHYSZ_OK);
+        } else {
+            assert(physz_v1_cloth_read(id, out, 3, summary) == PHYSZ_SHORT_BUFFER);
+            assert(physz_v1_cloth_read(id, out, 4096, summary) == PHYSZ_OK);
+            if (!strcmp(kind, "summary")) near(summary, row, 19);
+            else near(out, row, 3 * vertices);
+            checked++;
+        }
+    }
+    assert(checked == 6);
+    fclose(file);
+    assert(physz_v1_cloth_destroy(id) == PHYSZ_OK);
+    assert(physz_v1_cloth_step(id, 1. / 60) == PHYSZ_INVALID_HANDLE);
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--mixed")) {
         double input[1620], expected;
@@ -1804,6 +1858,7 @@ int main(int argc, char **argv) {
     assert(physz_negotiate(1, 2, &abi) == PHYSZ_OK && abi == PHYSZ_ABI_V1);
     pipeline_rows();
     contact_heat();
+    cloth_world();
     FILE *file = fopen("benchmarks/fixtures/world.json", "rb");
     assert(file);
     uint8_t data[4096];

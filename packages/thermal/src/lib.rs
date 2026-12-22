@@ -1,4 +1,5 @@
 //! Thermal pair evolution and control-volume entropy diagnostics.
+pub mod cloth;
 pub mod preset;
 use physz_core::tick_seconds;
 use std::num::NonZeroU32;

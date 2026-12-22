@@ -20,6 +20,15 @@ cp benchmarks/UnrealPlayer.cpp "$private/PhysZ.cpp"
     echo 'static constexpr double PhysZContactFixture[] = {'
     bun benchmarks/mixed.ts | tr ' ' ',' | sed 's/$/,/'
     echo '};'
+    # Kind, value count, values. 0 pattern, 1 pose, 2 summary, 3 positions.
+    echo 'static constexpr double PhysZClothFixture[] = {'
+    awk '{k = index("patt pose summ posi", substr($1,1,4)); printf "%d,%d,", (k-1)/5, NF-1; for(i=2;i<=NF;i++) printf "%s,", $i; print ""}' benchmarks/fixtures/cloth-world-v1.txt
+    echo '};'
+    for name in waves ripple runoff erosion; do
+        echo "static constexpr double PhysZ_${name}[] = {"
+        head -1 "benchmarks/fixtures/$name-v1.txt" | tr -s ' ' ','
+        echo '};'
+    done
 } > "$private/PhysZFixture.h"
 clang++ -std=c++17 -DNDEBUG -I"$private" -Wall -Wextra -Werror -Idist/PhysZ/Source/PhysZ/Public -Idist/PhysZ/ThirdParty \
     benchmarks/unreal.cpp dist/PhysZ/ThirdParty/libphysz_native.a -framework Security -framework CoreFoundation -o dist/unreal-check

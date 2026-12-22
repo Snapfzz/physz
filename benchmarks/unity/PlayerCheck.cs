@@ -22,6 +22,91 @@ public static class PlayerCheck
         return Open(next).Sample(row[12], row[13], row[14], row[15]);
     }
 
+    static double[] Numbers(string line) => Array.ConvertAll(
+        line.Split(new[] {' '}, StringSplitOptions.RemoveEmptyEntries),
+        s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
+
+    static string[] Lines(string name) => Resources.Load<TextAsset>(name).text.Trim().Split('\n');
+
+    static double[] Slice(double[] row, int from, int to)
+    {
+        var part = new double[to - from];
+        Array.Copy(row, from, part, 0, part.Length);
+        return part;
+    }
+
+    static void CheckCloth()
+    {
+        ClothWorld cloth = null;
+        int compared = 0;
+        foreach (var line in Lines("cloth-world-v1"))
+        {
+            int cut = line.IndexOf(' ');
+            var row = Numbers(line.Substring(cut));
+            switch (line.Substring(0, cut))
+            {
+                case "pattern":
+                    int ids = 15 + 3 * (int)row[11], pins = ids + 3 * (int)row[12], seams = pins + (int)row[13];
+                    int[] Ids(int from, int to) => Array.ConvertAll(Slice(row, from, to), x => (int)x);
+                    var pattern = ClothWorld.Pattern(Fabric.Denim, row[7], row[8], (int)row[9], (ClothOptions)(uint)row[10],
+                        Slice(row, 15, ids), Ids(ids, pins), Ids(pins, seams), Ids(seams, row.Length));
+                    for (int i = 0; i < row.Length; i++) Require(pattern[i] == row[i]);
+                    try { new ClothWorld(Slice(row, 0, row.Length - 1)); Require(false); }
+                    catch (InvalidOperationException) {}
+                    cloth = new ClothWorld(pattern);
+                    Require(cloth.Triangles.Length == pins - ids);
+                    break;
+                case "pose":
+                    cloth.Stage(Slice(row, 11, row.Length), Slice(row, 1, 4),
+                        row[4] == 0 ? null : Slice(row, 5, 9), row[9], row[10]);
+                    cloth.Step(1.0 / 60);
+                    break;
+                case "summary":
+                    var state = cloth.Read();
+                    Require(Math.Abs(state.DryKg - row[0]) < 1e-12 && Math.Abs(state.RetainedKg - row[1]) < 1e-9);
+                    Require(Math.Abs(state.MaxStrain - row[7]) < 1e-9 && Math.Abs(state.SeamGapM - row[9]) < 1e-9);
+                    Require(Math.Abs(state.OverlapSeconds - row[18]) < 1e-9);
+                    compared++;
+                    break;
+                case "positions":
+                    for (int i = 0; i < row.Length; i++) Require(Math.Abs(cloth.Positions[i] - row[i]) < 1e-9);
+                    var vertices = new Vector3[row.Length / 3];
+                    cloth.CopyVertices(vertices);
+                    Require(vertices[20] == new Vector3((float)row[60], (float)row[61], -(float)row[62]));
+                    compared++;
+                    break;
+            }
+        }
+        Require(compared == 6);
+        cloth.Dispose();
+        try { cloth.Step(1.0 / 60); Require(false); }
+        catch (ObjectDisposedException) {}
+    }
+
+    static void CheckSurface(string name, Func<double[], double[]> solve, int inputs, params int[] picked)
+    {
+        var row = Numbers(Lines(name)[0]);
+        var output = solve(Slice(row, 0, inputs));
+        for (int i = 0; i < picked.Length; i++)
+            Require(Math.Abs(output[picked[i]] - row[inputs + i]) < 1e-12);
+        try { solve(Slice(row, 0, inputs - 1)); Require(false); }
+        catch (ArgumentException) {}
+    }
+
+    static void CheckSurfaces()
+    {
+        CheckSurface("waves-v1", Surfaces.Waves, 11, 5, 6, 7, 8, 9, 10);
+        CheckSurface("ripple-v1", Surfaces.Ripple, 9, 0, 1, 2, 3);
+        CheckSurface("runoff-v1", Surfaces.Runoff, 17, 0, 5, 8);
+        CheckSurface("erosion-v1", Surfaces.Erosion, 20, 7, 8, 9, 10, 11);
+        using (var shot = new SphereShot(8, 0, 0.25, 0.125, 2, 0.5, 1, 1, 0, 14))
+        {
+            Require(shot.SandDepth(200) == 0.04 && shot.SandOffset(0.04, 3.5, 0) == 0);
+            Require(Math.Abs(shot.Advance(90).FirstContactXM - 3.5) < 1e-9);
+            Require(shot.SandOffset(0.04, 3.5, 0) < -0.03);
+        }
+    }
+
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     static WeakReference CheckFrame(double[] row, out double[] samples, out double[] expected)
     {
@@ -46,6 +131,8 @@ public static class PlayerCheck
     {
         try
         {
+            CheckCloth();
+            CheckSurfaces();
             var networks = Resources.Load<TextAsset>("mixed").text.Trim().Split('\n');
             Require(networks.Length == 80);
             foreach (var network in networks)
@@ -136,7 +223,7 @@ public static class PlayerCheck
                 try { bag.Advance(0); Require(false); }
                 catch (ObjectDisposedException) {}
             }
-            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload 80 contacts");
+            Debug.Log("PHYSZ_PLAYER_PASS 100 worlds 30000 steps 2 bags schedule field-v1 reload 80 contacts cloth water soil sand");
             Application.Quit(0);
         }
         catch (Exception error)

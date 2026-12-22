@@ -94,7 +94,8 @@ fn prediction_v1() {
     }
 }
 
-fn norm(vector: [f64; 3]) -> Option<f64> {
+/// Scaled and compensated length. None if it overflows.
+pub fn norm(vector: [f64; 3]) -> Option<f64> {
     if !vector.iter().all(|x| x.is_finite()) {
         return None;
     }

@@ -3,6 +3,7 @@ import {
 	apply_energy,
 	arrivals,
 	bed_floor,
+	ClothWorld,
 	CommandTimeline,
 	canopy_shares,
 	canopy_stem,
@@ -204,6 +205,14 @@ export const clothExposure: (row: Float64Array) => Float64Array =
 	cloth_exposure;
 export const clothMoisture: (row: Float64Array) => Float64Array =
 	cloth_moisture;
+export const createClothWorld: (pattern: Float64Array) => {
+	stage(pose: Float64Array): void;
+	step(seconds: number): void;
+	positions(): Float64Array;
+	triangles(): Uint32Array;
+	summary(): Float64Array;
+	free(): void;
+} = ClothWorld.create;
 export const clothPredict: (row: Float64Array) => Float64Array = cloth_predict;
 export const clothReach: (row: Float64Array) => Float64Array = cloth_reach;
 export const clothVelocity: (row: Float64Array) => Float64Array =

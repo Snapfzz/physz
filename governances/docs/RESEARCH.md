@@ -2953,3 +2953,21 @@ On each backend water@2 minus water@1 reached −0.100669474 °C at tick
 152 and +0.000193506 kg at tick 276 by maximum absolute difference.
 Replaying old traces with the candidate would change their values.
 Keep explicit profile selection and the existing LAB-1 failure.
+
+## 2026-12-22 · F47–F53/F103 · Cloth world in Rust
+
+The complete solver moved from TypeScript to
+[cloth.rs](../../packages/thermal/src/cloth.rs) with the same operation order.
+No equation, constant or revision number changed. On gumpbox-dev the WASM build
+and the TypeScript solver at 806761e gave byte-equal JSON for 28 scenarios:
+four fabrics as cape and panel, with default, surface-projected and
+self-measured contacts, a free drop, a crumpled sheet and both pinned sweeps.
+Inputs included wind, rain, heat, moving pins, a growing sphere and replaced
+commands. That comparison was a one-time migration check. The repository keeps
+[90 ticks of a wet denim cape](../../benchmarks/fixtures/cloth-world-v1.txt).
+WASM must match it exactly. Native hosts allow 1e-9 because the macOS libm
+rounds `hypot` differently from WASM. After 90 ticks positions differed by
+about 1e-15 m.
+
+This entry records ownership and parity. It adds no physical validation.
+Stretch, drape and contact still lack independent fabric measurements.

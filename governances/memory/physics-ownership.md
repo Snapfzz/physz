@@ -86,3 +86,12 @@ the command. A disconnected pair stayed at 350 and 250 K while replay
 advanced it as connected. Record the validated primitive values after
 successful enqueue. Exercise changing getters and compare the first
 replayed tick in both SDK builds.
+
+## 2026-12-22 · Fail after the solver has already advanced
+
+The first contact and heat check failed inside the thermal solver, so its
+private handle never moved. That result said nothing about a later provider
+failing. In that case the published frame stays at tick 2 and the private
+handle reaches tick 3. Inject the fault downstream of the solver, read the
+private tick, then rebuild from the recording. Compare the frames after
+recovery as well as the frame before the fault.

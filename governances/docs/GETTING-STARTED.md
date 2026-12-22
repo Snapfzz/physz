@@ -133,6 +133,33 @@ The stage distinguishes command routing (`routing`), provider execution (`update
 A listener error alone leaves the world runnable. If a later tick fails in
 the same advance, inspect `AggregateError.errors` in chronological order.
 
+## Drive heat transfer from contact
+
+After building the SDK, run this TypeScript example from the workspace root. Two spheres of radius 0.5 m touch at a centre distance of 1 m. Each command supplies both centres and radii. The thermal link uses the current tick’s observation.
+
+```ts
+import { readFileSync } from "node:fs";
+import { initialize } from "./dist/sdk/runtime.js";
+import { createApplication, sphereContact, thermal } from "./dist/sdk/systems.js";
+
+const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
+const app = createApplication(60, [
+  sphereContact("pair"),
+  thermal(await initialize(), json, { provider: "pair", link: "ab" }),
+]);
+try {
+  for (const [i, x] of [2, 1, 0.9, 1.1, 1, 2].entries()) {
+    app.enqueue({ tick: i + 1, target: "pair", value: [0, 0, 0, 0.5, x, 0, 0, 0.5] });
+    const { tick, state } = app.step();
+    console.log(tick, state.pair, state.thermal);
+  }
+} finally {
+  app.dispose();
+}
+```
+
+The hot body stays at 350 K on tick one, cools on ticks two and three, holds on tick four and cools again on tick five. The queries sample prescribed positions. They do not resolve impulses or detect motion between samples. Supply a boolean provider in the loads phase under the same ID to use observations instead. Change its revision to distinguish recordings. Omit the third argument to `thermal` to control contact manually.
+
 ## Observe an elevation crossing
 
 Use the same physical state for several questions. The storage provider consumes one interval total per tick. With no command or incomplete forcing it faults at the last valid tick. Use the clock-free assessment API for incomplete historical evidence.

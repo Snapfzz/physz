@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { contactTrace } from "./contact-heat.ts";
 import { guidedTrace } from "./guided-scene.ts";
 
 const host = process.env.PLAYWRIGHT_HOST;
@@ -9,12 +10,18 @@ if (!host) throw Error("Set PLAYWRIGHT_HOST to an installed Playwright host");
 const playwright = createRequire(resolve(host, "package.json"))("playwright");
 const files = new Map<string, string>();
 const guided = await Bun.build({
-	entrypoints: ["benchmarks/guided-scene.ts"],
+	entrypoints: ["benchmarks/guided-scene.ts", "benchmarks/contact-heat.ts"],
 	target: "browser",
 	minify: true,
 });
 if (!guided.success) throw new AggregateError(guided.logs);
 files.set("/guided.js", await guided.outputs[0].text());
+files.set("/contact-heat.js", await guided.outputs[1].text());
+const json = readFileSync("benchmarks/fixtures/world.json", "utf8");
+const rows = readFileSync("benchmarks/fixtures/contact-heat-v1.txt", "utf8");
+// Match the browser transport, which drops null prototypes.
+const headless = structuredClone(await contactTrace(json, rows, 0));
+assert.equal(headless.length, 6);
 const expected = guidedTrace();
 assert.equal(expected.length, 240 * (43 + 15));
 assert.ok(expected.every(Number.isFinite));
@@ -53,6 +60,21 @@ try {
 			});
 			assert.deepEqual(trace, expected);
 			if (engine === "chromium") {
+				for (const fps of [30, 60, 120]) {
+					const actual = await page.evaluate(
+						async ([json, rows, fps]: [string, string, number]) => {
+							const path = "/contact-heat.js";
+							return (await import(path)).contactTrace(json, rows, fps);
+						},
+						[json, rows, fps],
+					);
+					assert.deepEqual(actual, headless);
+					console.log(
+						"Contact and heat matched headless at",
+						fps,
+						"render frames/s",
+					);
+				}
 				const samples: number[][] = await page.evaluate(async () => {
 					const path = "/guided.js";
 					return (await import(path)).guidedPixels();

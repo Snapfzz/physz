@@ -122,3 +122,28 @@ fn bounded_inputs_fail_before_stepping() {
     world.reset();
     world.enqueue(1., "ab", "contact", 0.).unwrap();
 }
+
+#[test]
+fn sphere_contact_drives_heat_on_the_same_tick() {
+    let rows = include_str!("../../../benchmarks/fixtures/contact-heat-v1.txt");
+    let mut world = ThermalWorld::create(WORLD, 0).unwrap();
+    for (i, row) in rows.lines().enumerate() {
+        let [x, expected, hot, cold]: [f64; 4] = row
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap();
+        let pair = [0., 0., 0., 0.5, x, 0., 0., 0.5];
+        let pairs = physz_core::spatial::overlaps(&pair, 1).unwrap();
+        let contact = f64::from(!pairs.is_empty());
+        assert_eq!(contact, expected);
+        world
+            .enqueue((i + 1) as f64, "ab", "contact", contact)
+            .unwrap();
+        world.step().unwrap();
+        let state = world.temperatures();
+        assert!((state[0] - hot).abs() < 1e-10 && (state[1] - cold).abs() < 1e-10);
+    }
+    assert_eq!(world.tick(), 6.);
+}

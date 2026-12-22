@@ -7,6 +7,83 @@
 #include <string.h>
 #include <pthread.h>
 
+struct ContactRow { double x, hot, cold; unsigned touching; };
+struct ContactFrame { uint64_t tick; double temperature[2]; uint32_t touching, events; };
+typedef uint32_t (*ContactProvider)(const struct ContactRow *row);
+
+static uint32_t sphere_contact(const struct ContactRow *row) {
+    double spheres[] = {0, 0, 0, 0.5, row->x, 0, 0, 0.5};
+    uint32_t pair[2], written;
+    assert(physz_v1_sphere_pairs(spheres, 8, 1, pair, 2, &written) == PHYSZ_OK);
+    return written / 2;
+}
+
+static uint32_t recorded_contact(const struct ContactRow *row) { return row->touching; }
+
+/* Stage every provider on a copy. Commit the timeline before publishing it. */
+static PhysZStatus contact_tick(PhysZHandle timeline, const struct ContactRow *rows,
+    ContactProvider contact, double conductance, int fail_last, struct ContactFrame *frame) {
+    enum { HEAT, CONTACT, LAST };
+    const uint8_t graph[] = {1, 0, 1, 0, 0, 0, 0, 0, 4, 1, 0, 0};
+    uint32_t order[3], due[1], count;
+    assert(physz_v1_schedule(3, graph, sizeof graph, order, 3) == PHYSZ_OK);
+    assert(order[0] == CONTACT && order[1] == HEAT && order[2] == LAST);
+    assert(physz_v1_timeline_due(timeline, due, 1, &count) == PHYSZ_OK && count == 1);
+    struct ContactFrame next = *frame;
+    next.tick++;
+    for (int i = 0; i < 3; i++) {
+        if (order[i] == CONTACT) {
+            next.touching = contact(rows + due[0]);
+            next.events += !frame->tick || next.touching != frame->touching;
+        } else if (order[i] == HEAT) {
+            double *t = next.temperature;
+            PhysZStatus status = physz_v1_thermal_pair(t[0], t[1], 100, 100,
+                next.touching ? conductance : 0, 60, t);
+            if (status != PHYSZ_OK) return status;
+        } else if (fail_last) return PHYSZ_INTERNAL;
+    }
+    PhysZStatus status = physz_v1_timeline_commit(timeline, next.tick, count);
+    if (status == PHYSZ_OK) *frame = next;
+    return status;
+}
+
+static void contact_heat(void) {
+    FILE *file = fopen("benchmarks/fixtures/contact-heat-v1.txt", "r");
+    assert(file);
+    struct ContactRow rows[6];
+    for (int i = 0; i < 6; i++)
+        assert(fscanf(file, "%lf %u %lf %lf", &rows[i].x, &rows[i].touching,
+                      &rows[i].hot, &rows[i].cold) == 4);
+    assert(fscanf(file, " %*c") == EOF);
+    fclose(file);
+    const ContactProvider providers[] = {sphere_contact, recorded_contact};
+    struct ContactFrame trace[2][6];
+    for (int p = 0; p < 2; p++) {
+        PhysZHandle timeline;
+        assert(physz_v1_timeline_create(&timeline) == PHYSZ_OK);
+        for (uint64_t tick = 1; tick <= 6; tick++)
+            assert(physz_v1_timeline_enqueue(timeline, tick) == PHYSZ_OK);
+        struct ContactFrame frame = {0, {350, 250}, 0, 0};
+        for (int i = 0; i < 6; i++) {
+            const struct ContactFrame before = frame;
+            if (rows[i].touching)
+                assert(contact_tick(timeline, rows, providers[p], INFINITY, 0, &frame) != PHYSZ_OK);
+            assert(!memcmp(&frame, &before, sizeof frame));
+            assert(contact_tick(timeline, rows, providers[p], 10, 1, &frame) == PHYSZ_INTERNAL);
+            assert(!memcmp(&frame, &before, sizeof frame));
+            assert(contact_tick(timeline, rows, providers[p], 10, 0, &frame) == PHYSZ_OK);
+            assert(frame.tick == (uint64_t)i + 1 && frame.touching == rows[i].touching);
+            assert(fabs(frame.temperature[0] - rows[i].hot) < 1e-10);
+            assert(fabs(frame.temperature[1] - rows[i].cold) < 1e-10);
+            trace[p][i] = frame;
+        }
+        assert(frame.events == 5);
+        assert(physz_v1_timeline_destroy(timeline) == PHYSZ_OK);
+    }
+    assert(!memcmp(trace[0], trace[1], sizeof trace[0]));
+    puts("Native contact and heat: 2 providers, 18 rejected ticks recovered");
+}
+
 static void *foreign_thread(void *handle) {
     assert(physz_v1_step(*(PhysZHandle *)handle) == PHYSZ_INVALID_HANDLE);
     return NULL;
@@ -1672,6 +1749,7 @@ int main(int argc, char **argv) {
     assert(physz_negotiate(2, 3, &abi) == PHYSZ_VERSION && abi == 0);
     assert(physz_negotiate(1, 1, NULL) == PHYSZ_POINTER);
     assert(physz_negotiate(1, 2, &abi) == PHYSZ_OK && abi == PHYSZ_ABI_V1);
+    contact_heat();
     FILE *file = fopen("benchmarks/fixtures/world.json", "rb");
     assert(file);
     uint8_t data[4096];

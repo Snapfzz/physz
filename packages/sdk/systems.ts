@@ -1,6 +1,7 @@
 import { createApplication, type Plugin, type Value } from "./application.js";
+import { decodeWorldPreset } from "./preset.js";
 import type { initialize } from "./runtime.js";
-import { validPadding, validSand } from "./shared.js";
+import { spherePairs, validPadding, validSand } from "./shared.js";
 
 export * from "./application.js";
 
@@ -84,12 +85,47 @@ export function tuple(value: Value, n: number): number[] {
 	return value;
 }
 
-export function thermal(sdk: Pick<SDK, "create">, json: string): Plugin {
+/** Supply one pair of XYZR samples in metres per tick. */
+export function sphereContact(id: string): Plugin {
+	return {
+		id,
+		revision: "sphere-contact@1",
+		phase: "loads",
+		config: null,
+		create: () => ({
+			initial: null,
+			update({ commands }) {
+				if (commands.length !== 1) throw TypeError("Expected one sphere pair");
+				return (
+					spherePairs(new Float64Array(tuple(commands[0], 8)), 1).length !== 0
+				);
+			},
+		}),
+	};
+}
+
+export function thermal(
+	sdk: Pick<SDK, "create">,
+	json: string,
+	contact?: { provider: string; link: string },
+): Plugin {
+	const binding =
+		contact === undefined
+			? undefined
+			: { provider: contact.provider, link: contact.link };
+	if (
+		binding &&
+		(typeof binding.provider !== "string" ||
+			!binding.provider.trim() ||
+			!decodeWorldPreset(json).links.some((l) => l.id === binding.link))
+	)
+		throw TypeError("Invalid thermal contact binding");
 	return {
 		id: "thermal",
 		phase: "integration",
-		revision: "1",
-		config: json,
+		revision: binding ? "2" : "1",
+		requires: binding ? [binding.provider] : [],
+		config: binding ? { json, ...binding } : json,
 		create(hz) {
 			if (JSON.parse(json).hz !== hz) throw Error("Thermal clock mismatch");
 			const world = sdk.create(json);
@@ -97,7 +133,18 @@ export function thermal(sdk: Pick<SDK, "create">, json: string): Plugin {
 			return {
 				initial: read(),
 				dispose: world.dispose,
-				update({ commands, tick, emit }) {
+				update({ commands, tick, emit, input, previous }) {
+					if (binding) {
+						const { provider, link } = binding;
+						const value = input(provider);
+						if (typeof value !== "boolean")
+							throw TypeError("Expected boolean contact");
+						if (tick === 1 || previous[provider] !== value) {
+							const change = { kind: "contact", link, value } as const;
+							world.enqueue({ tick, ...change });
+							emit(change);
+						}
+					}
 					for (const c of commands) {
 						if (
 							!c ||
@@ -108,6 +155,8 @@ export function thermal(sdk: Pick<SDK, "create">, json: string): Plugin {
 							!("value" in c)
 						)
 							throw TypeError("Invalid thermal input");
+						if (c.kind === "contact" && c.link === binding?.link)
+							throw TypeError("Contact controlled by provider");
 						if (c.kind === "contact" && typeof c.value === "boolean")
 							world.enqueue({
 								tick,

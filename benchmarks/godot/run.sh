@@ -38,7 +38,7 @@ echo "custom_template/debug=\"$GODOT_TEMPLATE\"" >> "$project/export_presets.cfg
 "$GODOT_EDITOR" --headless --path "$project" --export-release macOS "$out/PhysZCheck.app"
 if [ "$mode" = scene ]; then
     "$out"/PhysZCheck.app/Contents/MacOS/* --fixed-fps 60 -- "$captures" 2>&1 | tee "$out/player.log"
-    [ "$(grep -c "^PHYSZ_SCENE " "$out/player.log")" = 6 ]
+    [ "$(grep -c "^PHYSZ_SCENE " "$out/player.log")" = 12 ]
     exit
 fi
 "$out/PhysZCheck.app/Contents/MacOS/PhysZCheck" --headless --quit-after 60 2>&1 | tee "$out/player.log"

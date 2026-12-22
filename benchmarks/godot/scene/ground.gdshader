@@ -1,8 +1,9 @@
 // Scans blended by the vertex colour: grass, dirt, pebbles, sand. The plot
-// texture holds PhysZ film depth, pore saturation and water surface height.
+// texture holds how wet each solved cell looks and its share of standing water.
 shader_type spatial;
 render_mode diffuse_lambert;
 #include "noise.gdshaderinc"
+#include "rain.gdshaderinc"
 uniform sampler2D grass_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grass_d : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D dirt_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -13,8 +14,8 @@ uniform sampler2D sand_c : source_color, repeat_enable, filter_linear_mipmap_ani
 uniform sampler2D sand_d : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D plot : filter_linear, repeat_disable;
 uniform vec4 plot_rect;
-uniform float plot_drop = 0.;
-uniform float level = -100.;
+// The same two values for the ground around the plot.
+uniform vec2 soak = vec2(0.);
 varying vec3 at;
 varying vec4 blend;
 
@@ -69,18 +70,19 @@ void fragment() {
 	vec2 cell = (at.xz - plot_rect.xy) / plot_rect.zw;
 	vec2 inner = min(cell, 1. - cell) * plot_rect.zw;
 	float inside = smoothstep(0., .12, min(inner.x, inner.y));
-	vec3 soil = texture(plot, cell).rgb * vec3(1., inside, 1.);
+	vec2 wet = mix(soak, texture(plot, cell).rg, inside);
 	float low = 1. - smoothstep(.1, .5, dot(c, vec3(.33))) * .6 - mottles(at.xz * 2.7) * .5;
 	float shore = smoothstep(.09, .0, at.y - level - .03 * mottle(at.xz * 3.));
-	float damp = max(sqrt(clamp(soil.g, 0., 1.)), shore);
-	// Grains stand a few millimetres above the bed the solver sees.
-	float stands = soil.b - (at.y + plot_drop) + .004 * (low - .55);
-	float film = smoothstep(-.001, .0015, stands) * smoothstep(.0002, .001, soil.r) * inside;
+	float damp = max(wet.x, shore);
+	// Turf, sand and the pebble slope let the water through.
+	float film = smoothstep(.35, .95, wet.y * .9 + low * .35) * (1. - .9 * max(blend.r, max(blend.a, blend.b)));
 	c *= mix(1., .4, damp) * mix(1., .6, film);
 	ALBEDO = c;
 	ROUGHNESS = at.y < level ? 1. : mix(mix(.88 + .12 * land.b, .42, .7 * damp), .03, film);
 	SPECULAR = .5;
 	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz);
 	up = normalize(up + vec3(land.x, 0., -land.y) * 1.15 * (1. - film));
+	vec2 pelt = rings(at.xz, foot) * film;
+	up = normalize(up - vec3(pelt.x, 0., pelt.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.)).xyz);
 }

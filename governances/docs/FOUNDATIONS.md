@@ -24,7 +24,9 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 - [x] F48 / F52 · [Take smaller steps](RESEARCH.md#2026-12-22--f48f52--smaller-steps-for-cloth): the peak thread strain of a turning silk skirt falls from 67% to 14%, its 95th percentile from 14% to 3%.
 - [ ] F48 / F52 · Compare thread strain and drape with measured silk. Remove the remaining peak below the waist.
 - [x] F103 / PHOTO-2 · A packaged [Godot yard](../../benchmarks/godot/scene/scene.gd) draws cloth, waves, wet soil, sand and fire under one wind from Rust.
-- [ ] F103 / PHOTO-2 · Draw limbs and splashes there, and the same yard in Unity.
+- [x] F103 / PHOTO-2 · Rain falls on that yard: streaks, splashes, rings, puddles, wet cloth and timber, haze and a quenched fire, each from a Rust kernel.
+- [ ] F103 / PHOTO-2 · Draw limbs there, and the same yard in Unity.
+- [ ] F48 / PHOTO-1 · Take the rain that a cloth catches from its shape and the slant of the rain. The scenes pass the rain on one square metre of level ground.
 - [x] F93 / PHOTO-1 · [Splash rain on wet ground](RESEARCH.md#2026-12-22--f93f105--rain-on-the-fire), wood, stone and the kettle.
 - [ ] F93 / PHOTO-1 · Compare the ring and bead heights on a film with measured drops.
 - [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.

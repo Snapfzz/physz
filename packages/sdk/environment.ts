@@ -10,6 +10,7 @@ import {
 	meltStep,
 	observedElevation,
 	patchStep,
+	plungeRow,
 	pressureWaveBudget,
 	rainDepth,
 	rankQuantiles,
@@ -780,6 +781,75 @@ export function splash(options: {
 		sprayUpMps,
 		spray: rows.map((row) => row.subarray(0, 2)),
 		heights: rows.map((row) => row.subarray(2)),
+	};
+}
+
+/**
+ * One sphere-like stone falling into calm water (20 C). `clearanceM` is the gap
+ * under it at release. Rows run from release to `seconds`. `stone` holds the
+ * height of its centre above the still surface (m) and its upward speed (m/s),
+ * `spray` distance and height (m), airborne while the height is not negative,
+ * and `heights` elevations (m) from the centre to `extentM`. `landedS` is null
+ * if it has not reached the bed. Rebound, swell and spray are estimates.
+ */
+export function plunge(options: {
+	radiusM: number;
+	densityKgM3: number;
+	clearanceM: number;
+	depthM: number;
+	seconds: number;
+	extentM: number;
+	times: number;
+	radii: number;
+	gravityMps2: number;
+}) {
+	const { times, radii } = options;
+	const out = plungeRow(
+		options.radiusM,
+		options.densityKgM3,
+		options.clearanceM,
+		options.depthM,
+		options.gravityMps2,
+		options.seconds,
+		options.extentM,
+		times,
+		radii,
+	);
+	const [
+		speedMps,
+		contactS,
+		froude,
+		pinchM,
+		pinchS,
+		landedS,
+		surfaceJ,
+		cavityM,
+		openedS,
+		reboundM,
+		reboundS,
+		sprayOutMps,
+		sprayUpMps,
+	] = out;
+	const rows = Array.from({ length: times }, (_, i) =>
+		out.subarray(13 + i * (radii + 4), 13 + (i + 1) * (radii + 4)),
+	);
+	return {
+		speedMps,
+		contactS,
+		froude,
+		pinchM,
+		pinchS,
+		landedS: landedS < 0 ? null : landedS,
+		surfaceJ,
+		cavityM,
+		openedS,
+		reboundM,
+		reboundS,
+		sprayOutMps,
+		sprayUpMps,
+		stone: rows.map((row) => row.subarray(0, 2)),
+		spray: rows.map((row) => row.subarray(2, 4)),
+		heights: rows.map((row) => row.subarray(4)),
 	};
 }
 

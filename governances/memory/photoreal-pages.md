@@ -13,5 +13,13 @@ Applies to [surfaces.ts](../../packages/playground/surfaces.ts),
   the first `TICK` before it changes a control.
 - Look at every fabric, camera and window shape. The crater and the silk
   highlight were wrong in views the default capture never opened.
+- A scan's normal map can be stored with either sign. Wrong on the ground, it
+  lights every dent as a bump. Compare one pebble with the sun direction.
+- Average a shadow over the pixel as well as the penumbra. Otherwise distant
+  edges turn into saw teeth.
+- Direct light on cloth must fade as the surface turns edge-on, or folds sparkle.
+- A moving part must sample its texture in its own space. World position makes
+  the grain swim. Set `CARRIED`.
+- One zero normal becomes a black pixel through bloom. Guard `normalize`.
 
 See [ADR-007](../adrs/ADR-007-photorealistic-applications.md) for the goal.

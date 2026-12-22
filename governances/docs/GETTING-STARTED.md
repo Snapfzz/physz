@@ -285,8 +285,8 @@ Select **Sand impact** and run a throw through first contact. The track samples 
 
 Open `dist/world.html` after `bun run playground`. Orbit with the pointer,
 choose a camera and switch the view while paused. The rain input feeds a
-100 m² lake budget and a separate 1 m² cloth exposure. The nine guided
-columns constrain rock entry independently of the lake budget. Cinematic draws the splash of a 2 mm drop at each lake sample
+100 m² lake budget and a separate 1 m² cloth exposure. Drop rocks
+releases two stones above the lake, independently of the lake budget. Cinematic draws the splash of a 2 mm drop at each lake sample
 of the last 0.4 s. Contact shows only the latest tick. Airborne drops, splashes
 on wet ground and the effect of rain on wind waves remain unresolved.
 The counter reports renderer work in all passes, including shadows,
@@ -301,6 +301,7 @@ reflections and repeated instances.
 | Silk sheet | 1,312 cloth vertices, 40 mm apart, and nine moving ties | Smooth interpolation, sheen, hem and cords |
 | Heavy bag | Angle, twist and surface displacement | Leather grain |
 | Rain on the lake | Rain receipts and drop count of the last 0.4 s. Rings, jet and spray path from the Rust splash table | Samples repeat every 3.3 m and stop at 576 splashes per tick. Bead size and count. Falling streaks and overcast light follow the rain input |
+| Falling rocks | Height and speed of two spheres, lake elevation at 256 radii and spray path, solved once in Rust. The bed is the drawn ground | Stone shape and spin, foam, lumps on broken water, drop count and size. [Limits](RESEARCH.md#2026-12-22--f77--stone-into-the-lake) |
 | Steam | Mass lost by the pot per tick, wind. Rust returns speed, width, drift and extinction every 29 mm | Eddies |
 | Flame, smoke | Pot heat, wind. Rust returns height, puffs per second and the same column every 48 mm | Tongues, eddies and colour. [Limits](RESEARCH.md#fire-and-steam-plumes) |
 | Sparks | Speed and drift of the gas | Number, size and path across the plume |

@@ -101,6 +101,12 @@ inline PhysZStatus Splash(const std::vector<double>& input, std::vector<double>&
     const bool sized = input.size() == 6 && input[4] >= 2 && input[4] <= 256 && input[5] >= 2 && input[5] <= 256;
     return SolveSurface(physz_v1_splash, input, sized ? 9 + size_t(input[4]) * (size_t(input[5]) + 2) : 0, out);
 }
+// Stone entry. Thirteen header values, then centre y, speed, spray r, y and elevations per time.
+inline PhysZStatus Plunge(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = input.size() == 9 && input[7] >= 2 && input[7] <= 1024 && input[8] >= 2 && input[8] <= 256;
+    return SolveSurface(physz_v1_plunge, input, sized ? 13 + size_t(input[7]) * (size_t(input[8]) + 4) : 0, out);
+}
 // Exact revision such as loose@1. SI values in the order listed in physz.h.
 inline PhysZStatus Material(const std::string& profile, std::array<double, 4>& out)
 {

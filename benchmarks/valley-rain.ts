@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { BoxGeometry } from "three";
 import { hillside, splash } from "../dist/sdk/environment.js";
 import { rainSplashes, table } from "../packages/playground/splash.ts";
+import { height, shoreM } from "../packages/playground/terrain.ts";
 import { sandSurface } from "../packages/playground/valley.ts";
 import {
 	createValley,
 	hz,
 	type Motion,
 	pattern,
+	plunges,
+	type Rocks,
+	rocks,
 	valleyLake,
 } from "../packages/playground/world.ts";
 
@@ -323,6 +327,40 @@ const [still, blown] = [hang(0), hang(3)];
 console.log("Silk centre x, z in m at 0 and 3 m/s", still, blown);
 assert(Math.hypot(...still) < 0.01);
 assert(blown[0] > 0.01 && blown[1] > 0.05);
+
+// Drop rocks: each stone falls from the air, parts the drawn lake and comes to
+// rest on the drawn ground. Recovery replays the same fall.
+{
+	const calm = { wind: 0, rain: 0, heat: 0 };
+	const lake = createValley();
+	try {
+		assert.equal(lake.step({ ...calm, actions: [] }).frame.state.rocks, null);
+		const seen: Rocks[] = [];
+		for (let tick = 0; tick < 10 * hz; tick++) {
+			const actions = tick ? [] : ["drop"];
+			const { frame } = lake.step({ ...calm, actions });
+			seen.push(frame.state.rocks as Rocks);
+		}
+		for (const [i, { x, z, radiusM, clearanceM }] of rocks.entries()) {
+			const heights = seen.map(({ bodies }) => bodies[i].heightM);
+			const wet = Math.ceil(plunges[i].contactS * hz);
+			assert(heights[0] > clearanceM && heights[0] < clearanceM + radiusM);
+			assert(heights[wet - 3] > radiusM && heights[wet + 3] < radiusM);
+			assert(heights.every((h, k) => !k || h <= heights[k - 1]));
+			const bed = height(x, z) - shoreM + radiusM;
+			assert(Math.abs((heights.at(-1) as number) - bed) < 1e-9);
+			const crest = Math.max(...plunges[i].heights.map((row) => row[128]));
+			assert(crest > 0.01, `No wave 3.5 m from rock ${i}: ${crest} m`);
+			console.log("Rock", i, "rests at", bed, "m, wave at 3.5 m", crest);
+		}
+		lake.step({ ...calm, actions: ["drop"] });
+		const again = createValley(JSON.parse(JSON.stringify(lake.checkpoint())));
+		assert.deepEqual(again.readState(), lake.readState());
+		again.dispose();
+	} finally {
+		lake.dispose();
+	}
+}
 
 const storm = { wind: 1, rain: 60, heat: 3200, actions: [] };
 const continuous = createValley();

@@ -18,10 +18,10 @@
 <div class="dial"><label for="force">Impulse</label><span class="value"><output id="value" aria-live="off">36</output> N·s</span><input id="force" type="range" min="8" max="60" value="36" aria-describedby="value"></div>
 <div class="dial"><label for="height">Height</label><span class="value">low to high</span><input id="height" type="range" min="-148" max="-92" value="-120" aria-label="Strike height, low to high"></div>
 <div class="dial"><label for="offset">Off centre</label><span class="value"><output id="side" aria-live="off">4</output> cm</span><input id="offset" type="range" min="-9" max="9" value="4" aria-describedby="side"></div></div>
-<div class="switches"><label class="switch"><input type="checkbox" checked id="trace">Path</label><label class="switch"><input type="checkbox" checked id="skin">Dent</label><label class="switch"><input type="checkbox" id="slow">Slow motion</label></div>
+<div class="switches"><label class="switch"><input type="checkbox" id="trace">Path</label><label class="switch"><input type="checkbox" checked id="skin">Dent</label><label class="switch"><input type="checkbox" id="slow">Slow motion</label></div>
 </section>
 <aside id="about" class="plate" aria-label="Details" hidden><!-- close -->
-<section><h2>About this scene</h2><p>A heavy bag on a swivel. PhysZ computes its swing, its twist and the local dent at 240 steps per second after a punch of your choice. The bag is a uniform cylinder of 35 or 55 kg. The gym and the glove are drawn by Three.js. The glove only shows the strike you set.</p></section>
+<section><h2>About this scene</h2><p>A heavy bag on a swivel. PhysZ computes its swing, its twist and the local dent at 240 steps per second after a punch of your choice. The bag is a uniform cylinder of 35 or 55 kg. The gym, the glove and the steel ram that carries it are drawn by Three.js. They only show the strike you set.</p></section>
 <section><h2>How to punch</h2><ul>
 <li>Set the impulse and where it lands, then press Punch or the space bar.</li>
 <li>Changing the bag mass resets the bag.</li>

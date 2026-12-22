@@ -54,16 +54,21 @@ export const silkSheet = (scan: Scan) =>
 			roughness: 0.56,
 			anisotropy: 0.85,
 			anisotropyRotation: Math.PI / 2,
-			specularIntensity: 0.9,
-			specularColor: new T.Color(0xff6f72),
-			sheen: 1,
+			specularIntensity: 0.5,
+			specularColor: new T.Color(0xff5a5e),
+			sheen: 0.4,
 			sheenRoughness: 0.42,
 			sheenColor: new T.Color(0x7d1f2c),
 			normalScale: new T.Vector2(0.12, 0.12),
 		},
 		`vec2 inch=vNormalMapUv*.5;vec2 rim=min(inch,extent-inch);
-diffuseColor.rgb*=1.-.35*smoothstep(.006,.0045,min(rim.x,rim.y))*smoothstep(.0,.0015,min(rim.x,rim.y));`,
+float e=min(rim.x,rim.y);
+// Uneven filaments, then a rolled hem with one row of thread.
+diffuseColor.rgb*=.9+.2*mottle(vec2(inch.x*900.,inch.y*14.))*mottle(vec2(inch.x*11.,inch.y*700.)+3.);
+diffuseColor.rgb*=1.-.45*smoothstep(.0125,.0105,e)*smoothstep(.0075,.0105,e);
+diffuseColor.rgb*=1.-.3*smoothstep(.0105,.0095,e);`,
 		0.5,
+		"rumple(vNormalMapUv*.5)",
 	);
 export const hem = (thread: string) => `vec2 inch=vNormalMapUv*.5;
 vec2 rim=min(inch,extent-inch);float e=min(rim.x,rim.y);
@@ -133,20 +138,24 @@ export function drape(
 		group.add(cord, wrap);
 		return { cord, wrap };
 	});
-	const up = new T.Vector3(0, 1, 0);
+	// A brass eyelet holds each cord, set into the hem.
+	const brass = new T.MeshStandardMaterial({
+		color: 0xa98a4a,
+		metalness: 1,
+		roughness: 0.42,
+	});
+	const eyelets = pins.map(() => {
+		const ring = new T.Mesh(new T.TorusGeometry(0.0095, 0.0026, 8, 24), brass);
+		ring.castShadow = true;
+		group.add(ring);
+		return ring;
+	});
+	const up = new T.Vector3(0, 1, 0),
+		ahead = new T.Vector3(0, 0, 1);
 	let ties: T.Vector3[] | undefined;
 	return {
 		mesh: group,
 		update(positions: number[][]) {
-			const at = pins.map((pin) => new T.Vector3(...positions[pin]));
-			ties ??= at.map((p) => new T.Vector3(p.x * gathered, beamM, 0));
-			for (const [i, { cord, wrap }] of cords.entries()) {
-				const line = ties[i].clone().sub(at[i]);
-				cord.position.copy(at[i]).addScaledVector(line, 0.5);
-				cord.scale.y = line.length() + 0.02;
-				cord.quaternion.setFromUnitVectors(up, line.normalize());
-				wrap.position.copy(ties[i]).setY(beamM + 0.055);
-			}
 			for (const { geometry, across, n, start } of panels) {
 				const { position } = geometry.attributes;
 				// Columns first, then rows. Both passes blend four neighbours.
@@ -176,6 +185,32 @@ export function drape(
 					a.add(b.fromBufferAttribute(normal, j)).normalize();
 					normal.setXYZ(i, a.x, a.y, a.z).setXYZ(j, a.x, a.y, a.z);
 				}
+			}
+			const at = pins.map((pin) => new T.Vector3(...positions[pin]));
+			ties ??= at.map((p) => new T.Vector3(p.x * gathered, beamM, 0));
+			for (const [i, { cord, wrap }] of cords.entries()) {
+				// The eyelet sits 11 mm inside the hem, flat in the cloth.
+				const panel = panels.filter((p) => p.start <= pins[i]).at(-1)!;
+				const { position, normal } = panel.geometry.attributes;
+				const from = pins[i] - panel.start,
+					wide = panel.across.length;
+				const k =
+					Math.floor(from / panel.n) * fine * wide + (from % panel.n) * fine;
+				const along = new T.Vector3()
+					.fromBufferAttribute(position, k + wide)
+					.sub(at[i])
+					.setLength(0.011);
+				at[i].add(along);
+				eyelets[i].position.copy(at[i]);
+				eyelets[i].quaternion.setFromUnitVectors(
+					ahead,
+					new T.Vector3().fromBufferAttribute(normal, k),
+				);
+				const line = ties[i].clone().sub(at[i]);
+				cord.position.copy(at[i]).addScaledVector(line, 0.5);
+				cord.scale.y = line.length() + 0.02;
+				cord.quaternion.setFromUnitVectors(up, line.normalize());
+				wrap.position.copy(ties[i]).setY(beamM + 0.055);
 			}
 		},
 	};

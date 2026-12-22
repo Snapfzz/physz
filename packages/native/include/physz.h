@@ -364,6 +364,15 @@ PhysZStatus physz_v1_wetness(const double *input, uint32_t length, double *out, 
    per time: spray distance and height, elevation m per radius. Total 9 plus
    times x (radii + 2). Rebound, swell shape and spray are estimates. */
 PhysZStatus physz_v1_splash(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* One sphere-like stone released above calm water at 20 C. Radius m (0.01..0.5),
+   density (1200..9000), clearance m, water depth m, gravity, duration from
+   release s, extent m, then time (2..1024) and radius counts (2..256). Output
+   contact speed and time, Froude, pinch depth and time, time on the bed (-1 if
+   none), surface energy J, widest cavity m and its time, highest rebound m and
+   its time, spray speed outward and upward m/s. Then per time: centre height m,
+   upward speed m/s, spray distance and height, elevation m per radius. Total 13
+   plus times x (radii + 4). Rebound, swell shape and spray are estimates. */
+PhysZStatus physz_v1_plunge(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Period start and end s, then (kind, value, start, end) rows for one place.
    Rainfall kinds: 0 mm/h, 1 total mm. Output depth mm, NaN with gaps, then used rows. */
 PhysZStatus physz_v1_rainfall(const double *input, uint32_t length, double *out, uint32_t capacity);

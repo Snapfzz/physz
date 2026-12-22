@@ -3236,3 +3236,90 @@ recordings are refused. Use 0878074 to replay them.
 
 Status: experimental, independent review open. Rollback: revert to 0878074.
 Next review: measured silk extension, or a grid that converges.
+
+## 2026-12-22 · F77 · Stone into the lake
+
+Question: what happens when a stone falls from the air into a lake a metre
+deep? The owner pressed Drop rocks and saw no fall, no contact and no waves.
+Owner: `plunge` in [splash.rs](../../packages/core/src/splash.rs). It replaces
+guided columns on the valley page. Status: experimental.
+
+Sources read:
+
+- Aristoff, Truscott, Techet and Bush 2010, The water entry of decelerating
+  spheres, Phys. Fluids 22, 032102,
+  [doi:10.1063/1.3309454](https://doi.org/10.1063/1.3309454), equations 2 and
+  12 to 14 and the trajectories of one-inch spheres. The authors' copy was read.
+- Billa and others 2025, [arXiv 2509.03928](https://arxiv.org/abs/2509.03928),
+  for added mass and drag after the cavity closes. Only a summary of their
+  equation 16 was seen.
+
+Duclaux and others 2007, the origin of the cavity model, was not read. No
+search for corrections was made.
+
+| Part | Basis | Limit |
+|---|---|---|
+| Fall | Gravity only | No air drag or spin |
+| Sinking with open cavity | Added mass 0.25 and drag 0.07 from Aristoff | A smooth sphere, not a rough stone |
+| Cavity walls and pinch | Their closed forms. The pinch is the first depth to close | No splash crown sealing the top |
+| Sinking after the pinch | Added mass 0.5, drag 0.5 | Constant drag |
+| Bed | Inelastic stop at the given depth | No bounce, roll or silt |
+| Energy left to the surface | Closure: work done on the water above the pinch, put into a hemispherical cavity | Not measured |
+| Collapse, rebound, rings | Linear waves in water of finite depth | Real collapse is nonlinear. No breaking, shoaling or reflection |
+| Spray launch | Closure: rim speed at 1.25 radii | No drag, size or count |
+
+Centre depth of a 25.4 mm sphere 60 ms after it enters at 2.17 m/s, against the
+paper. The pinch column is the model alone:
+
+| Density ratio | Model | Seen | Error | Pinch |
+|---:|---:|---:|---:|---:|
+| 7.86 | 141.1 mm | 142 mm | 1% | 69.0 ms |
+| 2.30 | 120.6 mm | 108 mm | 12% | 67.3 ms |
+| 1.14 | 99.3 mm | 84 mm | 18% | 65.3 ms |
+
+Light spheres sink too deep. Stone, at 2.65, lies between the first two rows.
+Nothing was tuned to close the gap. The kernel refuses densities below
+1200 kg/m³ and water shallow enough for the cavity to reach the bed.
+
+For a 0.12 m stone dropped 2.4 m into 1.2 m of water: 6.86 m/s at contact after
+0.70 s, on the bed at 0.88 s, 187 J to the surface, a cavity of 0.39 m and a
+rebound of 0.44 m at 1.31 s. No measured wave from a stone this large has been
+compared.
+
+Checks: six splash tests in Rust. The same
+[173 values](../../benchmarks/fixtures/plunge-v1.txt) in WASM and C.
+[valley-rain.ts](../../benchmarks/valley-rain.ts) follows both stones from the
+air to the drawn ground. The Unity and Godot players and the plain C++ build of
+the Unreal header compile with the new call. Its values were not compared there.
+
+Decision: retain as an optional output. It takes no part in lake storage: the
+rise of the lake from the stones' volume is ignored. Rollback: remove the call.
+Next: a measured wave record from a large stone, and the depth error of light
+spheres.
+
+## 2026-12-22 · F108 · First blind comparison with photographs
+
+Question: can a reader tell our frames from photographs? An AI agent that had not
+worked on the pages received unlabelled frames mixed with photographs of the same
+subjects. It is not a human reviewer, so this does not satisfy PHOTO-7.
+
+Result: it named all ten rendered frames. **The goal is not met.** It pointed at
+hatched and stepped shadows, speckled silk, a lawn like a carpet, stones hanging
+over a slope, a glove without thickness, and guide lines over the scene.
+
+Photographs, from Wikimedia Commons and not stored here: Campfires burning wood
+pits (public domain), Feu de camp 20150802 10722 (CC BY-SA 4.0), Charles James
+red velvet and satin evening gown 1955 (CC0), Punchingbag (CC BY-SA 4.0), Washing
+line 6053908942 and Monday is washing day, geograph 1058444 (CC BY-SA 2.0), GER
+Grainau Eibsee 018 and 033 (CC BY 4.0).
+
+Changed since: shadows widen with distance from the caster and average over a
+pixel, direct light fades at grazing angles on silk, grass is drawn blade by
+blade near the camera, stones rest on the lowest side of a slope, the glove and
+bag were modelled again, and guide lines start off. These are presentation only.
+Chrome in the VM took 9.3 to 10.4 ms a frame on the valley page against 7.8 to
+8.7 before, and about the same on the other three.
+
+Still visible: the straight neckline of the gown, regular sand, generated
+backdrops on the Campfire and Elements pages. The comparison has not been
+repeated. Next: repeat it with a fresh reviewer, then with a person.

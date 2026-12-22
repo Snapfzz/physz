@@ -24,6 +24,44 @@ export async function loadScans<K extends string>(list: Record<K, Load>) {
 	) as Record<K, Loaded>;
 }
 
+// The sun is a disc, so shade starts sharp at the caster and softens with
+// distance. A first pass finds the caster, a second averages the disc it hides.
+// shadow.radius holds the shade width in map units per unit of map depth.
+{
+	const body = T.ShaderChunk.shadowmap_pars_fragment;
+	const from = body.indexOf(
+		"vec2 texelSize",
+		body.indexOf("SHADOWMAP_TYPE_PCF"),
+	);
+	const to = body.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
+	if (from < 0 || to < from) throw Error("Unexpected three.js shadow chunk");
+	T.ShaderChunk.shadowmap_pars_fragment = `${body.slice(0, from)}
+vec2 texel=1./shadowMapSize;
+// One pixel can span many texels of a narrow shadow, so it averages them too.
+vec3 px=.7*dFdx(shadowCoord.xyz),py=.7*dFdy(shadowCoord.xyz);
+px*=min(1.,24.*texel.x/max(length(px.xy),1e-9));py*=min(1.,24.*texel.x/max(length(py.xy),1e-9));
+float spin=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+float reach=max(2.*texel.x,shadowRadius*.1),near=0.,hidden=0.;
+for(int i=0;i<10;i++){
+float a=spin+2.39996*float(i),r=reach*sqrt((float(i)+.5)/10.);
+float z=unpackRGBAToDepth(texture2D(shadowMap,shadowCoord.xy+r*vec2(cos(a),sin(a))+sqrt((float(i)+.5)/10.)*(cos(a)*px.xy+sin(a)*py.xy)));
+float hit=step(z,shadowCoord.z);near+=z*hit;hidden+=hit;}
+if(hidden>0.){
+float wide=clamp(.5*shadowRadius*(shadowCoord.z-near/hidden),1.4*texel.x,reach);
+shadow=0.;
+for(int i=0;i<20;i++){
+float a=spin+2.39996*float(i),r=sqrt((float(i)+.5)/20.);
+vec3 q=shadowCoord.xyz+r*(vec3(wide*cos(a),wide*sin(a),0.)+cos(a)*px+sin(a)*py);
+shadow+=texture2DCompare(shadowMap,q.xy,q.z);}
+shadow/=20.;}
+${body.slice(to)}`;
+}
+/** Fit the shadow of a disc `spread` radians wide. The sun spans 0.0093. */
+export function disc(light: T.DirectionalLight, spread = 0.0093) {
+	const { left, right, near, far } = light.shadow.camera;
+	light.shadow.radius = (spread * (far - near)) / (right - left);
+}
+
 type Photograph = {
 	probe: string;
 	photo: string;
@@ -126,6 +164,15 @@ export const noise = /* glsl */ `
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float mottle(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float mottles(vec2 p){return .55*mottle(p)+.3*mottle(p*2.13+7.)+.15*mottle(p*4.31+3.);}
+// Slope of the small wrinkles and pressed folds a coarse cloth grid leaves out.
+float crumple(vec2 p){
+vec2 q=p+.03*vec2(mottle(p*9.),mottle(p*9.+5.));
+float h=.0011*mottle(q*vec2(17.,9.))+.0006*mottle(q*vec2(31.,23.)+4.);
+vec2 fold=abs(fract(p/vec2(.31,.37)+.27)-.5)*vec2(.31,.37);
+return h+.0007*exp(-fold.x*fold.x/3e-5)+.0007*exp(-fold.y*fold.y/3e-5);}
+vec2 rumple(vec2 p){
+vec2 e=vec2(.002,0.);
+return -vec2(crumple(p+e)-crumple(p-e),crumple(p+e.yx)-crumple(p-e.yx))/(2.*e.x);}
 `;
 // Beer-Lambert absorption over the lit path down and the seen path up, plus
 // caustics from the committed PhysZ slopes: a thin sheet at depth d focuses
@@ -220,7 +267,10 @@ export function scanned(
 			[
 				"project_vertex",
 				`${place[1][1]}
-local=position;facing=normal;origin=modelMatrix[3].xyz*3.7;
+local=position;facing=normal;origin=vec3(0.);
+#ifndef CARRIED
+origin=modelMatrix[3].xyz*3.7;
+#endif
 #ifdef USE_INSTANCING
 origin+=instanceMatrix[3].xyz*3.7;
 #endif`,
@@ -266,6 +316,8 @@ export function sheet(
 	finish = "",
 	/** Share of direct light that passes through to the far side. */
 	thin = 0,
+	/** GLSL vec2: slope of relief below the solved grid, at `inch` metres. */
+	relief = "vec2(0.)",
 ) {
 	const { normal_fragment_maps, roughnessmap_fragment } = T.ShaderChunk;
 	return extend(
@@ -280,18 +332,40 @@ export function sheet(
 		[
 			["common", "@\nattribute vec2 size;varying vec2 extent;"],
 			["begin_vertex", "@\nextent=size;"],
+			[
+				"shadowmap_vertex",
+				// A sheet is lit on both faces. Step off it toward the lamp.
+				T.ShaderChunk.shadowmap_vertex.replace(
+					"vec4 shadowWorldPosition;",
+					`vec4 shadowWorldPosition;
+#if NUM_DIR_LIGHT_SHADOWS > 0
+mat4 lamp=directionalShadowMatrix[0];
+shadowWorldNormal*=-sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[2].z)));
+#endif`,
+				),
+			],
 		],
 		[
-			["common", "@\nvarying vec2 extent;"],
+			["common", `@\nvarying vec2 extent;${noise}`],
 			["map_fragment", `@\n${finish}`],
 			[
 				"normal_fragment_maps",
 				normal_fragment_maps.replace(
 					"mapN.xy *= normalScale;",
-					"mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));mapN.xy*=normalScale;",
+					"mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));mapN.xy*=normalScale;mapN.xy+=" +
+						relief +
+						";",
 				),
 			],
 			["roughnessmap_fragment", roughnessmap_fragment.replace(".g;", ".b;")],
+			[
+				"lights_fragment_begin",
+				// A shadow map cannot resolve cloth the light only grazes.
+				T.ShaderChunk.lights_fragment_begin.replace(
+					"getDirectionalLightInfo( directionalLight, directLight );",
+					"$&directLight.color*=smoothstep(0.,.35,dot(nonPerturbedNormal,directLight.direction));",
+				),
+			],
 			[
 				"lights_fragment_end",
 				thin
@@ -319,7 +393,7 @@ export function groundMaterial(
 		uniforms[name + "D"] = { value: scans[name].detail };
 	}
 	const layer = (name: string, tile: number, weight: string) =>
-		`if(${weight}>.01){scan(${name}C,${name}D,at.xz/${tile.toFixed(2)},c,d);${name === "sand" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.62)*vec3(1.12,1.2,.98);" : name === "pebbles" ? "c*=.78;" : name === "grass" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.8)*vec3(.4,.52,.24);float dry=mottles(at.xz*.23+4.),bush=mix(mottles(at.xz*1.1+2.),.5,smoothstep(.08,.45,foot));c*=mix(vec3(1.),mix(vec3(.6,.66,.56),mix(vec3(1.),vec3(1.24,1.04,.95),smoothstep(.45,.7,dry)),smoothstep(.3,.62,bush)),smoothstep(12.,34.,length(at.xz)));" : ""}float k=pow(${weight}*(.35+min(1.,2.2*dot(c,vec3(.33)))),3.);sumC+=k*c;sumD+=k*d;total+=k;}`;
+		`if(${weight}>.01){scan(${name}C,${name}D,at.xz/${tile.toFixed(2)},c,d);${name === "sand" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.62)*vec3(1.12,1.2,.98);" : name === "pebbles" ? "c*=.78;" : name === "dirt" ? "c*=mix(vec3(1.),vec3(.42,.36,.27)*(.7+.6*mottles(at.xz*1.7)),smoothstep(17.,28.,length(at.xz)));" : name === "grass" ? "c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.8)*vec3(.4,.52,.24);float dry=mottles(at.xz*.23+4.),bush=mix(mottles(at.xz*1.1+2.),.5,smoothstep(.08,.45,foot));c*=mix(vec3(1.),mix(vec3(.6,.66,.56),mix(vec3(1.),vec3(1.24,1.04,.95),smoothstep(.45,.7,dry)),smoothstep(.3,.62,bush)),smoothstep(12.,34.,length(at.xz)));" : ""}float k=pow(${weight}*(.35+min(1.,2.2*dot(c,vec3(.33)))),3.);sumC+=k*c;sumD+=k*d;total+=k;}`;
 	return extend(
 		new T.MeshStandardMaterial({ vertexColors: sandOnly }),
 		"ground" + sandOnly,
@@ -389,7 +463,7 @@ ${
 float burned=step(0.,heat),ash=burned*(1.-smoothstep(.36,.5,r)),soot=burned*(1.-smoothstep(.45,1.25,r));
 c*=1.-.62*soot;
 c=mix(c,mix(vec3(.025),vec3(.24,.23,.22),pow(mottles(at.xz*31.),2.2)),ash);
-glow=max(0.,heat)*smoothstep(.34,.05,r)*smoothstep(.5,.78,.6*mottles(at.xz*42.)+.4*mottles(at.xz*105.+time*.05))*.8;`
+glow=.35*max(0.,heat)*smoothstep(.3,.05,r)*smoothstep(.6,.8,.6*mottles(at.xz*42.)+.4*mottles(at.xz*105.+time*.05))*.8;`
 }
 c*=mix(1.,.4,damp)*mix(1.,.6,film);
 diffuseColor.rgb=c;`,
@@ -401,7 +475,7 @@ diffuseColor.rgb=c;`,
 			[
 				"normal_fragment_maps",
 				`vec3 up=inverseTransformDirection(normal,viewMatrix);
-up=normalize(up+vec3(landD.x,0.,-landD.y)*1.15*(1.-film));
+up=normalize(up+vec3(landD.x,0.,landD.y)*1.15*(1.-film));
 normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 			],
 			[

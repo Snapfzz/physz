@@ -1727,6 +1727,17 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_plunge(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<9>(input, length, out, capacity, physz_core::splash::plunge) }
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_rainfall(
         input: *const f64,
         length: u32,

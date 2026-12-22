@@ -11,11 +11,17 @@ import {
 	flame,
 	forcing,
 	hillside,
+	plunge,
 	steam,
 	windWavesStep,
 } from "@snapfzz/physz/environment.js";
-import { simulateBed } from "./guided-bed.ts";
-export type Bed = { state: number[]; frame: number[] };
+import { height, shoreM } from "./terrain.ts";
+
+/** Ticks since release and each stone's centre above the still lake. */
+export type Rocks = {
+	ticks: number;
+	bodies: { heightM: number; speedMps: number }[];
+};
 export type Pot = { kg: number; c: number };
 export type Motion = {
 	angle: number;
@@ -41,7 +47,6 @@ function ties(tick: number): [number, number, number][] {
 		return [x * drawn, y, z + fold * (1 - drawn)];
 	});
 }
-export const stones = Array.from({ length: 9 }, (_, i) => i === 3 || i === 5);
 export type Input = {
 	wind: number;
 	rain: number;
@@ -49,6 +54,33 @@ export type Input = {
 	actions: string[];
 };
 const physz = await initialize();
+/** Seconds after release in which the lake still shows the stones' waves. */
+export const entryS = 9;
+/** Stones of the rock drop: place, size and gap to the still lake (m). The bed
+ * under each is the ground that the scene draws. */
+export const rocks = [
+	{ x: -1.25, z: -9.9, radiusM: 0.13, clearanceM: 2.5 },
+	{ x: 1.15, z: -9.2, radiusM: 0.095, clearanceM: 1.9 },
+].map((rock) => ({
+	...rock,
+	densityKgM3: 2650,
+	depthM: shoreM - height(rock.x, rock.z),
+}));
+/** Their fall and the waves they leave, solved once in Rust. */
+export const plunges = rocks.map(
+	({ radiusM, densityKgM3, clearanceM, depthM }) =>
+		plunge({
+			radiusM,
+			densityKgM3,
+			clearanceM,
+			depthM,
+			gravityMps2: pattern.gravityMps2,
+			seconds: entryS,
+			extentM: 7,
+			times: entryS * hz + 1,
+			radii: 256,
+		}),
+);
 // The one wind of this valley, off the lake and to the right, along x and z.
 // Cloth, water, smoke, rain and grass all receive it from `forcing`.
 const heading = [0.6, 0.8] as const;
@@ -150,11 +182,6 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 			seconds: 1 / hz,
 		});
 	type Sky = ReturnType<typeof forcing>;
-	const values = [1, 1, 4, 1000, pattern.gravityMps2, 120];
-	for (const stone of stones) {
-		values.push(2, 0, Number(stone));
-		if (Number(stone)) values.push(0.5, 2.5, 0.5, 0.2, 80, 0);
-	}
 
 	let imprint: (x: number, z: number) => number;
 	let body: ReturnType<typeof physz.suspendedBag>;
@@ -206,21 +233,24 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 				}),
 			},
 			{
-				id: "bed",
-				revision: "1",
+				id: "rocks",
+				revision: "plunge-v1",
 				phase: "integration",
-				config: values,
+				config: rocks,
 				create: () => ({
 					initial: null,
 					update({ previous, commands }) {
-						const prior = previous.bed as Bed | null;
+						const prior = previous.rocks as Rocks | null;
 						if (!prior && !commands.length) return null;
-						const state = new Float64Array(
-							prior && !commands.length ? prior.state : values,
-						);
-						simulateBed(state);
-						const frame = simulateBed(state);
-						return { state: Array.from(state), frame: Array.from(frame) };
+						const ticks = commands.length ? 1 : (prior as Rocks).ticks + 1;
+						const row = Math.min(ticks, entryS * hz);
+						return {
+							ticks,
+							bodies: plunges.map(({ stone }) => ({
+								heightM: stone[row][0],
+								speedMps: stone[row][1],
+							})),
+						};
 					},
 				}),
 			},
@@ -300,7 +330,7 @@ export function createValley(saved?: { log: Recording; frame: Frame }) {
 			if (action === "gust") continue;
 			app.enqueue({
 				tick: next,
-				target: action === "drop" ? "bed" : "motion",
+				target: action === "drop" ? "rocks" : "motion",
 				value: action,
 			});
 		}

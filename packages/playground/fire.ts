@@ -99,7 +99,8 @@ vec3 s=vec3(.215,.115,.215);o=(o-vec3(0.,.82,0.))/s;d/=s;
 float a=dot(d,d),b=dot(o,d),k=b*b-a*(dot(o,o)-1.);
 return k<0.||-b-sqrt(k)<0.?1e9:(-b-sqrt(k))/a;}
 // Glow of soot at a temperature, from Wien's law at 610, 550 and 465 nm.
-vec3 glow(float kelvin){return exp(vec3(15.72)-vec3(23587.,26160.,30942.)/kelvin);}
+// A camera's green pixels also see some red, which turns the glow yellow.
+vec3 glow(float kelvin){vec3 c=exp(vec3(15.72)-vec3(23587.,26160.,30942.)/kelvin);return vec3(c.r,c.g*1.35+.09*c.r,c.b+.02*c.g);}
 void main(){
 vec3 o=cameraPosition,d=normalize(at-o);
 vec3 a0=(low-o)/d,b0=(high-o)/d,lo=min(a0,b0),hi=max(a0,b0);
@@ -132,15 +133,16 @@ c+=bend*a.w*3.2*clamp(y,0.,1.4);
 float r=length(c)/(a.w*(1.+.2*beat*smoothstep(.1,.7,y)));
 if(r<2.6){
 float body=exp(-r*r);
-float eddy=puff(vec3(c.x*2.1,-age*2.3,c.y*2.1))*.68+puff(vec3(c.x*4.7+.3,-age*4.1,c.y*4.7))*.32;
+float eddy=puff(vec3(c.x*3.6,-age*1.9,c.y*3.6))*.55+puff(vec3(c.x*8.3+.3,-age*3.7,c.y*8.3))*.3+puff(vec3(c.x*19.,-age*7.3,c.y*19.+.6))*.15;
 // McCaffrey's flame always burns where the mean gas is 850 °C above the air and
 // is gone where it is 320 °C above. In between it burns part of the time.
 float share=body*(b.x-air)/1000.;
 // A pot in the way of the column stops the flames at its base.
 share*=mix(1.,smoothstep(.1,.3,length(gas((.7-${bedM})/${reach.fire}.,0.).xy)),smoothstep(.66,.74,p.y));
-float lit=2.*(share-.55)+(eddy-.5)*2.4+.16*beat*min(y,1.)-smoothstep(.2,.04,share);
-float soot=smoothstep(-.06,.3,lit)*smoothstep(-.16,.02,h);
-if(soot>0.){light+=T*glow(mix(1330.,1573.,smoothstep(0.,.7,lit)))*soot*dt*FLAME;T*=exp(-soot*dt*2.5);}
+float lit=2.*(share-.55)+(eddy-.5)*3.6+.16*beat*min(y,1.)-2.*smoothstep(.25,.05,share);
+// Soot burns in thin sheets around the fuel gas, so the core is partly hollow.
+float soot=smoothstep(-.05,.14,lit)*mix(1.,.22,smoothstep(.2,.8,lit))*smoothstep(-.16,.02,h);
+if(soot>0.){light+=T*glow(mix(1380.,1640.,smoothstep(0.,.6,lit)))*soot*dt*FLAME;T*=exp(-soot*dt*2.5);}
 s=b.y*body*max(0.,1.+(eddy-.5)*4.)*(1.-soot)*smoothstep(.5,1.1,y);}}
 h=p.y-${spout.y};
 if(steaming>0.&&h>0.&&h<${reach.steam}){
@@ -158,7 +160,7 @@ light+=T*(1.-exp(-s*dt))*(sunlight*phase+vec3(.34,.42,.52));
 T*=exp(-s*dt);}
 if(T<.02)break;}
 result=vec4(light,1.-T);
-}`.replace("FLAME", "26."),
+}`.replace("FLAME", "13."),
 		}),
 	);
 	mesh.renderOrder = 3;

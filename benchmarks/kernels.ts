@@ -61,5 +61,10 @@ const drop = sdk.splashRow(2, 9.81, 0.4, 0.08, 9, 5);
 const seen = readFileSync("benchmarks/fixtures/splash-v1.txt", "utf8");
 assert.deepEqual([...drop], seen.trim().split(/\s+/).map(Number));
 assert.throws(() => sdk.splashRow(0.5, 9.81, 0.4, 0.08, 9, 5));
+// Same stone as the C check.
+const stone = sdk.plungeRow(0.12, 2650, 2.4, 1.2, 9.81, 3, 4, 16, 6);
+const fell = readFileSync("benchmarks/fixtures/plunge-v1.txt", "utf8");
+assert.deepEqual([...stone], fell.trim().split(/\s+/).map(Number));
+assert.throws(() => sdk.plungeRow(0.12, 900, 2.4, 1.2, 9.81, 3, 4, 16, 6));
 assert.equal(count, 454);
 console.log("WASM kernels matched", count, "rows");

@@ -93,7 +93,7 @@ float cover=pack.b*(1.+.28*mip);`;
 			[
 				"map_fragment",
 				cut +
-					"\ndiffuseColor.rgb*=texture2D(crown,leaf).rgb*1.15;diffuseColor.a=cover;",
+					"\ndiffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78);diffuseColor.a=cover;",
 			],
 			[
 				"normal_fragment_maps",
@@ -190,7 +190,7 @@ transformed.xz+=lift*lift*.02*downwind.xz/dot(instanceMatrix[0].xyz,instanceMatr
 			[
 				"normal_fragment_maps",
 				// Blades scatter light through, so both faces read the open sky.
-				"normal=normalize(mix(normal*faceDirection,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,.72));",
+				"vec3 open=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;normal=dot(normal,normal)>.5?normalize(mix(normal*faceDirection,open,.72)):open;",
 			],
 		],
 	);
@@ -199,4 +199,101 @@ transformed.xz+=lift*lift*.02*downwind.xz/dot(instanceMatrix[0].xyz,instanceMatr
 		.filter((g) => g.index!.count < 2500)
 		.sort((a, b) => a.index!.count - b.index!.count);
 	return { skin, clumps };
+}
+
+/** Short meadow: tufts of curved blades that close over the ground scan. */
+export function lawn(
+	scene: T.Scene,
+	random: () => number,
+	count: number,
+	spot: () => readonly [number, number] | undefined,
+	groundY: (x: number, z: number) => number,
+	/** Height factor that lowers the grass to nothing at the edge. */
+	fade: (at: readonly [number, number]) => number,
+) {
+	const skin = extend(
+		new T.MeshStandardMaterial({
+			vertexColors: true,
+			side: T.DoubleSide,
+			roughness: 1,
+		}),
+		"lawn",
+		{},
+		[],
+		[
+			[
+				"normal_fragment_maps",
+				// Blades scatter light through, so both faces read the open sky.
+				"normal=normalize(mix(normal*faceDirection,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,.6));",
+			],
+		],
+	);
+	const root = new T.Color(0x1c230f),
+		green = new T.Color(0x4c5c28),
+		straw = new T.Color(0x857a4c);
+	const shapes = [0, 1, 2].map(() => {
+		const at: number[] = [],
+			hue: number[] = [],
+			face: number[] = [],
+			index: number[] = [];
+		for (let b = 0; b < 46; b++) {
+			const a = 6.283 * random(),
+				r = 0.085 * Math.sqrt(random()),
+				turn = 6.283 * random();
+			const tall = 0.035 + 0.075 * random() ** 1.6,
+				bend = tall * (0.15 + 0.7 * random()),
+				wide = 0.0011 + 0.0013 * random();
+			const tip = green.clone().lerp(straw, random() ** 3);
+			const first = at.length / 3;
+			for (const [t, w] of [
+				[0, 1],
+				[0.55, 0.85],
+				[1, 0],
+			]) {
+				const lean = bend * t * t;
+				for (const side of w ? [-1, 1] : [0]) {
+					at.push(
+						r * Math.cos(a) +
+							lean * Math.cos(turn) -
+							side * w * wide * Math.sin(turn),
+						tall * t * (1 - 0.25 * t * (bend / tall)),
+						r * Math.sin(a) +
+							lean * Math.sin(turn) +
+							side * w * wide * Math.cos(turn),
+					);
+					// Each blade leans its light toward the side it bends to.
+					face.push(0.7 * Math.cos(turn), 0.7, 0.7 * Math.sin(turn));
+					hue.push(
+						...root
+							.clone()
+							.lerp(tip, Math.min(1, 0.15 + t))
+							.toArray(),
+					);
+				}
+			}
+			index.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+			index.push(first + 2, first + 3, first + 4);
+		}
+		const g = new T.BufferGeometry();
+		g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+		g.setAttribute("color", new T.Float32BufferAttribute(hue, 3));
+		g.setAttribute("normal", new T.Float32BufferAttribute(face, 3));
+		g.setIndex(index);
+		return instances(scene, g, skin);
+	});
+	const pose = new T.Object3D();
+	for (let i = 0; i < count; i++) {
+		const at = spot();
+		if (!at) continue;
+		pose.position.set(at[0], groundY(...at), at[1]);
+		pose.rotation.y = 6.283 * random();
+		pose.scale.set(1, (0.5 + 0.8 * random()) * fade(at), 1);
+		shapes[i % 3].add(pose, 0.75 + 0.4 * random());
+	}
+	for (const shape of shapes) {
+		const mesh = shape.build();
+		mesh.castShadow = false;
+		// The mirror pass skips it.
+		mesh.layers.set(1);
+	}
 }

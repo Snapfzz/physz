@@ -277,6 +277,11 @@ pub fn splash(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn plunge(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::splash::plunge(input).ok_or_else(|| "Invalid plunge".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn rainfall(input: &[f64]) -> Result<Vec<f64>, String> {
     Ok(physz_core::weather::rainfall(input)?)
 }

@@ -93,7 +93,7 @@ try {
 	assert.deepEqual(await page.locator("#files option").allTextContents(), [
 		"world.ts",
 		"viewer.ts",
-		"guided-bed.ts",
+		"plunge.ts",
 	]);
 	assert.deepEqual(
 		await page.evaluate(() =>
@@ -101,10 +101,10 @@ try {
 				JSON.parse(document.getElementById("snapshot")!.textContent!),
 			),
 		),
-		["world.ts", "viewer.ts", "guided-bed.ts"],
+		["world.ts", "viewer.ts", "plunge.ts"],
 	);
 	const source = JSON.parse(await page.locator("#snapshot").textContent());
-	for (const name of ["world.ts", "viewer.ts", "guided-bed.ts"])
+	for (const name of ["world.ts", "viewer.ts", "plunge.ts"])
 		assert.equal(
 			source[name],
 			readFileSync("packages/playground/" + name, "utf8"),
@@ -121,8 +121,8 @@ try {
 		document.querySelector(".view-lines")?.textContent?.includes("app.step()"),
 	);
 	await page.screenshot({ path: "dist/step.png" });
-	await page.selectOption("#files", "guided-bed.ts");
-	assert.equal(await page.inputValue("#files"), "guided-bed.ts");
+	await page.selectOption("#files", "plunge.ts");
+	assert.equal(await page.inputValue("#files"), "plunge.ts");
 	await page.waitForSelector(".view-lines .view-line");
 	await page.screenshot({ path: "dist/audit.png" });
 	await page.click("#source button");

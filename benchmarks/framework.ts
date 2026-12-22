@@ -7,6 +7,7 @@ import {
 	providerOrder,
 	replayFrames,
 } from "../dist/sdk/bindings.js";
+import { fabricPose, fabricSystem, panel } from "../dist/sdk/cloth.js";
 import { initialize } from "../dist/sdk/runtime.js";
 import { supports } from "../dist/sdk/supports.js";
 import {
@@ -538,6 +539,76 @@ const make = () =>
 			],
 		),
 	]);
+// Private graphs and fabric arrays change before the later provider fails.
+{
+	const sheet = panel(5, 6, "cotton");
+	const pins = sheet.pins.map((i) => sheet.positions[i]);
+	const poses = [1, 2, 3, 4, 5].map((tick) => ({
+		tick,
+		value: fabricPose({
+			pins,
+			windMps: [tick, 0, 2],
+			sphere: null,
+			exposure: { rainKg: 0.001 * tick, heatJ: 0 },
+		}),
+	}));
+	const hits = [
+		{ tick: 1, value: [0, 3, 0, 0] },
+		{ tick: 3, value: [0, 3, 4, 0] },
+		{ tick: 5, value: [0, 3, 4, 0] },
+	];
+	const cases: [() => Plugin, { tick: number; value: Value }[]][] = [
+		[() => supports(1, [2], [[1, 2, 5]]), hits],
+		[() => fabricSystem(sheet), poses],
+	];
+	for (const [provider, inputs] of cases) {
+		let failAt = 0;
+		const target = provider().id;
+		const create = () =>
+			createApplication(60, [
+				provider(),
+				{
+					id: "late",
+					phase: "observation",
+					revision: "1",
+					config: null,
+					create: () => ({
+						initial: null,
+						update({ tick }) {
+							if (tick === failAt) throw Error("Late failure");
+							return null;
+						},
+					}),
+				},
+			]);
+		const start = () => {
+			const app = create();
+			for (const input of inputs) app.enqueue({ target, ...input });
+			return app;
+		};
+		const uninterrupted = start();
+		const expected = Array.from({ length: 5 }, () => uninterrupted.step());
+		uninterrupted.dispose();
+		// Without this difference, losing the rejected tick would go unnoticed.
+		assert.notDeepEqual(expected[2].state, expected[1].state);
+		failAt = 3;
+		const app = start();
+		app.step();
+		const before = app.step();
+		const log = app.recording();
+		assert.throws(() => app.step(), /late at tick 3/);
+		assert.equal(app.readState(), before);
+		assert.deepEqual(before, expected[1]);
+		assert.deepEqual(app.recording(), log);
+		failAt = 0;
+		assert.throws(() => app.step(), /late at tick 3/);
+		const restored = restoreApplication(create, app.recording(), before);
+		app.dispose();
+		for (const frame of expected.slice(2))
+			assert.deepEqual(restored.step(), frame);
+		restored.dispose();
+	}
+}
 {
 	const net = createApplication(60, [
 		supports(

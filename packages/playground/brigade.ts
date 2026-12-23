@@ -140,7 +140,7 @@ export class Incident {
 		this.soaked = this.fuels.map(() => 0);
 		this.boreM = this.value("nozzle");
 		this.burnt = this.fuels.map(({ heated }) => heated === 1);
-		this.people = place.people.map(({ at, ladder }) => {
+		this.people = place.people.map(({ at, ladder, way }) => {
 			// Crews come from beside the camera.
 			const from: Vec = [
 				place.camera.position[0] + (at[0] < 0 ? -2.6 : 2.6),
@@ -152,7 +152,7 @@ export class Incident {
 				state: "waits",
 				route: ladder
 					? [from, ladder.foot, ladder.top]
-					: [from, place.entry, between(place.entry, at, 0.4)],
+					: [from, place.entry, ...(way ?? [between(place.entry, at, 0.4)])],
 				leg: 0,
 				along: 0,
 				carrying: false,
@@ -268,8 +268,8 @@ export class Incident {
 	private walk(person: Person, hot: boolean, seconds: number) {
 		const { route, carrying } = person;
 		const last = route.length - 2;
-		// The heat stops a crew before its last leg, not once it is up there.
-		if (hot && !carrying && person.leg === last && person.along === 0) return;
+		// The heat stops a crew at the door or the ladder, not once it is past it.
+		if (hot && !carrying && person.leg === 1 && person.along === 0) return;
 		const [a, b] = [route[person.leg], route[person.leg + 1]];
 		const climbs = b[1] - a[1] > 1.5;
 		const pace = climbs ? climbing * this.value("ladder") : walking;

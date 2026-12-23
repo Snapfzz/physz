@@ -23,6 +23,8 @@ export type Place = {
 		height: number;
 		inside?: boolean;
 		ladder?: { foot: Vec; top: Vec };
+		/** From the door to the person. */
+		way?: Vec[];
 	}[];
 	entry: Vec;
 	nozzle: Vec;

@@ -73,6 +73,10 @@ export const cabin: Place = {
 			at: [1.77, floorY, 0.02],
 			height: 1.68,
 			inside: true,
+			way: [
+				[0.2, floorY, -0.15],
+				[1.1, floorY, -0.25],
+			],
 		},
 	],
 	cells: [

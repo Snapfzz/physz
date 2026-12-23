@@ -131,6 +131,7 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 	let turn = new T.Group();
 	let tilt = new T.Group();
 	let muzzleZ = 0;
+	const hand = glove(props.crew);
 
 	const cast: Record<"people" | "crews", Figure[]> = { people: [], crews: [] };
 	const fresh = { burn: 0, char: 0, wet: 0, steam: 0, lit: 0, glow: 0 };
@@ -199,7 +200,8 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 			for (const figure of [...cast.people, ...cast.crews])
 				scene.remove(figure.root);
 			cast.people = place.people.map(({ at, height, inside }, i) => {
-				const figure = person(props.people, i);
+				// Her light blouse shows behind the dark glass and in the glow.
+				const figure = person(props.people, i + 3);
 				figure.root.position.set(...at);
 				figure.root.scale.setScalar(height / 1.7);
 				figure.play("wait", i * 0.7);
@@ -215,15 +217,26 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 			});
 			for (const { root } of [...cast.people, ...cast.crews]) scene.add(root);
 			bench.clear();
-			[turn, tilt] = ["turn", "tilt"].map((name) => {
-				const group = new T.Group();
-				for (const part of props.monitors[nozzle].children)
-					if (part.name.startsWith(name)) group.add(part.clone());
-				return group;
-			});
-			turn.add(tilt);
+			tilt = new T.Group();
+			for (const part of props.monitors[nozzle].children)
+				if (/^tilt_(?!tiller|handle|grip)/.test(part.name))
+					tilt.add(part.clone());
+			const box = new T.Box3().setFromObject(tilt);
+			// The wide bumper of the fog nozzle hides the first of its water.
+			muzzleZ = box.min.z - [0, 0.13, 0][nozzle];
+			// Off its stand, the hose runs straight into the barrel.
+			const tail = new T.Group();
+			for (const part of props.monitors[Math.min(1, nozzle)].children)
+				if (/^fixed_(coupling|hose|stripe|binding|clamp)/.test(part.name))
+					tail.add(part.clone());
+			const { min, max } = new T.Box3().setFromObject(
+				tail.getObjectByName("fixed_coupling") ?? tail,
+			);
+			tail.position.set(0, -(min.y + max.y) / 2, box.max.z - min.z);
+			tilt.add(tail);
+			turn = new T.Group().add(tilt);
 			bench.add(turn);
-			muzzleZ = Math.min(-0.3, new T.Box3().setFromObject(tilt).min.z);
+			tilt.add(hand);
 			return place;
 		},
 		/** Steps to the right and towards the house, in m. */
@@ -356,7 +369,9 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 
 			// The nozzle is held at the lower edge of the picture.
 			bench.visible = !shot;
-			bench.position.set(0.3, -0.37, -0.66).applyMatrix4(camera.matrixWorld);
+			// The eye of the player sees both the hand and the house.
+			camera.userData.apertureM = shot ? undefined : 0.003;
+			bench.position.set(0.3, -0.32, -0.7).applyMatrix4(camera.matrixWorld);
 			water.way(w);
 			turn.rotation.y = -Math.atan2(w.x, -w.z);
 			tilt.rotation.x = Math.atan2(w.y, Math.hypot(w.x, w.z));
@@ -396,20 +411,87 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 		// The clips move in place, so their speed follows the ground covered.
 		const pace = seconds ? v.distanceTo(root.position) / seconds : 0;
 		root.position.copy(v);
+		const was = root.rotation.y;
 		face(root, v.set(...route[carrying ? leg : leg + 1]));
+		// A person turns, they do not jump to a new heading.
+		const turned = T.MathUtils.euclideanModulo(
+			root.rotation.y - was + Math.PI,
+			2 * Math.PI,
+		);
+		if (pace < 9)
+			root.rotation.y = was + (turned - Math.PI) * (1 - Math.exp(-9 * seconds));
 		const stood = pace < 0.05;
 		crew.play(carrying ? "carry" : stood ? "stand" : "walk");
-		crew.step(
-			stood || pace > 9 ? seconds : seconds * (pace / strides[crew.name]),
-		);
+		const beat =
+			stood || pace > 9 ? seconds : seconds * (pace / strides[crew.name]);
+		crew.step(beat);
 		if (carrying) {
 			if (figure.name !== "carried") dim(figure.root, 1 / 0.75);
 			figure.play("carried");
 			figure.root.position.copy(root.position);
 			figure.root.quaternion.copy(root.quaternion);
 		}
-		figure.step(seconds);
+		// The one who is carried keeps the step of the crew.
+		figure.step(carrying ? beat : seconds);
 	}
+}
+/** The left forearm of the crew, closed around the barrel of the nozzle. */
+function glove({ cast, clips }: Troupe) {
+	const root = clone(cast);
+	const mixer = new T.AnimationMixer(root);
+	const climb = clips.find(({ name }) => name === "climb");
+	if (!climb) throw Error("No clip climb");
+	mixer.clipAction(climb).play();
+	mixer.setTime(0);
+	root.updateMatrixWorld(true);
+	const body = root.getObjectByName("firefighter") as T.SkinnedMesh;
+	const geometry = body.geometry.clone();
+	const { position, normal, skinIndex, skinWeight } = geometry.attributes;
+	const held = body.skeleton.bones.map(({ name }) =>
+		/^left_(elbow|hand|fingers)/.test(name),
+	);
+	const share = (i: number) =>
+		[0, 1, 2, 3].reduce(
+			(sum, k) =>
+				sum +
+				(held[skinIndex.getComponent(i, k)]
+					? skinWeight.getComponent(i, k)
+					: 0),
+			0,
+		);
+	const index = Array.from(geometry.index?.array ?? []);
+	geometry.setIndex(
+		index.filter((_, i) => {
+			const first = i - (i % 3);
+			return [0, 1, 2].every((k) => share(index[first + k]) > 0.5);
+		}),
+	);
+	// In the clip the hand holds a rung, here the barrel takes its place.
+	const p = new T.Vector3();
+	const n = new T.Vector3();
+	const palm = new T.Vector3();
+	root.getObjectByName("left_hand")?.getWorldPosition(palm);
+	palm.y = Math.round(palm.y / 0.3) * 0.3;
+	palm.z = 0.4;
+	for (let i = 0; i < position.count; i++) {
+		p.fromBufferAttribute(position, i);
+		n.fromBufferAttribute(normal, i).add(p);
+		body.applyBoneTransform(i, p);
+		body.applyBoneTransform(i, n);
+		n.sub(p).normalize();
+		p.sub(palm);
+		position.setXYZ(i, p.x, p.y, p.z);
+		normal.setXYZ(i, n.x, n.y, n.z);
+	}
+	const mesh = new T.Mesh(geometry, body.material);
+	mesh.castShadow = mesh.receiveShadow = true;
+	mesh.frustumCulled = false;
+	const hand = new T.Group();
+	hand.add(mesh);
+	mesh.rotation.y = -Math.PI / 2;
+	hand.position.z = -0.3;
+	hand.rotation.set(0.2, 0.75, -2.7);
+	return hand;
 }
 /** A copy of a rigged GNM body with its own clock. */
 function person({ cast, clips }: Troupe, who = 0) {
@@ -432,7 +514,9 @@ function person({ cast, clips }: Troupe, who = 0) {
 			const old = clips.find((clip) => clip.name === figure.name);
 			const action = mixer.clipAction(next).reset().play();
 			action.time = start;
-			if (old) mixer.clipAction(old).crossFadeTo(action, 0.25, false);
+			// Picking someone up happens inside, out of sight.
+			if (old && name.startsWith("carr")) mixer.clipAction(old).stop();
+			else if (old) mixer.clipAction(old).crossFadeTo(action, 0.25, false);
 			figure.name = name;
 		},
 		step: (seconds: number) => mixer.update(seconds),
@@ -441,7 +525,7 @@ function person({ cast, clips }: Troupe, who = 0) {
 }
 type Figure = ReturnType<typeof person>;
 /** Metres per second that each clip covers at its own speed. */
-const strides: Record<string, number> = { stand: 1, walk: 2.6, carry: 1.4 };
+const strides: Record<string, number> = { stand: 1, walk: 2.58, carry: 1.02 };
 function face(root: T.Object3D, { x, z }: T.Vector3) {
 	const { position } = root;
 	if (Math.hypot(x - position.x, z - position.z) > 0.05)

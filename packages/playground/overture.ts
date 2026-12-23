@@ -42,8 +42,8 @@ export const overtures: Record<string, Shot[]> = {
 		},
 		{
 			long: 1.7,
-			from: pose([1.5, 1.66, 3.1], [1.95, 1.8, 0.3], 34),
-			to: pose([1.56, 1.68, 2.7], [1.92, 1.84, 0.3], 32),
+			from: pose([1.5, 1.66, 3.1], [1.95, 1.98, 0.3], 34),
+			to: pose([1.56, 1.68, 2.7], [1.92, 2.01, 0.3], 32),
 			line: "One person inside",
 			reads: 0.08,
 			sound: "hit",

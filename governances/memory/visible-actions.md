@@ -37,6 +37,12 @@ Prevention:
   frames 1/30 s apart, then after 10 s.
 - Draw water, drops and other sharp things at full size. Only smoke belongs in the
   small layer.
+- Follow every walking figure from start to end with frames 0.1 s apart. On 2026-12-24
+  the crew of First Due walked through a wall and lifted a person from 1.8 m away.
+  Their route needs points at the door and beside the person.
+- Look at people from behind and in fire light. A brown sweater read as bare skin.
+- Drive a held clock at 1/60 s. At 1/30 s the page lowers its own resolution, and
+  the pictures look softer than play.
 - Whatever still counts in the rules must stay visible. Let the scripted player, which
   only sees the picture, win three times.
 

@@ -5,7 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
-/** Aperture of a 50 mm lens at f/2.8, m. */
+/** Aperture of a 50 mm lens at f/2.8, m. `camera.userData.apertureM` replaces it. */
 const apertureM = 0.018;
 
 /** Volumes that share the uniforms `behind` and `screen`. `userData.scale` is
@@ -89,7 +89,10 @@ gl_FragColor=vec4(seen/total*(1.-g.a)+g.rgb,1.);}`,
 		this.place.copy(this.subject).applyMatrix4(camera.matrixWorldInverse);
 		uniforms.focus.value = 1 / Math.max(0.3, -this.place.z);
 		uniforms.blur.value =
-			(apertureM * camera.projectionMatrix.elements[5] * from.height) / 4;
+			((camera.userData.apertureM ?? apertureM) *
+				camera.projectionMatrix.elements[5] *
+				from.height) /
+			4;
 		const { autoClear } = renderer;
 		const alpha = renderer.getClearAlpha();
 		renderer.setRenderTarget(layer);

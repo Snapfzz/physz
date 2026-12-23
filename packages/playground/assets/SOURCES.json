@@ -457,7 +457,7 @@
 	},
 	{
 		"id": "first-due-plates",
-		"used": "house, alley, villa, tower, forest, cause, flames, smokes",
+		"used": "alley-fire, villa-fire, tower-fire, forest-fire",
 		"page": "https://snapfzz.com/firefighter",
 		"authors": [
 			"Snapfzz"
@@ -468,13 +468,13 @@
 	},
 	{
 		"id": "first-due-models",
-		"used": "house, alley, villa, tower, forest, ladder, monitor, item",
+		"used": "monitor, item",
 		"page": "https://snapfzz.com/firefighter",
 		"authors": [
 			"Snapfzz"
 		],
 		"license": "Apache-2.0",
-		"changes": "Modelled in Bob 1.1.1. The places match the generated plates. The equipment is generic, not a real product.",
+		"changes": "Modelled in Bob 1.1.1. The equipment is generic, not a real product.",
 		"files": []
 	},
 	{

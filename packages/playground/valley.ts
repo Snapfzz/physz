@@ -42,6 +42,28 @@ import { type campfireAir, rocks as dropped } from "./world.ts";
 /** Extinction of the clear day in the photograph, 1/m. */
 const clearDay = 0.0013;
 
+// three.js gives a lamp one shadow map. Let the first lamp use the second map inside
+// its box and skip the second lamp, which only carries that map.
+function closer() {
+	const chunk = T.ShaderChunk.lights_fragment_begin;
+	const lookup =
+		/getShadow\( directionalShadowMap\[ i \][\s\S]*?vDirectionalShadowCoord\[ i \] \)/;
+	const far = chunk.match(lookup)?.[0];
+	const loop = "i < NUM_DIR_LIGHTS;",
+		light = "directionalLightShadow = directionalLightShadows[ i ];";
+	if (!far || !chunk.includes(loop) || !chunk.includes(light))
+		throw Error("Unexpected three.js light chunk");
+	const near = far
+		.replaceAll("directionalLightShadow.", "directionalLightShadows[ 1 ].")
+		.replaceAll("[ i ]", "[ 1 ]");
+	return chunk
+		.replace(loop, "i < 1;")
+		.replace(
+			light,
+			`${light}vec3 box=abs(vDirectionalShadowCoord[ 1 ].xyz-.5);`,
+		)
+		.replace(far, `(max(box.x,max(box.y,box.z))<.49?${near}:${far})`);
+}
 export async function valley(
 	renderer: T.WebGLRenderer,
 	scene: T.Scene,
@@ -99,8 +121,28 @@ export async function valley(
 	disc(key);
 	key.shadow.normalBias = 0.004;
 	key.shadow.bias = -0.00035;
+	// The same sun again for the camp alone, at 2 mm a texel instead of 8. It adds no
+	// light: every material reads the first lamp through this map where it reaches.
+	const close = key.clone();
+	close.color.set(0);
+	close.target.position.set(0, 1, 0);
+	close.position.copy(key.position).add(close.target.position);
+	Object.assign(close.shadow.camera, {
+		left: -4.4,
+		right: 4.4,
+		top: 4.4,
+		bottom: -4.4,
+	});
+	disc(close);
+	close.shadow.normalBias = 0.002;
+	close.shadow.bias = -0.00004;
+	T.ShaderChunk.lights_fragment_begin = closer();
 	const overcast = new T.HemisphereLight(0xd9dee2, 0x6b675c, 0);
-	scene.add(key, overcast);
+	// Little moves outside the camp, so the wide map is drawn every other frame.
+	key.shadow.autoUpdate = false;
+	let frames = 0;
+	// The chunk above counts on this order.
+	scene.add(key, close, close.target, overcast);
 
 	// Committed PhysZ slopes on a 6 m periodic patch.
 	const slopes = new Uint16Array(128 * 128 * 4);
@@ -558,6 +600,14 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			placed++;
 		}
 		const mesh = conifers(scans.conifers, shared, spots, height, rand);
+		// The wood across the lake never shades the camp: leave it out of that map.
+		const { count } = mesh;
+		mesh.onBeforeShadow = (_, __, ___, lamp) => {
+			mesh.count = lamp === close.shadow.camera ? 0 : count;
+		};
+		mesh.onAfterShadow = () => {
+			mesh.count = count;
+		};
 		scene.add(mesh);
 		sky.userData.wood = mesh;
 		shared.wood.value = woodShade(spots, sun);
@@ -732,34 +782,87 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.012)*(.6+.8*mottles(skin*v
 totalEmissiveRadiance+=vec3(1.,.13,.012)*core*coal*heat*2.2*(.8+.2*sin(time*5.+at.x*30.));`,
 		{ heat: shared.heat, time: shared.time },
 	);
-	// Leaning logs that meet under the kettle.
-	for (let i = 0; i < 7; i++) {
-		const a = i * 0.9 + 0.25 * rand(),
-			tilt = 0.62 + 0.3 * rand();
+	// One piece of firewood along y: bent, knotted, and eaten to a point at its upper end.
+	const billet = (k: number, length: number, girth: number) => {
+		const round = new T.CylinderGeometry(1, 1, 1, 36, 30);
+		round.deleteAttribute("uv");
+		round.deleteAttribute("normal");
+		const g = mergeVertices(round);
+		const p = g.attributes.position;
+		const knot = [Math.cos(2.4 * k), Math.sin(2.4 * k), 0.2 + 0.4 * share(k)];
+		for (let i = 0; i < p.count; i++) {
+			const [a, b, t] = [p.getX(i), p.getZ(i), p.getY(i) + 0.5];
+			const rough = (f: number, along: number, seed: number) =>
+				noise.noise(a * f + 3.7 * k, b * f + seed, t * along);
+			const burnt = T.MathUtils.smoothstep(t, 0.5, 1);
+			const bump = Math.hypot(
+				a - knot[0],
+				b - knot[1],
+				((t - knot[2]) * length) / (1.6 * girth),
+			);
+			const r =
+				girth *
+				(1.08 - 0.16 * t) *
+				(1 +
+					0.22 * rough(1.1, 3, 0) +
+					0.1 * rough(2.6, 13, 5) +
+					0.3 * Math.exp(-3 * bump * bump)) *
+				(1 -
+					burnt * T.MathUtils.clamp(0.55 + 0.9 * rough(1.5, 5, 9), 0.1, 0.9));
+			const bow = 0.09 * length * Math.sin(Math.PI * t) * (share(k + 3) - 0.3);
+			p.setXYZ(
+				i,
+				a * r + bow,
+				(t - 0.5) * length + 0.9 * girth * burnt * rough(2.2, 0, 2),
+				b * r + 0.6 * bow * rough(0, 2, 4),
+			);
+		}
+		g.computeVertexNormals();
+		return g;
+	};
+	const share = (k: number) => (k * 0.618) % 1;
+	const lay = (g: T.BufferGeometry, a: number, tilt: number, out: number) => {
+		const up = Math.cos(tilt);
 		const log = object(
-			// No two logs are alike in girth, length and the side they show.
-			part("logwood")
-				.rotateY(2.4 * i)
-				.scale(
-					0.5 + 0.26 * ((i * 0.618) % 1),
-					0.84 + 0.16 * ((i * 0.382) % 1),
-					0.5 + 0.26 * ((i * 0.618) % 1),
-				),
+			g,
 			charred,
-			0.21 * Math.cos(a),
-			0.06 + 0.35 * Math.cos(tilt + 0.35),
-			0.21 * Math.sin(a),
+			out * Math.cos(a),
+			0.06 + 0.35 * up,
+			out * Math.sin(a),
 		);
 		log.layers.enable(roof);
 		log.quaternion.setFromUnitVectors(
 			new T.Vector3(0, 1, 0),
 			new T.Vector3(
-				-Math.cos(a) * Math.sin(tilt + 0.3),
-				Math.cos(tilt + 0.3),
-				-Math.sin(a) * Math.sin(tilt + 0.3),
-			).normalize(),
+				-Math.cos(a) * Math.sin(tilt),
+				up,
+				-Math.sin(a) * Math.sin(tilt),
+			),
 		);
+		return log;
+	};
+	// Leaning logs that meet under the kettle.
+	for (let i = 0; i < 7; i++) {
+		const a = i * 0.9 + 0.25 * rand(),
+			tilt = 0.97 + 0.3 * rand();
+		const girth = 0.036 + 0.02 * share(i);
+		lay(billet(i, 0.64 + 0.14 * share(3 * i), girth), a, tilt, 0.21);
 	}
+	// Thin sticks between them, then stubs that burnt through and fell in the bed.
+	for (let i = 10; i < 19; i++)
+		lay(
+			billet(i, 0.36 + 0.26 * share(i), 0.007 + 0.009 * share(5 * i)),
+			2.4 * i,
+			0.75 + 0.5 * share(7 * i),
+			0.13 + 0.09 * share(2 * i),
+		);
+	for (let i = 20; i < 26; i++)
+		lay(
+			billet(i, 0.1 + 0.12 * share(i), 0.018 + 0.016 * share(3 * i)),
+			2.4 * i,
+			1.45 + 0.2 * share(5 * i),
+			0.1 + 0.2 * share(7 * i),
+		);
 	// A bed of charcoal: ash on top, glow where neighbours keep the heat in.
 	{
 		const skin = scanned(
@@ -1029,6 +1132,7 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			// host input: the deck is closed at 2 mm/h, whatever the air shows.
 			const deck = Math.max(veil, Math.min(1, rain / 2));
 			key.intensity = strength * (1 - deck);
+			key.shadow.needsUpdate = frames++ % 2 === 0;
 			scene.environmentIntensity = 1 - 0.5 * deck - 0.22 * veil;
 			overcast.intensity = 1.5 * deck;
 			// A camera opens up under cloud.

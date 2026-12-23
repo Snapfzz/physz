@@ -436,10 +436,12 @@ shadowWorldNormal*=-4.*sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[
 						`$&float graze=dot(nonPerturbedNormal,directLight.direction);directLight.color*=smoothstep(0.,.35,${thin ? "abs(graze)" : "graze"});`,
 					)
 					.replace(
-						/(NUM_DIR_LIGHTS; i \+\+ \)[\s\S]*?)(\}\s*#pragma unroll_loop_end)/,
+						/(getDirectionalLightInfo\([\s\S]*?)(\}\s*#pragma unroll_loop_end)/,
 						thin
-							? `$1reflectedLight.directDiffuse+=${thin.toFixed(2)}*RECIPROCAL_PI*diffuseColor.rgb*directLight.color*max(0.,-dot(geometryNormal,directLight.direction));$2`
-							: "$&",
+							? (_, body: string, end: string) =>
+									// Drawn wrinkles must not mirror a sun that is behind the cloth.
+									`${body.replace("RE_Direct(", "vec3 through=directLight.color;directLight.color*=step(0.,graze);\nRE_Direct(")}reflectedLight.directDiffuse+=${thin.toFixed(2)}*RECIPROCAL_PI*diffuseColor.rgb*through*max(0.,-dot(geometryNormal,directLight.direction));${end}`
+							: (all: string) => all,
 					)
 					.replace(
 						"irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );",

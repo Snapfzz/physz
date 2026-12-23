@@ -83,3 +83,15 @@ error, proven with a shader broken on purpose. Run the ones that RB-001 lists fo
 
 The sky picture was taken in the sun. Anything that mirrors it sharply under rain shows
 that sun. Under cloud, use its brightness and drop its colour.
+
+## 2026-12-23 · Separate the physics from the picture before tuning either
+
+Reviewers called the silk stiff several times, and the work went into mesh size,
+bending and wrinkles. Much of the stiffness was the shadow map: 8 mm a texel for folds
+of a few centimetres. One run with shadows off and one with a small, sharp map showed it
+in minutes. Prevention: for each complaint about a material, first draw the same state
+with the light, shadow or lens term switched off or made much finer.
+
+A second lamp that only carries a shadow map must be added to the scene after the first.
+Three.js numbers lamps in that order, and the wrong one turned the sun off. Its depth
+bias is a share of near to far: 0.0002 of 109 m is 22 mm and lit the ground under posts.

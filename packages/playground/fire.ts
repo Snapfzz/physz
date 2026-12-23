@@ -20,6 +20,15 @@ const soot = incandescence(
 	1500,
 	[1380, 1417, 1454, 1491, 1529, 1566, 1603, 1640],
 );
+// The lamp stands for flames about 20 cm wide. A point would burn out the log tips
+// beside it, so the falloff stops at that size.
+const nearest = "pow( lightDistance, decayExponent ), 0.01 )";
+if (!T.ShaderChunk.lights_pars_begin.includes(nearest))
+	throw Error("Unexpected three.js light chunk");
+T.ShaderChunk.lights_pars_begin = T.ShaderChunk.lights_pars_begin.replace(
+	nearest,
+	nearest.replace("0.01", "0.04"),
+);
 export function campfire(sun: T.Vector3, sunlight: T.Color) {
 	const n = 32;
 	const data = new Uint8Array(n ** 3);

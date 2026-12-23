@@ -399,6 +399,8 @@ for (const id of ["pattern", "material", "gravity", "pins"])
 	ui(id).onchange = () => reset();
 ui("wind").oninput = () => label("speed", ui("wind").value + " m/s");
 label("speed", ui("wind").value + " m/s");
+ui("gravity").value = String(panel(2, 2, "cotton").gravityMps2);
+ui("gravity").dispatchEvent(new Event("sync"));
 await phase("Compiling shaders");
 reset();
 play(!matchMedia("(prefers-reduced-motion: reduce)").matches);

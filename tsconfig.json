@@ -8,12 +8,14 @@
 		"skipLibCheck": true,
 		"resolveJsonModule": true,
 		"strict": true,
+		"jsx": "react-jsx",
 		"types": ["bun"],
 		"lib": ["ES2022", "DOM", "DOM.Iterable"]
 	},
 	"include": [
 		"benchmarks/**/*.ts",
 		"packages/playground/**/*.ts",
+		"packages/playground/**/*.tsx",
 		"packages/sdk/build.ts",
 		"packages/sdk/notices.ts"
 	]

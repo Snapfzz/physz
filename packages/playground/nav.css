@@ -1,13 +1,20 @@
-/* The site bar of every page on snapfzz.com. build.ts hands this file and its
-   markup to the product pages through dist/site. */
+/* The site bar of every page on snapfzz.com. build.tsx hands this file and its
+   markup to the product pages through dist/site. Buttons, panels and colours
+   are Goozz UI, Business material. */
 :root {
-	--bar: #101314;
-	--raised: #212628;
-	--lifted: #31383a;
-	--line: #2a3032;
-	--ink: #f2f5f5;
-	--quiet: #a5afb1;
-	--smooth: cubic-bezier(0.22, 1, 0.36, 1);
+	--smooth: var(--gz-motion-ease-out);
+}
+/* Short names for the kit's colours, resolved where a palette starts. */
+[data-palette] {
+	--bar: var(--gz-surface);
+	--ink: var(--gz-text);
+	--quiet: var(--gz-text-muted);
+	--line: color-mix(in srgb, var(--gz-text) 18%, var(--gz-surface));
+	--raised: color-mix(in srgb, var(--gz-text) 7%, var(--gz-surface));
+}
+a.gz-button,
+a.gz-badge {
+	text-decoration: none;
 }
 @view-transition {
 	navigation: auto;
@@ -17,42 +24,24 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 14px;
-	min-height: 48px;
-	padding: 4px 16px;
+	gap: 12px;
+	min-height: 52px;
+	padding: 6px 16px;
+	border-bottom: 1px solid var(--line);
 	background: var(--bar);
 	color: var(--ink);
-	font:
-		560 15px / 1.35 "Hanken Grotesk",
-		system-ui,
-		sans-serif;
+	font: 400 14px / 1.4 var(--gz-font-family);
 	view-transition-name: site;
 }
-#site :is(a, button) {
-	color: inherit;
-	font: inherit;
+#site a {
 	text-decoration: none;
 }
-#site > a,
-#menu > a,
-#menu button,
-#site > button {
+#site .home {
 	display: flex;
 	align-items: center;
-	min-height: 36px;
-	border: 0;
-	border-radius: 8px;
-	padding: 0 11px;
-	background-color: transparent;
-	white-space: nowrap;
-	cursor: pointer;
-	transition: background-color 0.2s ease;
-}
-#site .home {
 	gap: 6px;
-	padding: 0;
-	font-size: 17px;
-	font-weight: 700;
+	color: inherit;
+	font: 600 17px / 1 var(--gz-font-family);
 	letter-spacing: -0.01em;
 }
 .home svg {
@@ -60,20 +49,17 @@
 	height: 25px;
 }
 #site .version {
-	padding: 0;
-	color: var(--quiet);
-	font-size: 14px;
+	color: inherit;
 }
 #site .version:hover {
-	text-decoration: underline;
+	border-color: currentColor;
 }
-#site [popovertarget] {
-	padding-right: 28px;
-	background: transparent
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a5afb1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E")
-		no-repeat right 9px center;
+#site .gz-button > .gz-icon {
+	width: 14px;
+	height: 14px;
+	rotate: 90deg;
 }
-#site > button {
+#site > .more {
 	display: none;
 }
 #menu {
@@ -85,47 +71,46 @@
 	margin: 0;
 	border: 0;
 	padding: 0;
+	overflow: visible;
 	background: none;
 	color: inherit;
 }
 #menu > a:last-child {
 	margin-left: auto;
 }
-#menu > a:hover,
-#menu button:hover,
-#menu > div:has([aria-current]) > button,
-#menu > div:has(:popover-open) > button {
-	background-color: var(--raised);
+#menu > div:has([aria-current], :popover-open) > button {
+	background: var(--raised);
 }
 
-/* Lists grow from their buttons. */
-#menu [popover] {
+/* Panels grow from their buttons. */
+#menu .gz-popover {
 	position-area: bottom span-right;
 	inset: auto;
-	margin: 8px 0 0;
-	border: 1px solid var(--line);
-	border-radius: 14px;
-	padding: 8px;
+	margin: 6px 0 0;
+	padding: 6px;
+	width: auto;
+	max-width: none;
 	overflow: auto;
-	max-height: calc(100dvh - 64px);
-	background: var(--bar);
-	color: inherit;
+	max-height: calc(100dvh - 72px);
+	animation: none;
 	transform-origin: top left;
 }
 #site [popover]:popover-open {
 	opacity: 1;
 	scale: 1;
-	transition-duration: 0.25s;
+	transition-duration: var(--gz-motion-enter);
 }
-#menu [popover],
+#menu .gz-popover,
 #menu:popover-open {
 	opacity: 0;
 	scale: 0.97;
-	transition:
-		opacity 0.15s var(--smooth),
-		scale 0.15s var(--smooth),
-		overlay 0.15s allow-discrete,
-		display 0.15s allow-discrete;
+	transition-property: opacity, scale, overlay, display;
+	transition-duration: var(--gz-motion-exit);
+	transition-timing-function: var(--smooth);
+	transition-behavior: allow-discrete;
+}
+#menu .gz-popover:not(:popover-open) {
+	display: none;
 }
 @starting-style {
 	#site [popover]:popover-open {
@@ -134,44 +119,40 @@
 	}
 }
 @supports not (position-area: bottom) {
-	#menu [popover] {
-		inset: 48px auto auto 160px;
+	#menu .gz-popover {
+		inset: 52px auto auto 180px;
 	}
 }
-#menu [popover] a {
+#menu .gz-popover a {
 	display: block;
-	border-radius: 9px;
-	padding: 9px 12px;
-	transition: background-color 0.2s ease;
+	border-radius: 6px;
+	padding: 8px 12px;
+	color: inherit;
+	transition: background-color var(--gz-motion-hover) ease-out;
 }
-#menu [popover] a:hover {
+#menu .gz-popover a:hover {
 	background: var(--raised);
 }
-#menu [popover] :is(b, span) {
+#menu .gz-popover :is(b, span) {
 	display: block;
 }
-#menu [popover] b {
+#menu .gz-popover b {
 	font-weight: 600;
 }
-#menu [popover] span {
+#menu .gz-popover span {
 	color: var(--quiet);
-	font-size: 14px;
-	font-weight: 450;
+	font-size: 13px;
 }
-#menu [popover] [aria-current] {
-	background: var(--ink);
-	color: var(--bar);
+#menu .gz-popover [aria-current] {
+	background: color-mix(in srgb, var(--gz-primary) 22%, var(--bar));
 }
-#menu [popover] [aria-current] span {
-	color: #49555a;
+#menu #scenes {
+	width: min(100vw - 32px, 700px);
 }
-#scenes {
-	width: min(100vw - 32px, 720px);
-}
-#scenes:popover-open {
+#menu #scenes:popover-open {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 6px;
+	gap: 4px;
 }
 #menu #scenes a {
 	padding: 6px 6px 10px;
@@ -180,7 +161,7 @@
 	display: block;
 	aspect-ratio: 16 / 10;
 	margin-bottom: 8px;
-	border-radius: 6px;
+	border-radius: 4px;
 	background-position: center;
 	background-size: cover;
 }
@@ -191,29 +172,25 @@
 /* Phones: one menu, everything in it. */
 @media (max-width: 760px) {
 	#site {
-		gap: 12px;
-		padding: 2px 12px;
+		padding: 4px 12px;
 	}
-	#site > button {
-		display: flex;
+	#site > .more {
+		display: inline-flex;
 		min-height: 44px;
-		margin: 0 -8px 0 auto;
-	}
-	#site > a {
-		min-height: 44px;
+		margin-left: auto;
 	}
 	#menu:not(:popover-open) {
 		display: none;
 	}
 	#menu {
 		position: fixed;
-		inset: 52px 12px auto;
+		inset: 58px 12px auto;
 		flex-direction: column;
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: 10px;
 		padding: 6px;
 		overflow: auto;
-		max-height: calc(100dvh - 64px);
+		max-height: calc(100dvh - 70px);
 		background: var(--bar);
 		color: var(--ink);
 		transform-origin: top right;
@@ -223,12 +200,14 @@
 	}
 	#menu > a,
 	#menu > a:last-child {
+		justify-content: flex-start;
 		min-height: 44px;
 		margin: 0;
 		padding: 0 10px;
 	}
-	#menu #products-menu,
-	#menu #scenes {
+	#menu .gz-popover,
+	#menu #scenes,
+	#menu .gz-popover:not(:popover-open) {
 		position: static;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -238,21 +217,22 @@
 		margin: 0;
 		border: 0;
 		padding: 6px 0;
+		background: none;
+		box-shadow: none;
 		opacity: 1;
 		scale: 1;
 	}
-	#menu [popover]::before {
-		content: attr(aria-label);
+	#menu .gz-popover::before {
+		content: attr(data-name);
 		grid-column: 1 / -1;
 		padding: 0 10px;
 		color: var(--quiet);
-		font-size: 14px;
-		font-weight: 450;
+		font-size: 13px;
 	}
 	#scenes i {
 		aspect-ratio: 2 / 1;
 	}
-	#menu [popover] span {
+	#menu .gz-popover span {
 		display: none;
 	}
 }

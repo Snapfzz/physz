@@ -444,6 +444,7 @@ window.onkeydown = (e) => {
 	const other = "a,select,summary,button:not(#action),[type=checkbox]";
 	if (
 		e.code === "Space" &&
+		!e.defaultPrevented &&
 		!(e.target instanceof Element && e.target.closest(other))
 	) {
 		e.preventDefault();

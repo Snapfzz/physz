@@ -125,7 +125,7 @@ try {
 	assert.equal(await page.inputValue("#files"), "plunge.ts");
 	await page.waitForSelector(".view-lines .view-line");
 	await page.screenshot({ path: "dist/audit.png" });
-	await page.click("#source button");
+	await page.click("#source .gz-dialog__close");
 	// Escape returns to the scene and hands focus back to the opener.
 	await page.focus("#close");
 	await page.keyboard.press("Escape");

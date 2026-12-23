@@ -3,7 +3,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@goozz-ui/ui": "0.38.1",
     "@snapfzz/physz": "0.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
   }
 }

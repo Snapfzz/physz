@@ -1,6 +1,7 @@
 // Behaviour shared by every page. It runs before the scene, so navigation
 // works while scans load and a failed start is reported.
-import { audit } from "./audit.ts";
+import { audit } from "./audit.tsx";
+import "./controls.tsx";
 
 const about = document.getElementById("about")!;
 const opener = document.getElementById("details")!;
@@ -24,9 +25,9 @@ function models() {
 window.addEventListener("hashchange", models);
 models();
 window.addEventListener("keydown", (event) => {
-	if (event.key !== "Escape" || event.target instanceof HTMLSelectElement)
-		return;
-	if (!document.querySelector(":popover-open, dialog[open]")) toggle(false);
+	// A menu or dialog that closes on this key has claimed it.
+	if (event.key !== "Escape" || event.defaultPrevented) return;
+	if (!document.querySelector(":popover-open")) toggle(false);
 });
 
 // The throw and boxing pages have no clock to stop.

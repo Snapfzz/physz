@@ -75,6 +75,7 @@ const cameras = [
 ];
 function aim(index: number) {
 	focus.selectedIndex = index;
+	focus.dispatchEvent(new Event("sync"));
 	const [x, y, z, a, b, c] = cameras[index];
 	camera.position.set(x, y, z);
 	controls.target.set(a, b, c);

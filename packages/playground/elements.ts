@@ -63,10 +63,14 @@ function select(id: keyof typeof scenes) {
 	active = scenes[key];
 	const water = key === "water";
 	document.body.classList.toggle("water", water);
-	for (const name of Object.keys(scenes))
+	for (const name of Object.keys(scenes)) {
 		element(name).setAttribute("aria-pressed", String(name === id));
-	for (const input of ["power", "wind", "speed", "amount"] as const)
+		element(name).dataset.state = name === id ? "on" : "off";
+	}
+	for (const input of ["power", "wind", "speed", "amount"] as const) {
 		(element(input) as HTMLInputElement).value = String(active[input]);
+		element(input).dispatchEvent(new Event("sync"));
+	}
 	element("modelRow").hidden = !water;
 	element("amountRow").hidden = !water;
 	text("title", water ? "Water" : "Fire");

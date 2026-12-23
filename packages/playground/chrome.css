@@ -1,23 +1,36 @@
-/* Shared interface of every playground page. build.ts inlines it after nav.css,
-   which holds the site bar and the common colours.
-   Letterbox: controls live in two dark bars above and below the picture, so
-   nothing covers the scene. The interface has no hue of its own. */
-@font-face {
-	font-family: "Hanken Grotesk";
-	font-weight: 100 900;
-	font-display: swap;
-	src: url("asset:hanken.woff2") format("woff2");
+/* Layout of every playground page, after Goozz UI and nav.css. The kit draws
+   the controls and panels, this file places them.
+   Letterbox: controls live in two bars above and below the picture, so nothing
+   covers the scene. */
+@layer base {
+	* {
+		box-sizing: border-box;
+	}
+	h1,
+	h2,
+	h3,
+	p,
+	dl,
+	dd,
+	ul,
+	figure {
+		margin: 0;
+		padding: 0;
+	}
+	a {
+		color: inherit;
+		text-underline-offset: 0.2em;
+	}
+	h1,
+	h2 {
+		font-size: 16px;
+		font-weight: 600;
+		line-height: 1.3;
+	}
 }
 :root {
-	--alert: #ffb4a6;
 	--edge: 16px;
-	--touch: 38px;
-	--spring: cubic-bezier(0.34, 1.35, 0.64, 1);
 	color-scheme: dark;
-	accent-color: var(--ink);
-}
-* {
-	box-sizing: border-box;
 }
 [hidden] {
 	display: none !important;
@@ -29,45 +42,21 @@ body {
 	margin: 0;
 	background: var(--bar);
 	color: var(--ink);
-	font:
-		450 15px / 1.45 "Hanken Grotesk",
-		system-ui,
-		sans-serif;
+	font: 400 14px / 1.45 var(--gz-font-family);
 	font-variant-numeric: tabular-nums;
 	overflow: hidden;
 }
-h1,
-h2,
-p,
-dl,
-dd,
-ul,
-figure {
-	margin: 0;
-	padding: 0;
-}
 h1 {
-	font-size: 17px;
-	font-weight: 640;
-	line-height: 1.25;
-	letter-spacing: -0.01em;
 	white-space: nowrap;
 }
-h2 {
-	font-size: 17px;
-	font-weight: 640;
-}
-a {
-	color: inherit;
-	text-underline-offset: 0.2em;
-}
-::selection {
-	background: var(--ink);
-	color: var(--bar);
-}
-:focus-visible {
-	outline: 2px solid var(--ink);
-	outline-offset: 2px;
+/* Holds the value behind a Goozz control. See ui.tsx. */
+.native {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	opacity: 0;
+	pointer-events: none;
 }
 
 /* Bar, picture, bar. */
@@ -117,10 +106,9 @@ body:not([data-loading]) article {
 	z-index: 1;
 	display: grid;
 	grid-template-columns: 1fr auto;
-	gap: 0 16px;
+	gap: 12px 16px;
 	width: min(100% - 2 * var(--edge), 400px);
 	margin-bottom: 32px;
-	border-radius: 12px;
 	padding: 16px 18px 18px;
 	transition:
 		opacity 0.25s var(--smooth),
@@ -137,31 +125,13 @@ body:not([data-loading]) #loading {
 .bytes {
 	color: var(--quiet);
 }
-.bar {
-	position: relative;
+#loading .gz-progress {
 	grid-area: 2 / 1 / 3 / -1;
-	height: 4px;
-	margin-top: 12px;
-	border-radius: 2px;
-	background: var(--lifted);
-	overflow: hidden;
 }
 /* Transform only, so the sweep keeps moving while the main thread compiles. */
-.bar i {
-	position: absolute;
-	inset: 0 auto 0 0;
+#loading [data-pending] .gz-progress__fill {
 	width: 40%;
-	border-radius: inherit;
-	background: var(--ink);
-}
-[data-loading] .bar:not(.known) i {
 	animation: sweep 1.4s ease-in-out infinite;
-}
-.bar.known i {
-	width: 100%;
-	transform: scaleX(var(--value, 0));
-	transform-origin: left;
-	transition: transform 0.4s var(--smooth);
 }
 @keyframes sweep {
 	from {
@@ -171,17 +141,17 @@ body:not([data-loading]) #loading {
 		transform: translateX(250%);
 	}
 }
+.gz-alert:empty,
 #retry,
-[data-loading="failed"] :is(#progress, .bar, .bytes) {
+[data-loading="failed"] :is(#progress, .gz-progress, .bytes) {
 	display: none;
 }
-#loading :is([role="alert"], #retry) {
+#loading :is(.gz-alert, #retry) {
 	grid-column: 1 / -1;
 }
 [data-loading="failed"] #retry {
-	display: block;
+	display: inline-flex;
 	justify-self: start;
-	margin-top: 14px;
 }
 /* Controls wait for the first frame. */
 [inert] > * {
@@ -193,8 +163,8 @@ header,
 .tools {
 	display: flex;
 	align-items: center;
-	min-height: 54px;
-	padding: 4px var(--edge) 8px;
+	min-height: 56px;
+	padding: 8px var(--edge);
 }
 header {
 	flex-wrap: wrap;
@@ -277,96 +247,26 @@ figure svg {
 	width: 170px;
 	height: 28px;
 	fill: none;
-	stroke: var(--lifted);
+	stroke: var(--line);
 }
 #curve {
-	stroke: var(--ink);
+	stroke: var(--gz-primary);
 }
 figcaption {
 	color: var(--quiet);
 	font-size: 12px;
 	line-height: 1.3;
 }
-[role="alert"] {
-	color: var(--alert);
-	font-weight: 550;
-}
-header > [role="alert"]:not(:empty) {
+header > .gz-alert {
 	position: fixed;
 	z-index: 2;
-	inset: 116px 0 auto;
+	inset: 124px 0 auto;
 	width: fit-content;
 	max-width: min(100% - 2 * var(--edge), 560px);
 	margin: auto;
-	border-radius: 12px;
-	padding: 12px 16px;
-	background: var(--bar);
 }
-
-/* One white button per page marks the main action. */
-button,
-select,
-.button {
-	min-height: var(--touch);
-	border: 0;
-	border-radius: 8px;
-	padding: 0 13px;
-	background: var(--raised);
-	color: inherit;
-	font: inherit;
-	font-weight: 560;
-	white-space: nowrap;
-	cursor: pointer;
-	transition:
-		scale 0.15s var(--smooth),
-		background-color 0.2s ease;
-}
-.button {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	text-decoration: none;
-}
-button:active {
-	scale: 0.97;
-	transition-duration: 0.08s, 0.12s;
-}
-button:disabled {
-	opacity: 0.45;
-	cursor: default;
-}
-.act,
-[aria-expanded="true"] {
-	background: var(--lifted);
-}
-.go {
-	min-width: 84px;
-	background: var(--ink);
-	color: var(--bar);
-	font-weight: 640;
-}
-@media (hover: hover) and (pointer: fine) {
-	button:hover:enabled,
-	select:hover,
-	.button:hover {
-		background-color: var(--lifted);
-	}
-	:is(.act, [aria-expanded="true"]):hover:enabled {
-		background-color: #434c4f;
-	}
-	.go:hover:enabled {
-		background-color: #fff;
-	}
-}
-
-/* Choices keep the native select. Browsers that can style its list do. */
-select {
-	padding-right: 30px;
-	background: var(--raised)
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a5afb1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E")
-		no-repeat right 10px center;
-	appearance: none;
-	text-overflow: ellipsis;
+#play {
+	min-width: 76px;
 }
 .pick {
 	display: flex;
@@ -376,93 +276,16 @@ select {
 }
 .pick > span {
 	color: var(--quiet);
-	font-size: 14px;
 	white-space: nowrap;
 }
-.pick > select {
+.pick .gz-select {
 	min-width: 0;
+	width: 100%;
 }
-@supports (appearance: base-select) {
-	select,
-	::picker(select) {
-		appearance: base-select;
-	}
-	select {
-		align-items: center;
-	}
-	select::picker-icon {
-		display: none;
-	}
-	::picker(select) {
-		margin: 6px 0;
-		padding: 6px;
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		background: var(--bar);
-		color: var(--ink);
-		opacity: 0;
-		scale: 0.97;
-		transition:
-			opacity 0.15s var(--smooth),
-			scale 0.15s var(--smooth),
-			overlay 0.15s allow-discrete,
-			display 0.15s allow-discrete;
-	}
-	select:open::picker(select) {
-		opacity: 1;
-		scale: 1;
-		transition-duration: 0.25s;
-	}
-	@starting-style {
-		select:open::picker(select) {
-			opacity: 0;
-			scale: 0.97;
-		}
-	}
-	option {
-		min-height: var(--touch);
-		border-radius: 7px;
-		padding: 0 12px;
-		font-weight: 500;
-	}
-	option:hover,
-	option:focus-visible {
-		background: var(--raised);
-	}
-	option:checked {
-		background: var(--ink);
-		color: var(--bar);
-	}
-	option::checkmark {
-		display: none;
-	}
-}
-.tabs {
-	position: relative;
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	border-radius: 8px;
-	background: var(--raised);
-}
-.tabs::before {
-	content: "";
-	position: absolute;
-	inset: 0 50% 0 0;
-	border-radius: 8px;
-	background: var(--ink);
-	transition: translate 0.25s var(--smooth);
-}
-.tabs:has(:last-child[aria-pressed="true"])::before {
-	translate: 100% 0;
-}
-.tabs button {
-	position: relative;
-	padding: 0 20px;
-	background: none;
-	transition: color 0.25s var(--smooth);
-}
-.tabs [aria-pressed="true"] {
-	color: var(--bar);
+.pick .gz-select > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .dial {
@@ -472,55 +295,18 @@ select {
 	min-width: 0;
 	white-space: nowrap;
 }
-.dial label,
-.dial > span {
+.dial > span:first-child {
 	color: var(--quiet);
-	font-size: 14px;
 }
 output {
 	font-weight: 600;
 	text-align: right;
 }
-.dial input,
-.dial #track {
+.dial > :is(div, #track) {
 	grid-column: 1 / -1;
 }
-input[type="range"] {
-	appearance: none;
-	width: 100%;
+.dial .gz-slider {
 	height: 24px;
-	margin: 0;
-	border-radius: 6px;
-	background: linear-gradient(#59656a 0 0) center / 100% 3px no-repeat;
-	cursor: grab;
-	touch-action: pan-y;
-}
-input[type="range"]:active {
-	cursor: grabbing;
-}
-input[type="range"]:disabled {
-	opacity: 0.45;
-}
-input[type="range"]::-webkit-slider-thumb {
-	appearance: none;
-	width: 18px;
-	height: 18px;
-	border: 0;
-	border-radius: 50%;
-	background: var(--ink);
-	box-shadow: 0 0 0 3px var(--bar);
-	transition: scale 0.15s var(--smooth);
-}
-input[type="range"]::-moz-range-thumb {
-	width: 18px;
-	height: 18px;
-	border: 0;
-	border-radius: 50%;
-	background: var(--ink);
-	box-shadow: 0 0 0 3px var(--bar);
-}
-input[type="range"]:active::-webkit-slider-thumb {
-	scale: 1.15;
 }
 /* Green is a strong release, red is a foul. */
 #track {
@@ -528,7 +314,12 @@ input[type="range"]:active::-webkit-slider-thumb {
 	height: 8px;
 	margin: 8px 0;
 	border-radius: 4px;
-	background: linear-gradient(90deg, #465054 82%, #35b877 82% 94%, #ef5b45 94%);
+	background: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--gz-text) 15%, transparent) 82%,
+		var(--gz-success) 82% 94%,
+		var(--gz-danger) 94%
+	);
 }
 #needle {
 	position: absolute;
@@ -550,45 +341,18 @@ input[type="range"]:active::-webkit-slider-thumb {
 	text-align: right;
 }
 .value:has(output) {
-	color: var(--ink);
 	font-weight: 600;
 }
 .switch {
 	display: flex;
 	align-items: center;
-	gap: 9px;
-	min-height: var(--touch);
-	font-weight: 520;
+	gap: 8px;
+	min-height: 36px;
 	white-space: nowrap;
 	cursor: pointer;
 }
-input[type="checkbox"] {
-	appearance: none;
-	flex: none;
-	width: 36px;
-	height: 22px;
-	margin: 0;
-	border-radius: 11px;
-	background: #59656a;
-	cursor: pointer;
-	transition: background-color 0.2s ease;
-}
-input[type="checkbox"]::before {
-	content: "";
-	display: block;
-	width: 16px;
-	height: 16px;
-	margin: 3px;
-	border-radius: 50%;
-	background: var(--ink);
-	transition: translate 0.35s var(--spring);
-}
-input[type="checkbox"]:checked {
-	background: var(--ink);
-}
-input[type="checkbox"]:checked::before {
-	translate: 14px 0;
-	background: var(--bar);
+.switch [data-by] {
+	display: flex;
 }
 
 .tools {
@@ -609,7 +373,8 @@ input[type="checkbox"]:checked::before {
 	display: flex;
 	align-items: center;
 	gap: 12px 32px;
-	padding: 12px var(--edge) calc(12px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+	padding: 10px var(--edge) calc(10px + env(safe-area-inset-bottom));
 }
 .row {
 	display: flex;
@@ -624,7 +389,7 @@ input[type="checkbox"]:checked::before {
 	flex: 1;
 	display: grid;
 	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-columns: minmax(max-content, 1fr);
 	gap: 32px;
 }
 
@@ -637,12 +402,11 @@ aside {
 	width: min(100% - 24px, 400px);
 	max-height: calc(100% - 24px);
 	margin: 12px;
-	border-radius: 14px;
 	padding: 0 20px 20px;
+	background: var(--bar);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
 	overflow: auto;
 	overscroll-behavior: contain;
-	scrollbar-color: #59656a transparent;
-	scrollbar-width: thin;
 	transition:
 		opacity 0.35s var(--smooth),
 		translate 0.35s var(--smooth),
@@ -671,43 +435,38 @@ aside .brand {
 	margin-bottom: 4px;
 	padding: 12px 0;
 	background: var(--bar);
-	font-size: 21px;
-	font-weight: 640;
-	letter-spacing: -0.01em;
-}
-aside .brand button {
-	font-size: 15px;
-	letter-spacing: 0;
+	font-size: 18px;
+	font-weight: 600;
 }
 aside .readings + .readings {
 	margin-top: 6px;
 }
 aside > section + section,
-aside > details + section,
-aside > details {
-	margin-top: 20px;
-	padding-top: 18px;
+aside > details + section {
+	margin-top: 18px;
+	padding-top: 16px;
 	border-top: 1px solid var(--line);
 }
-aside > details + * {
-	margin-top: 0 !important;
+aside > section + details {
+	margin-top: 18px;
+	border-top: 1px solid var(--line);
 }
-aside > details {
-	padding-bottom: 18px;
+aside > details + section {
+	margin-top: 0;
+	border-top: 0;
 }
 aside p,
 aside li {
 	color: var(--quiet);
 }
 aside h2 + *,
-aside p + p,
-aside p + .row,
-aside .pick + p {
+aside dl + p,
+aside p + p {
 	margin-top: 8px;
 }
 aside h3 {
 	margin: 16px 0 4px;
-	font-size: 15px;
+	font-size: 14px;
 	font-weight: 600;
 }
 aside ul {
@@ -720,31 +479,18 @@ aside .row {
 	margin-top: 10px;
 }
 summary {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	min-height: 28px;
-	border-radius: 4px;
-	font-size: 17px;
-	font-weight: 640;
-	cursor: pointer;
 	list-style: none;
 }
 summary::-webkit-details-marker {
 	display: none;
 }
-summary::after {
-	content: "";
-	width: 8px;
-	height: 8px;
-	margin: 0 4px;
-	border: solid var(--quiet);
-	border-width: 0 2px 2px 0;
-	rotate: 45deg;
+summary .gz-icon {
+	width: 16px;
+	height: 16px;
 	transition: rotate 0.25s var(--smooth);
 }
-details[open] > summary::after {
-	rotate: 225deg;
+details[open] > summary .gz-icon {
+	rotate: 180deg;
 }
 details {
 	interpolate-size: allow-keywords;
@@ -768,59 +514,34 @@ details[open]::details-content {
 .files a {
 	display: flex;
 	align-items: center;
-	min-height: var(--touch);
+	min-height: 36px;
 }
 
-dialog {
+#source {
+	grid-template-rows: auto auto minmax(0, 1fr);
 	width: min(96vw, 1200px);
-	height: 90dvh;
 	max-width: none;
+	height: 90dvh;
 	max-height: none;
-	border: 1px solid var(--line);
-	border-radius: 14px;
-	padding: 0;
-	color: inherit;
 	overflow: hidden;
-	opacity: 0;
-	scale: 0.96;
-	transition:
-		opacity 0.15s var(--smooth),
-		scale 0.15s var(--smooth),
-		overlay 0.15s allow-discrete,
-		display 0.15s allow-discrete;
 }
-dialog[open] {
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
-	opacity: 1;
-	scale: 1;
-	transition-duration: 0.25s;
-}
-@starting-style {
-	dialog[open] {
-		opacity: 0;
-		scale: 0.96;
-	}
-}
-dialog::backdrop {
-	background: rgb(0 0 0 / 0.6);
-}
-dialog form {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	padding: 10px 10px 10px 18px;
-}
-dialog h2 {
-	flex: 1 1 200px;
+#source .gz-select {
+	min-width: 150px;
 }
 #editor {
+	display: grid;
 	min-width: 0;
+	min-height: 0;
+	border-radius: 6px;
 	overflow: auto;
 	background: #1e1e1e;
 	color: #fff;
-	white-space: pre;
+}
+#editor > * {
+	grid-area: 1 / 1;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
 }
 
 /* Room for one row of controls runs out. */
@@ -855,6 +576,17 @@ dialog h2 {
 		flex-basis: 100%;
 	}
 }
+/* The valley has a second row of actions. */
+@media (max-width: 1430px) {
+	.dock:where(:has(#gust)) {
+		flex-wrap: wrap;
+		justify-content: space-between;
+	}
+	:where(.dock:has(#gust)) .dials {
+		order: 1;
+		flex-basis: 100%;
+	}
+}
 /* Phones and upright tablets: one column. */
 @media (max-width: 860px) and (orientation: portrait), (max-width: 600px),
 	(max-height: 520px) {
@@ -876,12 +608,12 @@ dialog h2 {
 	}
 	.scene {
 		grid-area: 1 / 1;
-		padding-left: var(--edge);
+		padding: 8px 0 0 var(--edge);
 	}
 	.open {
 		grid-area: 1 / 2;
 		gap: 6px;
-		padding-right: var(--edge);
+		padding: 8px var(--edge) 0 0;
 	}
 	header .readings {
 		grid-area: 2 / 1 / 3 / -1;
@@ -915,19 +647,9 @@ dialog h2 {
 	.picks > .pick {
 		flex: 1 1 0;
 	}
-	.picks > .pick > select {
-		width: 100%;
-		padding: 0 26px 0 11px;
-		background-position: right 9px center;
-		font-size: 14px;
-	}
-	.picks button,
-	.open button {
-		padding: 0 12px;
-		font-size: 14px;
-	}
-	.tabs button {
-		padding: 0 20px;
+	.picks .pick > div {
+		flex: 1;
+		min-width: 0;
 	}
 	#loading {
 		margin-bottom: 16px;
@@ -940,14 +662,18 @@ dialog h2 {
 		gap: 6px;
 		padding-top: 10px;
 	}
-	.dock > .row > * {
-		flex: 1 1 auto;
-		padding-left: 6px;
-		padding-right: 6px;
-		font-size: 14px;
+	.dock > .row {
+		flex-wrap: wrap;
 	}
-	.dock > .row > select {
-		padding: 0 14px;
+	.dock > .row > * {
+		flex: 1 0 auto;
+		padding-inline: 6px;
+	}
+	.dock > .row > .pick {
+		padding: 0;
+	}
+	.dock > .row > .pick > div {
+		flex: 1;
 	}
 	.dials {
 		grid-auto-flow: row;
@@ -955,16 +681,14 @@ dialog h2 {
 		gap: 0;
 	}
 	.dial {
-		grid-template: auto / 104px 1fr 70px;
+		grid-template: auto / 104px 1fr 84px;
 		column-gap: 10px;
 		align-items: center;
 	}
-	.dial input,
-	.dial #track {
+	.dial > :is(div, #track) {
 		grid-area: 1 / 2;
 	}
-	.dial > output,
-	.value {
+	.dial > :is(output, .value) {
 		grid-area: 1 / 3;
 	}
 	.switches {
@@ -977,7 +701,7 @@ dialog h2 {
 		width: auto;
 		max-height: 76dvh;
 		margin: 0;
-		border-radius: 16px 16px 0 0;
+		border-radius: 12px 12px 0 0;
 		padding-bottom: calc(20px + env(safe-area-inset-bottom));
 	}
 	aside[hidden] {
@@ -987,14 +711,6 @@ dialog h2 {
 		aside {
 			translate: 0 40px;
 		}
-	}
-	dialog h2 {
-		order: -2;
-		flex: 1 0 calc(100% - 100px);
-		font-size: 16px;
-	}
-	dialog form > button {
-		order: -1;
 	}
 }
 /* A phone on its side: controls beside the scene. */
@@ -1021,16 +737,19 @@ dialog h2 {
 	}
 	.dock {
 		grid-area: 3 / 2;
-		justify-content: center;
+		justify-content: safe center;
 		overflow: auto;
 	}
 }
 @media (pointer: coarse), (max-width: 600px), (max-height: 520px) {
-	:root {
-		--touch: 44px;
+	.dock :is(.gz-button, .gz-select),
+	:is(.picks, .open) :is(.gz-button, .gz-select, .gz-toggle),
+	.switch,
+	.files a {
+		min-height: 44px;
 	}
-	input[type="range"] {
-		height: var(--touch);
+	.dial .gz-slider {
+		height: 44px;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1043,18 +762,8 @@ dialog h2 {
 	::details-content {
 		transition: none !important;
 	}
-	::picker(select) {
-		transition: none !important;
-	}
-	button:active {
-		scale: none;
-	}
 }
 @media (forced-colors: active) {
-	input,
-	select {
-		appearance: auto !important;
-	}
 	.plate {
 		border: 1px solid;
 	}

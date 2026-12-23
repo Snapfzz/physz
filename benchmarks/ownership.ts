@@ -58,17 +58,12 @@ const label = (node: ts.Node): boolean =>
 const hour = (node: ts.Node) =>
 	ts.isNumericLiteral(node) && [3600, 3600000].includes(Number(node.text));
 
-export function hostPhysics(source: string, strict = true) {
+export function hostPhysics(source: string, strict = true, path = "x.ts") {
 	// A page that composes a world may move a camera or a pose with sin and cos.
 	const response = source.includes("@snapfzz/physz/application.js")
 		? /^(exp|log|pow|sqrt|cbrt)$/
 		: /^$/;
-	const file = ts.createSourceFile(
-		"x.ts",
-		source,
-		ts.ScriptTarget.Latest,
-		true,
-	);
+	const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
 	const found: string[] = [];
 	const admitted = new Set<string>();
 	function note(node: ts.Node, why: string) {
@@ -197,11 +192,11 @@ function scan(dir: string, test: (source: string, name: string) => string[]) {
 	}
 }
 scan("packages/sdk", (text, name) =>
-	name.endsWith(".ts") ? hostPhysics(text) : [],
+	/\.tsx?$/.test(name) ? hostPhysics(text, true, name) : [],
 );
 scan("packages/playground", (text, name) =>
-	name.endsWith(".ts") && !name.startsWith("bake")
-		? hostPhysics(text, false)
+	/\.tsx?$/.test(name) && !name.startsWith("bake")
+		? hostPhysics(text, false, name)
 		: [],
 );
 const native =

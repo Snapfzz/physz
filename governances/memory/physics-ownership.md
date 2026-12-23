@@ -190,6 +190,17 @@ the assumption as its expected value. `drench` now takes shape, wind and fall
 speed. The gate compares the units of both names. An expected value that needs an
 "equivalent area" is a missing kernel.
 
+## 2026-12-23 · Engine vectors round the inputs of a kernel
+
+The Unity yard and the Godot yard ran the same schedule and differed by 3e-7 in
+cloth strain. Rust was not the cause. `scene.gd` kept the wind and its heading in
+a `Vector2`, which holds 32-bit floats, and handed them back to the solver. With
+`forcing[1]` and a plain array both yards print the same 15 decimals at tick 3,900.
+
+Prevention: a value that goes from one kernel into the next stays in the packed
+array of doubles. Copy it into an engine vector only to draw. RB-001 lists the
+comparison of both yards.
+
 Still in a shader: the flame test in `fire.ts` compares the solved gas
 temperature with a fixed excess to decide where fire is drawn, and the profile
 across a plume is a Gaussian drawn around the solved radius.

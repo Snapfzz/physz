@@ -28,7 +28,8 @@ const RAIN := Vector2i(185, 3745)
 const DOWNPOUR := 90.0
 const DROP_MM := 2.0
 const STREAKS := 30000
-const HEADING := Vector2(0.6, -0.8)
+# A Vector2 would round it to single precision.
+const HEADING := [0.6, -0.8]
 const VIEWS := {
     "wide": [Vector3(1.6, 1.75, 6.6), Vector3(0.1, 0.75, 0.0), 46.0],
     "cloth": [Vector3(1.15, 1.3, 2.2), Vector3(0.0, 1.06, 0.0), 38.0],
@@ -396,7 +397,7 @@ func build_soil() -> void:
     add(patch(PLOT, Vector2i(120, 180), lift, weights), ground_skin)
 
 func build_water() -> void:
-    modes = surfaces("breeze", PackedFloat64Array([613, 30, HEADING.x, HEADING.y]))
+    modes = surfaces("breeze", PackedFloat64Array([613, 30, HEADING[0], HEADING[1]]))
     water_skin = shader("water", {"sun": sunlight[0], "sun_colour": sunlight[1], "photo": sunlight[2].photo, "turn": sunlight[2].turn})
     var plane := PlaneMesh.new()
     plane.size = Vector2(9, 8)
@@ -797,7 +798,7 @@ func look(view: String) -> void:
 func step() -> void:
     tick += 1
     # Air at 1.2 m/s with one gust. Output: speed, x, z, rain depth and mass, gust left.
-    forcing = surfaces("forcing", PackedFloat64Array([rate(), 1.2, HEADING.x, HEADING.y, 2.0, 1.5, gust_left, 1 if tick == 60 else 0, DROP_MM, 1.0 / HZ]))
+    forcing = surfaces("forcing", PackedFloat64Array([rate(), 1.2, HEADING[0], HEADING[1], 2.0, 1.5, gust_left, 1 if tick == 60 else 0, DROP_MM, 1.0 / HZ]))
     wind = Vector2(forcing[1], forcing[2])
     gust_left = forcing[5]
     hearth = surfaces("hearth", PackedFloat64Array([FIRE, wood[0], 0.24, forcing[4], hearth[3], hearth[4], 1.0 / HZ]))
@@ -808,13 +809,13 @@ func step() -> void:
         var fold := (1.0 - drawn) * (0.14 if i % 2 else -0.14)
         held.append_array([pins[3 * i] * drawn, pins[3 * i + 1], fold])
     # Rain on the shadow of the cloth, from its last shape and the slant of the drops.
-    var sheet := PackedFloat64Array([forcing[4], forcing[6], wind.x, wind.y, pattern[11]])
+    var sheet := PackedFloat64Array([forcing[4], forcing[6], forcing[1], forcing[2], pattern[11]])
     sheet.append_array(cloth.read().positions)
     sheet.append_array(faces)
-    var pose := PackedFloat64Array([1, wind.x, 0, wind.y, 1, 0, 1.0, -0.26, 0.24, surfaces("drench", sheet)[0], 0])
+    var pose := PackedFloat64Array([1, forcing[1], 0, forcing[2], 1, 0, 1.0, -0.26, 0.24, surfaces("drench", sheet)[0], 0])
     pose.append_array(held)
     require(cloth.stage(pose) == 0 and cloth.step(1.0 / HZ) == 0, "cloth step")
-    var next := PackedFloat64Array([1.0 / HZ, 0.6, wind.x, wind.y, 1.2, 6.0, 0])
+    var next := PackedFloat64Array([1.0 / HZ, 0.6, forcing[1], forcing[2], 1.2, 6.0, 0])
     next.append_array(modes)
     modes = surfaces("wind_waves", next)
     # What runs off a post is gone, so its film starts dry in each step.
@@ -905,7 +906,7 @@ func _process(_delta: float) -> void:
         var name: String = SHOTS[tick][0]
         require(get_viewport().get_texture().get_image().save_png(out.path_join("godot-%s.png" % name)) == OK, "capture")
         var s: PackedFloat64Array = cloth.read().summary
-        print("PHYSZ_SCENE %s tick %d strain %.4f sphere depth %.7f m cloth water %.3f kg fire %.0f W wetness %.3f pond %.4f m" % [name, tick, s[7], s[12], s[1], hearth[0], hearth[3], water.position.y])
+        print("PHYSZ_SCENE %s tick %d strain %.15f sphere depth %.7f m cloth water %.15f kg fire %.0f W wetness %.3f pond %.4f m" % [name, tick, s[7], s[12], s[1], hearth[0], hearth[3], water.position.y])
         if tick == SHOTS.keys().max():
             get_tree().quit()
     busy = false

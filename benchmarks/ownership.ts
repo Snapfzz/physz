@@ -230,9 +230,12 @@ export const scenePhysics = (text: string) =>
 assert(scenePhysics("vec3 glow(float kelvin) {").length);
 assert(scenePhysics("shot.aim([9.81, 1])").length);
 assert.deepEqual(scenePhysics("# host input: gravity\nconst G := 9.81"), []);
-scan("benchmarks/godot/scene", (text, name) =>
-	/\.gd(shader(inc)?)?$/.test(name) ? scenePhysics(text) : [],
-);
+for (const dir of ["benchmarks/godot/scene", "benchmarks/unity/scene"])
+	scan(dir, (text, name) =>
+		/\.(gd(shader(inc)?)?|cs|shader|hlsl)$/.test(name)
+			? scenePhysics(text)
+			: [],
+	);
 assert.equal(
 	failures.length,
 	0,

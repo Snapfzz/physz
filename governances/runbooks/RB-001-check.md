@@ -27,6 +27,8 @@ Format, lint and type-check what you touched: `cargo clippy -p <crate> --all-tar
 | A module several pages draw with, such as `flora.ts`, `fire.ts`, `surfaces.ts` or `loading.ts` | The browser checks of every page that imports it: `valley.ts`, `cape-browser.ts`, `surface.ts` and `visual.ts` |
 | One engine adapter | That engine only: `bun run unity`, `bun run godot` or `bun run unreal:adapter` |
 | The Godot yard | `bash benchmarks/godot/run.sh scene <folder>`, then look at the twelve frames and search the log for `SHADER ERROR`: a shader that fails to compile still leaves frames. It is a picture, not a check of values |
+| The Unity yard | `bun benchmarks/unity.ts scene <folder>` with `UNITY_EDITOR` set, then look at the twelve frames. The run stops on a shader error |
+| What either yard feeds to a kernel | Both yards, then compare their `PHYSZ_SCENE` lines with `diff`. They must be identical: a difference near 1e-7 means that a host rounded an input to single precision |
 | Thermal physics or replay | `bun run parity` |
 | MODELS, PLAN or SRS | `node benchmarks/requirements.ts` |
 

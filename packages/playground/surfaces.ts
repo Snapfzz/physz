@@ -46,8 +46,8 @@ for(int i=0;i<10;i++){
 float a=spin+2.39996*float(i),r=reach*sqrt((float(i)+.5)/10.);
 float z=unpackRGBAToDepth(texture2D(shadowMap,shadowCoord.xy+r*vec2(cos(a),sin(a))+sqrt((float(i)+.5)/10.)*(cos(a)*px.xy+sin(a)*py.xy)));
 float hit=step(z,shadowCoord.z);near+=z*hit;hidden+=hit;}
-// Ten points can miss what twenty find. On shiny cloth that shows as sparks.
-#ifdef CLOTH
+// Ten points can miss what twenty find. On a shiny face that shows as sparks.
+#ifdef SHINY
 bool search=true;
 #else
 bool search=hidden>0.;
@@ -360,7 +360,7 @@ export function sheet(
 		...options,
 	});
 	Object.assign(material, {
-		defines: { STANDARD: "", PHYSICAL: "", CLOTH: "" },
+		defines: { STANDARD: "", PHYSICAL: "", SHINY: "" },
 	});
 	return extend(
 		material,

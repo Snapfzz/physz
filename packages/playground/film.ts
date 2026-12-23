@@ -9,35 +9,52 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 class Gas extends Pass {
 	private readonly copy = new FullScreenQuad(
 		new T.ShaderMaterial({
-			uniforms: { picture: { value: null } },
+			uniforms: { picture: { value: null }, gas: { value: null } },
 			vertexShader:
 				"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
 			fragmentShader:
-				"uniform sampler2D picture;varying vec2 at;void main(){gl_FragColor=texture2D(picture,at);}",
+				// Four taps between the pixels average three by three marched depths.
+				`uniform sampler2D picture,gas;varying vec2 at;void main(){
+vec2 e=.5/vec2(textureSize(gas,0)),f=vec2(e.x,-e.y);
+vec4 g=.25*(texture2D(gas,at+e)+texture2D(gas,at-e)+texture2D(gas,at+f)+texture2D(gas,at-f));
+gl_FragColor=vec4(texture2D(picture,at).rgb*(1.-g.a)+g.rgb,1.);}`,
 			depthTest: false,
 			depthWrite: false,
 		}),
 	);
+	private readonly layer = new T.WebGLRenderTarget(1, 1, {
+		type: T.HalfFloatType,
+		depthBuffer: false,
+	});
 	constructor(
 		private readonly cloud: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
 		private readonly camera: T.Camera,
 	) {
 		super();
 	}
+	setSize(width: number, height: number) {
+		this.layer.setSize(width, height);
+	}
 	render(
 		renderer: T.WebGLRenderer,
 		into: T.WebGLRenderTarget,
 		from: T.WebGLRenderTarget,
 	) {
-		const { picture } = (this.copy.material as T.ShaderMaterial).uniforms;
+		const { picture, gas } = (this.copy.material as T.ShaderMaterial).uniforms;
 		picture.value = from.texture;
+		gas.value = this.layer.texture;
 		this.cloud.material.uniforms.behind.value = from.depthTexture;
 		this.cloud.material.uniforms.screen.value.set(from.width, from.height);
-		renderer.setRenderTarget(into);
-		this.copy.render(renderer);
 		const { autoClear } = renderer;
+		const alpha = renderer.getClearAlpha();
+		renderer.setRenderTarget(this.layer);
+		renderer.setClearAlpha(0);
+		renderer.clear();
+		renderer.setClearAlpha(alpha);
 		renderer.autoClear = false;
 		if (this.cloud.visible) renderer.render(this.cloud, this.camera);
+		renderer.setRenderTarget(into);
+		this.copy.render(renderer);
 		renderer.autoClear = autoClear;
 	}
 }

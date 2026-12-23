@@ -65,10 +65,13 @@ diffuseColor.rgb*=1.-.3*wet-.3*runs;roughnessFactor=mix(roughnessFactor,.16,.8*r
 	part("bag").material = hide(
 		new T.Color(2.3, 1.7, 1.6),
 		`float along=atan(local.z,local.x)*.18-.3;
-float worn=mottles(vec2(along,local.y)*7.),mark=mottles(vec2(along*30.,local.y*9.)+7.);
+float worn=mottles(vec2(along,local.y)*7.),mark=mottles(vec2(along*30.,local.y*9.)+7.),fine=mottles(vec2(along*160.,local.y*70.)),dirt=smoothstep(-1.45,-1.8,local.y+.12*mark);
 diffuseColor.rgb*=mix(.55,1.12,worn);roughnessFactor*=mix(1.2,.8,worn);
 float scuff=smoothstep(.56,.75,mark*.6+worn*.5)*exp(-pow((local.y+1.25)/.33,2.));
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.2,.16),.55*scuff);roughnessFactor+=.2*scuff;
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.2,.16),.6*scuff*smoothstep(.38,.62,fine));
+// Old hide cracks along the grain. Hands and floor leave dirt low down.
+float crack=smoothstep(.05,.0,abs(mottles(vec2(along*52.,local.y*31.)+3.)-.5))*smoothstep(.45,.7,worn);
+diffuseColor.rgb*=1.-.4*crack-.35*dirt*fine;roughnessFactor+=.15*dirt;roughnessFactor+=.2*scuff;
 diffuseColor.rgb*=mix(.6,1.,smoothstep(-1.8,-1.6,local.y+.1*mark));
 diffuseColor.rgb*=1.-.75*smoothstep(.003,.0006,abs(along));
 float stitch=step(abs(abs(along)-.009),.0011)*step(fract(local.y*95.),.62);

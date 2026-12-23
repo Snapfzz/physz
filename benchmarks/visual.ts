@@ -35,6 +35,10 @@ try {
 		const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
 		const errors: string[] = [];
 		page.on("pageerror", (error: Error) => errors.push(error.message));
+		// A shader that does not compile only shows here.
+		page.on("console", (m: { type(): string; text(): string }) => {
+			if (m.type() === "error") errors.push(m.text().slice(0, 450));
+		});
 		page.setDefaultTimeout(8000);
 		const opened = () =>
 			page.waitForSelector("body:not([data-loading])", { timeout: 60000 });

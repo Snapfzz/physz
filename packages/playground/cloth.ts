@@ -145,6 +145,15 @@ scene.add(rack, stand);
 		at.scale.setScalar(0.6 + 0.7 * random() ** 2);
 		sets[Math.floor(random() * sets.length)].add(at, 0.7 + 0.45 * random());
 	}
+	// Grass that the mower and the feet leave standing around the stump.
+	for (let i = 0; i < 260; i++) {
+		const turn = random() * 6.28,
+			from = 0.475 + 0.09 * random() ** 2;
+		at.position.set(from * Math.cos(turn), -0.012, from * Math.sin(turn));
+		at.rotation.y = random() * 6.28;
+		at.scale.setScalar(0.35 + 0.45 * random());
+		sets[i % sets.length].add(at, 0.55 + 0.3 * random());
+	}
 	for (const set of sets) set.build().castShadow = false;
 	// Dense near the stand, thinner toward the field behind it.
 	lawn(

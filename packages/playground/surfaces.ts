@@ -179,6 +179,11 @@ return h+.0007*exp(-fold.x*fold.x/3e-5)+.0007*exp(-fold.y*fold.y/3e-5);}
 vec2 rumple(vec2 p){
 vec2 e=vec2(.002,0.);
 return -vec2(crumple(p+e)-crumple(p-e),crumple(p+e.yx)-crumple(p-e.yx))/(2.*e.x);}
+// Creases that a cord pulls into the hem, one cord every pitch metres. Drawn: the
+// solved mesh is too coarse for them.
+vec2 tug(vec2 p,float pitch){
+vec2 d=p-vec2(round(p.x/pitch)*pitch,.011);float r=length(d)+.004,a=atan(d.x,d.y);
+return vec2(d.y,-d.x)/r*cos(a*6.+2.*mottle(p*40.))*.4*exp(-r/.075);}
 // Slope of the wrinkles that take up the committed compression q: its size, along
 // twice the angle of the squeeze. The waves stay fixed in the cloth.
 vec2 pucker(vec2 p,vec2 q,float waveM){
@@ -356,6 +361,7 @@ export function sheet(
 	relief = "vec2(0.)",
 	/** Length of the wrinkles below the solved grid, m. */
 	waveM = 0.05,
+	uniforms: Record<string, T.IUniform> = {},
 ) {
 	const { normal_fragment_maps, roughnessmap_fragment } = T.ShaderChunk;
 	// Sky light that enters from the far side. A closed tube is worn: it is dark
@@ -373,7 +379,7 @@ export function sheet(
 	return extend(
 		material,
 		name,
-		{},
+		uniforms,
 		[
 			[
 				"common",
@@ -395,8 +401,13 @@ shadowWorldNormal*=-4.*sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[
 			],
 		],
 		[
-			["common", `@\nvarying vec2 extent;varying vec3 squeezed;${noise}`],
-			["map_fragment", `@\n${finish}`],
+			[
+				"common",
+				`@\nvarying vec2 extent;varying vec3 squeezed;${Object.keys(uniforms)
+					.map((key) => `uniform float ${key};`)
+					.join("")}${noise}`,
+			],
+			["map_fragment", `@\nfloat soaked=0.;${finish}`],
 			[
 				"normal_fragment_maps",
 				normal_fragment_maps.replace(
@@ -405,7 +416,16 @@ shadowWorldNormal*=-4.*sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[
 						`${relief}+pucker(vNormalMapUv*.5,squeezed.xy,${waveM.toFixed(3)});`,
 				),
 			],
-			["roughnessmap_fragment", roughnessmap_fragment.replace(".g;", ".b;")],
+			[
+				"roughnessmap_fragment",
+				roughnessmap_fragment.replace(".g;", ".b;") +
+					"\nroughnessFactor=mix(roughnessFactor,.32,soaked);",
+			],
+			[
+				"lights_physical_fragment",
+				// The film of water on wet cloth mirrors the sky without its colour.
+				"@\nmaterial.specularColor=mix(material.specularColor,vec3(.035),soaked);material.specularF90=mix(material.specularF90,1.,soaked);",
+			],
 			[
 				"lights_fragment_begin",
 				// A shadow map cannot resolve cloth the light only grazes. Thin cloth
@@ -437,7 +457,15 @@ shadowWorldNormal*=-4.*sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[
 				"aomap_fragment",
 				// The hollow of a fold sees less sky and more of its own colour.
 				`float open=1.-clamp(1.7*squeezed.z*faceDirection,0.,.8);
-reflectedLight.indirectDiffuse*=mix(vec3(open),vec3(1.),.7*diffuseColor.rgb);reflectedLight.indirectSpecular*=open;`,
+reflectedLight.indirectDiffuse*=mix(vec3(open),vec3(1.),.7*diffuseColor.rgb);
+// Threads hide one another where a fold turns away, so its rim does not glare.
+float shown=smoothstep(.0,.5,abs(dot(geometryNormal,geometryViewDir)));
+reflectedLight.indirectSpecular*=open*shown;reflectedLight.directSpecular*=shown;
+// Cloth is wet under cloud, and the sky picture was taken in the sun: mirror it grey.
+reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,vec3(luminance(reflectedLight.indirectSpecular)),soaked);
+#ifdef USE_SHEEN
+sheenSpecularDirect*=shown;sheenSpecularIndirect*=shown*open;
+#endif`,
 			],
 		],
 	);
@@ -548,12 +576,12 @@ diffuseColor.rgb=c;`,
 			],
 			[
 				"roughnessmap_fragment",
-				"float roughnessFactor=at.y<level?1.:mix(mix(.88+.12*landD.b,.42,.7*damp*mix(.3,1.,yard)),.03,film);",
+				"float roughnessFactor=at.y<level?1.:mix(mix(.88+.12*landD.b,.28,damp*mix(.3,1.,yard)*(.4+.6*smoothstep(.35,.62,mottles(at.xz*2.3+6.)))),.03,film);",
 			],
 			[
 				"normal_fragment_maps",
 				`vec3 up=inverseTransformDirection(normal,viewMatrix);
-up=normalize(up+vec3(landD.x,0.,landD.y)*1.15*(1.-film));
+up=normalize(up+vec3(landD.x,0.,landD.y)*1.15*(1.-film)*(1.-.35*damp));
 // Puddles carry the rings of the drops that the lake receives.
 vec2 pelt=texture2D(rings,at.xz/3.3333).xy*film;up=normalize(up+vec3(-pelt.x,0.,-pelt.y));
 normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,

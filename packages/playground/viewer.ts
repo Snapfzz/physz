@@ -119,8 +119,8 @@ const cloth = new T.Mesh(
 );
 cloth.position.x = -2.1;
 cloth.castShadow = cloth.receiveShadow = true;
-const silk = silkSheet(land.scans.denim);
-const dry = { color: silk.color.clone(), roughness: silk.roughness };
+const drenched = { value: 0 };
+const silk = silkSheet(land.scans.denim, 8 * sheet.spacingM, drenched);
 const garment = drape(
 	silk,
 	[sheet.columns],
@@ -236,12 +236,9 @@ function present() {
 		wetKg: number;
 		water: { retainedKg: number };
 	};
-	// Water fills the gaps between threads: wet silk is darker and shines.
-	const [{ wet: drenched }] = gloss([
+	[{ wet: drenched.value }] = gloss([
 		{ held: s.water.retainedKg, base: s.dryKg, capacity: silkKgPerKg },
 	]);
-	silk.color.copy(dry.color).multiplyScalar(1 - 0.5 * drenched);
-	silk.roughness = T.MathUtils.lerp(dry.roughness, 0.3, drenched);
 	if (garment.mesh.visible) garment.update(s.positions);
 	else {
 		attr.array.set(s.positions.flat());

@@ -18,6 +18,10 @@ try {
 		});
 		const errors: string[] = [];
 		page.on("pageerror", (e: Error) => errors.push(e.message));
+		// A shader that does not compile only shows here.
+		page.on("console", (m: { type(): string; text(): string }) => {
+			if (m.type() === "error") errors.push(m.text().slice(0, 450));
+		});
 		await page.addInitScript(() => {
 			let now = 0;
 			const queue = new Map<number, FrameRequestCallback>();

@@ -737,7 +737,14 @@ totalEmissiveRadiance+=vec3(1.,.13,.012)*core*coal*heat*2.2*(.8+.2*sin(time*5.+a
 		const a = i * 0.9 + 0.25 * rand(),
 			tilt = 0.62 + 0.3 * rand();
 		const log = object(
-			part("logwood").scale(0.62, 0.92, 0.62),
+			// No two logs are alike in girth, length and the side they show.
+			part("logwood")
+				.rotateY(2.4 * i)
+				.scale(
+					0.5 + 0.26 * ((i * 0.618) % 1),
+					0.84 + 0.16 * ((i * 0.382) % 1),
+					0.5 + 0.26 * ((i * 0.618) % 1),
+				),
 			charred,
 			0.21 * Math.cos(a),
 			0.06 + 0.35 * Math.cos(tilt + 0.35),
@@ -839,6 +846,10 @@ float grime=smoothstep(.17,.0,local.y-.05+.2*(mottles(vec2(atan(local.x,local.z)
 float worn=mottles(vec2(atan(local.x,local.z)*6.,local.y*30.));
 diffuseColor.rgb=mix(vec3(.1,.1,.102)*(.6+.7*worn),vec3(.012),max(grime,.55*smoothstep(.45,.75,worn)));
 metalnessFactor=mix(.95,0.,grime);roughnessFactor=mix(.34+.34*worn,.92,grime);
+// Boiled over water dries to pale runs. Ash settles on what faces up.
+float runs=smoothstep(.6,.8,mottles(vec2(atan(local.x,local.z)*13.,local.y*2.3)))*smoothstep(-.11,.06,local.y);
+float ash=smoothstep(.5,1.,normalize(facing).y)*smoothstep(.3,.7,mottles(local.xz*27.));
+float dust=.3*runs+.5*ash;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.175,.145),dust);metalnessFactor*=1.-dust;roughnessFactor=mix(roughnessFactor,.95,dust);
 normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	);
 	Object.assign(enamel, { defines: { STANDARD: "", SHINY: "" } });

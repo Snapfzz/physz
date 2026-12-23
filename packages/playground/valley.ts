@@ -839,6 +839,31 @@ diffuseColor.rgb=mix(vec3(.1,.1,.102)*(.6+.7*worn),vec3(.012),max(grime,.55*smoo
 metalnessFactor=mix(.95,0.,grime);roughnessFactor=mix(.34+.34*worn,.92,grime);
 normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	);
+	Object.assign(enamel, { defines: { STANDARD: "", SHINY: "" } });
+	// Belly, rim, lid and knob: the profile in alpine.pipe, drawn as curves.
+	const profile = [
+		[
+			0, -0.12, 0.1, -0.12, 0.146, -0.118, 0.184, -0.104, 0.211, -0.07, 0.218,
+			-0.02, 0.208, 0.042, 0.182, 0.08, 0.157, 0.095,
+		],
+		[0.157, 0.096, 0.158, 0.11, 0.1635, 0.1125, 0.164, 0.122, 0.16, 0.1235],
+		[0.135, 0.125, 0.105, 0.136, 0.06, 0.146, 0.024, 0.149],
+		[
+			0.022, 0.152, 0.022, 0.162, 0.038, 0.169, 0.036, 0.185, 0.02, 0.189, 0,
+			0.19,
+		],
+	];
+	const body = new T.LatheGeometry(
+		profile.flatMap((row) =>
+			new T.SplineCurve(
+				Array.from(
+					{ length: row.length / 2 },
+					(_, i) => new T.Vector2(row[2 * i], row[2 * i + 1]),
+				),
+			).getPoints(28),
+		),
+		96,
+	);
 	// A gooseneck that narrows to the mouth, where the steam starts.
 	const neck = new T.CatmullRomCurve3(
 		[
@@ -877,7 +902,7 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	);
 	kettle.push(
 		mouth,
-		...["kettle", "handle"].map((id) => object(part(id), enamel, 0, 0.84, 0)),
+		...[body, part("handle")].map((shape) => object(shape, enamel, 0, 0.84, 0)),
 	);
 
 	const marks = new T.BufferGeometry();

@@ -105,6 +105,8 @@ in vec3 at;out vec4 result;
 uniform sampler3D cloud;uniform sampler2D column;uniform highp sampler2D behind;uniform vec2 screen;uniform mat4 unproject;
 uniform vec3 soots[8];uniform float time,air,tip,puffs;uniform vec2 steaming,wind;const vec4 hearth=vec4(0.,.14,0.,${(0.7 * bedRadiusM).toFixed(3)});uniform vec4 mouth;uniform vec3 vessel;uniform vec3 low,high,sun,sunlight;
 float puff(vec3 p){return texture(cloud,p).r;}
+// Mean of exp(-x*x) from a to b, so a sheet thinner than a step keeps its light.
+float mean(float a,float b){float w=b-a;return abs(w)<.05?exp(-a*b):.886*(tanh(1.2*b)-tanh(1.2*a))/w;}
 vec4 gas(float h,float row){return texture(column,vec2((h*${samples - 1}.+.5)/${samples}.,(row+.5)/6.));}
 // Offset from the axis, measured across a plume that the wind has laid over. It
 // starts level: gas at rest on the bed has no direction of its own yet.
@@ -120,7 +122,7 @@ quench=1.;if(vessel.y==0.)return c;
 float up=(y-vessel.x)/vessel.z,wide=up<-1.?0.:vessel.y*sqrt(max(0.,1.-up*up));
 // Close under it the gas already turns outwards.
 float turn=smoothstep(-1.9,-1.,up);wide=max(wide,vessel.y*.8*turn*turn*step(up,0.));
-float r=dot(p,p);quench=smoothstep(.0,.045,sqrt(r)-wide)*step(-1.9,up)+step(up,-1.9);return r<=wide*wide?vec2(9.):c*sqrt(1.-wide*wide/max(r,1e-5));}
+float r=dot(p,p);quench=mix(1.,smoothstep(.0,.045,sqrt(r)-wide),turn);return r<=wide*wide?vec2(9.):c*sqrt(1.-wide*wide/max(r,1e-5));}
 // Glow of soot from its coolest to its hottest sheet, solved by PhysZ.
 // A camera's green pixels also see some red, which turns the glow yellow.
 vec3 glow(float hot){int i=int(min(hot*7.,6.));vec3 c=mix(soots[i],soots[i+1],hot*7.-float(i));return vec3(c.r,c.g*1.22+.035*c.r,c.b+.02*c.g);}
@@ -144,11 +146,11 @@ if(to<0.)discard;
 t0=max(t0,from);t1=min(t1,to);
 lick=max(lick,t0);out_=min(out_,t1);
 // Sheets of soot need short steps, smoke and steam do not. Neighbouring pixels
-// start at evenly spread depths, which hides the steps.
+// start at evenly spread depths, and the film averages them.
 const int N=112;
 float flames=max(0.,out_-lick),fine=max(flames/76.,.001),rough=max((t1-t0-flames)/30.,.002),shift=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
 bool inside=flames>0.&&t0>=lick;float dt=inside?fine:rough,t=t0+dt*shift;
-vec3 light=vec3(0.);float T=1.;
+vec3 light=vec3(0.);float T=1.;vec2 last=vec2(1e9);
 for(int i=0;i<N&&t<t1;i++,t+=dt){
 if(flames>0.&&!inside&&t>=lick&&t<out_){inside=true;t=lick+fine*shift;}
 else if(inside&&t>=out_)inside=false;
@@ -180,8 +182,10 @@ float lit=1.9*(share-.6)-2.2*max(0.,y-.75)+(eddy-.5)*3.6+tongue*(4.2+2.*min(y,1.
 // Soot burns in thin sheets around the fuel gas, so the core is partly hollow.
 // Soot glows in thin folded sheets with clearer gas between them.
 float fold=puff(vec3(c.x*3.7+.4,-age*1.5,c.y*3.7+.2))+.35*puff(vec3(c.x*9.,-age*3.6+.3,c.y*9.))-.675;
-float ply=exp(-fold*fold*200.);
-float soot=smoothstep(-.02,.09,lit)*mix(1.,.4,smoothstep(.1,.6,lit))*mix(.1,1.,ply)*smoothstep(-.17,-.05,h);
+fold*=14.14;if(last.x>1e8)last=vec2(fold,lit);
+float ply=mean(last.x,fold),jump=.5*abs(lit-last.y);
+float next=lit;lit=.5*(lit+last.y);last=vec2(fold,next);
+float soot=smoothstep(-.02-jump,.09+jump,lit)*mix(1.,.4,smoothstep(.1,.6,lit))*mix(.1,1.,ply)*smoothstep(-.17,-.05,h);
 if(soot>0.){light+=T*glow(smoothstep(0.,.85,lit)*.95+.05)*(.3+2.4*smoothstep(.05,.8,lit))*soot*dt*FLAME;T*=exp(-soot*dt*4.);}
 s=b.y*body*max(0.,1.+(eddy-.5)*4.)*(1.-soot)*smoothstep(.5,1.1,y);}}
 for(int j=0;j<2;j++){

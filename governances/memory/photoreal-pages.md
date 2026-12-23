@@ -52,3 +52,6 @@ the same number (`sunlit`).
 A square root turns rounding into a visible number: a stretch of 1 − 1e-16 gave a
 wrinkle of 3e-8. A kernel that takes the root of a loss needs a floor and a test at
 zero loss.
+After any change to a marched or dithered effect, look at it at 300% in rain, in wind
+and in calm. The flame lattice passed a look at normal size and went live. A feature
+as thin as one step needs its mean along the step, not more steps.

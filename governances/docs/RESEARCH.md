@@ -3555,3 +3555,28 @@ which swallowed the satin highlight and left sparks.
 
 Limits: the pattern of the silk is still a chosen preset. Next: compare fold
 spacing with photographs of measured silk, and judge the frames blind again.
+
+## 2026-12-23 · F102/F105 · Fifth blind comparison and the flame lattice
+
+A new AI agent received eight browser frames taken after the finer silk, among the
+same eight photographs. It named 8 of 8 frames, confidence 91 to 99, and 8 of 8
+photographs. **The goal is not met.** It is not a human reviewer, and it says that
+project notes in its context named an earlier review, so it was not fully blind.
+
+Its most certain call, 99, was a defect of ours: a dotted lattice in the flames,
+shipped with the thin soot sheets. A sheet is about 8 mm thick, as long as a step of
+the march, so neighbouring pixels hit or missed it. Each step now takes the mean of
+the sheet along its length, and the film averages three by three pixels of the gas.
+Below the kettle the cooling factor jumped at one height and cut the tongues flat.
+It now grows with the turn of the gas. Presentation only: the gas column from `flame`
+did not change. The kettle is drawn from the curve of its profile, and shiny metal
+uses the shadow filter of the cloth.
+
+Remaining reasons, in order: no light through the silk against the sun, pale crease
+lines, alike conifers in one row, rain streaks of one size and dry looking objects
+in rain, the mannequin and the bag lit unlike their photographs, a staged layout.
+
+Frame times on a quieter host, three alternating runs in the VM: 13.8 to 14.2 ms wide
+and 16.0 to 16.5 beside the fire, against 13.6 to 14.2 and 15.7 to 16.7 for the page
+before this change. The page before the finer silk took 14.4 to 14.8 and 17.1 to 17.3
+earlier the same day, so the finer sheet did not make the page slower there.

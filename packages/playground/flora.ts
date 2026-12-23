@@ -79,7 +79,7 @@ vec2 leaf=mix(part.xy,part.zw,vec2(clamp(side+.5,0.,1.),up));
 vec4 pack=texture2D(outline,leaf);
 vec2 px=leaf*vec2(4096.,2432.);
 float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
-float cover=pack.b*(1.+.28*mip);
+float cover=pack.b*(1.+.28*mip),far=smoothstep(0.,1.2,mip);
 vec2 twig=vec2(side*9.,up*26.)+grown.w*13.;
 cover-=grown.z*smoothstep(.05,.16,abs(side))*smoothstep(.42,.75,.65*mottle(twig)+.35*mottle(twig*3.1));
 cover*=step(abs(side),.5);`;
@@ -105,6 +105,11 @@ cover*=step(abs(side),.5);`;
 // A blurred outline tells how deep a needle lies in the crown and in the wood.
 float deep=smoothstep(.25,.95,textureLod(outline,leaf,5.5).b),low=1.-smoothstep(1.,9.,rise);
 diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.42,max(deep,.75*low));diffuseColor.a=cover;`,
+			],
+			[
+				// Far away the filtered outline tells the share of the pixel it covers.
+				"alphatest_fragment",
+				"diffuseColor.a=clamp((cover-.5)*mix(1./max(fwidth(cover),.2),1.6,far)+.5,0.,1.);if(diffuseColor.a<.1)discard;",
 			],
 			[
 				"normal_fragment_maps",

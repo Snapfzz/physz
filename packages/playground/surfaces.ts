@@ -335,6 +335,11 @@ diffuseColor.rgb*=c;`,
 normal=normalize(normalMatrix*(normalize(facing)+${relief.toFixed(1)}*(w.x*vec3(0.,dx.y,dx.x)+w.y*vec3(dy.x,0.,dy.y)+w.z*vec3(dz.xy,0.))));`,
 			],
 			["emissivemap_fragment", "@\n" + finish],
+			[
+				"lights_fragment_end",
+				// Rough faces shade their own glare where the view only grazes them.
+				"@\nreflectedLight.directSpecular*=mix(1.,smoothstep(0.,.3,dot(geometryNormal,geometryViewDir)),roughnessFactor*(1.-metalnessFactor));",
+			],
 		],
 	);
 }
@@ -353,6 +358,9 @@ export function sheet(
 	waveM = 0.05,
 ) {
 	const { normal_fragment_maps, roughnessmap_fragment } = T.ShaderChunk;
+	// Sky light that enters from the far side. A closed tube is worn: it is dark
+	// inside, and drape.ts marks it with a width of a kilometre.
+	const behind = `(extent.x<100.?${thin.toFixed(2)}:0.)`;
 	const material = new T.MeshPhysicalMaterial({
 		map: scan.color,
 		normalMap: scan.detail,
@@ -369,7 +377,7 @@ export function sheet(
 		[
 			[
 				"common",
-				"@\nattribute vec2 size,squeeze;varying vec2 extent,squeezed;",
+				"@\nattribute vec2 size;attribute vec3 squeeze;varying vec2 extent;varying vec3 squeezed;",
 			],
 			["begin_vertex", "@\nextent=size;squeezed=squeeze;"],
 			[
@@ -387,31 +395,49 @@ shadowWorldNormal*=-4.*sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[
 			],
 		],
 		[
-			["common", `@\nvarying vec2 extent,squeezed;${noise}`],
+			["common", `@\nvarying vec2 extent;varying vec3 squeezed;${noise}`],
 			["map_fragment", `@\n${finish}`],
 			[
 				"normal_fragment_maps",
 				normal_fragment_maps.replace(
 					"mapN.xy *= normalScale;",
 					"mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));mapN.xy*=normalScale;mapN.xy+=" +
-						`${relief}+pucker(vNormalMapUv*.5,squeezed,${waveM.toFixed(3)});`,
+						`${relief}+pucker(vNormalMapUv*.5,squeezed.xy,${waveM.toFixed(3)});`,
 				),
 			],
 			["roughnessmap_fragment", roughnessmap_fragment.replace(".g;", ".b;")],
 			[
 				"lights_fragment_begin",
-				// A shadow map cannot resolve cloth the light only grazes.
-				T.ShaderChunk.lights_fragment_begin.replace(
-					"getDirectionalLightInfo( directionalLight, directLight );",
-					"$&directLight.color*=smoothstep(0.,.35,dot(nonPerturbedNormal,directLight.direction));",
+				// A shadow map cannot resolve cloth the light only grazes. Thin cloth
+				// also shines with what falls on its far side, shadows included.
+				T.ShaderChunk.lights_fragment_begin
+					.replace(
+						"getDirectionalLightInfo( directionalLight, directLight );",
+						`$&float graze=dot(nonPerturbedNormal,directLight.direction);directLight.color*=smoothstep(0.,.35,${thin ? "abs(graze)" : "graze"});`,
+					)
+					.replace(
+						/(NUM_DIR_LIGHTS; i \+\+ \)[\s\S]*?)(\}\s*#pragma unroll_loop_end)/,
+						thin
+							? `$1reflectedLight.directDiffuse+=${thin.toFixed(2)}*RECIPROCAL_PI*diffuseColor.rgb*directLight.color*max(0.,-dot(geometryNormal,directLight.direction));$2`
+							: "$&",
+					)
+					.replace(
+						"irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );",
+						`$&irradiance+=${behind}*getHemisphereLightIrradiance(hemisphereLights[i],-geometryNormal);`,
+					),
+			],
+			[
+				"lights_fragment_maps",
+				T.ShaderChunk.lights_fragment_maps.replace(
+					"iblIrradiance += getIBLIrradiance( geometryNormal );",
+					`$&iblIrradiance+=${behind}*getIBLIrradiance(-geometryNormal);`,
 				),
 			],
 			[
-				"lights_fragment_end",
-				thin
-					? `@
-reflectedLight.directDiffuse+=${thin.toFixed(2)}*RECIPROCAL_PI*diffuseColor.rgb*directionalLights[0].color*max(0.,-dot(normal,directionalLights[0].direction));`
-					: "@",
+				"aomap_fragment",
+				// The hollow of a fold sees less sky and more of its own colour.
+				`float open=1.-clamp(1.7*squeezed.z*faceDirection,0.,.8);
+reflectedLight.indirectDiffuse*=mix(vec3(open),vec3(1.),.7*diffuseColor.rgb);reflectedLight.indirectSpecular*=open;`,
 			],
 		],
 	);
@@ -541,9 +567,10 @@ normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 				sandOnly
 					? "@"
 					: `float open=1.;for(int i=0;i<16;i++){vec4 b=props[i];vec2 o=at.xz-b.xy;open*=1.-b.w*exp(-dot(o,o)/(b.z*b.z));}
-reflectedLight.indirectDiffuse*=open;reflectedLight.indirectSpecular*=open;
-// Shade of the wood beyond the reach of the shadow map.
-float under=texture2D(wood,at.xz/240.+.5).r*smoothstep(13.,17.,max(abs(at.x),abs(at.z)));
+reflectedLight.indirectDiffuse*=open;reflectedLight.indirectSpecular*=open*(1.-film);// The film below mirrors the sky.
+// Shade of the wood beyond the reach of the shadow map. It goes on where the
+// planted trees end.
+float away=max(abs(at.x),abs(at.z)),under=max(texture2D(wood,at.xz/240.+.5).r*smoothstep(13.,17.,away),smoothstep(85.,110.,away));
 reflectedLight.directDiffuse*=1.-.92*under;reflectedLight.directSpecular*=1.-under;reflectedLight.indirectDiffuse*=1.-.45*under;`,
 			],
 			[

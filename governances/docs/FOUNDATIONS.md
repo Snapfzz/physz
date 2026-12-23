@@ -34,6 +34,7 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 - [ ] F48 / PHOTO-1 · Compare it with measured catch ratios.
 - [x] F93 / PHOTO-1 · [Splash rain on wet ground](RESEARCH.md#2026-12-22--f93f105--rain-on-the-fire), wood, stone and the kettle.
 - [ ] F93 / PHOTO-1 · Compare the ring and bead heights on a film with measured drops.
+- [x] F106 / PHOTO-5 · Focus [the lens](../../packages/playground/film.ts) on the subject and blur the rest by its distance.
 - [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.
 - [x] F103 / PHOTO-2 · Cloth, water, soil and sand surfaces run through [Unity](../../packages/unity/ClothWorld.cs) and [Godot](../../packages/godot/thermal.cpp) in packaged macOS arm64 players. The Unreal headers pass standalone C++.
 - [ ] F103 / PHOTO-2 · Run the Unreal adapter in a packaged player and compare its ticks with the two yards.

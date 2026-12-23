@@ -72,6 +72,8 @@ diffuseColor.rgb*=1.-.3*smoothstep(.0105,.0095,e);`,
 		"rumple(vNormalMapUv*.5)",
 		0.03,
 	);
+/** Half the width of the cloth that shades one point, m. */
+const hollowM = 0.12;
 export const hem = (thread: string) => `vec2 inch=vNormalMapUv*.5;
 vec2 rim=min(inch,extent-inch);float e=min(rim.x,rim.y);
 float run=rim.x<rim.y?inch.y:inch.x;
@@ -123,7 +125,7 @@ export function drape(
 		geometry.setAttribute("size", new T.BufferAttribute(extent, 2));
 		geometry.setAttribute(
 			"squeeze",
-			new T.BufferAttribute(new Float32Array(uv.count * 2), 2),
+			new T.BufferAttribute(new Float32Array(uv.count * 3), 3),
 		);
 		const mesh = new T.Mesh(geometry, material);
 		mesh.castShadow = mesh.receiveShadow = true;
@@ -214,8 +216,8 @@ export function drape(
 							at[3 * to] += v * half[from];
 							at[3 * to + 1] += v * half[from + 1];
 							at[3 * to + 2] += v * half[from + 2];
-							slope[2 * to] += v * half[from + 3];
-							slope[2 * to + 1] += v * half[from + 4];
+							slope[3 * to] += v * half[from + 3];
+							slope[3 * to + 1] += v * half[from + 4];
 						}
 				// Normals from central differences. Both sides of the joining column
 				// of a tube see the same neighbours, so they share one normal.
@@ -238,6 +240,41 @@ export function drape(
 							nz = x * v - y * u;
 						const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
 						normal.setXYZ(j * wide + i, nx / size, ny / size, nz / size);
+					}
+				// How far each point lies behind the mean of the cloth around it.
+				const row = 3 * (wide + 1),
+					sums = new Float64Array(row * (down.length + 1));
+				for (let j = 0; j < down.length; j++)
+					for (let i = 0; i < 3 * wide; i++) {
+						const to = (j + 1) * row + i + 3;
+						sums[to] =
+							at[3 * j * wide + i] +
+							sums[to - 3] +
+							sums[to - row] -
+							sums[to - row - 3];
+					}
+				const near = Math.round((hollowM * fine) / spacingM);
+				for (let j = 0; j < down.length; j++)
+					for (let i = 0; i < wide; i++) {
+						// The window shrinks at an edge and stays centred.
+						const w = Math.min(near, i, wide - 1 - i),
+							h = Math.min(near, j, down.length - 1 - j);
+						const a = (j - h) * row + 3 * (i - w),
+							b = (j + h + 1) * row + 3 * (i - w),
+							span = 3 * (2 * w + 1),
+							count = (2 * w + 1) * (2 * h + 1),
+							to = 3 * (j * wide + i);
+						let behind = 0;
+						for (let k = 0; k < 3; k++)
+							behind +=
+								((sums[b + span + k] -
+									sums[b + k] -
+									sums[a + span + k] +
+									sums[a + k]) /
+									count -
+									at[to + k]) *
+								normal.array[to + k];
+						slope[to + 2] = behind / hollowM;
 					}
 				position.needsUpdate = squeeze.needsUpdate = normal.needsUpdate = true;
 			}

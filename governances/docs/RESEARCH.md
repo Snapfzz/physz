@@ -3506,4 +3506,7 @@ spacing with bare trunks; hearth stones that lie on the soil without ash or a
 scorched ring; a kettle without soot. The neckline of the gown is no longer named.
 
 The wrinkles of this change are therefore present and too weak to be seen at that
-distance. Next: the gloss and the edge of the silk, then the flames.
+distance. Tried after the review and rejected by eye: the drawn relief 2.6 and 3.4
+times stronger, with a tighter highlight. Its pressed folds turned into a grid and
+the silk into leather. The broad folds come from the 40 mm cells, so the next step
+is the cloth itself, then the flames.

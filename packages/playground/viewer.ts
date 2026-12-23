@@ -122,6 +122,8 @@ const garment = drape(
 	1.8,
 	gathered,
 	sheet.spacingM,
+	false,
+	pattern.positions,
 );
 garment.mesh.position.x = -2.1;
 scene.add(garment.mesh);

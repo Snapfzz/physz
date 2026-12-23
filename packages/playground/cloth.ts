@@ -223,6 +223,7 @@ function aim() {
 }
 let spec: Pattern,
 	bodice: Pose["pins"] = [],
+	cut: Pose["pins"] = [],
 	shape = "",
 	playing = false,
 	wet = false,
@@ -290,8 +291,9 @@ function reset(replay = false) {
 	shape = ui("pattern").value;
 	const moving = shape === "cape";
 	const worn = shape === "gown";
-	bodice = [];
-	if (worn) ({ bodice, ...spec } = gown(body, fabric, +ui("gravity").value));
+	bodice = cut = [];
+	if (worn)
+		({ bodice, cut, ...spec } = gown(body, fabric, +ui("gravity").value));
 	else spec = moving ? cape(fabric) : panel(13, 15, fabric);
 	rack.visible = !worn;
 	stand.visible = ui("pins").disabled = worn;
@@ -324,14 +326,25 @@ function reset(replay = false) {
 		? drape(
 				looks[fabric],
 				[body.bodice[0].points.length],
-				body.bodice.length - 1 + rows,
+				body.bodice.length + rows,
 				[],
 				0,
 				1,
 				spacing,
 				true,
+				[...cut, ...spec.positions],
 			)
-		: drape(looks[fabric], moving ? [7, 7] : [13], 15, spec.pins, 1.825);
+		: drape(
+				looks[fabric],
+				moving ? [7, 7] : [13],
+				15,
+				spec.pins,
+				1.825,
+				1,
+				0.09,
+				false,
+				spec.positions,
+			);
 	garment.mesh.visible = !ui("wire").checked;
 	scene.add(garment.mesh);
 	show(world.readState());

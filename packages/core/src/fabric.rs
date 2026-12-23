@@ -186,6 +186,160 @@ pub fn settle(h: f64, damping: f64, old: &mut [[f64; 3]], new: &[[f64; 3]]) -> O
     finite.then_some(())
 }
 
+/// Wrinkles smaller than the mesh of a cloth. Input: vertex count, then rest XYZ
+/// (m), texture coordinates and current XYZ (m) per vertex, then vertex triples.
+/// Output per vertex: steepest slope of the wrinkles times the cosine and the sine
+/// of twice their angle, 0 to 1. The angle points across the crests, from u to v.
+///
+/// A thin sheet buckles instead of taking compression, so the length that the mesh
+/// lost across the crests lies in sine waves (tension field). Their slope follows
+/// from that length alone. The wavelength does not: it needs bending stiffness and
+/// tension, so the caller chooses it. Compression alike in all directions has no
+/// crests and gives zero. Give and slip of the threads are left out, which makes
+/// the wrinkles of a sheared weave too steep.
+pub fn wrinkles(input: &[f64]) -> Option<Vec<f64>> {
+    let (&count, rows) = input.split_first()?;
+    let n = count as u32 as usize;
+    let (rows, faces) = rows.split_at_checked(n.checked_mul(8)?)?;
+    let (rows, (faces, tail)) = (rows.as_chunks::<8>().0, faces.as_chunks::<3>());
+    if n as f64 != count
+        || faces.is_empty()
+        || !tail.is_empty()
+        || !input.iter().all(|x| x.is_finite())
+    {
+        return None;
+    }
+    let mut sum = vec![[0.; 3]; n];
+    for face in faces {
+        let ids = face.map(|x| x as usize);
+        if ids.iter().zip(face).any(|(&i, &x)| i as f64 != x || i >= n) {
+            return None;
+        }
+        let [a, b, c] = ids.map(|i| rows[i]);
+        let edge = |to: [f64; 8]| -> [f64; 8] { std::array::from_fn(|k| to[k] - a[k]) };
+        let (i, j) = (edge(b), edge(c));
+        let dot = |a: &[f64], b: &[f64]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        // First axis along one side at rest, the second one square to it.
+        let long = dot(&i, &i).sqrt();
+        let skew = dot(&i, &j) / long;
+        let tall = (dot(&j, &j) - skew * skew).sqrt();
+        if !(long > 0. && tall > 0.) {
+            return None;
+        }
+        // Metric of the current shape in those axes. Its smaller root is the
+        // square of the smallest stretch.
+        let (side, turn) = (&i[5..], &j[5..]);
+        let k = std::array::from_fn::<f64, 3, _>(|k| side[k] / long);
+        let l = std::array::from_fn::<f64, 3, _>(|m| (turn[m] - skew * k[m]) / tall);
+        let (half, shear) = ((dot(&k, &k) - dot(&l, &l)) / 2., dot(&k, &l));
+        let spread = half.hypot(shear);
+        let least = ((dot(&k, &k) + dot(&l, &l)) / 2. - spread).max(0.).sqrt();
+        let area = long * tall / 2.;
+        let mut pull = [0.; 2];
+        // The slope goes with the root of the loss, which would show rounding.
+        if least < 1. - 1e-12 && spread > 0. {
+            // Crests run along the largest stretch.
+            let (sin, cos) = (shear.atan2(half) / 2.).sin_cos();
+            let [u, v] = [3, 4].map(|t| {
+                let first = i[t] / long;
+                cos * first + sin * (j[t] - skew * first) / tall
+            });
+            let size = u * u + v * v;
+            if size > 0. {
+                let steep = steepness(1. / least - 1.);
+                pull = [steep * (v * v - u * u) / size, -2. * steep * u * v / size];
+            }
+        }
+        for i in ids {
+            for (total, x) in sum[i].iter_mut().zip([pull[0], pull[1], 1.]) {
+                *total += area * x;
+            }
+        }
+    }
+    let out = sum.into_iter().flat_map(|[x, y, area]| {
+        let area = if area > 0. { area } else { 1. };
+        [x / area, y / area]
+    });
+    Some(out.collect())
+}
+
+/// Steepest slope of a sine wave whose arc is longer than its base by a share.
+/// Series of the arc length, within 0.3% up to a slope of 1, where it stops.
+fn steepness(excess: f64) -> f64 {
+    (excess * (4. + 3. * excess)).sqrt().min(1.)
+}
+
+#[test]
+fn wrinkles_hold_the_lost_length() {
+    // The arc of the drawn wave has the length that the mesh lost.
+    for slope in [0.05, 0.2, 0.5, 0.8, 0.99_f64] {
+        let steps = 4096;
+        let arc: f64 = (0..steps)
+            .map(|i| (f64::from(i) / f64::from(steps) * std::f64::consts::TAU).cos())
+            .map(|c| (1. + slope * slope * c * c).sqrt())
+            .sum::<f64>()
+            / f64::from(steps);
+        assert!((steepness(arc - 1.) / slope - 1.).abs() < 3e-3, "{slope}");
+    }
+    assert_eq!(steepness(f64::INFINITY), 1.);
+    // One square, stretched along its axes, sheared, then turned in space.
+    let run = |rest: f64, map: &dyn Fn(f64, f64) -> [f64; 3]| {
+        let mut row = vec![4.];
+        for [u, v] in [[0., 0.], [1., 0.], [0., 1.], [1., 1.]] {
+            row.extend([u * rest, 0., v * rest, u, v]);
+            row.extend(map(u * rest, v * rest));
+        }
+        row.extend([0., 1., 2., 3., 2., 1.]);
+        wrinkles(&row).unwrap()
+    };
+    let near = |out: Vec<f64>, want: [f64; 2]| {
+        for pair in out.as_chunks::<2>().0 {
+            for k in 0..2 {
+                assert!((pair[k] - want[k]).abs() < 1e-9, "{pair:?} {want:?}");
+            }
+        }
+    };
+    let slope = steepness(1. / 0.9 - 1.);
+    near(run(1., &|u, v| [u, v, 0.]), [0.; 2]);
+    near(run(1., &|u, v| [1.1 * u, v, 0.]), [0.; 2]);
+    // Waves travel along the side that shrank, whatever the size of the cell.
+    near(run(1., &|u, v| [0.9 * u, v, 0.]), [slope, 0.]);
+    near(run(0.04, &|u, v| [0.9 * u, v, 7.]), [slope, 0.]);
+    near(run(1., &|u, v| [0., 1.1 * u, 0.9 * v]), [-slope, 0.]);
+    // Threads that keep their length and lean toward each other squeeze the cloth
+    // along one diagonal by the sine of half the angle.
+    let lean = 0.1_f64;
+    let squeezed = (1. - lean.sin()).sqrt();
+    let sheared = steepness(1. / squeezed - 1.);
+    near(
+        run(1., &|u, v| [u + v * lean.sin(), 0., v * lean.cos()]),
+        [0., -sheared],
+    );
+    near(
+        run(1., &|u, v| [u - v * lean.sin(), 0., v * lean.cos()]),
+        [0., sheared],
+    );
+    // Compression alike in every direction has no crests.
+    near(run(1., &|u, v| [0.5 * u, 0.5 * v, 0.]), [0.; 2]);
+    let flat = [3., 0., 0., 0., 0., 0., 0., 0., 0.];
+    assert!(wrinkles(&flat).is_none());
+    let mut row = vec![3.];
+    for [u, v] in [[0., 0.], [1., 0.], [0., 1.]] {
+        row.extend([u, v, 0., u, v, u, v, 0.]);
+    }
+    for faces in [
+        &[][..],
+        &[0., 1.],
+        &[0., 1., 3.],
+        &[0., 1., 1.],
+        &[0., 1., 0.5],
+    ] {
+        let mut row = row.clone();
+        row.extend(faces);
+        assert!(wrinkles(&row).is_none(), "{faces:?}");
+    }
+}
+
 #[test]
 fn correction_v1() {
     for line in include_str!("../../../benchmarks/fixtures/cloth-correct-v1.txt").lines() {

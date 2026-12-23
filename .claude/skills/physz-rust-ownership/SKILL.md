@@ -88,5 +88,8 @@ nothing about who computed the number.
 - [ ] Could a C program run the whole scene by passing one output to the next
       input? If it must know an order, a rate or a rule, that is still glue.
 - [ ] Same fixture passes in Rust, WASM and C.
+- [ ] A new kernel in `environment-v1.txt` is also listed, and counted, in
+      `benchmarks/{kernels.ts,native.c,unreal.sh,PhysZPlayerCheck.h}`,
+      `benchmarks/unity/PlayerCheck.cs` and `benchmarks/godot/check.gd`.
 - [ ] Gate passes and every new `host input` line is justified.
 - [ ] The report names engine players that were not run.

@@ -173,22 +173,35 @@ return h+.0007*exp(-fold.x*fold.x/3e-5)+.0007*exp(-fold.y*fold.y/3e-5);}
 vec2 rumple(vec2 p){
 vec2 e=vec2(.002,0.);
 return -vec2(crumple(p+e)-crumple(p-e),crumple(p+e.yx)-crumple(p-e.yx))/(2.*e.x);}
+// Slope of the wrinkles that take up the committed compression q: its size, along
+// twice the angle of the squeeze. The waves stay fixed in the cloth.
+vec2 pucker(vec2 p,vec2 q,float waveM){
+float steep=length(q);if(steep<.01)return vec2(0.);
+vec2 sum=vec2(0.);float all=0.;
+for(int k=0;k<6;k++){float a=float(k)*.5235988;
+float w=max(0.,dot(q,vec2(cos(2.*a),sin(2.*a)))/steep);w*=w*w;if(w<.02)continue;
+vec2 d=vec2(cos(a),sin(a)),n=vec2(-d.y,d.x);
+vec2 g=vec2(dot(p,d),dot(p,n)*.2)/waveM*2.+float(k)*17.3;
+g.x+=.8*mottle(g*.31+3.);
+sum+=d*w*(mottle(g+vec2(.25,0.))-mottle(g-vec2(.25,0.)));all+=w;}
+return -2.6*steep*sum/max(all,1e-3);}
 `;
 // Beer-Lambert absorption over the lit path down and the seen path up, plus
 // caustics from the committed PhysZ slopes: a thin sheet at depth d focuses
 // light by 1 / (1 + d (n - 1) / n div(slope)).
 export const underwater = /* glsl */ `
-uniform float level;uniform sampler2D slopes;
+uniform float level,sunlit;uniform sampler2D slopes;
 vec3 caustic(vec3 c,vec3 w){
 float d=level-w.y;if(d<=0.)return c;
 vec2 p=w.xz/6.,e=vec2(1.5/128.,0.);
 float div=(texture2D(slopes,p+e).x-texture2D(slopes,p-e).x+texture2D(slopes,p+e.yx).y-texture2D(slopes,p-e.yx).y)/(12.*e.x);
-return c*mix(1.,clamp(1./max(.3,1.+.25*min(d,.7)*div),.55,2.4),exp(-d*.8));}
+return c*mix(1.,clamp(1./max(.3,1.+.25*min(d,.7)*div),.55,2.4),exp(-d*.8)*sunlit);}
 vec3 submerge(vec3 c,vec3 w){
 float d=level-w.y;if(d<=0.)return c;
 float path=d*(1.25+1./max(.35,normalize(cameraPosition-w).y));
 vec3 t=exp(-path*vec3(.95,.34,.3));
-return c*t+vec3(.016,.066,.074)*(1.-t);}
+// A closed cloud deck leaves about a third of the light that lakes scatter back.
+return c*t+vec3(.016,.066,.074)*mix(.32,1.,sunlit)*(1.-t);}
 `;
 
 // Light fades with distance as in Beer's law. Three.js squares the distance.
@@ -203,6 +216,7 @@ T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace(
 // Neutral inputs for ground without a plot, water or a fire.
 export const dryGround = () => ({
 	level: { value: -100 },
+	sunlit: { value: 1 },
 	slopes: { value: null },
 	plot: { value: null },
 	soak: { value: new T.Vector2() },
@@ -329,6 +343,8 @@ export function sheet(
 	thin = 0,
 	/** GLSL vec2: slope of relief below the solved grid, at `inch` metres. */
 	relief = "vec2(0.)",
+	/** Length of the wrinkles below the solved grid, m. */
+	waveM = 0.05,
 ) {
 	const { normal_fragment_maps, roughnessmap_fragment } = T.ShaderChunk;
 	return extend(
@@ -341,8 +357,11 @@ export function sheet(
 		name,
 		{},
 		[
-			["common", "@\nattribute vec2 size;varying vec2 extent;"],
-			["begin_vertex", "@\nextent=size;"],
+			[
+				"common",
+				"@\nattribute vec2 size,squeeze;varying vec2 extent,squeezed;",
+			],
+			["begin_vertex", "@\nextent=size;squeezed=squeeze;"],
 			[
 				"shadowmap_vertex",
 				// A sheet is lit on both faces. Step off it toward the lamp.
@@ -357,15 +376,14 @@ shadowWorldNormal*=-sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[2].
 			],
 		],
 		[
-			["common", `@\nvarying vec2 extent;${noise}`],
+			["common", `@\nvarying vec2 extent,squeezed;${noise}`],
 			["map_fragment", `@\n${finish}`],
 			[
 				"normal_fragment_maps",
 				normal_fragment_maps.replace(
 					"mapN.xy *= normalScale;",
 					"mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));mapN.xy*=normalScale;mapN.xy+=" +
-						relief +
-						";",
+						`${relief}+pucker(vNormalMapUv*.5,squeezed,${waveM.toFixed(3)});`,
 				),
 			],
 			["roughnessmap_fragment", roughnessmap_fragment.replace(".g;", ".b;")],

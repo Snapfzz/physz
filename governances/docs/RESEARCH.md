@@ -3433,3 +3433,80 @@ twelve state lines.
 Still named: cloth without small wrinkles at its ties, repeated tree cards, the cut
 neckline of the gown, rain of even brightness, embers with flat faces. Next: the
 gown and the wrinkles, then a fourth set, then a person.
+
+## 2026-12-23 · F48/F102 · Wrinkles below the cloth mesh
+
+`wrinkles` in [fabric.rs](../../packages/core/src/fabric.rs). Status: provisional,
+not calibrated, no independent review.
+
+Question: the silk sheet has cells of 40 mm, so it cannot fold into the small
+wrinkles that a camera sees at its ties. Can the solved mesh say where they are,
+which way they run and how steep they stand?
+
+Rule: a thin sheet buckles instead of taking compression. If the smallest stretch
+of a triangle is μ < 1, the lost length lies in waves across that direction. For a
+sine wave the excess length e = 1/μ − 1 gives the steepest slope √(4e + 3e²), a
+series that holds within 0.3% up to a slope of 1, where the kernel stops.
+Compression alike in every direction has no crests and gives zero.
+
+Sources:
+
+- Panaitescu, Xin, Davidovitch, Chopin and Kudrolli, "Birth and decay of tensional
+  wrinkles in hyperelastic sheets", [arXiv:1906.10054v1](https://arxiv.org/abs/1906.10054),
+  2019, read in full. Its equation 4 ties amplitude to wavelength through the excess
+  width, A = CλΦ with C = 1/π for a sine wave. That is the same slope at small e.
+  Its equation 2 needs thickness and tension for the wavelength.
+- Cerda and Mahadevan, "Geometry and Physics of Wrinkling",
+  [doi 10.1103/PhysRevLett.90.074302](https://doi.org/10.1103/PhysRevLett.90.074302),
+  2003, abstract only: wavelength and amplitude scale with the stiffness of the sheet.
+- Chen, Chen, Kaufman, Skouras and Vouga, "Fine Wrinkling on Coarsely-Meshed Thin
+  Shells", ACM TOG, 2021, abstract only: a coarse mesh by tension field theory and
+  wrinkles as amplitude and phase on top of it. PhysZ takes the amplitude only.
+
+Checks: the arc length of the drawn sine at five slopes, the crest direction for
+squeeze along each thread and for shear of both signs, any cell size, a sheet turned
+in space, rejected rows. Rust, WASM and C replay three fixture rows, and so do the
+packaged Unity and Godot checks and the Unreal headers in plain C++. No yard draws
+the wrinkles yet, and no packaged Unreal player was run.
+
+Limits:
+
+- The kernel does not know the wavelength. The page draws 30 mm on the sheet and
+  50 mm on the gown. These are chosen by eye. No measured bending stiffness of this
+  silk was found.
+- Threads can turn and slide where they cross, so a sheared weave takes some of the
+  length without a wave. The slope is an upper bound.
+- The wrinkles do not act back on the cloth, on its shadow or on the caught rain.
+- The bodice is not solved. Its silk is cut 6% longer than the bones, a chosen
+  gather, and `wrinkles` turns that surplus into folds.
+
+Rejected: a finer mesh. A 20 mm grid passes the 4,225 vertices the solver accepts.
+
+Presentation only, in the same change: the neckline follows the chest, conifers
+taper, bow and lose twigs per tree, rain streaks differ in brightness, and a closed
+cloud deck removes the sun, the blue of the distance and most of the glow of the lake.
+
+Cost: 10.3 to 10.4 ms a frame on the valley page against 9.9 before, 10.9 to 11.1
+against 10.5 to 10.6 beside the fire, in Chrome in the VM. The physical GPU time is
+not measured. Next: compare with photographs of silk at known shear.
+
+## 2026-12-23 · F102/F108 · Fourth blind comparison
+
+A new AI agent received eight browser frames, all captured in one run after the
+change above, among the same eight photographs, cropped and numbered as before. It
+is not a human reviewer, so PHOTO-7 stays open.
+
+It named 8 of 8 frames, confidence 86 to 98, and 8 of 8 photographs. **The goal is
+not met.** The boxing page scored lowest at 86: its room is a photograph.
+
+Its reasons, most telling first: cloth in broad inflated folds with a rubber gloss
+and no fine creases; flames of one to three smooth opaque tongues that do not wrap
+the logs; rain streaks alike in depth, and puddles like a mask; conifers at even
+spacing with bare trunks; hearth stones that lie on the soil without ash or a
+scorched ring; a kettle without soot. The neckline of the gown is no longer named.
+
+The wrinkles of this change are therefore present and too weak to be seen at that
+distance. Tried after the review and rejected by eye: the drawn relief 2.6 and 3.4
+times stronger, with a tighter highlight. Its pressed folds turned into a grid and
+the silk into leather. The broad folds come from the 40 mm cells, so the next step
+is the cloth itself, then the flames.

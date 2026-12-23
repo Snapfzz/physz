@@ -16,8 +16,9 @@ export function gown(
 	body: Body,
 	fabric: Fabric,
 	gravityMps2: number,
-): Pattern & { bodice: Vec[] } {
+): Pattern & { bodice: Vec[]; cut: Vec[] } {
 	const waist = body.bodice.at(-1)!;
+	const [top] = body.bodice;
 	const n = waist.points.length;
 	const positions = Array.from({ length: rows * n }, (_, i): Vec => {
 		const [x, z] = waist.points[i % n];
@@ -31,6 +32,29 @@ export function gown(
 			const [a, b] = [j * n + i, j * n + ((i + 1) % n)];
 			triangles.push([a, a + n, b], [b, a + n, b + n]);
 		}
+	// The neckline dips between the breasts and falls toward the back.
+	const neck = top.points.map(([x, z]) => {
+		const turn = Math.atan2(x, z);
+		return (
+			top.y -
+			0.026 * Math.exp(-((turn / 0.32) ** 2)) -
+			0.055 * Math.sin(turn / 2) ** 4
+		);
+	});
+	const seams = body.bodice.length - 1;
+	const bodice = Array.from({ length: (seams + 1) * n }, (_, k): Vec => {
+		const [i, j] = [k % n, Math.floor(k / n) - 1];
+		// The first row is the edge, turned in.
+		const y =
+			j < 0 ? neck[i] - 0.012 : neck[i] + ((waist.y - neck[i]) * j) / seams;
+		const at = ((top.y - y) / (top.y - waist.y)) * seams;
+		const low = Math.min(seams - 1, Math.floor(at));
+		const [[a, b], [c, d]] = [0, 1].map((s) => body.bodice[low + s].points[i]);
+		const [x, z] = [a + (c - a) * (at - low), b + (d - b) * (at - low)];
+		const out = j < 0 ? 1 - 0.009 / Math.hypot(x, z) : 1;
+		return [x * out, standM + y, z * out];
+	});
+	const waistY = standM + waist.y;
 	return {
 		positions,
 		triangles,
@@ -41,11 +65,9 @@ export function gown(
 		thicknessM: 0.004,
 		substeps: 6,
 		// Boned and fitted, so it moves with the body instead of being solved.
-		bodice: body.bodice
-			.slice(0, -1)
-			.flatMap(({ y, points }) =>
-				points.map(([x, z]): Vec => [x, standM + y, z]),
-			),
+		bodice,
+		// Its silk is cut 6% longer and gathered onto the bones.
+		cut: bodice.map(([x, y, z]): Vec => [x, waistY + (y - waistY) * 1.06, z]),
 	};
 }
 export const turned = ([x, y, z]: Vec, yaw: number): Vec => [

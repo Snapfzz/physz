@@ -77,6 +77,8 @@ export async function valley(
 	scene.environment = day.environment;
 	scene.environmentRotation.y = day.turn;
 	const fog = new T.FogExp2(0x8fa6bb, clearDay);
+	// Blue distance under a clear sky, the grey of the cloud deck in rain.
+	const [blue, grey] = [fog.color.clone(), new T.Color(0.33, 0.355, 0.375)];
 	scene.fog = fog;
 	const strength = Math.max(...day.irradiance.toArray());
 	const sunlight = new T.Color(
@@ -126,6 +128,8 @@ export async function valley(
 	cellMap.magFilter = cellMap.minFilter = T.LinearFilter;
 	const shared = {
 		level: { value: -0.25 },
+		// 1 in full sun, 0 under a closed cloud deck.
+		sunlit: { value: 1 },
 		slopes: { value: tex },
 		plot: { value: cellMap },
 		soak: { value: new T.Vector2() },
@@ -165,8 +169,7 @@ export async function valley(
 	water.transparent = water.premultipliedAlpha = true;
 	water.uniforms.mirrorSampler.value.type = T.HalfFloatType;
 	water.uniforms.sunColor.value.multiplyScalar(strength);
-	const sunlit = { value: 1 };
-	water.uniforms.sunlit = sunlit;
+	water.uniforms.sunlit = shared.sunlit;
 	water.uniforms.rings = { value: splashes.slopes };
 	// Reflection only. The ground shader absorbs light under the surface.
 	// Schlick reflectance for air and freshwater (n = 1.333). The 6 m patch is
@@ -980,7 +983,7 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			sky.material.uniforms.veil.value = veil;
 			// A closed cloud deck hides the sun disc, so wet ground has no glare.
 			// host input: the deck is closed at 2 mm/h, whatever the air shows.
-			const deck = Math.max(veil, 0.94 * Math.min(1, rain / 2));
+			const deck = Math.max(veil, Math.min(1, rain / 2));
 			key.intensity = strength * (1 - deck);
 			scene.environmentIntensity = 1 - 0.5 * deck - 0.22 * veil;
 			overcast.intensity = 1.5 * deck;
@@ -988,7 +991,8 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			renderer.toneMappingExposure = 1.3 * (1 + 0.6 * deck);
 			// The clear air of the photograph adds to the rain.
 			fog.density = clearDay + extinctionPerM;
-			sunlit.value = 1 - deck;
+			fog.color.lerpColors(blue, grey, deck);
+			shared.sunlit.value = 1 - deck;
 			// Wet ground reads the mirror even when the lake is out of view.
 			lake.frustumCulled = rain === 0;
 			shower.set(rain, camp.windMps);

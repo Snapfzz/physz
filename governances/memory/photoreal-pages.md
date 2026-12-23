@@ -37,3 +37,18 @@ In Godot one `ALPHA` in a shader makes every material with it see-through, even
 where the branch is never taken. Logs and coals then lose depth, order and their
 place in the depth texture: the coals were there in one run and gone in the next.
 Keep the fading part in its own shader, as `ash.gdshader` does.
+
+## 2026-12-23 · One image repeated is seen as a repeat
+
+Seventeen tree scans made 7,000 trees and every reviewer named them. More scans were
+not needed. Taper, bow, lost twigs, width and hue per instance hide the repeat for
+less than half a millisecond.
+
+Rain looked false because of the light, not the drops: a blue haze, a turquoise lake
+and faint shadows under a closed cloud deck. Prevention: when a page changes the
+weather, list every colour that stands for the sun or the sky, and tie each one to
+the same number (`sunlit`).
+
+A square root turns rounding into a visible number: a stretch of 1 − 1e-16 gave a
+wrinkle of 3e-8. A kernel that takes the root of a loss needs a floor and a test at
+zero loss.

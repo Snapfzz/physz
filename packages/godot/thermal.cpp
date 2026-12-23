@@ -413,6 +413,7 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("incandescence", "input"), &PhysZSurfaces::incandescence);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("pour", "input"), &PhysZSurfaces::pour);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("drench", "input"), &PhysZSurfaces::drench);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wrinkles", "input"), &PhysZSurfaces::wrinkles);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("wetness", "input"), &PhysZSurfaces::wetness);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("material", "profile"), &PhysZSurfaces::material);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("splash", "input"), &PhysZSurfaces::splash);
@@ -486,6 +487,11 @@ public:
     // Water depth in a round vessel and its density.
     static PackedFloat64Array pour(const PackedFloat64Array &input) { return solve(physz_v1_pour, input, 2); }
     static PackedFloat64Array drench(const PackedFloat64Array &input) { return solve(physz_v1_drench, input, 2); }
+    // Slope of the wrinkles below the mesh of a cloth, two values per vertex.
+    static PackedFloat64Array wrinkles(const PackedFloat64Array &input) {
+        const bool sized = !input.is_empty() && input[0] >= 3 && 8 * input[0] < input.size();
+        return sized ? solve(physz_v1_wrinkles, input, 2 * int64_t(input[0])) : PackedFloat64Array();
+    }
     static PackedFloat64Array wetness(const PackedFloat64Array &input) {
         return solve(physz_v1_wetness, input, input.size() - 1);
     }

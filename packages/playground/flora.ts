@@ -1,5 +1,5 @@
 import * as T from "three";
-import { extend, type Loaded, place } from "./surfaces.ts";
+import { extend, type Loaded, noise, place } from "./surfaces.ts";
 
 // Impostor cells baked from scanned trees: x, y and size in atlas pixels, then
 // the cell height in metres. See bake-page.ts.
@@ -60,7 +60,7 @@ export function conifers(
 	const turned: [string, string][] = [
 		[
 			"common",
-			"@\nattribute vec4 cell;varying vec2 leaf;varying vec3 toward;varying vec3 at;varying float rise;",
+			"@\nattribute vec4 cell,habit;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward;varying vec3 at;varying float rise;",
 		],
 		[
 			"begin_vertex",
@@ -68,16 +68,24 @@ export function conifers(
 toward=isOrthographic?vec3(viewMatrix[0][2],0.,viewMatrix[2][2]):vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z);
 toward=normalize(toward);
 vec3 transformed=vec3(toward.z,0.,-toward.x)*position.x+vec3(0.,position.y,0.);
-leaf=mix(cell.xy,cell.zw,uv);rise=position.y*length(instanceMatrix[1].xyz);`,
+part=cell;grown=habit;spot=uv;rise=position.y*length(instanceMatrix[1].xyz);`,
 		],
 		place[1],
 	];
-	const cut = `vec4 pack=texture2D(outline,leaf);
+	// Seventeen scans make thousands of trees, so each one tapers, leans, bows and
+	// loses twigs in its own way.
+	const cut = `float up=spot.y,side=(spot.x-.5)*(1.+grown.x*up*up)+grown.y*up*(1.-up)*(1.+.8*sin(up*9.+grown.w));
+vec2 leaf=mix(part.xy,part.zw,vec2(clamp(side+.5,0.,1.),up));
+vec4 pack=texture2D(outline,leaf);
 vec2 px=leaf*vec2(4096.,2432.);
 float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
-float cover=pack.b*(1.+.28*mip);`;
+float cover=pack.b*(1.+.28*mip);
+vec2 twig=vec2(side*9.,up*26.)+grown.w*13.;
+cover-=grown.z*smoothstep(.05,.16,abs(side))*smoothstep(.42,.75,.65*mottle(twig)+.35*mottle(twig*3.1));
+cover*=step(abs(side),.5);`;
 	const pars =
-		"@\nuniform sampler2D crown,outline;varying vec2 leaf;varying vec3 toward;varying vec3 at;varying float rise;";
+		"@\nuniform sampler2D crown,outline;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward;varying vec3 at;varying float rise;" +
+		noise;
 	const material = extend(
 		new T.MeshStandardMaterial({
 			roughness: 0.85,
@@ -132,24 +140,42 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		material,
 		spots.length,
 	);
-	const cells = new Float32Array(spots.length * 4);
+	const cells = new Float32Array(spots.length * 4),
+		habits = new Float32Array(spots.length * 4);
 	for (const [i, [x, z, cell, scale]] of spots.entries()) {
 		const [u, v, w, h, metres] = cell;
 		dummy.position.set(x, height(x, z) - 0.1 * scale, z);
 		dummy.rotation.set(0, 0, 0);
-		dummy.scale.set(((metres * w) / h) * scale, metres * scale, 1);
+		dummy.scale.set(
+			((metres * w) / h) * scale * (0.8 + 0.4 * rand()),
+			metres * scale * (0.9 + 0.2 * rand()),
+			1,
+		);
 		dummy.updateMatrix();
 		mesh.setMatrixAt(i, dummy.matrix);
-		const shade = 0.75 + 0.4 * rand();
+		const shade = 0.6 + 0.6 * rand();
 		mesh.setColorAt(
 			i,
-			new T.Color(shade * (0.92 + 0.16 * rand()), shade, shade * 0.95),
+			new T.Color(
+				shade * (0.84 + 0.34 * rand()),
+				shade,
+				shade * (0.8 + 0.3 * rand()),
+			),
 		);
 		const edges = [(u + 2) / 4096, (u + w - 2) / 4096];
 		if (rand() < 0.5) edges.reverse();
 		cells.set([edges[0], v / 2432, edges[1], (v + h - 2) / 2432], 4 * i);
+		// Taper of the crown, bow of the trunk, lost twigs and a seed.
+		habits.set(
+			[1.4 * rand(), 0.16 * (rand() - 0.5), 0.2 + 0.8 * rand(), 9 * rand()],
+			4 * i,
+		);
 	}
 	mesh.geometry.setAttribute("cell", new T.InstancedBufferAttribute(cells, 4));
+	mesh.geometry.setAttribute(
+		"habit",
+		new T.InstancedBufferAttribute(habits, 4),
+	);
 	mesh.customDepthMaterial = depth;
 	mesh.castShadow = mesh.receiveShadow = true;
 	mesh.frustumCulled = false;

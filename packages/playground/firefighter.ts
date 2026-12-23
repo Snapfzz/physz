@@ -304,6 +304,18 @@ spray.onpointerup =
 			spraying = false;
 		};
 const held = new Set<string>();
+// Without a keyboard these two walk while they are held.
+for (const [id, key] of [
+	["near", "w"],
+	["back", "s"],
+]) {
+	const step = get<HTMLButtonElement>(id);
+	step.onpointerdown = () => held.add(key);
+	step.onpointerup =
+		step.onpointerleave =
+		step.onpointercancel =
+			() => held.delete(key);
+}
 const typing = () =>
 	document.activeElement?.closest("#station,aside,#source,[role=dialog]");
 window.addEventListener("keydown", (event) => {
@@ -478,6 +490,15 @@ const tick = 1 / 30;
 let before = 0;
 let debt = 0;
 let warned = "";
+/** Whether every fire is further to the side or back than the head can turn. */
+const unseen = () => {
+	const [nx, , nz] = incident.place.nozzle;
+	const fires = incident.fuels.filter(({ heated }) => heated === 1);
+	return (
+		fires.length > 0 &&
+		fires.every(({ atM: [x, , z] }) => Math.abs(x - nx) > 1.6 * (nz - z))
+	);
+};
 function advance() {
 	const reach = 1.1 * tick;
 	if (held.has("ArrowLeft")) aim.x -= reach;
@@ -496,12 +517,16 @@ function advance() {
 	incident.step(target, spraying, tick);
 	ground.wets(incident, spraying, tick);
 	const word = !spraying
-		? ""
+		? unseen()
+			? "Something burns behind you. Step back."
+			: ""
 		: incident.tankKg < 20
 			? "The tank is almost empty. Let it refill, or buy a bigger one."
 			: incident.stream.reaches
-				? ""
-				: "Out of reach. More pump pressure, a wider hose or a bigger nozzle throws further.";
+				? unseen()
+					? "Something burns behind you. Step back."
+					: ""
+				: "Out of reach. Walk closer. More pressure or a bigger nozzle also throws further.";
 	if (word !== warned) write("tip", word || incident.call.brief);
 	warned = word;
 }

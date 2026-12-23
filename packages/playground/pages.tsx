@@ -931,6 +931,8 @@ export const pages: Page[] = [
 					<Button id="spray" type="button" className="hold">
 						Hold to spray
 					</Button>
+					<Act id="near">Forward</Act>
+					<Act id="back">Back</Act>
 					<Act id="play">Pause</Act>
 					<Act id="restart">Restart</Act>
 					<Act id="base">Station</Act>

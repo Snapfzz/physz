@@ -54,3 +54,8 @@ Prevention:
 - Blended waves need a depth pass first, or the far wall shows through.
 
 See [photoreal-pages.md](photoreal-pages.md).
+
+On 2026-12-24 a player that only sees the picture showed what our own checks had missed in
+the alley of First Due: the tip for a short stream named three purchases and not that
+one can walk closer, a phone had no way to walk, and fires behind the player
+were only a number. Read what a losing player was looking at before blaming the player.

@@ -237,7 +237,7 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F104 | Render with scanned materials and image-based light | F88 | PHOTO-3 | Partial. Alpine Valley, Cloth, Throw and Boxing use [recorded CC0 scans](../../packages/playground/assets/SOURCES.json). Backdrop, ambient light and the direct lamp come from one capture per scene. Texel density and captured backdrops for the Elements page are open. |
 | F105 | Drive fire, smoke and steam from released heat | F42,F102 | PHOTO-4 | Partial. [plume.rs](../../packages/core/src/plume.rs) returns flame height, speed, temperature, width, drift and extinction from supplied heat, evaporated water and wind, for every host. [Checks and limits](RESEARCH.md#fire-and-steam-plumes). The playground, the [Godot yard](../../benchmarks/godot/scene/scene.gd) and the [Unity yard](../../benchmarks/unity/scene/Yard.cs) draw from it. [Rain weakens and quenches it](RESEARCH.md#2026-12-22--f93f105--rain-on-the-fire) in Rust, WASM, C and the adapters. Wind tilt and an independent review are open. |
 | F106 | Present scenes with cinematic light and camera | F104 | PHOTO-5 | Partial. Bloom, film response and grain run after the frame. [Browser frames](../../benchmarks/valley.ts) match headless frames at 30, 60 and 120 fps. Depth of field and camera motion are open. |
-| F107 | Hold up in hyperrealistic close-ups | F102,F104 | PHOTO-6 | Partial. Weave, wet soil, bark and metal use scans. Droplets, soil clods and wrinkles below the 90 mm cloth grid are open. |
+| F107 | Hold up in hyperrealistic close-ups | F102,F104 | PHOTO-6 | Partial. Weave, wet soil, bark and metal use scans. Slope and direction of the wrinkles between cloth vertices come from [fabric.rs](RESEARCH.md#2026-12-23--f48f102--wrinkles-below-the-cloth-mesh), their length is chosen. Droplets and soil clods are open. |
 | F108 | Accept scenes against photographs within a budget | F46,F103,F105,F106,F107 | PHOTO-7 | Planned. Needs named reference photographs, an independent reviewer and measurements on a physical GPU. |
 
 ### Shared physical processes
@@ -306,7 +306,7 @@ Checked on 2026-12-22 on gumpbox-dev, macOS arm64, using the [SRS verdict rules]
 | Unresolved: cloth | F47–F50, F52–F54 | The solver, constraints and contact loop run in Rust, and hosts supply the rest layout. Mesh convergence, default cape clipping and calibrated material data remain open |
 | Unresolved: hosts and review | F16–F17, F25, F46, F88, F90–F92 | Separate consumer hosts and the deployed archive were not rerun. Packaged Unreal, physical GPU, realism review and a stable release are missing |
 | Unresolved: scale and coupling | F75–F79, F81–F83, F86 | Dynamic exchanges, larger than memory runs, impact, the 120 Hz contact budget and field measurements remain open |
-| Unresolved: photorealism | F102–F108 | Three [blind comparisons](RESEARCH.md#2026-12-23--f105f108--second-and-third-blind-comparison) by AI agents named every rendered frame of the browser, Godot and Unity. A human verdict and physical GPU timing are missing |
+| Unresolved: photorealism | F102–F108 | Four [blind comparisons](RESEARCH.md#2026-12-23--f102f108--fourth-blind-comparison) by AI agents named every rendered frame of the browser, Godot and Unity. A human verdict and physical GPU timing are missing |
 | Unresolved: weather and fields | F93–F95, F97–F101 | Calibration, visible arrivals, open-system entropy and adapter restoration remain open |
 
 ### Acceptance procedures

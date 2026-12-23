@@ -383,6 +383,11 @@ PhysZStatus physz_v1_pour(const double *input, uint32_t length, double *out, uin
    m/s, vertex count, XYZ m per vertex, then vertex triples. Output kg caught, for
    the pose of a cloth, and the level area m2 that it shades from the rain. */
 PhysZStatus physz_v1_drench(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Wrinkles below the mesh of a cloth. Vertex count, then rest XYZ m, texture u and
+   v and current XYZ m per vertex, then vertex triples. Output per vertex: their
+   steepest slope (0..1) times cosine and sine of twice the angle across the
+   crests, from u to v. The caller chooses the wavelength. */
+PhysZStatus physz_v1_wrinkles(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Cell pitch, soil depth (m), porosity, then (bed, film m3, pore m3) triples.
    Output mean film depth (m) and saturation, then film depth, saturation and
    water surface elevation (m) per cell. */

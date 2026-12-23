@@ -320,6 +320,7 @@ fn environment_v1() {
             "incandescence" => crate::look::incandescence(&row),
             "pour" => crate::storage::pour(&row).map(Vec::from),
             "drench" => drench(&row).map(Vec::from),
+            "wrinkles" => crate::fabric::wrinkles(&row),
             _ => panic!("{line}"),
         }
         .unwrap_or_default();

@@ -127,6 +127,12 @@ inline PhysZStatus Drench(const std::vector<double>& input, std::vector<double>&
 {
     return SolveSurface(physz_v1_drench, input, 2, out);
 }
+// Slope of the wrinkles below the mesh of a cloth, two values per vertex.
+inline PhysZStatus Wrinkles(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = !input.empty() && input[0] >= 3 && 8 * input[0] < input.size();
+    return SolveSurface(physz_v1_wrinkles, input, sized ? 2 * size_t(input[0]) : 0, out);
+}
 inline PhysZStatus Wetness(const std::vector<double>& input, std::vector<double>& out)
 {
     return SolveSurface(physz_v1_wetness, input, input.size() < 6 ? 0 : input.size() - 1, out);

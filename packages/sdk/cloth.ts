@@ -5,6 +5,7 @@ import {
 	createClothWorld,
 	fabricValues,
 	profileGravity,
+	wrinklesRow,
 } from "./shared.js";
 
 type Vec = [number, number, number];
@@ -358,6 +359,29 @@ export function fabricSystem(input: Pattern): Plugin {
 				},
 			};
 		},
+	};
+}
+/** Wrinkles smaller than the mesh of a cloth, from the length its cells lost. `uv`
+ * places each rest vertex in the texture. The returned function takes committed
+ * positions and gives two values per vertex: the steepest slope of the wrinkles
+ * (0 to 1) times the cosine and the sine of twice the angle across their crests.
+ * They hold for one sine wave of any length. The renderer chooses the length. */
+export function wrinkles(
+	rest: readonly (readonly number[])[],
+	uv: readonly (readonly number[])[],
+	triangles: readonly (readonly number[])[],
+) {
+	valid(rest.length === uv.length);
+	const row = pack(
+		rest.length,
+		...rest.flatMap((at, i) => [...at, ...uv[i], ...at]),
+		...triangles.flat(),
+	);
+	valid(row.length === 1 + 8 * rest.length + 3 * triangles.length);
+	return (positions: readonly (readonly number[])[]): Float64Array => {
+		valid(positions.length === rest.length);
+		for (const [i, at] of positions.entries()) row.set(at, 6 + 8 * i);
+		return wrinklesRow(row);
 	};
 }
 export function fabricPose(pose: Pose): Value {

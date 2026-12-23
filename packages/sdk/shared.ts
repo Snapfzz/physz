@@ -101,6 +101,7 @@ import {
 	wetness,
 	wind_waves,
 	within,
+	wrinkles,
 } from "./links.js";
 
 initSync({ module: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)) });
@@ -321,6 +322,7 @@ export const hazeRow = checked(haze);
 export const incandescenceRow = checked(incandescence);
 export const pourRow = checked(pour);
 export const drenchRow = checked(drench);
+export const wrinklesRow = checked(wrinkles);
 export const wetnessRow = checked(wetness);
 export const splashRow = checked(splash);
 export const plungeRow = checked(plunge);

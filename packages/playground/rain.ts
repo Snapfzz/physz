@@ -124,6 +124,8 @@ float pixel=2.*range/(pixels*projectionMatrix[1][1]);
 p+=wide*position.x*max(.002,1.6*pixel);
 across_=position.x*2.;along_=position.y+.5;
 fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,.002/pixel+.12);
+// Few drops catch the sky. Most are barely seen.
+float glint=fract(drop.w*571.);fade*=.3+2.6*glint*glint*glint*glint;
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 if(fade<=0.)gl_Position=vec4(2.);}`,
 		"varying float fade,across_,along_;void main(){gl_FragColor=vec4(vec3(.72,.78,.84),.2*fade*(1.-across_*across_)*along_*(1.-along_)*4.);}",

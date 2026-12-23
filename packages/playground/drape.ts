@@ -1,3 +1,4 @@
+import { wrinkles } from "@snapfzz/physz/cloth.js";
 import * as T from "three";
 import { sheet } from "./surfaces.ts";
 
@@ -69,6 +70,7 @@ diffuseColor.rgb*=1.-.45*smoothstep(.0125,.0105,e)*smoothstep(.0075,.0105,e);
 diffuseColor.rgb*=1.-.3*smoothstep(.0105,.0095,e);`,
 		0.5,
 		"rumple(vNormalMapUv*.5)",
+		0.03,
 	);
 export const hem = (thread: string) => `vec2 inch=vNormalMapUv*.5;
 vec2 rim=min(inch,extent-inch);float e=min(rim.x,rim.y);
@@ -88,6 +90,8 @@ export function drape(
 	gathered = 1,
 	spacingM = 0.09,
 	closed = false,
+	/** Shape in which no thread is squeezed. */
+	rest: readonly number[][] = [],
 ) {
 	const fine = closed ? 3 : spacingM < 0.05 ? 2 : 6;
 	const down = weights(rows, fine);
@@ -117,13 +121,36 @@ export function drape(
 			);
 		}
 		geometry.setAttribute("size", new T.BufferAttribute(extent, 2));
+		geometry.setAttribute(
+			"squeeze",
+			new T.BufferAttribute(new Float32Array(uv.count * 2), 2),
+		);
 		const mesh = new T.Mesh(geometry, material);
 		mesh.castShadow = mesh.receiveShadow = true;
 		mesh.frustumCulled = false;
 		group.add(mesh);
 		const start = first;
 		first += n * rows;
-		return { geometry, across, n, start };
+		// A tube repeats its first column, so its texture has no jump.
+		const cells = n + Number(closed);
+		const at = Array.from({ length: cells * rows }, (_, i) => [
+			i % cells,
+			Math.floor(i / cells),
+		]);
+		const ids = at.map(([c, r]) => start + r * n + (c % n));
+		const lost = wrinkles(
+			ids.map((i) => rest[i]),
+			at.map(([c, r]) => [c * spacingM, r * spacingM]),
+			at.flatMap(([c, r], i) =>
+				c && r
+					? [
+							[i - cells - 1, i - 1, i - cells],
+							[i - cells, i - 1, i],
+						]
+					: [],
+			),
+		);
+		return { geometry, across, n, start, ids, lost };
 	});
 	const hemp = new T.MeshStandardMaterial({ color: 0x9c8a6a, roughness: 0.95 });
 	const cords = pins.map(() => {
@@ -156,8 +183,8 @@ export function drape(
 	return {
 		mesh: group,
 		update(positions: number[][]) {
-			for (const { geometry, across, n, start } of panels) {
-				const { position } = geometry.attributes;
+			for (const { geometry, across, n, start, ids, lost } of panels) {
+				const { position, squeeze } = geometry.attributes;
 				// Columns first, then rows. Both passes blend four neighbours.
 				const wide = across.length;
 				const half = new Float32Array(rows * wide * 3);
@@ -174,6 +201,18 @@ export function drape(
 						for (let i = 0; i < 3 * wide; i++)
 							out[3 * j * wide + i] += v * half[3 * r * wide + i];
 				position.needsUpdate = true;
+				// The lost length spreads over the smooth sheet like the vertices do.
+				const small = lost(ids.map((i) => positions[i]));
+				const cells = n + Number(closed);
+				const slope = squeeze.array.fill(0);
+				for (let j = 0; j < down.length; j++)
+					for (const [r, v] of down[j])
+						for (let i = 0; i < wide; i++)
+							for (const [c, u] of across[i])
+								for (let k = 0; k < 2; k++)
+									slope[2 * (j * wide + i) + k] +=
+										u * v * small[2 * (r * cells + c) + k];
+				squeeze.needsUpdate = true;
 				geometry.computeVertexNormals();
 				if (!closed) continue;
 				// Both sides of the joining column share one normal.

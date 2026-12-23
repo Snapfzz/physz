@@ -41,27 +41,30 @@ void fragment() {
 	float foot = .001 * dot(eye, eye) / max(.3, abs(eye.y));
 	vec4 sum = vec4(0.);
 	vec3 land = vec3(0.), c, d;
-	if (blend.r > .01) {
+	// Turf ends in ragged tufts, not in a soft gradient.
+	float ragged = mottles(at.xz * 7. + 2.), turf = smoothstep(.15 + .6 * ragged, .35 + .6 * ragged, blend.r * 1.05);
+	vec4 edge = vec4(turf, blend.gba * (1. - turf) / max(1. - blend.r, 1e-4));
+	if (edge.r > .01) {
 		scan(grass_c, grass_d, at.xz / 2.2, c, d);
 		c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .8) * vec3(.4, .52, .24);
 		float dry = mottles(at.xz * .23 + 4.);
 		float bush = mix(mottles(at.xz * 1.1 + 2.), .5, smoothstep(.08, .45, foot));
 		vec3 tuft = mix(vec3(.6, .66, .56), mix(vec3(1.), vec3(1.24, 1.04, .95), smoothstep(.45, .7, dry)), smoothstep(.3, .62, bush));
 		c *= mix(vec3(1.), tuft, smoothstep(9., 30., length(at.xz)));
-		pile(blend.r, c, d, sum, land);
+		pile(edge.r, c, d, sum, land);
 	}
-	if (blend.g > .01) {
+	if (edge.g > .01) {
 		scan(dirt_c, dirt_d, at.xz / 2.3, c, d);
-		pile(blend.g, c, d, sum, land);
+		pile(edge.g, c, d, sum, land);
 	}
-	if (blend.b > .01) {
+	if (edge.b > .01) {
 		scan(pebbles_c, pebbles_d, at.xz / 1.5, c, d);
-		pile(blend.b, c * .78, d, sum, land);
+		pile(edge.b, c * .78, d, sum, land);
 	}
-	if (blend.a > .01) {
+	if (edge.a > .01) {
 		scan(sand_c, sand_d, at.xz / 1.3, c, d);
 		c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .62) * vec3(1.12, 1.2, .98);
-		pile(blend.a, c, d, sum, land);
+		pile(edge.a, c, d, sum, land);
 	}
 	c = sum.rgb / max(sum.a, 1e-5);
 	land /= max(sum.a, 1e-5);
@@ -71,11 +74,12 @@ void fragment() {
 	vec2 inner = min(cell, 1. - cell) * plot_rect.zw;
 	float inside = smoothstep(0., .12, min(inner.x, inner.y));
 	vec2 wet = mix(soak, texture(plot, cell).rg, inside);
-	float low = 1. - smoothstep(.1, .5, dot(c, vec3(.33))) * .6 - mottles(at.xz * 2.7) * .5;
+	// Standing water fills the lowest ground first, up to the share PhysZ gives.
+	float low = clamp(.65 * mottles(at.xz * 1.1 + 3.) + .35 * mottles(at.xz * 4.3) - .25 * smoothstep(.1, .5, dot(c, vec3(.33))) - .12, 0., .5) * 2.;
 	float shore = smoothstep(.09, .0, at.y - level - .03 * mottle(at.xz * 3.));
 	float damp = max(wet.x, shore);
 	// Turf, sand and the pebble slope let the water through.
-	float film = smoothstep(.35, .95, wet.y * .9 + low * .35) * (1. - .9 * max(blend.r, max(blend.a, blend.b)));
+	float film = smoothstep(1.02 - wet.y, 1.3 - wet.y, low + .02) * (1. - .9 * max(blend.r, max(blend.a, blend.b)));
 	c *= mix(1., .4, damp) * mix(1., .6, film);
 	ALBEDO = c;
 	ROUGHNESS = at.y < level ? 1. : mix(mix(.88 + .12 * land.b, .42, .7 * damp), .03, film);

@@ -291,7 +291,7 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			],
 			[
 				"roughnessmap_fragment",
-				"@\nfloat damp=max(soak.x,smoothstep(.1,.0,at.y-level-.05*mottle(at.xz*7.)));diffuseColor.rgb*=mix(1.,.45,damp);roughnessFactor=at.y<level?1.:mix(roughnessFactor,.3,damp);",
+				"@\nfloat damp=max(soak.x,smoothstep(.1,.0,at.y-level-.05*mottle(at.xz*7.)));diffuseColor.rgb*=mix(1.,.45,damp);roughnessFactor=at.y<level?1.:mix(roughnessFactor,.42+.35*mottle(at.xz*19.+at.y*23.),damp);",
 			],
 			[
 				"opaque_fragment",
@@ -714,12 +714,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.36,.3)+vec3(.02
 		0.55,
 		{ color: 0xc9b8a4 },
 		`vec2 skin=abs(facing.y)>.8?local.xz:vec2(atan(local.x,local.z)*.035,local.y);
-float core=1.-smoothstep(.02,.3,length(at.xz)),seam=1.-abs(2.*mottles(skin*vec2(52.,34.))-1.),split=1.-abs(2.*mottle(skin*vec2(120.,70.)+9.)-1.);
+float core=1.-smoothstep(.04,.26,length(at.xz)),seam=1.-abs(2.*mottles(skin*vec2(52.,34.))-1.),split=1.-abs(2.*mottle(skin*vec2(120.,70.)+9.)-1.);
 // Charred wood splits into blocks and glows in the cracks.
-float coal=(smoothstep(.8,.99,seam)+.7*smoothstep(.86,.99,split)+.12)*(.25+.9*mottles(skin*24.+5.));
-float burnt=smoothstep(.46,.2,length(at.xz)+.12*(mottles(at.xz*14.)-.5));
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.015)+.16*smoothstep(.55,.8,mottles(skin*60.+7.)),burnt);
-totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*4.*(.8+.2*sin(time*5.+at.x*30.));`,
+// The faces turned to the other logs and to the bed keep their heat.
+vec3 inward=normalize(vec3(0.,.02,0.)-at);
+float facing_=dot(normalize(vNormal*mat3(viewMatrix)),inward),kept=smoothstep(-.05,.85,facing_);
+float coal=(smoothstep(.9,.995,seam)+.5*smoothstep(.93,.99,split))*(.12+kept)*mottles(skin*24.+5.)+kept*kept*smoothstep(.3,.75,mottles(skin*18.+3.));
+float burnt=smoothstep(.5,.3,length(at.xz)+.12*(mottles(at.xz*14.)-.5));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.012)*(.6+.8*mottles(skin*vec2(40.,16.)))+vec3(.15,.145,.14)*smoothstep(.62,.85,mottles(skin*60.+7.))*smoothstep(.3,.7,mottles(skin*13.)),burnt);
+totalEmissiveRadiance+=vec3(1.,.13,.012)*core*coal*heat*2.2*(.8+.2*sin(time*5.+at.x*30.));`,
 		{ heat: shared.heat, time: shared.time },
 	);
 	// Leaning logs that meet under the kettle.
@@ -750,13 +753,13 @@ totalEmissiveRadiance+=vec3(1.,.17,.02)*core*coal*heat*4.*(.8+.2*sin(time*5.+at.
 			0.2,
 			{ color: 0xffffff, roughness: 0.95 },
 			`float top=normalize(vNormal*mat3(viewMatrix)).y,grain=mottles(at.xz*90.+at.y*70.);
-diffuseColor.rgb=mix(vec3(.012),vec3(.2,.19,.18),smoothstep(.45,.85,top*.7+grain*.5));
+diffuseColor.rgb=mix(vec3(.01),vec3(.13,.125,.12),smoothstep(.55,.95,top*.6+grain*.5));
 float ember=(1.-smoothstep(.03,.3,length(at.xz)))*smoothstep(.55,-.35,top)*smoothstep(.35,.7,grain);
 totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*50.+at.z*70.));`,
 			{ heat: shared.heat, time: shared.time },
 		);
 		const shapes = lumps.map((g) => instances(scene, g, skin));
-		for (let i = 0; i < 260; i++) {
+		for (let i = 0; i < 900; i++) {
 			const a = 6.28 * rand(),
 				r = 0.36 * rand() ** 0.7;
 			dummy.position.set(
@@ -765,7 +768,7 @@ totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*5
 				r * Math.sin(a),
 			);
 			dummy.rotation.set(6.28 * rand(), 6.28 * rand(), 6.28 * rand());
-			dummy.scale.setScalar(0.008 + 0.02 * rand() ** 2);
+			dummy.scale.setScalar(0.006 + 0.019 * rand() ** 2);
 			shapes[i % 3].add(dummy);
 		}
 		for (const shape of shapes) minor(shape.build());
@@ -821,10 +824,10 @@ totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*5
 		scans.leather,
 		0.35,
 		{ color: 0xffffff, metalness: 0.9, roughness: 1 },
-		`float grime=smoothstep(.12,-.09,local.y+.07*(mottles(local.xz*13.+local.y*9.)-.5));
+		`float grime=smoothstep(.2,.02,local.y+.07*(mottles(local.xz*13.+local.y*9.)-.5));
 float worn=mottles(vec2(atan(local.x,local.z)*6.,local.y*30.));
-diffuseColor.rgb=mix(vec3(.17,.175,.18)*(.75+.5*worn),vec3(.014),grime);
-metalnessFactor=mix(.95,0.,grime);roughnessFactor=mix(.24+.28*worn,.92,grime);
+diffuseColor.rgb=mix(vec3(.1,.1,.102)*(.6+.7*worn),vec3(.012),max(grime,.55*smoothstep(.45,.75,worn)));
+metalnessFactor=mix(.95,0.,grime);roughnessFactor=mix(.34+.34*worn,.92,grime);
 normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	);
 	// A gooseneck that narrows to the mouth, where the steam starts.
@@ -976,12 +979,16 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			} = haze(rain, [600]);
 			sky.material.uniforms.veil.value = veil;
 			// A closed cloud deck hides the sun disc, so wet ground has no glare.
-			key.intensity = strength * (1 - veil);
-			scene.environmentIntensity = 1 - 0.72 * veil;
-			overcast.intensity = 1.5 * veil;
+			// host input: the deck is closed at 2 mm/h, whatever the air shows.
+			const deck = Math.max(veil, 0.94 * Math.min(1, rain / 2));
+			key.intensity = strength * (1 - deck);
+			scene.environmentIntensity = 1 - 0.5 * deck - 0.22 * veil;
+			overcast.intensity = 1.5 * deck;
+			// A camera opens up under cloud.
+			renderer.toneMappingExposure = 1.3 * (1 + 0.6 * deck);
 			// The clear air of the photograph adds to the rain.
 			fog.density = clearDay + extinctionPerM;
-			sunlit.value = 1 - veil;
+			sunlit.value = 1 - deck;
 			// Wet ground reads the mirror even when the lake is out of view.
 			lake.frustumCulled = rain === 0;
 			shower.set(rain, camp.windMps);

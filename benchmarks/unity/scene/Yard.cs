@@ -674,6 +674,9 @@ public sealed class Yard : MonoBehaviour
         }
     }
 
+    // Two triangles for each side of a block. A corner is x + 2 y + 4 z.
+    static readonly int[] BLOCK = {5, 7, 3, 5, 3, 1, 6, 4, 2, 2, 4, 0, 7, 6, 3, 3, 6, 2, 4, 5, 1, 4, 1, 0, 6, 7, 5, 6, 5, 4, 3, 2, 1, 1, 2, 0};
+
     void BuildFire()
     {
         var bark = Skin("Yard", "EMBER");
@@ -689,6 +692,30 @@ public sealed class Yard : MonoBehaviour
         var ash = Skin("Yard", "EMBER");
         ash.SetFloat("_Flat", 1);
         Add(Flat(new Rect(-.6f, -.6f, 1.2f, 1.2f), 1, 1), ash, Matrix4x4.Translate(new Vector3(HEARTH.x, Height(HEARTH.x, HEARTH.z) + .012f, HEARTH.z)), false);
+        // Charcoal: loose blocks with broken corners.
+        var dice = new System.Random(7);
+        float Roll() => (float)dice.NextDouble();
+        var places = new List<Vector3>();
+        var normals = new List<Vector3>();
+        for (int i = 0; i < 900; i++)
+        {
+            float turn = 2 * Mathf.PI * Roll(), far = .36f * Mathf.Pow(Roll(), .7f);
+            var spin = Quaternion.Euler(360 * Roll(), 360 * Roll(), 360 * Roll());
+            var place = new Vector3(far * Mathf.Cos(turn), .012f + .03f * (1 - far / .36f) * Roll(), far * Mathf.Sin(turn));
+            float size = .012f + .026f * Mathf.Pow(Roll(), 2);
+            var corners = Enumerable.Range(0, 8).Select(k => place + spin * (new Vector3(k & 1, k >> 1 & 1, k >> 2) - Vector3.one / 2)
+                * ((.75f + .5f * Roll()) * size)).ToArray();
+            for (int k = 0; k < BLOCK.Length; k += 3)
+            {
+                Vector3 a = corners[BLOCK[k]], b = corners[BLOCK[k + 1]], c = corners[BLOCK[k + 2]];
+                var face = Vector3.Cross(c - a, b - a).normalized;
+                places.AddRange(new[] {a, b, c});
+                normals.AddRange(new[] {face, face, face});
+            }
+        }
+        var coals = Skin("Yard", "EMBER");
+        coals.SetFloat("_Flat", 2);
+        Add(Build(places, normals, Enumerable.Range(0, places.Count).ToArray()), coals, Matrix4x4.Translate(new Vector3(HEARTH.x, Height(HEARTH.x, HEARTH.z), HEARTH.z)));
         var cloud = new Texture3D(32, 32, 32, TextureFormat.R8, false) {wrapMode = TextureWrapMode.Repeat};
         cloud.SetPixelData(Clouds(32), 0);
         cloud.Apply(false);
@@ -771,7 +798,7 @@ public sealed class Yard : MonoBehaviour
         Shader.SetGlobalFloat("_Steaming", steam[0] > 0 ? 1 : 0);
         Shader.SetGlobalFloat("_Heat", (float)hearth[4]);
         float beat = 2 * Mathf.PI * (float)(gas[4] * tick / HZ);
-        firelight.intensity = (float)gas[1] * 3e-4f * (1 + .14f * Mathf.Sin(beat) + .08f * Mathf.Sin(2.7f * beat));
+        firelight.intensity = (float)gas[1] * 8e-5f * (1 + .14f * Mathf.Sin(beat) + .08f * Mathf.Sin(2.7f * beat));
     }
 
     void Plant(Mesh mesh, Material skin, List<Vector4> rows)
@@ -988,8 +1015,11 @@ public sealed class Yard : MonoBehaviour
         Shader.SetGlobalFloat("_Wet", (float)looks[2]);
         // The photographed mountains begin about 600 m away.
         var air = Surfaces.Haze(Rate, 600);
-        float veil = (float)air[1];
+        // host input: a closed cloud deck hides the sun from 2 mm/h.
+        float veil = Mathf.Max((float)air[1], .94f * Mathf.Min(1, (float)Rate / 2));
         sun.intensity = sunlight * (1 - veil);
+        // A camera opens up under cloud.
+        Shader.SetGlobalFloat("_Exposure", 1.75f * (1 + .6f * veil));
         // Thin valley haze pulls the wood toward the photograph behind it. The clear
         // air of the photograph adds to the rain.
         var haze = Linear(Mathf.Lerp(.56f, .68f, veil), Mathf.Lerp(.66f, .71f, veil), Mathf.Lerp(.8f, .74f, veil)) * .55f;

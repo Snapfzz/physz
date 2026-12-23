@@ -111,7 +111,7 @@ vec3 along(vec2 foot,float y){return vec3(foot.x-slant.x*y,y,foot.y-slant.y*y);}
 	};
 	const streaks = layer(
 		drops,
-		`varying float fade,across_;
+		`varying float fade,across_,along_;
 void main(){
 float y,ground,near;vec2 foot;follow(y,ground,foot,near);
 // Shutter time of 1/60 s. The surface cuts the streak.
@@ -122,11 +122,11 @@ vec3 wide=normalize(cross(way,p-cameraPosition));
 // Under a pixel the streak dims instead of shrinking.
 float pixel=2.*range/(pixels*projectionMatrix[1][1]);
 p+=wide*position.x*max(.002,1.6*pixel);
-across_=position.x*2.;
+across_=position.x*2.;along_=position.y+.5;
 fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,.002/pixel+.12);
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 if(fade<=0.)gl_Position=vec4(2.);}`,
-		"varying float fade,across_;void main(){gl_FragColor=vec4(vec3(.72,.78,.84),.42*fade*(1.-across_*across_));}",
+		"varying float fade,across_,along_;void main(){gl_FragColor=vec4(vec3(.72,.78,.84),.2*fade*(1.-across_*across_)*along_*(1.-along_)*4.);}",
 	);
 	// A splash: the ring with its thin wall, then a few beads.
 	const life = 0.17,
@@ -167,7 +167,7 @@ if(fly.z<0.)continue;
 vec2 c=vec2((hash(k)*2.-1.)*fly.y,fly.z);
 shine+=smoothstep(size*1.6,size*.5,length((p-c)*vec2(1.,.55)));}
 if(shine<.02)discard;
-gl_FragColor=vec4(vec3(.74,.8,.86),min(1.,shine)*.75*fade);}`,
+gl_FragColor=vec4(vec3(.74,.8,.86),min(1.,shine)*.45*fade);}`,
 	);
 	const group = new T.Group().add(streaks, crowns);
 	group.visible = false;

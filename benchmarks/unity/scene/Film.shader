@@ -12,7 +12,7 @@ Shader "Yard/Film" {
 			#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 			#include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
-			float _Grain;
+			float _Grain, _Exposure;
 			// Rows here are the columns of three.js 0.180.
 			float3 agx(float3 c) {
 				c = mul(c, float3x3(.6274, .0691, .0164, .3293, .9195, .088, .0433, .0113, .8956));
@@ -26,7 +26,7 @@ Shader "Yard/Film" {
 			}
 			float4 draw(Varyings i) : SV_Target {
 				float2 uv = i.texcoord, c = uv - .5;
-				float3 g = agx(1.75 * SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv, 0.).rgb) * (1. - .55 * dot(c, c));
+				float3 g = agx(_Exposure * SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv, 0.).rgb) * (1. - .55 * dot(c, c));
 				g = max(0., lerp(dot(g, float3(.2126, .7152, .0722)), g, 1.14));
 				g = lerp(g, g * g * (3. - 2. * g), .62);
 				float n = frac(sin(dot(i.positionCS.xy + _Grain, float2(12.9898, 78.233))) * 43758.5453);

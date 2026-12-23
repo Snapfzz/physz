@@ -1,8 +1,46 @@
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+
+// Flames and steam are drawn after everything solid, over its picture and depth.
+class Gas extends Pass {
+	private readonly copy = new FullScreenQuad(
+		new T.ShaderMaterial({
+			uniforms: { picture: { value: null } },
+			vertexShader:
+				"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
+			fragmentShader:
+				"uniform sampler2D picture;varying vec2 at;void main(){gl_FragColor=texture2D(picture,at);}",
+			depthTest: false,
+			depthWrite: false,
+		}),
+	);
+	constructor(
+		private readonly cloud: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
+		private readonly camera: T.Camera,
+	) {
+		super();
+	}
+	render(
+		renderer: T.WebGLRenderer,
+		into: T.WebGLRenderTarget,
+		from: T.WebGLRenderTarget,
+	) {
+		const { picture } = (this.copy.material as T.ShaderMaterial).uniforms;
+		picture.value = from.texture;
+		this.cloud.material.uniforms.behind.value = from.depthTexture;
+		this.cloud.material.uniforms.screen.value.set(from.width, from.height);
+		renderer.setRenderTarget(into);
+		this.copy.render(renderer);
+		const { autoClear } = renderer;
+		renderer.autoClear = false;
+		if (this.cloud.visible) renderer.render(this.cloud, this.camera);
+		renderer.autoClear = autoClear;
+	}
+}
 
 // Film response: linear light until the last pass, then a little lens falloff.
 export function develop(
@@ -10,14 +48,20 @@ export function develop(
 	scene: T.Scene,
 	camera: T.Camera,
 	exposure = 1.3,
+	gas?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
 ) {
 	renderer.toneMapping = T.AgXToneMapping;
 	renderer.toneMappingExposure = exposure;
 	const composer = new EffectComposer(
 		renderer,
-		new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }),
+		new T.WebGLRenderTarget(1, 1, {
+			type: T.HalfFloatType,
+			samples: 4,
+			depthTexture: gas ? new T.DepthTexture(1, 1, T.UnsignedIntType) : null,
+		}),
 	);
 	composer.addPass(new RenderPass(scene, camera));
+	if (gas) composer.addPass(new Gas(gas, camera));
 	composer.addPass(new UnrealBloomPass(new T.Vector2(), 0.09, 0.55, 1.6));
 	const print = new ShaderPass({
 		uniforms: { tDiffuse: { value: null }, grain: { value: 0 } },

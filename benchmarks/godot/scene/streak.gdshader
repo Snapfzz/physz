@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, skip_vertex_transform, sh
 #include "rain.gdshaderinc"
 varying float fade;
 varying float across;
+varying float run;
 void vertex() {
 	float y, ground, near;
 	vec2 foot;
@@ -14,11 +15,12 @@ void vertex() {
 	// Under a pixel the streak dims instead of shrinking.
 	float pixel = 2. * range / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
 	across = VERTEX.x * 2.;
+	run = VERTEX.y + .5;
 	p += wide * VERTEX.x * max(.002, 1.6 * pixel);
 	fade = near * step(ground, y + speed / 60.) * smoothstep(.35, 1.1, range) * min(1., .002 / pixel + .12);
 	VERTEX = fade > 0. ? (VIEW_MATRIX * vec4(p, 1.)).xyz : vec3(0., 0., 1000.);
 }
 void fragment() {
 	ALBEDO = vec3(.46, .5, .55);
-	ALPHA = .42 * fade * (1. - across * across);
+	ALPHA = .8 * run * (1. - run) * fade * (1. - across * across);
 }

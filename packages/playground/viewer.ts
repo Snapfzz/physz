@@ -57,7 +57,7 @@ controls.enablePan = false;
 const drop = splash({ ...table, gravityMps2: pattern.gravityMps2 });
 const land = await valley(renderer, scene, part, tree, drop);
 camera.layers.enable(1);
-const film = develop(renderer, scene, camera);
+const film = develop(renderer, scene, camera, 1.3, land.fire.gas);
 const focus = document.querySelector<HTMLSelectElement>("#focus")!;
 focus.add(new Option("Runoff plot"));
 if (tree) focus.add(new Option("Birch · Tripo3D"));

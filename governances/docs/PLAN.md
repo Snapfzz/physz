@@ -306,7 +306,7 @@ Checked on 2026-12-22 on gumpbox-dev, macOS arm64, using the [SRS verdict rules]
 | Unresolved: cloth | F47–F50, F52–F54 | The solver, constraints and contact loop run in Rust, and hosts supply the rest layout. Mesh convergence, default cape clipping and calibrated material data remain open |
 | Unresolved: hosts and review | F16–F17, F25, F46, F88, F90–F92 | Separate consumer hosts and the deployed archive were not rerun. Packaged Unreal, physical GPU, realism review and a stable release are missing |
 | Unresolved: scale and coupling | F75–F79, F81–F83, F86 | Dynamic exchanges, larger than memory runs, impact, the 120 Hz contact budget and field measurements remain open |
-| Unresolved: photorealism | F102–F108 | A [blind comparison](RESEARCH.md#2026-12-22--f108--first-blind-comparison-with-photographs) by an AI agent named all ten rendered frames. A repeat after the fixes, a human verdict and physical GPU timing are missing |
+| Unresolved: photorealism | F102–F108 | Three [blind comparisons](RESEARCH.md#2026-12-23--f105f108--second-and-third-blind-comparison) by AI agents named every rendered frame of the browser, Godot and Unity. A human verdict and physical GPU timing are missing |
 | Unresolved: weather and fields | F93–F95, F97–F101 | Calibration, visible arrivals, open-system entropy and adapter restoration remain open |
 
 ### Acceptance procedures

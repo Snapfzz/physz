@@ -65,7 +65,7 @@ Shader "Yard/Splash" {
 					shine += smoothstep(size * 1.6, size * .5, length((p - float2((odd(k) * 2. - 1.) * fly.y, fly.z)) * float2(1., .55)));
 				}
 				clip(shine - .02);
-				return float4(.48, .53, .58, min(1., shine) * .6 * o.drop.z);
+				return float4(.48, .53, .58, min(1., shine) * .4 * o.drop.z);
 			}
 			ENDHLSL
 		}

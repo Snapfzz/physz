@@ -62,6 +62,8 @@ var wind := Vector2.ZERO
 var gust_left := 0.0
 var fire: MeshInstance3D
 var fire_skin: ShaderMaterial
+# Two triangles for each side of a block. A corner is x + 2 y + 4 z.
+const BLOCK := [5, 7, 3, 5, 3, 1, 6, 4, 2, 2, 4, 0, 7, 6, 3, 3, 6, 2, 4, 5, 1, 4, 1, 0, 6, 7, 5, 6, 5, 4, 3, 2, 1, 1, 2, 0]
 var embers: Array[ShaderMaterial] = []
 var firelight := OmniLight3D.new()
 var water_skin: ShaderMaterial
@@ -421,8 +423,29 @@ func build_fire() -> void:
         node.basis = Basis(Quaternion(Vector3.UP, (Vector3.UP * cos(lean) - out_way * sin(lean)).normalized()))
     var plate := PlaneMesh.new()
     plate.size = Vector2(1.2, 1.2)
-    embers.append(shader("ember", {"bed": HEARTH, "flat_bed": true}))
+    embers.append(shader("ash", {"bed": HEARTH, "kind": 1}))
     add(plate, embers[-1], Vector3(HEARTH.x, height(HEARTH.x, HEARTH.z) + 0.012, HEARTH.z)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    # Charcoal: loose blocks with broken corners.
+    var dice := RandomNumberGenerator.new()
+    var pile := SurfaceTool.new()
+    pile.begin(Mesh.PRIMITIVE_TRIANGLES)
+    # Every face is flat.
+    pile.set_smooth_group(-1)
+    for i in 900:
+        var turn := TAU * dice.randf()
+        var far := 0.36 * pow(dice.randf(), 0.7)
+        var spin := Basis.from_euler(TAU * Vector3(dice.randf(), dice.randf(), dice.randf()))
+        var place := Vector3(far * cos(turn), 0.012 + 0.03 * (1.0 - far / 0.36) * dice.randf(), far * sin(turn))
+        var size := 0.012 + 0.026 * pow(dice.randf(), 2)
+        var corners: Array[Vector3] = []
+        for k in 8:
+            var side := Vector3(k & 1, (k >> 1) & 1, k >> 2) - Vector3.ONE / 2.0
+            corners.append(place + spin * side * (0.75 + 0.5 * dice.randf()) * size)
+        for k in BLOCK:
+            pile.add_vertex(corners[k])
+    pile.generate_normals()
+    embers.append(shader("ember", {"bed": HEARTH, "kind": 2}))
+    add(pile.commit(), embers[-1], Vector3(HEARTH.x, height(HEARTH.x, HEARTH.z), HEARTH.z))
     var noise := FastNoiseLite.new()
     noise.frequency = 0.125
     noise.fractal_octaves = 3
@@ -482,7 +505,7 @@ func show_fire() -> void:
     for skin in embers:
         skin.set_shader_parameter("time", now)
         skin.set_shader_parameter("heat", hearth[4])
-    firelight.light_energy = gas[1] * 0.0003 * (1.0 + 0.14 * sin(TAU * gas[4] * now) + 0.08 * sin(2.7 * TAU * gas[4] * now))
+    firelight.light_energy = gas[1] * 0.00008 * (1.0 + 0.14 * sin(TAU * gas[4] * now) + 0.08 * sin(2.7 * TAU * gas[4] * now))
 
 func build_cloth() -> void:
     var positions := PackedFloat64Array()
@@ -874,12 +897,16 @@ func show_wet() -> void:
         material.roughness = lerpf(1.0, 0.35, looks[2])
     # The photographed mountains begin about 600 m away.
     var air := surfaces("haze", PackedFloat64Array([rate(), 600]))
-    sun_light.light_energy = sun_energy * (1.0 - air[1])
+    # host input: a closed cloud deck hides the sun from 2 mm/h.
+    var veil := maxf(air[1], 0.94 * minf(1.0, rate() / 2.0))
+    sun_light.light_energy = sun_energy * (1.0 - veil)
+    # A camera opens up under cloud.
+    environment.tonemap_exposure = 1.75 * (1.0 + 0.6 * veil)
     # The clear air of the photograph adds to the rain.
     environment.fog_density = 0.0025 + air[0]
-    environment.fog_light_color = Color(0.56, 0.66, 0.8).lerp(Color(0.68, 0.71, 0.74), air[1])
+    environment.fog_light_color = Color(0.56, 0.66, 0.8).lerp(Color(0.68, 0.71, 0.74), veil)
     for skin in [sky_skin, water_skin, fire_skin]:
-        skin.set_shader_parameter("veil", air[1])
+        skin.set_shader_parameter("veil", veil)
     patter = surfaces("patter", PackedFloat64Array([DROP_MM, 5e-4, GRAVITY, wind.x, wind.y, 0.18, 2]))
     for skin in rained:
         for pair in [["now", tick / HZ], ["speed", patter[0]], ["shown", rate() / DOWNPOUR], ["level", water.position.y]]:

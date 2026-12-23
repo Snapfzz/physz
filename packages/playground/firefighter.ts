@@ -5,9 +5,11 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buy, Incident, recall, settle } from "./brigade.ts";
 import { calls, gear, items, prices, type Vec } from "./calls.ts";
+import { lakeside } from "./lakeside.ts";
 import { asset, shown, step } from "./loading.ts";
+import { night } from "./night.ts";
 import { type Film, overture } from "./overture.ts";
-import { yard } from "./yard.ts";
+import { type Setting, yard } from "./yard.ts";
 
 const get = <E extends HTMLElement>(id: string) =>
 	document.getElementById(id) as E;
@@ -20,8 +22,8 @@ const cards: Record<string, string> = {
 	tower: "asset:tower-fire.webp",
 	forest: "asset:forest-fire.webp",
 };
-/** Calls whose place stands in the valley. The others are being built. */
-const built = ["house"];
+/** Places that stand. The others are being built. */
+const settings: Record<string, Setting> = { house: lakeside, alley: night };
 const photos: Record<string, string> = {
 	pump: "asset:item-pump.webp",
 	nozzle: "asset:item-nozzle.webp",
@@ -44,6 +46,22 @@ const troupe = async (url: string) => {
 	return { cast: scene, clips: animations };
 };
 
+const name = "first-due";
+let stored: string | null = null;
+try {
+	stored = localStorage.getItem(name);
+} catch {}
+const career = recall(stored);
+const stands = (i: number) => calls[i].id in settings;
+const ready = (i: number) => stands(i) && career.fame >= calls[i].needs;
+/** One page holds one place. A call elsewhere opens a page of its own. */
+const asked = calls.findIndex(
+	({ id }) => id === new URLSearchParams(location.search).get("call"),
+);
+const travelled = asked >= 0 && ready(asked);
+let level = travelled ? asked : 0;
+const here = calls[level].id;
+
 const [shots, stock, monitors, people, crew] = await Promise.all([
 	Promise.all(calls.map(({ id }) => kept(cards[id]))),
 	Promise.all(items.map((item) => kept(photos[item]))),
@@ -55,7 +73,7 @@ const [shots, stock, monitors, people, crew] = await Promise.all([
 	kept("bob:people").then(troupe),
 	kept("bob:firefighter").then(troupe),
 ]);
-const ground = await yard(canvas, { people, crew, monitors });
+const ground = await yard(canvas, { people, crew, monitors }, settings[here]);
 items.forEach((item, i) => {
 	get<HTMLImageElement>(`photo-${item}`).src = stock[i];
 });
@@ -64,12 +82,6 @@ calls.forEach(({ id }, i) => {
 	get(`shot-${id}`).style.backgroundImage = `url("${shots[i]}")`;
 });
 
-const name = "first-due";
-let stored: string | null = null;
-try {
-	stored = localStorage.getItem(name);
-} catch {}
-const career = recall(stored);
 const save = () => {
 	try {
 		localStorage.setItem(name, JSON.stringify(career));
@@ -81,7 +93,6 @@ const write = (id: string, text: string) => {
 	if (node.textContent !== text) node.textContent = text;
 };
 
-let level = 0;
 let incident!: Incident;
 let running = false;
 let spraying = false;
@@ -95,8 +106,6 @@ const marks = [
 	...document.querySelectorAll<HTMLButtonElement>("#marks button"),
 ];
 
-const stands = (i: number) => built.includes(calls[i].id);
-const ready = (i: number) => stands(i) && career.fame >= calls[i].needs;
 function restock() {
 	write("money", dollars(career.money));
 	write("fame", String(career.fame));
@@ -142,6 +151,7 @@ function open(show: boolean) {
 }
 function begin(next: number, opening = true) {
 	const { id, name, brief, limit } = calls[next];
+	if (id !== here) return location.assign(`?call=${id}`);
 	level = next;
 	const place = ground.open(Math.min(2, career.gear.nozzle));
 	incident = new Incident(calls[next], place, career);
@@ -241,11 +251,12 @@ get("base").onclick = () => {
 	open(station.hidden);
 };
 get("skip").onclick = arrive;
-get("go").onclick = () => {
+const go = () => {
 	loud.checked = true;
 	hear();
-	begin(0);
+	begin(level);
 };
+get("go").onclick = go;
 const send = (i: number) => {
 	const person = incident.people[i];
 	if (!running || !person) return;
@@ -272,6 +283,8 @@ const point = (event: PointerEvent) => {
 };
 canvas.onpointermove = point;
 canvas.onpointerdown = (event) => {
+	// A page that opened by itself may only make a sound after the first touch.
+	if (sound && loud.checked) sound.all.resume();
 	if (film) return arrive();
 	point(event);
 	canvas.setPointerCapture(event.pointerId);
@@ -537,7 +550,7 @@ new ResizeObserver(fit).observe(canvas);
 
 await step("Building the scene");
 fit();
-begin(0, false);
+begin(level, false);
 pause(true);
 play.disabled = true;
 get("go").hidden = false;
@@ -545,6 +558,7 @@ restock();
 ground.draw(0.6, incident, false);
 readings();
 await shown();
+if (travelled) go();
 requestAnimationFrame((now) => {
 	before = now;
 	frame(now);

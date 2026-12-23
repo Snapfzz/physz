@@ -55,6 +55,41 @@ export const overtures: Record<string, Shot[]> = {
 			reads: 0.05,
 		},
 	],
+	alley: [
+		{
+			// The fire shows in the wet ground first, then on the house.
+			long: 2.1,
+			from: pose([-0.9, 0.42, -2.6], [-3, -0.55, -5], 36),
+			to: pose([-0.75, 0.5, -2.3], [-3.3, 1.25, -5], 40),
+			line: "Everyone is asleep",
+			reads: 0.35,
+			aged: 0.45,
+			sound: "ignite",
+		},
+		{
+			long: 2.4,
+			from: pose([0.5, 8.2, 1.6], [-0.3, 1.5, -13], 46),
+			to: pose([0.4, 5.9, 0.6], [-0.3, 2.2, -14], 46),
+			line: "One way in",
+			reads: 0.12,
+			aged: 1,
+			sound: "wind",
+		},
+		{
+			long: 1.8,
+			from: pose([0.6, 5.05, -8.9], [-3.4, 4.85, -11.35], 30),
+			to: pose([0.3, 5.1, -9.05], [-3.4, 4.9, -11.35], 27),
+			line: "Two people above",
+			reads: 0.08,
+			sound: "hit",
+		},
+		{
+			long: 1.8,
+			from: pose([1.1, 1.9, 1.3], [0.2, 2.3, -10], 46),
+			line: "#",
+			reads: 0.05,
+		},
+	],
 };
 
 export type Film = {

@@ -22,13 +22,36 @@ const surfaces: Record<string, [string, string, number]> = {
 	bark: ["bark_brown_02", "1k", 768],
 	denim: ["denmin_fabric_02", "2k", 1024],
 	leather: ["leather_red_02", "1k", 768],
+	plaster: ["worn_mossy_plasterwall", "2k", 1024],
+	concrete: ["dirty_concrete", "2k", 1024],
+	paving: ["concrete_floor_02", "2k", 1536],
+	rust: ["rusty_metal_04", "2k", 1024],
+	iron: ["worn_corrugated_iron", "2k", 1024],
 };
 const skies: Record<string, [string, readonly number[]]> = {
 	alps: ["alps_field", alps.window],
 	gym: ["basement_boxing_ring", gym.window],
 };
 const models = ["rock_moss_set_01", "rock_moss_set_02", "grass_medium_01"];
+// What stands in the alley: a scan, the parts of it, and its texture size in pixels.
+const street: Record<string, [string, string, number]> = {
+	leafy: ["potted_plant_02", "pot$|leaves", 1024],
+	spiky: ["potted_plant_04", "", 512],
+	tree: ["pachira_aquatica_01", "_d$", 1024],
+	bush: ["pachira_aquatica_01", "_c$", 1024],
+	pot: ["planter_pot_clay", "", 512],
+	cooler: ["exterior_aircon_unit", "rusted", 1024],
+	chair: ["plastic_monobloc_chair_01", "", 512],
+	stool: ["painted_wooden_stool", "", 512],
+	crate: ["plastic_crate_02", "", 512],
+	bin: ["metal_trash_can", "can(_handle.*)?$", 512],
+	bag: ["trashbag", "", 512],
+	gas: ["small_lpg_tank", "", 512],
+	tyre: ["old_tyre", "", 512],
+};
 const trees = ["fir_tree_01", "fir_sapling_medium"];
+
+const props = new Set(Object.values(street).map(([id]) => id));
 
 type Entry = { url: string; md5: string; size: number };
 const sources: Record<string, unknown>[] = [];
@@ -86,7 +109,7 @@ await Promise.all([
 			name,
 		),
 	),
-	...[...models, ...trees].map((id) =>
+	...[...models, ...trees, ...props].map((id) =>
 		pull(
 			id,
 			(f) => {
@@ -98,7 +121,7 @@ await Promise.all([
 					...(alpha ? { "alpha.jpg": alpha["1k"].jpg } : {}),
 				};
 			},
-			trees.includes(id) ? "conifers" : id,
+			trees.includes(id) ? "conifers" : props.has(id) ? "street" : id,
 		),
 	),
 ]);
@@ -162,11 +185,12 @@ try {
 		"surfaces",
 		"trees",
 		"models",
+		"street",
 	];
 	for (const job of jobs)
 		await tab.evaluate(
 			([name, input]: [string, unknown]) => (window as any).bake[name](input),
-			[job, { skies, surfaces, trees, models }[job]],
+			[job, { skies, surfaces, trees, models, street }[job]],
 		);
 } finally {
 	await browser.close();

@@ -11,7 +11,7 @@ import { plot } from "./terrain.ts";
 const tick = 1 / 15;
 
 type Splash = [column: number, row: number, radiusM: number, kg: number];
-function sheet(
+export function sheet(
 	columns: number,
 	cellM: number,
 	rows: [number, number][],

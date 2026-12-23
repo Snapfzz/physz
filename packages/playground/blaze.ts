@@ -27,12 +27,14 @@ export type Seat = {
 	bed?: [halfM: number, fall: number];
 	/** Height above the foot of a roof overhead, and how far it sticks out. */
 	lid?: [heightM: number, outM: number];
+	/** The way out from the wall in x and z. Towards +z if absent. */
+	outward?: [number, number];
 };
 
 const common = `precision highp sampler3D;
 in vec3 at;out vec4 result;
 uniform sampler3D cloud;uniform sampler2D column;uniform highp sampler2D behind;uniform vec2 screen;uniform mat4 unproject;
-uniform vec3 soots[8],low,high,sun,sunlight,foot,lit;uniform vec2 along,lid,bed;uniform float time,air,tip,puffs,row,span,deep,seed,pace,steam;
+uniform vec3 soots[8],low,high,sun,sunlight,sky,foot,lit;uniform vec2 along,outward,lid,bed;uniform float time,air,tip,puffs,row,span,deep,seed,pace,steam;
 float over(vec3 p){return p.y-foot.y+bed.y*clamp(p.z-foot.z,-bed.x,bed.x);}
 float puff(vec3 p){return texture(cloud,p).r;}
 float mean(float a,float b){float w=b-a;return abs(w)<.05?exp(-a*b):.886*(tanh(1.2*b)-tanh(1.2*a))/w;}
@@ -40,7 +42,7 @@ vec4 gas(float h,float k){float s=pow(clamp(h/${reachM.toFixed(1)},0.,1.),${(1 /
 vec3 glow(float hot){int i=int(min(hot*7.,6.));vec3 c=mix(soots[i],soots[i+1],hot*7.-float(i));return vec3(c.r,c.g*1.22+.035*c.r,c.b+.02*c.g);}
 // Offset from the axis. The opening is a line that closes to a column higher up.
 // Under a roof the gas runs outwards along it and rises past its edge.
-vec2 aside(vec3 p,float h,vec4 a){vec2 q=p.xz-foot.xz-a.xy;q.y-=lid.y*smoothstep(lid.x-.75,lid.x+.05,h);
+vec2 aside(vec3 p,float h,vec4 a){vec2 q=p.xz-foot.xz-a.xy-outward*lid.y*smoothstep(lid.x-.75,lid.x+.05,h);
 q.y=sign(q.y)*max(0.,abs(q.y)-bed.x*(1.-.8*smoothstep(0.,2.*tip+.5,h)));
 float u=dot(q,along),v=dot(q,vec2(-along.y,along.x));
 u=sign(u)*max(0.,abs(u)-span*(1.-.7*smoothstep(0.,1.3*tip+.5,h)));return vec2(u,v);}
@@ -109,11 +111,16 @@ if(s<.002)continue;
 // Soot swallows most light. Sun reaches the skin, the fire lights the foot.
 float shell=smoothstep(.7,.35,cloudy)*.75+.25;
 float pale=clamp(2.6*white/(2.6*white+.5*b.y+.001),0.,1.);
-vec3 seen=sunlight*phase*mix(.075,1.,pale)*shell+vec3(.34,.42,.52)*mix(.085,.9,pale)*(.5+.5*shell)+lit*exp(-h*.55);
+vec3 seen=sunlight*phase*mix(.075,1.,pale)*shell+sky*mix(.085,.9,pale)*(.5+.5*shell)+lit*exp(-h*.55);
 float k=1.-exp(-s*dt);light+=T*k*seen;T*=1.-k;if(T<.02)break;}
 result=vec4(light,1.-T);}`;
 
-export function blazes(count: number, sun: T.Vector3, sunlight: T.Color) {
+export function blazes(
+	count: number,
+	sun: T.Vector3,
+	sunlight: T.Color,
+	sky: T.Color,
+) {
 	const table = new Float32Array(samples * 8 * count);
 	const column = new T.DataTexture(
 		new Uint16Array(table.length),
@@ -131,6 +138,7 @@ export function blazes(count: number, sun: T.Vector3, sunlight: T.Color) {
 		air: { value: 20 },
 		sun: { value: sun },
 		sunlight: { value: sunlight },
+		sky: { value: sky },
 		behind: { value: null as T.DepthTexture | null },
 		screen: { value: new T.Vector2(1, 1) },
 		unproject: { value: new T.Matrix4() },
@@ -147,6 +155,7 @@ export function blazes(count: number, sun: T.Vector3, sunlight: T.Color) {
 			foot: { value: new T.Vector3() },
 			lit: { value: new T.Color() },
 			along: { value: new T.Vector2(1, 0) },
+			outward: { value: new T.Vector2(0, 1) },
 			span: { value: 0.5 },
 			deep: { value: 0.5 },
 			tip: { value: 1 },
@@ -234,19 +243,23 @@ export function blazes(count: number, sun: T.Vector3, sunlight: T.Color) {
 				posed.scale.setScalar(column ? Math.sqrt(1 - age) * (0.4 + e) : 0);
 				if (column) {
 					const { driftM, radiusM } = column[next];
-					const { foot, span, along, lid } = seated[i];
+					const { foot, span, along, lid, outward = [0, 1] } = seated[i];
 					const swirl = b * 6.28 + age * (3 + 5 * c);
 					const wide = radiusM * (0.3 + 1.2 * c);
 					const off = (2 * e - 1) * span;
 					const past = lid && heightsM[next] > lid[0] - 0.4 ? lid[1] : 0;
 					posed.position.set(
-						foot[0] + along[0] * off + wide * Math.cos(swirl) + driftM[0],
+						foot[0] +
+							along[0] * off +
+							wide * Math.cos(swirl) +
+							driftM[0] +
+							outward[0] * past,
 						foot[1] + heightsM[next],
 						foot[2] +
 							along[1] * off +
 							wide * Math.sin(swirl) +
 							driftM[1] +
-							past,
+							outward[1] * past,
 					);
 					posed.rotation.set(swirl, swirl * 1.7, 0);
 				}
@@ -275,6 +288,7 @@ export function blazes(count: number, sun: T.Vector3, sunlight: T.Color) {
 			own.foot.value.set(...foot);
 			own.span.value = span * grown;
 			own.along.value.set(...along);
+			own.outward.value.set(...(seat.outward ?? [0, 1]));
 			own.deep.value = deep * (0.3 + 0.7 * grown);
 			own.pace.value = 3 * Math.sqrt(0.15 / deep);
 			own.lid.value.set(...(seat.lid ?? [99, 0]));
@@ -315,7 +329,13 @@ export function blazes(count: number, sun: T.Vector3, sunlight: T.Color) {
 					low.z = Math.min(low.z, z - w - bed[0]);
 					high.z = Math.max(high.z, z + w + bed[0]);
 				}
-				if (seat.lid && foot[1] + top > seat.lid[0]) high.z += seat.lid[1];
+				if (seat.lid && top > seat.lid[0]) {
+					const [x, z] = seat.outward ?? [0, 1];
+					low.x += Math.min(0, x) * seat.lid[1];
+					high.x += Math.max(0, x) * seat.lid[1];
+					low.z += Math.min(0, z) * seat.lid[1];
+					high.z += Math.max(0, z) * seat.lid[1];
+				}
 				part.fit(low, high);
 			}
 		},

@@ -337,4 +337,77 @@ async function models(ids: string[]) {
 		await put(name + ".glb", glb as ArrayBuffer);
 	}
 }
-Object.assign(window, { bake: { skies, surfaces, trees, models } });
+/** Props of the alley in one file, one node each, on the ground around the origin. */
+async function street(list: Record<string, [string, string, number]>) {
+	const scene = new T.Scene();
+	const shrink = (map: T.Texture | null, size: number, holes = false) => {
+		if (!map) return null;
+		const [canvas, ctx] = sheet(size, size);
+		ctx.drawImage(map.image as CanvasImageSource, 0, 0, size, size);
+		const small = new T.CanvasTexture(canvas);
+		small.flipY = false;
+		small.colorSpace = map.colorSpace;
+		small.wrapS = small.wrapT = T.RepeatWrapping;
+		small.userData.mimeType = holes ? "image/png" : "image/jpeg";
+		return small;
+	};
+	for (const [name, [id, part, size]] of Object.entries(list)) {
+		const { meshes } = await load(id);
+		const kept = meshes.filter(({ name }) => new RegExp(part).test(name));
+		const box = new T.Box3();
+		for (const mesh of kept) box.expandByObject(mesh, true);
+		const { min, max } = box;
+		const home = new T.Matrix4().makeTranslation(
+			-(min.x + max.x) / 2,
+			-min.y,
+			-(min.z + max.z) / 2,
+		);
+		const group = new T.Group();
+		group.name = name;
+		const skins = new Map<T.Material, T.MeshStandardMaterial>();
+		const reach = max.clone().sub(min).length();
+		for (const { geometry, material, matrixWorld } of kept) {
+			let skin = skins.get(material);
+			if (!skin) {
+				skin = material.clone();
+				skin.name = name;
+				const holes = material.alphaTest > 0;
+				skin.map = shrink(material.map, holes ? size / 2 : size, holes);
+				skin.transparent = false;
+				skin.normalMap = shrink(material.normalMap, size);
+				skin.roughnessMap = skin.metalnessMap = shrink(
+					material.roughnessMap,
+					size / 2,
+				);
+				skin.aoMap = null;
+				skins.set(material, skin);
+			}
+			const g = geometry
+				.clone()
+				.applyMatrix4(home.clone().multiply(matrixWorld));
+			for (const other of Object.keys(g.attributes))
+				if (!["position", "normal", "uv"].includes(other))
+					g.deleteAttribute(other);
+			// 16 bits over the size of the prop are finer than a tenth of a millimetre.
+			const { position, normal } = g.attributes;
+			const small = new Int16Array(position.count * 3);
+			const way = new Int8Array(position.count * 3);
+			for (let i = 0; i < position.count; i++)
+				for (let k = 0; k < 3; k++) {
+					small[3 * i + k] = Math.round(
+						(32767 * position.getComponent(i, k)) / reach,
+					);
+					way[3 * i + k] = Math.round(127 * normal.getComponent(i, k));
+				}
+			g.setAttribute("position", new T.BufferAttribute(small, 3, true));
+			g.setAttribute("normal", new T.BufferAttribute(way, 3, true));
+			const mesh = new T.Mesh(g, skin);
+			mesh.scale.setScalar(reach);
+			group.add(mesh);
+		}
+		scene.add(group);
+	}
+	const glb = await new GLTFExporter().parseAsync(scene, { binary: true });
+	await put("street.glb", glb as ArrayBuffer);
+}
+Object.assign(window, { bake: { skies, surfaces, trees, models, street } });

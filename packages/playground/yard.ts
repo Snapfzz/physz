@@ -1,22 +1,16 @@
-// The place of a call in First Due: a timber cabin in the lake valley of the
-// World page, with its sun, ground, trees and air. PhysZ says what burns, how the
-// flames and smoke stand, and where the water goes. This file only draws it.
-import { flame, splash } from "@snapfzz/physz/environment.js";
+// The picture of a call in First Due. A stage brings the place with its light;
+// this file adds the fire, the hose, the crew and the people. PhysZ says what burns,
+// how the flames and smoke stand, and where the water goes. This file only draws it.
+import { flame } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { blazes, heightsM, type Seat } from "./blaze.ts";
 import type { Incident, Person } from "./brigade.ts";
-import { buildCabin, cabin, cabinSolids, lowZ, wideM } from "./cabin.ts";
-import type { Vec } from "./calls.ts";
+import type { Place, Vec } from "./calls.ts";
 import { develop } from "./film.ts";
-import { model } from "./models.ts";
+import { ladder, rungM } from "./ladder.ts";
 import type { Film, Pose } from "./overture.ts";
-import { runoff } from "./rinse.ts";
-import { table } from "./splash.ts";
-import { random, stream } from "./stream.ts";
-import { basin, height, shoreM, site } from "./terrain.ts";
-import { valley } from "./valley.ts";
-import { pattern, ripple, slopes } from "./world.ts";
+import { type Edge, stream } from "./stream.ts";
 
 type Troupe = { cast: T.Object3D; clips: T.AnimationClip[] };
 export type Props = {
@@ -26,17 +20,62 @@ export type Props = {
 	monitors: T.Object3D[];
 };
 const { clamp, damp } = T.MathUtils;
-/** Where the player may stand. */
-const room = { x: [-6, 6], z: [4.7, 11.5] } as const;
 const eyeM = 1.68;
-/** Ground, steps or porch under a point. */
-const floor = (x: number, z: number) =>
-	Math.abs(x) < 3.6 && z < 3.5
-		? T.MathUtils.lerp(0.35, 0.05, clamp((z - 2.75) / 0.75, 0, 1))
-		: height(x, z);
 
-export async function yard(canvas: HTMLCanvasElement, props: Props) {
-	site.cabin = true;
+/** What a call needs from its place. */
+export type Stage = {
+	place: Place;
+	/** Which of the five bodies waits at each spot. */
+	who: number[];
+	/** Where the flames of each cell stand. */
+	seats: Seat[];
+	/** Per cell: how it burns, how charred and how wet it is, for the shaders. */
+	states: T.Vector4[];
+	/** The strongest lamp of the place, and the light that comes from all around. */
+	sun: T.Vector3;
+	sunlight: T.Color;
+	sky: T.Color;
+	exposure: number;
+	/** Lets models from outside take the light of the place. */
+	dress?(root: T.Object3D): void;
+	/** How far the head follows the aim, rad. */
+	turn: number;
+	/** Edge that hose water drips from. */
+	edge: Edge;
+	/** Lamps that stand for the light of some of the fires. */
+	lamps: { light: T.PointLight; cells: number[]; most: number }[];
+	/** Where the player may stand, and the ground there. */
+	room: { x: [number, number]; z: [number, number] };
+	ground(x: number, z: number): number | undefined;
+	/** The floor under a crew. */
+	floor(x: number, z: number): number;
+	wets: {
+		drips: ArrayLike<number>;
+		dry(): void;
+		land(incident: Incident, kind: string): void;
+		step(seconds: number): void;
+	};
+	animate(
+		seconds: number,
+		now: number,
+		incident: Incident,
+		spraying: boolean,
+	): void;
+	/** Runs when the picture is ready to draw, for mirrors. */
+	mirror?(gas: ReturnType<typeof blazes>["group"]): void;
+};
+export type Setting = (kit: {
+	renderer: T.WebGLRenderer;
+	scene: T.Scene;
+	camera: T.PerspectiveCamera;
+	time: { value: number };
+}) => Promise<Stage>;
+
+export async function yard(
+	canvas: HTMLCanvasElement,
+	props: Props,
+	setting: Setting,
+) {
 	const renderer = new T.WebGLRenderer({
 		canvas,
 		antialias: false,
@@ -47,84 +86,47 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 	const scene = new T.Scene();
 	const camera = new T.PerspectiveCamera(44, 1.5, 0.05, 2200);
 	camera.layers.enable(1);
-	const assets = await model("bob:alpine");
-	const land = await valley(
-		renderer,
-		scene,
-		(name) => (assets.getObjectByName(name) as T.Mesh).geometry.clone(),
-		null,
-		splash({ ...table, gravityMps2: pattern.gravityMps2 }),
-	);
-	land.lake.position.y = shoreM;
-	land.splashes.render(renderer, camera, shoreM, 0);
 	const time = { value: 0 };
-	const house = buildCabin(land.scans, land.rocks, random(3), time);
-	scene.add(house.group);
-
-	const { cells } = cabin;
-	const gas = blazes(cells.length, land.sun, land.sunlight);
+	const stage = await setting({ renderer, scene, camera, time });
+	const { seats, lamps, sun, sunlight, sky } = stage;
+	const { cells, solids } = stage.place;
+	for (const root of [props.people.cast, props.crew.cast, ...props.monitors])
+		stage.dress?.(root);
+	const gas = blazes(cells.length, sun, sunlight, sky);
 	scene.add(gas.sparks);
-	const seats = cells.map(({ at, normal, size, kind }): Seat => {
-		const [x, y, z] = at;
-		const flat = normal[1] > 0.5;
-		const thin = Math.min(...size) < 0.3;
-		return {
-			foot: flat
-				? [x, y - 0.06, z]
-				: [x, y - size[1] * 0.46, z + (thin ? 0 : 0.12)],
-			span: Math.max(0.02, size[0] / 2 - (thin ? 0.1 : 0.28)),
-			along: [1, 0],
-			deep: kind === "roof" ? 0.5 : thin ? 0.22 : 0.42,
-			bed: flat
-				? [size[1] * 0.36 * normal[1], normal[2] / normal[1]]
-				: undefined,
-			// The roof of the porch is 2.75 m up at the wall.
-			lid: z < 1.5 && !flat ? [2.7 - (y - size[1] * 0.46), 1.95] : undefined,
-		};
-	});
 	const water = stream(
-		land.sun,
-		land.sunlight,
+		sun,
+		sunlight,
+		sky,
 		time,
 		gas.group,
 		camera,
 		scene,
-		{ half: wideM, at: [2.62, lowZ], columns: 60 },
+		stage.edge,
 	);
-	const solids = cabinSolids(height, shoreM);
 	const shell = new T.Mesh(
 		new T.BufferGeometry().setAttribute(
 			"position",
 			new T.Float32BufferAttribute(
-				solids.faces.filter((_, i) => i % 10 !== 9),
+				solids?.faces.filter((_, i) => i % 10 !== 9) ?? [],
 				3,
 			),
 		),
 		new T.MeshBasicMaterial({ side: T.DoubleSide }),
 	);
-	const wetted = runoff(house.wet, land.wetYard);
-	wetted.dry();
+	stage.wets.dry();
 	const subject = new T.Vector3();
 	const film = develop(
 		renderer,
 		scene,
 		camera,
-		1.3,
+		stage.exposure,
 		subject,
 		gas.group,
 		water.scene,
 	);
 
-	// Fire lights the yard from three places and the rooms from inside.
-	const lamps = [-2.2, 0, 2.2].map((x) => {
-		const lamp = new T.PointLight(0xffb070, 0, 22);
-		lamp.position.set(x, 1.6, 2.7);
-		scene.add(lamp);
-		return lamp;
-	});
-	const hearth = new T.PointLight(0xffa868, 0, 9);
-	hearth.position.set(-1.2, 1.5, -1.2);
-	scene.add(hearth);
+	for (const { light } of lamps) scene.add(light);
 
 	const bench = new T.Group();
 	scene.add(bench);
@@ -134,24 +136,26 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 	const hand = glove(props.crew);
 
 	const cast: Record<"people" | "crews", Figure[]> = { people: [], crews: [] };
+	const steps = new T.Group();
+	scene.add(steps);
 	const fresh = { burn: 0, char: 0, wet: 0, steam: 0, lit: 0, glow: 0 };
 	let shown: (typeof fresh)[] = [];
-	let place = cabin;
-	const home = new T.Vector3(...cabin.camera.position);
-	const target = new T.Vector3(...cabin.camera.target);
+	let { place } = stage;
+	const home = new T.Vector3(...place.camera.position);
+	const target = new T.Vector3(...place.camera.target);
 	const me = home.clone();
 	const wish = new T.Vector2();
 	const look = new T.Vector2();
 	const v = new T.Vector3();
 	const w = new T.Vector3();
+	const w2 = new T.Euler();
 	const ray = new T.Raycaster();
-	let waves: number[] | undefined;
 	let drawn = 0;
 	/** Where the player stands and looks before the hand moves the view. */
 	const stand = (): Pose => ({
 		at: [me.x, me.y, me.z],
 		to: [me.x * 0.35, target.y, target.z],
-		fov: cabin.camera.fovY * (camera.aspect < 1 ? 1.25 : 1),
+		fov: place.camera.fovY * (camera.aspect < 1 ? 1.25 : 1),
 	});
 	const set = ({ at, to, fov }: Pose) => {
 		camera.position.set(...at);
@@ -190,8 +194,8 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 		camera,
 		/** The place of a new incident. The nozzle in it follows the player. */
 		open(nozzle: number) {
-			place = { ...structuredClone(cabin), solids };
-			wetted.dry();
+			place = { ...stage.place };
+			stage.wets.dry();
 			me.copy(home);
 			look.set(0, 0);
 			wish.set(0, 0);
@@ -200,8 +204,7 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 			for (const figure of [...cast.people, ...cast.crews])
 				scene.remove(figure.root);
 			cast.people = place.people.map(({ at, height, inside }, i) => {
-				// Her light blouse shows behind the dark glass and in the glow.
-				const figure = person(props.people, i + 3);
+				const figure = person(props.people, stage.who[i]);
 				figure.root.position.set(...at);
 				figure.root.scale.setScalar(height / 1.7);
 				figure.play("wait", i * 0.7);
@@ -216,6 +219,10 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 				return figure;
 			});
 			for (const { root } of [...cast.people, ...cast.crews]) scene.add(root);
+			if (!steps.children.length)
+				for (const { ladder: way } of place.people)
+					if (way) steps.add(ladder(way.foot, way.top));
+			stage.dress?.(steps);
 			bench.clear();
 			tilt = new T.Group();
 			for (const part of props.monitors[nozzle].children)
@@ -241,9 +248,10 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 		},
 		/** Steps to the right and towards the house, in m. */
 		walk(right: number, ahead: number) {
-			const x = clamp(me.x + right, ...room.x);
-			const z = clamp(me.z - ahead, ...room.z);
-			if (basin(x, z) < -0.5) me.set(x, height(x, z) + eyeM, z);
+			const x = clamp(me.x + right, ...stage.room.x);
+			const z = clamp(me.z - ahead, ...stage.room.z);
+			const y = stage.ground(x, z);
+			if (y !== undefined) me.set(x, y + eyeM, z);
 			place.nozzle = [me.x + 0.15, me.y - 0.45, me.z - 0.8];
 		},
 		/** The point under a spot of the canvas, both from -1 to 1. */
@@ -279,30 +287,23 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 		resize,
 		/** Lets the water of one step of the call land. */
 		wets(incident: Incident, spraying: boolean, seconds: number) {
-			if (spraying) wetted.land(incident, incident.hits);
-			wetted.step(seconds);
+			if (spraying) stage.wets.land(incident, incident.hits);
+			stage.wets.step(seconds);
 		},
 		draw(seconds: number, incident: Incident, spraying: boolean, shot?: Film) {
 			keepUp(seconds);
 			time.value += seconds;
 			const now = time.value;
-			// Foam stays a while where the hose last hit the lake.
-			const [x, , z] = incident.stream.path.at(-1) as Vec;
-			const beaten = spraying && incident.hits === "lake";
-			if (beaten) land.struck.set(x, z, land.struck.z);
-			land.struck.z = damp(land.struck.z, Number(beaten), 2.5, seconds);
 			const { windMps, airC } = incident.call;
 			const ease = 1 - Math.exp(-seconds * 3.2);
-			if (!waves || seconds) waves = ripple(seconds, windMps, waves);
-			land.waterSlopes(slopes(waves));
-			land.animate(now, 0, { windMps }, 0);
+			stage.animate(seconds, now, incident, spraying);
 
 			look.lerp(wish, 1 - Math.exp(-seconds * 2));
 			if (shot) set(shot.pose);
 			else {
 				set(stand());
 				// The head follows the aim. A body is never quite still.
-				camera.rotateOnWorldAxis(v.set(0, 1, 0), -look.x * 0.34);
+				camera.rotateOnWorldAxis(v.set(0, 1, 0), -look.x * stage.turn);
 				camera.rotateX(look.y * 0.13);
 				camera.position.y += 0.012 * Math.sin(now * 1.7);
 				camera.position.x += 0.016 * Math.sin(now * 0.8);
@@ -311,8 +312,6 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 
 			gas.time.value = now;
 			gas.air.value = airC;
-			const heat = [0, 0, 0];
-			let inside = 0;
 			incident.fires.forEach((fire, i) => {
 				const { heated, wetness, releasedW, steamKg } = fire;
 				const { peakW, areaM2, heatJ } = incident.fuels[i];
@@ -331,11 +330,8 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 				// What was put out keeps steaming for a while.
 				s.steam = damp(s.steam, 0, 0.45, seconds);
 				if (steamKg > 1e-4) s.steam = Math.min(1, s.steam + seconds * 3.5);
-				house.states[i].set(s.burn, s.char, s.wet, 0);
-				const [x] = seats[i].foot;
+				stage.states[i].set(s.burn, s.char, s.wet, 0);
 				s.glow += (s.lit - s.glow) * ease;
-				heat[x < -1.1 ? 0 : x > 1.1 ? 2 : 1] += s.glow;
-				if (["window", "door"].includes(cells[i].kind)) inside += s.glow;
 				// The gas of one fire in five is solved again for each picture.
 				if (seconds && (drawn + i) % 5 !== 0) return;
 				const alive = s.burn > 0.04 || s.steam > 0.04;
@@ -363,12 +359,15 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 				0.12 * Math.sin(now * 9.1 + k * 2) * Math.sin(now * 5.3 + k) +
 				0.06 * Math.sin(now * 23 + k * 5);
 			// host input: brightness of the drawn lamp in this exposure.
-			for (const [k, lamp] of lamps.entries())
-				lamp.intensity = Math.min(420, heat[k] * 1e-4) * flick(k);
-			hearth.intensity = Math.min(160, inside * 1e-4) * flick(4);
+			for (const [k, { light, cells, most }] of lamps.entries()) {
+				const heat = cells.reduce((sum, i) => sum + shown[i].glow, 0);
+				light.intensity = Math.min(most, heat * 1e-4) * flick(k);
+			}
 
 			// The nozzle is held at the lower edge of the picture.
 			bench.visible = !shot;
+			// The crew brings its ladders. They stand when the engine arrives.
+			steps.visible = !shot || shot.last;
 			// The eye of the player sees both the hand and the house.
 			camera.userData.apertureM = shot ? undefined : 0.003;
 			bench.position.set(0.3, -0.32, -0.7).applyMatrix4(camera.matrixWorld);
@@ -376,19 +375,20 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 			turn.rotation.y = -Math.atan2(w.x, -w.z);
 			tilt.rotation.x = Math.atan2(w.y, Math.hypot(w.x, w.z));
 			bench.updateMatrixWorld();
-			water.drips.value = Array.from(wetted.drips);
+			water.drips.value = Array.from(stage.wets.drips);
 			water.draw(
 				seconds,
 				incident,
 				spraying,
 				tilt.localToWorld(new T.Vector3(0, 0, muzzleZ)),
-				Math.min(1.2, (heat[0] + heat[1] + heat[2]) * 5e-7),
+				Math.min(1.2, shown.reduce((sum, { glow }) => sum + glow, 0) * 5e-7),
 				incident.hits,
 			);
 			if (!shot) subject.set(...(incident.stream.path.at(-1) as Vec));
 
 			for (const [i, one] of incident.people.entries())
 				rescue(i, one, incident, seconds);
+			stage.mirror?.(gas.group);
 			film.render(Math.round(now * 60));
 		},
 	};
@@ -404,10 +404,23 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 			figure.step(seconds);
 			return;
 		}
-		const { route, leg, carrying } = one;
+		const { route, leg, along, carrying } = one;
 		const { root } = crew;
+		const climb = place.people[i].ladder;
+		if (climb && leg === 1) {
+			ascend(crew, climb, along, carrying);
+			if (carrying) shoulder(i, figure, crew, seconds);
+			else figure.step(seconds);
+			return;
+		}
 		const [x, , z] = incident.crewAt(one);
-		v.set(x, floor(x, z), z);
+		v.set(x, stage.floor(x, z), z);
+		// The last steps end in front of the ladder, not in it.
+		if (climb)
+			v.add(
+				away(climb, w).multiplyScalar(T.MathUtils.smoothstep(along, 0.7, 1)),
+			);
+		root.quaternion.setFromEuler(w2.set(0, root.rotation.y, 0));
 		// The clips move in place, so their speed follows the ground covered.
 		const pace = seconds ? v.distanceTo(root.position) / seconds : 0;
 		root.position.copy(v);
@@ -426,13 +439,52 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 			stood || pace > 9 ? seconds : seconds * (pace / strides[crew.name]);
 		crew.step(beat);
 		if (carrying) {
-			if (figure.name !== "carried") dim(figure.root, 1 / 0.75);
-			figure.play("carried");
-			figure.root.position.copy(root.position);
-			figure.root.quaternion.copy(root.quaternion);
+			if (figure.name !== "carried" && place.people[i].inside)
+				dim(figure.root, 1 / 0.75);
+			shoulder(i, figure, crew, 0);
 		}
 		// The one who is carried keeps the step of the crew.
 		figure.step(carrying ? beat : seconds);
+	}
+	/** Puts a crew on the ladder with hands and feet on its rungs. */
+	function ascend(
+		crew: Figure,
+		way: NonNullable<Place["people"][number]["ladder"]>,
+		along: number,
+		carrying: boolean,
+	) {
+		const [foot, top] = [v.set(...way.foot), w.set(...way.top)];
+		const long = foot.distanceTo(top);
+		// The feet stop where the hands reach the rail.
+		const up = along * (long - 1.2);
+		const { root } = crew;
+		root.position.lerpVectors(foot, top, up / long);
+		const flat = Math.hypot(top.x - foot.x, top.z - foot.z);
+		root.rotation.set(
+			Math.atan2(flat, top.y - foot.y),
+			Math.atan2(top.x - foot.x, top.z - foot.z),
+			0,
+			"YXZ",
+		);
+		root.position.add(away(way, w));
+		// A turn of the clip climbs two rungs.
+		const turn = T.MathUtils.euclideanModulo(up / (2 * rungM), 1);
+		crew.play(carrying ? "descend" : "climb");
+		crew.seek(carrying ? 1 - turn : turn);
+	}
+	/** Lifts a person from where they wait onto the shoulder of the crew. */
+	function shoulder(i: number, figure: Figure, crew: Figure, seconds: number) {
+		const { root } = figure;
+		if (figure.name !== "carried") {
+			figure.lift = place.people[i].ladder ? 0 : 1;
+			figure.play("carried");
+		}
+		const s = T.MathUtils.smoothstep(figure.lift, 0, 1);
+		figure.lift = Math.min(1, figure.lift + seconds / 0.9);
+		root.position.set(...place.people[i].at).lerp(crew.root.position, s).y +=
+			0.5 * Math.sin(Math.PI * s);
+		root.quaternion.slerp(crew.root.quaternion, s);
+		figure.step(seconds * 0.54);
 	}
 }
 /** The left forearm of the crew, closed around the barrel of the nozzle. */
@@ -507,6 +559,8 @@ function person({ cast, clips }: Troupe, who = 0) {
 	const figure = {
 		root,
 		name: "",
+		/** From lying in wait, 0, to the shoulder of a crew, 1. */
+		lift: 1,
 		play(name: string, start = 0) {
 			if (figure.name === name) return;
 			const next = clips.find((clip) => clip.name === name);
@@ -515,17 +569,37 @@ function person({ cast, clips }: Troupe, who = 0) {
 			const action = mixer.clipAction(next).reset().play();
 			action.time = start;
 			// Picking someone up happens inside, out of sight.
-			if (old && name.startsWith("carr")) mixer.clipAction(old).stop();
+			if (old && /^(carr|climb|descend)/.test(name))
+				mixer.clipAction(old).stop();
 			else if (old) mixer.clipAction(old).crossFadeTo(action, 0.25, false);
 			figure.name = name;
 		},
 		step: (seconds: number) => mixer.update(seconds),
+		/** Shows one moment of the clip, from 0 to 1. */
+		seek(share: number) {
+			const clip = clips.find(({ name }) => name === figure.name);
+			if (!clip) return;
+			mixer.clipAction(clip).time = share * clip.duration;
+			mixer.update(0);
+		},
 	};
 	return figure;
 }
 type Figure = ReturnType<typeof person>;
 /** Metres per second that each clip covers at its own speed. */
 const strides: Record<string, number> = { stand: 1, walk: 2.58, carry: 1.02 };
+/** From a ladder to the feet of the crew on it: 0.4 m off its rungs. */
+function away(
+	{ foot, top }: NonNullable<Place["people"][number]["ladder"]>,
+	into: T.Vector3,
+) {
+	const [x, y, z] = top.map((t, k) => t - foot[k]);
+	const flat = Math.hypot(x, z);
+	return into
+		.set((-x / flat) * y, flat, (-z / flat) * y)
+		.normalize()
+		.multiplyScalar(0.4);
+}
 function face(root: T.Object3D, { x, z }: T.Vector3) {
 	const { position } = root;
 	if (Math.hypot(x - position.x, z - position.z) > 0.05)

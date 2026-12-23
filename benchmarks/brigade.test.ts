@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { alley, alleySolids, build } from "../packages/playground/alley.ts";
 import {
 	buy,
 	Incident,
@@ -18,15 +19,18 @@ import { height, shoreM } from "../packages/playground/terrain.ts";
 
 const places = Object.fromEntries(
 	await Promise.all(
-		calls.map(async ({ id }) => [
-			id,
-			(await Bun.file(
-				new URL(`../packages/playground/models/${id}.json`, import.meta.url),
-			).json()) as Place,
-		]),
+		calls
+			.slice(2)
+			.map(async ({ id }) => [
+				id,
+				(await Bun.file(
+					new URL(`../packages/playground/models/${id}.json`, import.meta.url),
+				).json()) as Place,
+			]),
 	),
 ) as Record<string, Place>;
 places.house = { ...cabin, solids: cabinSolids(height, shoreM) };
+places.alley = { ...alley, solids: alleySolids(build(() => 0.5).blocks) };
 // The other places are not built yet. Until then each burning surface stops water
 // with an upright panel of its own size.
 for (const place of Object.values(places))

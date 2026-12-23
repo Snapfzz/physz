@@ -38,7 +38,7 @@ function drops(count: number, some: () => number, material: T.Material) {
 const volume = `precision highp sampler3D;
 in vec3 at;out vec4 result;
 uniform sampler3D cloud;uniform highp sampler2D behind;uniform vec2 full;uniform mat4 unproject;
-uniform vec3 low,high,sun,sunlight;uniform float time,flow,glow;
+uniform vec3 low,high,sun,sunlight,sky;uniform float time,flow,glow;
 float puff(vec3 p){return texture(cloud,p).r;}
 bool clip(out vec3 o,out vec3 d,out float t0,out float t1){
 o=cameraPosition;d=normalize(at-o);
@@ -49,7 +49,7 @@ float jitter(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,
 // White water passes light on many times: it is nearly as bright as snow where the
 // sun meets it, and glows when the sun is behind it.
 vec3 shine(vec3 d,float open){float g=.55,m=dot(d,sun);
-return vec3(.34,.42,.52)*(.4+.6*open)+sunlight*((.0796*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5)*.5+.03)*open+.11*open*open)+vec3(1.,.36,.09)*glow*.6;}`;
+return sky*(.4+.6*open)+sunlight*((.0796*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5)*.5+.03)*open+.11*open*open)+vec3(1.,.44,.14)*glow*(.5+.7*open);}`;
 
 const jetBody = `
 uniform vec4 way[${points}];uniform vec3 run;uniform float bore;
@@ -87,9 +87,9 @@ vec3 p=o+d*at_;float f=body(p,m,c,left,cave),m_,l_,k_;vec2 c_;float e=thick(m)*.
 vec3 n=normalize(vec3(f)-vec3(body(p+vec3(e,0.,0.),m_,c_,l_,k_),body(p+vec3(0.,e,0.),m_,c_,l_,k_),body(p+vec3(0.,0.,e),m_,c_,l_,k_))-d*1e-4);
 float lit=clamp((dot(n,sun)+.45)/1.45,0.,1.),deep=smoothstep(.22,.62,cave);
 vec3 back=reflect(d,n);float rim=.02+.6*pow(1.-clamp(-dot(d,n),0.,1.),4.);
-vec3 light=vec3(.34,.42,.52)*(.35+.4*(n.y*.5+.5))*mix(.5,1.1,deep)
+vec3 light=sky*(.35+.4*(n.y*.5+.5))*mix(.5,1.1,deep)
 +sunlight*(.2*lit*mix(.35,1.,deep)+.05*pow(max(0.,dot(d,sun)),6.)+.5*pow(max(0.,dot(back,sun)),70.))
-+rim*vec3(.5,.62,.75)+vec3(1.,.36,.09)*glow*(.35+.4*deep);
++rim*sky*1.46+vec3(1.,.36,.09)*glow*(.35+.4*deep);
 float a=cover*flow*smoothstep(.25,1.9,m+1.1*(cave-.5));
 result=vec4(light*a,a);}`;
 
@@ -110,23 +110,27 @@ if(near+heart<.012)continue;
 float ray=puff(vec3(way*.6+.5+.13*rush,R*.7-rush*.55)),clot=puff(vec3(g*1.7-way*rush*.62,y*1.6-rush*(.62*loose-.2))),fine=puff(vec3(g*5.5-way*rush*1.7,mix(y*5.5,y*2.-rush*1.9,loose))),grit=puff(vec3(g*13.-way*rush*3.1,mix(y*13.,y*5.-rush*3.3,loose)));
 float n=.26*ray+.34*clot+.24*fine+.16*grit;
 // The sheet is whole at the middle and falls apart into drops further out.
-float sheet=near*smoothstep(0.,.07,n-mix(.36,.72,smoothstep(0.,.95,Q))-loose*(.1+.2*min(1.,length(p))));
-float s=(sheet*mix(80.,34.,loose)+heart*mix(70.,30.,loose)*n)*share*flow;if(s<.004)continue;
+float sheet=near*smoothstep(0.,.1,n-mix(.4,.74,smoothstep(0.,.8,Q))-loose*(.1+.2*min(1.,length(p))));
+float s=(sheet*mix(44.,34.,loose)+heart*mix(70.,30.,loose)*n)*share*flow;if(s<.004)continue;
 float open=clamp(.4+2.2*(n-.5)+.45*dot(normalize(p+face*.1),sun),.06,1.);
 float k=1.-exp(-s*dt);light+=T*k*shine(d,open)*stain;T*=1.-k;if(T<.02)break;}
 result=vec4(light,1.-T);}`;
 
+/** Edge that water drips from: half its length, its height and depth. */
+export type Edge = { half: number; at: [number, number]; columns: number };
+
 export function stream(
 	sun: T.Vector3,
 	sunlight: T.Color,
+	/** Light from all around. */
+	sky: T.Color,
 	time: { value: number },
 	/** Lends its noise and the depth of the solid picture. The water is drawn over
 	 * it, at full size: that layer is smaller and smoothed, which turns water to fog. */
 	gas: { material: { uniforms: Record<string, T.IUniform> } },
 	camera: T.PerspectiveCamera,
 	day: { environment: T.Texture | null; environmentRotation: T.Euler },
-	/** Edge that water drips from: half its length, its height and depth. */
-	edge: { half: number; at: [number, number]; columns: number },
+	edge: Edge,
 ) {
 	const { cloud, behind } = gas.material.uniforms;
 	const list = () => Array.from({ length: points }, () => new T.Vector3());
@@ -151,6 +155,7 @@ export function stream(
 		drips: { value: new Array<number>(edge.columns).fill(0) },
 		sun: { value: sun },
 		sunlight: { value: sunlight },
+		sky: { value: sky },
 		cloud,
 		behind,
 		unproject: { value: new T.Matrix4() },
@@ -207,9 +212,9 @@ export function stream(
 
 	const along = `uniform vec3 path[${points}];vec3 on(float s){float k=clamp(s,0.,.9999)*${points - 1}.;int i=int(k);return mix(path[i],path[i+1],k-float(i));}`;
 	// Drops send most light onwards, so a stream before the sun is bright.
-	const light = `uniform vec3 sun,sunlight;uniform float glow;varying vec3 lit;varying float deep;
+	const light = `uniform vec3 sun,sunlight,sky;uniform float glow;varying vec3 lit;varying float deep;
 void shine(vec4 p){deep=-p.z;vec3 d=normalize(p.xyz)*mat3(viewMatrix);float g=.62,m=dot(d,sun);
-lit=vec3(.34,.42,.52)*.95+sunlight*(.0796*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5)+.035)+vec3(1.,.36,.09)*glow;}`;
+lit=sky*.95+sunlight*(.0796*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5)+.035)+vec3(1.,.36,.09)*glow;}`;
 	const seen = `uniform highp sampler2D behind;uniform vec2 full,range;varying float deep;
 float clear(){float z=texture2D(behind,gl_FragCoord.xy/full).r;return smoothstep(-.1,.02,range.x*range.y/(range.y-z*(range.y-range.x))-deep);}`;
 	const look = {

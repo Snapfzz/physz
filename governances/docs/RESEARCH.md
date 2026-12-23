@@ -3480,7 +3480,8 @@ Limits:
 - The bodice is not solved. Its silk is cut 6% longer than the bones, a chosen
   gather, and `wrinkles` turns that surplus into folds.
 
-Rejected: a finer mesh. A 20 mm grid passes the 4,225 vertices the solver accepts.
+Rejected: a finer mesh of 20 mm, which passes the 4,225 vertices the solver accepts.
+[Later](#2026-12-23--f48f102--a-finer-silk-sheet) a mesh of 25 mm was taken.
 
 Presentation only, in the same change: the neckline follows the chest, conifers
 taper, bow and lose twigs per tree, rain streaks differ in brightness, and a closed
@@ -3516,3 +3517,41 @@ that part into tongues and fade at the kettle wall, the march takes short steps 
 inside the flames, hearth stones are dug in, charcoal and ash lie between them, and
 soot climbs the kettle. The gas column still comes from `flame`. Frame times were
 taken while other work loaded the host and differ by less than their spread.
+
+## 2026-12-23 · F48/F102 · A finer silk sheet
+
+`Mesh::interleave` in [cloth.rs](../../packages/thermal/src/cloth.rs) and the sheet of
+the valley page. The solver method, its order and its constants did not change.
+Status: provisional, not calibrated, no independent review.
+
+Question: the broad inflated folds were the first reason in the fourth blind
+comparison. Do they come from the cells of 40 mm, and what do smaller cells cost?
+
+Compared by eye in the same calm and at 3 m/s: 41 × 32 vertices at 40 mm, 49 × 39,
+57 × 45, and 65 × 51 at 25 mm, plus the first and last with bending 0.004 instead of
+0.035. The mesh decides: folds start at the ties and break the highlight at 25 mm. Lower
+bending adds little at 40 mm and makes the hem untidy at 25 mm, so it stays.
+
+Thread strain after 6 s, 95th percentile and largest: 1.6% and 2.9% in calm air,
+3.7% and 13.1% at 3 m/s. At 40 mm it was 0.5% and 1.5%, then 2.5% and 7.0%. The finer
+sheet is stretchier, because twelve steps carry the load over more rows. **This is a
+loss of accuracy for a gain in shape.** The solver would need more steps to undo it.
+
+Cost: one tick took 6.6 ms against 2.4. Every row of the sweep waited for the row
+before it, as both share a vertex. The rows are now sorted into waves without a
+common vertex. Rows that share one keep their order, so the result is the same to
+the last bit: equal hashes of the whole cloth state after 360 ticks on both meshes,
+and unchanged fixtures. Self contact chains its cells instead of allocating them, and
+the SDK copies the cloth state once instead of cloning and checking it. A tick now
+takes 3.9 ms, and 1.4 ms on the old mesh.
+
+One tick with one drawing of the valley page takes 12.1 to 14.8 ms against 10.8 to
+13.2 for the live page, three alternating runs in Chrome in a VM that other work
+loaded. A phone was not measured. Link-time optimization and 128-bit SIMD gave no speed.
+
+Presentation only, in the same change: cloth steps four times further off its own
+shadow and always filters it. Before, a fold shaded itself where the sun grazes it,
+which swallowed the satin highlight and left sparks.
+
+Limits: the pattern of the silk is still a chosen preset. Next: compare fold
+spacing with photographs of measured silk, and judge the frames blind again.

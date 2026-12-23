@@ -908,7 +908,7 @@ export const Nav = ({ version, page }: { version: string; page?: string }) => (
 		className="plate"
 		aria-label="Site"
 		data-material="business"
-		data-palette="lantern"
+		data-palette="black"
 	>
 		<a className="home" href="/">
 			<svg viewBox="122 82 278 376" aria-hidden="true">

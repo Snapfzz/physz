@@ -141,10 +141,10 @@ for (const page of pages) {
 	};
 	const write = (parts: Partial<Parts>, urls: Map<string, string>) => {
 		const hosted = urls === linked;
-		return `<!doctype html><html lang="en" data-material="business" data-palette="lantern"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+		return `<!doctype html><html lang="en" data-material="business" data-palette="black"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${page.title} · PhysZ</title>
 <meta name="description" content="${text(page.description)}">
-<meta name="theme-color" content="#2C2740">${hosted ? '<link rel="stylesheet" href="goozz.css">' : `<style>${fill(sheet, urls)}</style>`}<style>${fill(style, urls)}</style>
+<meta name="theme-color" content="#141414">${hosted ? '<link rel="stylesheet" href="goozz.css">' : `<style>${fill(sheet, urls)}</style>`}<style>${fill(style, urls)}</style>
 <body data-loading>${renderToStaticMarkup(<Scene page={page} parts={{ version, models, bytes: 0, ...parts }} />)}
 <script id="snapshot" type="application/json">${data}</script>
 ${hosted ? '<script type="module" src="chrome.js"></script>' : `<script type="module">${chrome}</script>`}<script type="module">/*${licenses.join("\n").replaceAll("*/", "* /").replaceAll("</script", "<\\/script")}*/

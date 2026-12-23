@@ -18,7 +18,7 @@
     "packages/playground": {
       "name": "physz-three-playground",
       "dependencies": {
-        "@goozz-ui/ui": "0.38.1",
+        "@goozz-ui/ui": "0.39.0",
         "@snapfzz/physz": "0.0.3",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -65,7 +65,7 @@
 
     "@goozz-ui/icons": ["@goozz-ui/icons@0.3.0", "", { "peerDependencies": { "react": "^19.0.0" }, "optionalPeers": ["react"] }, "sha512-qxRhD1U1dzpwBKzMgwC9R0VTbI/HO+5be99a7PjfyrIF/39tJOm+kbq1GLKSr28wNm63wrvvRkMugGdQQ5cg+Q=="],
 
-    "@goozz-ui/ui": ["@goozz-ui/ui@0.38.1", "", { "dependencies": { "@goozz-ui/icons": "^0.3.0", "@tanstack/react-table": "^9.3.1", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "radix-ui": "^1.8.2", "sonner": "^2.0.8", "tailwind-merge": "^3.7.3" }, "peerDependencies": { "@react-three/fiber": "^9.0.0", "@react-three/xr": "^6.0.0", "react": "^19.0.0", "react-dom": "^19.0.0", "three": ">=0.159" }, "optionalPeers": ["@react-three/fiber", "@react-three/xr", "three"], "bin": { "goozz": "goozz.mjs" } }, "sha512-5VCc3TGbxDefvh23lF+Fz6/7cCaAmJTvjHJGDdBmiS4KAXtSK0ct4pFoje7Irj03/gMMtrpz8Dq85geuqeiDiw=="],
+    "@goozz-ui/ui": ["@goozz-ui/ui@0.39.0", "", { "dependencies": { "@goozz-ui/icons": "^0.3.0", "@tanstack/react-table": "^9.3.1", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "radix-ui": "^1.8.2", "sonner": "^2.0.8", "tailwind-merge": "^3.7.3" }, "peerDependencies": { "@react-three/fiber": "^9.0.0", "@react-three/xr": "^6.0.0", "react": "^19.0.0", "react-dom": "^19.0.0", "three": ">=0.159" }, "optionalPeers": ["@react-three/fiber", "@react-three/xr", "three"], "bin": { "goozz": "goozz.mjs" } }, "sha512-nhjk15qSJx82ztOPU3dPWjkDoJEvCgxj5acOJsQ2tYJnRZeSDima9jnY4nsA7S8pAY3jJ684opRwu40P7PaWBQ=="],
 
     "@radix-ui/react-accessible-icon": ["@radix-ui/react-accessible-icon@1.2.5", "", { "dependencies": { "@radix-ui/react-visually-hidden": "1.2.17", "@radix-ui/utils": "0.0.6" }, "peerDependencies": { "@types/react": "*", "@types/react-dom": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc", "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react", "@types/react-dom"] }, "sha512-nonjeuvOCXAQ/exO4DX9T+Hm5m/vyfREkJgqe9d0f/LvsLWFYniMecJT41SnstkEgKwAgrmJoucyBtM+8RIZKg=="],
 

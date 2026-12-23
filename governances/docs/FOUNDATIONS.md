@@ -25,14 +25,15 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 - [ ] F48 / F52 · Compare thread strain and drape with measured silk. Remove the remaining peak below the waist.
 - [x] F103 / PHOTO-2 · A packaged [Godot yard](../../benchmarks/godot/scene/scene.gd) draws cloth, waves, wet soil, sand and fire under one wind from Rust.
 - [x] F103 / PHOTO-2 · Rain falls on that yard: streaks, splashes, rings, puddles, wet cloth and timber, haze and a quenched fire, each from a Rust kernel.
-- [ ] F103 / PHOTO-2 · Draw limbs there, and the same yard in Unity.
+- [x] F103 / PHOTO-2 · A packaged [Unity yard](../../benchmarks/unity/scene/Yard.cs) draws the same day, rain and quenched fire. Cloth strain and water match the Godot yard to 15 decimals at twelve ticks up to 3,900.
+- [ ] F103 / PHOTO-2 · Draw limbs in both yards.
 - [x] F48 / PHOTO-1 · [Take the rain that a cloth catches](RESEARCH.md#2026-12-22--f48f93--rain-that-a-cloth-catches) from its shape and the slant of the rain.
 - [ ] F48 / PHOTO-1 · Compare it with measured catch ratios.
 - [x] F93 / PHOTO-1 · [Splash rain on wet ground](RESEARCH.md#2026-12-22--f93f105--rain-on-the-fire), wood, stone and the kettle.
 - [ ] F93 / PHOTO-1 · Compare the ring and bead heights on a film with measured drops.
 - [ ] F106–F107 / PHOTO-5–6 · Add cinematic presentation and close cameras. Require identical committed frames with presentation on and off.
 - [x] F103 / PHOTO-2 · Cloth, water, soil and sand surfaces run through [Unity](../../packages/unity/ClothWorld.cs) and [Godot](../../packages/godot/thermal.cpp) in packaged macOS arm64 players. The Unreal headers pass standalone C++.
-- [ ] F103 / PHOTO-2 · Run the Unreal adapter in a packaged player. Report wall-clock tick identity across the three hosts.
+- [ ] F103 / PHOTO-2 · Run the Unreal adapter in a packaged player and compare its ticks with the two yards.
 - [ ] F108 / PHOTO-7 · Obtain an independent review against named photographs and physical GPU timing.
 
 ### Thermal replay

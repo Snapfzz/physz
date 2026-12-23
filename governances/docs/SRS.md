@@ -163,7 +163,7 @@ Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The w
 - LAB-10. Preserve scale and expose the source of the tree mesh. Inspect branches and separate leaf blades at canopy and close range. Compare petiole attachment, visible veins, upper green surface and lighter matte underside against a named botanical reference under matched light. Reject floating or fused leaves. For the upright birch asset, retain only bark triangles connected to the lowest bark vertex. Treat coincident positions at UV seams as connected without merging texture coordinates. Each petiole base shall use a distinct retained vertex shared with the cut canopy. Require independent mechanical tests of attachment, mass, bending and wind response before claiming simulated foliage. Rendering alone cannot establish any of these properties.
 - LAB-11. Use package imports from @snapfzz/physz and its public modules. Install the published version in an empty project without workspace links, initialize WASM and advance a shot. Verify removal and clean reinstall. Record tag, version, artifact integrity and registry visibility separately. An accepted upload or a direct tarball installation cannot establish public registry availability. Label experimental downloads with unresolved validation limits and preserve REL-1 for release acceptance.
 
-### PHOTO · F102–F108
+### PHOTO · F102–F109
 
 Under [ADR-007](../adrs/ADR-007-photorealistic-applications.md) these requirements apply to the core, the adapters and the reference scenes. LAB-6 defines how captures are compared.
 
@@ -174,7 +174,7 @@ Under [ADR-007](../adrs/ADR-007-photorealistic-applications.md) these requiremen
 - PHOTO-5. Keep exposure, tone mapping, focus, bloom and camera motion outside committed state. Replay with these settings on and off and require identical serialized frames.
 - PHOTO-6. Provide a close camera for water, fabric, soil, sand, bark, metal and fire. At that distance show no visible polygon silhouette, texture stretching, repeating tile, floating object or hard seam between physical patches and surrounding terrain.
 - PHOTO-7. Compare each fixed camera with a named photograph under similar light. Record a verdict for material, light, scale, motion and artifacts from a reviewer other than the implementer. Declare download size and frame time limits before measuring on a physical GPU. A failed category keeps the scene unaccepted.
-- PHOTO-8. Spread fire between separate fuels only through computed heat flux, and take heat from it only with water that lands. Solve hose friction, flow, arc and tank from supplied pressure, bores, wind and target. Keep authored fuel data, deadlines, rewards and any scripted ignition in the application and disclose them on its page. A call without water shall be lost, and equipment that the call is meant for shall win it.
+- PHOTO-8. Spread fire between separate fuels only through computed heat flux, and take heat from it only with water that lands. Solve hose friction, flow, arc and tank from supplied pressure, bores, wind and target. End the stream on the first surface it meets, and account for the water that stays, runs off and is thrown back. Keep authored fuel data, deadlines, rewards and any scripted ignition in the application and disclose them on its page. A call without water shall be lost, and equipment that the call is meant for shall win it.
 
 ## 9. Cloth and clothing
 

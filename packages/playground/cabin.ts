@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Place, Vec } from "./calls.ts";
+import type { Place, Solid, Vec } from "./calls.ts";
 import { extend, type Loaded, noise, place as placed } from "./surfaces.ts";
 
 // The timber cabin by the lake: every log, shake and pane is a part of its own,
@@ -12,7 +12,13 @@ const back = -3.4;
 const floorY = 0.35;
 const eaveY = 2.85;
 const ridge = { y: 4.95, z: (front + back) / 2 };
+export const ridgeZ = ridge.z;
 const thick = 0.17;
+/** The wall that faces the yard. */
+export const wall = { half, top: eaveY, foot: floorY };
+/** Half the width of the roofs, and where the lower one ends. */
+export const wideM = half + 0.42;
+export const lowZ = 2.78;
 
 type Opening = { x: number; w: number; y0: number; y1: number };
 const door: Opening = { x: 0, w: 1.0, y0: floorY, y1: 2.42 };
@@ -20,6 +26,8 @@ const windows: Opening[] = [
 	{ x: -2.05, w: 1.15, y0: 1.18, y1: 2.28 },
 	{ x: 2.05, w: 1.15, y0: 1.18, y1: 2.28 },
 ];
+
+const posts = [-3.35, -1.15, 1.15, 3.35];
 
 const slope = Math.atan2(ridge.y - eaveY, front - ridge.z);
 const [up, out] = [Math.cos(slope), Math.sin(slope)];
@@ -34,6 +42,16 @@ const porchAt = (x: number, s: number): Vec => [
 	porch.y0 + (porch.y1 - porch.y0) * s + 0.1,
 	porch.back + (porch.front - porch.back) * s,
 ];
+/** Length down the slope and its sine for rows of equal depth, ridge to edge. */
+export const roofRows = (count: number) =>
+	Array.from({ length: count }, (_, i): [number, number] => {
+		const deep = (lowZ - ridge.z) / count;
+		const flat = ridge.z + (i + 0.5) * deep > porch.back;
+		const lean = flat
+			? Math.atan2(porch.y0 - porch.y1, porch.front - porch.back)
+			: slope;
+		return [deep / Math.cos(lean), Math.sin(lean)];
+	});
 const cell = (
 	name: string,
 	kind: string,
@@ -158,11 +176,25 @@ export function buildCabin(
 	cabin.cells.forEach(({ at, size }, i) => {
 		spots[i].set(...at, 0.32 + 0.5 * Math.max(...size));
 	});
-	const uniforms = { spots: { value: spots }, states: { value: states }, time };
-	const burning = `uniform vec4 spots[${most}],states[${most}];uniform float time;
+	const uniforms = {
+		spots: { value: spots },
+		states: { value: states },
+		time,
+		// Water taken up and film, on the roofs over x and z and the wall over x and y.
+		sheets: { value: [null, null] as (T.Texture | null)[] },
+	};
+	const burning = `uniform vec4 spots[${most}],states[${most}];uniform float time;uniform sampler2D sheets[2];
 vec3 fires(vec3 p){vec3 sum=vec3(0.);
 for(int i=0;i<${cabin.cells.length};i++){vec4 s=spots[i];vec3 d=(p-s.xyz)/s.w;d.y*=d.y>0.?.62:1.25;
-sum=max(sum,states[i].xyz*exp(-1.1*dot(d,d)));}return sum;}`;
+sum=max(sum,states[i].xyz*exp(-1.1*dot(d,d)));}return sum;}
+// Water taken up, then the film that runs over it.
+vec2 rinsed(vec3 p,vec3 n){
+vec2 r=(p.xz-vec2(${(-wideM).toFixed(2)},${ridge.z.toFixed(2)}))/vec2(${(2 * wideM).toFixed(2)},${lowZ.toFixed(2)}-(${ridge.z.toFixed(2)}));
+vec2 w=vec2(r.x,(${eaveY.toFixed(2)}-p.y)/${(eaveY - floorY).toFixed(2)});
+bool top=p.y>${eaveY.toFixed(2)}||(p.y>2.38&&p.z>${front.toFixed(2)}+.3);
+if(p.z<${ridge.z.toFixed(2)}||(!top&&p.z<${(front - 0.2).toFixed(2)}))return vec2(0.);
+if(top)return texture2D(sheets[0],r).rg;
+return texture2D(sheets[1],clamp(w,.001,.999)).rg*(p.y<${floorY.toFixed(2)}?.6:1.);}`;
 	/** Scanned wood that chars, glows in its cracks and darkens when wet. */
 	const wood = (
 		scan: Loaded,
@@ -186,15 +218,18 @@ sum=max(sum,states[i].xyz*exp(-1.1*dot(d,d)));}return sum;}`;
 				["common", `@\nvarying vec3 at;${noise}${burning}`],
 				[
 					"normal_fragment_maps",
-					T.ShaderChunk.normal_fragment_maps.replace(
+					`${T.ShaderChunk.normal_fragment_maps.replace(
 						"mapN.xy *= normalScale;",
-						"mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));mapN.xy*=normalScale;",
-					),
+						"mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));mapN.xy*=normalScale*(1.-.75*runs);",
+					)}
+// Threads of water are round, and their waves run down with them.
+vec3 thread=vec3(dFdx(lane),dFdy(lane),0.)*runs;
+normal=normalize(normal-min(1.,.12/max(fwidth(lane),1e-3))*thread*1.6+runs*.1*(vec3(mottle(vec2(at.x*26.,(at.y-at.z*.4)*30.+time*42.)),mottle(vec2(at.x*26.+5.,(at.y-at.z*.4)*30.+time*42.)),.5)-.5));`,
 				],
 				[
 					"roughnessmap_fragment",
 					`${T.ShaderChunk.roughnessmap_fragment.replace(".g;", ".b;")}
-roughnessFactor=mix(max(roughnessFactor,.55),.96,charred);roughnessFactor=mix(roughnessFactor,.24,wet);`,
+roughnessFactor=mix(max(roughnessFactor,.55),.96,charred);roughnessFactor=mix(roughnessFactor,.3,wet);roughnessFactor=mix(roughnessFactor,.07,runs);`,
 				],
 				[
 					"color_fragment",
@@ -204,12 +239,16 @@ vec2 grain=vMapUv*vec2(9.,3.);
 float patchy=mottles(at.xy*2.3+at.z*1.7)-.5+.5*(mottles(grain*2.)-.5);
 float charred=smoothstep(.22,.5,burns.y+.42*patchy);
 float scorched=smoothstep(.04,.34,burns.y+.3*patchy);
-float wet=smoothstep(.25,.6,burns.z+.35*patchy);
+vec2 rinse=rinsed(at,vec3(0.));
+float wet=max(smoothstep(.25,.6,burns.z+.35*patchy),smoothstep(.12,.5,rinse.x+.3*patchy));
+// The film gathers in threads that run down and wander a little.
+float lane=mottles(vec2(at.x*15.+.8*mottles(vec2(at.x*3.,at.y*2.2+at.z*2.2)),(at.y-at.z*.4)*1.1+time*.9));
+float runs=smoothstep(.00005,.0009,rinse.y)*smoothstep(.36,.7,lane+.22*smoothstep(.0004,.0016,rinse.y));
 // Heat browns the wood first, then it turns to blocks of charcoal.
 diffuseColor.rgb*=mix(vec3(1.),vec3(.36,.26,.19),scorched);
 float seam=1.-abs(2.*mottles(grain*vec2(2.4,5.))-1.);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.013,.013)*(.5+1.1*mottles(grain*3.))+vec3(.07,.068,.066)*smoothstep(.6,.85,mottles(grain*5.+3.)),charred);
-diffuseColor.rgb*=mix(1.,.5,wet);
+diffuseColor.rgb*=mix(1.,.42,wet);
 // Little daylight finds its way in, or up under the eaves.
 float room=step(abs(at.x),${(half - 0.05).toFixed(2)})*step(at.z,${(front - 0.04).toFixed(2)})*step(${back.toFixed(2)},at.z)*step(at.y,${ridge.y.toFixed(2)}-${Math.tan(slope).toFixed(3)}*abs(at.z-(${ridge.z.toFixed(2)})));
 diffuseColor.rgb*=mix(1.,.1,room);
@@ -358,7 +397,6 @@ totalEmissiveRadiance+=vec3(1.,.13,.012)*hot*(4.5*smoothstep(.88,.99,seam)*smoot
 			round: 0.006,
 		});
 	// Porch frame, rail and steps.
-	const posts = [-3.35, -1.15, 1.15, 3.35];
 	for (const x of posts) {
 		logs.add([0.15, 2.05, 0.15], [x, floorY + 1.02, 2.4], undefined, {
 			round: 0.016,
@@ -619,23 +657,115 @@ totalEmissiveRadiance+=vec3(1.,.13,.012)*hot*(4.5*smoothstep(.88,.99,seam)*smoot
 		group.add(mesh);
 	}
 	group.updateMatrixWorld(true);
-	// What water and the eye of the player meet, without the small parts.
-	const shell = new T.Group();
-	const slab = (size: [number, number, number], at: Vec, lean = 0) => {
-		const mesh = new T.Mesh(new T.BoxGeometry(...size));
-		mesh.position.set(...at);
-		mesh.rotation.x = lean;
-		shell.add(mesh);
+	return { group, panes, states, wet: uniforms.sheets };
+}
+
+/** What stops the water of a hose, without the small parts: the cabin, then ground
+ * and lake around it. */
+export function cabinSolids(
+	land: (x: number, z: number) => number,
+	shoreM: number,
+) {
+	const faces: number[] = [];
+	const kinds: Solid[] = [];
+	const quad = (kind: Solid, a: Vec, b: Vec, c: Vec, d: Vec) => {
+		const open = Number(kind === "room");
+		faces.push(...a, ...b, ...c, open, ...a, ...c, ...d, open);
+		kinds.push(kind, kind);
 	};
-	slab(
-		[2 * half, eaveY - floorY, front - back],
-		[0, (eaveY + floorY) / 2, (front + back) / 2],
+	const front_ = (
+		kind: Solid,
+		x0: number,
+		x1: number,
+		y0: number,
+		y1: number,
+		z: number,
+	) => quad(kind, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
+	const block = (
+		x0: number,
+		x1: number,
+		y0: number,
+		y1: number,
+		z0: number,
+		z1: number,
+	) => {
+		front_("wall", x0, x1, y0, y1, z1);
+		front_("wall", x0, x1, y0, y1, z0);
+		for (const x of [x0, x1])
+			quad("wall", [x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]);
+		quad("wall", [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
+	};
+	let from = -half;
+	for (const { x, w, y0, y1 } of [windows[0], door, windows[1]]) {
+		const [a, b] = [x - w / 2, x + w / 2];
+		front_("wall", from, a, floorY, eaveY, front);
+		if (y0 > floorY) front_("wall", a, b, floorY, y0, front);
+		front_("room", a, b, y0, y1, front);
+		front_("wall", a, b, y1, eaveY, front);
+		from = b;
+	}
+	front_("wall", from, half, floorY, eaveY, front);
+	front_("wall", -half, half, floorY, eaveY, back);
+	for (const x of [-half, half]) {
+		quad(
+			"wall",
+			[x, 0, back],
+			[x, 0, front],
+			[x, eaveY, front],
+			[x, eaveY, back],
+		);
+		quad(
+			"wall",
+			[x, eaveY, back],
+			[x, eaveY, front],
+			[x, ridge.y, ridge.z],
+			[x, ridge.y, ridge.z],
+		);
+	}
+	const run = Math.hypot(front - ridge.z, ridge.y - eaveY);
+	const wide = half + 0.42;
+	for (const [side, long] of [
+		[1, run + 0.28],
+		[-1, run + 0.5],
+	] as const)
+		quad(
+			"roof",
+			roofAt(-wide, 0, side),
+			roofAt(wide, 0, side),
+			roofAt(wide, long, side),
+			roofAt(-wide, long, side),
+		);
+	quad(
+		"roof",
+		porchAt(-wide, 0),
+		porchAt(wide, 0),
+		porchAt(wide, 1),
+		porchAt(-wide, 1),
 	);
-	slab([2 * half + 0.76, 0.04, run + 0.3], roofAt(0, run / 2 + 0.1), slope);
-	slab([2 * half + 0.76, 0.04, fall], porchAt(0, 0.5), shallow);
-	slab([2 * half + 0.3, floorY, 2.1], [0, floorY / 2, front + 1]);
-	slab([1.7, 0.7, 0.45], [-2.1, 0.7, 1]);
-	slab([90, 0.02, 60], [0, -0.01, 20]);
-	shell.updateMatrixWorld(true);
-	return { group, panes, states, shell };
+	block(-3.6, 3.6, 2.35, 2.53, 2.31, 2.49);
+	for (const x of posts)
+		block(x - 0.075, x + 0.075, floorY, 2.36, 2.325, 2.475);
+	block(-half - 0.15, half + 0.15, 0, floorY, front, 2.65);
+	block(-2.98, -1.25, floorY, 0.98, 0.8, 1.26);
+	block(half + 0.1, half + 0.95, 0, 5.72, ridge.z - 0.5, ridge.z + 0.7);
+	const step = 2;
+	const at = (x: number, z: number): Vec => [
+		x,
+		Math.max(land(x, z), shoreM),
+		z,
+	];
+	for (let x = -26; x < 26; x += step)
+		for (let z = -24; z < 12; z += step) {
+			const corners = [
+				at(x, z),
+				at(x + step, z),
+				at(x + step, z + step),
+				at(x, z + step),
+			] as const;
+			quad(
+				corners.every(([, y]) => y === shoreM) ? "lake" : "ground",
+				...corners,
+			);
+		}
+	return { faces, kinds };
 }

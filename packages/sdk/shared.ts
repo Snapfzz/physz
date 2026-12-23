@@ -73,6 +73,7 @@ import {
 	registry_edit,
 	replay_frames,
 	resolve_weather,
+	rinse,
 	ripple,
 	route_regions,
 	runoff,
@@ -320,6 +321,7 @@ export const steamRow = checked(steam);
 export const hearthRow = checked(hearth);
 export const blazeRow = checked(blaze);
 export const jetRow = checked(jet);
+export const rinseRow = checked(rinse);
 export const patterRow = checked(patter);
 export const glossRow = checked(gloss);
 export const hazeRow = checked(haze);

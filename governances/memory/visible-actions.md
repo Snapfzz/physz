@@ -25,7 +25,20 @@ would touch. For each slider, list the objects in view and what should change on
 each. Look at light, heavy and after states, because the first steam looked right
 from afar and hid the whole camera up close.
 
+On 2026-12-23 the owner found the hose of First Due unreal. The stream was only checked
+on burning cells, so nobody saw that it passed through walls and left the ground dry.
+Once it met surfaces, it still looked like fog, because it shared the smoke's layer:
+70% of the size of the picture and averaged over nine pixels. A later change let wet
+flames shrink until a burning fire could not be seen, and the scripted player lost.
+
 Prevention:
+
+- Spray the wall, the roof, the porch floor, the ground, the lake and a fire. Look at
+  frames 1/30 s apart, then after 10 s.
+- Draw water, drops and other sharp things at full size. Only smoke belongs in the
+  small layer.
+- Whatever still counts in the rules must stay visible. Let the scripted player, which
+  only sees the picture, win three times.
 
 - After a change to a scene, press every action and look at frames before,
   during and after it.

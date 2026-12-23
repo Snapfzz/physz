@@ -26,7 +26,10 @@ export type Place = {
 	}[];
 	entry: Vec;
 	nozzle: Vec;
+	/** Triangles that stop water, as `jet` reads them, and what each one is. */
+	solids?: { faces: number[]; kinds: Solid[] };
 };
+export type Solid = "wall" | "roof" | "room" | "ground" | "lake";
 export type Call = {
 	id: string;
 	name: string;

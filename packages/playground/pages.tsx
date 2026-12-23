@@ -895,7 +895,14 @@ export const pages: Page[] = [
 			"Fight a cabin fire by a mountain lake against the clock. Rescue everyone, earn money and reputation, upgrade pump, hose and suit. Fire spread and water are computed by PhysZ in your browser.",
 		canvas:
 			"Burning building seen by the first fire crew. Point to aim, hold to spray.",
-		sources: ["firefighter.ts", "brigade.ts", "yard.ts", "cabin.ts"],
+		sources: [
+			"firefighter.ts",
+			"brigade.ts",
+			"yard.ts",
+			"stream.ts",
+			"rinse.ts",
+			"cabin.ts",
+		],
 		header: (
 			<>
 				<div className="scene">
@@ -1026,7 +1033,7 @@ export const pages: Page[] = [
 					<List
 						items={[
 							"Fire: up to 64 pieces of fuel exchange radiant heat, touch each other with their flames and light up after a time measured on wood in a cone calorimeter.",
-							"Water: friction in the hose, speed at the nozzle, the arc with drag and wind, tank and supply. Water that lands cools the fuel, turns to steam and keeps it wet.",
+							"Water: friction in the hose, speed at the nozzle, the arc with drag and wind, tank and supply. The stream ends on the first surface it meets. PhysZ splits it there into water that stays, runs down or soaks in and water that splatters back. What lands on fuel cools it and turns to steam.",
 							"Flame height, lean, and the rise and spread of smoke follow measured laws for fire plumes.",
 						]}
 					/>
@@ -1036,6 +1043,7 @@ export const pages: Page[] = [
 						items={[
 							"Heat content, peak release and growth of each window, roof or tree are authored for play. They are not measurements of a real building.",
 							"Rooms, doors, oxygen, flying embers, collapse and toxic smoke are left out. In their place the game lights the nearest dry opening every 7 to 40 seconds while anything burns.",
+							"The share that splatters off a wall was measured on much smaller jets. Where the stream breaks up and the size of its drops are drawn.",
 							"The tank refills from a hydrant at a fixed rate. The hose is straight and level.",
 							"The walls do not stop heat radiation between two fires.",
 							"Do not use this game to train or plan for a real fire.",
@@ -1046,7 +1054,7 @@ export const pages: Page[] = [
 					<List
 						items={[
 							"The cabin stands in the lake valley of the World page. Its logs, shakes and stones are 3D parts with scanned surfaces. They char, glow and darken where PhysZ says that something burns or is wet.",
-							"Eddies in flames and smoke, their way around the porch roof, spray, embers and light are drawn. The opening shows the same simulated fire, sped up.",
+							"Eddies in flames and smoke, their way around the porch roof, spray, the splash on a surface, foam on the lake, embers and light are drawn. The opening shows the same simulated fire, sped up.",
 							"Only the first call is open. The pictures of the other four on their cards were generated with an image model.",
 							"People and crew are 3D bodies from Google GNM with invented faces and clothes. No real person is shown.",
 						]}

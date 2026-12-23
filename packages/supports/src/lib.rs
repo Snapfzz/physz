@@ -284,6 +284,11 @@ pub fn jet(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn rinse(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::jet::rinse(input).ok_or_else(|| "Invalid water sheet".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn patter(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::splash::patter(input).ok_or_else(|| "Invalid raindrop".into())
 }

@@ -103,12 +103,12 @@ float r=length(c)/.5;if(r>2.4)continue;
 c.x+=dot(p.xz-foot.xz,along)/L*.6;
 float cloudy=puff(vec3(c.x*.9,-A*.5,c.y*.9))*.55+puff(vec3(c.x*2.3+.4,-A*1.05,c.y*2.3))*.3+puff(vec3(c.x*5.1,-A*2.1,c.y*5.1+.2))*.15;
 // Water that boils off joins the smoke and pales it.
-float white=steam*exp(-h*.5);
-float s=(b.y*smoothstep(.3,1.3,h/tip)+1.6*white*smoothstep(0.,.3,h))*exp(-r*r)*max(0.,.9+(cloudy-.5)*13.)*smoothstep(${reachM.toFixed(1)},${(reachM * 0.55).toFixed(1)},h);
+float white=steam*(exp(-h*.5)+1.6*exp(-h*2.2));
+float s=(b.y*smoothstep(.3,1.3,h/tip)+2.6*white*smoothstep(0.,.12,h))*exp(-r*r)*max(0.,.9+(cloudy-.5)*13.)*smoothstep(${reachM.toFixed(1)},${(reachM * 0.55).toFixed(1)},h);
 if(s<.002)continue;
 // Soot swallows most light. Sun reaches the skin, the fire lights the foot.
 float shell=smoothstep(.7,.35,cloudy)*.75+.25;
-float pale=clamp(1.6*white/(1.6*white+b.y+.001),0.,1.);
+float pale=clamp(2.6*white/(2.6*white+.5*b.y+.001),0.,1.);
 vec3 seen=sunlight*phase*mix(.075,1.,pale)*shell+vec3(.34,.42,.52)*mix(.085,.9,pale)*(.5+.5*shell)+lit*exp(-h*.55);
 float k=1.-exp(-s*dt);light+=T*k*seen;T*=1.-k;if(T<.02)break;}
 result=vec4(light,1.-T);}`;

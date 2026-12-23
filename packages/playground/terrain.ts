@@ -5,6 +5,9 @@ const { smoothstep } = MathUtils;
 const noise = new ImprovedNoise();
 /** What stands by the lake: the camp with its sand pit, or a cabin. */
 export const site = { cabin: false };
+/** Ground by the cabin that a hose can wet: x and z of its near left corner, its
+ * cells and their size. */
+export const plot = { x: -8, z: 11.4, columns: 64, rows: 50, cellM: 0.25 };
 /** Still lake surface, m. */
 export const shoreM = -0.25;
 // Signed metres into the lake from its shore.

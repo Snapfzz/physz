@@ -481,6 +481,7 @@ function advance() {
 	const wish = ground.aim(aim.x, aim.y);
 	target = target.map((v, i) => v + (wish[i] - v) * 0.3) as Vec;
 	incident.step(target, spraying, tick);
+	ground.wets(incident, spraying, tick);
 	const word = !spraying
 		? ""
 		: incident.tankKg < 20

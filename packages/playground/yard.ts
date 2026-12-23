@@ -6,11 +6,12 @@ import * as T from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { blazes, heightsM, type Seat } from "./blaze.ts";
 import type { Incident, Person } from "./brigade.ts";
-import { buildCabin, cabin } from "./cabin.ts";
+import { buildCabin, cabin, cabinSolids, lowZ, wideM } from "./cabin.ts";
 import type { Vec } from "./calls.ts";
 import { develop } from "./film.ts";
 import { model } from "./models.ts";
 import type { Film, Pose } from "./overture.ts";
+import { runoff } from "./rinse.ts";
 import { table } from "./splash.ts";
 import { random, stream } from "./stream.ts";
 import { basin, height, shoreM, site } from "./terrain.ts";
@@ -85,9 +86,24 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 		land.sun,
 		land.sunlight,
 		time,
-		gas.group.material.uniforms.behind,
+		gas.group,
 		camera,
+		scene,
+		{ half: wideM, at: [2.62, lowZ], columns: 60 },
 	);
+	const solids = cabinSolids(height, shoreM);
+	const shell = new T.Mesh(
+		new T.BufferGeometry().setAttribute(
+			"position",
+			new T.Float32BufferAttribute(
+				solids.faces.filter((_, i) => i % 10 !== 9),
+				3,
+			),
+		),
+		new T.MeshBasicMaterial({ side: T.DoubleSide }),
+	);
+	const wetted = runoff(house.wet, land.wetYard);
+	wetted.dry();
 	const subject = new T.Vector3();
 	const film = develop(
 		renderer,
@@ -173,7 +189,8 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 		camera,
 		/** The place of a new incident. The nozzle in it follows the player. */
 		open(nozzle: number) {
-			place = structuredClone(cabin);
+			place = { ...structuredClone(cabin), solids };
+			wetted.dry();
 			me.copy(home);
 			look.set(0, 0);
 			wish.set(0, 0);
@@ -236,9 +253,9 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 				if (far < least) [least, seat] = [far, i];
 			}
 			if (seat >= 0) return [...cells[seat].at];
-			const hit = ray.intersectObject(house.shell, true)[0];
-			ray.ray.at(Math.min(hit?.distance ?? 45, 45), v);
-			return [v.x, Math.max(0, v.y), v.z];
+			const hit = ray.intersectObject(shell)[0];
+			ray.ray.at(Math.min(hit?.distance ?? 30, 30), v);
+			return [v.x, v.y, v.z];
 		},
 		/** Where a point lies on the canvas, in fractions from the upper left. */
 		spot(at: Vec) {
@@ -247,10 +264,20 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 		},
 		stand,
 		resize,
+		/** Lets the water of one step of the call land. */
+		wets(incident: Incident, spraying: boolean, seconds: number) {
+			if (spraying) wetted.land(incident, incident.hits);
+			wetted.step(seconds);
+		},
 		draw(seconds: number, incident: Incident, spraying: boolean, shot?: Film) {
 			keepUp(seconds);
 			time.value += seconds;
 			const now = time.value;
+			// Foam stays a while where the hose last hit the lake.
+			const [x, , z] = incident.stream.path.at(-1) as Vec;
+			const beaten = spraying && incident.hits === "lake";
+			if (beaten) land.struck.set(x, z, land.struck.z);
+			land.struck.z = damp(land.struck.z, Number(beaten), 2.5, seconds);
 			const { windMps, airC } = incident.call;
 			const ease = 1 - Math.exp(-seconds * 3.2);
 			if (!waves || seconds) waves = ripple(seconds, windMps, waves);
@@ -279,7 +306,11 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 				const s = shown[i];
 				// host input: how much of its flames a fire shows.
 				const strength = heated === 1 ? 0.12 + (1.5 * releasedW) / peakW : 0;
-				s.burn += (Math.min(1, strength) - s.burn) * ease;
+				// They sink as the fuel gets wet, but a fire that burns can always be seen.
+				const showing =
+					strength &&
+					Math.max(0.2, Math.min(1, strength) * (1 - 0.7 * wetness));
+				s.burn += (showing - s.burn) * ease;
 				// host input: how much of the char shows.
 				const spent = 1 - heatJ / incident.fullJ[i];
 				s.char += (Math.min(1, spent * 9) - s.char) * ease * 0.6;
@@ -325,17 +356,19 @@ export async function yard(canvas: HTMLCanvasElement, props: Props) {
 
 			// The nozzle is held at the lower edge of the picture.
 			bench.visible = !shot;
-			bench.position.set(0.17, -0.3, -0.62).applyMatrix4(camera.matrixWorld);
+			bench.position.set(0.3, -0.37, -0.66).applyMatrix4(camera.matrixWorld);
 			water.way(w);
 			turn.rotation.y = -Math.atan2(w.x, -w.z);
 			tilt.rotation.x = Math.atan2(w.y, Math.hypot(w.x, w.z));
 			bench.updateMatrixWorld();
+			water.drips.value = Array.from(wetted.drips);
 			water.draw(
 				seconds,
 				incident,
 				spraying,
 				tilt.localToWorld(new T.Vector3(0, 0, muzzleZ)),
 				Math.min(1.2, (heat[0] + heat[1] + heat[2]) * 5e-7),
+				incident.hits,
 			);
 			if (!shot) subject.set(...(incident.stream.path.at(-1) as Vec));
 

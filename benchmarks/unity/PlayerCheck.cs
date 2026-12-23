@@ -116,7 +116,7 @@ public static class PlayerCheck
                 name == "patter" ? Surfaces.Patter : name == "haze" ? Surfaces.Haze :
                 name == "gloss" ? Surfaces.Gloss : name == "incandescence" ? Surfaces.Incandescence :
                 name == "pour" ? Surfaces.Pour : name == "drench" ? Surfaces.Drench :
-                name == "wrinkles" ? Surfaces.Wrinkles : name == "blaze" ? Surfaces.Blaze : name == "jet" ? Surfaces.Jet :
+                name == "wrinkles" ? Surfaces.Wrinkles : name == "blaze" ? Surfaces.Blaze : name == "jet" ? Surfaces.Jet : name == "rinse" ? Surfaces.Rinse :
                 (Func<double[], double[]>)Surfaces.Hillside;
             double[] output;
             try { output = solve(input); }

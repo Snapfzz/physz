@@ -409,6 +409,7 @@ protected:
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("hearth", "input"), &PhysZSurfaces::hearth);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("blaze", "input"), &PhysZSurfaces::blaze);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("jet", "input"), &PhysZSurfaces::jet);
+        ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("rinse", "input"), &PhysZSurfaces::rinse);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("patter", "input"), &PhysZSurfaces::patter);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("haze", "input"), &PhysZSurfaces::haze);
         ClassDB::bind_static_method("PhysZSurfaces", D_METHOD("gloss", "input"), &PhysZSurfaces::gloss);
@@ -479,10 +480,15 @@ public:
         const int64_t points = input.size() - 12 - 13 * cells;
         return cells && points >= 0 ? solve(physz_v1_blaze, input, 10 * cells + points / 3) : PackedFloat64Array();
     }
-    // Fire hose. Ten values, then X, Y and Z per point of the stream.
+    // Fire hose. 19 values, then X, Y and Z per point of the stream.
     static PackedFloat64Array jet(const PackedFloat64Array &input) {
-        const bool sized = input.size() == 19 && input[13] >= 2 && input[13] <= 256;
-        return sized ? solve(physz_v1_jet, input, 10 + 3 * int64_t(input[13])) : PackedFloat64Array();
+        const bool sized = input.size() >= 20 && input[13] >= 2 && input[13] <= 256;
+        return sized ? solve(physz_v1_jet, input, 19 + 3 * int64_t(input[13])) : PackedFloat64Array();
+    }
+    // Water on a wall, roof or ground. Film and share taken up per cell, kg per column, kg elsewhere.
+    static PackedFloat64Array rinse(const PackedFloat64Array &input) {
+        const bool sized = input.size() >= 12 && input[0] >= 1 && input[0] <= 256 && input[1] >= 1 && input[1] <= 256;
+        return sized ? solve(physz_v1_rinse, input, (2 * int64_t(input[1]) + 1) * int64_t(input[0]) + 1) : PackedFloat64Array();
     }
     // Raindrop on a thin film. Five header values, then ring radius, bead distance and height per time.
     static PackedFloat64Array patter(const PackedFloat64Array &input) {

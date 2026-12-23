@@ -25,6 +25,7 @@ import {
 	rainDepth,
 	rankQuantiles,
 	resolveWeather,
+	rinseRow,
 	sampleField,
 	solveBasin,
 	spectralPressure,
@@ -1365,8 +1366,8 @@ export function blaze(input: {
 	};
 }
 
-/** A fire hose that aims at a point. Out of reach it takes the arc that comes
- * nearest and `path` ends on the ground. */
+/** A fire hose that aims at a point, and the first thing its water hits. A target
+ * that needs the nozzle raised by more than `liftRad` is missed. */
 export function jet(input: {
 	pumpPa: number;
 	hoseM: number;
@@ -1382,6 +1383,11 @@ export function jet(input: {
 	supplyKgPerS: number;
 	open: boolean;
 	seconds: number;
+	/** How far the nozzle may point above the line to the target. */
+	liftRad: number;
+	/** Ten numbers per triangle in the way: three corners, then 1 where the water
+	 * flies on into a room. */
+	solids?: readonly number[];
 }) {
 	const [x, , z] = input.windMps;
 	const row = jetRow(
@@ -1400,6 +1406,8 @@ export function jet(input: {
 		input.supplyKgPerS,
 		Number(input.open),
 		input.seconds,
+		input.liftRad,
+		input.solids ?? [],
 	);
 	const [flowKgPerS, nozzlePa, speedMps, pushN, reaches] = row;
 	return {
@@ -1407,6 +1415,7 @@ export function jet(input: {
 		nozzlePa,
 		speedMps,
 		pushN,
+		/** False when the target is too far for this hose or this lift. */
 		reaches: reaches === 1,
 		/** Where the nozzle points: up from level, and from -z towards +x. */
 		elevationRad: row[5],
@@ -1414,15 +1423,74 @@ export function jet(input: {
 		airborneS: row[7],
 		thrownKg: row[8],
 		tankKg: row[9],
+		/** The triangle that stops the water, or -1 for the ground. */
+		solid: row[10],
+		/** Of the surface there, towards the water. */
+		normal: [row[11], row[12], row[13]] as [number, number, number],
+		hitMps: row[14],
+		/** Share that splatters. The rest covers a disc of this radius, then drains. */
+		splatterShare: row[15],
+		spreadM: row[16],
+		/** Water of this step that stays on the surface and that splatters. */
+		staysKg: row[17],
+		splatteredKg: row[18],
 		path: Array.from(
 			{ length: input.points },
 			(_, i) =>
-				Array.from(row.subarray(10 + 3 * i, 13 + 3 * i)) as [
+				Array.from(row.subarray(19 + 3 * i, 22 + 3 * i)) as [
 					number,
 					number,
 					number,
 				],
 		),
+	};
+}
+
+/** Water on a sheet of cells, top row first: it soaks in, runs down a slope and
+ * spreads over level ground. Pass `cells` of one step to the next. */
+export function rinse(input: {
+	columns: number;
+	cellM: number;
+	seconds: number;
+	/** What the surface takes up at most, and how fast. */
+	takesKgPerM2: number;
+	takesS: number;
+	/** Depth that level ground keeps before it runs on. */
+	keepsM: number;
+	/** Length down the slope and its sine, per row. */
+	rows: readonly (readonly [lengthM: number, sine: number])[];
+	splashes: readonly (readonly [
+		column: number,
+		row: number,
+		radiusM: number,
+		kg: number,
+	])[];
+	/** Depth of the film in m and share taken up, per cell. */
+	cells: Float64Array;
+}) {
+	const { columns, rows, splashes, cells } = input;
+	const head = [
+		columns,
+		rows.length,
+		input.cellM,
+		input.seconds,
+		input.takesKgPerM2,
+		input.takesS,
+		input.keepsM,
+		splashes.length,
+		...rows.flat(),
+		...splashes.flat(),
+	];
+	const packed = new Float64Array(head.length + cells.length);
+	packed.set(head);
+	packed.set(cells, head.length);
+	const row = rinseRow(packed);
+	return {
+		cells: row.slice(0, cells.length),
+		/** What each column gives off at the bottom. */
+		drainedKg: row.slice(cells.length, cells.length + columns),
+		/** What left the sheet at its other sides. */
+		lostKg: row[row.length - 1],
 	};
 }
 

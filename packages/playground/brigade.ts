@@ -10,6 +10,7 @@ import {
 	items,
 	type Place,
 	prices,
+	type Solid,
 	type Vec,
 } from "./calls.ts";
 
@@ -176,13 +177,16 @@ export class Incident {
 			nozzleM: place.nozzle,
 			targetM,
 			windMps: call.windMps,
-			groundM: Math.min(0, place.nozzle[1]),
+			groundM: Math.min(place.solids ? -3 : 0, place.nozzle[1]),
 			points: 33,
 			tankKg: this.tankKg,
 			tankSizeKg: this.value("tank"),
 			supplyKgPerS: 5,
 			open,
 			seconds,
+			// A crew raises the nozzle a little for the fall of the water.
+			liftRad: 0.08,
+			solids: place.solids?.faces,
 		});
 		this.tankKg = this.stream.tankKg;
 	}
@@ -233,6 +237,11 @@ export class Incident {
 			return false;
 		person.state = "crew";
 		return true;
+	}
+	/** What the water ends on. */
+	get hits(): Solid {
+		const { solid } = this.stream;
+		return this.place.solids?.kinds[solid] ?? "ground";
 	}
 	get burning() {
 		return this.fuels.filter(({ heated }) => heated === 1).length;

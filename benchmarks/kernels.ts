@@ -19,6 +19,7 @@ const kernels: Record<
 	hearth: sdk.hearthRow,
 	blaze: sdk.blazeRow,
 	jet: sdk.jetRow,
+	rinse: sdk.rinseRow,
 	patter: sdk.patterRow,
 	gloss: sdk.glossRow,
 	haze: sdk.hazeRow,
@@ -76,5 +77,5 @@ const stone = sdk.plungeRow(0.12, 2650, 2.4, 1.2, 9.81, 3, 4, 16, 6);
 const fell = readFileSync("benchmarks/fixtures/plunge-v1.txt", "utf8");
 assert.deepEqual([...stone], fell.trim().split(/\s+/).map(Number));
 assert.throws(() => sdk.plungeRow(0.12, 900, 2.4, 1.2, 9.81, 3, 4, 16, 6));
-assert.equal(count, 502);
+assert.equal(count, 514);
 console.log("WASM kernels matched", count, "rows");

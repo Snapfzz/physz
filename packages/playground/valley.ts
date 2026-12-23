@@ -378,12 +378,14 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 		);
 	}
 	for (let i = 0; i < 15; i++) {
-		const a = ((i + 0.3 * rand()) * 2 * Math.PI) / 15;
+		const a = ((i + 0.6 * rand()) * 2 * Math.PI) / 15,
+			r = 0.52 + 0.07 * rand();
 		stone(
-			0.54 * Math.cos(a),
-			0.54 * Math.sin(a),
-			0.2 + rand() * 0.06,
-			0.2,
+			r * Math.cos(a),
+			r * Math.sin(a),
+			0.16 + 0.12 * rand(),
+			// Dug in to a different depth each.
+			0.26 + 0.2 * rand(),
 			0.6,
 		);
 	}
@@ -762,16 +764,19 @@ totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*5
 			{ heat: shared.heat, time: shared.time },
 		);
 		const shapes = lumps.map((g) => instances(scene, g, skin));
-		for (let i = 0; i < 900; i++) {
+		for (let i = 0; i < 1300; i++) {
+			// The last ones were raked out between the stones.
+			const spilt = i >= 900;
 			const a = 6.28 * rand(),
-				r = 0.36 * rand() ** 0.7;
+				r = spilt ? 0.36 + 0.6 * rand() ** 2 : 0.36 * rand() ** 0.7;
+			const [x, z] = [r * Math.cos(a), r * Math.sin(a)];
 			dummy.position.set(
-				r * Math.cos(a),
-				0.012 + 0.03 * (1 - r / 0.36) * rand(),
-				r * Math.sin(a),
+				x,
+				spilt ? height(x, z) + 0.002 : 0.012 + 0.03 * (1 - r / 0.36) * rand(),
+				z,
 			);
 			dummy.rotation.set(6.28 * rand(), 6.28 * rand(), 6.28 * rand());
-			dummy.scale.setScalar(0.006 + 0.019 * rand() ** 2);
+			dummy.scale.setScalar((0.006 + 0.019 * rand() ** 2) * (spilt ? 0.6 : 1));
 			shapes[i % 3].add(dummy);
 		}
 		for (const shape of shapes) minor(shape.build());
@@ -827,7 +832,8 @@ totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*5
 		scans.leather,
 		0.35,
 		{ color: 0xffffff, metalness: 0.9, roughness: 1 },
-		`float grime=smoothstep(.2,.02,local.y+.07*(mottles(local.xz*13.+local.y*9.)-.5));
+		`// Flames lick up the side and leave soot in uneven tongues.
+float grime=smoothstep(.17,.0,local.y-.05+.2*(mottles(vec2(atan(local.x,local.z)*2.6,local.y*5.))-.5)+.04*(mottles(local.xz*31.)-.5));
 float worn=mottles(vec2(atan(local.x,local.z)*6.,local.y*30.));
 diffuseColor.rgb=mix(vec3(.1,.1,.102)*(.6+.7*worn),vec3(.012),max(grime,.55*smoothstep(.45,.75,worn)));
 metalnessFactor=mix(.95,0.,grime);roughnessFactor=mix(.34+.34*worn,.92,grime);

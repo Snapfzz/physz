@@ -105,7 +105,6 @@ in vec3 at;out vec4 result;
 uniform sampler3D cloud;uniform sampler2D column;uniform highp sampler2D behind;uniform vec2 screen;uniform mat4 unproject;
 uniform vec3 soots[8];uniform float time,air,tip,puffs;uniform vec2 steaming,wind;const vec4 hearth=vec4(0.,.14,0.,${(0.7 * bedRadiusM).toFixed(3)});uniform vec4 mouth;uniform vec3 vessel;uniform vec3 low,high,sun,sunlight;
 float puff(vec3 p){return texture(cloud,p).r;}
-float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec4 gas(float h,float row){return texture(column,vec2((h*${samples - 1}.+.5)/${samples}.,(row+.5)/6.));}
 // Offset from the axis, measured across a plume that the wind has laid over. It
 // starts level: gas at rest on the bed has no direction of its own yet.
@@ -113,13 +112,15 @@ vec2 aside(vec2 p,float h,vec4 a,vec4 b){
 vec2 d=p-a.xy;float u=length(wind);
 if(u>.01){vec2 w=wind/u;d+=w*dot(d,w)*(b.z/length(vec2(b.z,u))-1.)*clamp(h/(2.*a.w),0.,1.);}
 return d;}
-// The vessel pushes the gas aside: a ring keeps the area it had before.
+// The vessel pushes the gas aside: a ring keeps the area it had before. Metal
+// cools the gas that touches it, over a layer the march can still resolve.
+float quench;
 vec2 around(vec2 c,vec2 p,float y){
-if(vessel.y==0.)return c;
+quench=1.;if(vessel.y==0.)return c;
 float up=(y-vessel.x)/vessel.z,wide=up<-1.?0.:vessel.y*sqrt(max(0.,1.-up*up));
 // Close under it the gas already turns outwards.
 float turn=smoothstep(-1.9,-1.,up);wide=max(wide,vessel.y*.8*turn*turn*step(up,0.));
-float r=dot(p,p);return r<=wide*wide?vec2(9.):c*sqrt(1.-wide*wide/max(r,1e-5));}
+float r=dot(p,p);quench=smoothstep(.0,.045,sqrt(r)-wide)*step(-1.9,up)+step(up,-1.9);return r<=wide*wide?vec2(9.):c*sqrt(1.-wide*wide/max(r,1e-5));}
 // Glow of soot from its coolest to its hottest sheet, solved by PhysZ.
 // A camera's green pixels also see some red, which turns the glow yellow.
 vec3 glow(float hot){int i=int(min(hot*7.,6.));vec3 c=mix(soots[i],soots[i+1],hot*7.-float(i));return vec3(c.r,c.g*1.22+.035*c.r,c.b+.02*c.g);}
@@ -130,20 +131,28 @@ vec3 a0=(low-o)/d,b0=(high-o)/d,lo=min(a0,b0),hi=max(a0,b0);
 float t0=max(0.,max(lo.x,max(lo.y,lo.z))),t1=min(min(hi.x,min(hi.y,hi.z)),length(solid.xyz/solid.w));
 if(t1<=t0)discard;
 // Wind stretches the box. Find the part of the ray that meets gas first.
-float from=1e9,to=-1.,wide=(t1-t0)/40.;
+float from=1e9,to=-1.,lick=1e9,out_=-1.,wide=(t1-t0)/40.;
 for(int i=0;i<=40;i++){
 vec3 p=o+d*(t0+wide*float(i));
 float h=(p.y-${bedM})/${reach.fire}.;bool near=false;
 if(tip>0.&&h>-.05&&h<1.05){vec4 a=gas(clamp(h,0.,1.),0.);near=length(aside(p.xz,h*${reach.fire}.,a,gas(clamp(h,0.,1.),1.)))<2.6*a.w+wide;}
+if(near){lick=min(lick,t0+wide*float(i-1));out_=t0+wide*float(i+1);}
 for(int j=0;j<2;j++){vec4 from=j==0?mouth:hearth;h=(p.y-from.y)/${reach.steam};
 if(steaming[j]>0.&&h>-.05&&h<1.05){vec4 a=gas(clamp(h,0.,1.),float(2*j+2));near=near||length(aside(p.xz-from.xz,h*${reach.steam},a,gas(clamp(h,0.,1.),float(2*j+3))))<2.6*length(vec2(a.w,from.w))+wide;}}
 if(near){from=min(from,t0+wide*float(i-1));to=t0+wide*float(i+1);}}
 if(to<0.)discard;
 t0=max(t0,from);t1=min(t1,to);
-const int N=72;
-float dt=(t1-t0)/float(N),t=t0+dt*hash(gl_FragCoord.xy);
+lick=max(lick,t0);out_=min(out_,t1);
+// Sheets of soot need short steps, smoke and steam do not. Neighbouring pixels
+// start at evenly spread depths, which hides the steps.
+const int N=112;
+float flames=max(0.,out_-lick),fine=max(flames/76.,.001),rough=max((t1-t0-flames)/30.,.002),shift=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+bool inside=flames>0.&&t0>=lick;float dt=inside?fine:rough,t=t0+dt*shift;
 vec3 light=vec3(0.);float T=1.;
-for(int i=0;i<N;i++,t+=dt){
+for(int i=0;i<N&&t<t1;i++,t+=dt){
+if(flames>0.&&!inside&&t>=lick&&t<out_){inside=true;t=lick+fine*shift;}
+else if(inside&&t>=out_)inside=false;
+dt=inside?fine:rough;
 vec3 p=o+d*t;
 float s=0.,h=p.y-${bedM};
 if(tip>0.&&h>-.16&&h<${reach.fire}.){
@@ -154,6 +163,8 @@ float y=h/tip,age=time-a.z-min(h,0.)*2.,beat=sin(6.2832*puffs*age);
 vec2 c=around(aside(p.xz,h,a,b),p.xz,p.y);
 vec2 bend=vec2(puff(vec3(.2+c.x*.6,-age*.9,.7)),puff(vec3(.6,-age*.9,.1+c.y*.6)))-.5;
 c+=bend*a.w*3.2*clamp(y,0.,1.4);
+vec3 curl=vec3(c.x*3.4,-age*1.7,c.y*3.4);
+c+=(vec2(puff(curl+.37),puff(curl.zyx+.71))-.5)*a.w*2.5*clamp(y+.15,0.,1.);
 float r=length(c)/(a.w*(1.+.2*beat*smoothstep(.1,.7,y)));
 if(r<2.6){
 float body=exp(-r*r);
@@ -162,12 +173,15 @@ float eddy=puff(vec3(c.x*3.6,-age*2.3,c.y*3.6))*.5+puff(vec3(c.x*8.3+.3,-age*4.4
 float tongue=puff(vec3(c.x*4.3+.1,-age*.55,c.y*4.3+.8))-.5;
 // McCaffrey's flame always burns where the mean gas is 850 °C above the air and
 // is gone where it is 320 °C above. In between it burns part of the time.
-float share=body*(b.x-air)/1000.;
+float share=body*quench*(b.x-air)/1000.;
 // A pot in the way of the column stops the flames at its base.
 share*=mix(1.,vessel.y==0.?1.:smoothstep(.1,.3,length(gas((.7-${bedM})/${reach.fire}.,0.).xy)),smoothstep(.66,.74,p.y));
 float lit=1.9*(share-.6)-2.2*max(0.,y-.75)+(eddy-.5)*3.6+tongue*(4.2+2.*min(y,1.))+.16*beat*min(y,1.)-2.*smoothstep(.25,.05,share);
 // Soot burns in thin sheets around the fuel gas, so the core is partly hollow.
-float soot=smoothstep(-.02,.09,lit)*mix(1.,.45,smoothstep(.1,.6,lit))*smoothstep(-.17,-.05,h);
+// Soot glows in thin folded sheets with clearer gas between them.
+float fold=puff(vec3(c.x*3.7+.4,-age*1.5,c.y*3.7+.2))+.35*puff(vec3(c.x*9.,-age*3.6+.3,c.y*9.))-.675;
+float ply=exp(-fold*fold*200.);
+float soot=smoothstep(-.02,.09,lit)*mix(1.,.4,smoothstep(.1,.6,lit))*mix(.1,1.,ply)*smoothstep(-.17,-.05,h);
 if(soot>0.){light+=T*glow(smoothstep(0.,.85,lit)*.95+.05)*(.3+2.4*smoothstep(.05,.8,lit))*soot*dt*FLAME;T*=exp(-soot*dt*4.);}
 s=b.y*body*max(0.,1.+(eddy-.5)*4.)*(1.-soot)*smoothstep(.5,1.1,y);}}
 for(int j=0;j<2;j++){
@@ -190,7 +204,7 @@ light+=T*(1.-exp(-s*dt))*(sunlight*phase+vec3(.34,.42,.52));
 T*=exp(-s*dt);}
 if(T<.02)break;}
 result=vec4(light,1.-T);
-}`.replace("FLAME", "11."),
+}`.replace("FLAME", "21."),
 		}),
 	);
 	mesh.frustumCulled = false;

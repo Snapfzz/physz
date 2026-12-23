@@ -499,8 +499,10 @@ ${
 	sandOnly
 		? ""
 		: `float r=length(at.xz)+.12*(mottles(at.xz*9.)-.5);
-float burned=step(0.,heat),ash=burned*(1.-smoothstep(.36,.5,r)),soot=burned*(1.-smoothstep(.45,1.25,r));
-c*=1.-.62*soot;
+float burned=step(0.,heat),ash=burned*(1.-smoothstep(.36,.5,r)),soot=burned*(1.-smoothstep(.5,1.3,r+.5*(mottles(at.xz*3.1+5.)-.5)));
+c*=1.-.78*soot;
+// Pale ash blown between the stones.
+c=mix(c,vec3(.2,.19,.18),.7*burned*smoothstep(.95,.45,r)*smoothstep(.5,.72,mottles(at.xz*17.+2.)));
 c=mix(c,mix(vec3(.012),vec3(.13,.125,.12),pow(mottles(at.xz*31.),2.2)),ash);
 glow=.35*max(0.,heat)*smoothstep(.3,.05,r)*smoothstep(.6,.8,.6*mottles(at.xz*42.)+.4*mottles(at.xz*105.+time*.05))*.8;`
 }

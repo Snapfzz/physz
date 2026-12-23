@@ -44,10 +44,16 @@ export const denimSheet = (scan: Scan) =>
 // Satin: long warp floats stretch a soft highlight across the threads. Light
 // that returns through dyed fibre is coloured, so nothing reflects pure white.
 // A narrow rolled hem replaces the stitching of heavier cloth.
-export const silkSheet = (scan: Scan) =>
+export const silkSheet = (
+	scan: Scan,
+	/** Distance between the cords that carry the sheet, m. */
+	pitchM = 0,
+	/** How wet the sheet looks, 0 to 1. */
+	wet: T.IUniform<number> = { value: 0 },
+) =>
 	sheet(
 		scan,
-		"silk",
+		"silk" + pitchM,
 		{
 			map: null,
 			side: T.DoubleSide,
@@ -67,10 +73,16 @@ float e=min(rim.x,rim.y);
 // Uneven filaments, then a rolled hem with one row of thread.
 diffuseColor.rgb*=.9+.2*mottle(vec2(inch.x*900.,inch.y*14.))*mottle(vec2(inch.x*11.,inch.y*700.)+3.);
 diffuseColor.rgb*=1.-.45*smoothstep(.0125,.0105,e)*smoothstep(.0075,.0105,e);
-diffuseColor.rgb*=1.-.3*smoothstep(.0105,.0095,e);`,
+diffuseColor.rgb*=1.-.3*smoothstep(.0105,.0095,e);
+// Water fills the gaps between threads: wet silk is darker and shines. It
+// spreads from patches and runs down.
+soaked=smoothstep(-.14,.14,wet*1.28-.14-.65*mottles(inch*vec2(11.,3.))-.35*mottles(inch*37.));
+diffuseColor.rgb*=1.-.58*soaked;`,
 		0.5,
-		"rumple(vNormalMapUv*.5)",
+		"rumple(vNormalMapUv*.5)" +
+			(pitchM ? `+tug(vNormalMapUv*.5,${pitchM.toFixed(3)})` : ""),
 		0.03,
+		{ wet },
 	);
 /** Half the width of the cloth that shades one point, m. */
 const hollowM = 0.12;

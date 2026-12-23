@@ -3611,3 +3611,27 @@ the rain, broad cloth folds without creases and pull lines, soft flames and a sm
 smoke column, objects without soot, dust or dents, props lit unlike their photograph,
 tidy repeated scenery, and weak contact with the ground. Closest to passing were the
 bag in the gym and the campfire of Elements.
+
+## 2026-12-23 · F102/F104 · Wet cloth, wear and soot, and the seventh comparison
+
+Presentation only. No solver, kernel or committed state changed. The wetness comes from
+the committed `gloss`. The places of patches, creases and wear are drawn.
+
+- Wet silk darkens in patches that spread and run down, then reflects a grey sky from a
+  water film. The first version mirrored the sunny sky picture under rain and showed
+  orange bands. It now takes the brightness of that picture without its colour.
+- Cords pull drawn creases into the hem. The solved mesh is too coarse for them.
+- Reflection fades where cloth turns edge-on. Before, every fold had a pale outline.
+- Splash rings are drawn only on surfaces that are close to level. The solved ring needs
+  a level film, and on hanging silk it looked like white writing.
+- The kettle has soot, runs and ash, logs differ in size, and the bag has scuffs, cracks
+  and dirt. Damp ground shines in patches. Smoke and steam have a second, finer noise.
+
+A seventh AI review of eight fresh frames among eight photographs, before the last three
+corrections above, named 8 of 8 frames, confidence 84 to 97, and 8 of 8 photographs.
+**The goal is not met.** It still saw the folder name and a list of skills, so it was not
+fully blind, and it is not a human reviewer. Its reasons, in order: cloth like a stiff
+sheet with smooth parallel folds and pale lines along them, fire weakly tied to its wood
+and little warm light on the stones, uniform rain that barely changes the scene, uniform
+surfaces, subjects lit unlike their background, and repeated plants. Closest to passing
+were the bag in the gym (84) and the campfire of Elements (87).

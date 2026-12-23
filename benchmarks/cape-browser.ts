@@ -19,6 +19,10 @@ try {
 		});
 		const errors: string[] = [];
 		page.on("pageerror", (e: Error) => errors.push(e.message));
+		// A shader that does not compile only shows here.
+		page.on("console", (m: { type(): string; text(): string }) => {
+			if (m.type() === "error") errors.push(m.text().slice(0, 450));
+		});
 		await page.goto(pathToFileURL(resolve("dist/cloth.html")).href);
 		await page.waitForFunction(
 			() => document.querySelector("#tick")?.textContent?.startsWith("TICK"),
@@ -123,6 +127,10 @@ try {
 			reducedMotion: "reduce",
 		});
 		burst.on("pageerror", (e: Error) => errors.push(e.message));
+		// A shader that does not compile only shows here.
+		burst.on("console", (m: { type(): string; text(): string }) => {
+			if (m.type() === "error") errors.push(m.text().slice(0, 450));
+		});
 		await burst.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
 		await burst.clock.pauseAt(new Date("2026-01-01T00:00:05Z"));
 		// The page opens after its first frame, so a paused clock has to run.

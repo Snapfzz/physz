@@ -130,7 +130,7 @@ fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,.002/broad);
 fade*=.6+1.1*fract(drop.w*571.);
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 if(fade<=0.)gl_Position=vec4(2.);}`,
-		"varying float fade,across_,along_;void main(){gl_FragColor=vec4(vec3(.6,.64,.68),.5*fade*max(0.,1.-across_*across_)*max(0.,along_*(1.-along_))*4.);}",
+		"varying float fade,across_,along_;void main(){gl_FragColor=vec4(vec3(.6,.64,.68),.34*fade*max(0.,1.-across_*across_)*max(0.,along_*(1.-along_))*4.);}",
 	);
 	// A splash: the ring with its thin wall, then a few beads.
 	const life = 0.17,
@@ -145,6 +145,11 @@ vec3 p=along(foot,ground);float range=distance(p,cameraPosition);
 vec3 wide=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));
 at=vec2(position.x*2.,position.y+.5);
 fade=near*step(0.,age)*step(age,${life})*step(level+.002,ground)*smoothstep(.3,.8,range);
+// The solved ring needs a level film: hanging cloth and post sides take the drop in.
+vec2 at_=(foot-middle)/${side}.+.5;float lean=0.;
+for(int i=0;i<4;i++){float turn=float(i)*1.5708;
+lean=max(lean,abs(texture2D(roofs,at_+vec2(cos(turn),sin(turn))*${(1 / 1024).toFixed(7)}).r-ground));}
+fade*=step(lean,${((1.2 * side) / 1024).toFixed(4)});
 float pixel=2.*range/(pixels*projectionMatrix[1][1]);
 grain=pixel;
 p+=wide*at.x*${reach}+vec3(0.,at.y*${reach},0.);
@@ -162,7 +167,7 @@ vec2 p=vec2(at.x,at.y)*${reach};float shine=0.;vec3 now=solved(age);
 float r=now.x,h=min(now.z,.01),old=age/.07;
 float wall=abs(abs(p.x)-r*(1.+18.*p.y));
 // Under a pixel a wall or a bead dims instead of growing.
-float line=max(.0016,.8*grain),thin=.0016/line;
+float line=max(.0016,1.3*grain),thin=.0016/line;
 shine+=.55*thin*smoothstep(line,.25*line,wall)*step(p.y,h)*(1.-smoothstep(.3,.8,old));
 shine+=.5*thin*smoothstep(line,.25*line,abs(p.y))*step(abs(p.x),r)*max(0.,1.-old);
 for(int i=0;i<7;i++){
@@ -171,7 +176,7 @@ float k=seed+float(i)*7.31,size=.0005+.0009*hash(k+1.);
 float part=.3+.5*hash(k+2.);vec3 fly=solved(age/part)*part*part;
 if(fly.z<0.)continue;
 vec2 c=vec2((hash(k)*2.-1.)*fly.y,fly.z);
-float soft=max(size,.5*grain),part_=size/soft;
+float soft=max(size,.9*grain),part_=size/soft;
 shine+=part_*part_*smoothstep(soft*1.6,soft*.5,length((p-c)*vec2(1.,.55)));}
 if(shine<.01)discard;
 gl_FragColor=vec4(vec3(.74,.8,.86),min(1.,shine)*.4*fade);}`,

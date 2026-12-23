@@ -200,7 +200,7 @@ float lean=a.w;a.w=length(vec2(a.w,mouth.w));b.y*=lean*lean/(a.w*a.w);
 vec2 bend=vec2(puff(vec3(.9,-age*.8,.3)),puff(vec3(.1,-age*.8,.5)))-.5;
 c+=bend*a.w*3.*smoothstep(0.,.3,h);
 float r=length(c)/a.w;
-s+=b.y*exp(-r*r)*max(0.,1.+(puff(vec3(c.x*2.6,-age*1.7,c.y*2.6))-.5)*4.5)*smoothstep(${reach.steam},${(reach.steam * 0.6).toFixed(2)},h);}}
+s+=b.y*exp(-r*r)*max(0.,1.+(puff(vec3(c.x*2.6,-age*1.7,c.y*2.6))-.5)*4.5+(puff(vec3(c.x*7.1+.4,-age*4.1,c.y*7.1))-.5)*2.4)*(.35+1.3*puff(vec3(.27,-age*.75,.61)))*smoothstep(${reach.steam},${(reach.steam * 0.6).toFixed(2)},h);}}
 if(s>.001){
 float g=.76,m=dot(d,sun);
 float phase=.0796*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5)+.03;

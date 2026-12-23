@@ -72,3 +72,14 @@ Changes that made rendered things sit in their photographs:
 
 Check outlines at 300% after any screen-space pass: edge pixels are already mixed and
 must be kept as they are.
+
+## 2026-12-23 · A shader that does not compile passes every type check
+
+A variable named `rim` was declared twice in one fragment shader. TypeScript, Biome and
+the build passed, and the silk vanished from three pages. Code blocks given to `extend`
+share one scope with the `finish` of the material. Prevention:
+`valley.ts`, `cape-browser.ts`, `surface.ts` and `visual.ts` now fail on any console
+error, proven with a shader broken on purpose. Run the ones that RB-001 lists for the file.
+
+The sky picture was taken in the sun. Anything that mirrors it sharply under rain shows
+that sun. Under cloud, use its brightness and drop its colour.

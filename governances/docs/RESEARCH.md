@@ -3580,3 +3580,34 @@ Frame times on a quieter host, three alternating runs in the VM: 13.8 to 14.2 ms
 and 16.0 to 16.5 beside the fire, against 13.6 to 14.2 and 15.7 to 16.7 for the page
 before this change. The page before the finer silk took 14.4 to 14.8 and 17.1 to 17.3
 earlier the same day, so the finer sheet did not make the page slower there.
+
+## 2026-12-23 · F102/F104/F106 · Light through silk, a lens, and the sixth comparison
+
+Presentation only. No solver, kernel or committed state changed.
+
+- Silk takes sun and sky light from its far side, with the shadow of what stands in
+  front of it. A worn, closed garment takes no sky light from inside. Folds are shaded
+  by how far a point lies behind the mean of the 24 cm of cloth around it.
+- [The lens](../../packages/playground/film.ts) focuses on the subject. Its blur is the
+  thin-lens circle of an 18 mm aperture, a 50 mm lens at f/2.8, from the drawn depth.
+  Blur stops at 12 pixels, and a sharp outline keeps its own pixel.
+- Far conifers use their filtered outline as coverage. Young trees close the edge of the
+  wood, and height follows a slow noise.
+- Rain streaks vary in length, light and lens blur, and one drop in 25 is drawn instead
+  of one in 50. Fixed on the way: a negative alpha outlined every streak in black.
+- Puddles mirrored the sky twice, from the lake's mirror and from the environment map,
+  and looked like ice. The second one is removed.
+
+Checks: valley at 30, 60 and 120 fps matched the headless frames with the lens on,
+valley-rain, surface and visual passed. Frame time in the VM, alternating with the page
+before this change on a loaded host: 18.1 to 19.4 ms wide and 19.4 to 21.3 beside the
+fire, against 17.3 to 21.3 and 19.5 to 20.6.
+
+A sixth AI review of eight fresh frames among the same eight photographs named 8 of 8
+frames, confidence 90 to 99, and 8 of 8 photographs. **The goal is not met.** It was not
+blind: the reviewer reports that project notes in its context led it to expect these
+subjects. It is not a human reviewer. Its reasons, in order: surfaces hardly respond to
+the rain, broad cloth folds without creases and pull lines, soft flames and a smooth
+smoke column, objects without soot, dust or dents, props lit unlike their photograph,
+tidy repeated scenery, and weak contact with the ground. Closest to passing were the
+bag in the gym and the campfire of Elements.

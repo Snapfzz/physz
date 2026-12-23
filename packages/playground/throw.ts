@@ -30,7 +30,8 @@ const scene = new T.Scene(),
 camera.layers.enable(1);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
-const film = develop(renderer, scene, camera);
+const target = new T.Vector3();
+const film = develop(renderer, scene, camera, 1.3, target);
 const [scans, day, tufts, blades] = await Promise.all([
 	loadScans({
 		grass: scan.grass,
@@ -301,8 +302,7 @@ viewButton.onclick = () => {
 	viewButton.textContent = "Camera: " + ["follow", "landing", "overview"][view];
 	place(stone.position.x, stone.position.y);
 };
-const cameraPoint = new T.Vector3(),
-	target = new T.Vector3();
+const cameraPoint = new T.Vector3();
 function place(x: number, y: number) {
 	stone.position.set(x, y, 0);
 	shade(x);

@@ -37,8 +37,15 @@ const vessel = pot(land.scans, land.iron);
 scene.add(vessel.group);
 land.lake.position.y = shoreM;
 land.splashes.render(renderer, camera, shoreM, 0);
-const film = develop(renderer, scene, camera, 1.3, land.fire.gas);
 const controls = new OrbitControls(camera, canvas);
+const film = develop(
+	renderer,
+	scene,
+	camera,
+	1.3,
+	controls.target,
+	land.fire.gas,
+);
 controls.enablePan = false;
 controls.minDistance = 0.7;
 controls.maxDistance = 5;

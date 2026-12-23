@@ -5,19 +5,49 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
-// Flames and steam are drawn after everything solid, over its picture and depth.
-class Gas extends Pass {
+/** Aperture of a 50 mm lens at f/2.8, m. */
+const apertureM = 0.018;
+
+// A lens in focus on the subject. Flames and steam are drawn after everything
+// solid, over its picture and depth.
+class Lens extends Pass {
 	private readonly copy = new FullScreenQuad(
 		new T.ShaderMaterial({
-			uniforms: { picture: { value: null }, gas: { value: null } },
+			uniforms: {
+				picture: { value: null },
+				depth: { value: null },
+				gas: { value: null },
+				range: { value: new T.Vector2() },
+				focus: { value: 1 },
+				blur: { value: 0 },
+			},
 			vertexShader:
 				"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
-			fragmentShader:
-				// Four taps between the pixels average three by three marched depths.
-				`uniform sampler2D picture,gas;varying vec2 at;void main(){
+			fragmentShader: `uniform sampler2D picture,gas;uniform highp sampler2D depth;uniform vec2 range;uniform float focus,blur;varying vec2 at;
+// One over the distance, and the radius in pixels that a point there spreads to.
+float nearness(vec2 p){return (range.y-(range.y-range.x)*texture2D(depth,p).r)/(range.x*range.y);}
+float spread(float v){return min(12.,blur*abs(v-focus));}
+void main(){
+vec2 px=1./vec2(textureSize(picture,0));
+float here=nearness(at),own=spread(here),reach=own;
+// Something closer that is out of focus spreads over this pixel too.
+for(int i=0;i<4;i++){float v=nearness(at+px*7.*vec2(i<2?1.:-1.,i%2==0?1.:-1.));if(v>here*1.1)reach=max(reach,spread(v));}
+// A pixel on the outline of something sharp already mixes both sides.
+for(int i=0;i<4;i++){float v=nearness(at+px*(i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.)));if(v>here*1.1&&spread(v)<.6)own=reach=0.;}
+float least=max(own,.6),total=1./(least*least);
+vec3 seen=texture2D(picture,at).rgb*total;
+if(reach>.6)for(int i=0;i<28;i++){
+float away=reach*sqrt((float(i)+.5)/28.),a=2.39996*float(i);
+vec2 p=at+px*away*vec2(cos(a),sin(a));
+float v=nearness(p),wide=spread(v);
+if(v<here)wide=min(wide,own);
+wide=max(wide,.6);
+float w=clamp(wide-away+1.,0.,1.)/(wide*wide);
+seen+=w*texture2D(picture,p).rgb;total+=w;}
+// Four taps between the pixels average three by three marched depths.
 vec2 e=.5/vec2(textureSize(gas,0)),f=vec2(e.x,-e.y);
 vec4 g=.25*(texture2D(gas,at+e)+texture2D(gas,at-e)+texture2D(gas,at+f)+texture2D(gas,at-f));
-gl_FragColor=vec4(texture2D(picture,at).rgb*(1.-g.a)+g.rgb,1.);}`,
+gl_FragColor=vec4(seen/total*(1.-g.a)+g.rgb,1.);}`,
 			depthTest: false,
 			depthWrite: false,
 		}),
@@ -26,33 +56,44 @@ gl_FragColor=vec4(texture2D(picture,at).rgb*(1.-g.a)+g.rgb,1.);}`,
 		type: T.HalfFloatType,
 		depthBuffer: false,
 	});
+	private readonly place = new T.Vector3();
 	constructor(
-		private readonly cloud: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
-		private readonly camera: T.Camera,
+		private readonly camera: T.PerspectiveCamera,
+		private readonly subject: T.Vector3,
+		private readonly cloud?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
 	) {
 		super();
 	}
 	setSize(width: number, height: number) {
-		this.layer.setSize(width, height);
+		if (this.cloud) this.layer.setSize(width, height);
 	}
 	render(
 		renderer: T.WebGLRenderer,
 		into: T.WebGLRenderTarget,
 		from: T.WebGLRenderTarget,
 	) {
-		const { picture, gas } = (this.copy.material as T.ShaderMaterial).uniforms;
-		picture.value = from.texture;
-		gas.value = this.layer.texture;
-		this.cloud.material.uniforms.behind.value = from.depthTexture;
-		this.cloud.material.uniforms.screen.value.set(from.width, from.height);
+		const { uniforms } = this.copy.material as T.ShaderMaterial;
+		const { camera, cloud, layer } = this;
+		uniforms.picture.value = from.texture;
+		uniforms.depth.value = from.depthTexture;
+		uniforms.gas.value = layer.texture;
+		uniforms.range.value.set(camera.near, camera.far);
+		this.place.copy(this.subject).applyMatrix4(camera.matrixWorldInverse);
+		uniforms.focus.value = 1 / Math.max(0.3, -this.place.z);
+		uniforms.blur.value =
+			(apertureM * camera.projectionMatrix.elements[5] * from.height) / 4;
 		const { autoClear } = renderer;
 		const alpha = renderer.getClearAlpha();
-		renderer.setRenderTarget(this.layer);
+		renderer.setRenderTarget(layer);
 		renderer.setClearAlpha(0);
 		renderer.clear();
 		renderer.setClearAlpha(alpha);
 		renderer.autoClear = false;
-		if (this.cloud.visible) renderer.render(this.cloud, this.camera);
+		if (cloud?.visible) {
+			cloud.material.uniforms.behind.value = from.depthTexture;
+			cloud.material.uniforms.screen.value.set(from.width, from.height);
+			renderer.render(cloud, camera);
+		}
 		renderer.setRenderTarget(into);
 		this.copy.render(renderer);
 		renderer.autoClear = autoClear;
@@ -63,8 +104,10 @@ gl_FragColor=vec4(texture2D(picture,at).rgb*(1.-g.a)+g.rgb,1.);}`,
 export function develop(
 	renderer: T.WebGLRenderer,
 	scene: T.Scene,
-	camera: T.Camera,
+	camera: T.PerspectiveCamera,
 	exposure = 1.3,
+	/** The lens keeps this point sharp. */
+	subject = new T.Vector3(),
 	gas?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
 ) {
 	renderer.toneMapping = T.AgXToneMapping;
@@ -74,11 +117,11 @@ export function develop(
 		new T.WebGLRenderTarget(1, 1, {
 			type: T.HalfFloatType,
 			samples: 4,
-			depthTexture: gas ? new T.DepthTexture(1, 1, T.UnsignedIntType) : null,
+			depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
 		}),
 	);
 	composer.addPass(new RenderPass(scene, camera));
-	if (gas) composer.addPass(new Gas(gas, camera));
+	composer.addPass(new Lens(camera, subject, gas));
 	composer.addPass(new UnrealBloomPass(new T.Vector2(), 0.09, 0.55, 1.6));
 	const print = new ShaderPass({
 		uniforms: { tDiffuse: { value: null }, grain: { value: 0 } },

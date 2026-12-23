@@ -541,18 +541,20 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			// Clearings keep the wood from reading as a wall.
 			const open = noise.noise(x * 0.045, z * 0.045, 11);
 			if (open < -0.62 + 0.25 * rand() || (r < 34 && rand() < 0.7)) continue;
-			if (rand() < (d > -5 ? 0.55 : 0.25))
-				plant(x, z, saplings, 0.45 + 0.85 * rand());
-			else plant(x, z, firs, 0.55 + 0.6 * rand());
+			// Trees of one age stand together. Young ones close the edge of the wood.
+			const age = 0.5 + 0.7 * noise.noise(x * 0.035, z * 0.035, 23);
+			if (rand() < (d > -7 ? 0.68 : 0.3))
+				plant(x, z, saplings, 0.4 + 1.1 * rand() ** 1.4);
+			else plant(x, z, firs, 0.42 + 0.5 * age + 0.42 * rand() ** 2);
 		}
 		// Low growth along the banks and the wood's edge.
-		for (let i = 0, placed = 0; placed < 4200 && i < 90000; i++) {
+		for (let i = 0, placed = 0; placed < 5200 && i < 90000; i++) {
 			const x = rand() * 170 - 85,
 				z = rand() * 150 - 105,
 				d = basin(x, z);
 			if (d > -1.2 || Math.hypot(x, z) < 17) continue;
 			if (noise.noise(x * 0.11, z * 0.11, 17) < -0.25 + 0.4 * rand()) continue;
-			plant(x, z, saplings, 0.06 + 0.26 * rand() ** 2);
+			plant(x, z, saplings, 0.07 + 0.36 * rand() ** 2);
 			placed++;
 		}
 		const mesh = conifers(scans.conifers, shared, spots, height, rand);

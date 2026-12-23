@@ -56,7 +56,7 @@ export function wornBag(
 				`${finish}
 // Waxed hide darkens a little and shines where water runs down it.
 float runs=wet*mix(.35,1.,smoothstep(.4,.62,mottles(vec2(atan(local.z,local.x)*9.,local.y*1.3))));
-diffuseColor.rgb*=1.-.35*runs;roughnessFactor=mix(roughnessFactor,.16,.8*runs);`,
+diffuseColor.rgb*=1.-.3*wet-.3*runs;roughnessFactor=mix(roughnessFactor,.16,.8*runs);`,
 				{ wet },
 				2,
 			),

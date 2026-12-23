@@ -55,3 +55,20 @@ zero loss.
 After any change to a marched or dithered effect, look at it at 300% in rain, in wind
 and in calm. The flame lattice passed a look at normal size and went live. A feature
 as thin as one step needs its mean along the step, not more steps.
+
+## 2026-12-23 · Light and lens before more detail
+
+Changes that made rendered things sit in their photographs:
+
+- Everything equally sharp looks pasted on. A lens with the aperture of a real one
+  (18 mm, focused on the subject) ties a rendered object to a photographed room.
+- Thin cloth takes sky light from both sides. A worn, closed garment does not.
+- Overcast light is flat, so folds need shading from their own hollows.
+- Far leaves: use the filtered outline as coverage. A hard cut turns twigs into blobs.
+- Wet ground mirrored the sky twice, once from the lake's mirror pass and once from the
+  environment map. Puddles looked like ice. Count each light once.
+- With multisampling a varying runs past the edge of its triangle. `1-x*x` then turns
+  negative, and a negative alpha draws black outlines. Clamp it.
+
+Check outlines at 300% after any screen-space pass: edge pixels are already mixed and
+must be kept as they are.

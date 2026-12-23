@@ -3635,3 +3635,27 @@ sheet with smooth parallel folds and pale lines along them, fire weakly tied to 
 and little warm light on the stones, uniform rain that barely changes the scene, uniform
 surfaces, subjects lit unlike their background, and repeated plants. Closest to passing
 were the bag in the gym (84) and the campfire of Elements (87).
+
+## 2026-12-23 · F102/F104 · Shadows as fine as the folds, and firewood that burns down
+
+Presentation only. No solver, kernel or committed state changed.
+
+- Question: is the stiff look of the silk its physics or its picture? The same solved
+  sheet was drawn with shadow texels of 8 mm and of 2 mm. At 8 mm the shadow of a fold
+  broke into dots and its edge blurred. At 2 mm the same folds read as thin cloth. The
+  camp now has its own map of 2 mm, and the wide one is drawn every other frame.
+- The silk is drawn three times finer than it is solved, through the solved points,
+  instead of twice. Its folds no longer throw dashed shadows.
+- Drawn wrinkles no longer mirror a sun that stands behind the cloth.
+- Logs were cones with sawn ends. They are now bent, knotted and burnt to a point, with
+  thin sticks between them and burnt stubs in the bed. Their shapes are drawn.
+- The lamp of the fire stands for flames 20 cm wide. As a point it burnt out the log
+  tips beside it. It was not made brighter: scaling a candle, about 12 lm from 80 W, to
+  this fire gives a few thousand lux on the stones, against about 100,000 from the sun.
+
+Cost: the fastest of eight runs, each the 20th percentile of 300 frames in the VM, went
+from 19.3 to 21.0 ms in the wide view and from 20.0 to 27.5 ms beside the fire. **That is
+37% slower beside the fire, and its cause is not found.** A later run that removed one
+part at a time was useless, because the host was busy: one build gave 31 to 102 ms.
+
+No blind review has judged these changes. **The goal is not met.**

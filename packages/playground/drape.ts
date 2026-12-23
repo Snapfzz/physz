@@ -107,7 +107,7 @@ export function drape(
 	/** Shape in which no thread is squeezed. */
 	rest: readonly number[][] = [],
 ) {
-	const fine = closed ? 3 : spacingM < 0.05 ? 2 : 6;
+	const fine = closed ? 3 : spacingM < 0.05 ? 3 : 6;
 	const down = weights(rows, fine);
 	const group = new T.Group();
 	let first = 0;

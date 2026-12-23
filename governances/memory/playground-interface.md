@@ -7,8 +7,8 @@ Applies to [pages.tsx](../../packages/playground/pages.tsx),
 [chrome.ts](../../packages/playground/chrome.ts).
 
 - Every control, panel, table and dialog on snapfzz.com is a Goozz UI component,
-  material `business` (owner decision, 2026-12-23). Palette `lantern` covers the
-  playground, the site bar and dark bands, `village` the product pages. Take
+  material `business` (owner decision, 2026-12-23). Palette `black` covers the
+  playground, the site bar and dark bands, `white` the product pages (owner, same day). Take
   colours, radii and type from `--gz-*`. Put resets in `@layer base`, otherwise
   they override the Goozz layers.
 - `pages.tsx` holds the six pages as TSX. `build.tsx` renders them to static HTML,

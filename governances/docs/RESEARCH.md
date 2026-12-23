@@ -3510,3 +3510,9 @@ distance. Tried after the review and rejected by eye: the drawn relief 2.6 and 3
 times stronger, with a tighter highlight. Its pressed folds turned into a grid and
 the silk into leather. The broad folds come from the 40 mm cells, so the next step
 is the cloth itself, then the flames.
+
+Changed since, presentation only and not judged again: flames are thin folded sheets
+that part into tongues and fade at the kettle wall, the march takes short steps only
+inside the flames, hearth stones are dug in, charcoal and ash lie between them, and
+soot climbs the kettle. The gas column still comes from `flame`. Frame times were
+taken while other work loaded the host and differ by less than their spread.

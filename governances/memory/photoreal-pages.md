@@ -23,3 +23,17 @@ Applies to [surfaces.ts](../../packages/playground/surfaces.ts),
 - One zero normal becomes a black pixel through bloom. Guard `normalize`.
 
 See [ADR-007](../adrs/ADR-007-photorealistic-applications.md) for the goal.
+
+## 2026-12-23 · Judge fresh frames, and light them like a camera
+
+A blind review was fed four browser captures from the day before. Its sharpest
+remark was about a glove that no longer existed. Prevention: capture every frame of
+a review in the same run that builds it, and check the file times.
+
+A fire that lights the lawn at noon looks wrong at once. Compare a drawn lamp with
+the sun in lux before choosing its strength, and let the exposure follow the light.
+
+In Godot one `ALPHA` in a shader makes every material with it see-through, even
+where the branch is never taken. Logs and coals then lose depth, order and their
+place in the depth texture: the coals were there in one run and gone in the next.
+Keep the fading part in its own shader, as `ash.gdshader` does.

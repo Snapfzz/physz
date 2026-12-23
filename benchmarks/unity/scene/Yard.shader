@@ -84,6 +84,7 @@ Shader "Yard/Solid" {
 			o.uv.xy = lerp(rect.xy, rect.zw, float2(o.local.x + .5, 1. - o.local.y));
 			o.blend.a = sign(rect.z - rect.x);
 			o.normal = toward;
+			o.upright = size.y;
 		#else
 			o.at = flip(TransformObjectToWorld(i.place));
 			o.normal = flip(TransformObjectToWorldNormal(i.normal));
@@ -102,7 +103,7 @@ Shader "Yard/Solid" {
 		#elif defined(EMBER)
 			// The bed fades into the turf before it ends.
 			float2 p = i.at.xz - _Bed.xz;
-			return _Flat > .5 ? smoothstep(.52, .3, length(p) + .12 * (mottles(p * 9.) - .5)) : 1.;
+			return _Flat > .5 && _Flat < 1.5 ? smoothstep(.52, .3, length(p) + .12 * (mottles(p * 9.) - .5)) : 1.;
 		#else
 			return 1.;
 		#endif
@@ -171,49 +172,62 @@ Shader "Yard/Solid" {
 				s.spec = .3;
 				s.normal = bend(s.normal, i.at, i.uv.xy, d.xy * 2. - 1.);
 			}
-			// Charred bark, or an ash bed when flat, with small coals near the fire.
+			// Charred bark, an ash bed (1) or the charcoal on it (2).
 			void ember(Pixel i, inout Look s) {
-				float3 p = i.at - _Bed;
-				bool end = abs(i.upright.y) > .9;
-				float2 skin = _Flat > .5 ? p.xz : end ? i.local.xz : float2(atan2(i.local.x, i.local.z) * .035, i.local.y);
-				float r = length(p.xz) + .12 * (mottles(p.xz * (_Flat > .5 ? 9. : 14.)) - .5);
-				float coal = _Heat * smoothstep(.5, .78, .6 * mottles(skin * 45.) + .4 * mottles(skin * 110.) - .16 * (1. - _Heat));
-				float3 c = float3(.012, .011, .01) + .05 * smoothstep(.55, .8, mottles(skin * 60. + 7.));
-				if (_Flat < .5) {
+				float3 p = i.at - _Bed, c, up = s.normal;
+				float near = length(p.xz), beat = .8 + .2 * sin(_Now * 4. + p.x * 40. + p.z * 60.), coal = 0.;
+				if (_Flat > 1.5) {
+					float grain = mottles(p.xz * 90. + p.y * 70.);
+					c = lerp(.01, float3(.07, .066, .062), smoothstep(.55, .95, up.y * .6 + grain * .5));
+					// Neighbours keep the heat in at the sides and below.
+					coal = 2.2 * (1. - smoothstep(.03, .3, near)) * smoothstep(.55, -.35, up.y) * smoothstep(.35, .7, grain);
+				} else if (_Flat > .5) {
+					c = lerp(.012, float3(.07, .066, .062), pow(mottles(p.xz * 31.), 2.2));
+				} else {
+					bool end = abs(i.upright.y) > .9;
+					float2 skin = end ? i.local.xz : float2(atan2(i.local.x, i.local.z) * .035, i.local.y);
 					float2 uv = end ? i.local.xz * 1.8 : float2(i.uv.x, i.local.y) * float2(.5, 1.8);
-					c = lerp(PICTURE(_Map, sampler_Map, uv).rgb * float3(.79, .72, .64), c, smoothstep(.46, .2, r));
+					// The faces turned to the other logs and to the bed keep their heat.
+					float kept = smoothstep(-.05, .85, dot(up, normalize(float3(0., .02, 0.) - p)));
+					float seam = 1. - abs(2. * mottles(skin * float2(52., 34.)) - 1.);
+					coal = (1. - smoothstep(.04, .26, near)) * (smoothstep(.9, .995, seam) * (.03 + kept) * mottles(skin * 24. + 5.) + kept * kept * smoothstep(.3, .75, mottles(skin * 18. + 3.)));
+					c = float3(.013, .012, .012) * (.6 + .8 * mottles(skin * float2(40., 16.))) + .08 * smoothstep(.62, .85, mottles(skin * 60. + 7.)) * smoothstep(.3, .7, mottles(skin * 13.));
+					c = lerp(PICTURE(_Map, sampler_Map, uv).rgb * float3(.79, .72, .64), c, smoothstep(.5, .3, near + .12 * (mottles(p.xz * 14.) - .5)));
 					s.normal = bend(s.normal, i.at, uv, PICTURE(_Detail, sampler_Map, uv).xy * 2. - 1.);
 				}
 				s.albedo = c * lerp(1., .5, _Wet);
 				s.rough = lerp(.95, .45, _Wet);
-				s.glow = float3(1., .17, .02) * (1. - smoothstep(.02, .32, length(p.xz))) * coal * 7. * (.8 + .2 * sin(_Now * 5. + p.x * 30.));
+				s.glow = float3(1., .13, .012) * coal * _Heat * 4. * beat;
 			}
 			// Scans blended by the vertex colour: grass, dirt, pebbles, sand.
 			void ground(Pixel i, inout Look s) {
 				float3 at = i.at, view = eye() - at, land = 0., c, d;
 				float foot = .001 * dot(view, view) / max(.3, abs(view.y));
 				float4 sum = 0., blend = i.blend;
-				if (blend.r > .01) {
+				// Turf ends in ragged tufts, not in a soft gradient.
+				float ragged = mottles(at.xz * 7. + 2.), turf = smoothstep(.15 + .6 * ragged, .35 + .6 * ragged, blend.r * 1.05);
+				float4 edge = float4(turf, blend.gba * (1. - turf) / max(1. - blend.r, 1e-4));
+				if (edge.r > .01) {
 					scan(_Map, _Detail, at.xz / 2.2, c, d);
 					c = lerp(dot(c, float3(.3, .6, .1)), c, .8) * float3(.4, .52, .24);
 					float dry = mottles(at.xz * .23 + 4.);
 					float bush = lerp(mottles(at.xz * 1.1 + 2.), .5, smoothstep(.08, .45, foot));
 					float3 tuft = lerp(float3(.6, .66, .56), lerp(1., float3(1.24, 1.04, .95), smoothstep(.45, .7, dry)), smoothstep(.3, .62, bush));
 					c *= lerp(1., tuft, smoothstep(9., 30., length(at.xz)));
-					pile(blend.r, c, d, sum, land);
+					pile(edge.r, c, d, sum, land);
 				}
-				if (blend.g > .01) {
+				if (edge.g > .01) {
 					scan(_DirtC, _DirtD, at.xz / 2.3, c, d);
-					pile(blend.g, c, d, sum, land);
+					pile(edge.g, c, d, sum, land);
 				}
-				if (blend.b > .01) {
+				if (edge.b > .01) {
 					scan(_PebblesC, _PebblesD, at.xz / 1.5, c, d);
-					pile(blend.b, c * .78, d, sum, land);
+					pile(edge.b, c * .78, d, sum, land);
 				}
-				if (blend.a > .01) {
+				if (edge.a > .01) {
 					scan(_SandC, _SandD, at.xz / 1.3, c, d);
 					c = lerp(dot(c, float3(.3, .6, .1)), c, .62) * float3(1.12, 1.2, .98);
-					pile(blend.a, c, d, sum, land);
+					pile(edge.a, c, d, sum, land);
 				}
 				c = sum.rgb / max(sum.a, 1e-5);
 				land /= max(sum.a, 1e-5);
@@ -221,11 +235,12 @@ Shader "Yard/Solid" {
 				c *= lerp(.8, 1.1, mottles(at.xz * .043 + 9.));
 				float2 cell = (at.xz - _PlotRect.xy) / _PlotRect.zw, inner = min(cell, 1. - cell) * _PlotRect.zw;
 				float2 wet = lerp(_Soak, SAMPLE_TEXTURE2D_LOD(_Plot, sampler_linear_clamp, cell, 0.).rg, smoothstep(0., .12, min(inner.x, inner.y)));
-				float low = 1. - smoothstep(.1, .5, dot(c, .33)) * .6 - mottles(at.xz * 2.7) * .5;
+				// Standing water fills the lowest ground first, up to the share PhysZ gives.
+				float low = clamp(.65 * mottles(at.xz * 1.1 + 3.) + .35 * mottles(at.xz * 4.3) - .25 * smoothstep(.1, .5, dot(c, .33)) - .12, 0., .5) * 2.;
 				float shore = smoothstep(.09, .0, at.y - _Level - .03 * mottle(at.xz * 3.));
 				float damp = max(wet.x, shore);
 				// Turf, sand and the pebble slope let the water through.
-				float film = smoothstep(.35, .95, wet.y * .9 + low * .35) * (1. - .9 * max(blend.r, max(blend.a, blend.b)));
+				float film = smoothstep(1.02 - wet.y, 1.3 - wet.y, low + .02) * (1. - .9 * max(blend.r, max(blend.a, blend.b)));
 				s.albedo = c * lerp(1., .4, damp) * lerp(1., .6, film);
 				s.rough = at.y < _Level ? 1. : lerp(lerp(.88 + .12 * land.b, .42, .7 * damp), .03, film);
 				float3 up = normalize(s.normal + float3(land.x, 0., -land.y) * 1.15 * (1. - film));
@@ -264,7 +279,11 @@ Shader "Yard/Solid" {
 				float2 m = PICTURE(_Detail, sampler_Map, i.uv.xy).xy * 2. - 1.;
 				m.x *= i.blend.a;
 				float3 face = normalize(i.normal);
-				s.albedo = PICTURE(_Map, sampler_Map, i.uv.xy).rgb * .7 * i.blend.rgb;
+				// A blurred outline tells how deep a needle lies in the crown and in the wood.
+				float deep = smoothstep(.25, .95, SAMPLE_TEXTURE2D_LOD(_Detail, sampler_Map, i.uv.xy, 5.5).b), low = 1. - smoothstep(1., 9., i.local.y * i.upright.x);
+				s.albedo = PICTURE(_Map, sampler_Map, i.uv.xy).rgb * .7 * i.blend.rgb * lerp(1.45, .42, max(deep, .75 * low));
+				// Thin sprays at the rim let the low sun through.
+				s.back = s.albedo * (1. - deep) * (1. - low);
 				s.rough = .85;
 				s.normal = normalize(float3(face.z, 0., -face.x) * m.x + float3(0., m.y, 0.) + face * sqrt(max(.04, 1. - dot(m, m))));
 				#endif

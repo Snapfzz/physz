@@ -82,6 +82,10 @@ export function campfire(sun: T.Vector3, sunlight: T.Color) {
 		high: { value: new T.Vector3() },
 		sun: { value: sun },
 		sunlight: { value: sunlight },
+		// Depth of the solid picture and its size in pixels, from the film.
+		behind: { value: null as T.DepthTexture | null },
+		screen: { value: new T.Vector2(1, 1) },
+		unproject: { value: new T.Matrix4() },
 	};
 	const mesh = new T.Mesh(
 		new T.BoxGeometry(1, 1, 1),
@@ -98,7 +102,7 @@ export function campfire(sun: T.Vector3, sunlight: T.Color) {
 			fragmentShader: /* glsl */ `
 precision highp sampler3D;
 in vec3 at;out vec4 result;
-uniform sampler3D cloud;uniform sampler2D column;
+uniform sampler3D cloud;uniform sampler2D column;uniform highp sampler2D behind;uniform vec2 screen;uniform mat4 unproject;
 uniform vec3 soots[8];uniform float time,air,tip,puffs;uniform vec2 steaming,wind;const vec4 hearth=vec4(0.,.14,0.,${(0.7 * bedRadiusM).toFixed(3)});uniform vec4 mouth;uniform vec3 vessel;uniform vec3 low,high,sun,sunlight;
 float puff(vec3 p){return texture(cloud,p).r;}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -109,19 +113,21 @@ vec2 aside(vec2 p,float h,vec4 a,vec4 b){
 vec2 d=p-a.xy;float u=length(wind);
 if(u>.01){vec2 w=wind/u;d+=w*dot(d,w)*(b.z/length(vec2(b.z,u))-1.)*clamp(h/(2.*a.w),0.,1.);}
 return d;}
-// Entry distance into the kettle or pot, the only solid the flames wrap around.
-float kettle(vec3 o,vec3 d){
-if(vessel.y==0.)return 1e9;
-vec3 s=vessel.yzy;o=(o-vec3(0.,vessel.x,0.))/s;d/=s;
-float a=dot(d,d),b=dot(o,d),k=b*b-a*(dot(o,o)-1.);
-return k<0.||-b-sqrt(k)<0.?1e9:(-b-sqrt(k))/a;}
+// The vessel pushes the gas aside: a ring keeps the area it had before.
+vec2 around(vec2 c,vec2 p,float y){
+if(vessel.y==0.)return c;
+float up=(y-vessel.x)/vessel.z,wide=up<-1.?0.:vessel.y*sqrt(max(0.,1.-up*up));
+// Close under it the gas already turns outwards.
+float turn=smoothstep(-1.9,-1.,up);wide=max(wide,vessel.y*.8*turn*turn*step(up,0.));
+float r=dot(p,p);return r<=wide*wide?vec2(9.):c*sqrt(1.-wide*wide/max(r,1e-5));}
 // Glow of soot from its coolest to its hottest sheet, solved by PhysZ.
 // A camera's green pixels also see some red, which turns the glow yellow.
-vec3 glow(float hot){int i=int(min(hot*7.,6.));vec3 c=mix(soots[i],soots[i+1],hot*7.-float(i));return vec3(c.r,c.g*1.35+.09*c.r,c.b+.02*c.g);}
+vec3 glow(float hot){int i=int(min(hot*7.,6.));vec3 c=mix(soots[i],soots[i+1],hot*7.-float(i));return vec3(c.r,c.g*1.22+.035*c.r,c.b+.02*c.g);}
 void main(){
 vec3 o=cameraPosition,d=normalize(at-o);
+vec4 solid=unproject*vec4(vec3(gl_FragCoord.xy/screen,texture(behind,gl_FragCoord.xy/screen).r)*2.-1.,1.);
 vec3 a0=(low-o)/d,b0=(high-o)/d,lo=min(a0,b0),hi=max(a0,b0);
-float t0=max(0.,max(lo.x,max(lo.y,lo.z))),t1=min(min(hi.x,min(hi.y,hi.z)),kettle(o,d));
+float t0=max(0.,max(lo.x,max(lo.y,lo.z))),t1=min(min(hi.x,min(hi.y,hi.z)),length(solid.xyz/solid.w));
 if(t1<=t0)discard;
 // Wind stretches the box. Find the part of the ray that meets gas first.
 float from=1e9,to=-1.,wide=(t1-t0)/40.;
@@ -145,22 +151,24 @@ vec4 a=gas(max(h,0.)/${reach.fire}.,0.),b=gas(max(h,0.)/${reach.fire}.,1.);
 // Eddies ride with the gas: they keep their place in time since release.
 // Below the first solved height the gas is still rising through the logs.
 float y=h/tip,age=time-a.z-min(h,0.)*2.,beat=sin(6.2832*puffs*age);
-vec2 c=aside(p.xz,h,a,b);
+vec2 c=around(aside(p.xz,h,a,b),p.xz,p.y);
 vec2 bend=vec2(puff(vec3(.2+c.x*.6,-age*.9,.7)),puff(vec3(.6,-age*.9,.1+c.y*.6)))-.5;
 c+=bend*a.w*3.2*clamp(y,0.,1.4);
 float r=length(c)/(a.w*(1.+.2*beat*smoothstep(.1,.7,y)));
 if(r<2.6){
 float body=exp(-r*r);
-float eddy=puff(vec3(c.x*3.6,-age*1.9,c.y*3.6))*.55+puff(vec3(c.x*8.3+.3,-age*3.7,c.y*8.3))*.3+puff(vec3(c.x*19.,-age*7.3,c.y*19.+.6))*.15;
+float eddy=puff(vec3(c.x*3.6,-age*2.3,c.y*3.6))*.5+puff(vec3(c.x*8.3+.3,-age*4.4,c.y*8.3))*.33+puff(vec3(c.x*19.,-age*8.,c.y*19.+.6))*.17;
+// Wood feeds the fire where its surface burns, so it starts as separate tongues.
+float tongue=puff(vec3(c.x*4.3+.1,-age*.55,c.y*4.3+.8))-.5;
 // McCaffrey's flame always burns where the mean gas is 850 °C above the air and
 // is gone where it is 320 °C above. In between it burns part of the time.
 float share=body*(b.x-air)/1000.;
 // A pot in the way of the column stops the flames at its base.
 share*=mix(1.,vessel.y==0.?1.:smoothstep(.1,.3,length(gas((.7-${bedM})/${reach.fire}.,0.).xy)),smoothstep(.66,.74,p.y));
-float lit=2.*(share-.55)+(eddy-.5)*3.6+.16*beat*min(y,1.)-2.*smoothstep(.25,.05,share);
+float lit=1.9*(share-.6)-2.2*max(0.,y-.75)+(eddy-.5)*3.6+tongue*(4.2+2.*min(y,1.))+.16*beat*min(y,1.)-2.*smoothstep(.25,.05,share);
 // Soot burns in thin sheets around the fuel gas, so the core is partly hollow.
-float soot=smoothstep(-.05,.14,lit)*mix(1.,.22,smoothstep(.2,.8,lit))*smoothstep(-.16,.02,h);
-if(soot>0.){light+=T*glow(smoothstep(0.,.6,lit))*soot*dt*FLAME;T*=exp(-soot*dt*2.5);}
+float soot=smoothstep(-.02,.09,lit)*mix(1.,.45,smoothstep(.1,.6,lit))*smoothstep(-.17,-.05,h);
+if(soot>0.){light+=T*glow(smoothstep(0.,.85,lit)*.95+.05)*(.3+2.4*smoothstep(.05,.8,lit))*soot*dt*FLAME;T*=exp(-soot*dt*4.);}
 s=b.y*body*max(0.,1.+(eddy-.5)*4.)*(1.-soot)*smoothstep(.5,1.1,y);}}
 for(int j=0;j<2;j++){
 vec4 mouth=j==0?mouth:hearth;h=p.y-mouth.y;
@@ -182,11 +190,14 @@ light+=T*(1.-exp(-s*dt))*(sunlight*phase+vec3(.34,.42,.52));
 T*=exp(-s*dt);}
 if(T<.02)break;}
 result=vec4(light,1.-T);
-}`.replace("FLAME", "13."),
+}`.replace("FLAME", "11."),
 		}),
 	);
-	mesh.renderOrder = 3;
 	mesh.frustumCulled = false;
+	mesh.onBeforeRender = (_, __, camera) => {
+		// View space keeps distances, so a point need not be moved to the world.
+		uniforms.unproject.value.copy(camera.projectionMatrixInverse);
+	};
 	const light = new T.PointLight(0xffa35c, 0, 6);
 	light.position.y = 0.42;
 	// Committed simulation time drives every sprite, so replay repeats the picture.
@@ -206,8 +217,10 @@ result=vec4(light,1.-T);
 	sparks.frustumCulled = false;
 	const pose = new T.Object3D();
 	const group = new T.Group();
-	group.add(mesh, light, sparks);
+	group.add(light, sparks);
 	return {
+		/** Drawn by the film after the solid picture, not by the scene. */
+		gas: mesh,
 		group,
 		uniforms,
 		/** An open vessel of this radius steams at y, or 0 for the kettle's spout. */
@@ -265,7 +278,7 @@ result=vec4(light,1.-T);
 				fire.releasedW > 0 || vapour.steamKgPerS > 0 || hiss.steamKgPerS > 0;
 			const beat = 2 * Math.PI * fire.puffHz * t;
 			// host input: brightness of the drawn lamp in this exposure.
-			const lamp = fire.radiatedW * 0.0005;
+			const lamp = fire.radiatedW * 0.00013;
 			light.intensity =
 				lamp * (1 + 0.14 * Math.sin(beat) + 0.08 * Math.sin(2.7 * beat));
 			// host input: how many drawn sparks fly.

@@ -451,11 +451,18 @@ vec3 eye=cameraPosition-at;float foot=.001*dot(eye,eye)/max(.3,abs(eye.y));
 vec3 c,d,sumC=vec3(0.),sumD=vec3(0.);float total=0.;
 ${
 	sandOnly
+		? ""
+		: `// Turf ends in ragged tufts, not in a soft gradient.
+float ragged=mottles(at.xz*7.+2.),turf=smoothstep(.15+.6*ragged,.35+.6*ragged,mixed.x*1.05);
+vec4 edge=vec4(turf,mixed.yzw*(1.-turf)/max(1.-mixed.x,1e-4));`
+}
+${
+	sandOnly
 		? layer("sand", 1.3, "1.")
-		: layer("grass", 2.2, "mixed.x") +
-			layer("dirt", 2.3, "mixed.y") +
-			layer("pebbles", 1.5, "mixed.z") +
-			layer("sand", 1.3, "mixed.w")
+		: layer("grass", 2.2, "edge.x") +
+			layer("dirt", 2.3, "edge.y") +
+			layer("pebbles", 1.5, "edge.z") +
+			layer("sand", 1.3, "edge.w")
 }
 c=sumC/max(total,1e-5);landD=sumD/max(total,1e-5);
 c*=mix(.6,.98,mix(mottles(at.xz*.31),.5,smoothstep(.3,1.6,foot)))*mix(.8,1.1,mottles(at.xz*.043+9.));
@@ -463,9 +470,12 @@ vec2 cell=vec2((at.x-5.5)/4.,(6.-at.z)/10.);
 vec2 inner=min(cell,1.-cell)*vec2(4.,10.);
 float inside=smoothstep(-.6,.1,min(inner.x,inner.y));
 vec2 wet=mix(soak,texture2D(plot,cell).xy,inside);
-float low=1.-smoothstep(.1,.5,dot(c,vec3(.33)))*.6-mottles(at.xz*2.7)*.5;
+// Standing water fills the lowest ground first, up to the share PhysZ gives. The
+// wood drains, and past the yard nobody sees a puddle.
+float low=clamp(.65*mottles(at.xz*1.1+3.)+.35*mottles(at.xz*4.3)-.25*smoothstep(.1,.5,dot(c,vec3(.33)))-.12,0.,.5)*2.;
+float yard=1.-smoothstep(9.,14.,length(at.xz));
 damp=max(wet.x,smoothstep(.09,.0,at.y-level-.03*mottle(at.xz*3.)));
-film=smoothstep(.35,.95,wet.y*.9+low*.35)*(1.-.9*${sandOnly ? "0." : "mixed.x"});
+film=yard*smoothstep(1.02-wet.y,1.3-wet.y,low+.02)*(1.-.9*${sandOnly ? "0." : "mixed.x"});
 glow=0.;
 ${
 	sandOnly
@@ -473,7 +483,7 @@ ${
 		: `float r=length(at.xz)+.12*(mottles(at.xz*9.)-.5);
 float burned=step(0.,heat),ash=burned*(1.-smoothstep(.36,.5,r)),soot=burned*(1.-smoothstep(.45,1.25,r));
 c*=1.-.62*soot;
-c=mix(c,mix(vec3(.025),vec3(.24,.23,.22),pow(mottles(at.xz*31.),2.2)),ash);
+c=mix(c,mix(vec3(.012),vec3(.13,.125,.12),pow(mottles(at.xz*31.),2.2)),ash);
 glow=.35*max(0.,heat)*smoothstep(.3,.05,r)*smoothstep(.6,.8,.6*mottles(at.xz*42.)+.4*mottles(at.xz*105.+time*.05))*.8;`
 }
 c*=mix(1.,.4,damp)*mix(1.,.6,film);
@@ -481,7 +491,7 @@ diffuseColor.rgb=c;`,
 			],
 			[
 				"roughnessmap_fragment",
-				"float roughnessFactor=at.y<level?1.:mix(mix(.88+.12*landD.b,.42,.7*damp),.03,film);",
+				"float roughnessFactor=at.y<level?1.:mix(mix(.88+.12*landD.b,.42,.7*damp*mix(.3,1.,yard)),.03,film);",
 			],
 			[
 				"normal_fragment_maps",
@@ -513,7 +523,8 @@ reflectedLight.directDiffuse*=1.-.92*under;reflectedLight.directSpecular*=1.-und
 						: `// Standing films mirror the lake's last reflection pass. The planes differ
 // by about 0.25 m, which only shows on props right beside the film.
 vec3 gaze=normalize(cameraPosition-at);vec4 seat=mirrored*vec4(at,1.);
-vec2 ripple=(texture2D(slopes,at.xz/1.7).xy+texture2D(slopes,at.zx/.6+.3).xy)*.35;
+// Too shallow for wind waves: the drops stir it.
+vec2 ripple=(texture2D(slopes,at.xz/1.7).xy+texture2D(slopes,at.zx/.6+.3).xy)*.05+texture2D(rings,at.xz/3.3333).xy*.12;
 float fresnel=.02037+.97963*pow(1.-max(gaze.y,.02),5.);
 outgoingLight=mix(outgoingLight,outgoingLight*(1.-fresnel)+fresnel*texture2D(mirror,clamp(seat.xy/seat.w+ripple,.001,.999)).rgb,film*step(level,at.y));`
 				}

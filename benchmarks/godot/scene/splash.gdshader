@@ -58,5 +58,5 @@ void fragment() {
 	}
 	if (shine < .02) discard;
 	ALBEDO = vec3(.48, .53, .58);
-	ALPHA = min(1., shine) * .6 * fade;
+	ALPHA = min(1., shine) * .4 * fade;
 }

@@ -3398,5 +3398,38 @@ Chrome in the VM took 9.3 to 10.4 ms a frame on the valley page against 7.8 to
 8.7 before, and about the same on the other three.
 
 Still visible: the straight neckline of the gown, regular sand. The generated
-backdrops on the Campfire and Elements pages are gone. The comparison has not been
-repeated. Next: repeat it with a fresh reviewer, then with a person.
+backdrops on the Campfire and Elements pages are gone. It was repeated on
+2026-12-23, see below. Next: a person.
+
+## 2026-12-23 · F105/F108 · Second and third blind comparison
+
+Question: do frames of the playground, the Godot yard and the Unity yard pass for
+photographs? Two AI agents, each new to the project, received our frames mixed with
+the eight photographs of the first comparison, all cropped to 900 by 600 pixels
+under random numbers. Neither is a human reviewer, so PHOTO-7 stays open.
+
+| Set | Our frames named | Photographs named |
+| --- | --- | --- |
+| Before the changes below | 15 of 15 | 8 of 8 |
+| After the first half of them | 14 of 14, confidence 82 to 99 | 8 of 8 |
+
+**The goal is not met.** Four browser frames of the first set were captures from
+the day before, made before the glove and the bag were modelled again. Its remarks
+on the glove describe an old page.
+
+Changed, all in presentation: flames start as separate tongues between the logs,
+hide behind solid things and bend around the vessel. Char is black and glows on the
+faces turned to other coals. Crowns are dark inside and light at the rim. Standing
+water fills the lowest ground up to the share that PhysZ returns. Turf ends in
+ragged tufts. After the second set: the lamp of the fire was cut to about a quarter,
+the exposure rises under cloud, and wet stone lost its metal shine. A 3 kW fire
+lights the ground at one metre with far less than a hundredth of full sun, so the
+warm stain in daylight was wrong. That last step has not been judged again.
+
+Cost: the valley page takes 11.7 ms a frame against 11.6 before, and 13.4 to 13.5
+against 13.0 to 13.3 beside the fire, in Chrome in the VM. Both yards print the same
+twelve state lines.
+
+Still named: cloth without small wrinkles at its ties, repeated tree cards, the cut
+neckline of the gown, rain of even brightness, embers with flat faces. Next: the
+gown and the wrinkles, then a fourth set, then a person.

@@ -60,7 +60,7 @@ export function conifers(
 	const turned: [string, string][] = [
 		[
 			"common",
-			"@\nattribute vec4 cell;varying vec2 leaf;varying vec3 toward;varying vec3 at;",
+			"@\nattribute vec4 cell;varying vec2 leaf;varying vec3 toward;varying vec3 at;varying float rise;",
 		],
 		[
 			"begin_vertex",
@@ -68,7 +68,7 @@ export function conifers(
 toward=isOrthographic?vec3(viewMatrix[0][2],0.,viewMatrix[2][2]):vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z);
 toward=normalize(toward);
 vec3 transformed=vec3(toward.z,0.,-toward.x)*position.x+vec3(0.,position.y,0.);
-leaf=mix(cell.xy,cell.zw,uv);`,
+leaf=mix(cell.xy,cell.zw,uv);rise=position.y*length(instanceMatrix[1].xyz);`,
 		],
 		place[1],
 	];
@@ -77,7 +77,7 @@ vec2 px=leaf*vec2(4096.,2432.);
 float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
 float cover=pack.b*(1.+.28*mip);`;
 	const pars =
-		"@\nuniform sampler2D crown,outline;varying vec2 leaf;varying vec3 toward;varying vec3 at;";
+		"@\nuniform sampler2D crown,outline;varying vec2 leaf;varying vec3 toward;varying vec3 at;varying float rise;";
 	const material = extend(
 		new T.MeshStandardMaterial({
 			roughness: 0.85,
@@ -93,7 +93,10 @@ float cover=pack.b*(1.+.28*mip);`;
 			[
 				"map_fragment",
 				cut +
-					"\ndiffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78);diffuseColor.a=cover;",
+					`
+// A blurred outline tells how deep a needle lies in the crown and in the wood.
+float deep=smoothstep(.25,.95,textureLod(outline,leaf,5.5).b),low=1.-smoothstep(1.,9.,rise);
+diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.42,max(deep,.75*low));diffuseColor.a=cover;`,
 			],
 			[
 				"normal_fragment_maps",
@@ -106,7 +109,7 @@ normal=normalize((viewMatrix*vec4(normalize(bent),0.)).xyz);`,
 				`@
 // Needles pass some low sun toward a camera that faces it.
 float through=pow(max(0.,dot(-normalize(toward),directionalLights[0].direction*mat3(viewMatrix))),2.);
-reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*through*.05;`,
+reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*through*(.03+.3*(1.-deep)*(1.-low));`,
 			],
 		],
 	);

@@ -18,7 +18,7 @@ uniform float air;
 uniform float tip;
 uniform float puffs;
 uniform float reach = 3.;
-uniform float gain = 26.;
+uniform float gain = 22.;
 // Glow of soot from its coolest to its hottest sheet.
 uniform vec3 soots[8];
 uniform float veil = 0.;
@@ -82,13 +82,15 @@ void fragment() {
 			float r = length(c) / (a.w * (1. + .2 * beat * smoothstep(.1, .7, y)));
 			if (r < 2.6) {
 				float body = exp(-r * r);
-				float eddy = puff(vec3(c.x * 2.1, -age * 2.3, c.y * 2.1)) * .68 + puff(vec3(c.x * 4.7 + .3, -age * 4.1, c.y * 4.7)) * .32;
+				float eddy = puff(vec3(c.x * 3.6, -age * 2.3, c.y * 3.6)) * .5 + puff(vec3(c.x * 8.3 + .3, -age * 4.4, c.y * 8.3)) * .33 + puff(vec3(c.x * 19., -age * 8., c.y * 19. + .6)) * .17;
+				// Wood feeds the fire where its surface burns, so it starts as separate tongues.
+				float tongue = puff(vec3(c.x * 4.3 + .1, -age * .55, c.y * 4.3 + .8)) - .5;
 				// Always lit in McCaffrey's continuous flame, gone past its visible tip.
 				float share = body * (b.x - air) / 1000.;
-				float lit = 2. * (share - .55) + (eddy - .5) * 2.4 + .16 * beat * min(y, 1.) - smoothstep(.2, .04, share);
-				float soot = smoothstep(-.06, .3, lit) * smoothstep(-.16, .02, p.y);
-				light += T * glow(smoothstep(0., .7, lit)) * soot * dt * gain;
-				T *= exp(-soot * dt * 2.5);
+				float lit = 1.9 * (share - .6) - 2.2 * max(0., y - .75) + (eddy - .5) * 3.6 + tongue * (4.2 + 2. * min(y, 1.)) + .16 * beat * min(y, 1.) - 2. * smoothstep(.25, .05, share);
+				float soot = smoothstep(-.02, .09, lit) * mix(1., .45, smoothstep(.1, .6, lit)) * smoothstep(-.17, -.05, p.y);
+				light += T * glow(smoothstep(0., .85, lit) * .95 + .05) * (.3 + 2.4 * smoothstep(.05, .8, lit)) * soot * dt * gain;
+				T *= exp(-soot * dt * 4.);
 				smoke += b.y * body * max(0., 1. + (eddy - .5) * 4.) * (1. - soot) * smoothstep(.5, 1.1, y);
 			}
 		}

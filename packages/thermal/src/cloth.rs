@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
 type Vec3 = [f64; 3];
-type Bins = HashMap<[i64; 3], Vec<usize>, BuildHasherDefault<CellHasher>>;
+/// First and last vertex of each cell. The rest follow in a chain.
+type Bins = HashMap<[i64; 3], [usize; 2], BuildHasherDefault<CellHasher>>;
 
 /// Cell keys come from our own positions, so SipHash is not needed. Lookups go
 /// by key only: the hash never changes the visiting order.
@@ -300,6 +301,7 @@ impl Mesh {
             mesh.constraints.push(([a, b], 0., 1.));
             mesh.link(a, b);
         }
+        mesh.interleave();
         // A path along mesh edges bounds extension without pulling folded
         // layers together.
         let mut anchor: Vec<Option<usize>> = (0..n).map(|i| mesh.pinned[i].then_some(i)).collect();
@@ -334,6 +336,28 @@ impl Mesh {
         Some(mesh)
     }
 
+    /// Order the sweep in waves that share no vertex, so a processor can overlap
+    /// the rows of a wave. Rows with a common vertex keep their order: the result
+    /// stays the same to the last bit.
+    fn interleave(&mut self) {
+        let mut ready = vec![0; self.rest.len()];
+        let wave: Vec<usize> = (self.constraints.iter())
+            .map(|&([a, b], ..)| {
+                let wave = ready[a].max(ready[b]);
+                (ready[a], ready[b]) = (wave + 1, wave + 1);
+                wave
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..wave.len()).collect();
+        order.sort_by_key(|&row| wave[row]);
+        let mut place = vec![0; order.len()];
+        for (to, &from) in order.iter().enumerate() {
+            place[from] = to;
+        }
+        self.constraints = order.iter().map(|&row| self.constraints[row]).collect();
+        self.threads.iter_mut().for_each(|row| *row = place[*row]);
+    }
+
     fn link(&mut self, a: usize, b: usize) {
         for (i, j) in [(a, b), (b, a)] {
             if !self.adjacent[i].contains(&j) {
@@ -352,13 +376,18 @@ impl Mesh {
         // Cells four times the search radius: most searches meet one or two
         // cells per axis, not three.
         let cell = |x: f64| (x / (4. * size)).floor() as i64;
-        let mut bins = Bins::default();
-        for i in 0..positions.len() {
+        let mut bins = Bins::with_capacity_and_hasher(positions.len(), Default::default());
+        let end = positions.len();
+        let mut after = vec![end; end];
+        for i in 0..end {
             let [x, y, z] = positions[i].map(|x| cell(x - size)..=cell(x + size));
             for u in x {
                 for v in y.clone() {
                     for w in z.clone() {
-                        for &j in bins.get(&[u, v, w]).into_iter().flatten() {
+                        let mut next = bins.get(&[u, v, w]).map_or(end, |cell| cell[0]);
+                        while next < end {
+                            let j = next;
+                            next = after[j];
                             let [a, b, c] = sub(positions[i], positions[j]);
                             if a * a + b * b + c * c < size * size && !self.adjacent[i].contains(&j)
                             {
@@ -368,7 +397,9 @@ impl Mesh {
                     }
                 }
             }
-            bins.entry(positions[i].map(cell)).or_default().push(i);
+            bins.entry(positions[i].map(cell))
+                .and_modify(|[_, last]| after[std::mem::replace(last, i)] = i)
+                .or_insert([i, i]);
         }
         Some(())
     }
@@ -1094,6 +1125,47 @@ fn sheet_rests_on_a_limb() {
         cloth.step(1. / 60.).unwrap();
     }
     assert!(cloth.positions()[3 * (side * 6 + 6) + 1] < lifted - 0.3);
+}
+
+#[test]
+fn waves_keep_the_order_at_every_vertex() {
+    let positions: Vec<f64> = (0..16)
+        .flat_map(|i| [f64::from(i % 4), f64::from(i / 4), 0.])
+        .collect();
+    let triangles: Vec<u32> = (0..12)
+        .filter(|i| i % 4 < 3)
+        .flat_map(|a| [a, a + 4, a + 1, a + 1, a + 4, a + 5])
+        .collect();
+    let pattern = Pattern {
+        fabric: FABRICS[1],
+        gravity: 9.81,
+        thickness: 0.004,
+        substeps: 3,
+        flags: 0,
+        positions: &positions,
+        triangles: &triangles,
+        pins: &[],
+        seams: &[],
+    };
+    let mut mesh = Mesh::new(&pattern).unwrap();
+    mesh.constraints.reverse();
+    let last = mesh.constraints.len() - 1;
+    mesh.threads.iter_mut().for_each(|row| *row = last - *row);
+    let seen = |mesh: &Mesh| -> Vec<Vec<[usize; 2]>> {
+        let pairs = mesh.constraints.iter().map(|row| row.0);
+        let at = |i| pairs.clone().filter(|pair| pair.contains(&i)).collect();
+        (0..mesh.rest.len()).map(at).collect()
+    };
+    let threads = |mesh: &Mesh| -> Vec<[usize; 2]> {
+        let rows = mesh.threads.iter();
+        rows.map(|&row| mesh.constraints[row].0).collect()
+    };
+    let before = (seen(&mesh), threads(&mesh));
+    let pairs: Vec<_> = mesh.constraints.iter().map(|row| row.0).collect();
+    mesh.interleave();
+    assert_eq!((seen(&mesh), threads(&mesh)), before);
+    let after: Vec<_> = mesh.constraints.iter().map(|row| row.0).collect();
+    assert_ne!(after, pairs);
 }
 
 #[test]

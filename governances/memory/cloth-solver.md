@@ -19,6 +19,12 @@ stiffness or contacts, or before loosening a cloth tolerance.
 - Search for patents before adding a solver method from a vendor's paper, and
   prefer the simpler method when the results are close.
 - Seams must stay last in the sweep. Any constraint after them opens the seam.
+- Before cutting vertices or steps for speed, profile with the wasm name section kept.
+  A sweep whose next row shares a vertex runs one row at a time. `interleave` sorts
+  rows into waves that share none: the same bits in a third of the time. Hash the
+  cloth state before and after such a change.
+- Measure a page by its Step button. A slow frame runs several ticks to catch up, so
+  frame time exaggerates the cost of a tick.
 - Time old and new in alternating runs. Host load doubled some readings.
 
 [Evidence](../docs/RESEARCH.md#2026-12-22--f48f52--smaller-steps-for-cloth)

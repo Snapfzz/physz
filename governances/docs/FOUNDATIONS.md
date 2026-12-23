@@ -24,6 +24,7 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 - [x] F48 / F52 · [Take smaller steps](RESEARCH.md#2026-12-22--f48f52--smaller-steps-for-cloth): the peak thread strain of a turning silk skirt falls from 67% to 14%, its 95th percentile from 14% to 3%.
 - [ ] F48 / F52 · Compare thread strain and drape with measured silk. Remove the remaining peak below the waist.
 - [x] F48 / F102 · [Draw the wrinkles below the cloth mesh](RESEARCH.md#2026-12-23--f48f102--wrinkles-below-the-cloth-mesh) from the length its cells lost, on the silk sheet and the gown.
+- [x] F48 / F102 · [Solve the silk sheet at 25 mm](RESEARCH.md#2026-12-23--f48f102--a-finer-silk-sheet) at 1.6 times the old cost, with a sweep that gives the same bits in less time
 - [ ] F48 / F102 · Derive their wavelength from measured silk and draw them in the Godot and Unity yards.
 - [x] F103 / PHOTO-2 · A packaged [Godot yard](../../benchmarks/godot/scene/scene.gd) draws cloth, waves, wet soil, sand and fire under one wind from Rust.
 - [x] F103 / PHOTO-2 · Rain falls on that yard: streaks, splashes, rings, puddles, wet cloth and timber, haze and a quenched fire, each from a Rust kernel.

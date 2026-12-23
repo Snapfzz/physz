@@ -37,10 +37,11 @@ export type Motion = {
 };
 export const hz = 60;
 // One sheet of silk, 1.6 m wide, drawn to 1.09 m along its beam by nine ties.
-export const sheet = { columns: 41, rows: 32, spacingM: 0.04 };
+export const sheet = { columns: 65, rows: 51, spacingM: 0.025 };
+const tieStep = (sheet.columns - 1) / 8;
 export const pattern = {
 	...panel(sheet.columns, sheet.rows, "silk", sheet.spacingM),
-	pins: Array.from({ length: 9 }, (_, i) => 5 * i),
+	pins: Array.from({ length: 9 }, (_, i) => tieStep * i),
 	thicknessM: 0.008,
 };
 export const gathered = 0.68;
@@ -49,7 +50,7 @@ function ties(tick: number): [number, number, number][] {
 	const drawn = 1 - (1 - gathered) * Math.min(1, tick / hz);
 	return pattern.pins.map((pin) => {
 		const [x, y, z] = pattern.positions[pin];
-		const fold = (pin / 5) % 2 ? 0.11 : -0.11;
+		const fold = (pin / tieStep) % 2 ? 0.11 : -0.11;
 		return [x * drawn, y, z + fold * (1 - drawn)];
 	});
 }

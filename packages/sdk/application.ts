@@ -90,8 +90,10 @@ export interface Application {
 }
 
 function checkArray(value: readonly unknown[]) {
-	const keys = Object.keys(value);
-	if (keys.length !== value.length || keys.some((key, i) => key !== String(i)))
+	let dense = Object.keys(value).length === value.length;
+	for (let i = 0; dense && i < value.length; i++)
+		dense = Object.hasOwn(value, i);
+	if (!dense)
 		throw TypeError("Expected a dense array without extra properties");
 }
 
@@ -145,6 +147,8 @@ function capture(
 	}
 	if (Array.isArray(value)) {
 		checkArray(value);
+		// A row of numbers cannot hold a cycle.
+		if (value.every(Number.isFinite)) return Object.freeze(value.slice());
 		const result = new Array<Value>(value.length);
 		seen.set(value, result);
 		const before = Array.isArray(prior) ? prior : undefined;

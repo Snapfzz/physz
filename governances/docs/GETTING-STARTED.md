@@ -298,7 +298,7 @@ reflections and repeated instances.
 | Wet ground and puddles | Film depth and pore saturation of 160 cells, 0.5 m | Puddle outlines inside a cell. Ground outside the plot repeats the plot mean |
 | Runoff bed | Bed height of the same cells | Stones, plants and terrain |
 | Sand dent and shot | Imprint sampled every 25 mm, shot pose | Grain texture |
-| Silk sheet | 1,312 cloth vertices, 40 mm apart, and nine moving ties. Slope and direction of the wrinkles between vertices from `wrinkles`. [Limits](RESEARCH.md#2026-12-23--f48f102--wrinkles-below-the-cloth-mesh) | Length and place of each wrinkle. Smooth interpolation, sheen, hem and cords |
+| Silk sheet | 3,315 cloth vertices, 25 mm apart, and nine moving ties. Slope and direction of the wrinkles between vertices from `wrinkles`. [Limits](RESEARCH.md#2026-12-23--f48f102--wrinkles-below-the-cloth-mesh) | Length and place of each wrinkle. Smooth interpolation, sheen, hem and cords |
 | Heavy bag | Angle, twist and surface displacement | Leather grain |
 | Rain on the lake | Rain receipts and drop count of the last 0.4 s. Rings, jet and spray path from the Rust splash table | Samples repeat every 3.3 m and stop at 576 splashes per tick. Bead size and count. Overcast light follows the rain input |
 | Falling rocks | Height and speed of two spheres, lake elevation at 256 radii and spray path, solved once in Rust. The bed is the drawn ground | Stone shape and spin, foam, lumps on broken water, drop count and size. [Limits](RESEARCH.md#2026-12-22--f77--stone-into-the-lake) |

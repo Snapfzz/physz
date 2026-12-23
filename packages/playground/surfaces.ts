@@ -46,8 +46,14 @@ for(int i=0;i<10;i++){
 float a=spin+2.39996*float(i),r=reach*sqrt((float(i)+.5)/10.);
 float z=unpackRGBAToDepth(texture2D(shadowMap,shadowCoord.xy+r*vec2(cos(a),sin(a))+sqrt((float(i)+.5)/10.)*(cos(a)*px.xy+sin(a)*py.xy)));
 float hit=step(z,shadowCoord.z);near+=z*hit;hidden+=hit;}
-if(hidden>0.){
-float wide=clamp(.5*shadowRadius*(shadowCoord.z-near/hidden),1.4*texel.x,reach);
+// Ten points can miss what twenty find. On shiny cloth that shows as sparks.
+#ifdef CLOTH
+bool search=true;
+#else
+bool search=hidden>0.;
+#endif
+if(search){
+float wide=clamp(hidden>0.?.5*shadowRadius*(shadowCoord.z-near/hidden):0.,1.4*texel.x,reach);
 shadow=0.;
 for(int i=0;i<20;i++){
 float a=spin+2.39996*float(i),r=sqrt((float(i)+.5)/20.);
@@ -347,13 +353,17 @@ export function sheet(
 	waveM = 0.05,
 ) {
 	const { normal_fragment_maps, roughnessmap_fragment } = T.ShaderChunk;
+	const material = new T.MeshPhysicalMaterial({
+		map: scan.color,
+		normalMap: scan.detail,
+		roughnessMap: scan.detail,
+		...options,
+	});
+	Object.assign(material, {
+		defines: { STANDARD: "", PHYSICAL: "", CLOTH: "" },
+	});
 	return extend(
-		new T.MeshPhysicalMaterial({
-			map: scan.color,
-			normalMap: scan.detail,
-			roughnessMap: scan.detail,
-			...options,
-		}),
+		material,
 		name,
 		{},
 		[
@@ -364,13 +374,14 @@ export function sheet(
 			["begin_vertex", "@\nextent=size;squeezed=squeeze;"],
 			[
 				"shadowmap_vertex",
-				// A sheet is lit on both faces. Step off it toward the lamp.
+				// A sheet is lit on both faces. Step off it toward the lamp, further
+				// than from a solid: a fold curves within a few texels of the map.
 				T.ShaderChunk.shadowmap_vertex.replace(
 					"vec4 shadowWorldPosition;",
 					`vec4 shadowWorldPosition;
 #if NUM_DIR_LIGHT_SHADOWS > 0
 mat4 lamp=directionalShadowMatrix[0];
-shadowWorldNormal*=-sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[2].z)));
+shadowWorldNormal*=-4.*sign(dot(shadowWorldNormal,vec3(lamp[0].z,lamp[1].z,lamp[2].z)));
 #endif`,
 				),
 			],

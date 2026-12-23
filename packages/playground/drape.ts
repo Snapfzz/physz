@@ -184,46 +184,62 @@ export function drape(
 		mesh: group,
 		update(positions: number[][]) {
 			for (const { geometry, across, n, start, ids, lost } of panels) {
-				const { position, squeeze } = geometry.attributes;
-				// Columns first, then rows. Both passes blend four neighbours.
-				const wide = across.length;
-				const half = new Float32Array(rows * wide * 3);
-				for (let r = 0; r < rows; r++)
-					for (let i = 0; i < wide; i++)
-						for (const [c, u] of across[i]) {
-							const p = positions[start + r * n + c];
-							for (let k = 0; k < 3; k++)
-								half[3 * (r * wide + i) + k] += u * p[k];
-						}
-				const out = position.array.fill(0);
-				for (let j = 0; j < down.length; j++)
-					for (const [r, v] of down[j])
-						for (let i = 0; i < 3 * wide; i++)
-							out[3 * j * wide + i] += v * half[3 * r * wide + i];
-				position.needsUpdate = true;
-				// The lost length spreads over the smooth sheet like the vertices do.
+				const { position, squeeze, normal } = geometry.attributes;
 				const small = lost(ids.map((i) => positions[i]));
-				const cells = n + Number(closed);
-				const slope = squeeze.array.fill(0);
+				const cells = n + Number(closed),
+					wide = across.length;
+				// Five channels per vertex: position, then the lost length, which
+				// spreads over the smooth sheet like the vertices do. Columns first,
+				// then rows. Both passes blend four neighbours.
+				const half = new Float32Array(rows * wide * 5);
+				for (let i = 0; i < wide; i++)
+					for (const [c, u] of across[i])
+						for (let r = 0; r < rows; r++) {
+							const p = positions[start + r * n + c],
+								to = 5 * (r * wide + i),
+								from = 2 * (r * cells + c);
+							half[to] += u * p[0];
+							half[to + 1] += u * p[1];
+							half[to + 2] += u * p[2];
+							half[to + 3] += u * small[from];
+							half[to + 4] += u * small[from + 1];
+						}
+				const at = position.array.fill(0),
+					slope = squeeze.array.fill(0);
 				for (let j = 0; j < down.length; j++)
 					for (const [r, v] of down[j])
-						for (let i = 0; i < wide; i++)
-							for (const [c, u] of across[i])
-								for (let k = 0; k < 2; k++)
-									slope[2 * (j * wide + i) + k] +=
-										u * v * small[2 * (r * cells + c) + k];
-				squeeze.needsUpdate = true;
-				geometry.computeVertexNormals();
-				if (!closed) continue;
-				// Both sides of the joining column share one normal.
-				const { normal } = geometry.attributes;
-				const [a, b] = [new T.Vector3(), new T.Vector3()];
-				for (let i = 0; i < normal.count; i += wide) {
-					const j = i + wide - 1;
-					a.fromBufferAttribute(normal, i);
-					a.add(b.fromBufferAttribute(normal, j)).normalize();
-					normal.setXYZ(i, a.x, a.y, a.z).setXYZ(j, a.x, a.y, a.z);
-				}
+						for (let i = 0; i < wide; i++) {
+							const to = j * wide + i,
+								from = 5 * (r * wide + i);
+							at[3 * to] += v * half[from];
+							at[3 * to + 1] += v * half[from + 1];
+							at[3 * to + 2] += v * half[from + 2];
+							slope[2 * to] += v * half[from + 3];
+							slope[2 * to + 1] += v * half[from + 4];
+						}
+				// Normals from central differences. Both sides of the joining column
+				// of a tube see the same neighbours, so they share one normal.
+				for (let j = 0; j < down.length; j++)
+					for (let i = 0; i < wide; i++) {
+						const left = i ? i - 1 : closed ? wide - 2 : 0,
+							right = i < wide - 1 ? i + 1 : closed ? 1 : i;
+						const a = 3 * (j * wide + left),
+							b = 3 * (j * wide + right),
+							c = 3 * (Math.max(j - 1, 0) * wide + i),
+							d = 3 * (Math.min(j + 1, down.length - 1) * wide + i);
+						const x = at[b] - at[a],
+							y = at[b + 1] - at[a + 1],
+							z = at[b + 2] - at[a + 2],
+							u = at[c] - at[d],
+							v = at[c + 1] - at[d + 1],
+							w = at[c + 2] - at[d + 2];
+						const nx = y * w - z * v,
+							ny = z * u - x * w,
+							nz = x * v - y * u;
+						const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+						normal.setXYZ(j * wide + i, nx / size, ny / size, nz / size);
+					}
+				position.needsUpdate = squeeze.needsUpdate = normal.needsUpdate = true;
 			}
 			const at = pins.map((pin) => new T.Vector3(...positions[pin]));
 			ties ??= at.map((p) => new T.Vector3(p.x * gathered, beamM, 0));

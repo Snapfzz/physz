@@ -308,6 +308,8 @@ export function fabricSystem(input: Pattern): Plugin {
 				};
 			}
 			return {
+				// One checked copy per tick instead of a clone and a check.
+				shareUnchanged: true,
 				initial: snapshot(),
 				update({ commands, dt }) {
 					for (const command of commands) {

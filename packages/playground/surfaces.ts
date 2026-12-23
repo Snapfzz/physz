@@ -319,7 +319,11 @@ origin+=instanceMatrix[3].xyz*3.7;
 varying vec3 at,local,facing,origin;
 uniform sampler2D scanColor,scanDetail;uniform mat3 normalMatrix;
 ${Object.entries(uniforms)
-	.map(([name]) => `uniform float ${name};`)
+	.map(([name, { value }]) =>
+		Array.isArray(value)
+			? `uniform vec4 ${name}[${value.length}];`
+			: `uniform float ${name};`,
+	)
 	.join("")}
 ${noise}
 vec3 scanD;`,

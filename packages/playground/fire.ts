@@ -16,7 +16,7 @@ const bedM = 0.22;
 // Where the steam leaves, m, and the radius of an open vessel. A spout has none.
 const spout = new T.Vector4(0.308, 0.945, 0, 0);
 // Soot sheets of a wood flame, K.
-const soot = incandescence(
+export const soot = incandescence(
 	1500,
 	[1380, 1417, 1454, 1491, 1529, 1566, 1603, 1640],
 );
@@ -29,7 +29,8 @@ T.ShaderChunk.lights_pars_begin = T.ShaderChunk.lights_pars_begin.replace(
 	nearest,
 	nearest.replace("0.01", "0.04"),
 );
-export function campfire(sun: T.Vector3, sunlight: T.Color) {
+/** Noise that repeats, for the eddies that tear a mean flame apart. */
+export function eddies() {
 	const n = 32;
 	const data = new Uint8Array(n ** 3);
 	const noise = new ImprovedNoise();
@@ -62,6 +63,10 @@ export function campfire(sun: T.Vector3, sunlight: T.Color) {
 	cloud.wrapS = cloud.wrapT = cloud.wrapR = T.RepeatWrapping;
 	cloud.unpackAlignment = 1;
 	cloud.needsUpdate = true;
+	return cloud;
+}
+export function campfire(sun: T.Vector3, sunlight: T.Color) {
+	const cloud = eddies();
 	// Rows: fire drift xz, age, radius, then gas °C, extinction, speed. Same for steam.
 	// The last two rows hold the rain that boils off the fire.
 	const rows = 6;

@@ -2,6 +2,7 @@ import type { ObservationRule, Plugin, Value } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
 	basinStep,
+	blazeRow,
 	drenchRow,
 	fieldSpectrum,
 	fieldStep,
@@ -11,6 +12,7 @@ import {
 	hazeRow,
 	hearthRow,
 	incandescenceRow,
+	jetRow,
 	landscapeStep,
 	materialProfile,
 	meltStep,
@@ -1266,6 +1268,162 @@ export function hearth(input: {
 		input.seconds,
 	);
 	return { releasedW, potW, emberW, wetness, glow, steamKg, mistKg };
+}
+
+type Point = readonly [x: number, y: number, z: number];
+/** One piece of fuel for {@link blaze}. The last three are its state. */
+export type Fuel = {
+	atM: Point;
+	areaM2: number;
+	/** What it releases at most. */
+	peakW: number;
+	/** Release grows as this times the square of the time. */
+	growthWPerS2: number;
+	heatJ: number;
+	/** Seconds in which the last heat burns off. */
+	burnoutS: number;
+	ignition: { leastWPerM2: number; slope: number };
+	/** 0 to 1. At 1 it burns: pass 1 to light it. */
+	heated: number;
+	dryW: number;
+	/** 0 to 1. At 1 the flames are out. */
+	wetness: number;
+};
+/** Ignition of a wood species by exact revision, for {@link Fuel}. */
+export function ignition(profile = "southern-pine@1") {
+	const row = materialProfile(profile);
+	requireValue(row.length === 2, "ignition material");
+	return { leastWPerM2: row[0], slope: row[1] };
+}
+
+/** Fire that spreads between separate pieces of fuel in at most one second, and
+ * the water that lands on them. Pass each returned state to the next step.
+ * `pointsM` are places where only the heat flux is wanted. */
+export function blaze(input: {
+	seconds: number;
+	airC: number;
+	windMps: Point;
+	radiantShare: number;
+	/** Share of the water that acts on the fuel. */
+	actingShare: number;
+	waterKg: number;
+	hitM: Point;
+	footprintM: number;
+	fuels: readonly Fuel[];
+	pointsM: readonly Point[];
+}) {
+	const { fuels } = input;
+	const [x, , z] = input.windMps;
+	const row = blazeRow(
+		input.seconds,
+		input.airC,
+		x,
+		z,
+		input.radiantShare,
+		input.actingShare,
+		input.waterKg,
+		input.hitM,
+		input.footprintM,
+		fuels.length,
+		...fuels.map((f) => [
+			...f.atM,
+			f.areaM2,
+			f.peakW,
+			f.growthWPerS2,
+			f.heatJ,
+			f.burnoutS,
+			f.ignition.leastWPerM2,
+			f.ignition.slope,
+			f.heated,
+			f.dryW,
+			f.wetness,
+		]),
+		...input.pointsM,
+	);
+	return {
+		fuels: fuels.map((_, i) => {
+			const [heatJ, heated, dryW, wetness, releasedW, ...rest] = row.subarray(
+				10 * i,
+				10 * i + 10,
+			);
+			const [fluxWPerM2, steamKg, tipM, leanX, leanZ] = rest;
+			return {
+				heatJ,
+				heated,
+				dryW,
+				wetness,
+				releasedW,
+				/** From the other fires. */
+				fluxWPerM2,
+				steamKg,
+				/** Height of the visible flame and how far the wind leans its tip. */
+				tipM,
+				leanM: [leanX, leanZ] as [number, number],
+			};
+		}),
+		fluxesWPerM2: Array.from(row.subarray(10 * fuels.length)),
+	};
+}
+
+/** A fire hose that aims at a point. Out of reach it takes the arc that comes
+ * nearest and `path` ends on the ground. */
+export function jet(input: {
+	pumpPa: number;
+	hoseM: number;
+	hoseBoreM: number;
+	nozzleBoreM: number;
+	nozzleM: Point;
+	targetM: Point;
+	windMps: Point;
+	groundM: number;
+	points: number;
+	tankKg: number;
+	tankSizeKg: number;
+	supplyKgPerS: number;
+	open: boolean;
+	seconds: number;
+}) {
+	const [x, , z] = input.windMps;
+	const row = jetRow(
+		input.pumpPa,
+		input.hoseM,
+		input.hoseBoreM,
+		input.nozzleBoreM,
+		input.nozzleM,
+		input.targetM,
+		x,
+		z,
+		input.groundM,
+		input.points,
+		input.tankKg,
+		input.tankSizeKg,
+		input.supplyKgPerS,
+		Number(input.open),
+		input.seconds,
+	);
+	const [flowKgPerS, nozzlePa, speedMps, pushN, reaches] = row;
+	return {
+		flowKgPerS,
+		nozzlePa,
+		speedMps,
+		pushN,
+		reaches: reaches === 1,
+		/** Where the nozzle points: up from level, and from -z towards +x. */
+		elevationRad: row[5],
+		headingRad: row[6],
+		airborneS: row[7],
+		thrownKg: row[8],
+		tankKg: row[9],
+		path: Array.from(
+			{ length: input.points },
+			(_, i) =>
+				Array.from(row.subarray(10 + 3 * i, 13 + 3 * i)) as [
+					number,
+					number,
+					number,
+				],
+		),
+	};
 }
 
 /** One raindrop on a thin film of water. `drift` is how far the wind carries the

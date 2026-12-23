@@ -36,7 +36,7 @@ import {
 	scanned,
 	underwater,
 } from "./surfaces.ts";
-import { bare, basin, height, pit, shoreM } from "./terrain.ts";
+import { bare, basin, height, pit, shoreM, site } from "./terrain.ts";
 import { type campfireAir, rocks as dropped } from "./world.ts";
 
 /** Extinction of the clear day in the photograph, 1/m. */
@@ -71,6 +71,9 @@ export async function valley(
 	tree: T.Group | null,
 	drop: ReturnType<typeof splash>,
 ) {
+	const { cabin } = site;
+	// What belongs to the camp is left out of the picture beside a cabin.
+	const camping = cabin ? new T.Scene() : scene;
 	const [scans, day, rocks, tufts, blades] = await Promise.all([
 		loadScans({
 			grass: scan.grass,
@@ -124,14 +127,15 @@ export async function valley(
 	// The same sun again for the camp alone, at 2 mm a texel instead of 8. It adds no
 	// light: every material reads the first lamp through this map where it reaches.
 	const close = key.clone();
+	const wide = cabin ? 6.4 : 4.4;
 	close.color.set(0);
-	close.target.position.set(0, 1, 0);
+	close.target.position.set(0, cabin ? 1.8 : 1, 0);
 	close.position.copy(key.position).add(close.target.position);
 	Object.assign(close.shadow.camera, {
-		left: -4.4,
-		right: 4.4,
-		top: 4.4,
-		bottom: -4.4,
+		left: -wide,
+		right: wide,
+		top: wide,
+		bottom: -wide,
 	});
 	disc(close);
 	close.shadow.normalBias = 0.002;
@@ -140,6 +144,8 @@ export async function valley(
 	const overcast = new T.HemisphereLight(0xd9dee2, 0x6b675c, 0);
 	// Little moves outside the camp, so the wide map is drawn every other frame.
 	key.shadow.autoUpdate = false;
+	// A cabin stands still too: its map follows the crew 20 times a second.
+	close.shadow.autoUpdate = !cabin;
 	let frames = 0;
 	// The chunk above counts on this order.
 	scene.add(key, close, close.target, overcast);
@@ -196,6 +202,9 @@ export async function valley(
 			].map((v) => new T.Vector4(...v)),
 		},
 	};
+	if (cabin)
+		for (const [i, spot] of shared.props.value.entries())
+			spot.set((i % 4) * 2 - 3, Math.floor(i / 4) * 1.4 - 3.2, 1.5, 0.5);
 
 	const splashes = rainSplashes(drop);
 	shared.rings.value = splashes.slopes;
@@ -207,6 +216,13 @@ export async function valley(
 		sunColor: sunlight,
 	});
 	lake.rotation.x = -Math.PI / 2;
+	if (cabin) {
+		// The far shore in the mirror hardly changes from one picture to the next.
+		const mirror = lake.onBeforeRender;
+		lake.onBeforeRender = (...of) => {
+			if (frames % 3 === 2 || frames < 3) mirror.apply(lake, of);
+		};
+	}
 	const water = lake.material;
 	water.transparent = water.premultipliedAlpha = true;
 	water.uniforms.mirrorSampler.value.type = T.HalfFloatType;
@@ -292,8 +308,15 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			) *
 			(1 - 0.75 * smoothstep(d, 3, 9));
 		const camp = Math.max(
-			1 - smoothstep(Math.hypot(x * 0.8, z - 0.6) + wander * 1.3, 2.7, 4.6),
-			1 - smoothstep(bare(x, z) + wander * 0.4, 0, 0.7),
+			cabin
+				? 0
+				: 1 - smoothstep(Math.hypot(x * 0.8, z - 0.6) + wander * 1.3, 2.7, 4.6),
+			1 -
+				smoothstep(
+					bare(x, z) + wander * (cabin ? 0.9 : 0.4),
+					0,
+					cabin ? 1.6 : 0.7,
+				),
 			0.75 * smoothstep(wander, 0.45, 0.8),
 		);
 		const sand = 1 - smoothstep(pit(x, z) + wander * 0.09, 0.02, 0.24);
@@ -419,7 +442,7 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			shade * (0.8 + 0.4 * rand()),
 		);
 	}
-	for (let i = 0; i < 15; i++) {
+	for (let i = 0; i < (cabin ? 0 : 15); i++) {
 		const a = ((i + 0.6 * rand()) * 2 * Math.PI) / 15,
 			r = 0.52 + 0.07 * rand();
 		stone(
@@ -626,7 +649,9 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			0.5 * noise.noise(x * 1.9, z * 1.9, 2);
 		// Trodden bare around the fire, grown over a few metres out.
 		const grown = (x: number, z: number) =>
-			smoothstep(Math.hypot(x * 0.8, z - 0.6) + roam(x, z) * 1.3, 3.1, 4.6);
+			cabin
+				? smoothstep(bare(x, z) + roam(x, z) * 0.9, 0.1, 1.6)
+				: smoothstep(Math.hypot(x * 0.8, z - 0.6) + roam(x, z) * 1.3, 3.1, 4.6);
 		lawn(
 			scene,
 			rand,
@@ -683,7 +708,7 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 		const m = new T.Mesh(g, material);
 		m.position.set(x, y, z);
 		m.castShadow = m.receiveShadow = true;
-		scene.add(m);
+		camping.add(m);
 		return m;
 	}
 	// Rain runs down the grain and leaves dry streaks under the edges.
@@ -754,7 +779,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.36,.3)+vec3(.02
 		roughness: 0.5,
 	});
 	const nails = instances(
-		scene,
+		camping,
 		new T.CylinderGeometry(0.007, 0.007, 0.006, 12),
 		iron,
 	);
@@ -875,7 +900,7 @@ float ember=(1.-smoothstep(.03,.3,length(at.xz)))*smoothstep(.55,-.35,top)*smoot
 totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*50.+at.z*70.));`,
 			{ heat: shared.heat, time: shared.time },
 		);
-		const shapes = lumps.map((g) => instances(scene, g, skin));
+		const shapes = lumps.map((g) => instances(camping, g, skin));
 		for (let i = 0; i < 1300; i++) {
 			// The last ones were raked out between the stones.
 			const spilt = i >= 900;
@@ -897,7 +922,7 @@ totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*5
 	const shower = rainfall(shared.time, shared.level, rand);
 	fire.group.add(shower.group);
 	fire.group.traverse(minor);
-	scene.add(fire.group);
+	camping.add(fire.group);
 
 	// Forged tripod bar and hook.
 	const rod = (points: number[][], radius = 0.009) =>
@@ -1045,6 +1070,10 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 	scene.add(splashes.above);
 
 	return {
+		rocks,
+		lumps,
+		sun,
+		sunlight: sunlight.clone().multiplyScalar(strength),
 		waterSlopes(field: Float64Array) {
 			for (let i = 0; i < field.length / 3; i++)
 				for (let j = 0; j < 2; j++)
@@ -1117,7 +1146,9 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 		animate(
 			t: number,
 			watts: number,
-			camp: ReturnType<typeof campfireAir>,
+			camp:
+				| ReturnType<typeof campfireAir>
+				| Pick<ReturnType<typeof campfireAir>, "windMps">,
 			rain: number,
 		) {
 			const [x, , z] = camp.windMps;
@@ -1132,7 +1163,9 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			// host input: the deck is closed at 2 mm/h, whatever the air shows.
 			const deck = Math.max(veil, Math.min(1, rain / 2));
 			key.intensity = strength * (1 - deck);
-			key.shadow.needsUpdate = frames++ % 2 === 0;
+			key.shadow.needsUpdate = frames % (cabin ? 12 : 2) === 0;
+			if (cabin) close.shadow.needsUpdate = frames % 3 === 1 || frames < 3;
+			frames++;
 			scene.environmentIntensity = 1 - 0.5 * deck - 0.22 * veil;
 			overcast.intensity = 1.5 * deck;
 			// A camera opens up under cloud.
@@ -1146,8 +1179,9 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			shower.set(rain, camp.windMps);
 			shared.level.value = lake.position.y;
 			shared.time.value = t;
-			shared.heat.value = Math.min(1.1, watts / 3200);
-			fire.animate(t, camp.fire, camp.steam, camp.hiss, camp.airC, wind);
+			shared.heat.value = cabin ? -1 : Math.min(1.1, watts / 3200);
+			if ("fire" in camp)
+				fire.animate(t, camp.fire, camp.steam, camp.hiss, camp.airC, wind);
 		},
 	};
 }

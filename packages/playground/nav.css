@@ -149,15 +149,21 @@ a.gz-badge {
 #menu #scenes {
 	width: min(100vw - 32px, 700px);
 }
-#menu #scenes:popover-open {
+#menu #built {
+	width: 260px;
+}
+#menu :is(#scenes, #built):popover-open {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
 	gap: 4px;
 }
-#menu #scenes a {
+#menu #built:popover-open {
+	grid-template-columns: 1fr;
+}
+#menu :is(#scenes, #built) a {
 	padding: 6px 6px 10px;
 }
-#scenes i {
+:is(#scenes, #built) i {
 	display: block;
 	aspect-ratio: 16 / 10;
 	margin-bottom: 8px;
@@ -165,7 +171,7 @@ a.gz-badge {
 	background-position: center;
 	background-size: cover;
 }
-#scenes :is(b, span) {
+:is(#scenes, #built) :is(b, span) {
 	padding: 0 4px;
 }
 
@@ -206,7 +212,7 @@ a.gz-badge {
 		padding: 0 10px;
 	}
 	#menu .gz-popover,
-	#menu #scenes,
+	#menu :is(#scenes, #built),
 	#menu .gz-popover:not(:popover-open) {
 		position: static;
 		display: grid;
@@ -229,7 +235,7 @@ a.gz-badge {
 		color: var(--quiet);
 		font-size: 13px;
 	}
-	#scenes i {
+	:is(#scenes, #built) i {
 		aspect-ratio: 2 / 1;
 	}
 	#menu .gz-popover span {

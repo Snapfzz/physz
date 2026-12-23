@@ -314,6 +314,8 @@ fn environment_v1() {
             "flame" => crate::plume::flame(&row),
             "steam" => crate::plume::steam(&row),
             "hearth" => crate::plume::hearth(&row).map(Vec::from),
+            "blaze" => crate::blaze::blaze(&row),
+            "jet" => crate::jet::jet(&row),
             "patter" => crate::splash::patter(&row),
             "haze" => crate::look::haze(&row),
             "gloss" => crate::look::gloss(&row),

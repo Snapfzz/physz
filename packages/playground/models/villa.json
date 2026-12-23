@@ -1,0 +1,510 @@
+{
+ "camera": {
+  "position": [
+   0,
+   1.6,
+   0
+  ],
+  "target": [
+   0,
+   2.74,
+   -10
+  ],
+  "fovY": 28.7187
+ },
+ "cells": [
+  {
+   "name": "top left wing window",
+   "kind": "window",
+   "at": [
+    -7.994,
+    9.43,
+    -37.015
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.96,
+    1.51
+   ]
+  },
+  {
+   "name": "top centre left window",
+   "kind": "window",
+   "at": [
+    -3.539,
+    9.332,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.89,
+    1.47
+   ]
+  },
+  {
+   "name": "top centre window",
+   "kind": "window",
+   "at": [
+    0.074,
+    9.464,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.93,
+    1.21
+   ]
+  },
+  {
+   "name": "top centre right window",
+   "kind": "window",
+   "at": [
+    3.669,
+    9.332,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.89,
+    1.47
+   ]
+  },
+  {
+   "name": "top right wing window",
+   "kind": "window",
+   "at": [
+    7.983,
+    9.344,
+    -37.015
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.94,
+    1.53
+   ]
+  },
+  {
+   "name": "first floor left wing window",
+   "kind": "window",
+   "at": [
+    -7.935,
+    6.176,
+    -37.015
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.99,
+    2.03
+   ]
+  },
+  {
+   "name": "balcony left window",
+   "kind": "window",
+   "at": [
+    -3.606,
+    6.176,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.05,
+    1.92
+   ]
+  },
+  {
+   "name": "balcony doors",
+   "kind": "window",
+   "at": [
+    0.037,
+    6.241,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.76,
+    2.05
+   ]
+  },
+  {
+   "name": "balcony right window",
+   "kind": "window",
+   "at": [
+    3.707,
+    6.167,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.03,
+    1.9
+   ]
+  },
+  {
+   "name": "first floor right wing window",
+   "kind": "window",
+   "at": [
+    7.934,
+    6.139,
+    -37.015
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.99,
+    1.99
+   ]
+  },
+  {
+   "name": "ground floor left wing window",
+   "kind": "window",
+   "at": [
+    -7.882,
+    2.452,
+    -37.015
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.98,
+    2.04
+   ]
+  },
+  {
+   "name": "arcade left window",
+   "kind": "window",
+   "at": [
+    -3.374,
+    2.51,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.09,
+    1.86
+   ]
+  },
+  {
+   "name": "front door",
+   "kind": "door",
+   "at": [
+    0.027,
+    2.239,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.58,
+    3.19
+   ],
+   "start": true
+  },
+  {
+   "name": "arcade right window",
+   "kind": "window",
+   "at": [
+    3.447,
+    2.51,
+    -36.415
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.09,
+    1.86
+   ]
+  },
+  {
+   "name": "ground floor right wing window",
+   "kind": "window",
+   "at": [
+    7.872,
+    2.443,
+    -37.015
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1,
+    1.98
+   ]
+  },
+  {
+   "name": "roof 1",
+   "kind": "roof",
+   "at": [
+    -8.535,
+    11.024,
+    -36.437
+   ],
+   "normal": [
+    0,
+    0.934,
+    0.357
+   ],
+   "size": [
+    4.47,
+    1.52
+   ]
+  },
+  {
+   "name": "roof 2",
+   "kind": "roof",
+   "at": [
+    -4.703,
+    11.408,
+    -37.206
+   ],
+   "normal": [
+    0,
+    0.936,
+    0.351
+   ],
+   "size": [
+    3.39,
+    5.85
+   ]
+  },
+  {
+   "name": "roof 3",
+   "kind": "roof",
+   "at": [
+    -1.519,
+    11.541,
+    -37.561
+   ],
+   "normal": [
+    0,
+    0.936,
+    0.351
+   ],
+   "size": [
+    3.04,
+    6.71
+   ]
+  },
+  {
+   "name": "roof 4",
+   "kind": "roof",
+   "at": [
+    1.509,
+    11.541,
+    -37.561
+   ],
+   "normal": [
+    0,
+    0.936,
+    0.351
+   ],
+   "size": [
+    3.02,
+    6.71
+   ]
+  },
+  {
+   "name": "roof 5",
+   "kind": "roof",
+   "at": [
+    4.731,
+    11.408,
+    -37.207
+   ],
+   "normal": [
+    0,
+    0.936,
+    0.351
+   ],
+   "size": [
+    3.48,
+    5.86
+   ]
+  },
+  {
+   "name": "roof 6",
+   "kind": "roof",
+   "at": [
+    8.652,
+    11.004,
+    -36.545
+   ],
+   "normal": [
+    0,
+    0.931,
+    0.366
+   ],
+   "size": [
+    4.44,
+    2.33
+   ]
+  },
+  {
+   "name": "balcony roof left",
+   "kind": "roof",
+   "at": [
+    -2.369,
+    7.888,
+    -33.344
+   ],
+   "normal": [
+    0,
+    0.965,
+    0.263
+   ],
+   "size": [
+    4.74,
+    3
+   ]
+  },
+  {
+   "name": "balcony roof right",
+   "kind": "roof",
+   "at": [
+    2.538,
+    7.888,
+    -33.345
+   ],
+   "normal": [
+    0,
+    0.965,
+    0.263
+   ],
+   "size": [
+    4.74,
+    3
+   ]
+  }
+ ],
+ "people": [
+  {
+   "spot": "balcony",
+   "at": [
+    -2.163,
+    4.68,
+    -34.019
+   ],
+   "height": 1.65,
+   "inside": false,
+   "ladder": {
+    "foot": [
+     -2.096,
+     0,
+     -30.937
+    ],
+    "top": [
+     -2.096,
+     5.582,
+     -32.969
+    ]
+   }
+  },
+  {
+   "spot": "left wing, first floor window",
+   "at": [
+    -7.91,
+    4.237,
+    -37.465
+   ],
+   "height": 1.65,
+   "inside": true,
+   "ladder": {
+    "foot": [
+     -7.239,
+     0,
+     -34.925
+    ],
+    "top": [
+     -7.239,
+     5.137,
+     -36.795
+    ]
+   }
+  },
+  {
+   "spot": "right wing, first floor window",
+   "at": [
+    7.91,
+    4.237,
+    -37.465
+   ],
+   "height": 1.65,
+   "inside": true,
+   "ladder": {
+    "foot": [
+     7.385,
+     0,
+     -34.925
+    ],
+    "top": [
+     7.385,
+     5.137,
+     -36.795
+    ]
+   }
+  }
+ ],
+ "entry": [
+  0.018,
+  0.635,
+  -35.815
+ ],
+ "nozzle": [
+  0,
+  0,
+  -14
+ ]
+}

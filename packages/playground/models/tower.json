@@ -1,0 +1,482 @@
+{
+  "camera": {
+    "position": [
+      0,
+      1.6,
+      0
+    ],
+    "target": [
+      0,
+      1.6,
+      -10
+    ],
+    "fovY": 42.9936,
+    "shift": [
+      0,
+      0.22266
+    ]
+  },
+  "cells": [
+    {
+      "name": "storey 5, left door",
+      "kind": "door",
+      "at": [
+        -9.513,
+        13.358,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.8,
+        1.97
+      ]
+    },
+    {
+      "name": "storey 5, middle left door",
+      "kind": "door",
+      "at": [
+        -3.362,
+        13.349,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.76,
+        1.96
+      ]
+    },
+    {
+      "name": "storey 5, middle right door",
+      "kind": "door",
+      "at": [
+        3.219,
+        13.34,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.64,
+        1.94
+      ]
+    },
+    {
+      "name": "storey 5, right door",
+      "kind": "door",
+      "at": [
+        9.365,
+        13.344,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.76,
+        1.95
+      ]
+    },
+    {
+      "name": "storey 4, left door",
+      "kind": "door",
+      "at": [
+        -9.541,
+        10.407,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.85,
+        2.04
+      ]
+    },
+    {
+      "name": "storey 4, middle left door",
+      "kind": "door",
+      "at": [
+        -3.302,
+        10.407,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.7,
+        2.04
+      ]
+    },
+    {
+      "name": "storey 4, middle right door",
+      "kind": "door",
+      "at": [
+        3.27,
+        10.416,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.65,
+        2.06
+      ]
+    },
+    {
+      "name": "storey 4, right door",
+      "kind": "door",
+      "at": [
+        9.457,
+        10.398,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.98,
+        2.02
+      ]
+    },
+    {
+      "name": "storey 3, left door",
+      "kind": "door",
+      "at": [
+        -9.559,
+        7.505,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.89,
+        2.07
+      ]
+    },
+    {
+      "name": "storey 3, middle left door",
+      "kind": "door",
+      "at": [
+        -3.362,
+        7.491,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.76,
+        2.04
+      ]
+    },
+    {
+      "name": "storey 3, middle right door",
+      "kind": "door",
+      "at": [
+        3.261,
+        7.491,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.67,
+        2.04
+      ]
+    },
+    {
+      "name": "storey 3, right door",
+      "kind": "door",
+      "at": [
+        9.383,
+        7.491,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.83,
+        2.04
+      ]
+    },
+    {
+      "name": "storey 2, left door",
+      "kind": "door",
+      "at": [
+        -9.578,
+        4.632,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.93,
+        2.09
+      ]
+    },
+    {
+      "name": "storey 2, middle left door",
+      "kind": "door",
+      "at": [
+        -3.362,
+        4.636,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.76,
+        2.1
+      ]
+    },
+    {
+      "name": "storey 2, middle right door",
+      "kind": "door",
+      "at": [
+        3.261,
+        4.641,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.67,
+        2.11
+      ]
+    },
+    {
+      "name": "storey 2, right door",
+      "kind": "door",
+      "at": [
+        9.508,
+        4.646,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.9,
+        2.12
+      ]
+    },
+    {
+      "name": "storey 1, left door",
+      "kind": "door",
+      "at": [
+        -9.457,
+        1.535,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.83,
+        2.5
+      ]
+    },
+    {
+      "name": "storey 1, middle left door",
+      "kind": "door",
+      "at": [
+        -3.288,
+        1.535,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.8,
+        2.5
+      ]
+    },
+    {
+      "name": "storey 1, middle right door",
+      "kind": "door",
+      "at": [
+        3.214,
+        1.526,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.69,
+        2.48
+      ]
+    },
+    {
+      "name": "storey 1, right door",
+      "kind": "door",
+      "at": [
+        9.439,
+        1.452,
+        -24.083
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.91,
+        2.59
+      ],
+      "start": true
+    }
+  ],
+  "people": [
+    {
+      "spot": "storey 5, middle left balcony",
+      "at": [
+        -2.232,
+        11.949,
+        -23.589
+      ],
+      "height": 1.65,
+      "inside": false,
+      "ladder": {
+        "foot": [
+          -1.833,
+          0.144,
+          -18.444
+        ],
+        "top": [
+          -1.833,
+          12.878,
+          -23.079
+        ]
+      }
+    },
+    {
+      "spot": "storey 4, left balcony",
+      "at": [
+        -9.399,
+        9.081,
+        -23.589
+      ],
+      "height": 1.7,
+      "inside": false,
+      "ladder": {
+        "foot": [
+          -9.541,
+          0.144,
+          -19.487
+        ],
+        "top": [
+          -9.541,
+          10.012,
+          -23.079
+        ]
+      }
+    },
+    {
+      "spot": "storey 4, middle right balcony",
+      "at": [
+        2.395,
+        9.081,
+        -23.589
+      ],
+      "height": 1.6,
+      "inside": false,
+      "ladder": {
+        "foot": [
+          2.706,
+          0.144,
+          -19.487
+        ],
+        "top": [
+          2.706,
+          10.012,
+          -23.079
+        ]
+      }
+    },
+    {
+      "spot": "storey 3, left balcony",
+      "at": [
+        -7.857,
+        6.281,
+        -23.589
+      ],
+      "height": 1.65,
+      "inside": false,
+      "ladder": {
+        "foot": [
+          -7.44,
+          0.144,
+          -20.497
+        ],
+        "top": [
+          -7.44,
+          7.237,
+          -23.079
+        ]
+      }
+    }
+  ],
+  "entry": [
+    9.078,
+    0.144,
+    -22.339
+  ],
+  "nozzle": [
+    0,
+    0,
+    -8.139
+  ]
+}

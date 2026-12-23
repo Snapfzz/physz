@@ -1,0 +1,483 @@
+{
+ "camera": {
+  "position": [
+   0,
+   1.6,
+   0
+  ],
+  "target": [
+   0,
+   1.96923,
+   -10
+  ],
+  "fovY": 42.9936
+ },
+ "cells": [
+  {
+   "name": "grass left of the big pine",
+   "kind": "grass",
+   "at": [
+    -5.051,
+    0.012,
+    -9.54
+   ],
+   "normal": [
+    0,
+    1,
+    0
+   ],
+   "size": [
+    1.09,
+    2.81
+   ],
+   "start": true
+  },
+  {
+   "name": "grass at the left ridge",
+   "kind": "grass",
+   "at": [
+    -5.348,
+    0.025,
+    -15.589
+   ],
+   "normal": [
+    0,
+    1,
+    0
+   ],
+   "size": [
+    2.03,
+    4.3
+   ],
+   "start": true
+  },
+  {
+   "name": "sagebrush left",
+   "kind": "shrub",
+   "at": [
+    -5.761,
+    0.28,
+    -10.785
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.16,
+    0.49
+   ]
+  },
+  {
+   "name": "grass right of the big pine",
+   "kind": "grass",
+   "at": [
+    -2.651,
+    0.003,
+    -8.213
+   ],
+   "normal": [
+    0,
+    1,
+    0
+   ],
+   "size": [
+    1.44,
+    2.05
+   ]
+  },
+  {
+   "name": "fallen trunk",
+   "kind": "wood",
+   "at": [
+    -1.575,
+    0.071,
+    -9.908
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    2.42,
+    0.53
+   ]
+  },
+  {
+   "name": "fallen branches",
+   "kind": "wood",
+   "at": [
+    0.045,
+    0.048,
+    -8.443
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.22,
+    0.26
+   ]
+  },
+  {
+   "name": "grass in front of the cabin",
+   "kind": "grass",
+   "at": [
+    0.788,
+    0.016,
+    -11.207
+   ],
+   "normal": [
+    0,
+    1,
+    0
+   ],
+   "size": [
+    2.23,
+    3.08
+   ]
+  },
+  {
+   "name": "log right",
+   "kind": "wood",
+   "at": [
+    3.263,
+    0.078,
+    -12.841
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    3.44,
+    0.33
+   ]
+  },
+  {
+   "name": "grass right",
+   "kind": "grass",
+   "at": [
+    3.257,
+    0.019,
+    -10.099
+   ],
+   "normal": [
+    0,
+    1,
+    0
+   ],
+   "size": [
+    2.01,
+    2.61
+   ]
+  },
+  {
+   "name": "grass under the right pine",
+   "kind": "grass",
+   "at": [
+    6.574,
+    0.024,
+    -14.505
+   ],
+   "normal": [
+    0,
+    1,
+    0
+   ],
+   "size": [
+    2,
+    4.32
+   ]
+  },
+  {
+   "name": "grass beside the cabin",
+   "kind": "grass",
+   "at": [
+    7.977,
+    0.234,
+    -22.272
+   ],
+   "normal": [
+    0,
+    1,
+    0
+   ],
+   "size": [
+    2.56,
+    3.86
+   ]
+  },
+  {
+   "name": "big left pine crown",
+   "kind": "tree",
+   "at": [
+    -4.45,
+    3.967,
+    -8.846
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.17,
+    2.77
+   ]
+  },
+  {
+   "name": "second and third pine trunks",
+   "kind": "tree",
+   "at": [
+    -5.939,
+    2.883,
+    -20.833
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.96,
+    5.47
+   ]
+  },
+  {
+   "name": "pines behind the cabin, left",
+   "kind": "tree",
+   "at": [
+    -5.467,
+    10.542,
+    -41.999
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    8.79,
+    6.55
+   ]
+  },
+  {
+   "name": "pine behind the cabin, right",
+   "kind": "tree",
+   "at": [
+    5.104,
+    11.984,
+    -36.2
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    5.91,
+    9.66
+   ]
+  },
+  {
+   "name": "right pine crown",
+   "kind": "tree",
+   "at": [
+    9.775,
+    9.514,
+    -26.821
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    4.59,
+    4.21
+   ]
+  },
+  {
+   "name": "hillside pine trunk",
+   "kind": "tree",
+   "at": [
+    13.897,
+    4.381,
+    -25.76
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.87,
+    5.79
+   ]
+  },
+  {
+   "name": "front door",
+   "kind": "door",
+   "at": [
+    0.542,
+    1.919,
+    -23.087
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.15,
+    2.2
+   ]
+  },
+  {
+   "name": "left window",
+   "kind": "window",
+   "at": [
+    -2.074,
+    2.337,
+    -23.087
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.29,
+    1.26
+   ]
+  },
+  {
+   "name": "right window",
+   "kind": "window",
+   "at": [
+    3.038,
+    2.346,
+    -23.087
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "name": "annex window",
+   "kind": "window",
+   "at": [
+    6.598,
+    2.002,
+    -24.3
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.5,
+    1.18
+   ]
+  },
+  {
+   "name": "wood pile",
+   "kind": "wood",
+   "at": [
+    3.665,
+    1.208,
+    -22.187
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.57,
+    0.75
+   ]
+  },
+  {
+   "name": "porch roof left",
+   "kind": "roof",
+   "at": [
+    -2.371,
+    4.127,
+    -20.337
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    4.48,
+    1.81
+   ]
+  },
+  {
+   "name": "porch roof right",
+   "kind": "roof",
+   "at": [
+    2.387,
+    4.111,
+    -20.337
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size": [
+    4.87,
+    1.81
+   ]
+  }
+ ],
+ "people": [
+  {
+   "spot": "cabin porch, right of the door",
+   "at": [
+    1.916,
+    0.847,
+    -21.487
+   ],
+   "height": 1.65,
+   "inside": false
+  },
+  {
+   "spot": "dirt track between the big pine and the rock",
+   "at": [
+    4.15,
+    -0.021,
+    -9.872
+   ],
+   "height": 1.7,
+   "inside": false
+  }
+ ],
+ "entry": [
+  0.057,
+  0,
+  -18.6
+ ],
+ "nozzle": [
+  0,
+  0,
+  -3
+ ]
+}

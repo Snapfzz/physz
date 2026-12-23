@@ -454,5 +454,43 @@
 				"sha256": "262c7a3ff1a3b28926b3b251324a58c465eace7a8d1950c9da28f41db3556353"
 			}
 		]
+	},
+	{
+		"id": "first-due-plates",
+		"used": "house, alley, villa, tower, forest, cause, flames, smokes",
+		"page": "https://snapfzz.com/firefighter",
+		"authors": [
+			"Snapfzz"
+		],
+		"license": "Apache-2.0",
+		"changes": "Generated with an OpenAI image model in Codex. Places and objects are invented.",
+		"files": []
+	},
+	{
+		"id": "first-due-models",
+		"used": "house, alley, villa, tower, forest, ladder, monitor, item",
+		"page": "https://snapfzz.com/firefighter",
+		"authors": [
+			"Snapfzz"
+		],
+		"license": "Apache-2.0",
+		"changes": "Modelled in Bob 1.1.1. The places match the generated plates. The equipment is generic, not a real product.",
+		"files": []
+	},
+	{
+		"id": "gnm_body",
+		"used": "people, firefighter",
+		"page": "https://github.com/google/GNM",
+		"authors": [
+			"Google"
+		],
+		"license": "Apache-2.0",
+		"changes": "Shaped, dressed, coloured from generated images of invented adults, rigged and animated in Blender. No real person is shown.",
+		"files": [
+			{
+				"url": "https://huggingface.co/google/gnm-v4/resolve/8d61589a34a9d2edbaf29a36bf280421f3aab632/gnm_body.npz",
+				"sha256": "262c7a3ff1a3b28926b3b251324a58c465eace7a8d1950c9da28f41db3556353"
+			}
+		]
 	}
 ]

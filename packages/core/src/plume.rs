@@ -26,7 +26,7 @@ fn density(k: f64) -> f64 {
 
 /// Upward speed (m/s) and time since release (s) at a height above a fire of
 /// `kw` kilowatts: continuous flame, intermittent flame, then plume.
-fn column(kw: f64, z: f64) -> (f64, f64) {
+pub(crate) fn column(kw: f64, z: f64) -> (f64, f64) {
     let (low, tip) = tips(kw);
     let (middle, upper) = (1.9 * kw.powf(0.2), 1.1 * kw.cbrt());
     let start = 2. * z.min(low).sqrt() / 6.8;
@@ -42,9 +42,33 @@ fn column(kw: f64, z: f64) -> (f64, f64) {
 }
 
 /// Top of the continuous flame and of the visible flame (m).
-fn tips(kw: f64) -> (f64, f64) {
+pub(crate) fn tips(kw: f64) -> (f64, f64) {
     let scale = kw.powf(0.4);
     (0.08 * scale, 0.2 * scale)
+}
+
+/// Gas on the axis at a height: speed (m/s), age (s), rise above the air (K),
+/// radius where the rise falls to 1/e (m) and heat per volume (J/m³). `carried`
+/// is the heat that was not radiated (W).
+pub(crate) fn gas(kw: f64, carried: f64, bed: f64, air: f64, h: f64) -> [f64; 5] {
+    let (speed, age) = column(kw, h);
+    let ambient = kelvin(air);
+    let low = tips(kw).0;
+    // V²/z keeps its limit at the fuel bed.
+    let pull = if h <= low {
+        6.8 * 6.8
+    } else {
+        speed * speed / h
+    };
+    let rise = ambient * pull / (BUOYANCY * BUOYANCY * 2. * G);
+    let heat = density(ambient + rise) * CP * rise;
+    // The gas carries the heat that was not radiated. Low in the flame the
+    // fuel bed is narrower than that and sets the width.
+    let mut radius = (carried / (PROFILE * std::f64::consts::PI * heat * speed)).sqrt();
+    if h <= low {
+        radius = radius.min(bed);
+    }
+    [speed, age, rise, radius, heat]
 }
 
 /// Header: heat delivered to the pot (W), the fraction of released heat that
@@ -83,22 +107,7 @@ pub fn flame(input: &[f64]) -> Option<Vec<f64>> {
     out[4] = 1.5 / (2. * bed).sqrt();
     let carried = release * (1. - radiant);
     for &h in heights {
-        let (speed, age) = column(kw, h);
-        let ambient = kelvin(air);
-        // V²/z keeps its limit at the fuel bed.
-        let pull = if h <= low {
-            6.8 * 6.8
-        } else {
-            speed * speed / h
-        };
-        let rise = ambient * pull / (BUOYANCY * BUOYANCY * 2. * G);
-        let heat = density(ambient + rise) * CP * rise;
-        // The gas carries the heat that was not radiated. Low in the flame the
-        // fuel bed is narrower than that and sets the width.
-        let mut radius = (carried / (PROFILE * std::f64::consts::PI * heat * speed)).sqrt();
-        if h <= low {
-            radius = radius.min(bed);
-        }
+        let [speed, age, rise, radius, heat] = gas(kw, carried, bed, air, h);
         let dose = smoke * delivered * heat / carried * extinction;
         out.extend([age, x * age, z * age, speed, air + rise, radius, dose]);
     }
@@ -107,17 +116,17 @@ pub fn flame(input: &[f64]) -> Option<Vec<f64>> {
 
 /// Heat release lost per kilogram of water a wood fire receives (J/kg), Noaki et
 /// al. (2018).
-const QUENCH: f64 = 12e6;
+pub(crate) const QUENCH: f64 = 12e6;
 /// Rasbash (1986): 6 g/m² s put a wood crib out in a minute, and 2.5 g/m² s is the
 /// least that ever would. A first-order approach to the wet state then takes this
 /// many seconds: 60 / ln(6 / 3.5).
-const SOAK: f64 = 111.;
+pub(crate) const SOAK: f64 = 111.;
 /// Glowing charcoal needs about 10 g/m² s against 2.5 for flames, same review.
 const CHARCOAL: f64 = 4.;
 /// Latent heat of water at 20 °C, J/kg. Sensible over latent heat at which gas
 /// mixing into saturated air at 20 °C just follows the saturation curve:
 /// psychrometric constant 66.7 Pa/K over its slope 144.7 Pa/K.
-const BOIL: f64 = 2.45e6;
+pub(crate) const BOIL: f64 = 2.45e6;
 const CLOUD: f64 = 0.46;
 
 /// Rain on a wood fire. Input: heat the dry fire puts into a pot (W), the share of

@@ -361,6 +361,26 @@ PhysZStatus physz_v1_steam(const double *input, uint32_t length, double *out, ui
    boiled off kg and the part of it that condenses into view kg. At wetness 1
    the flames are out. To light the fire again pass wetness 0 and glow 1. */
 PhysZStatus physz_v1_hearth(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Fire that spreads between up to 64 separate pieces of fuel, with water on it.
+   Seconds (0..1], air C, wind x and z m/s, radiated share [0..1), share of the
+   water that acts [0..1], water that lands kg, where it lands XYZ m, radius of its
+   footprint m, cell count. Per cell: XYZ m, area m2, peak release W, growth W/s2,
+   heat left J, seconds in which the last heat burns off, least flux that ignites
+   it W/m2 and ignition slope (physz_v1_material "southern-pine@1"), then its state:
+   heated (0..1, 1 burns), release without water W, wetness (0..1). Then XYZ m of
+   points where only the flux is wanted. Output per cell: heat left J, heated,
+   release without water W, wetness (the next state), release W, flux from the
+   others W/m2, water boiled off kg, flame height m, lean of its tip x and z m.
+   Then the flux at each point W/m2. Pass heated 1 to light a cell. */
+PhysZStatus physz_v1_blaze(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* A fire hose with a smooth bore. Pump pressure Pa, hose length and bore m, nozzle
+   bore m, nozzle XYZ m, target XYZ m, wind x and z m/s, ground height m, point
+   count (2..256), then water in the tank and its size kg, refill kg/s, valve (0..1)
+   and seconds. Output flow kg/s, pressure at the nozzle Pa, speed m/s, push on
+   the nozzle N, 1 if it reaches the target, elevation and heading of the nozzle
+   rad (heading from -z towards +x), seconds in the air, water thrown
+   in this step and left in the tank kg, then XYZ m per point at equal time steps. A target out of reach gets the nearest arc, to the ground. */
+PhysZStatus physz_v1_jet(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* One raindrop on a thin film at 20 C. Diameter mm (1..3), film depth m (up to one
    diameter), gravity, wind x and z m/s, duration s, time count (2..256). Output fall
    speed, drift along x and z per metre of fall, splash number, its threshold, then

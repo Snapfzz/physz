@@ -544,6 +544,254 @@ details[open]::details-content {
 	margin: 0;
 }
 
+/* First Due: labels in the picture and the station between two calls. */
+#marks {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+#marks > * {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+#ring {
+	width: 34px;
+	height: 34px;
+	margin: -17px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	opacity: 0.8;
+	box-shadow: 0 0 6px rgb(0 0 0 / 0.6);
+}
+#ring[data-far] {
+	border-style: dashed;
+	opacity: 0.45;
+}
+#marks button {
+	min-height: 32px;
+	border: 1px solid rgb(255 255 255 / 0.35);
+	border-radius: 16px;
+	padding: 4px 14px;
+	background: rgb(12 12 12 / 0.78);
+	color: #fff;
+	font: 600 13px / 1.2 var(--gz-font-family);
+	white-space: nowrap;
+	pointer-events: auto;
+	cursor: pointer;
+	transition: background-color 0.2s var(--smooth);
+}
+#marks [data-state="waits"] {
+	border-color: transparent;
+	background: #fff;
+	color: #111;
+}
+#marks [data-state="hot"] {
+	background: #a5230f;
+}
+#marks [data-state="safe"] {
+	background: #14653a;
+}
+#go {
+	position: absolute;
+	inset: auto 0 28px;
+	width: fit-content;
+	margin: auto;
+	padding-inline: 28px;
+	box-shadow: 0 4px 24px rgb(0 0 0 / 0.5);
+}
+/* The opening of a call: one line in one place, then the bars come in. */
+#line {
+	position: absolute;
+	inset: 13% 0 auto;
+	width: fit-content;
+	margin: 0 auto;
+	color: #fff;
+	font: 500 clamp(32px, min(7.4vw, 10vh), 92px) / 1.1 var(--gz-font-family);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.03em;
+	white-space: nowrap;
+	text-shadow: 0 2px 28px rgb(0 0 0 / 0.55);
+	transform-origin: 0 0;
+	pointer-events: none;
+}
+#skip {
+	position: absolute;
+	inset: auto 20px 20px auto;
+	min-height: 44px;
+	border: 0;
+	padding: 0 16px;
+	background: none;
+	color: rgb(255 255 255 / 0.8);
+	font: 500 15px / 1 var(--gz-font-family);
+	text-shadow: 0 1px 8px #000;
+	cursor: pointer;
+}
+[data-film] #marks {
+	visibility: hidden;
+}
+main > :is(header, .tools, .dock) {
+	transition: opacity 0.7s var(--smooth);
+}
+/* On phones two of the bars have no box, so opacity alone would miss them. */
+[data-film="on"] main > .plate {
+	opacity: 0;
+	visibility: hidden;
+}
+[data-film] #time {
+	visibility: hidden;
+}
+#time[data-low] {
+	color: var(--gz-danger);
+}
+#tip {
+	flex: 1;
+	min-width: 0;
+	color: var(--quiet);
+	text-wrap: balance;
+}
+#station {
+	position: absolute;
+	inset: 0;
+	padding: 20px clamp(12px, 3vw, 40px) 28px;
+	background: rgb(10 10 10 / 0.86);
+	overflow: auto;
+	overscroll-behavior: contain;
+	transition: opacity 0.3s var(--smooth);
+}
+@starting-style {
+	#station {
+		opacity: 0;
+	}
+}
+#result {
+	margin: 0 auto 20px;
+	max-width: 1240px;
+	border-bottom: 1px solid var(--line);
+	padding-bottom: 18px;
+}
+#result h2 {
+	font-size: 28px;
+	letter-spacing: -0.02em;
+}
+#result p {
+	margin: 4px 0 12px;
+	color: var(--quiet);
+}
+.desk {
+	display: grid;
+	grid-template-columns: minmax(300px, 5fr) 7fr;
+	gap: 24px 36px;
+	margin: 0 auto;
+	max-width: 1240px;
+}
+.desk h2 {
+	display: flex;
+	justify-content: space-between;
+	margin-bottom: 10px;
+}
+.desk h2 span {
+	color: var(--quiet);
+	font-weight: 400;
+}
+.desk h2 b {
+	color: var(--ink);
+}
+.calls,
+.gear {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.calls button {
+	display: grid;
+	grid-template: auto auto auto / 132px 1fr auto;
+	gap: 2px 14px;
+	width: 100%;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 0;
+	background: var(--bar);
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	overflow: hidden;
+	cursor: pointer;
+	transition: border-color 0.2s var(--smooth);
+}
+.calls button:hover:not(:disabled) {
+	border-color: currentColor;
+}
+.calls button:disabled {
+	cursor: default;
+}
+.calls button:disabled i {
+	filter: grayscale(1) brightness(0.45);
+}
+.calls i {
+	grid-row: 1 / -1;
+	min-height: 88px;
+	background: #000 center / cover;
+}
+.calls b {
+	padding-top: 9px;
+}
+.calls .stars {
+	padding: 9px 12px 0 0;
+	color: var(--ink);
+}
+.calls span {
+	grid-column: 2 / -1;
+	padding-right: 12px;
+	color: var(--quiet);
+	font-size: 13px;
+}
+.calls .stars {
+	grid-column: 3;
+}
+.calls span:last-child {
+	padding-bottom: 9px;
+}
+.gear {
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+.gear li {
+	display: grid;
+	gap: 0 8px;
+	grid-template-columns: 1fr auto;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 0 12px 12px;
+	background: var(--bar);
+	overflow: hidden;
+}
+.gear img {
+	grid-column: 1 / -1;
+	width: calc(100% + 24px);
+	aspect-ratio: 3 / 2;
+	margin: 0 -12px 8px;
+	object-fit: cover;
+}
+.gear span {
+	color: var(--quiet);
+	font-size: 13px;
+}
+.gear .has {
+	grid-area: 2 / 2;
+	color: var(--ink);
+	text-align: right;
+}
+.gear li > span:not(.has) {
+	grid-column: 1 / -1;
+	min-height: 2.9em;
+}
+.gear button {
+	grid-column: 1 / -1;
+}
+
 /* Room for one row of controls runs out. */
 @media (max-width: 1290px) {
 	header {
@@ -693,6 +941,23 @@ details[open]::details-content {
 	}
 	.switches {
 		justify-content: space-between;
+	}
+	header .readings:has(#fires) {
+		flex-wrap: wrap;
+		gap: 2px 16px;
+	}
+	.desk {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.calls button {
+		grid-template-columns: 96px 1fr auto;
+	}
+	.gear {
+		grid-template-columns: 1fr 1fr;
+	}
+	#marks button {
+		min-height: 44px;
+		border-radius: 22px;
 	}
 	aside {
 		position: fixed;

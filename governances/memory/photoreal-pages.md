@@ -95,3 +95,21 @@ with the light, shadow or lens term switched off or made much finer.
 A second lamp that only carries a shadow map must be added to the scene after the first.
 Three.js numbers lamps in that order, and the wrong one turned the sun off. Its depth
 bias is a share of near to far: 0.0002 of 109 m is 22 mm and lit the ground under posts.
+
+## 2026-12-23 · A game stands in the 3D world, not on a photograph
+
+The first version of First Due projected three generated photographs onto simple
+models. Stills passed our own review. The owner played it and called it not
+realistic at all: the light was frozen, the camera could not move, and flames and
+water lay on a picture. The World page already had sun, shadows, ground, trees,
+lake and marched fire, and none of it was used.
+
+Cause: the look was judged on stills, and the loaded world was not listed first.
+Correction: `yard.ts` puts a cabin of 3D parts into `valley.ts` and draws every fire
+with the volumes in `blaze.ts`. Prevention, before a new scene: list what the World
+page already loads, build from it, then walk around and play it before showing it.
+
+Traps on the way: noise that follows gas age needs one time scale per fire, or
+flames turn into brushed hair. Gas under a roof must go around it. A negative
+constant in a shader template needs brackets (`z--1.40`). Two shadow maps and the
+lake mirror cost more than all the flames, so a still place redraws them less often.

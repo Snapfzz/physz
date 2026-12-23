@@ -174,6 +174,7 @@ Under [ADR-007](../adrs/ADR-007-photorealistic-applications.md) these requiremen
 - PHOTO-5. Keep exposure, tone mapping, focus, bloom and camera motion outside committed state. Replay with these settings on and off and require identical serialized frames.
 - PHOTO-6. Provide a close camera for water, fabric, soil, sand, bark, metal and fire. At that distance show no visible polygon silhouette, texture stretching, repeating tile, floating object or hard seam between physical patches and surrounding terrain.
 - PHOTO-7. Compare each fixed camera with a named photograph under similar light. Record a verdict for material, light, scale, motion and artifacts from a reviewer other than the implementer. Declare download size and frame time limits before measuring on a physical GPU. A failed category keeps the scene unaccepted.
+- PHOTO-8. Spread fire between separate fuels only through computed heat flux, and take heat from it only with water that lands. Solve hose friction, flow, arc and tank from supplied pressure, bores, wind and target. Keep authored fuel data, deadlines, rewards and any scripted ignition in the application and disclose them on its page. A call without water shall be lost, and equipment that the call is meant for shall win it.
 
 ## 9. Cloth and clothing
 

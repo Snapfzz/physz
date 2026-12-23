@@ -274,6 +274,16 @@ pub fn hearth(input: &[f64]) -> Result<Vec<f64>, String> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn blaze(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::blaze::blaze(input).ok_or_else(|| "Invalid blaze".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn jet(input: &[f64]) -> Result<Vec<f64>, String> {
+    physz_core::jet::jet(input).ok_or_else(|| "Invalid hose stream".into())
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn patter(input: &[f64]) -> Result<Vec<f64>, String> {
     physz_core::splash::patter(input).ok_or_else(|| "Invalid raindrop".into())
 }

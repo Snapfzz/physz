@@ -239,6 +239,7 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 | F106 | Present scenes with cinematic light and camera | F104 | PHOTO-5 | Partial. Bloom, film response and grain run after the frame. [Browser frames](../../benchmarks/valley.ts) match headless frames at 30, 60 and 120 fps. [The lens](../../packages/playground/film.ts) focuses on the subject with the blur of a 50 mm f/2.8. Camera motion is open. |
 | F107 | Hold up in hyperrealistic close-ups | F102,F104 | PHOTO-6 | Partial. Weave, wet soil, bark and metal use scans. Slope and direction of the wrinkles between cloth vertices come from [fabric.rs](RESEARCH.md#2026-12-23--f48f102--wrinkles-below-the-cloth-mesh), their length is chosen. Droplets and soil clods are open. |
 | F108 | Accept scenes against photographs within a budget | F46,F103,F105,F106,F107 | PHOTO-7 | Planned. Needs named reference photographs, an independent reviewer and measurements on a physical GPU. |
+| F109 | Fight a fire in an application built on PhysZ | F105,F81 | PHOTO-8 | Partial. [First Due](../../packages/playground/firefighter.ts) plays five calls on [fire spread and hose streams](RESEARCH.md#2026-12-23--f105f109--fire-spread-and-hose-streams). [Rules check](../../benchmarks/brigade.test.ts). A scripted player set the difficulty. Comparison with a measured multi-item fire, play tests with people and an independent review are open. |
 
 ### Shared physical processes
 

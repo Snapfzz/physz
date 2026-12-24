@@ -130,7 +130,7 @@ public static class PlayerCheck
             }
             stored.Add(name);
         }
-        Require(stored.Count == 20 && Surfaces.Material("loose@1", 4)[3] == 1400);
+        Require(stored.Count == 21 && Surfaces.Material("loose@1", 4)[3] == 1400);
         try { Surfaces.Material("loose@2", 4); Require(false); }
         catch (ArgumentException) {}
         using (var level = SphereShot.Aim(8, 0, 0.25, 0.125, 2, 0.5, 1, 0, 14))

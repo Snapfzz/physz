@@ -170,3 +170,6 @@ the grass over. Give each file sent for review its own name.
   `textureLod`; the automatic level breaks into blocks.
 - Look from above, from the close view and along the river. Each hid a fault that
   another showed.
+- Sunlight that waves gather on the bed belongs to the direct light only, and to
+  waves of a hand or more. Over all light and at 1 cm it drew an even black
+  scribble that hid the stones, also in the shade.

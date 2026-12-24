@@ -71,7 +71,7 @@ vec2 s=(carried(p,v,3.7,1.9)*(.012+.09*haste)+carried(p,v,1.3,1.1)*(.01+.12*hast
 // Foam only where the water breaks.
 float broken=.7*stir*smoothstep(.3,1.1,speed)+.6*smoothstep(1.3,2.4,speed);
 float froth=.6*drift(p,v,1.7,1.3).z+.5*drift(p,v,.6,.7).z;
-float foam=broken<.02?0.:smoothstep(1.4-1.6*broken,3.2-1.6*broken,froth);
+float foam=broken<.02?0.:smoothstep(2.1-1.6*broken,3.9-1.6*broken,froth);
 return vec3(s+pelted(p),foam);}
 // Light under a stream that runs off leaf litter: tannin takes the blue first.
 vec3 steep(vec3 c,float depth,vec3 w,float sun){
@@ -390,12 +390,13 @@ normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 				],
 				[
 					"opaque_fragment",
-					`if(depth>0.){vec2 e=vec2(.012,0.);
+					`if(depth>0.){vec2 e=vec2(.05,0.);
 // Each point of the surface bends sunlight by a quarter of its slope. Where the
-// bent rays meet on the bed, it is bright.
-vec2 v=run.yz;float gather_=(carried(at.xz+e,v,.71,.9).x-carried(at.xz-e,v,.71,.9).x+carried(at.xz+e.yx,v,.71,.9).y-carried(at.xz-e.yx,v,.71,.9).y)/(2.*e.x);
-float swell=.03+.1*smoothstep(.1,1.5,length(v));
-outgoingLight*=mix(1.,.8/max(.3,abs(1.-.25*min(depth,.5)*swell*gather_)),sunlit*smoothstep(0.,.06,depth));}
+// bent rays meet on the bed, it is bright. Shade has no such light to gather, and
+// the width of the sun blurs what the finest waves would draw.
+vec2 v=run.yz;float gather_=(carried(at.xz+e,v,1.9,1.1).x-carried(at.xz-e,v,1.9,1.1).x+carried(at.xz+e.yx,v,1.9,1.1).y-carried(at.xz-e.yx,v,1.9,1.1).y)/(2.*e.x);
+float swell=.04+.12*smoothstep(.1,1.5,length(v));
+outgoingLight+=reflectedLight.directDiffuse*(clamp(.95/max(.3,abs(1.-.25*min(depth,.5)*swell*gather_)),.75,1.9)-1.)*smoothstep(0.,.1,depth);}
 outgoingLight=steep(outgoingLight,depth,at,sunlit);
 @`,
 				],
@@ -847,7 +848,7 @@ vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 // The film thins out to nothing at its edge.
 float edge=smoothstep(0.,.02,over);
 gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
-float white=film.z*smoothstep(.04,.2,over)*smoothstep(-.4,2.4,.6*drift(p,run.yz,.31,.45).z+1.1*drift(p,run.yz,.09,.3).z);
+float white=film.z*smoothstep(.04,.2,over)*smoothstep(-.4,2.4,.6*drift(p,run.yz,.31,.45).z+1.1*drift(p,run.yz,.17,.3).z);
 vec3 foam=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
 gl_FragColor=mix(gl_FragColor,vec4(foam,1.),white*.6);
 gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range));

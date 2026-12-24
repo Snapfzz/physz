@@ -2,6 +2,7 @@
 //! authored, not grown, and sampled in metres, so the size of a cell does not
 //! change the land. Only + - * / and square roots.
 use physz_core::stones::{SINK, Stone};
+use physz_core::trees::Tree;
 
 pub struct Shape {
     pub seed: u32,
@@ -16,6 +17,7 @@ pub struct Shape {
     pub soil_m: [f64; 2],
     pub boulders: usize,
     pub stones: usize,
+    pub trees: usize,
     /// Extent along x and z, m.
     pub size_m: [f64; 2],
 }
@@ -105,6 +107,40 @@ impl Shape {
             soil_m: soil * (1. + 0.15 * self.wave(12, x, z, 19.)),
             off,
         }
+    }
+    /// Trees on dry ground beside the river, each a few metres from the next.
+    pub fn trees(&self, ground: impl Fn(f64, f64) -> f64) -> Vec<Tree> {
+        let mut grown: Vec<Tree> = Vec::new();
+        for i in 0..8 * self.trees {
+            let p = |k| chance(self.seed ^ 0x3a77, i, k);
+            let [x, z] = [p(0) * self.size_m[0], p(1) * self.size_m[1]];
+            let foot = ground(x, z);
+            let off = (x - self.middle(z)).abs();
+            let above = foot - self.fall * (self.size_m[1] - z);
+            let young = p(2) < 0.24;
+            let apart = if young { 1.6 } else { 3.1 };
+            let crowded = |t: &Tree| {
+                let (a, b) = (t.at[0] - x, t.at[1] - z);
+                a * a + b * b < apart * apart
+            };
+            if off < 0.62 * self.width_m
+                || above < 0.3
+                || (off < 1.2 * self.width_m && p(3) < 0.4)
+                || grown.iter().any(crowded)
+            {
+                continue;
+            }
+            let height = if young {
+                1.5 + 5. * p(4)
+            } else {
+                19. + 11. * p(4)
+            };
+            grown.push(Tree::standing([x, z], foot, height));
+            if grown.len() == self.trees {
+                break;
+            }
+        }
+        grown
     }
     /// Boulders and stones as they lie on `ground`, the larger ones first. One that
     /// would cut into another is left out.

@@ -3888,3 +3888,41 @@ such balances overestimate what a boulder in shallow, partly covering flow needs
 **Limits.** A sphere rolls further than a slab. Water loses no momentum to a moving stone, and
 stones narrower than half a cell do not steer it. No stone breaks or wears. No measured river
 has been compared.
+
+### Banks that give way and trees that fall
+
+Question: how much soil does a flood take from its banks, when does a bank slide, and when does a
+tree lose its hold? Searched on 2026-12-24 for bank erodibility, slope stability with pore water,
+canopy storage and tree anchorage.
+
+**Chosen.** [banks.rs](../../packages/core/src/banks.rs) takes soil in proportion to the drag above
+a threshold. A slope stands by friction, cohesion and roots, less the water in it. Taken soil
+travels with the water and settles where it slackens. [trees.rs](../../packages/core/src/trees.rs)
+is a stiff rod on a plate of roots. It falls when its weight and the water at its stem outweigh
+what is left of the ground under the plate.
+
+| Value | Taken as | Status |
+|---|---|---|
+| Drag that starts to take soil | 2.2 Pa | Median 2.22 Pa of jet tests on stream banks, 0 to 21.91 ([Clark and Wynn 2007](https://vtechworks.lib.vt.edu/bitstream/handle/10919/48200/SW6621.pdf?sequence=1)). Read in an extracted summary, the tables were not checked |
+| Soil taken per drag | 3 cm³/(N s) | **Set high on purpose**, so that a flood shows within an hour. The same tests have medians of 0.10 to 0.13 and reach 6.08 |
+| Rain that crowns hold | 2.5 mm | Inside 1.9 to 4.3 mm for Douglas-fir ([HESS 22, 3701, 2018](https://hess.copernicus.org/articles/22/3701/2018/)) |
+| Cohesion and friction of the bank | 3 kPa, 0.65 | Assumption for sandy loam |
+| Cohesion that roots add | up to 8 kPa | Assumption. No primary source opened |
+| Moment that roots withstand | 130 N m per kg of stem | From memory of pulling tests. No primary source opened |
+| Drip lag, soil of a flood from above, drag share of the bank | 300 s, 1.5 kg/m³, 0.75 | Assumptions |
+
+**Observed.** A flood of 40 m³/s with 80 mm/h of rain moved 6 m³ in 15 minutes and 66 m³ in an
+hour. The lowest cell lost 0.28 m and no tree fell. At the first flow nothing erodes, and
+5.5 m³ creep in the first half minute, when ground water finds its place. Soil that lies, floats
+and has left adds up to 0.05 m³ of 903,293. A tree of 28 m with half its roots dug away falls in
+less than 13 seconds. No value was fitted to a river.
+
+**Limits.** Cobbles armour the bed, so it does not deepen. One grain size. A cell slides to its
+neighbour, so a slump has no shape finer than a metre. Fallen trees do not float, break or strike
+others. No wind. Roots hold until the tree falls and rot never.
+
+**Steps of the water.** The step was limited by 2√(gh) and a share of 0.7. The scheme updates depth
+with the new discharges, which is stable on waves up to √2·√(gh) over two axes, so the limit is now
+that with a share of 0.9. Outflow of the flood changes by 0.7%, the dam break still converges at
+2, 1 and 0.5 m, and one second of flood in WASM went from about
+120 to 54 ms, together with a tighter loop that by itself changed no bit.

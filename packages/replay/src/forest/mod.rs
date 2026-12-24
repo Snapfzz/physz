@@ -1,11 +1,13 @@
-//! `forest@0.1`: ground, soil, stones, rain and a river. A host opens a description, acts
+//! `forest@0.1`: ground, soil, stones, trees, rain and a river. A host opens a description, acts
 //! on it, lets time pass and reads it. It never learns the order of the laws.
 mod land;
 
 use land::Shape;
+use physz_core::banks::{self, Bank, CARRIES_M};
 use physz_core::ground::{self, Soil};
 use physz_core::stones::{self, Around, Stone};
 use physz_core::surface::{Ground, Surface, Water, cbrt};
+use physz_core::trees::{self, Tree};
 use serde_json::{Value, json};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -20,7 +22,15 @@ const TURN_S: f64 = 60.;
 const MOST_RAIN: f64 = 500.;
 const MOST_INFLOW: f64 = 1000.;
 /// Rows of numbers that make up the state.
-const ROWS: usize = 7;
+const ROWS: usize = 10;
+/// Dry soil, kg per m³ of its grains.
+const GRAINS_KG_M3: f64 = 2650.;
+/// Water above what a crown holds drips off with this lag, s.
+const DRIP_S: f64 = 300.;
+/// Slope of the ground that litter and moss still cover. Steeper soil lies bare.
+const BARE: f64 = 0.35;
+/// Cohesion that roots add right at a grown tree, Pa.
+const ROOTS_PA: f64 = 8000.;
 
 /// Rate from a second on. The last one holds.
 type Record = Vec<[f64; 2]>;
@@ -36,6 +46,11 @@ struct Plan {
     soil: Soil,
     river: f64,
     floor: f64,
+    bank: Bank,
+    /// Soil in what the river brings beyond its first rate, kg/m³ of that water.
+    muddy: f64,
+    /// Rain that the crowns hold, m.
+    crowns_m: f64,
     rain: Record,
     inflow: Record,
     /// Catchment above the first row: m³/s of runoff per mm/h, and its lag, s.
@@ -104,6 +119,8 @@ impl Plan {
                 "rainMmPerH",
                 "inflowM3ps",
                 "upstream",
+                "banks",
+                "crownsMm",
             ],
         )?;
         if v["universe"] != NAME {
@@ -128,6 +145,7 @@ impl Plan {
                 "soilM",
                 "boulders",
                 "stones",
+                "trees",
             ],
         )?;
         let earth = &v["soil"];
@@ -159,7 +177,26 @@ impl Plan {
         let rough = &v["roughness"];
         fields(rough, "roughness", &["river", "floor"])?;
         let above = &v["upstream"];
-        fields(above, "upstream", &["areaKm2", "runoffShare", "lagS"])?;
+        fields(
+            above,
+            "upstream",
+            &["areaKm2", "runoffShare", "lagS", "soilKgPerM3"],
+        )?;
+        let sides = &v["banks"];
+        fields(
+            sides,
+            "banks",
+            &["holdsPa", "givesM3PerNs", "cohesionPa", "friction"],
+        )?;
+        let solid = GRAINS_KG_M3 * (1. - soil.porosity);
+        let gravity = number(&v, "gravityMps2", 0.1, 100.)?;
+        let bank = Bank {
+            holds_pa: number(sides, "holdsPa", 0.01, 1000.)?,
+            gives: number(sides, "givesM3PerNs", 0., 1e-3)?,
+            cohesion_pa: number(sides, "cohesionPa", 1., 1e6)?,
+            friction: number(sides, "friction", 0.05, 2.)?,
+            weight: (solid + 1000. * soil.field) * gravity,
+        };
         let shape = Shape {
             seed: number(land, "seed", 0., f64::from(u32::MAX))? as u32,
             fall: number(land, "fall", 1e-4, 0.1)?,
@@ -171,6 +208,7 @@ impl Plan {
             soil_m: pair(land, "soilM", 1.5 * soil.top_m + 0.1, 20.)?,
             boulders: number(land, "boulders", 0., 1000.)? as usize,
             stones: number(land, "stones", 0., 4000.)? as usize,
+            trees: number(land, "trees", 0., 10_000.)? as usize,
             size_m: [columns * cell_m, rows * cell_m],
         };
         let digest = |h: u64, b: u8| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
@@ -179,11 +217,14 @@ impl Plan {
             columns: columns as usize,
             rows: rows as usize,
             cell_m,
-            gravity: number(&v, "gravityMps2", 0.1, 100.)?,
+            gravity,
             shape,
             soil,
             river: number(rough, "river", 0.005, 1.)?,
             floor: number(rough, "floor", 0.005, 1.)?,
+            bank,
+            muddy: number(above, "soilKgPerM3", 0., 100.)?,
+            crowns_m: number(&v, "crownsMm", 0., 50.)? / 1000.,
             rain: record(&v, "rainMmPerH", MOST_RAIN)?,
             inflow: record(&v, "inflowM3ps", MOST_INFLOW)?,
             upstream: [
@@ -227,6 +268,15 @@ fn shapes(s: &Stone, dx: f64) -> bool {
 pub struct Forest {
     plan: Plan,
     manning: Vec<f64>,
+    trees: Vec<Tree>,
+    /// From the trees that stand: cohesion of their roots, Pa, and share of each cell
+    /// under a crown.
+    roots: Vec<f64>,
+    cover: Vec<f64>,
+    /// Stems in the river: cell, height of the lower side, width and length there.
+    stems: Vec<(usize, [f64; 3])>,
+    /// Water on the crowns, m.
+    wet_crowns: f64,
     stones: Vec<Stone>,
     tick: u64,
     rain_mm_h: f64,
@@ -243,6 +293,14 @@ pub struct Forest {
     /// over these.
     bed: Vec<f64>,
     soil: Vec<f64>,
+    lift: Vec<f64>,
+    /// Soil that lies loose on the ground, and soil in the water, m.
+    loose: Vec<f64>,
+    silt: Vec<f64>,
+    cloud: Vec<f64>,
+    /// Soil that slid or was taken since the forest opened, and that left it, m³.
+    moved_m3: f64,
+    gone_m3: f64,
     film: Vec<f64>,
     top: Vec<f64>,
     sub: Vec<f64>,
@@ -252,6 +310,8 @@ pub struct Forest {
     supply: Vec<f64>,
     /// Rain since the last turn of each row, m.
     fallen: Vec<f64>,
+    /// The same under the crowns.
+    dripped: Vec<f64>,
     /// Stones under way in the last tick.
     moving: usize,
     fault: bool,
@@ -298,6 +358,18 @@ impl Forest {
         let mut forest = Self {
             manning,
             stones: plan.shape.stones(|x, z| lie(&ground, w, dx, x, z)[0]),
+            trees: plan.shape.trees(|x, z| lie(&ground, w, dx, x, z)[0]),
+            roots: vec![0.; n],
+            cover: vec![0.; n],
+            stems: Vec::new(),
+            wet_crowns: 0.,
+            lift: vec![0.; n],
+            loose: vec![0.; n],
+            silt: vec![0.; n],
+            cloud: Vec::new(),
+            moved_m3: 0.,
+            gone_m3: 0.,
+            dripped: vec![0.; rows],
             tick: 0,
             rain_mm_h: plan.rain[0][1],
             inflow_m3ps: plan.inflow[0][1],
@@ -322,23 +394,59 @@ impl Forest {
             earth,
             plan,
         };
+        let off: Vec<f64> = spots.iter().map(|s| s.off.abs()).collect();
+        forest.fill(&off);
+        // The land settles until every slope stands. Stones and trees come after.
+        for _ in 0..400 {
+            let before = forest.moved_m3;
+            forest.slide();
+            if forest.moved_m3 == before {
+                break;
+            }
+        }
+        forest.loose.fill(0.);
+        forest.moved_m3 = 0.;
+        let land = std::mem::take(&mut forest.ground);
+        let on = |x: f64, z: f64| lie(&land, w, dx, x, z)[0];
+        forest.stones = forest.plan.shape.stones(on);
+        forest.trees = forest.plan.shape.trees(on);
+        forest.ground = land;
         forest.lay(0..n);
-        let Plan { soil, inflow, .. } = &forest.plan;
+        forest.shade();
+        forest.fill(&off);
+        #[cfg(feature = "instruments")]
+        forest.start_books();
+        forest
+    }
+
+    /// Put the water where it stands and runs at the beginning. `off` is the distance
+    /// from the middle of the river in half widths.
+    fn fill(&mut self, off: &[f64]) {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            ..
+        } = self.plan;
+        let (soil, inflow) = (self.plan.soil, self.plan.inflow[0][1]);
+        let wide = |i: usize| self.manning[i] == self.plan.river;
+        self.film.fill(0.);
+        self.across.fill(0.);
         // The river starts at the depth that carries its inflow in each row.
-        let speed = forest.plan.shape.fall.sqrt() / forest.plan.river;
+        let speed = self.plan.shape.fall.sqrt() / self.plan.river;
         let carried = |level: f64, r: usize| -> f64 {
             (r * w..r * w + w)
                 .filter(|&i| wide(i))
-                .map(|i| (level - forest.bed[i]).max(0.))
+                .map(|i| (level - self.bed[i]).max(0.))
                 .filter(|&h| h > 0.)
                 .map(|h| h * cbrt(h) * cbrt(h) * speed * dx)
                 .sum()
         };
         for r in 0..rows {
             let river = (r * w..r * w + w).filter(|&i| wide(i));
-            let mut low = river.map(|i| forest.bed[i]).fold(f64::INFINITY, f64::min);
+            let mut low = river.map(|i| self.bed[i]).fold(f64::INFINITY, f64::min);
             if low == f64::INFINITY {
-                low = forest.bed[r * w..r * w + w]
+                low = self.bed[r * w..r * w + w]
                     .iter()
                     .copied()
                     .fold(low, f64::min);
@@ -346,40 +454,43 @@ impl Forest {
             let mut high = low + 10.;
             for _ in 0..50 {
                 let level = 0.5 * (low + high);
-                if carried(level, r) < inflow[0][1] {
+                if carried(level, r) < inflow {
                     low = level
                 } else {
                     high = level
                 }
             }
-            for (i, spot) in (r * w..).zip(&spots[r * w..r * w + w]) {
-                let deep = forest.soil[i];
+            for (i, off) in (r * w..).zip(&off[r * w..r * w + w]) {
+                let deep = self.soil[i];
                 let under = deep - soil.top_m;
-                let h = low - forest.bed[i];
+                let h = low - self.bed[i];
                 if wide(i) && h > 0. {
-                    forest.film[i] = h;
-                    forest.across[i] = h * cbrt(h) * cbrt(h) * speed;
-                    forest.top[i] = soil.porosity * soil.top_m;
-                    forest.sub[i] = soil.porosity * under;
+                    self.film[i] = h;
+                    self.across[i] = h * cbrt(h) * cbrt(h) * speed;
+                    self.top[i] = soil.porosity * soil.top_m;
+                    self.sub[i] = soil.porosity * under;
                     continue;
                 }
                 // Ground water rises slowly away from the river.
-                let away = (spot.off.abs() - 1.).max(0.) * 0.5 * forest.plan.shape.width_m;
-                let stands = (low + 0.02 * away - forest.bed[i] + deep).clamp(0., 0.9 * under);
-                forest.top[i] = soil.field * soil.top_m;
-                forest.sub[i] = soil.field * under + (soil.porosity - soil.field) * stands;
+                let away = (off - 1.).max(0.) * 0.5 * self.plan.shape.width_m;
+                let stands = (low + 0.02 * away - self.bed[i] + deep).clamp(0., 0.9 * under);
+                self.top[i] = soil.field * soil.top_m;
+                self.sub[i] = soil.field * under + (soil.porosity - soil.field) * stands;
             }
         }
-        #[cfg(feature = "instruments")]
-        forest.start_books();
-        forest
     }
 
-    /// Raise the cells of `at` by the stones that lie on them, taken anew from all
-    /// stones so that a loaded forest gets the same bits.
+    /// Raise the cells of `at` by the stones that lie on them.
+    /// shortcut: soil that washes away later leaves the lift as it was until a stone
+    /// there moves. Lay those cells anew when banks move more than stones stand high.
     fn lay(&mut self, at: impl Iterator<Item = usize>) {
         let (w, dx) = (self.plan.columns, self.plan.cell_m);
-        let large: Vec<_> = self.stones.iter().filter(|s| shapes(s, dx)).collect();
+        let large: Vec<_> = self
+            .stones
+            .iter()
+            .filter(|s| shapes(s, dx))
+            .copied()
+            .collect();
         for i in at {
             let (x, z) = ((i % w) as f64 * dx, (i / w) as f64 * dx);
             let mut sum = 0.;
@@ -402,8 +513,306 @@ impl Forest {
                 }
             }
             let lift = sum / 16.;
-            self.bed[i] = self.ground[i] + lift;
-            self.soil[i] = self.earth[i] + lift;
+            self.lift[i] = lift;
+            self.heap(i, 0.);
+        }
+    }
+    /// Add soil to a cell, or take it away.
+    fn heap(&mut self, i: usize, more: f64) {
+        self.ground[i] += more;
+        self.earth[i] += more;
+        self.bed[i] = self.ground[i] + self.lift[i];
+        self.soil[i] = self.earth[i] + self.lift[i];
+    }
+    /// Soil that may leave a cell. Rock and a little ground above it stay.
+    fn spare(&self, i: usize) -> f64 {
+        (self.earth[i] - 1.2 * self.plan.soil.top_m).max(0.)
+    }
+
+    /// Take stock of what the trees hold, shade and block, from the trees alone.
+    fn shade(&mut self) {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            river,
+            ..
+        } = self.plan;
+        let n = self.ground.len();
+        let was = std::mem::replace(&mut self.cover, vec![0.; n]);
+        self.roots.fill(0.);
+        self.stems.clear();
+        let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
+        for t in &self.trees {
+            let [x, z] = t.at;
+            if t.holds {
+                let near = |radius: f64, row: &mut [f64], most: f64| {
+                    for r in cell(z - radius, rows)..=cell(z + radius, rows) {
+                        for c in cell(x - radius, w)..=cell(x + radius, w) {
+                            let at = |k: usize| (k as f64 + 0.5) * dx;
+                            let (a, b) = (at(c) - x, at(r) - z);
+                            let far = (a * a + b * b) / (radius * radius);
+                            let i = r * w + c;
+                            row[i] = f64::max(row[i], most * (1. - far * far).max(0.));
+                        }
+                    }
+                };
+                near(
+                    1.5 * t.plate(),
+                    &mut self.roots,
+                    ROOTS_PA * (t.width / 0.4).min(1.),
+                );
+                near(t.crown, &mut self.cover, 0.9);
+            }
+            // A stem in the river stands or lies in its way.
+            let steps = if t.holds {
+                1
+            } else {
+                (2. * t.height / dx) as usize + 1
+            };
+            let part = t.height / steps as f64;
+            for k in 0..steps {
+                let out = (k as f64 + 0.5) * part;
+                let (x, z) = if t.holds {
+                    (x, z)
+                } else {
+                    (
+                        x + out * t.lean[0] * t.way[0],
+                        z + out * t.lean[0] * t.way[1],
+                    )
+                };
+                let size = self.plan.shape.size_m;
+                let i = cell(z, rows) * w + cell(x, w);
+                let inside = (0. ..size[0]).contains(&x) && (0. ..size[1]).contains(&z);
+                if inside && self.manning[i] == river {
+                    let low = t.foot + out * t.lean[1];
+                    // Standing, it blocks its width at every depth.
+                    self.stems.push((
+                        i,
+                        if t.holds {
+                            [f64::NEG_INFINITY, t.height, t.width]
+                        } else {
+                            [low - 0.5 * t.width, t.width, part]
+                        },
+                    ));
+                }
+            }
+        }
+        // Rain on the crowns that are gone falls to the ground.
+        for (i, was) in was.into_iter().enumerate() {
+            let less = was - self.cover[i];
+            let r = i / w;
+            self.film[i] += less * (self.wet_crowns + self.dripped[r] - self.fallen[r]);
+        }
+    }
+
+    /// Roughness of the river with the stems in it, at the water of this moment.
+    fn rough(&self) -> Vec<(usize, f64)> {
+        let (dx, g) = (self.plan.cell_m, self.plan.gravity);
+        self.stems
+            .iter()
+            .filter(|s| self.film[s.0] > 0.)
+            .map(|&(i, [low, tall, long])| {
+                let h = self.film[i];
+                let wet = (self.bed[i] + h - low.max(self.bed[i])).clamp(0., tall);
+                // Drag of a round stem as a friction slope, added to that of the bed.
+                (i, wet * long / (dx * dx * h) * h * cbrt(h) / (2. * g))
+            })
+            .collect()
+    }
+
+    /// Water takes soil from the faces of the banks and carries it.
+    fn wash(&mut self, seconds: f64) {
+        let Plan {
+            columns: w,
+            cell_m: dx,
+            bank,
+            soil,
+            muddy,
+            ..
+        } = self.plan;
+        let n = self.ground.len();
+        for i in 0..n {
+            let h = self.film[i];
+            if h < CARRIES_M {
+                if self.silt[i] > 0. {
+                    let left = std::mem::take(&mut self.silt[i]);
+                    self.loose[i] += left;
+                    self.heap(i, left);
+                }
+                continue;
+            }
+            let mean = |row: &[f64], before: Option<usize>| {
+                0.5 * (row[i] + before.map_or(row[i], |j| row[j]))
+            };
+            let u = mean(&self.along, (i % w > 0).then(|| i - 1));
+            let v = mean(&self.across, (i >= w).then(|| i - w));
+            let river = self.manning[i] == self.plan.river;
+            let drag = banks::drag(h, (u * u + v * v).sqrt(), self.plan.river);
+            let up = bank.stir(
+                drag,
+                self.loose[i].min(self.spare(i)),
+                self.silt[i],
+                h,
+                seconds,
+            );
+            if up != 0. {
+                self.loose[i] -= up;
+                self.silt[i] += up;
+                self.heap(i, -up);
+            }
+            if 0.75 * drag <= bank.holds_pa {
+                continue;
+            }
+            let level = self.bed[i] + h;
+            for j in [
+                (i % w > 0).then(|| i - 1),
+                (i % w + 1 < w).then_some(i + 1),
+                (i >= w).then(|| i - w),
+                (i + w < n).then_some(i + w),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let rise = self.ground[j] - self.ground[i];
+                // Cobbles armour the bed. Litter covers what is flat.
+                if self.manning[j] == self.plan.river
+                    || rise < dx * if river { 0.5 * BARE } else { BARE }
+                {
+                    continue;
+                }
+                let wet = level.min(self.ground[j]) - self.ground[i];
+                let cut = bank
+                    .cut(drag, wet, self.roots[j], dx, seconds)
+                    .min(self.spare(j));
+                if cut > 0. {
+                    self.loose[j] = (self.loose[j] - cut).max(0.);
+                    self.heap(j, -cut);
+                    self.put(j, self.column(j));
+                    self.silt[i] += cut;
+                    self.moved_m3 += cut * dx * dx;
+                }
+            }
+        }
+        let inflow = self.inflow_m3ps + self.runoff_m3ps;
+        let solid = GRAINS_KG_M3 * (1. - soil.porosity);
+        let share = if inflow > 0. {
+            (inflow - self.plan.inflow[0][1]).max(0.) / inflow
+        } else {
+            0.
+        };
+        let enters: Vec<f64> = self
+            .supply
+            .iter()
+            .map(|q| q * share * muddy / solid / dx)
+            .collect();
+        self.gone_m3 -= enters.iter().sum::<f64>() * seconds * dx * dx;
+        self.gone_m3 += dx
+            * dx
+            * banks::carry(
+                w,
+                dx,
+                [&self.film, &self.along, &self.across],
+                &mut self.silt,
+                &mut self.cloud,
+                &enters,
+                seconds,
+            );
+    }
+
+    /// Soil that stands too steep slides one cell down.
+    fn slide(&mut self) {
+        let Plan {
+            columns: w,
+            cell_m: dx,
+            bank,
+            soil,
+            ..
+        } = self.plan;
+        let n = self.ground.len();
+        for i in 0..n {
+            for j in [
+                (i % w + 1 < w).then_some(i + 1),
+                (i + w < n).then_some(i + w),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let drop = self.ground[i] - self.ground[j];
+                if drop.abs() < BARE * dx {
+                    continue;
+                }
+                let (high, low) = if drop > 0. { (i, j) } else { (j, i) };
+                // Cobbles lock into one another.
+                if self.manning[high] == self.plan.river {
+                    continue;
+                }
+                let drop = drop.abs();
+                let table = self.bed[high] - self.soil[high]
+                    + ground::table(&soil, self.soil[high], &self.column(high));
+                // Water that stands outside presses back on the face.
+                let outside = self.ground[low]
+                    + if self.film[low] > CARRIES_M {
+                        self.film[low]
+                    } else {
+                        0.
+                    };
+                let wet = ((table.min(self.ground[high]) - outside) / drop).clamp(0., 1.);
+                let fell = bank
+                    .slide(drop, self.earth[high], wet, self.roots[high], dx)
+                    .min(self.spare(high));
+                if fell > 1e-4 {
+                    self.loose[high] = (self.loose[high] - fell).max(0.);
+                    self.loose[low] += fell;
+                    self.heap(high, -fell);
+                    self.heap(low, fell);
+                    self.put(high, self.column(high));
+                    self.put(low, self.column(low));
+                    self.moved_m3 += fell * dx * dx;
+                }
+            }
+        }
+    }
+
+    /// Trees lose their hold, fall and come to lie. Every second those that stand and
+    /// those that lie look at their ground again.
+    fn sway(&mut self) {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            gravity,
+            ..
+        } = self.plan;
+        let all = self.tick.is_multiple_of(10);
+        let (ground, bed) = (&self.ground, &self.bed);
+        let mut changed = false;
+        for t in &mut self.trees {
+            if t.holds {
+                if !all {
+                    continue;
+                }
+                let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
+                let i = cell(t.at[1], rows) * w + cell(t.at[0], w);
+                let h = self.film[i];
+                let water = if h > 0.05 {
+                    [h, self.along[i] / h, self.across[i] / h]
+                } else {
+                    [0.; 3]
+                };
+                t.check(|x, z| lie(ground, w, dx, x, z)[0], water, gravity);
+                changed |= !t.holds;
+            } else if t.rate != 0. || all {
+                let from = (t.lean[0], t.foot);
+                if t.rate == 0. {
+                    t.foot = t.foot.min(lie(ground, w, dx, t.at[0], t.at[1])[0]);
+                }
+                t.fall(|x, z| lie(bed, w, dx, x, z)[0], gravity, TICK_S);
+                changed |= t.rate == 0. && (t.lean[0], t.foot) != from;
+            }
+        }
+        if changed {
+            self.shade();
         }
     }
 
@@ -492,8 +901,10 @@ impl Forest {
     fn turn(&mut self, r: usize) {
         let (w, dx) = (self.plan.columns, self.plan.cell_m);
         let soil = self.plan.soil;
-        let rain = std::mem::take(&mut self.fallen[r]);
+        let open = std::mem::take(&mut self.fallen[r]);
+        let under = std::mem::take(&mut self.dripped[r]);
         for i in r * w..r * w + w {
+            let rain = open + (under - open) * self.cover[i];
             let mut column = self.column(i);
             ground::soak(&soil, self.soil[i], &mut column, rain, TURN_S);
             self.put(i, column);
@@ -507,10 +918,6 @@ impl Forest {
                 ground::loose(&soil, deep, &column),
             ]
         };
-        #[cfg(feature = "instruments")]
-        {
-            self.books.rain += rain * dx * dx * w as f64;
-        }
         for i in r * w..r * w + w {
             for j in [
                 (i % w + 1 < w).then_some(i + 1),
@@ -557,8 +964,17 @@ impl Forest {
             self.inflow_m3ps = inflow.unwrap_or(self.inflow_m3ps);
         }
         let rain = self.rain_mm_h / 1000. / 3600. * TICK_S;
+        #[cfg(feature = "instruments")]
+        {
+            self.books.rain += rain * dx * dx * (w * rows) as f64;
+        }
+        // Crowns fill first. What is more than they hold drips off after a while.
+        self.wet_crowns += rain;
+        let drip = (self.wet_crowns - self.plan.crowns_m).max(0.) * (TICK_S / DRIP_S);
+        self.wet_crowns -= drip;
         for r in 0..rows {
             self.fallen[r] += rain;
+            self.dripped[r] += drip;
             if r as u64 * TURN / rows as u64 == self.tick % TURN {
                 self.turn(r);
             }
@@ -593,6 +1009,12 @@ impl Forest {
         for q in &mut self.supply {
             *q *= inflow / (total * dx);
         }
+        let stems = self.rough();
+        let bare: Vec<f64> = stems.iter().map(|s| self.manning[s.0]).collect();
+        for &(i, more) in &stems {
+            let n = self.manning[i];
+            self.manning[i] = (n * n + more).sqrt();
+        }
         let left = self.surface.step(
             &Ground {
                 columns: w,
@@ -610,12 +1032,22 @@ impl Forest {
             &self.supply,
             TICK_S,
         );
+        for (&(i, _), &n) in stems.iter().zip(&bare).rev() {
+            self.manning[i] = n;
+        }
         let Some(left) = left else {
             self.fault = true;
             return Err(format!("SolverFailure at tick {}", self.tick + 1));
         };
         self.outflow_m3ps = left / TICK_S;
         self.tumble();
+        if self.tick.is_multiple_of(2) {
+            self.wash(2. * TICK_S);
+        }
+        if self.tick.is_multiple_of(10) {
+            self.slide();
+        }
+        self.sway();
         self.tick += 1;
         #[cfg(feature = "instruments")]
         {
@@ -631,7 +1063,13 @@ impl Forest {
     fn water(&self) -> f64 {
         let area = self.plan.cell_m * self.plan.cell_m;
         let sum = |row: &[f64]| row.iter().sum::<f64>() * area;
-        sum(&self.film) + sum(&self.top) + sum(&self.sub)
+        let w = self.plan.columns;
+        let above = |i: usize| {
+            let (open, under) = (self.fallen[i / w], self.dripped[i / w]);
+            open + (self.wet_crowns + under - open) * self.cover[i]
+        };
+        let above = (0..self.film.len()).map(above).sum::<f64>() * area;
+        sum(&self.film) + sum(&self.top) + sum(&self.sub) + above
     }
     fn state(&self) -> [&Vec<f64>; ROWS] {
         [
@@ -642,6 +1080,9 @@ impl Forest {
             &self.sub,
             &self.along,
             &self.across,
+            &self.loose,
+            &self.silt,
+            &self.lift,
         ]
     }
 }
@@ -681,11 +1122,10 @@ impl Forest {
                     let (a, b) = (at(i % w) - x, at(i / w) - z);
                     let far = (a * a + b * b) / (radius * radius);
                     if far < 1. {
-                        // Rock and a little ground above it stay.
-                        let most = self.earth[i] - 1.2 * self.plan.soil.top_m;
-                        let cut = (depth * (1. - far * far)).min(most).max(0.);
-                        self.ground[i] -= cut;
-                        self.earth[i] -= cut;
+                        let cut = (depth * (1. - far * far)).min(self.spare(i));
+                        self.loose[i] = (self.loose[i] - cut).max(0.);
+                        self.heap(i, -cut);
+                        self.gone_m3 += cut * dx * dx;
                         self.lay(std::iter::once(i));
                         self.put(i, self.column(i));
                     }
@@ -713,6 +1153,22 @@ impl Forest {
                 )[0];
                 self.stones[near].kick(under, [east, south]);
             }
+            // Cut the nearest standing tree within reach. It falls to that side.
+            ("fell", &[x, z, east, south])
+                if values.iter().all(|v| v.is_finite()) && (east != 0. || south != 0.) =>
+            {
+                let far = |t: &Tree| {
+                    let (a, b) = (t.at[0] - x, t.at[1] - z);
+                    a * a + b * b
+                };
+                let near = self.trees.iter_mut().filter(|t| t.holds && far(t) < 1.);
+                let tree = near
+                    .min_by(|a, b| far(a).total_cmp(&far(b)))
+                    .ok_or_else(wrong)?;
+                let long = (east * east + south * south).sqrt();
+                tree.fell([east / long, south / long]);
+                self.shade();
+            }
             _ => return Err(wrong()),
         }
         #[cfg(feature = "instruments")]
@@ -736,6 +1192,15 @@ impl Forest {
             "runoff" => self.runoff_m3ps,
             "outflow" => self.outflow_m3ps,
             "surfaceWater" => self.film.iter().sum::<f64>() * area,
+            "drip" => (self.wet_crowns - self.plan.crowns_m).max(0.) / DRIP_S * 1000. * 3600.,
+            "treesStanding" => self.trees.iter().filter(|t| t.holds).count() as f64,
+            "treesFalling" => self
+                .trees
+                .iter()
+                .filter(|t| !t.holds && t.rate != 0.)
+                .count() as f64,
+            "soilMoved" => self.moved_m3,
+            "soilGone" => self.gone_m3,
             "stonesMoving" => self.moving as f64,
             "groundWater" => (self.top.iter().sum::<f64>() + self.sub.iter().sum::<f64>()) * area,
             _ => return None,
@@ -779,6 +1244,29 @@ impl Forest {
                 })
                 .collect(),
             "ground" => self.ground.iter().map(|&v| v as f32).collect(),
+            "silt" => {
+                let solid = GRAINS_KG_M3 * (1. - soil.porosity);
+                (0..n)
+                    .map(|i| {
+                        let h = self.film[i];
+                        if h < CARRIES_M {
+                            0.
+                        } else {
+                            (self.silt[i] * solid / h) as f32
+                        }
+                    })
+                    .collect()
+            }
+            "trees" => self
+                .trees
+                .iter()
+                .flat_map(|t| {
+                    let holds = f64::from(t.holds);
+                    let size = [t.at[0], t.foot, t.at[1], t.height, t.width];
+                    size.into_iter().chain(t.lean).chain(t.way).chain([holds])
+                })
+                .map(|v| v as f32)
+                .collect(),
             "stones" => self
                 .stones
                 .iter()
@@ -797,7 +1285,7 @@ impl Forest {
         let field = |name: &str, unit: &str, holds: &str| json!({ "name": name, "unit": unit, "holds": holds });
         json!({
             "universe": NAME,
-            "matter": ["water on the ground", "water in topsoil and subsoil", "soil", "stones"],
+            "matter": ["water on the ground", "water in topsoil and subsoil", "soil", "stones", "trees"],
             "space": {
                 "cells": [self.plan.columns, self.plan.rows],
                 "cellM": self.plan.cell_m,
@@ -811,6 +1299,9 @@ impl Forest {
                 { "law": "Runoff from the catchment above", "source": "Rational method with one linear store", "limits": "A fixed share of the rain runs off, wet or dry before. No flood wave." },
                 { "law": "Ground water", "source": "Darcy 1856, Dupuit 1863", "limits": "Flat flow above tight rock. Water that passes the topsoil joins it at once." },
                 { "law": "Stones that water, slope and pushes move", "source": "Forces of Costa 1983, contacts of rolling spheres", "limits": "Forces and contacts of spheres. Water loses no momentum to a moving stone. A stone narrower than half a cell gives the bed no shape. Pebbles below 16 cm are part of the bed." },
+                { "law": "Banks that water cuts and that slide", "source": "Excess shear, after Partheniades 1965. Limit of a slope with pore water and cohesion", "limits": "One kind of soil. The cobbles of the river bed never move. Slides go from cell to cell at once. The cloud of soil does not make the water heavier." },
+                { "law": "Trees that stand and fall", "source": "Turning moment against stem mass", "limits": "Stiff stems on round plates of roots. No wind. A falling tree passes through others. Water does not lift or carry stems." },
+                { "law": "Rain on the crowns", "source": "One store that drips when it is full", "limits": "Without sun and air the crowns never dry." },
             ],
             "outside": ["rain", "river inflow without rain"],
             "reads": [
@@ -821,6 +1312,11 @@ impl Forest {
                 field("outflow", "m3/s", "over the last row"),
                 field("surfaceWater", "m3", ""),
                 field("stonesMoving", "1", "in the last tick"),
+                field("treesStanding", "1", ""),
+                field("treesFalling", "1", ""),
+                field("drip", "mm/h", "from the crowns"),
+                field("soilMoved", "m3", "that slid or that water took from banks"),
+                field("soilGone", "m3", "that left the forest, less what came in"),
                 field("groundWater", "m3", ""),
             ],
             "fields": [
@@ -828,10 +1324,12 @@ impl Forest {
                 field("ground", "m", "height of the ground without stones"),
                 field("flow", "m, m/s, m/s, 1", "depth, speed along x, speed along z, saturation of the topsoil"),
                 field("table", "m", "height of the ground water"),
+                field("silt", "kg/m3", "soil in the water"),
+                field("trees", "m, 1", "foot x, y, z, height, width of the stem, sine and cosine of its lean, way it leans along x and z, 1 while its roots hold"),
                 field("stones", "m, kg, 1", "middle x, y, z, radius, mass, and turn as a quaternion x, y, z, w of each"),
             ],
-            "acts": { "rain": ["mm/h"], "inflow": ["m3/s"], "dig": ["x m", "z m", "radius m", "depth m"], "push": ["x m", "z m", "along x N s", "along z N s"] },
-            "notModelled": ["sun, air and evaporation", "plants, animals and soil life", "erosion", "snow, ice and fire"],
+            "acts": { "rain": ["mm/h"], "inflow": ["m3/s"], "dig": ["x m", "z m", "radius m", "depth m"], "push": ["x m", "z m", "along x N s", "along z N s"], "fell": ["x m", "z m", "towards x", "towards z"] },
+            "notModelled": ["sun, air and evaporation", "growth, animals and soil life", "wind", "snow, ice and fire"],
         })
         .to_string()
     }
@@ -849,16 +1347,20 @@ impl Forest {
             self.inflow_m3ps,
             self.outflow_m3ps,
             self.runoff_m3ps,
+            self.wet_crowns,
+            self.moved_m3,
+            self.gone_m3,
         ] {
             out.extend(v.to_le_bytes());
         }
-        let edge = self.supply.iter().chain(&self.fallen);
+        let edge = self.supply.iter().chain(&self.fallen).chain(&self.dripped);
         out.extend(edge.flat_map(|v| v.to_le_bytes()));
         for row in self.state() {
             out.extend(row.iter().flat_map(|v| v.to_le_bytes()));
         }
         let stones = self.stones.iter().flat_map(Stone::numbers);
-        out.extend(stones.flat_map(f64::to_le_bytes));
+        let trees = self.trees.iter().flat_map(Tree::numbers);
+        out.extend(stones.chain(trees).flat_map(f64::to_le_bytes));
         Ok(out)
     }
 
@@ -869,9 +1371,13 @@ impl Forest {
         let body = state.strip_prefix(NAME.as_bytes()).ok_or(wrong)?;
         let (words, rest) = body.as_chunks::<8>();
         let (w, n) = (self.plan.columns, self.bed.len());
-        let head = 4 + w + self.plan.rows;
+        let head = 7 + w + 2 * self.plan.rows;
         if !rest.is_empty()
-            || words.len() != 2 + head + ROWS * n + stones::NUMBERS * self.stones.len()
+            || words.len()
+                != 2 + head
+                    + ROWS * n
+                    + stones::NUMBERS * self.stones.len()
+                    + trees::NUMBERS * self.trees.len()
             || u64::from_le_bytes(words[0]) != self.plan.print
         {
             return Err(wrong.into());
@@ -884,11 +1390,22 @@ impl Forest {
             || numbers.iter().any(|v| !v.is_finite())
             || !(0. ..=MOST_RAIN).contains(&numbers[0])
             || !(0. ..=MOST_INFLOW).contains(&numbers[1])
-            || numbers[2..head].iter().any(|&v| v < 0.)
+            || numbers[2..6]
+                .iter()
+                .chain(&numbers[7..head])
+                .any(|&v| v < 0.)
             || rows[n..2 * n].iter().any(|&v| v <= top)
-            || rows[2 * n..5 * n].iter().any(|&v| v < 0.)
+            || rows[2 * n..5 * n]
+                .iter()
+                .chain(&rows[7 * n..])
+                .any(|&v| v < 0.)
         {
             return Err(wrong.into());
+        }
+        let (stones, trees) = stones.split_at(stones::NUMBERS * self.stones.len());
+        let mut grown = self.trees.clone();
+        for (t, row) in grown.iter_mut().zip(trees.chunks_exact(trees::NUMBERS)) {
+            t.load(row).ok_or(wrong)?;
         }
         let size = self.plan.shape.size_m;
         let stones: Option<Vec<Stone>> = stones
@@ -897,6 +1414,7 @@ impl Forest {
             .map(|(row, s)| Stone::from(s.radius, row, size))
             .collect();
         self.stones = stones.ok_or(wrong)?;
+        self.trees = grown;
         self.tick = tick;
         [
             self.rain_mm_h,
@@ -904,8 +1422,11 @@ impl Forest {
             self.outflow_m3ps,
             self.runoff_m3ps,
         ] = [numbers[0], numbers[1], numbers[2], numbers[3]];
-        self.supply.copy_from_slice(&numbers[4..4 + w]);
-        self.fallen.copy_from_slice(&numbers[4 + w..head]);
+        [self.wet_crowns, self.moved_m3, self.gone_m3] = [numbers[4], numbers[5], numbers[6]];
+        self.supply.copy_from_slice(&numbers[7..7 + w]);
+        let (fallen, dripped) = numbers[7 + w..head].split_at(self.plan.rows);
+        self.fallen.copy_from_slice(fallen);
+        self.dripped.copy_from_slice(dripped);
         for (to, from) in [
             &mut self.ground,
             &mut self.earth,
@@ -914,13 +1435,20 @@ impl Forest {
             &mut self.sub,
             &mut self.along,
             &mut self.across,
+            &mut self.loose,
+            &mut self.silt,
+            &mut self.lift,
         ]
         .into_iter()
         .zip(rows.chunks_exact(n))
         {
             to.copy_from_slice(from);
         }
-        self.lay(0..n);
+        (0..n).for_each(|i| self.heap(i, 0.));
+        // The cover is known anew, so nothing falls from crowns that are gone.
+        let film = self.film.clone();
+        self.shade();
+        self.film = film;
         self.moving = self.stones.iter().filter(|s| !s.rests()).count();
         self.fault = false;
         #[cfg(feature = "instruments")]

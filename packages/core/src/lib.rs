@@ -8,6 +8,7 @@ pub fn tick_seconds(hz: NonZeroU32) -> f64 {
 pub mod arrivals;
 pub mod assess;
 pub mod bag;
+pub mod banks;
 pub mod blaze;
 pub mod canopy;
 pub mod channel;
@@ -38,6 +39,7 @@ pub mod stones;
 pub mod storage;
 pub mod surface;
 pub mod timeline;
+pub mod trees;
 pub mod waves;
 pub mod weather;
 

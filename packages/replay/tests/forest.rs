@@ -64,8 +64,9 @@ fn continues_from_a_save() {
     let mut other = forest(2, "[[0, 20], [90, 1]]", "[[0, 1.8]]");
     assert!(other.load(&state).is_err());
     let mut wild = state.clone();
-    // The two rows of discharge, before the stones.
-    let end = wild.len() - stones(&a).len() * 14 * 8;
+    // The two rows of discharge, before loose soil, silt, lift, stones and trees.
+    let after = 3 * 128 * 128 + stones(&a).len() * 14 + trees(&a).len() * 7;
+    let end = wild.len() - after * 8;
     let rows = end - 128 * 128 * 16..end;
     for at in rows.step_by(8) {
         wild[at..at + 8].copy_from_slice(&1e308_f64.to_le_bytes());
@@ -241,6 +242,100 @@ fn a_dug_pond_fills_from_the_ground() {
     assert!(history[6] > 0.2);
 }
 
+/// Foot, height, width, lean, way and hold of every tree.
+fn trees(f: &Forest) -> Vec<[f32; 10]> {
+    f.field("trees").unwrap().as_chunks::<10>().0.to_vec()
+}
+/// Soil that lies, floats and has left, m³.
+fn soil(f: &Forest) -> f64 {
+    let sum = |name: &str| {
+        let row = f.field(name).unwrap();
+        row.iter().map(|&v| f64::from(v)).sum::<f64>()
+    };
+    let solid = 2650. * (1. - 0.435);
+    let deep = f.field("flow").unwrap();
+    let cloud = f.field("silt").unwrap();
+    let cloud = cloud.iter().zip(deep.chunks(4));
+    let floats: f64 = cloud.map(|(&c, f)| f64::from(c * f[0]) / solid).sum();
+    sum("ground") + floats + f.read("soilGone").unwrap()
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
+fn banks_and_trees_stand_until_something_takes_their_ground() {
+    let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
+    let (all, before) = (trees(&f), soil(&f));
+    f.pass(1200).unwrap();
+    assert_eq!(f.read("treesStanding"), Some(all.len() as f64));
+    // The land may still creep where the first ground water finds its place.
+    let calm = f.read("soilMoved").unwrap();
+    assert!(calm < 10., "{calm}");
+    // Dig half of the roots away. The tree falls into the hole.
+    let near = |t: &[f32; 10]| (t[0] - 128.).abs() < 90. && (t[2] - 128.).abs() < 90.;
+    let i = all.iter().position(|t| near(t) && t[3] > 18.).unwrap();
+    let [x, _, z, tall, ..] = all[i].map(f64::from);
+    f.act("dig", &[x + 1.5, z, 3., 1.4]).unwrap();
+    f.pass(10).unwrap();
+    assert!(f.read("treesFalling").unwrap() > 0.);
+    let mut other = forest(1, "[[0, 0]]", "[[0, 1.8]]");
+    other.load(&f.save().unwrap()).unwrap();
+    f.pass(120).unwrap();
+    other.pass(120).unwrap();
+    assert!(f.save().unwrap() == other.save().unwrap());
+    let tree = trees(&f)[i];
+    println!(
+        "a tree of {tall:.1} m lies {tree:?}, soil moved {:?}",
+        f.read("soilMoved")
+    );
+    assert!(tree[9] == 0. && tree[5] > 0.9 && tree[7] > 0.7);
+    assert!(f.read("soilMoved").unwrap() > calm);
+    let after = soil(&f);
+    println!("soil {before:.2} then {after:.2} m3");
+    assert!((after - before).abs() < 0.05);
+    // Cut another one. It falls to the side it is cut to.
+    let i = trees(&f)
+        .iter()
+        .rposition(|t| near(t) && t[9] == 1.)
+        .unwrap();
+    let [x, _, z, ..] = all[i].map(f64::from);
+    f.act("fell", &[x, z, 0., 1.]).unwrap();
+    f.pass(120).unwrap();
+    assert!(trees(&f)[i][8] > 0.99 && trees(&f)[i][5] > 0.8);
+    assert!(f.act("fell", &[x, z, 0., 1.]).is_err());
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
+fn a_flood_cuts_the_banks_and_turns_brown() {
+    let mud = |f: &Forest| {
+        let (cloud, flow) = (f.field("silt").unwrap(), f.field("flow").unwrap());
+        let wet = cloud.iter().zip(flow.chunks(4)).filter(|(_, f)| f[0] > 0.3);
+        let (sum, n) = wet.fold((0., 0.), |(s, n), (c, _)| (s + c, n + 1.));
+        sum / n
+    };
+    let mut f = forest(1, "[[0, 0]]", "[[0, 1.8], [120, 40]]");
+    f.pass(1200).unwrap();
+    let (clear, calm, before) = (mud(&f), f.read("soilMoved").unwrap(), soil(&f));
+    f.pass(12000).unwrap();
+    let (brown, moved) = (mud(&f), f.read("soilMoved").unwrap() - calm);
+    println!("cloud {clear:.4} then {brown:.4} kg/m3, {moved:.2} m3 moved");
+    assert!(brown > 5. * clear && moved > 0.5);
+    assert!((soil(&f) - before).abs() < 0.1);
+}
+
+#[test]
+fn crowns_hold_the_first_rain_and_drip_after_the_last() {
+    let mut f = forest(4, "[[0, 0], [60, 60], [360, 0]]", "[[0, 1.8]]");
+    f.pass(900).unwrap();
+    assert_eq!(f.read("drip"), Some(0.));
+    f.pass(2700).unwrap();
+    let wet = f.read("drip").unwrap();
+    f.pass(1200).unwrap();
+    let later = f.read("drip").unwrap();
+    println!("drip {wet:.1} mm/h when the rain ends, {later:.1} after two minutes");
+    assert!(wet > 5. && later > 0. && later < wet);
+}
+
 #[test]
 fn says_what_it_is_and_refuses_nonsense() {
     let mut f = forest(4, "[[0, 0]]", "[[0, 1.8]]");
@@ -260,6 +355,7 @@ fn says_what_it_is_and_refuses_nonsense() {
         ("rain", &[]),
         ("dig", &[0., 0., 0., 1.]),
         ("push", &[128., 128., f64::NAN, 0.]),
+        ("fell", &[128., 128., 0., 0.]),
         ("dig", &[f64::NAN, 0., 1., 1.]),
         ("fire", &[1.]),
     ] {

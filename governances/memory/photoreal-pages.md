@@ -191,3 +191,13 @@ the grass over. Give each file sent for review its own name.
   draws the near ones in full and the rest from a coarse copy.
 - A body that the core treats as a sphere needs its drawn shape lowered to the ground when it
   lies flat, or it hovers.
+
+## 2026-12-24 · Trees that fall
+
+- A picture that turns to the camera needs the stem as its axis, or it cannot lean. A lying crown
+  drawn as one picture is a cut-out. Seven pictures that stay put around the stem, lit as one round
+  crown, hold up to a few metres.
+- `#hold` paints the start of a tick, because no time is owed. Pass one more tick before a look at
+  anything that moves.
+- State that is worked out from other state must be worked out again after a change, or a loaded
+  forest differs from the one that was saved. Compare both one tick after a load and at a flood.

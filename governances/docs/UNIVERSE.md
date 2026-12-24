@@ -88,15 +88,16 @@ Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a re
 | Rain soaks in, runs off, reaches the river and leaves | Four hours of 25 mm/h lift the outflow from 1.88 to 1.93 m³/s at 1 m cells. 4 m and 2 m cells agree on the peak within 5%. **8 m cells fail**: a river 9 m wide is then one cell and hardly flows |
 | A storm swells the river | 100 mm/h lifts it from 1.8 to 6 m³/s within half an hour, most of it from the catchment above. Mean depth in the middle rows goes from 0.38 to 0.59 m and speed from 0.85 to 1.24 m/s |
 | Stones are bodies | 887 stones wider than 16 cm have a weight, a place and a pit that holds them. In a flood of 40 m³/s over five minutes 134 of 465 small ones and 41 of 340 middle ones moved more than a metre, and none of 82 boulders. Dig under one and it falls. The storm of 100 mm/h moves almost none, as speeds seen in floods predict |
+| Banks and trees | In an hour of 40 m³/s with rain the water and slides move 66 m³ and the lowest cell loses 0.28 m. The flood carries about 1 kg/m³ of soil and turns brown. 2,400 trees stand until their ground is gone or somebody cuts them, then fall in seconds and lie in the river as roughness. Soil adds up to 0.05 m³ of 903,293 |
 | A dug pond fills by itself | 0.43 m after digging, 0.94 m an hour later |
-| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 12 ms dry with the stones, 7 to 9 ms before them. A river raised to 40 m³/s costs 27 to 87 ms, nearly all of it water. In a storm of 100 mm/h, 21 to 31 ms with other jobs on the machine, and up to 56 ms after an hour, when the ground is full |
+| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 11 to 17 ms dry, 15 ms in a storm of 100 mm/h, and 54 ms with the river raised to 40 m³/s. The last was about 120 ms before the loop of the water was laid out anew |
 
 **The picture.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
 
 - The water, the bed under it and the light on the bank come close.
 - The wide view does not. Its trees are flat cards that repeat, and the ground between them is smooth.
 - The photograph has moss with depth, broken rock and litter at every scale. Ours has none of that beyond a few metres.
-- Trees and ferns are only drawn. A pond dug under them leaves them standing in the water.
+- Ferns and dead wood are only drawn. The crown of a fallen tree is seven crossed pictures and shows it from close by.
 
 The owner has not judged the picture yet.
 
@@ -107,8 +108,8 @@ The owner asked on 2026-12-24 that what one sees also has weight and answers, an
 | Order | What becomes a body or a load | What it meets |
 |---|---|---|
 | 1 | Stones wider than 16 cm. **Done** | Water, slope, digging, a push, each other |
-| 2 | Banks | Water that cuts their foot, water in their pores, roots. The soil they lose makes the flood brown |
-| 3 | Trees, without growth | Water at the trunk, rain in the crown, the bank that holds them. A tree that loses its ground falls into the river |
+| 2 | Banks. **Done** | Water that cuts their foot, water in their pores, roots. The soil they lose makes the flood brown |
+| 3 | Trees, without growth. **Done**, except that they do not float | Water at the trunk, rain in the crown, the bank that holds them. A tree that loses its ground falls into the river |
 
 - **Draw by view, compute by event.** Copies near the camera are drawn in full and the others from a coarse copy. A frame along the river went from 62 to 11 million triangles. A law never asks where the camera is. Stones and water that are at rest sleep instead.
 - **Below a size things are counted by cell.** Pebbles under 16 cm, needles and leaves are drawn from the state of their square metre.

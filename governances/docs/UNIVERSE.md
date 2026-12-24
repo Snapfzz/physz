@@ -1,6 +1,6 @@
 # The first whole universe: a forest
 
-Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The forest, the two builds and the visual goal are decided. The rest is proposed, and nothing is built.
+Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The owner approved this plan the same day and asked to wait before starting. Nothing is built.
 
 ## What the code has today
 

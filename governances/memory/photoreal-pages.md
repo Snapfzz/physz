@@ -145,9 +145,12 @@ maps and small PNG only for leaves: 8 MB.
 - `valley.ts` and `visual.ts` cannot finish on a machine without a graphics card.
   Build main beside the branch and compare the same screenshots byte by byte.
 
-## 2026-12-24 · A page in one file must not fetch data URLs
+## 2026-12-24 · A page in one file must not use fetch
 
-A preview frame can allow `blob:` and forbid `data:` in `connect-src`. three.js
-fetches HDR and GLB files, so `forest.html` failed there and blamed WebGL. `asset`
-in `loading.ts` now decodes data URLs itself, and a failed start names its reason.
-Check: serve a page with `connect-src 'self' blob:` in a sandboxed frame.
+A preview frame can block `fetch` or replace it with one that passes messages.
+three.js calls it for HDR and GLB files and for the pictures inside a GLB, so
+`forest.html` failed there and blamed WebGL. `asset` in `loading.ts` hands over a
+`Blob`, and loaders parse its bytes. The first fix only avoided `data:` URLs and
+failed again, because it was checked against a guess of the frame. Naming the
+reason on the page found the cause. Check: replace `window.fetch` with a function
+that rejects, then open every built page.

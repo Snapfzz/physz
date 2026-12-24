@@ -30,9 +30,9 @@ function received(bytes: number) {
 if (page) say("Starting physics");
 
 /** Counts the bytes of a hosted file while it arrives, then loads it. A page in
- * one file holds its assets as data URLs. A frame may forbid fetching those, so
- * they are decoded here. */
-export async function asset<T>(url: string, load: (url: string) => Promise<T>) {
+ * one file holds its assets as data URLs. The frame around it may block or
+ * replace `fetch`, so nothing but a hosted file goes through it. */
+export async function asset<T>(url: string, load: (file: Blob) => Promise<T>) {
 	say("Loading scans");
 	const parts: BlobPart[] = [];
 	if (url.startsWith("data:"))
@@ -57,12 +57,7 @@ export async function asset<T>(url: string, load: (url: string) => Promise<T>) {
 				"A scene file did not arrive. Check your connection, then try again.";
 			throw Error("Could not load " + url, { cause });
 		}
-	const local = URL.createObjectURL(new Blob(parts));
-	try {
-		return await load(local);
-	} finally {
-		URL.revokeObjectURL(local);
-	}
+	return load(new Blob(parts));
 }
 
 const painted = () =>

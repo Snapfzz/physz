@@ -8,9 +8,14 @@ export type Loaded = { color: T.Texture; detail: T.Texture };
 type Load = () => Promise<Loaded>;
 
 export async function image(url: string, color = false) {
-	const map = await asset(url, (local) =>
-		new T.TextureLoader().loadAsync(local),
-	);
+	const map = await asset(url, async (file) => {
+		const local = URL.createObjectURL(file);
+		try {
+			return await new T.TextureLoader().loadAsync(local);
+		} finally {
+			URL.revokeObjectURL(local);
+		}
+	});
 	map.wrapS = map.wrapT = T.RepeatWrapping;
 	map.anisotropy = 8;
 	if (color) map.colorSpace = T.SRGBColorSpace;
@@ -85,14 +90,24 @@ export async function daylight(
 	renderer: T.WebGLRenderer,
 	{ probe: url, turn, limit }: Light,
 ) {
-	const probe = await asset(url, (local) =>
-		new HDRLoader().setDataType(T.FloatType).loadAsync(local),
+	const { data, width, height } = await asset(url, async (file) => {
+		const loader = new HDRLoader().setDataType(T.FloatType);
+		return loader.parse(await file.arrayBuffer()) as {
+			data: Float32Array<ArrayBuffer>;
+			width: number;
+			height: number;
+		};
+	});
+	const probe = new T.DataTexture(
+		data,
+		width,
+		height,
+		T.RGBAFormat,
+		T.FloatType,
 	);
-	const { data, width, height } = probe.image as unknown as {
-		data: Float32Array;
-		width: number;
-		height: number;
-	};
+	probe.colorSpace = T.LinearSRGBColorSpace;
+	probe.minFilter = probe.magFilter = T.LinearFilter;
+	probe.flipY = true;
 	// Move the lamp out of the probe and into one shadowed light, so its energy
 	// is counted once.
 	const irradiance = new T.Vector3();

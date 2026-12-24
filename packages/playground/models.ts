@@ -4,8 +4,15 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { asset } from "./loading.ts";
 
 export const file = (url: string) =>
-	asset(url, (local) =>
-		new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(local),
+	asset(url, async (blob) =>
+		new GLTFLoader()
+			.setMeshoptDecoder(MeshoptDecoder)
+			.register((parser) => {
+				// Its default loader fetches the pictures inside the file.
+				parser.textureLoader = new T.TextureLoader(parser.options.manager);
+				return { name: "pictures" };
+			})
+			.parseAsync(await blob.arrayBuffer(), ""),
 	);
 export async function model(url: string) {
 	const root = (await file(url)).scene;

@@ -1,9 +1,10 @@
-//! `forest@0.1`: ground, soil, rain and a river. A host opens a description, acts
+//! `forest@0.1`: ground, soil, stones, rain and a river. A host opens a description, acts
 //! on it, lets time pass and reads it. It never learns the order of the laws.
 mod land;
 
-use land::{Boulder, Shape};
+use land::Shape;
 use physz_core::ground::{self, Soil};
+use physz_core::stones::{self, Around, Stone};
 use physz_core::surface::{Ground, Surface, Water, cbrt};
 use serde_json::{Value, json};
 #[cfg(target_arch = "wasm32")]
@@ -126,6 +127,7 @@ impl Plan {
                 "reliefM",
                 "soilM",
                 "boulders",
+                "stones",
             ],
         )?;
         let earth = &v["soil"];
@@ -168,6 +170,7 @@ impl Plan {
             // Ground under the topsoil has to exist everywhere.
             soil_m: pair(land, "soilM", 1.5 * soil.top_m + 0.1, 20.)?,
             boulders: number(land, "boulders", 0., 1000.)? as usize,
+            stones: number(land, "stones", 0., 4000.)? as usize,
             size_m: [columns * cell_m, rows * cell_m],
         };
         let digest = |h: u64, b: u8| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
@@ -198,11 +201,33 @@ fn due(record: &Record, now: u64) -> Option<f64> {
     record.iter().rfind(|r| tick(r[0]) == now).map(|r| r[1])
 }
 
+/// Height of the ground at a place and its slopes along x and z.
+fn lie(ground: &[f64], w: usize, dx: f64, x: f64, z: f64) -> [f64; 3] {
+    let rows = ground.len() / w;
+    let part = |v: f64, most: usize| {
+        let v = (v / dx - 0.5).clamp(0., (most - 1) as f64);
+        let i = (v as usize).min(most - 2);
+        (i, v - i as f64)
+    };
+    let ((c, u), (r, v)) = (part(x, w), part(z, rows));
+    let i = r * w + c;
+    let [a, b, d, e] = [i, i + 1, i + w, i + w + 1].map(|i| ground[i]);
+    [
+        (a * (1. - u) + b * u) * (1. - v) + (d * (1. - u) + e * u) * v,
+        ((b - a) * (1. - v) + (e - d) * v) / dx,
+        ((d - a) * (1. - u) + (e - b) * u) / dx,
+    ]
+}
+/// Whether a stone is large enough to shape the bed that the cells see.
+fn shapes(s: &Stone, dx: f64) -> bool {
+    s.radius > 0.25 * dx
+}
+
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Forest {
     plan: Plan,
     manning: Vec<f64>,
-    boulders: Vec<Boulder>,
+    stones: Vec<Stone>,
     tick: u64,
     rain_mm_h: f64,
     inflow_m3ps: f64,
@@ -211,6 +236,11 @@ pub struct Forest {
     runoff_m3ps: f64,
     /// Cells of the first row that belong to the river.
     mouth: Vec<bool>,
+    /// Height of the ground without its stones, and its depth to the rock.
+    ground: Vec<f64>,
+    earth: Vec<f64>,
+    /// The same two with the mean height of the stones on each cell. Water runs
+    /// over these.
     bed: Vec<f64>,
     soil: Vec<f64>,
     film: Vec<f64>,
@@ -222,6 +252,8 @@ pub struct Forest {
     supply: Vec<f64>,
     /// Rain since the last turn of each row, m.
     fallen: Vec<f64>,
+    /// Stones under way in the last tick.
+    moving: usize,
     fault: bool,
     #[cfg(feature = "instruments")]
     pub books: Books,
@@ -251,22 +283,21 @@ impl Forest {
             ..
         } = plan;
         let n = w * rows;
-        let boulders = plan.shape.boulders();
         let spots: Vec<_> = (0..n)
             .map(|i| {
                 let at = |k: usize| (k as f64 + 0.5) * dx;
-                plan.shape.lay(at(i % w), at(i / w), &boulders)
+                plan.shape.spot(at(i % w), at(i / w))
             })
             .collect();
-        let bed: Vec<f64> = spots.iter().map(|s| s.bed_m).collect();
-        let soil: Vec<f64> = spots.iter().map(|s| s.soil_m).collect();
+        let ground: Vec<f64> = spots.iter().map(|s| s.bed_m).collect();
+        let earth: Vec<f64> = spots.iter().map(|s| s.soil_m).collect();
         let wide = |i: usize| spots[i].off.abs() < 1.15;
         let manning = (0..n)
             .map(|i| if wide(i) { plan.river } else { plan.floor })
             .collect();
         let mut forest = Self {
             manning,
-            boulders,
+            stones: plan.shape.stones(|x, z| lie(&ground, w, dx, x, z)[0]),
             tick: 0,
             rain_mm_h: plan.rain[0][1],
             inflow_m3ps: plan.inflow[0][1],
@@ -281,13 +312,17 @@ impl Forest {
             surface: Surface::default(),
             supply: vec![0.; w],
             fallen: vec![0.; rows],
+            moving: 0,
             fault: false,
             #[cfg(feature = "instruments")]
             books: Books::default(),
-            bed,
-            soil,
+            bed: ground.clone(),
+            soil: earth.clone(),
+            ground,
+            earth,
             plan,
         };
+        forest.lay(0..n);
         let Plan { soil, inflow, .. } = &forest.plan;
         // The river starts at the depth that carries its inflow in each row.
         let speed = forest.plan.shape.fall.sqrt() / forest.plan.river;
@@ -338,6 +373,111 @@ impl Forest {
         #[cfg(feature = "instruments")]
         forest.start_books();
         forest
+    }
+
+    /// Raise the cells of `at` by the stones that lie on them, taken anew from all
+    /// stones so that a loaded forest gets the same bits.
+    fn lay(&mut self, at: impl Iterator<Item = usize>) {
+        let (w, dx) = (self.plan.columns, self.plan.cell_m);
+        let large: Vec<_> = self.stones.iter().filter(|s| shapes(s, dx)).collect();
+        for i in at {
+            let (x, z) = ((i % w) as f64 * dx, (i / w) as f64 * dx);
+            let mut sum = 0.;
+            for s in &large {
+                let r = s.radius;
+                if s.at[0] + r <= x
+                    || s.at[0] - r >= x + dx
+                    || s.at[2] + r <= z
+                    || s.at[2] - r >= z + dx
+                {
+                    continue;
+                }
+                for k in 0..16 {
+                    let part = |k: usize| (k as f64 + 0.5) * 0.25 * dx;
+                    let (a, b) = (x + part(k % 4) - s.at[0], z + part(k / 4) - s.at[2]);
+                    let high = r * r - a * a - b * b;
+                    if high > 0. {
+                        sum += (s.at[1] + high.sqrt() - self.ground[i]).max(0.);
+                    }
+                }
+            }
+            let lift = sum / 16.;
+            self.bed[i] = self.ground[i] + lift;
+            self.soil[i] = self.earth[i] + lift;
+        }
+    }
+
+    /// Stones take their turn, and water finds its new way around those that moved.
+    fn tumble(&mut self) {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            gravity,
+            ..
+        } = self.plan;
+        let (ground, bed, film) = (&self.ground, &self.bed, &self.film);
+        let (along, across) = (&self.along, &self.across);
+        let around = |s: &Stone| {
+            // Means over the wet cells that the stone touches, weighted by depth.
+            let reach = |v: f64, most: usize| {
+                let cell = |v: f64| ((v / dx).max(0.) as usize).min(most - 1);
+                cell(v - s.radius - 0.5 * dx)..=cell(v + s.radius + 0.5 * dx)
+            };
+            let (mut deep, mut level, mut u, mut v) = (0., 0., 0., 0.);
+            for r in reach(s.at[2], rows) {
+                for i in reach(s.at[0], w).map(|c| r * w + c) {
+                    let h = film[i];
+                    if h > 0.01 {
+                        deep += h;
+                        level += h * (bed[i] + h);
+                        u += 0.5 * (along[i] + if i % w > 0 { along[i - 1] } else { 0. });
+                        v += 0.5 * (across[i] + if r > 0 { across[i - w] } else { across[i] });
+                    }
+                }
+            }
+            if deep == 0. {
+                return Around::default();
+            }
+            let level = level / deep;
+            let under = lie(ground, w, dx, s.at[0], s.at[2])[0];
+            Around {
+                level,
+                depth: (level - under).max(0.),
+                speed: [u / deep, v / deep],
+            }
+        };
+        let before: Vec<_> = self.stones.iter().map(|s| s.at).collect();
+        let moved = stones::step(
+            &mut self.stones,
+            |x, z| lie(ground, w, dx, x, z),
+            around,
+            self.plan.shape.size_m,
+            gravity,
+            TICK_S,
+        );
+        self.moving = moved.len();
+        let mut cells = Vec::new();
+        for i in moved {
+            let s = &self.stones[i];
+            if shapes(s, dx) {
+                for at in [before[i], s.at] {
+                    let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
+                    for r in cell(at[2] - s.radius, rows)..=cell(at[2] + s.radius, rows) {
+                        cells.extend(
+                            (cell(at[0] - s.radius, w)..=cell(at[0] + s.radius, w))
+                                .map(|c| r * w + c),
+                        );
+                    }
+                }
+            }
+        }
+        cells.sort_unstable();
+        cells.dedup();
+        self.lay(cells.iter().copied());
+        for i in cells {
+            self.put(i, self.column(i));
+        }
     }
 
     fn column(&self, i: usize) -> ground::Column {
@@ -475,6 +615,7 @@ impl Forest {
             return Err(format!("SolverFailure at tick {}", self.tick + 1));
         };
         self.outflow_m3ps = left / TICK_S;
+        self.tumble();
         self.tick += 1;
         #[cfg(feature = "instruments")]
         {
@@ -494,8 +635,8 @@ impl Forest {
     }
     fn state(&self) -> [&Vec<f64>; ROWS] {
         [
-            &self.bed,
-            &self.soil,
+            &self.ground,
+            &self.earth,
             &self.film,
             &self.top,
             &self.sub,
@@ -524,7 +665,8 @@ impl Forest {
     }
 
     /// `rain` [mm/h], `inflow` [m³/s], or `dig` [x, z, radius, depth] in metres.
-    /// Dug soil leaves the forest. Its water stays.
+    /// Dug soil leaves the forest. Its water stays. `push` [x, z, along x, along z]
+    /// gives an impulse in N s to the stone there.
     pub fn act(&mut self, name: &str, values: &[f64]) -> Result<(), String> {
         let wrong = || format!("InvalidAct {name}");
         match (name, values) {
@@ -540,13 +682,36 @@ impl Forest {
                     let far = (a * a + b * b) / (radius * radius);
                     if far < 1. {
                         // Rock and a little ground above it stay.
-                        let most = self.soil[i] - 1.2 * self.plan.soil.top_m;
+                        let most = self.earth[i] - 1.2 * self.plan.soil.top_m;
                         let cut = (depth * (1. - far * far)).min(most).max(0.);
-                        self.bed[i] -= cut;
-                        self.soil[i] -= cut;
+                        self.ground[i] -= cut;
+                        self.earth[i] -= cut;
+                        self.lay(std::iter::once(i));
                         self.put(i, self.column(i));
                     }
                 }
+            }
+            // The nearest stone within reach takes an impulse. A buried one keeps still.
+            ("push", &[x, z, east, south])
+                if values.iter().all(|v| v.is_finite()) && east * east + south * south <= 1e12 =>
+            {
+                let far = |s: &Stone| {
+                    let (a, b) = (s.at[0] - x, s.at[2] - z);
+                    (a * a + b * b).sqrt() - s.radius
+                };
+                let near = (0..self.stones.len())
+                    .min_by(|&a, &b| far(&self.stones[a]).total_cmp(&far(&self.stones[b])))
+                    .filter(|&i| far(&self.stones[i]) < 0.5)
+                    .ok_or_else(wrong)?;
+                let at = self.stones[near].at;
+                let under = lie(
+                    &self.ground,
+                    self.plan.columns,
+                    self.plan.cell_m,
+                    at[0],
+                    at[2],
+                )[0];
+                self.stones[near].kick(under, [east, south]);
             }
             _ => return Err(wrong()),
         }
@@ -571,6 +736,7 @@ impl Forest {
             "runoff" => self.runoff_m3ps,
             "outflow" => self.outflow_m3ps,
             "surfaceWater" => self.film.iter().sum::<f64>() * area,
+            "stonesMoving" => self.moving as f64,
             "groundWater" => (self.top.iter().sum::<f64>() + self.sub.iter().sum::<f64>()) * area,
             _ => return None,
         })
@@ -612,7 +778,16 @@ impl Forest {
                     (self.bed[i] - deep + ground::table(soil, deep, &self.column(i))) as f32
                 })
                 .collect(),
-            "boulders" => self.boulders.iter().flatten().map(|&v| v as f32).collect(),
+            "ground" => self.ground.iter().map(|&v| v as f32).collect(),
+            "stones" => self
+                .stones
+                .iter()
+                .flat_map(|s| {
+                    let rest = [s.radius, s.mass_kg()];
+                    s.at.into_iter().chain(rest).chain(s.turn)
+                })
+                .map(|v| v as f32)
+                .collect(),
             _ => return None,
         })
     }
@@ -622,7 +797,7 @@ impl Forest {
         let field = |name: &str, unit: &str, holds: &str| json!({ "name": name, "unit": unit, "holds": holds });
         json!({
             "universe": NAME,
-            "matter": ["water on the ground", "water in topsoil and subsoil", "soil", "boulders"],
+            "matter": ["water on the ground", "water in topsoil and subsoil", "soil", "stones"],
             "space": {
                 "cells": [self.plan.columns, self.plan.rows],
                 "cellM": self.plan.cell_m,
@@ -635,6 +810,7 @@ impl Forest {
                 { "law": "Drainage of the topsoil", "source": "Clapp and Hornberger 1978", "limits": "One kind of soil. No roots, cracks or burrows." },
                 { "law": "Runoff from the catchment above", "source": "Rational method with one linear store", "limits": "A fixed share of the rain runs off, wet or dry before. No flood wave." },
                 { "law": "Ground water", "source": "Darcy 1856, Dupuit 1863", "limits": "Flat flow above tight rock. Water that passes the topsoil joins it at once." },
+                { "law": "Stones that water, slope and pushes move", "source": "Forces of Costa 1983, contacts of rolling spheres", "limits": "Forces and contacts of spheres. Water loses no momentum to a moving stone. A stone narrower than half a cell gives the bed no shape. Pebbles below 16 cm are part of the bed." },
             ],
             "outside": ["rain", "river inflow without rain"],
             "reads": [
@@ -644,16 +820,18 @@ impl Forest {
                 field("runoff", "m3/s", "from the catchment above the first row"),
                 field("outflow", "m3/s", "over the last row"),
                 field("surfaceWater", "m3", ""),
+                field("stonesMoving", "1", "in the last tick"),
                 field("groundWater", "m3", ""),
             ],
             "fields": [
-                field("bed", "m", "height of the ground"),
+                field("bed", "m", "height of the ground with the mean height of the stones on it"),
+                field("ground", "m", "height of the ground without stones"),
                 field("flow", "m, m/s, m/s, 1", "depth, speed along x, speed along z, saturation of the topsoil"),
                 field("table", "m", "height of the ground water"),
-                field("boulders", "m", "x, top, z and radius of each"),
+                field("stones", "m, kg, 1", "middle x, y, z, radius, mass, and turn as a quaternion x, y, z, w of each"),
             ],
-            "acts": { "rain": ["mm/h"], "inflow": ["m3/s"], "dig": ["x m", "z m", "radius m", "depth m"] },
-            "notModelled": ["sun, air and evaporation", "plants, animals and soil life", "erosion and moving stones", "snow, ice and fire"],
+            "acts": { "rain": ["mm/h"], "inflow": ["m3/s"], "dig": ["x m", "z m", "radius m", "depth m"], "push": ["x m", "z m", "along x N s", "along z N s"] },
+            "notModelled": ["sun, air and evaporation", "plants, animals and soil life", "erosion", "snow, ice and fire"],
         })
         .to_string()
     }
@@ -679,6 +857,8 @@ impl Forest {
         for row in self.state() {
             out.extend(row.iter().flat_map(|v| v.to_le_bytes()));
         }
+        let stones = self.stones.iter().flat_map(Stone::numbers);
+        out.extend(stones.flat_map(f64::to_le_bytes));
         Ok(out)
     }
 
@@ -691,14 +871,14 @@ impl Forest {
         let (w, n) = (self.plan.columns, self.bed.len());
         let head = 4 + w + self.plan.rows;
         if !rest.is_empty()
-            || words.len() != 2 + head + ROWS * n
+            || words.len() != 2 + head + ROWS * n + stones::NUMBERS * self.stones.len()
             || u64::from_le_bytes(words[0]) != self.plan.print
         {
             return Err(wrong.into());
         }
         let tick = u64::from_le_bytes(words[1]);
         let numbers: Vec<f64> = words[2..].iter().map(|b| f64::from_le_bytes(*b)).collect();
-        let (_, rows) = numbers.split_at(head);
+        let (rows, stones) = numbers[head..].split_at(ROWS * n);
         let top = self.plan.soil.top_m;
         if tick >= 1 << 53
             || numbers.iter().any(|v| !v.is_finite())
@@ -710,6 +890,13 @@ impl Forest {
         {
             return Err(wrong.into());
         }
+        let size = self.plan.shape.size_m;
+        let stones: Option<Vec<Stone>> = stones
+            .chunks_exact(stones::NUMBERS)
+            .zip(&self.stones)
+            .map(|(row, s)| Stone::from(s.radius, row, size))
+            .collect();
+        self.stones = stones.ok_or(wrong)?;
         self.tick = tick;
         [
             self.rain_mm_h,
@@ -720,8 +907,8 @@ impl Forest {
         self.supply.copy_from_slice(&numbers[4..4 + w]);
         self.fallen.copy_from_slice(&numbers[4 + w..head]);
         for (to, from) in [
-            &mut self.bed,
-            &mut self.soil,
+            &mut self.ground,
+            &mut self.earth,
             &mut self.film,
             &mut self.top,
             &mut self.sub,
@@ -733,6 +920,8 @@ impl Forest {
         {
             to.copy_from_slice(from);
         }
+        self.lay(0..n);
+        self.moving = self.stones.iter().filter(|s| !s.rests()).count();
         self.fault = false;
         #[cfg(feature = "instruments")]
         self.start_books();

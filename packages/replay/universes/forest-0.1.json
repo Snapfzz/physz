@@ -11,7 +11,8 @@
 		"floodplainM": 13,
 		"reliefM": 27,
 		"soilM": [0.8, 2.4],
-		"boulders": 90
+		"boulders": 90,
+		"stones": 900
 	},
 	"soil": {
 		"porosity": 0.435,

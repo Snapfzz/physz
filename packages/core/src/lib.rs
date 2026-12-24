@@ -34,6 +34,7 @@ pub mod slope;
 pub mod solar;
 pub mod spatial;
 pub mod splash;
+pub mod stones;
 pub mod storage;
 pub mod surface;
 pub mod timeline;

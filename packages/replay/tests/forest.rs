@@ -64,7 +64,10 @@ fn continues_from_a_save() {
     let mut other = forest(2, "[[0, 20], [90, 1]]", "[[0, 1.8]]");
     assert!(other.load(&state).is_err());
     let mut wild = state.clone();
-    for at in (wild.len() - 128 * 128 * 16..wild.len()).step_by(8) {
+    // The two rows of discharge, before the stones.
+    let end = wild.len() - stones(&a).len() * 14 * 8;
+    let rows = end - 128 * 128 * 16..end;
+    for at in rows.step_by(8) {
         wild[at..at + 8].copy_from_slice(&1e308_f64.to_le_bytes());
     }
     b.load(&wild).unwrap();
@@ -117,6 +120,96 @@ fn a_long_storm_swells_the_river_and_keeps_it_in_its_bed() {
     assert!(rows[2..].iter().all(|(i, o)| *o > 0.9 * i), "{rows:?}");
 }
 
+/// Middle, radius, mass and turn of every stone.
+fn stones(f: &Forest) -> Vec<[f32; 9]> {
+    f.field("stones").unwrap().as_chunks::<9>().0.to_vec()
+}
+/// How far each stone went.
+fn gone(before: &[[f32; 9]], f: &Forest) -> Vec<f32> {
+    let far =
+        |(a, b): (&[f32; 9], [f32; 9])| ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+    before.iter().zip(stones(f)).map(far).collect()
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
+fn a_flood_carries_small_stones_and_leaves_boulders() {
+    let mut f = forest(1, "[[0, 0]]", "[[0, 1.8], [60, 40]]");
+    let start = stones(&f);
+    f.pass(600).unwrap();
+    let calm = gone(&start, &f);
+    let moved = |list: &[f32], least: f32, most: f32| {
+        let of = |s: &&([f32; 9], f32)| (least..most).contains(&s.0[3]);
+        let rows: Vec<_> = start.iter().copied().zip(list.iter().copied()).collect();
+        let all = rows.iter().filter(of).count();
+        (rows.iter().filter(of).filter(|s| s.1 > 1.).count(), all)
+    };
+    println!("calm: {:?} of all", moved(&calm, 0., 9.));
+    assert!(moved(&calm, 0., 9.).0 < 10);
+    f.pass(3000).unwrap();
+    let flood = gone(&start, &f);
+    let (small, middle, large) = (
+        moved(&flood, 0., 0.15),
+        moved(&flood, 0.15, 0.5),
+        moved(&flood, 0.6, 9.),
+    );
+    println!(
+        "40 m3/s moved {small:?} small, {middle:?} middle, {large:?} boulders, farthest {:.0} m",
+        flood.iter().copied().fold(0., f32::max)
+    );
+    assert!(small.0 * middle.1 > middle.0 * small.1 && middle.0 > 0);
+    assert_eq!(large.0, 0);
+    // A state with stones under way continues to the same history.
+    assert!(f.read("stonesMoving").unwrap() > 0.);
+    let state = f.save().unwrap();
+    let mut other = forest(1, "[[0, 0]]", "[[0, 1.8], [60, 40]]");
+    other.load(&state).unwrap();
+    f.pass(200).unwrap();
+    other.pass(200).unwrap();
+    assert!(f.save().unwrap() == other.save().unwrap());
+}
+
+#[test]
+fn a_stone_falls_into_a_hole_and_rolls_when_pushed() {
+    let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
+    f.pass(10).unwrap();
+    let start = stones(&f);
+    // A boulder on land, half buried.
+    let i = (0..start.len())
+        .find(|&i| start[i][3] > 0.6 && (start[i][0] - 128.).abs() > 40.)
+        .unwrap();
+    let [x, y, z, r, ..] = start[i].map(f64::from);
+    f.act("push", &[x, z, 1e5, 0.]).unwrap();
+    f.pass(20).unwrap();
+    assert!(gone(&start, &f)[i] < 0.01, "buried");
+    f.act("dig", &[x, z, 4. * r, 1.4]).unwrap();
+    f.pass(50).unwrap();
+    let fell = y - f64::from(stones(&f)[i][1]);
+    println!("a boulder of {r:.2} m fell {fell:.2} m");
+    assert!(fell > 0.1);
+    let from = stones(&f);
+    // 4 m/s for a stone of this size.
+    f.act(
+        "push",
+        &[
+            from[i][0].into(),
+            from[i][2].into(),
+            0.,
+            4. * from[i][4] as f64,
+        ],
+    )
+    .unwrap();
+    // It rolls up the side of the hole and may come back.
+    let rolled = (0..20).fold(0_f32, |most, _| {
+        f.pass(1).unwrap();
+        most.max(gone(&from, &f)[i])
+    });
+    println!("and rolled {rolled:.2} m");
+    assert!(rolled > 0.3);
+    assert!(from[i][5..] != stones(&f)[i][5..]);
+    assert!(f.act("push", &[1., 1., 1., 0.]).is_err());
+}
+
 #[test]
 #[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
 fn a_dug_pond_fills_from_the_ground() {
@@ -166,6 +259,7 @@ fn says_what_it_is_and_refuses_nonsense() {
         ("rain", &[-1.][..]),
         ("rain", &[]),
         ("dig", &[0., 0., 0., 1.]),
+        ("push", &[128., 128., f64::NAN, 0.]),
         ("dig", &[f64::NAN, 0., 1., 1.]),
         ("fire", &[1.]),
     ] {

@@ -3852,3 +3852,39 @@ not in the repository. In them each landing drop is a dark speck with a bright t
 rings stand out of a fine texture, flood water is pale khaki and streaks are long and faint.
 The page now draws these. Still missing: white water where a flood meets stones, drips from
 the trees, and the brightness of an open sky. One reader compared stills, not motion.
+
+### Stones that water moves
+
+Question: which forces decide whether a river moves a stone, and does a simple balance agree
+with floods? Searched on 2026-12-24 for incipient motion of boulders.
+
+**Chosen.** [stones.rs](../../packages/core/src/stones.rs) treats each stone as a sphere with
+weight, buoyancy, drag, lift and the pit it lies in. It moves when these outweigh the rim of the
+pit, so the threshold follows from the depth of the pit and is not entered as a speed.
+
+| Value | Taken as | Status |
+|---|---|---|
+| Density | 2,650 kg/m³ | Common value for granite and quartz |
+| Drag, lift | 0.95, 0.178 | Between a sphere and a cube, and the lift used in boulder balances. From memory, the primary papers were not opened |
+| Sink into the bed | 0.1 of the radius, 26° to roll out | Assumption |
+| Loss while rolling | 0.15 of the normal force | Assumption |
+| Speed kept after a blow | 0.2 | Assumption |
+
+**Against floods.** Costa's law for the mean speed at which floods moved boulders,
+0.27 d^0.40 with d in mm, as a [CSDMS manual](https://csdms.colorado.edu/w/images/Read_me.pdf)
+gives it. No value above was tuned to it.
+
+| Width | Here | Costa |
+|---|---|---|
+| 0.1 m | 1.15 m/s | 1.70 |
+| 0.3 m | 1.98 m/s | 2.64 |
+| 0.6 m | 2.80 m/s | 3.49 |
+| 1.2 m | 3.96 m/s | 4.60 |
+
+Our stones move at 0.68 to 0.86 of that speed. They lie loose, while his were measured from
+deposits. [Bressan et al. 2018](https://pearl.plymouth.ac.uk/handle/10026.1/11880) found that
+such balances overestimate what a boulder in shallow, partly covering flow needs.
+
+**Limits.** A sphere rolls further than a slab. Water loses no momentum to a moving stone, and
+stones narrower than half a cell do not steer it. No stone breaks or wears. No measured river
+has been compared.

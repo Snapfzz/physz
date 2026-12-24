@@ -3,9 +3,7 @@
 		"id": "alps_field",
 		"used": "alps",
 		"page": "https://polyhaven.com/a/alps_field",
-		"authors": [
-			"Andreas Mischok"
-		],
+		"authors": ["Andreas Mischok"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -22,9 +20,7 @@
 		"id": "bark_brown_02",
 		"used": "bark",
 		"page": "https://polyhaven.com/a/bark_brown_02",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -45,9 +41,7 @@
 		"id": "basement_boxing_ring",
 		"used": "gym",
 		"page": "https://polyhaven.com/a/basement_boxing_ring",
-		"authors": [
-			"Sergej Majboroda"
-		],
+		"authors": ["Sergej Majboroda"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -64,9 +58,7 @@
 		"id": "brown_mud_leaves_01",
 		"used": "litter",
 		"page": "https://polyhaven.com/a/brown_mud_leaves_01",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -87,9 +79,7 @@
 		"id": "coast_sand_01",
 		"used": "dirt",
 		"page": "https://polyhaven.com/a/coast_sand_01",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -110,9 +100,7 @@
 		"id": "concrete_floor_02",
 		"used": "paving",
 		"page": "https://polyhaven.com/a/concrete_floor_02",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -133,9 +121,7 @@
 		"id": "dead_tree_trunk",
 		"used": "woods",
 		"page": "https://polyhaven.com/a/dead_tree_trunk",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -164,10 +150,7 @@
 		"id": "dead_tree_trunk_02",
 		"used": "woods",
 		"page": "https://polyhaven.com/a/dead_tree_trunk_02",
-		"authors": [
-			"Jenelle van Heerden",
-			"Rico Cilliers"
-		],
+		"authors": ["Jenelle van Heerden", "Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -196,9 +179,7 @@
 		"id": "denmin_fabric_02",
 		"used": "denim",
 		"page": "https://polyhaven.com/a/denmin_fabric_02",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -219,9 +200,7 @@
 		"id": "dirty_concrete",
 		"used": "concrete",
 		"page": "https://polyhaven.com/a/dirty_concrete",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -242,9 +221,7 @@
 		"id": "dry_branches_medium_01",
 		"used": "woods",
 		"page": "https://polyhaven.com/a/dry_branches_medium_01",
-		"authors": [
-			"Rico Cilliers"
-		],
+		"authors": ["Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -273,9 +250,7 @@
 		"id": "exterior_aircon_unit",
 		"used": "street",
 		"page": "https://polyhaven.com/a/exterior_aircon_unit",
-		"authors": [
-			"Monsta3D"
-		],
+		"authors": ["Monsta3D"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -340,10 +315,7 @@
 		"id": "fern_02",
 		"used": "woods",
 		"page": "https://polyhaven.com/a/fern_02",
-		"authors": [
-			"Rob Tuytel",
-			"Rico Cilliers"
-		],
+		"authors": ["Rob Tuytel", "Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -376,10 +348,7 @@
 		"id": "fir_sapling_medium",
 		"used": "conifers",
 		"page": "https://polyhaven.com/a/fir_sapling_medium",
-		"authors": [
-			"Rob Tuytel",
-			"Rico Cilliers"
-		],
+		"authors": ["Rob Tuytel", "Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -424,10 +393,7 @@
 		"id": "fir_tree_01",
 		"used": "conifers",
 		"page": "https://polyhaven.com/a/fir_tree_01",
-		"authors": [
-			"Rob Tuytel",
-			"Rico Cilliers"
-		],
+		"authors": ["Rob Tuytel", "Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -496,9 +462,7 @@
 		"id": "forest_leaves_02",
 		"used": "moss",
 		"page": "https://polyhaven.com/a/forest_leaves_02",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -519,9 +483,7 @@
 		"id": "forrest_ground_01",
 		"used": "grass",
 		"page": "https://polyhaven.com/a/forrest_ground_01",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -542,9 +504,7 @@
 		"id": "ganges_river_pebbles",
 		"used": "pebbles",
 		"page": "https://polyhaven.com/a/ganges_river_pebbles",
-		"authors": [
-			"Amal Kumar"
-		],
+		"authors": ["Amal Kumar"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -565,10 +525,7 @@
 		"id": "grass_medium_01",
 		"used": "grass_medium_01",
 		"page": "https://polyhaven.com/a/grass_medium_01",
-		"authors": [
-			"Rob Tuytel",
-			"Rico Cilliers"
-		],
+		"authors": ["Rob Tuytel", "Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -601,9 +558,7 @@
 		"id": "gravelly_sand",
 		"used": "sand",
 		"page": "https://polyhaven.com/a/gravelly_sand",
-		"authors": [
-			"Dario Barresi"
-		],
+		"authors": ["Dario Barresi"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -624,9 +579,7 @@
 		"id": "leather_red_02",
 		"used": "leather",
 		"page": "https://polyhaven.com/a/leather_red_02",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -647,9 +600,7 @@
 		"id": "metal_trash_can",
 		"used": "street",
 		"page": "https://polyhaven.com/a/metal_trash_can",
-		"authors": [
-			"GurJas Studios"
-		],
+		"authors": ["GurJas Studios"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -690,9 +641,7 @@
 		"id": "monbachtal_riverbank",
 		"used": "monbach",
 		"page": "https://polyhaven.com/a/monbachtal_riverbank",
-		"authors": [
-			"Andreas Mischok"
-		],
+		"authors": ["Andreas Mischok"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -705,9 +654,7 @@
 		"id": "old_tyre",
 		"used": "street",
 		"page": "https://polyhaven.com/a/old_tyre",
-		"authors": [
-			"MP"
-		],
+		"authors": ["MP"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -736,10 +683,7 @@
 		"id": "pachira_aquatica_01",
 		"used": "street",
 		"page": "https://polyhaven.com/a/pachira_aquatica_01",
-		"authors": [
-			"Rob Tuytel",
-			"Rico Cilliers"
-		],
+		"authors": ["Rob Tuytel", "Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -780,9 +724,7 @@
 		"id": "painted_wooden_stool",
 		"used": "street",
 		"page": "https://polyhaven.com/a/painted_wooden_stool",
-		"authors": [
-			"Kirill Sannikov"
-		],
+		"authors": ["Kirill Sannikov"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -815,9 +757,7 @@
 		"id": "planter_pot_clay",
 		"used": "street",
 		"page": "https://polyhaven.com/a/planter_pot_clay",
-		"authors": [
-			"Amal Kumar"
-		],
+		"authors": ["Amal Kumar"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -846,9 +786,7 @@
 		"id": "plastic_crate_02",
 		"used": "street",
 		"page": "https://polyhaven.com/a/plastic_crate_02",
-		"authors": [
-			"Fabi_G"
-		],
+		"authors": ["Fabi_G"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -881,9 +819,7 @@
 		"id": "plastic_monobloc_chair_01",
 		"used": "street",
 		"page": "https://polyhaven.com/a/plastic_monobloc_chair_01",
-		"authors": [
-			"Kuutti Siitonen"
-		],
+		"authors": ["Kuutti Siitonen"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -912,9 +848,7 @@
 		"id": "potted_plant_02",
 		"used": "street",
 		"page": "https://polyhaven.com/a/potted_plant_02",
-		"authors": [
-			"Rico Cilliers"
-		],
+		"authors": ["Rico Cilliers"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -955,9 +889,7 @@
 		"id": "potted_plant_04",
 		"used": "street",
 		"page": "https://polyhaven.com/a/potted_plant_04",
-		"authors": [
-			"James Ray Cock"
-		],
+		"authors": ["James Ray Cock"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -986,9 +918,7 @@
 		"id": "rock_moss_set_01",
 		"used": "rock_moss_set_01",
 		"page": "https://polyhaven.com/a/rock_moss_set_01",
-		"authors": [
-			"Kless Gyzen"
-		],
+		"authors": ["Kless Gyzen"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1017,9 +947,7 @@
 		"id": "rock_moss_set_02",
 		"used": "rock_moss_set_02",
 		"page": "https://polyhaven.com/a/rock_moss_set_02",
-		"authors": [
-			"Kless Gyzen"
-		],
+		"authors": ["Kless Gyzen"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1048,9 +976,7 @@
 		"id": "rough_wood",
 		"used": "timber",
 		"page": "https://polyhaven.com/a/rough_wood",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1071,9 +997,7 @@
 		"id": "rusty_metal_04",
 		"used": "rust",
 		"page": "https://polyhaven.com/a/rusty_metal_04",
-		"authors": [
-			"Amal Kumar"
-		],
+		"authors": ["Amal Kumar"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1094,9 +1018,7 @@
 		"id": "small_lpg_tank",
 		"used": "street",
 		"page": "https://polyhaven.com/a/small_lpg_tank",
-		"authors": [
-			"Ulan Cabanilla"
-		],
+		"authors": ["Ulan Cabanilla"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1125,9 +1047,7 @@
 		"id": "trashbag",
 		"used": "street",
 		"page": "https://polyhaven.com/a/trashbag",
-		"authors": [
-			"Benny Weimer"
-		],
+		"authors": ["Benny Weimer"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1156,9 +1076,7 @@
 		"id": "tree_stump_01",
 		"used": "woods",
 		"page": "https://polyhaven.com/a/tree_stump_01",
-		"authors": [
-			"Rob Tuytel"
-		],
+		"authors": ["Rob Tuytel"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1187,10 +1105,7 @@
 		"id": "worn_corrugated_iron",
 		"used": "iron",
 		"page": "https://polyhaven.com/a/worn_corrugated_iron",
-		"authors": [
-			"Jenelle van Heerden",
-			"Dimitrios Savva"
-		],
+		"authors": ["Jenelle van Heerden", "Dimitrios Savva"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1211,9 +1126,7 @@
 		"id": "worn_mossy_plasterwall",
 		"used": "plaster",
 		"page": "https://polyhaven.com/a/worn_mossy_plasterwall",
-		"authors": [
-			"Amal Kumar"
-		],
+		"authors": ["Amal Kumar"],
 		"license": "CC0-1.0",
 		"files": [
 			{
@@ -1234,9 +1147,7 @@
 		"id": "gnm_body",
 		"used": "mannequin",
 		"page": "https://github.com/google/GNM",
-		"authors": [
-			"Google"
-		],
+		"authors": ["Google"],
 		"license": "Apache-2.0",
 		"changes": "Mean shape, arms lowered, inner mouth and teeth removed, positions stored in 16 bits. Skin colour is a painted finish.",
 		"files": [
@@ -1250,9 +1161,7 @@
 		"id": "first-due-plates",
 		"used": "villa-fire, tower-fire, forest-fire",
 		"page": "https://snapfzz.com/firefighter",
-		"authors": [
-			"Snapfzz"
-		],
+		"authors": ["Snapfzz"],
 		"license": "Apache-2.0",
 		"changes": "Generated with an OpenAI image model in Codex. Places and objects are invented.",
 		"files": []
@@ -1261,9 +1170,7 @@
 		"id": "first-due-models",
 		"used": "monitor, item, bike",
 		"page": "https://snapfzz.com/firefighter",
-		"authors": [
-			"Snapfzz"
-		],
+		"authors": ["Snapfzz"],
 		"license": "Apache-2.0",
 		"changes": "Modelled in Bob 1.1.1. The equipment is generic, not a real product.",
 		"files": []
@@ -1272,9 +1179,7 @@
 		"id": "gnm_body",
 		"used": "people, firefighter",
 		"page": "https://github.com/google/GNM",
-		"authors": [
-			"Google"
-		],
+		"authors": ["Google"],
 		"license": "Apache-2.0",
 		"changes": "Shaped, dressed, coloured from generated images of invented adults, rigged and animated in Blender. No real person is shown.",
 		"files": [

@@ -8,7 +8,9 @@ PhysZ helps developers describe a physical world, run it over time and check the
 
 ## Vision
 
-PhysZ exists to help people build photorealistic applications. Water, cloth, fire, soil and impacts should hold up in a wide cinematic shot and in a hyperrealistic close-up. The core supplies the physical state, the adapters carry it to your engine, and the playground shows what it can look like. A close-up and a headless experiment should tell the same physical story.
+PhysZ exists so that people can create and study simulated universes. Its output is a universe that runs: one model with one version, which others can run, act on and read. No universe yet holds fire, water and air in one shared state. See the [decision](governances/adrs/ADR-010-vision-and-output.md).
+
+Photorealistic applications are one use of a universe. Water, cloth, fire, soil and impacts should hold up in a wide cinematic shot and in a hyperrealistic close-up. The core supplies the physical state, the adapters carry it to your engine, and the playground shows what it can look like. A close-up and a headless experiment should tell the same physical story.
 
 The current playground has not reached that standard yet. See the [decision](governances/adrs/ADR-007-photorealistic-applications.md) for what it requires of each layer.
 

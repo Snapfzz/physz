@@ -4,7 +4,9 @@ Workspace 0.0.3 · [Foundations implementation checklist](FOUNDATIONS.md) · [Re
 
 ## Vision
 
-PhysZ is a physics framework for photorealistic applications, including cinematic and hyperrealistic work. [ADR-007](../adrs/ADR-007-photorealistic-applications.md) applies that goal to the core, the adapters and the playground. Materials and motion should hold up against a photograph, composition and light should work in motion, and close-ups should reveal effects such as evaporation or surface deformation. A renderer should preserve scale and continuity across frames. Changing the camera, exposure or level of detail must preserve the underlying simulation and replay. Headless use remains a first-class path.
+People can create and study simulated universes. PhysZ is the framework that makes them, and its output is a universe that runs: one model with one version. [ADR-010](../adrs/ADR-010-vision-and-output.md) keeps the vision, the framework and the output apart.
+
+Photorealistic applications, including cinematic and hyperrealistic work, are one use of a universe. [ADR-007](../adrs/ADR-007-photorealistic-applications.md) applies that goal to the core, the adapters and the playground. Materials and motion should hold up against a photograph, composition and light should work in motion, and close-ups should reveal effects such as evaporation or surface deformation. A renderer should preserve scale and continuity across frames. Changing the camera, exposure or level of detail must preserve the underlying simulation and replay. Headless use remains a first-class path.
 
 PhysZ aims to make the physical rules of a world portable, programmable and testable. An application should be able to describe a world once, run it interactively or headlessly, and explain why a physical outcome followed from its inputs. A game, a science lesson, a simulation service and a novel can share the same definitions of materials, units and laws.
 
@@ -228,7 +230,7 @@ The thermal maintainer owns the comparison. Retain the legacy regression and str
 
 ### Photorealistic applications
 
-[ADR-007](../adrs/ADR-007-photorealistic-applications.md) makes this the purpose of the framework. Core and adapter work comes first where a scene lacks the state it needs. Scene work can start in parallel on state that already exists.
+[ADR-007](../adrs/ADR-007-photorealistic-applications.md) makes this a goal for every layer. Core and adapter work comes first where a scene lacks the state it needs. Scene work can start in parallel on state that already exists.
 
 | ID | Feature | Needs | SRS | Status and exit evidence |
 |---|---|---|---|---|

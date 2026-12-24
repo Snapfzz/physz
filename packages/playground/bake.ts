@@ -27,8 +27,12 @@ const surfaces: Record<string, [string, string, number]> = {
 	paving: ["concrete_floor_02", "2k", 1536],
 	rust: ["rusty_metal_04", "2k", 1024],
 	iron: ["worn_corrugated_iron", "2k", 1024],
+	litter: ["brown_mud_leaves_01", "2k", 1536],
+	moss: ["forest_leaves_02", "2k", 1536],
 };
-const skies: Record<string, [string, readonly number[]]> = {
+// Without a window only the light is kept.
+const skies: Record<string, [string, (readonly number[])?]> = {
+	monbach: ["monbachtal_riverbank"],
 	alps: ["alps_field", alps.window],
 	gym: ["basement_boxing_ring", gym.window],
 };
@@ -49,9 +53,21 @@ const street: Record<string, [string, string, number]> = {
 	gas: ["small_lpg_tank", "", 512],
 	tyre: ["old_tyre", "", 512],
 };
+// What lies and grows on the ground of the forest.
+const woods: typeof street = {
+	fern: ["fern_02", "", 1024],
+	log: ["dead_tree_trunk", "", 1024],
+	snag: ["dead_tree_trunk_02", "", 1024],
+	stump: ["tree_stump_01", "", 1024],
+	branch: ["dry_branches_medium_01", "", 1024],
+};
 const trees = ["fir_tree_01", "fir_sapling_medium"];
 
-const props = new Set(Object.values(street).map(([id]) => id));
+const props = new Map(
+	Object.entries({ street, woods }).flatMap(([file, list]) =>
+		Object.values(list).map(([id]) => [id, file]),
+	),
+);
 
 type Entry = { url: string; md5: string; size: number };
 const sources: Record<string, unknown>[] = [];
@@ -89,10 +105,13 @@ async function pull(
 	});
 }
 await Promise.all([
-	...Object.entries(skies).map(([name, [id]]) =>
+	...Object.entries(skies).map(([name, [id, window]]) =>
 		pull(
 			id,
-			(f) => ({ "8k.hdr": f.hdri["8k"].hdr, "1k.hdr": f.hdri["1k"].hdr }),
+			(f) => ({
+				...(window && { "8k.hdr": f.hdri["8k"].hdr }),
+				"1k.hdr": f.hdri["1k"].hdr,
+			}),
 			name,
 		),
 	),
@@ -109,7 +128,7 @@ await Promise.all([
 			name,
 		),
 	),
-	...[...models, ...trees, ...props].map((id) =>
+	...[...models, ...trees, ...props.keys()].map((id) =>
 		pull(
 			id,
 			(f) => {
@@ -121,7 +140,7 @@ await Promise.all([
 					...(alpha ? { "alpha.jpg": alpha["1k"].jpg } : {}),
 				};
 			},
-			trees.includes(id) ? "conifers" : props.has(id) ? "street" : id,
+			trees.includes(id) ? "conifers" : (props.get(id) ?? id),
 		),
 	),
 ]);
@@ -186,11 +205,12 @@ try {
 		"trees",
 		"models",
 		"street",
+		"woods",
 	];
 	for (const job of jobs)
 		await tab.evaluate(
 			([name, input]: [string, unknown]) => (window as any).bake[name](input),
-			[job, { skies, surfaces, trees, models, street }[job]],
+			[job, { skies, surfaces, trees, models, street, woods }[job]],
 		);
 } finally {
 	await browser.close();

@@ -39,6 +39,8 @@ export function rainfall(
 	const uniforms = {
 		time,
 		level,
+		/** The heights above count from here, m. */
+		base: { value: 0 },
 		slant: { value: new T.Vector2() },
 		middle: { value: new T.Vector2() },
 		speed: { value: 1 },
@@ -71,11 +73,11 @@ gl_Position=vec4((p.xz+slant*p.y-middle)/${(side / 2).toFixed(1)},-p.y/60.,1.);}
 		4,
 	);
 	const fall = /* glsl */ `attribute vec4 drop;${slanted}
-uniform float time,level,speed,rate,pixels;uniform sampler2D roofs;
+uniform float time,level,base,speed,rate,pixels;uniform sampler2D roofs;
 // Height of this drop, its surface, and where it crosses height zero.
 void follow(out float y,out float floor_,out vec2 foot,out float near){
 float way=drop.z*${high - low}.+speed*time,turn=floor(way/${high - low}.);
-y=${high}.-(way-turn*${high - low}.);
+y=base+${high}.-(way-turn*${high - low}.);
 // Each round falls somewhere else.
 vec2 spot=fract(drop.xy+turn*vec2(.754877,.569840));
 foot=middle+(fract(spot-middle/${side}.)-.5)*${side}.;
@@ -186,6 +188,7 @@ gl_FragColor=vec4(vec3(.74,.8,.86),min(1.,shine)*.4*fade);}`,
 	const ahead = new T.Vector3();
 	return {
 		group,
+		base: uniforms.base,
 		/** One committed tick of rain. */
 		set(mmPerHour: number, windMps: [number, number, number]) {
 			group.visible = mmPerHour > 0;

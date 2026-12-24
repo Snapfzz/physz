@@ -1,0 +1,1053 @@
+import type { Forest } from "@snapfzz/physz/forest.js";
+import * as T from "three";
+import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
+import { Water } from "three/addons/objects/Water.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import {
+	conifers,
+	firs,
+	instances,
+	type Spot,
+	saplings,
+	turf,
+} from "./flora.ts";
+import { file, model } from "./models.ts";
+import { rainfall } from "./rain.ts";
+import * as scan from "./scans.ts";
+import {
+	daylight,
+	disc,
+	extend,
+	image,
+	loadScans,
+	noise as noiseCode,
+	photograph,
+	place,
+	scanned,
+} from "./surfaces.ts";
+
+// Draws the forest that PhysZ publishes: its ground, its water and its boulders.
+// Trees, ferns, dead wood, pebbles, ripples and foam are drawn on top. The core
+// does not know them yet, and nothing here writes to it.
+
+/** Read a map of cells as a smooth surface: a cubic B-spline over the cells. */
+const landGlsl = /* glsl */ `
+uniform sampler2D still,live;uniform vec3 extent;uniform float time;
+vec4 smoothly(sampler2D map,vec2 p){
+p=p/extent.z-.5;vec2 f=fract(p),n=extent.xy/extent.z;p-=f;
+vec2 g=1.-f,a=g*g*g/6.,b=(4.-6.*f*f+3.*f*f*f)/6.,d=f*f*f/6.,c=1.-a-b-d;
+vec2 s=a+b,t=c+d,u=(p-.5+b/s)/n,v=(p+1.5+d/t)/n;
+return (texture2D(map,u)*s.x+texture2D(map,vec2(v.x,u.y))*t.x)*s.y+(texture2D(map,vec2(u.x,v.y))*s.x+texture2D(map,v)*t.x)*t.y;}
+`;
+/** Ripples that the current carries along, and foam where it breaks. */
+const streamGlsl = /* glsl */ `
+uniform sampler2D waves;uniform float rain;
+vec2 carried(vec2 p,vec2 v,float wide,float beat){
+float a=fract(time/beat),b=fract(a+.5);
+return mix(texture2D(waves,(p-v*(a-.5)*beat)/wide).xy,texture2D(waves,(p-v*(b-.5)*beat)/wide+.37).xy,abs(2.*a-1.));}
+float cells(vec2 p,vec2 v,float wide,float beat){
+float a=fract(time/beat),b=fract(a+.5);
+return mix(texture2D(waves,(p-v*(a-.5)*beat)/wide).z,texture2D(waves,(p-v*(b-.5)*beat)/wide+.37).z,abs(2.*a-1.));}
+// Rings of drops on water: one drop per square of 12 cm and beat.
+vec2 pelted(vec2 p){
+vec2 sum=vec2(0.);if(rain<=0.)return sum;
+for(int k=0;k<3;k++){vec2 q=p/.12+float(k)*17.3,i=floor(q);float t=time*1.7+hash(i+float(k)*3.1);
+vec2 o=vec2(hash(i+floor(t)),hash(i-floor(t)+9.))*.5+.25,d=fract(q)-o;float r=length(d),age=fract(t);
+if(hash(i+floor(t)*1.7+5.)>rain)continue;
+sum+=d/max(r,.01)*sin((r-age*.45)*60.)*exp(-pow((r-age*.45)*16.,2.))*(1.-age)*.55;}
+return sum;}
+// Slope of the surface and share of foam.
+vec3 stream(vec2 p,vec2 v,float stir){
+float speed=length(v),haste=smoothstep(.12,1.5,speed);
+vec2 s=carried(p,v,2.3,1.7)*(.025+.225*haste)+carried(p,v,.71,.9)*(.015+.175*haste);
+// Waves that stand still over the stones below them.
+s+=texture2D(waves,p/1.9+.2).xy*.22*haste*haste+carried(p,v*.8,.33,.5)*stir*(.06+.3*haste);
+float froth=.55*cells(p,v,1.3,1.3)+.45*cells(p*vec2(1.,.6),v,.37,.7);
+float foam=smoothstep(.62,1.,froth+.3*stir*smoothstep(.25,1.1,speed)+.3*smoothstep(1.2,2.4,speed)-.1);
+return vec3(s+pelted(p),foam*smoothstep(.08,.35,speed));}
+// Light under a stream that runs off leaf litter: tannin takes the blue first.
+vec3 steep(vec3 c,float depth,vec3 w,float sun){
+if(depth<=0.)return c;
+float path=depth*(1.2+1./max(.4,normalize(cameraPosition-w).y));
+vec3 t=exp(-path*vec3(.52,.78,1.15));
+return c*t+vec3(.022,.016,.008)*(.35+.65*sun)*(1.-t);}
+`;
+
+export async function gather(renderer: T.WebGLRenderer) {
+	const [scans, day, light, rocks, woods, grass, blades] = await Promise.all([
+		loadScans({
+			litter: scan.litter,
+			moss: scan.moss,
+			pebbles: scan.pebbles,
+			dirt: scan.dirt,
+			bark: scan.bark,
+			conifers: scan.conifers,
+		}),
+		photograph(renderer, { ...scan.alps, turn: 0.2 }),
+		daylight(renderer, scan.monbach),
+		model("asset:rocks.glb"),
+		file("asset:woods.glb"),
+		model("asset:grass.glb"),
+		image("asset:blades-alpha.webp"),
+	]);
+	return { scans, day, light, rocks, woods: woods.scene, grass, blades };
+}
+
+/** Grids around the camera, each three times as wide as the last. */
+function rings(levels: number) {
+	const half = 81,
+		side = 2 * half + 1;
+	const at = new Float32Array(levels * side * side * 3);
+	const index = new Uint32Array(levels * (side - 1) ** 2 * 6);
+	let i = 0,
+		k = 0;
+	for (let level = 0; level < levels; level++) {
+		const first = i / 3;
+		for (let z = -half; z <= half; z++)
+			for (let x = -half; x <= half; x++) {
+				at.set([x, level, z], i);
+				i += 3;
+			}
+		for (let z = 0; z < side - 1; z++)
+			for (let x = 0; x < side - 1; x++) {
+				// The finer grid covers the middle, which moves by up to six cells.
+				const inner = (v: number) => Math.abs(v + 0.5 - half) < half / 3 - 7;
+				if (level && inner(x) && inner(z)) continue;
+				const a = first + z * side + x;
+				index.set([a, a + side, a + 1, a + 1, a + side, a + side + 1], k);
+				k += 6;
+			}
+	}
+	const g = new T.BufferGeometry();
+	g.setAttribute("position", new T.BufferAttribute(at, 3));
+	g.setIndex(new T.BufferAttribute(index.slice(0, k), 1));
+	return g;
+}
+// Where a vertex of `rings` lies. A wider grid sinks where a finer one covers it.
+const ringGlsl = /* glsl */ `
+uniform vec3 focus;
+vec2 spread(vec3 grid,out float under){
+float cell=focus.z*pow(3.,grid.y),last=cell/3.;
+vec2 home=floor(focus.xy/(6.*cell))*6.*cell;
+vec2 p=home+grid.xz*cell;
+vec2 near=abs(p-floor(focus.xy/(6.*last))*6.*last);
+under=grid.y>.5&&max(near.x,near.y)<77.*last?1.:0.;
+return p;}`;
+
+const half = (values: ArrayLike<number>) =>
+	Uint16Array.from(values, (v) => T.DataUtils.toHalfFloat(v));
+
+export function woodland(
+	{
+		scans,
+		day,
+		light,
+		rocks,
+		woods,
+		grass,
+		blades,
+	}: Awaited<ReturnType<typeof gather>>,
+	scene: T.Scene,
+	forest: Forest,
+) {
+	const { cells, cellM } = JSON.parse(forest.about()).space as {
+		cells: [number, number];
+		cellM: number;
+	};
+	const [columns, rows] = cells;
+	const n = columns * rows;
+	const [wide, long] = [columns * cellM, rows * cellM];
+	const read = (name: string) => forest.field(name)!;
+	const boulders = read("boulders");
+
+	let seed = 77;
+	const rand = () => {
+		seed = (seed * 16807) % 2147483647;
+		return seed / 2147483647;
+	};
+	const noise = new ImprovedNoise();
+	const { smoothstep, clamp } = T.MathUtils;
+
+	// The river as it begins: its middle and level in each row.
+	let bed = read("bed");
+	const middle = new Float64Array(rows),
+		level = new Float64Array(rows);
+	{
+		const flow = read("flow");
+		for (let r = 0; r < rows; r++) {
+			let sum = 0,
+				from = 0,
+				top = 0;
+			for (let c = 0; c < columns; c++) {
+				const i = r * columns + c;
+				const w = flow[4 * i] > 0.1 ? flow[4 * i] : 0;
+				sum += w;
+				from += w * (c + 0.5) * cellM;
+				top += w * (bed[i] + flow[4 * i]);
+			}
+			middle[r] = sum ? from / sum : middle[Math.max(0, r - 1)];
+			level[r] = sum ? top / sum : level[Math.max(0, r - 1)];
+		}
+	}
+	const along = (list: Float64Array, z: number) => {
+		let sum = 0;
+		for (let k = -4; k <= 4; k++)
+			sum += list[clamp(Math.floor(z / cellM) + k, 0, rows - 1)];
+		return sum / 9;
+	};
+	// Heights are kept over a plane down the valley, so 16 bits resolve a millimetre.
+	const fall = (level[0] - level[rows - 1]) / long;
+	const plane = (z: number) => level[rows - 1] + fall * (long - z);
+
+	/** The same spline as `smoothly`, on this side. */
+	const spline = (map: ArrayLike<number>, x: number, z: number) => {
+		const weigh = (t: number) => {
+			const g = 1 - t;
+			return [
+				(g * g * g) / 6,
+				(4 - 6 * t * t + 3 * t ** 3) / 6,
+				(4 - 6 * g * g + 3 * g ** 3) / 6,
+				t ** 3 / 6,
+			];
+		};
+		const [u, v] = [x / cellM - 0.5, z / cellM - 0.5];
+		const [i, j] = [Math.floor(u), Math.floor(v)];
+		const [a, b] = [weigh(u - i), weigh(v - j)];
+		let sum = 0;
+		for (let r = 0; r < 4; r++)
+			for (let c = 0; c < 4; c++)
+				sum +=
+					a[c] *
+					b[r] *
+					(map[
+						clamp(j + r - 1, 0, rows - 1) * columns +
+							clamp(i + c - 1, 0, columns - 1)
+					] -
+						plane((clamp(j + r - 1, 0, rows - 1) + 0.5) * cellM));
+		return sum + plane(z);
+	};
+	const height = (x: number, z: number) =>
+		spline(bed, x, z) +
+		0.07 * (mottles(x * 1.3, z * 1.3) - 0.5) +
+		0.03 * (mottles(x * 6.1, z * 6.1) - 0.5);
+	/** Height over the river beside it. */
+	const above = (x: number, z: number) => height(x, z) - along(level, z);
+
+	const map = () => {
+		const made = new T.DataTexture(
+			new Uint16Array(4 * n),
+			columns,
+			rows,
+			T.RGBAFormat,
+			T.HalfFloatType,
+		);
+		made.minFilter = made.magFilter = T.LinearFilter;
+		return made;
+	};
+	const still = map(),
+		live = map();
+	const stir = new Float32Array(n);
+	const surface = new Float32Array(n);
+	const uniforms = {
+		still: { value: still },
+		live: { value: live },
+		extent: { value: new T.Vector3(wide, long, cellM) },
+		slant: { value: new T.Vector2(plane(0), -fall) },
+		focus: { value: new T.Vector3(0, 0, 0.1) },
+		time: { value: 0 },
+		rain: { value: 0 },
+		sunlit: { value: 1 },
+		waves: { value: ripples(noise) },
+	};
+	const heightGlsl = `${landGlsl}uniform vec2 slant;
+float plain(float z){return slant.x+slant.y*z;}`;
+
+	// Sun and sky. The lamp of the alpine day lights the wood, and the light under
+	// real trees by the Monbach fills its shade.
+	const { sun, sky } = day;
+	scene.add(sky);
+	scene.environment = light.environment;
+	const facing = (v: T.Vector3) => Math.atan2(v.z, v.x);
+	scene.environmentRotation.y = light.turn - (facing(sun) - facing(light.sun));
+	const strength = Math.max(...day.irradiance.toArray());
+	const sunlight = new T.Color(
+		...day.irradiance.clone().divideScalar(strength).toArray(),
+	);
+	const fog = new T.FogExp2(0x98a3a0, 0.0016);
+	const [clear, grey] = [fog.color.clone(), new T.Color(0.3, 0.33, 0.35)];
+	scene.fog = fog;
+	const key = new T.DirectionalLight(sunlight, strength);
+	key.castShadow = true;
+	key.shadow.mapSize.set(4096, 4096);
+	key.shadow.bias = -0.0004;
+	key.shadow.normalBias = 0.03;
+	scene.add(key, key.target);
+
+	// Ground
+	const net = rings(4);
+	const ground = new T.Mesh(
+		net,
+		extend(
+			new T.MeshStandardMaterial(),
+			"woodland",
+			{
+				...uniforms,
+				...Object.fromEntries(
+					(["litter", "moss", "pebbles", "dirt"] as const).flatMap((k) => [
+						[`${k}C`, { value: scans[k].color }],
+						[`${k}D`, { value: scans[k].detail }],
+					]),
+				),
+			},
+			[
+				[
+					"common",
+					`@
+varying vec3 at;varying vec3 upward;varying float brim,shore;
+${noiseCode}${heightGlsl}${ringGlsl}
+float rise(vec2 p){
+vec2 out_=max(vec2(0.),max(-p,p-extent.xy));
+return smoothly(still,p).x+plain(p.y)+.07*(mottles(p*1.3)-.5)+.03*(mottles(p*6.1)-.5)+.12*max(out_.x,0.);}`,
+				],
+				[
+					"beginnormal_vertex",
+					`float under;vec2 here=spread(position,under);
+float gap=max(.08,focus.z*pow(3.,position.y));
+float up_=rise(here);
+upward=normalize(vec3(up_-rise(here+vec2(gap,0.)),gap,up_-rise(here+vec2(0.,gap))));
+vec3 objectNormal=upward;`,
+				],
+				[
+					"begin_vertex",
+					`vec3 transformed=vec3(here.x,up_-under*(1.5+.2*focus.z*pow(3.,position.y)),here.y);
+brim=smoothly(live,here).x+plain(here.y);shore=smoothly(still,here).y;`,
+				],
+				place[1],
+			],
+			[
+				[
+					"common",
+					`@
+varying vec3 at,upward;varying float brim,shore;uniform float sunlit;
+uniform sampler2D litterC,litterD,mossC,mossD,pebblesC,pebblesD,dirtC,dirtD;
+${noiseCode}${heightGlsl}${streamGlsl}
+vec3 landD;float damp,depth;vec3 film;
+void take(sampler2D C,sampler2D D,vec2 p,float w,inout vec3 c,inout vec3 d,inout float sum){
+if(w<.01)return;
+mat2 r=mat2(.8,.6,-.6,.8);vec2 q=r*p*.83+.37;float k=smoothstep(.42,.58,mottles(p*1.3));
+vec3 one=mix(texture2D(C,p).rgb,texture2D(C,q).rgb,k),a=texture2D(D,p).rgb,b=texture2D(D,q).rgb;
+vec3 e=vec3(mix(a.xy*2.-1.,(b.xy*2.-1.)*r,k),mix(a.b,b.b,k));
+w=pow(w*(.35+min(1.,2.2*dot(one,vec3(.33)))),3.);c+=w*one;d+=w*e;sum+=w;}`,
+				],
+				[
+					"map_fragment",
+					`vec4 run=texture2D(live,at.xz/extent.xy);
+depth=brim-at.y;
+film=vec3(0.);vec2 p=at.xz;
+if(depth>0.){film=stream(at.xz,run.yz,texture2D(still,at.xz/extent.xy).z);
+// The surface bends the view of the bed.
+p+=film.xy*min(depth,.8)*.3;}
+float wander=mottles(p*.9+3.),fine=mottles(p*5.+8.);
+float stony=smoothstep(.5,.16,shore+.5*(wander-.5)+.2*(fine-.5));
+float steepness=1.-normalize(upward).y;
+float mossy=(1.-stony)*smoothstep(.5,.62,.55*mottles(p*.33+11.)+.3*wander+.15*fine+.22*exp(-shore*shore/3.)-.5*steepness);
+float bare_=(1.-stony)*(1.-mossy)*smoothstep(.12,.32,steepness+.2*(fine-.5));
+vec3 c=vec3(0.),d=vec3(0.);float total=0.;
+take(litterC,litterD,p/2.1,(1.-stony)*(1.-mossy)*(1.-bare_),c,d,total);
+take(mossC,mossD,p/2.,mossy,c,d,total);
+take(pebblesC,pebblesD,p/1.6,stony,c,d,total);
+take(dirtC,dirtD,p/2.3,bare_,c,d,total);
+c/=max(total,1e-5);landD=d/max(total,1e-5);
+// Needles redden the litter. The stones of the bed carry a brown skin.
+c*=mix(vec3(1.),vec3(.62,.47,.36)*mix(.75,1.3,fine),(1.-mossy)*(1.-stony));c*=mix(vec3(1.),vec3(.36,.47,.25),mossy);
+c*=mix(vec3(1.),vec3(.66,.56,.45),stony);
+c*=mix(.72,1.12,mottles(p*.21+5.));
+damp=max(smoothstep(.62,.97,run.w),smoothstep(.16,.0,at.y-brim-.05*fine));
+c*=mix(1.,.42,damp);
+diffuseColor.rgb=c;`,
+				],
+				[
+					"roughnessmap_fragment",
+					"float roughnessFactor=depth>0.?1.:mix(.86+.14*landD.b,.34+.3*mottles(at.xz*9.),damp*.85);",
+				],
+				[
+					"normal_fragment_maps",
+					`vec3 up=normalize(upward);up=normalize(up+vec3(landD.x,0.,landD.y)*1.2);
+normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
+				],
+				[
+					"aomap_fragment",
+					// The hollows between leaves and pebbles see less of the sky.
+					"float hollow=clamp(.45+1.3*dot(diffuseColor.rgb,vec3(.5))/max(.05,mix(1.,.42,damp)),.4,1.);reflectedLight.indirectDiffuse*=hollow;reflectedLight.indirectSpecular*=hollow;",
+				],
+				[
+					"opaque_fragment",
+					`if(depth>0.){vec2 e=vec2(.06,0.);vec2 v=run.yz;
+// A thin sheet of water focuses the sun by the curve of its surface.
+float curve=(carried(at.xz+e,v,.71,.9).x-carried(at.xz-e,v,.71,.9).x+carried(at.xz+e.yx,v,.71,.9).y-carried(at.xz-e.yx,v,.71,.9).y);
+outgoingLight*=mix(1.,clamp(1.+1.6*curve*min(depth*3.,1.),.6,2.2),sunlit);}
+outgoingLight=steep(outgoingLight,depth,at,sunlit);
+@`,
+				],
+			],
+		),
+	);
+	ground.frustumCulled = false;
+	ground.receiveShadow = true;
+	scene.add(ground);
+
+	/** Anything that stands on the ground gets wet and dark under the river. */
+	const damp = (material: T.MeshStandardMaterial, name: string, green = 0) =>
+		extend(material, name, uniforms, place, [
+			[
+				"common",
+				`@\nvarying vec3 at;uniform float sunlit;${noiseCode}${heightGlsl}${streamGlsl}`,
+			],
+			[
+				"roughnessmap_fragment",
+				`@
+float below=texture2D(live,at.xz/extent.xy).x+plain(at.z)-at.y;
+vec3 lie=inverseTransformDirection(normalize(vNormal),viewMatrix);
+float grown=${green.toFixed(2)}*smoothstep(.35,.8,lie.y+.9*(mottles(at.xz*2.3+at.y)-.5)+.5*(mottles(at.xz*11.)-.5))*smoothstep(-.02,-.25,below);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.062,.016)*(.3+1.2*mottles(at.xz*31.+at.y*17.)),grown);
+float wetness=max(smoothstep(-.14,.0,below+.09*(mottle(at.xz*7.+at.y*5.)-.5)),.75*rain);
+diffuseColor.rgb*=mix(1.,.42,wetness);
+roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+at.y*23.),wetness*(1.-.7*grown));`,
+			],
+			[
+				"opaque_fragment",
+				"outgoingLight=steep(outgoingLight,below,at,sunlit);\n@",
+			],
+		]);
+
+	const dummy = new T.Object3D();
+	const skins = new Map<T.Material, T.Material>();
+	const skin = (material: T.Material, name: string, green = 0) => {
+		let made = skins.get(material);
+		if (!made) {
+			made = damp(material as T.MeshStandardMaterial, name + green, green);
+			skins.set(material, made);
+		}
+		return made;
+	};
+	const stones = rocks.children.map((o) => {
+		const { geometry, material } = o as T.Mesh;
+		geometry.computeBoundingBox();
+		const size = geometry.boundingBox!.getSize(new T.Vector3());
+		geometry.boundingBox!.getCenter(dummy.position);
+		geometry.translate(
+			-dummy.position.x,
+			-geometry.boundingBox!.min.y,
+			-dummy.position.z,
+		);
+		return {
+			size,
+			set: instances(
+				scene,
+				geometry,
+				skin(material as T.Material, "rock", 0.8),
+			),
+		};
+	});
+	/** A stone `across` metres wide whose top stands at `top`. */
+	const stone = (x: number, z: number, across: number, top: number) => {
+		const rock = stones[Math.floor(rand() * stones.length)];
+		const scale = across / Math.max(rock.size.x, rock.size.z);
+		dummy.position.set(x, top - scale * rock.size.y, z);
+		dummy.rotation.set(0.25 * (rand() - 0.5), 6.283 * rand(), 0);
+		dummy.scale.setScalar(scale);
+		rock.set.add(dummy, 0.75 + 0.4 * rand());
+	};
+	const wake = (x: number, z: number, r: number) => {
+		// Broken water starts at a stone and drifts a few widths down.
+		for (let k = 0; k < 6; k++) {
+			const i =
+				Math.floor((z + k * r * 0.7) / cellM) * columns + Math.floor(x / cellM);
+			if (i >= 0 && i < n) stir[i] = Math.max(stir[i], 1 - k / 6);
+		}
+	};
+	for (let i = 0; i < boulders.length; i += 4) {
+		const [x, top, z, r] = boulders.slice(i, i + 4);
+		stone(x, z, 2.3 * r, top + 0.08);
+		wake(x, z, r);
+	}
+	for (let i = 0; i < 900; i++) {
+		const z = rand() * long,
+			x = along(middle, z) + (rand() + rand() - 1) * 9,
+			across = 0.16 + 0.75 * rand() ** 3;
+		if (above(x, z) > 0.9) continue;
+		const top = height(x, z) + across * (0.1 + 0.4 * rand());
+		stone(x, z, across, top);
+		if (top > along(level, z) && across > 0.4) wake(x, z, 0.5 * across);
+	}
+	for (const { set } of stones) set.build();
+
+	// Cobbles in lengths of the river, so only the near ones are drawn.
+	const cobble = damp(
+		new T.MeshStandardMaterial({
+			map: scans.pebbles.color,
+			color: 0xc8b49c,
+			roughness: 0.9,
+		}),
+		"cobble",
+		0.35,
+	);
+	const lumps = [1, 2, 3].map((k) => lump(noise, k));
+	/** Hidden when the camera is far away. */
+	const solid: T.Object3D[] = [];
+	// Beech leaves, folded along the middle and curled at the tip.
+	const dry = damp(
+		new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.8 }),
+		"leaf",
+	);
+	const leafs = [0x5e4322, 0x74592f, 0x3f2d18].map((hue, k) => {
+		const at: number[] = [],
+			index: number[] = [];
+		for (let i = 0; i <= 5; i++) {
+			const t = i / 5,
+				w = 0.55 * Math.sin(Math.PI * t ** 0.8) + 0.01;
+			const y = (0.25 + 0.2 * k) * (t - 0.4) ** 2;
+			at.push(t - 0.5, y + 0.12, -w, t - 0.5, y, 0, t - 0.5, y + 0.12, w);
+			if (i) {
+				const a = 3 * i;
+				for (const b of [a, a + 1])
+					index.push(b - 3, b - 2, b, b, b - 2, b + 1);
+			}
+		}
+		const g = new T.BufferGeometry();
+		g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+		g.setIndex(index);
+		g.computeVertexNormals();
+		const paint = new T.Color(hue).toArray();
+		g.setAttribute(
+			"color",
+			new T.Float32BufferAttribute(
+				at.map((_, i) => paint[i % 3]),
+				3,
+			),
+		);
+		return g;
+	});
+	dry.vertexColors = true;
+	const turfed = turf(grass, blades, {
+		lean: { value: new T.Vector2(0.4, 0.2) },
+		time: uniforms.time,
+	});
+	const tufts = turfed.clumps.slice(0, 3);
+	const small: { z: number; mesh: T.InstancedMesh }[] = [];
+	const reach = 12;
+	for (let from = 0; from < long; from += reach) {
+		const sets = lumps.map((g) => instances(scene, g, cobble));
+		for (let i = 0; i < 1500; i++) {
+			const z = from + rand() * reach,
+				x = along(middle, z) + (rand() + rand() - 1) * 8.5;
+			const high = above(x, z);
+			if (high > 0.4 || rand() < smoothstep(high, 0, 0.45)) continue;
+			const r = 0.018 + 0.11 * rand() ** 4;
+			dummy.position.set(x, height(x, z) + r * 0.12, z);
+			dummy.rotation.set(0.5 * rand(), 6.283 * rand(), 0.5 * rand());
+			dummy.scale.setScalar(r);
+			sets[i % 3].add(dummy, 0.45 + 0.75 * rand());
+		}
+		const fallen = leafs.map((g) => instances(scene, g, dry));
+		for (let i = 0; i < 11000; i++) {
+			const z = from + rand() * reach,
+				far = 3 + 13 * rand() ** 1.3,
+				x = along(middle, z) + (rand() < 0.5 ? -far : far);
+			if (above(x, z) < 0.12 + 0.3 * rand()) continue;
+			// The wind leaves them in drifts.
+			if (noise.noise(x * 0.5, z * 0.5, 41) < 0.5 * rand() - 0.25) continue;
+			dummy.position.set(x, height(x, z) + 0.008 + 0.025 * rand(), z);
+			dummy.rotation.set(0.9 * (rand() - 0.5), 6.283 * rand(), rand() - 0.5);
+			dummy.scale.setScalar(0.028 + 0.03 * rand());
+			fallen[i % 3].add(dummy, 0.35 + 0.9 * rand());
+		}
+		const green = tufts.map((g) => instances(scene, g, turfed.skin));
+		for (let i = 0; i < 900; i++) {
+			const z = from + rand() * reach,
+				far = 3.5 + 9 * rand(),
+				x = along(middle, z) + (rand() < 0.5 ? -far : far);
+			if (above(x, z) < 0.3) continue;
+			if (noise.noise(x * 0.3, z * 0.3, 53) < 0.25 * rand()) continue;
+			dummy.position.set(x, height(x, z) - 0.01, z);
+			dummy.rotation.set(0, 6.283 * rand(), 0);
+			dummy.scale.setScalar(0.5 + 0.8 * rand());
+			green[i % tufts.length].add(dummy, 0.45 + 0.3 * rand());
+		}
+		for (const set of [...sets, ...fallen, ...green]) {
+			const mesh = set.build();
+			mesh.layers.set(1);
+			small.push({ z: from + reach / 2, mesh });
+		}
+	}
+
+	// Dead wood and ferns
+	const props = Object.fromEntries(
+		["fern", "log", "snag", "stump", "branch"].map((name) => {
+			const parts = woods.getObjectByName(name)!.children as T.Mesh[];
+			return [
+				name,
+				parts.map((part) => {
+					const { material } = part;
+					if (name === "fern")
+						Object.assign(material, {
+							side: T.DoubleSide,
+							alphaTest: 0.35,
+							alphaToCoverage: true,
+						});
+					part.updateMatrix();
+					part.geometry.applyMatrix4(part.matrix).computeBoundingBox();
+					const { min, max } = part.geometry.boundingBox!;
+					// Each part stands on its own foot.
+					part.geometry.translate(
+						-(min.x + max.x) / 2,
+						-min.y,
+						-(min.z + max.z) / 2,
+					);
+					return {
+						reach: Math.max(max.x - min.x, max.z - min.z),
+						set: instances(
+							scene,
+							part.geometry,
+							skin(material as T.Material, name, name === "fern" ? 0 : 0.7),
+						),
+					};
+				}),
+			];
+		}),
+	);
+	/** Lay a prop so that it follows the ground under it. */
+	const lay = (name: string, x: number, z: number, size: number, sink = 0) => {
+		const list = props[name];
+		const part = list[Math.floor(rand() * list.length)];
+		const e = Math.max(0.3, 0.3 * part.reach * size);
+		const up = new T.Vector3(
+			height(x - e, z) - height(x + e, z),
+			2 * e,
+			height(x, z - e) - height(x, z + e),
+		).normalize();
+		dummy.position.set(x, height(x, z) - sink, z);
+		dummy.quaternion
+			.setFromUnitVectors(new T.Vector3(0, 1, 0), up)
+			.multiply(
+				new T.Quaternion().setFromAxisAngle(
+					new T.Vector3(0, 1, 0),
+					6.283 * rand(),
+				),
+			);
+		dummy.scale.setScalar(size);
+		part.set.add(dummy, 0.7 + 0.45 * rand());
+	};
+	const beside = (far: number) => {
+		const z = rand() * long;
+		return [along(middle, z) + (rand() < 0.5 ? -1 : 1) * far, z] as const;
+	};
+	for (let i = 0; i < 5200; i++) {
+		const [x, z] = beside(4 + 34 * rand() ** 1.6);
+		// Ferns stand in groups on damp ground.
+		if (above(x, z) < 0.45) continue;
+		if (noise.noise(x * 0.16, z * 0.16, 31) < 0.02 + 0.3 * rand()) continue;
+		lay("fern", x, z, 0.8 + 0.8 * rand(), 0.02);
+	}
+	for (let i = 0; i < 46; i++)
+		lay(
+			i % 2 ? "log" : "snag",
+			...beside(1 + 26 * rand()),
+			0.8 + 0.7 * rand(),
+			0.06,
+		);
+	for (let i = 0; i < 60; i++)
+		lay("stump", ...beside(6 + 30 * rand()), 0.7 + 0.6 * rand(), 0.12);
+	for (let i = 0; i < 420; i++)
+		lay("branch", ...beside(2 + 24 * rand()), 0.5 + 0.9 * rand(), 0.01);
+	for (const [name, parts] of Object.entries(props))
+		for (const { set } of parts) {
+			const mesh = set.build();
+			if (name === "branch") mesh.layers.set(1);
+		}
+
+	// Wood: scanned firs as pictures, with a solid trunk where one can walk up to it.
+	{
+		const spots: Spot[] = [];
+		const grid = new Map<string, [number, number][]>();
+		const crowded = (x: number, z: number, apart: number) => {
+			const [i, j] = [Math.floor(x / 4), Math.floor(z / 4)];
+			for (let a = -1; a < 2; a++)
+				for (let b = -1; b < 2; b++)
+					for (const [u, v] of grid.get(`${i + a},${j + b}`) ?? [])
+						if (Math.hypot(u - x, v - z) < apart) return true;
+			const cell = `${i},${j}`;
+			grid.set(cell, [...(grid.get(cell) ?? []), [x, z]]);
+			return false;
+		};
+		const trunk = new T.CylinderGeometry(0.15, 0.24, 9, 14, 14, true).translate(
+			0,
+			4.5,
+			0,
+		);
+		const p = trunk.attributes.position;
+		for (let i = 0; i < p.count; i++) {
+			// The foot widens into its roots.
+			const y = p.getY(i),
+				a = Math.atan2(p.getZ(i), p.getX(i));
+			const wide = 1 + (0.9 + 0.5 * Math.sin(3 * a + 1)) * Math.exp(-y * 2.6);
+			p.setXYZ(i, p.getX(i) * wide, y, p.getZ(i) * wide);
+		}
+		trunk.computeVertexNormals();
+		const trunks = instances(
+			scene,
+			trunk,
+			scanned(
+				scans.bark,
+				0.9,
+				{ color: 0x857a6c, roughness: 1 },
+				// Moss climbs the foot of the trunk.
+				"float up=local.y;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.018),.75*smoothstep(2.6,.2,up+1.5*mottles(at.xz*5.+at.y*2.)));",
+			),
+		);
+		for (let i = 0; i < 60000 && spots.length < 7000; i++) {
+			const x = rand() * (wide + 160) - 80,
+				z = rand() * (long + 200) - 120;
+			const off = Math.abs(x - along(middle, z));
+			if (off < 6.5 || above(x, z) < 0.5) continue;
+			if (off < 11 && rand() < 0.5) continue;
+			const young = rand() < 0.24;
+			if (crowded(x, z, young ? 1.6 : 3.1)) continue;
+			const size = young ? 0.15 + 0.5 * rand() : 0.95 + 0.55 * rand();
+			const list = young ? saplings : firs;
+			spots.push([x, z, list[Math.floor(rand() * list.length)], size]);
+			if (young || off > 60) continue;
+			dummy.position.set(x, height(x, z) - 0.25, z);
+			dummy.rotation.set(0.03 * (rand() - 0.5), 6.283 * rand(), 0);
+			dummy.scale.setScalar(size * (0.65 + 0.4 * rand()));
+			trunks.add(dummy, 0.6 + 0.5 * rand());
+		}
+		scene.add(
+			conifers(scans.conifers, { time: uniforms.time }, spots, height, rand),
+		);
+		const near = trunks.build();
+		// Leaves high up let the sun through in flecks. Only their shadow is drawn.
+		const roof = new T.PlaneGeometry(wide + 160, long + 200, 90, 90)
+			.rotateX(-Math.PI / 2)
+			.translate(wide / 2, 0, long / 2 - 20);
+		const q = roof.attributes.position;
+		for (let i = 0; i < q.count; i++)
+			q.setY(i, height(q.getX(i), q.getZ(i)) + 9);
+		const leaves = new T.Mesh(
+			roof,
+			new T.MeshBasicMaterial({
+				colorWrite: false,
+				depthWrite: false,
+				shadowSide: T.DoubleSide,
+			}),
+		);
+		leaves.castShadow = true;
+		leaves.customDepthMaterial = extend(
+			new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }),
+			"canopy",
+			uniforms,
+			place,
+			[
+				["common", `@\nvarying vec3 at;${noiseCode}${heightGlsl}`],
+				[
+					"map_fragment",
+					"float open=.5*mottles(at.xz*.16+4.)+.3*mottles(at.xz*.62)+.2*mottles(at.xz*2.9);if(open>.54-.05*smoothstep(1.2,.2,smoothly(still,at.xz).y))discard;",
+				],
+			],
+		);
+		scene.add(leaves);
+		solid.push(near, leaves);
+	}
+
+	// Water. The mirror lies in the slope of the valley, so one plane serves the river.
+	const lake = new Water(net, {
+		textureWidth: 1024,
+		textureHeight: 1024,
+		sunDirection: sun,
+		sunColor: sunlight,
+	});
+	lake.rotation.x = -Math.PI / 2 + Math.atan(fall);
+	lake.frustumCulled = false;
+	const water = lake.material;
+	Object.assign(water, { transparent: true, premultipliedAlpha: true });
+	const mirror = water.uniforms.mirrorSampler.value as T.Texture;
+	mirror.type = T.HalfFloatType;
+	// Needles in the mirror are thinner than its pixels.
+	mirror.renderTarget!.samples = 4;
+	mirror.generateMipmaps = true;
+	mirror.minFilter = T.LinearMipmapLinearFilter;
+	water.uniforms.sunColor.value.multiplyScalar(strength);
+	const haze = { value: new T.Vector4() };
+	Object.assign(water.uniforms, uniforms, { haze });
+	water.vertexShader = `
+uniform mat4 textureMatrix;varying vec4 mirrorCoord,worldPosition;varying float over;
+${heightGlsl}${ringGlsl}
+#include <common>
+#include <shadowmap_pars_vertex>
+void main(){
+float under;vec2 here=spread(position,under);
+worldPosition=vec4(here.x,smoothly(live,here).x+plain(here.y)-under*(1.+.2*focus.z*pow(3.,position.y)),here.y,1.);
+over=worldPosition.y-smoothly(still,here).x-plain(here.y);
+mirrorCoord=textureMatrix*worldPosition;
+vec3 transformedNormal=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+gl_Position=projectionMatrix*viewMatrix*worldPosition;
+#include <shadowmap_vertex>
+}`;
+	water.fragmentShader = `
+uniform sampler2D mirrorSampler;uniform vec3 eye,sunColor,sunDirection;uniform vec4 haze;uniform float sunlit;
+varying vec4 mirrorCoord,worldPosition;varying float over;
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${noiseCode}${heightGlsl}${streamGlsl}
+void main(){
+vec2 p=worldPosition.xz;vec4 run=texture2D(live,p/extent.xy);
+if(over<-.3)discard;
+vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
+vec3 film=stream(p,run.yz,texture2D(still,p/extent.xy).z);
+vec2 slope=film.xy/(1.+range*.012);
+vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
+float facing=max(dot(n,view),.0);
+float f=.02037+.97963*pow(1.-max(facing,.05),5.);
+vec2 uv=mirrorCoord.xy/mirrorCoord.w;
+// Reflected rays turn by twice the slope. Unresolved slopes stretch the image.
+float turn=.05+.5/(1.+range*.35);vec2 bend=n.xz*vec2(.9,1.5)*turn;
+vec3 seen=vec3(0.);float sum=0.,smear=.05*smoothstep(3.,40.,range)*(.3+length(run.yz));
+for(int i=-3;i<=3;i++){float k=float(i)/3.,w=1.-.75*k*k;
+seen+=w*min(texture2D(mirrorSampler,1.-abs(1.-abs(uv+bend+vec2(k*smear*.15,k*smear)))).rgb,vec3(6.));sum+=w;}
+seen/=sum;
+float lit=sunlit*getShadowMask();
+vec3 h=normalize(view+sunDirection);float a=.0012+.00006*range,c=dot(n,h);
+float g=a/(3.14159*pow(c*c*(a-1.)+1.,2.));
+vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
+// The film thins out to nothing at its edge.
+float edge=smoothstep(0.,.02,over);
+gl_FragColor=vec4(seen*f+min(glint,vec3(30.)),f)*edge;
+float white=film.z*smoothstep(.04,.2,over)*smoothstep(.3,.75,cells(p,run.yz,.21,.45)+.2*film.z);
+vec3 foam=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
+gl_FragColor=mix(gl_FragColor,vec4(foam,1.),white*.8);
+gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range));
+}`;
+	scene.add(lake);
+
+	// Drops end on the river. Splashes on the ground are not drawn.
+	const shower = { value: 0 };
+	const drops = rainfall(uniforms.time, shower, rand);
+	scene.add(drops.group);
+	const target = new T.Vector3();
+	const near = new T.Vector3();
+	let shown = -1;
+	return {
+		uniforms,
+		key,
+		fog,
+		sky,
+		height,
+		size: [wide, long] as const,
+		river: (z: number) => [along(middle, z), along(level, z)] as const,
+		/** Take what the forest publishes at this tick. */
+		take(forest: Forest, dug = false) {
+			if (dug || !still.version) {
+				bed = forest.field("bed")!;
+				const cellsOf = new Float32Array(4 * n);
+				for (let i = 0; i < n; i++) {
+					const z = (Math.floor(i / columns) + 0.5) * cellM;
+					cellsOf.set(
+						[bed[i] - plane(z), bed[i] - along(level, z), stir[i], 0],
+						4 * i,
+					);
+				}
+				still.image.data = half(cellsOf);
+				still.needsUpdate = true;
+			}
+			const flow = forest.field("flow")!;
+			// The surface goes on for three cells under dry ground, so the banks cut it.
+			const dry = -1e3;
+			for (let i = 0; i < n; i++)
+				surface[i] = flow[4 * i] > 0.015 ? bed[i] + flow[4 * i] : dry;
+			for (let turn = 0; turn < 3; turn++) {
+				const last = surface.slice();
+				for (let i = columns + 1; i < n - columns - 1; i++) {
+					if (last[i] !== dry) continue;
+					let sum = 0,
+						count = 0;
+					for (const j of [i - 1, i + 1, i - columns, i + columns])
+						if (last[j] !== dry) {
+							sum += last[j];
+							count++;
+						}
+					if (count) surface[i] = sum / count;
+				}
+			}
+			const out = new Float32Array(4 * n);
+			for (let i = 0; i < n; i++) {
+				const z = (Math.floor(i / columns) + 0.5) * cellM;
+				const top = surface[i] === dry ? bed[i] - 0.6 : surface[i];
+				out[4 * i] = top - plane(z);
+				// A film on stones runs fast, but ripples need depth.
+				const slow = Math.min(1, flow[4 * i] / 0.12);
+				out[4 * i + 1] = slow * flow[4 * i + 1];
+				out[4 * i + 2] = slow * flow[4 * i + 2];
+				out[4 * i + 3] = flow[4 * i + 3];
+			}
+			live.image.data = half(out);
+			live.needsUpdate = true;
+		},
+		/** Weather of this frame, from 0 clear to 1 closed. */
+		weather(deck: number, mmPerHour: number) {
+			if (mmPerHour !== shown) drops.set(mmPerHour, [1.2, 0, 0.6]);
+			shown = mmPerHour;
+			uniforms.sunlit.value = 1 - deck;
+			uniforms.rain.value = Math.min(1, mmPerHour / 60);
+			key.intensity = strength * (1 - deck);
+			sky.material.uniforms.veil.value = 0.4 + 0.6 * deck;
+			scene.environmentIntensity = 0.6 + 0.25 * deck;
+			fog.color.copy(clear).lerp(grey, deck);
+			fog.density = 0.0016 + 0.006 * deck;
+			haze.value.set(fog.color.r, fog.color.g, fog.color.b, fog.density);
+		},
+		/** Put the fine ground, the mirror and the shadows where the camera looks. */
+		look(
+			renderer: T.WebGLRenderer,
+			camera: T.PerspectiveCamera,
+			subject: T.Vector3,
+		) {
+			shower.value = drops.base.value = along(level, camera.position.z);
+			drops.look(renderer, scene, camera);
+			const far = camera.position.distanceTo(subject);
+			camera.getWorldDirection(near).setY(0).normalize();
+			const cell = far > 30 ? 0.35 : 0.1;
+			uniforms.focus.value.set(
+				camera.position.x + near.x * cell * 60,
+				camera.position.z + near.z * cell * 60,
+				cell,
+			);
+			const z = clamp(subject.z, 0, long);
+			lake.position.set(wide / 2, along(level, z), z);
+			const reachM = clamp(far * 1.6, 26, 150);
+			// Whole texels keep still shadows still.
+			const texel = (2 * reachM) / 4096;
+			target
+				.copy(subject)
+				.divideScalar(16 * texel)
+				.round();
+			key.target.position.copy(target.multiplyScalar(16 * texel));
+			key.position.copy(sun).multiplyScalar(220).add(key.target.position);
+			const box = key.shadow.camera;
+			if (box.right !== reachM) {
+				Object.assign(box, {
+					left: -reachM,
+					right: reachM,
+					top: reachM,
+					bottom: -reachM,
+					near: 1,
+					far: 420,
+				});
+				box.updateProjectionMatrix();
+				disc(key);
+			}
+			solid[0].visible = far < 30;
+			for (const { z: at, mesh } of small)
+				mesh.visible = Math.abs(at - camera.position.z) < 26;
+		},
+	};
+}
+/** `mottles` of surfaces.ts on this side, so that small things lie on the ground. */
+function mottles(x: number, z: number) {
+	const part = (v: number) => v - Math.floor(v);
+	const hash = (x: number, z: number) => {
+		const a = part(x * 0.1031),
+			b = part(z * 0.1031);
+		const d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+		return part((a + d + b + d) * (a + d));
+	};
+	const one = (x: number, z: number) => {
+		const [i, j] = [Math.floor(x), Math.floor(z)];
+		const [u, v] = [x - i, z - j].map((t) => t * t * (3 - 2 * t));
+		const { lerp } = T.MathUtils;
+		return lerp(
+			lerp(hash(i, j), hash(i + 1, j), u),
+			lerp(hash(i, j + 1), hash(i + 1, j + 1), u),
+			v,
+		);
+	};
+	return (
+		0.55 * one(x, z) +
+		0.3 * one(x * 2.13 + 7, z * 2.13 + 7) +
+		0.15 * one(x * 4.31 + 3, z * 4.31 + 3)
+	);
+}
+/** Slope and height of small waves on a tile that repeats. */
+function ripples(noise: ImprovedNoise) {
+	const size = 256;
+	const h = new Float32Array(size * size);
+	// Noise on a torus repeats without a seam.
+	for (let j = 0; j < size; j++)
+		for (let i = 0; i < size; i++) {
+			const [a, b] = [(i / size) * 2 * Math.PI, (j / size) * 2 * Math.PI];
+			const [x, y, z, w] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
+			let sum = 0;
+			for (const [k, g] of [
+				[1.3, 1],
+				[2.7, 0.5],
+				[5.6, 0.25],
+			])
+				sum +=
+					g *
+					(noise.noise(x * k + 3, y * k, z * k) +
+						noise.noise(y * k, w * k + 7, z * k + x * k * 0.5));
+			h[j * size + i] = sum;
+		}
+	const data = new Float32Array(4 * size * size);
+	const at = (i: number, j: number) =>
+		h[((j + size) % size) * size + ((i + size) % size)];
+	for (let j = 0; j < size; j++)
+		for (let i = 0; i < size; i++)
+			data.set(
+				[
+					(at(i + 1, j) - at(i - 1, j)) * 9,
+					(at(i, j + 1) - at(i, j - 1)) * 9,
+					0.5 + 0.5 * at(i, j),
+					1,
+				],
+				4 * (j * size + i),
+			);
+	const map = new T.DataTexture(
+		half(data),
+		size,
+		size,
+		T.RGBAFormat,
+		T.HalfFloatType,
+	);
+	map.wrapS = map.wrapT = T.RepeatWrapping;
+	map.magFilter = T.LinearFilter;
+	map.minFilter = T.LinearMipmapLinearFilter;
+	map.generateMipmaps = true;
+	map.anisotropy = 8;
+	map.needsUpdate = true;
+	return map;
+}
+function lump(noise: ImprovedNoise, k: number) {
+	const ball = new T.IcosahedronGeometry(1, 2);
+	ball.deleteAttribute("uv");
+	ball.deleteAttribute("normal");
+	const g = mergeVertices(ball);
+	const p = g.attributes.position;
+	for (let i = 0; i < p.count; i++) {
+		const [a, b, c] = [p.getX(i), p.getY(i), p.getZ(i)];
+		const s =
+			1 +
+			0.45 * noise.noise(a * 1.1 + 9 * k, b * 1.1, c * 1.1) +
+			0.15 * noise.noise(a * 2.7, b * 2.7 + 5 * k, c * 2.7);
+		p.setXYZ(i, a * s, b * s * 0.55, c * s * 0.8);
+	}
+	g.computeVertexNormals();
+	const flat = Array.from({ length: p.count }, (_, i) => [
+		0.12 * p.getX(i) + 0.3 * k,
+		0.12 * p.getZ(i),
+	]);
+	g.setAttribute("uv", new T.Float32BufferAttribute(flat.flat(), 2));
+	return g;
+}

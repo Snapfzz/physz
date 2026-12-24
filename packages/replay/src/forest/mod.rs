@@ -1,0 +1,735 @@
+//! `forest@0.1`: ground, soil, rain and a river. A host opens a description, acts
+//! on it, lets time pass and reads it. It never learns the order of the laws.
+mod land;
+
+use land::{Boulder, Shape};
+use physz_core::ground::{self, Soil};
+use physz_core::surface::{Ground, Surface, Water, cbrt};
+use serde_json::{Value, json};
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::prelude::*;
+
+const NAME: &str = "forest@0.1";
+/// One tick moves surface water by a tenth of a second.
+pub const TICK_S: f64 = 0.1;
+/// Soil takes its turn once a minute, row by row, so no tick does it all.
+const TURN: u64 = 600;
+const TURN_S: f64 = 60.;
+/// Rows of numbers that make up the state.
+const ROWS: usize = 7;
+
+/// Rate from a second on. The last one holds.
+type Record = Vec<[f64; 2]>;
+
+struct Plan {
+    columns: usize,
+    rows: usize,
+    cell_m: f64,
+    gravity: f64,
+    shape: Shape,
+    soil: Soil,
+    river: f64,
+    floor: f64,
+    rain: Record,
+    inflow: Record,
+}
+
+fn number(v: &Value, key: &str, low: f64, high: f64) -> Result<f64, String> {
+    v[key]
+        .as_f64()
+        .filter(|x| (low..=high).contains(x))
+        .ok_or_else(|| format!("InvalidValue at {key}: expected {low} to {high}"))
+}
+fn fields(v: &Value, path: &str, known: &[&str]) -> Result<(), String> {
+    let object = v
+        .as_object()
+        .ok_or_else(|| format!("InvalidValue at {path}"))?;
+    match object.keys().find(|k| !known.contains(&k.as_str())) {
+        Some(key) => Err(format!("UnknownField at {path}.{key}")),
+        None => Ok(()),
+    }
+}
+fn pair(v: &Value, key: &str, low: f64, high: f64) -> Result<[f64; 2], String> {
+    let list = v[key].as_array().filter(|a| a.len() == 2);
+    let at = |i: usize| {
+        list.and_then(|a| a[i].as_f64())
+            .filter(|x| (low..=high).contains(x))
+            .ok_or_else(|| format!("InvalidValue at {key}[{i}]: expected {low} to {high}"))
+    };
+    Ok([at(0)?, at(1)?])
+}
+fn record(v: &Value, key: &str, high: f64) -> Result<Record, String> {
+    let wrong = || format!("InvalidValue at {key}: expected rising [second, rate] rows from 0");
+    let rows = v[key].as_array().ok_or_else(wrong)?;
+    let list: Record = rows
+        .iter()
+        .map(|row| {
+            let a = row.as_array().filter(|a| a.len() == 2)?;
+            let (s, rate) = (a[0].as_f64()?, a[1].as_f64()?);
+            (s >= 0. && (0. ..=high).contains(&rate)).then_some([s, rate])
+        })
+        .collect::<Option<_>>()
+        .ok_or_else(wrong)?;
+    if list.first().is_none_or(|r| r[0] != 0.) || list.windows(2).any(|w| w[1][0] <= w[0][0]) {
+        return Err(wrong());
+    }
+    Ok(list)
+}
+
+impl Plan {
+    fn read(text: &str) -> Result<Self, String> {
+        if text.len() > 1 << 20 {
+            return Err("LimitExceeded at $".into());
+        }
+        let v: Value = serde_json::from_str(text).map_err(|e| format!("InvalidJson: {e}"))?;
+        fields(
+            &v,
+            "$",
+            &[
+                "universe",
+                "cells",
+                "cellM",
+                "gravityMps2",
+                "land",
+                "soil",
+                "roughness",
+                "rainMmPerH",
+                "inflowM3ps",
+            ],
+        )?;
+        if v["universe"] != NAME {
+            return Err(format!("UnsupportedVersion at universe: expected {NAME}"));
+        }
+        let [columns, rows] = pair(&v, "cells", 16., 600.)?;
+        if columns.fract() != 0. || rows.fract() != 0. {
+            return Err("InvalidValue at cells: expected whole numbers".into());
+        }
+        let cell_m = number(&v, "cellM", 0.25, 16.)?;
+        let land = &v["land"];
+        fields(
+            land,
+            "land",
+            &[
+                "seed",
+                "fall",
+                "riverWidthM",
+                "riverDepthM",
+                "floodplainM",
+                "reliefM",
+                "soilM",
+                "boulders",
+            ],
+        )?;
+        let earth = &v["soil"];
+        fields(
+            earth,
+            "soil",
+            &[
+                "porosity",
+                "fieldCapacity",
+                "suctionM",
+                "downMps",
+                "sidewaysMps",
+                "exponent",
+                "topsoilM",
+            ],
+        )?;
+        let soil = Soil {
+            porosity: number(earth, "porosity", 0.05, 0.95)?,
+            field: number(earth, "fieldCapacity", 0.01, 0.9)?,
+            suction_m: number(earth, "suctionM", 0., 10.)?,
+            down_mps: number(earth, "downMps", 0., 0.01)?,
+            sideways_mps: number(earth, "sidewaysMps", 0., 0.01)?,
+            exponent: number(earth, "exponent", 1., 64.)? as u32,
+            top_m: number(earth, "topsoilM", 0.05, 1.)?,
+        };
+        if !soil.valid() {
+            return Err("InvalidValue at soil: field capacity must be below porosity".into());
+        }
+        let rough = &v["roughness"];
+        fields(rough, "roughness", &["river", "floor"])?;
+        let shape = Shape {
+            seed: number(land, "seed", 0., f64::from(u32::MAX))? as u32,
+            fall: number(land, "fall", 1e-4, 0.1)?,
+            width_m: number(land, "riverWidthM", 1., 60.)?,
+            depth_m: number(land, "riverDepthM", 0.1, 6.)?,
+            plain_m: number(land, "floodplainM", 0., 500.)?,
+            relief_m: number(land, "reliefM", 0., 200.)?,
+            // Ground under the topsoil has to exist everywhere.
+            soil_m: pair(land, "soilM", 1.5 * soil.top_m + 0.1, 20.)?,
+            boulders: number(land, "boulders", 0., 1000.)? as usize,
+            size_m: [columns * cell_m, rows * cell_m],
+        };
+        Ok(Self {
+            columns: columns as usize,
+            rows: rows as usize,
+            cell_m,
+            gravity: number(&v, "gravityMps2", 0.1, 100.)?,
+            shape,
+            soil,
+            river: number(rough, "river", 0.005, 1.)?,
+            floor: number(rough, "floor", 0.005, 1.)?,
+            rain: record(&v, "rainMmPerH", 500.)?,
+            inflow: record(&v, "inflowM3ps", 1000.)?,
+        })
+    }
+}
+
+/// The rate that a record gives from tick `now` on, if it changes there.
+fn due(record: &Record, now: u64) -> Option<f64> {
+    let tick = |s: f64| (s / TICK_S).round() as u64;
+    record.iter().rfind(|r| tick(r[0]) == now).map(|r| r[1])
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+pub struct Forest {
+    plan: Plan,
+    manning: Vec<f64>,
+    boulders: Vec<Boulder>,
+    tick: u64,
+    rain_mm_h: f64,
+    inflow_m3ps: f64,
+    outflow_m3ps: f64,
+    bed: Vec<f64>,
+    soil: Vec<f64>,
+    film: Vec<f64>,
+    top: Vec<f64>,
+    sub: Vec<f64>,
+    along: Vec<f64>,
+    across: Vec<f64>,
+    surface: Surface,
+    supply: Vec<f64>,
+    fault: bool,
+    #[cfg(feature = "instruments")]
+    pub books: Books,
+}
+
+/// What the debug build adds: water that crossed the edge (m³), and the past.
+#[cfg(feature = "instruments")]
+#[derive(Default)]
+pub struct Books {
+    pub rain: f64,
+    pub inflow: f64,
+    pub outflow: f64,
+    pub seepage: f64,
+    begun: f64,
+    /// State every `apart` ticks and every act since the beginning.
+    saves: Vec<(u64, Vec<u8>)>,
+    apart: u64,
+    acts: Vec<(u64, String, Vec<f64>)>,
+}
+
+impl Forest {
+    fn begin(plan: Plan) -> Self {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            ..
+        } = plan;
+        let n = w * rows;
+        let boulders = plan.shape.boulders();
+        let spots: Vec<_> = (0..n)
+            .map(|i| {
+                let at = |k: usize| (k as f64 + 0.5) * dx;
+                plan.shape.lay(at(i % w), at(i / w), &boulders)
+            })
+            .collect();
+        let bed: Vec<f64> = spots.iter().map(|s| s.bed_m).collect();
+        let soil: Vec<f64> = spots.iter().map(|s| s.soil_m).collect();
+        let wide = |i: usize| spots[i].off.abs() < 1.15;
+        let manning = (0..n)
+            .map(|i| if wide(i) { plan.river } else { plan.floor })
+            .collect();
+        let mut forest = Self {
+            manning,
+            boulders,
+            tick: 0,
+            rain_mm_h: plan.rain[0][1],
+            inflow_m3ps: plan.inflow[0][1],
+            outflow_m3ps: 0.,
+            film: vec![0.; n],
+            top: vec![0.; n],
+            sub: vec![0.; n],
+            along: vec![0.; n],
+            across: vec![0.; n],
+            surface: Surface::default(),
+            supply: vec![0.; w],
+            fault: false,
+            #[cfg(feature = "instruments")]
+            books: Books::default(),
+            bed,
+            soil,
+            plan,
+        };
+        let Plan { soil, inflow, .. } = &forest.plan;
+        // The river starts at the depth that carries its inflow in each row.
+        let speed = forest.plan.shape.fall.sqrt() / forest.plan.river;
+        let carried = |level: f64, r: usize| -> f64 {
+            (r * w..r * w + w)
+                .filter(|&i| wide(i))
+                .map(|i| (level - forest.bed[i]).max(0.))
+                .filter(|&h| h > 0.)
+                .map(|h| h * cbrt(h) * cbrt(h) * speed * dx)
+                .sum()
+        };
+        for r in 0..rows {
+            let river = (r * w..r * w + w).filter(|&i| wide(i));
+            let mut low = river.map(|i| forest.bed[i]).fold(f64::INFINITY, f64::min);
+            if low == f64::INFINITY {
+                low = forest.bed[r * w..r * w + w]
+                    .iter()
+                    .copied()
+                    .fold(low, f64::min);
+            }
+            let mut high = low + 10.;
+            for _ in 0..50 {
+                let level = 0.5 * (low + high);
+                if carried(level, r) < inflow[0][1] {
+                    low = level
+                } else {
+                    high = level
+                }
+            }
+            for (i, spot) in (r * w..).zip(&spots[r * w..r * w + w]) {
+                let deep = forest.soil[i];
+                let under = deep - soil.top_m;
+                let h = low - forest.bed[i];
+                if wide(i) && h > 0. {
+                    forest.film[i] = h;
+                    forest.across[i] = h * cbrt(h) * cbrt(h) * speed;
+                    forest.top[i] = soil.porosity * soil.top_m;
+                    forest.sub[i] = soil.porosity * under;
+                    continue;
+                }
+                // Ground water rises slowly away from the river.
+                let away = (spot.off.abs() - 1.).max(0.) * 0.5 * forest.plan.shape.width_m;
+                let stands = (low + 0.02 * away - forest.bed[i] + deep).clamp(0., 0.9 * under);
+                forest.top[i] = soil.field * soil.top_m;
+                forest.sub[i] = soil.field * under + (soil.porosity - soil.field) * stands;
+            }
+        }
+        #[cfg(feature = "instruments")]
+        forest.start_books();
+        forest
+    }
+
+    fn column(&self, i: usize) -> ground::Column {
+        [self.film[i], self.top[i], self.sub[i]]
+    }
+    fn put(&mut self, i: usize, mut column: ground::Column) {
+        ground::settle(&self.plan.soil, self.soil[i], &mut column);
+        [self.film[i], self.top[i], self.sub[i]] = column;
+    }
+
+    /// One row of ground takes its minute.
+    fn turn(&mut self, r: usize) {
+        let (w, dx) = (self.plan.columns, self.plan.cell_m);
+        let soil = self.plan.soil;
+        let rain = self.rain_mm_h / 1000. / 3600. * TURN_S;
+        for i in r * w..r * w + w {
+            let mut column = self.column(i);
+            ground::soak(&soil, self.soil[i], &mut column, rain, TURN_S);
+            self.put(i, column);
+        }
+        let side = |f: &Self, i: usize| {
+            let (deep, column) = (f.soil[i], f.column(i));
+            [
+                f.bed[i],
+                deep,
+                ground::table(&soil, deep, &column),
+                ground::loose(&soil, deep, &column),
+            ]
+        };
+        #[cfg(feature = "instruments")]
+        {
+            self.books.rain += rain * dx * dx * w as f64;
+        }
+        for i in r * w..r * w + w {
+            for j in [
+                (i % w + 1 < w).then_some(i + 1),
+                (r + 1 < self.plan.rows).then_some(i + w),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let q = ground::seep(&soil, side(self, i), side(self, j), dx, TURN_S);
+                if q != 0. {
+                    self.sub[i] -= q;
+                    self.sub[j] += q;
+                    self.put(i, self.column(i));
+                    self.put(j, self.column(j));
+                }
+            }
+            if r + 1 == self.plan.rows {
+                let here = side(self, i);
+                let mut beyond = here;
+                beyond[0] -= self.plan.shape.fall * dx;
+                let q = ground::seep(&soil, here, beyond, dx, TURN_S);
+                self.sub[i] -= q;
+                #[cfg(feature = "instruments")]
+                {
+                    self.books.seepage += q * dx * dx;
+                }
+            }
+        }
+    }
+
+    fn step(&mut self) -> Result<(), String> {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            gravity,
+            ..
+        } = self.plan;
+        // The first rates hold from the beginning, so an act before it counts.
+        if self.tick > 0 {
+            let rain = due(&self.plan.rain, self.tick);
+            self.rain_mm_h = rain.unwrap_or(self.rain_mm_h);
+            let inflow = due(&self.plan.inflow, self.tick);
+            self.inflow_m3ps = inflow.unwrap_or(self.inflow_m3ps);
+        }
+        for r in 0..rows {
+            if r as u64 * TURN / rows as u64 == self.tick % TURN {
+                self.turn(r);
+            }
+        }
+        // The river enters where the first row is deepest.
+        let mut total = 0.;
+        for (q, &h) in self.supply.iter_mut().zip(&self.film) {
+            *q = if h > 1e-3 { h * cbrt(h) * cbrt(h) } else { 0. };
+            total += *q;
+        }
+        if total == 0. {
+            let lowest = (0..w).fold(0, |a, b| if self.bed[b] < self.bed[a] { b } else { a });
+            self.supply[lowest] = 1.;
+            total = 1.;
+        }
+        for q in &mut self.supply {
+            *q *= self.inflow_m3ps / (total * dx);
+        }
+        let left = self.surface.step(
+            &Ground {
+                columns: w,
+                cell_m: dx,
+                gravity,
+                bed_m: &self.bed,
+                manning: &self.manning,
+                fall: self.plan.shape.fall,
+            },
+            &mut Water {
+                depth_m: &mut self.film,
+                along: &mut self.along,
+                across: &mut self.across,
+            },
+            &self.supply,
+            TICK_S,
+        );
+        let Some(left) = left else {
+            self.fault = true;
+            return Err(format!("SolverFailure at tick {}", self.tick + 1));
+        };
+        self.outflow_m3ps = left / TICK_S;
+        self.tick += 1;
+        #[cfg(feature = "instruments")]
+        {
+            self.books.inflow += self.inflow_m3ps * TICK_S;
+            self.books.outflow += left;
+            self.keep();
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "instruments")]
+    /// All water in the forest, m³.
+    fn water(&self) -> f64 {
+        let area = self.plan.cell_m * self.plan.cell_m;
+        let sum = |row: &[f64]| row.iter().sum::<f64>() * area;
+        sum(&self.film) + sum(&self.top) + sum(&self.sub)
+    }
+    fn state(&self) -> [&Vec<f64>; ROWS] {
+        [
+            &self.bed,
+            &self.soil,
+            &self.film,
+            &self.top,
+            &self.sub,
+            &self.along,
+            &self.across,
+        ]
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Forest {
+    /// Open a description. Nothing else is needed.
+    pub fn open(description: &str) -> Result<Forest, String> {
+        Ok(Self::begin(Plan::read(description)?))
+    }
+
+    /// Let ticks of a tenth of a second pass.
+    pub fn pass(&mut self, ticks: u32) -> Result<(), String> {
+        if self.fault {
+            return Err("SolverFailure: open or load the forest again".into());
+        }
+        for _ in 0..ticks {
+            self.step()?;
+        }
+        Ok(())
+    }
+
+    /// `rain` [mm/h], `inflow` [m³/s], or `dig` [x, z, radius, depth] in metres.
+    /// Dug soil leaves the forest. Its water stays.
+    pub fn act(&mut self, name: &str, values: &[f64]) -> Result<(), String> {
+        let wrong = || format!("InvalidAct {name}");
+        match (name, values) {
+            ("rain", &[rate]) if (0. ..=500.).contains(&rate) => self.rain_mm_h = rate,
+            ("inflow", &[rate]) if (0. ..=1000.).contains(&rate) => self.inflow_m3ps = rate,
+            ("dig", &[x, z, radius, depth])
+                if values.iter().all(|v| v.is_finite()) && radius > 0. && depth > 0. =>
+            {
+                let (w, dx) = (self.plan.columns, self.plan.cell_m);
+                for i in 0..self.bed.len() {
+                    let at = |k: usize| (k as f64 + 0.5) * dx;
+                    let (a, b) = (at(i % w) - x, at(i / w) - z);
+                    let far = (a * a + b * b) / (radius * radius);
+                    if far < 1. {
+                        // Rock and a little ground above it stay.
+                        let most = self.soil[i] - 1.2 * self.plan.soil.top_m;
+                        let cut = (depth * (1. - far * far)).min(most).max(0.);
+                        self.bed[i] -= cut;
+                        self.soil[i] -= cut;
+                        self.put(i, self.column(i));
+                    }
+                }
+            }
+            _ => return Err(wrong()),
+        }
+        #[cfg(feature = "instruments")]
+        self.books
+            .acts
+            .push((self.tick, name.into(), values.to_vec()));
+        Ok(())
+    }
+
+    pub fn tick(&self) -> f64 {
+        self.tick as f64
+    }
+
+    /// One number by its name, in the unit that `about` lists.
+    pub fn read(&self, name: &str) -> Option<f64> {
+        let area = self.plan.cell_m * self.plan.cell_m;
+        Some(match name {
+            "time" => self.tick as f64 * TICK_S,
+            "rain" => self.rain_mm_h,
+            "inflow" => self.inflow_m3ps,
+            "outflow" => self.outflow_m3ps,
+            "surfaceWater" => self.film.iter().sum::<f64>() * area,
+            "groundWater" => (self.top.iter().sum::<f64>() + self.sub.iter().sum::<f64>()) * area,
+            _ => return None,
+        })
+    }
+
+    /// One field by its name, row by row along +z, in the units of `about`.
+    pub fn field(&self, name: &str) -> Option<Vec<f32>> {
+        let (w, n) = (self.plan.columns, self.bed.len());
+        let soil = &self.plan.soil;
+        Some(match name {
+            "bed" => self.bed.iter().map(|&v| v as f32).collect(),
+            "flow" => {
+                let mut out = Vec::with_capacity(4 * n);
+                for i in 0..n {
+                    let h = self.film[i];
+                    let mean = |row: &[f64], before: Option<usize>, enters: f64| {
+                        let q = 0.5 * (row[i] + before.map_or(enters, |j| row[j]));
+                        if h > 1e-3 { q / h } else { 0. }
+                    };
+                    let west = (i % w > 0).then(|| i - 1);
+                    let north = (i >= w).then(|| i - w);
+                    let enters = if i < w { self.supply[i] } else { 0. };
+                    let wet = self.top[i] / (soil.porosity * soil.top_m);
+                    out.extend(
+                        [
+                            h,
+                            mean(&self.along, west, 0.),
+                            mean(&self.across, north, enters),
+                            wet,
+                        ]
+                        .map(|v| v as f32),
+                    );
+                }
+                out
+            }
+            "table" => (0..n)
+                .map(|i| {
+                    let deep = self.soil[i];
+                    (self.bed[i] - deep + ground::table(soil, deep, &self.column(i))) as f32
+                })
+                .collect(),
+            "boulders" => self.boulders.iter().flatten().map(|&v| v as f32).collect(),
+            _ => return None,
+        })
+    }
+
+    /// What this universe holds, its laws, and what it leaves out.
+    pub fn about(&self) -> String {
+        let field = |name: &str, unit: &str, holds: &str| json!({ "name": name, "unit": unit, "holds": holds });
+        json!({
+            "universe": NAME,
+            "matter": ["water on the ground", "water in topsoil and subsoil", "soil", "boulders"],
+            "space": {
+                "cells": [self.plan.columns, self.plan.rows],
+                "cellM": self.plan.cell_m,
+                "axes": "x east, z downstream, y up, metres",
+            },
+            "time": { "tickS": TICK_S, "surfaceWaterS": TICK_S, "groundS": TURN_S },
+            "laws": [
+                { "law": "Shallow water with Manning friction", "source": "Stelling and Duinmeijer 2003", "limits": "One speed per depth. No spray, waves below two cells or turbulence. At most 64 steps per tick." },
+                { "law": "Infiltration", "source": "Green and Ampt 1911", "limits": "One front in the topsoil. With steps of a minute the first nine minutes take in about 6% too little." },
+                { "law": "Drainage of the topsoil", "source": "Clapp and Hornberger 1978", "limits": "One kind of soil. No roots, cracks or burrows." },
+                { "law": "Ground water", "source": "Darcy 1856, Dupuit 1863", "limits": "Flat flow above tight rock. Water that passes the topsoil joins it at once." },
+            ],
+            "outside": ["rain", "river inflow"],
+            "reads": [
+                field("time", "s", "since the beginning"),
+                field("rain", "mm/h", ""),
+                field("inflow", "m3/s", ""),
+                field("outflow", "m3/s", "over the last row"),
+                field("surfaceWater", "m3", ""),
+                field("groundWater", "m3", ""),
+            ],
+            "fields": [
+                field("bed", "m", "height of the ground"),
+                field("flow", "m, m/s, m/s, 1", "depth, speed along x, speed along z, saturation of the topsoil"),
+                field("table", "m", "height of the ground water"),
+                field("boulders", "m", "x, top, z and radius of each"),
+            ],
+            "acts": { "rain": ["mm/h"], "inflow": ["m3/s"], "dig": ["x m", "z m", "radius m", "depth m"] },
+            "notModelled": ["sun, air and evaporation", "plants, animals and soil life", "erosion and moving stones", "snow, ice and fire"],
+        })
+        .to_string()
+    }
+
+    /// The whole state at this tick. `load` continues to the same history.
+    pub fn save(&self) -> Vec<u8> {
+        let mut out = NAME.as_bytes().to_vec();
+        out.extend(self.tick.to_le_bytes());
+        for v in [self.rain_mm_h, self.inflow_m3ps, self.outflow_m3ps] {
+            out.extend(v.to_le_bytes());
+        }
+        out.extend(self.supply.iter().flat_map(|v| v.to_le_bytes()));
+        for row in self.state() {
+            out.extend(row.iter().flat_map(|v| v.to_le_bytes()));
+        }
+        out
+    }
+
+    /// Continue from a state saved from the same description. A state that does
+    /// not fit changes nothing.
+    pub fn load(&mut self, state: &[u8]) -> Result<(), String> {
+        let wrong = "InvalidState";
+        let body = state.strip_prefix(NAME.as_bytes()).ok_or(wrong)?;
+        let (words, rest) = body.as_chunks::<8>();
+        let (w, n) = (self.plan.columns, self.bed.len());
+        if !rest.is_empty() || words.len() != 4 + w + ROWS * n {
+            return Err(wrong.into());
+        }
+        let numbers: Vec<f64> = words[1..].iter().map(|b| f64::from_le_bytes(*b)).collect();
+        let (_, rows) = numbers.split_at(3 + w);
+        let top = self.plan.soil.top_m;
+        if numbers.iter().any(|v| !v.is_finite())
+            || rows[n..2 * n].iter().any(|&v| v <= top)
+            || rows[2 * n..5 * n].iter().any(|&v| v < 0.)
+        {
+            return Err(wrong.into());
+        }
+        self.tick = u64::from_le_bytes(words[0]);
+        [self.rain_mm_h, self.inflow_m3ps, self.outflow_m3ps] =
+            [numbers[0], numbers[1], numbers[2]];
+        self.supply.copy_from_slice(&numbers[3..3 + w]);
+        for (to, from) in [
+            &mut self.bed,
+            &mut self.soil,
+            &mut self.film,
+            &mut self.top,
+            &mut self.sub,
+            &mut self.along,
+            &mut self.across,
+        ]
+        .into_iter()
+        .zip(rows.chunks_exact(n))
+        {
+            to.copy_from_slice(from);
+        }
+        self.fault = false;
+        #[cfg(feature = "instruments")]
+        self.start_books();
+        Ok(())
+    }
+}
+
+/// The debug build only.
+#[cfg(feature = "instruments")]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Forest {
+    /// The books and the past start here.
+    fn start_books(&mut self) {
+        self.books = Books {
+            begun: self.water(),
+            saves: vec![(self.tick, self.save())],
+            apart: TURN,
+            ..Books::default()
+        };
+    }
+
+    fn keep(&mut self) {
+        if !self.tick.is_multiple_of(self.books.apart) {
+            return;
+        }
+        let state = self.save();
+        self.books.saves.push((self.tick, state));
+        // Thin out the past instead of growing without end.
+        if self.books.saves.len() > 32 {
+            self.books.apart *= 2;
+            let apart = self.books.apart;
+            self.books
+                .saves
+                .retain(|(t, _)| t.is_multiple_of(apart) || *t < apart);
+        }
+    }
+
+    /// Water that the books cannot explain, m³.
+    pub fn residual(&self) -> f64 {
+        let b = &self.books;
+        self.water() - b.begun - b.rain - b.inflow + b.outflow + b.seepage
+    }
+
+    /// Return to a past tick by running from the state kept before it.
+    pub fn rewind(&mut self, tick: f64) -> Result<(), String> {
+        let to = tick as u64;
+        let past = self.books.saves.iter().rfind(|(t, _)| *t <= to);
+        let Some((_, state)) = past.filter(|_| to <= self.tick) else {
+            return Err("OutOfReach".into());
+        };
+        let state = state.clone();
+        let mut kept = std::mem::take(&mut self.books);
+        self.load(&state)?;
+        // An act at the tick of a save came after it.
+        let from = self.tick;
+        for (at, name, values) in kept.acts.iter().filter(|a| a.0 >= from) {
+            if *at > to {
+                break;
+            }
+            self.pass((at - self.tick) as u32)?;
+            self.act(name, values)?;
+        }
+        self.pass((to - self.tick) as u32)?;
+        kept.saves.retain(|(t, _)| *t <= to);
+        kept.acts.retain(|a| a.0 <= to);
+        self.books.saves = kept.saves;
+        self.books.acts = kept.acts;
+        self.books.apart = kept.apart;
+        Ok(())
+    }
+}

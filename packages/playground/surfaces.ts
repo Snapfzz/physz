@@ -68,27 +68,26 @@ export function disc(light: T.DirectionalLight, spread = 0.0093) {
 	light.shadow.radius = (spread * (far - near)) / (right - left);
 }
 
-type Photograph = {
+type Light = {
 	probe: string;
-	photo: string;
 	/** Panorama column, 0 to 1, that faces the negative z axis. */
 	turn: number;
-	/** Panorama window kept in the photo: left, right, top, bottom. */
-	window: readonly [number, number, number, number];
 	/** Radiance above this belongs to the lamp, not to the probe. */
 	limit: number;
 };
-// One capture gives the backdrop, the ambient light and the direct lamp.
-export async function photograph(
+type Photograph = Light & {
+	photo: string;
+	/** Panorama window kept in the photo: left, right, top, bottom. */
+	window: readonly [number, number, number, number];
+};
+/** The ambient light and the direct lamp of one capture. */
+export async function daylight(
 	renderer: T.WebGLRenderer,
-	{ probe: probeUrl, photo: photoUrl, turn, window, limit }: Photograph,
+	{ probe: url, turn, limit }: Light,
 ) {
-	const [probe, photo] = await Promise.all([
-		asset(probeUrl, (local) =>
-			new HDRLoader().setDataType(T.FloatType).loadAsync(local),
-		),
-		image(photoUrl),
-	]);
+	const probe = await asset(url, (local) =>
+		new HDRLoader().setDataType(T.FloatType).loadAsync(local),
+	);
 	const { data, width, height } = probe.image as unknown as {
 		data: Float32Array;
 		width: number;
@@ -124,6 +123,20 @@ export async function photograph(
 	const environment = pmrem.fromEquirectangular(probe).texture;
 	pmrem.dispose();
 	probe.dispose();
+	return {
+		sun,
+		irradiance,
+		environment,
+		turn: -2 * Math.PI * (turn + 0.25),
+	};
+}
+// The same capture also gives the backdrop.
+export async function photograph(renderer: T.WebGLRenderer, from: Photograph) {
+	const { photo: url, turn, window } = from;
+	const [light, photo] = await Promise.all([
+		daylight(renderer, from),
+		image(url),
+	]);
 	photo.wrapS = photo.wrapT = T.ClampToEdgeWrapping;
 	if (window[1] - window[0] === 1) photo.wrapS = T.RepeatWrapping;
 	photo.generateMipmaps = false;
@@ -157,13 +170,7 @@ gl_FragColor=vec4(c,1.);
 	);
 	sky.frustumCulled = false;
 	sky.renderOrder = -1;
-	return {
-		sky,
-		sun,
-		irradiance,
-		environment,
-		turn: -2 * Math.PI * (turn + 0.25),
-	};
+	return { sky, ...light };
 }
 
 export const noise = /* glsl */ `

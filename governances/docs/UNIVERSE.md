@@ -1,6 +1,6 @@
 # The first whole universe: a forest
 
-Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The owner approved this plan the same day and asked to wait before starting. Nothing is built.
+Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The owner approved this plan the same day. F110 is built. See [what it measured](#what-f110-measured). The rest is a plan.
 
 ## What the code has today
 
@@ -74,6 +74,29 @@ Every step leaves a forest that runs from its file in Rust, the browser and C wi
 The chain in F113 shows that things are connected. It does not predict a real forest, where the size of this effect is disputed.
 
 Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a review of methods and for limits fixed before tuning. Ecology is new to this project and needs its sources from scratch.
+
+## What F110 measured
+
+`forest@0.1` lives in [packages/replay/src/forest](../../packages/replay/src/forest/mod.rs) and opens from [forest-0.1.json](../../packages/replay/universes/forest-0.1.json). Methods and sources are in the [register](RESEARCH.md#2026-12-24--f110--ground-soil-rain-and-river). Measured on 2026-12-24 on a 4-core cloud machine without a graphics card.
+
+| Asked by the step | Result |
+|---|---|
+| Same bits in Rust, WASM and C, in both builds | Yes, on Linux x86-64 only. [One digest](../../benchmarks/fixtures/forest-v0.1.txt) for all |
+| Books balance | 3.2e-9 m³ missing of 2,941 m³ that moved |
+| Save and continue | The same bytes |
+| Flow against an analytic case at three cell sizes | Within 3% of Manning at 4, 2 and 1 m. A dam break converges at 2, 1 and 0.5 m. No measured river yet |
+| Rain soaks in, runs off, reaches the river and leaves | Four hours of 25 mm/h lift the outflow from 1.88 to 1.93 m³/s at 1 m cells. 4 m and 2 m cells agree on the peak within 5%. **8 m cells fail**: a river 9 m wide is then one cell and hardly flows |
+| A dug pond fills by itself | 0.43 m after digging, 0.94 m an hour later |
+| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 7 ms dry, 17 ms in 100 mm/h |
+
+**The picture.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
+
+- The water, the bed under it and the light on the bank come close.
+- The wide view does not. Its trees are flat cards that repeat, and the ground between them is smooth.
+- The photograph has moss with depth, broken rock and litter at every scale. Ours has none of that beyond a few metres.
+- Trees and ferns are only drawn. A pond dug under them leaves them standing in the water.
+
+The owner has not judged the picture yet.
 
 ## What we measured
 

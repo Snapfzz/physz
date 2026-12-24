@@ -1,0 +1,180 @@
+import { Forest } from "@snapfzz/physz/forest.js";
+import * as T from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import description from "../replay/universes/forest-0.1.json";
+import { develop } from "./film.ts";
+import { step as phase, shown } from "./loading.ts";
+import { gather, woodland } from "./woodland.ts";
+
+// A forest that runs from its description. The page passes time, sets the rain and
+// the river, digs, and draws what the forest publishes.
+const ui = (id: string) => document.getElementById(id) as HTMLInputElement;
+const say = (id: string, value: string) => {
+	if (ui(id).textContent !== value) ui(id).textContent = value;
+};
+const canvas = document.querySelector("canvas")!;
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(42, 1, 0.05, 3200);
+camera.layers.enable(1);
+const controls = new OrbitControls(camera, canvas);
+controls.enablePan = false;
+controls.maxPolarAngle = Math.PI * 0.49;
+const film = develop(renderer, scene, camera, 1.5, controls.target);
+const parts = await gather(renderer);
+await phase("Laying the ground");
+let forest = Forest.open(JSON.stringify(description));
+await phase("Planting");
+const land = woodland(parts, scene, forest);
+land.take(forest);
+
+type View = "river" | "valley" | "close";
+/** Metres of river that the moving camera has left behind. */
+let gone = 0;
+let view: View = "river";
+const seat = new T.Vector3();
+/** Where the moving camera stands and what it looks at. */
+function glide(at: T.Vector3, to: T.Vector3) {
+	const [, long] = land.size;
+	const z = long - 34 - (gone % (long - 90));
+	const place = (into: T.Vector3, z: number, up: number) => {
+		const [x, level] = land.river(z);
+		into.set(x, level + up, z);
+	};
+	place(at, z, 1.35);
+	place(to, z - 11, 0.35);
+}
+function aim(next: View) {
+	view = next;
+	const [wide, long] = land.size;
+	camera.userData.apertureM = next === "valley" ? 0 : 0.006;
+	if (next === "valley") {
+		const [x, level] = land.river(long * 0.62);
+		controls.target.set(x, level + 2, long * 0.62);
+		camera.position.set(x + wide * 0.13, level + 30, long * 0.62 + 62);
+	} else if (next === "close") {
+		const z = long * 0.52,
+			[x, level] = land.river(z);
+		controls.target.set(x + 1.6, level + 0.1, z);
+		camera.position.set(x - 1.4, level + 0.85, z + 2.2);
+	} else glide(camera.position, controls.target);
+	controls.minDistance = next === "valley" ? 20 : 0.6;
+	controls.maxDistance = next === "valley" ? 130 : 16;
+	seat.copy(controls.target);
+	controls.update();
+}
+
+const hz = 10;
+let playing = true,
+	clock = 0,
+	owed = 0,
+	deck = 0,
+	last = performance.now();
+function readings() {
+	const read = (name: string) => forest.read(name)!;
+	const s = Math.round(read("time"));
+	say("tick", new Date(s * 1000).toISOString().slice(11, 19));
+	say("inflow", `${read("inflow").toFixed(1)} m³/s`);
+	say("outflow", `${read("outflow").toFixed(1)} m³/s`);
+	say("ground", `${Math.round(read("groundWater")).toLocaleString("en")} m³`);
+}
+function pass(ticks: number) {
+	forest.pass(ticks);
+	land.take(forest);
+	readings();
+}
+function paint(seconds: number) {
+	clock += seconds;
+	const rain = ui("rain").valueAsNumber;
+	const cloud = Math.min(1, rain / 8);
+	deck += (cloud - deck) * Math.min(1, seconds * 0.8);
+	land.weather(deck, rain);
+	if (view === "river" && playing) {
+		gone += seconds * 0.55;
+		// The camera keeps the turn that the visitor gave it.
+		const [at, to] = [new T.Vector3(), new T.Vector3()];
+		glide(at, to);
+		const moved = to.clone().sub(seat);
+		controls.target.add(moved);
+		camera.position.add(moved);
+		seat.copy(to);
+	}
+	controls.update();
+	// Stay over the ground and the water.
+	const { x, y, z } = camera.position;
+	const least =
+		Math.max(land.height(x, z), land.river(z)[1]) +
+		(view === "close" ? 0.12 : 0.5);
+	if (y < least) camera.position.y = least;
+	land.uniforms.time.value = clock;
+	land.look(renderer, camera, controls.target);
+	film.render(Math.round(clock * 60));
+}
+function frame(now: number) {
+	requestAnimationFrame(frame);
+	const seconds = Math.min(0.1, (now - last) / 1000);
+	last = now;
+	if (document.hidden) return;
+	if (playing) {
+		owed += seconds * hz * Number(ui("pace").value);
+		const ticks = Math.floor(owed);
+		if (ticks) {
+			owed -= ticks;
+			pass(ticks);
+		}
+	}
+	paint(playing ? seconds : 0);
+}
+
+const act = (name: string, ...values: number[]) =>
+	forest.act(name, Float64Array.from(values));
+ui("rain").addEventListener("input", () => {
+	act("rain", ui("rain").valueAsNumber);
+	say("rate", ui("rain").value);
+});
+ui("river").addEventListener("input", () => {
+	act("inflow", ui("river").valueAsNumber);
+	say("feed", ui("river").value);
+});
+ui("dig").addEventListener("click", () => {
+	const { x, z } = controls.target;
+	act("dig", x, z, 3, 0.8);
+	land.take(forest, true);
+});
+ui("play").addEventListener("click", () => {
+	playing = !playing;
+	say("play", playing ? "Pause" : "Play");
+});
+ui("reset").addEventListener("click", () => {
+	forest.free();
+	forest = Forest.open(JSON.stringify(description));
+	act("rain", ui("rain").valueAsNumber);
+	act("inflow", ui("river").valueAsNumber);
+	land.take(forest, true);
+	readings();
+});
+ui("view").addEventListener("change", () => aim(ui("view").value as View));
+function resize() {
+	const { clientWidth: w, clientHeight: h } = canvas;
+	renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+	renderer.setSize(w, h, false);
+	film.setSize(w, h);
+	camera.aspect = w / h;
+	camera.updateProjectionMatrix();
+}
+resize();
+new ResizeObserver(resize).observe(canvas);
+aim("river");
+readings();
+await phase("Drawing the first frame");
+paint(0);
+await shown();
+last = performance.now();
+// A check draws its own moments: open the page with #hold.
+if (location.hash === "#hold")
+	Object.assign(window, {
+		forestPage: { pass, paint, aim, camera, controls, scene },
+	});
+else requestAnimationFrame(frame);

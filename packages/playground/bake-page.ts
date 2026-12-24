@@ -32,9 +32,10 @@ function sheet(width: number, height: number) {
 const image = async (url: string) =>
 	createImageBitmap(await (await fetch(url)).blob());
 
-async function skies(list: Record<string, [string, readonly number[]]>) {
+async function skies(list: Record<string, [string, (readonly number[])?]>) {
 	for (const [name, [id, window]] of Object.entries(list)) {
 		await put(`${name}.hdr`, await (await fetch(`${id}/1k.hdr`)).arrayBuffer());
+		if (!window) continue;
 		const map = await new HDRLoader()
 			.setDataType(T.FloatType)
 			.loadAsync(`${id}/8k.hdr`);
@@ -337,8 +338,27 @@ async function models(ids: string[]) {
 		await put(name + ".glb", glb as ArrayBuffer);
 	}
 }
-/** Props of the alley in one file, one node each, on the ground around the origin. */
-async function street(list: Record<string, [string, string, number]>) {
+/** A colour map whose alpha comes from the brightness of another picture. */
+async function cutout(map: T.Texture, url: string, size: number) {
+	const [canvas, ctx] = sheet(size, size);
+	ctx.drawImage(await image(url), 0, 0, size, size);
+	const outline = ctx.getImageData(0, 0, size, size).data;
+	ctx.drawImage(map.image as CanvasImageSource, 0, 0, size, size);
+	const picture = ctx.getImageData(0, 0, size, size);
+	for (let i = 0; i < outline.length; i += 4) picture.data[i + 3] = outline[i];
+	ctx.putImageData(picture, 0, 0);
+	const made = new T.CanvasTexture(canvas);
+	made.flipY = false;
+	made.colorSpace = map.colorSpace;
+	made.userData.mimeType = "image/png";
+	return made;
+}
+
+/** Props in one file, one node each, on the ground around the origin. */
+async function props(
+	file: string,
+	list: Record<string, [string, string, number]>,
+) {
 	const scene = new T.Scene();
 	const shrink = (map: T.Texture | null, size: number, holes = false) => {
 		if (!map) return null;
@@ -373,6 +393,9 @@ async function street(list: Record<string, [string, string, number]>) {
 				skin.name = name;
 				const holes = material.alphaTest > 0;
 				skin.map = shrink(material.map, holes ? size / 2 : size, holes);
+				// Some scans keep their outline in a file of its own.
+				if (id === "fern_02")
+					skin.map = await cutout(material.map!, `${id}/alpha.jpg`, size);
 				skin.transparent = false;
 				skin.normalMap = shrink(material.normalMap, size);
 				skin.roughnessMap = skin.metalnessMap = shrink(
@@ -408,6 +431,15 @@ async function street(list: Record<string, [string, string, number]>) {
 		scene.add(group);
 	}
 	const glb = await new GLTFExporter().parseAsync(scene, { binary: true });
-	await put("street.glb", glb as ArrayBuffer);
+	await put(file, glb as ArrayBuffer);
 }
-Object.assign(window, { bake: { skies, surfaces, trees, models, street } });
+Object.assign(window, {
+	bake: {
+		skies,
+		surfaces,
+		trees,
+		models,
+		street: props.bind(null, "street.glb"),
+		woods: props.bind(null, "woods.glb"),
+	},
+});

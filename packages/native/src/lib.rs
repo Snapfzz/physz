@@ -28,6 +28,7 @@ thread_local! {
     static MOTION:RefCell<HashMap<u64,physz_thermal::WorldState>>=RefCell::new(HashMap::new());
     static TIMELINES:RefCell<HashMap<u64,physz_core::timeline::Timeline>>=RefCell::new(HashMap::new());
     static PIPELINES:RefCell<HashMap<u64,physz_core::pipeline::Pipeline>>=RefCell::new(HashMap::new());
+    static FORESTS: RefCell<HashMap<u64, physz_replay::forest::Forest>> = RefCell::new(HashMap::new());
     static WORLDS: RefCell<HashMap<u64, ThermalWorld>> = RefCell::new(HashMap::new());
 }
 // Only parked buffers cross threads. Live handles remain thread-local.
@@ -47,6 +48,10 @@ fn boundary(f: impl FnOnce() -> Result<()>) -> i32 {
         Ok(Err(error)) => error as i32,
         Err(_) => Error::Internal as i32,
     }
+}
+
+fn forest<T>(id: u64, f: impl FnOnce(&mut physz_replay::forest::Forest) -> Result<T>) -> Result<T> {
+    FORESTS.with_borrow_mut(|all| f(all.get_mut(&id).ok_or(Error::Handle)?))
 }
 
 fn check<T>(p: *const T) -> Result<()> {
@@ -2996,6 +3001,150 @@ mod ffi {
         boundary(|| {
             WORLDS.with_borrow_mut(|worlds| worlds.remove(&id).ok_or(Error::Handle).map(drop))
         })
+    }
+
+    /// # Safety
+    /// `text` ends with a NUL and lives as long as the call.
+    unsafe fn name<'a>(text: *const std::ffi::c_char) -> Result<&'a str> {
+        check(text)?;
+        // SAFETY: the caller supplies a string that ends with a NUL.
+        unsafe { std::ffi::CStr::from_ptr(text) }
+            .to_str()
+            .map_err(|_| Error::Preset)
+    }
+
+    /// Copy a row out, or only say how long it is.
+    ///
+    /// # Safety
+    /// `out` holds `capacity` items and `required` one u32.
+    unsafe fn hand<T: Copy>(
+        row: &[T],
+        out: *mut T,
+        capacity: u32,
+        required: *mut u32,
+    ) -> Result<()> {
+        check(required)?;
+        let count = u32::try_from(row.len()).map_err(|_| Error::Limit)?;
+        // SAFETY: required points to one writable u32, including size queries.
+        unsafe { required.write(count) };
+        if capacity < count {
+            return Err(Error::Short);
+        }
+        check(out)?;
+        // SAFETY: capacity covers the row and the host owns the output.
+        unsafe { out.copy_from_nonoverlapping(row.as_ptr(), row.len()) };
+        Ok(())
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_forest_open(data: *const u8, len: u32, out: *mut u64) -> i32 {
+        boundary(|| {
+            check(out)?;
+            check(data)?;
+            if len > 4194304 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: caller guarantees len readable bytes for this call.
+            let bytes = unsafe { std::slice::from_raw_parts(data, len as usize) };
+            let text = std::str::from_utf8(bytes).map_err(|_| Error::Preset)?;
+            let made = physz_replay::forest::Forest::open(text).map_err(|_| Error::Preset)?;
+            let id = fresh_id()?;
+            FORESTS.with_borrow_mut(|all| all.insert(id, made));
+            // SAFETY: caller provides a writable handle.
+            unsafe { out.write(id) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_forest_pass(id: u64, ticks: u32) -> i32 {
+        boundary(|| forest(id, |f| f.pass(ticks).map_err(|_| Error::Step)))
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_forest_act(
+        id: u64,
+        act: *const std::ffi::c_char,
+        values: *const f64,
+        count: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(values)?;
+            if count > 16 {
+                return Err(Error::Limit);
+            }
+            // SAFETY: caller supplies a string and count readable doubles.
+            let (act, values) = unsafe {
+                (
+                    name(act)?,
+                    std::slice::from_raw_parts(values, count as usize),
+                )
+            };
+            forest(id, |f| f.act(act, values).map_err(|_| Error::Preset))
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_forest_read(
+        id: u64,
+        what: *const std::ffi::c_char,
+        out: *mut f64,
+    ) -> i32 {
+        boundary(|| {
+            check(out)?;
+            // SAFETY: caller supplies a string that ends with a NUL.
+            let what = unsafe { name(what)? };
+            let value = forest(id, |f| f.read(what).ok_or(Error::Preset))?;
+            // SAFETY: caller provides one writable double.
+            unsafe { out.write(value) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_forest_field(
+        id: u64,
+        what: *const std::ffi::c_char,
+        out: *mut f32,
+        capacity: u32,
+        required: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            // SAFETY: caller supplies a string that ends with a NUL.
+            let what = unsafe { name(what)? };
+            let row = forest(id, |f| f.field(what).ok_or(Error::Preset))?;
+            // SAFETY: the caller upholds the contract of `hand`.
+            unsafe { hand(&row, out, capacity, required) }
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_forest_save(
+        id: u64,
+        out: *mut u8,
+        capacity: u32,
+        required: *mut u32,
+    ) -> i32 {
+        boundary(|| {
+            let state = forest(id, |f| Ok(f.save()))?;
+            // SAFETY: the caller upholds the contract of `hand`.
+            unsafe { hand(&state, out, capacity, required) }
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_forest_load(id: u64, state: *const u8, len: u32) -> i32 {
+        boundary(|| {
+            check(state)?;
+            // SAFETY: caller guarantees len readable bytes for this call.
+            let state = unsafe { std::slice::from_raw_parts(state, len as usize) };
+            forest(id, |f| f.load(state).map_err(|_| Error::Preset))
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn physz_v1_forest_destroy(id: u64) -> i32 {
+        boundary(|| FORESTS.with_borrow_mut(|all| all.remove(&id).ok_or(Error::Handle).map(drop)))
     }
 }
 

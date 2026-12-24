@@ -63,6 +63,7 @@ fn replay_is_isolated() {
     assert_eq!(Some(trace), replay("pair-v1", &[10.0, 0.0]));
 }
 
+pub mod forest;
 mod input;
 pub mod world;
 

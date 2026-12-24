@@ -1,0 +1,168 @@
+//! UNI-1 to UNI-4 and UNI-6 for forest@0.1.
+use physz_replay::forest::Forest;
+
+const TEXT: &str = include_str!("../universes/forest-0.1.json");
+
+/// The same land with other cells, rain and inflow.
+fn forest(cell: u32, rain: &str, inflow: &str) -> Forest {
+    let text = TEXT
+        .replace("[256, 256]", &format!("[{0}, {0}]", 256 / cell))
+        .replace("\"cellM\": 1", &format!("\"cellM\": {cell}"))
+        .replace("[[0, 0]]", rain)
+        .replace("[[0, 1.8]]", inflow);
+    Forest::open(&text).unwrap()
+}
+fn hash(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3)
+    })
+}
+
+/// The script that WASM and C run too. See benchmarks/forest.ts.
+fn script(f: &mut Forest) {
+    f.pass(300).unwrap();
+    f.act("rain", &[60.]).unwrap();
+    f.pass(900).unwrap();
+    f.act("dig", &[100., 90., 5., 0.9]).unwrap();
+    f.act("rain", &[0.]).unwrap();
+    f.pass(300).unwrap();
+}
+
+#[test]
+fn same_bits_in_every_build() {
+    let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
+    script(&mut f);
+    let expected = include_str!("../../../benchmarks/fixtures/forest-v0.1.txt").trim();
+    assert_eq!(format!("{:016x}", hash(&f.save())), expected);
+}
+
+#[test]
+fn continues_from_a_save() {
+    let mut a = forest(2, "[[0, 20], [90, 0]]", "[[0, 1.8]]");
+    a.pass(500).unwrap();
+    let state = a.save();
+    let mut b = forest(2, "[[0, 20], [90, 0]]", "[[0, 1.8]]");
+    b.load(&state).unwrap();
+    a.pass(900).unwrap();
+    b.pass(900).unwrap();
+    assert!(a.save() == b.save());
+    // A state that does not fit changes nothing.
+    let mut bad = state.clone();
+    let end = bad.len();
+    bad[end - 8..].copy_from_slice(&f64::NAN.to_le_bytes());
+    for wrong in [&bad[..], &state[1..], &state[..end - 8], &[]] {
+        assert!(b.load(wrong).is_err());
+    }
+    assert!(a.save() == b.save());
+}
+
+#[test]
+fn rain_reaches_the_river_at_two_cell_sizes() {
+    // Four hours at 25 mm/h, then the peak and the water left behind. One metre
+    // takes minutes: 1.926 m3/s and 5976 m3 on 2026-12-24.
+    let mut peaks = Vec::new();
+    for cell in [4, 2] {
+        let mut f = forest(cell, "[[0, 0], [600, 25], [15000, 0]]", "[[0, 1.8]]");
+        f.pass(6000).unwrap();
+        let (dry, ground) = (f.read("outflow").unwrap(), f.read("groundWater").unwrap());
+        let mut peak = 0_f64;
+        for _ in 0..160 {
+            f.pass(1000).unwrap();
+            peak = peak.max(f.read("outflow").unwrap());
+        }
+        let soaked = f.read("groundWater").unwrap() - ground;
+        println!("{cell} m: dry {dry:.3}, peak {peak:.3} m3/s, soaked {soaked:.0} m3");
+        assert!((dry - 1.8).abs() < 0.1 && peak > 1.02 * dry && soaked > 1000.);
+        peaks.push(peak);
+    }
+    assert!((peaks[0] / peaks[1] - 1.).abs() < 0.05, "{peaks:?}");
+}
+
+#[test]
+fn a_dug_pond_fills_from_the_ground() {
+    let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
+    f.pass(600).unwrap();
+    let depth = |f: &Forest, i: usize| f.field("flow").unwrap()[4 * i];
+    let (flow, table, bed) = (
+        f.field("flow").unwrap(),
+        f.field("table").unwrap(),
+        f.field("bed").unwrap(),
+    );
+    // Dry ground near the river, away from the stones, with water half a metre down.
+    let spot = (0..256 * 256)
+        .filter(|i| (40..216).contains(&(i % 256)) && (40..216).contains(&(i / 256)))
+        .filter(|&i| flow[4 * i] == 0. && (0.3..0.5).contains(&(bed[i] - table[i])))
+        .filter(|&i| (0..7).all(|k| flow[4 * (i + k)] == 0. && flow[4 * (i - k)] == 0.))
+        .min_by(|&a, &b| table[a].total_cmp(&table[b]))
+        .unwrap();
+    let at = |k: usize| k as f64 + 0.5;
+    f.act("dig", &[at(spot % 256), at(spot / 256), 4., 1.2])
+        .unwrap();
+    let mut history = vec![depth(&f, spot)];
+    for _ in 0..6 {
+        f.pass(6000).unwrap();
+        history.push(depth(&f, spot));
+    }
+    println!("pond depth every ten minutes {history:?}");
+    assert!(history.windows(2).all(|w| w[1] >= w[0] - 1e-4));
+    assert!(history[6] > 0.2);
+}
+
+#[test]
+fn says_what_it_is_and_refuses_nonsense() {
+    let mut f = forest(4, "[[0, 0]]", "[[0, 1.8]]");
+    let about: serde_json::Value = serde_json::from_str(&f.about()).unwrap();
+    assert_eq!(about["universe"], "forest@0.1");
+    for row in about["reads"].as_array().unwrap() {
+        assert!(f.read(row["name"].as_str().unwrap()).is_some(), "{row}");
+    }
+    for row in about["fields"].as_array().unwrap() {
+        let field = f.field(row["name"].as_str().unwrap()).unwrap();
+        assert!(field.iter().all(|v| v.is_finite()), "{row}");
+    }
+    assert!(f.read("fire").is_none() && f.field("fire").is_none());
+    let before = f.save();
+    for (name, values) in [
+        ("rain", &[-1.][..]),
+        ("rain", &[]),
+        ("dig", &[0., 0., 0., 1.]),
+        ("dig", &[f64::NAN, 0., 1., 1.]),
+        ("fire", &[1.]),
+    ] {
+        assert!(f.act(name, values).is_err());
+    }
+    assert!(before == f.save());
+    for (from, to) in [
+        ("forest@0.1", "forest@0.2"),
+        ("\"seed\"", "\"sead\""),
+        ("[256, 256]", "[256, 0.5]"),
+        ("[[0, 1.8]]", "[[5, 1.8]]"),
+        ("0.25", "0.5"),
+        ("[0.8, 2.4]", "[0.1, 2.4]"),
+        ("9.81", "\"9.81\""),
+    ] {
+        assert!(Forest::open(&TEXT.replace(from, to)).is_err(), "{to}");
+    }
+}
+
+#[cfg(feature = "instruments")]
+#[test]
+fn books_close_and_the_past_returns() {
+    let mut f = forest(2, "[[0, 40], [900, 0]]", "[[0, 1.8]]");
+    f.pass(700).unwrap();
+    let past = f.save();
+    f.act("dig", &[100., 90., 8., 0.9]).unwrap();
+    f.pass(12000).unwrap();
+    let (last, tick) = (f.save(), f.tick());
+    let moved = f.books.rain + f.books.inflow;
+    println!("residual {:e} m3 of {moved:.0} m3", f.residual());
+    assert!(f.residual().abs() < 1e-9 * moved);
+    // Forward again from the past gives the same history, acts included.
+    f.rewind(tick - 100.).unwrap();
+    f.pass(100).unwrap();
+    assert!(f.save() == last);
+    f.rewind(699.).unwrap();
+    f.pass(1).unwrap();
+    assert!(f.save() == past);
+    assert!(f.rewind(1e9).is_err());
+}

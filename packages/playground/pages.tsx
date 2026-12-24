@@ -657,6 +657,109 @@ export const pages: Page[] = [
 		),
 	},
 	{
+		file: "forest",
+		script: "forest",
+		name: "Forest",
+		note: "Ground, rain and a river from one file",
+		title: "Forest with a river, ground water and rain",
+		description:
+			"Walk up a forest river that PhysZ solves in your browser. Let it rain, raise the river or dig a pond that the ground water fills.",
+		canvas: "Forest river",
+		sources: ["forest.ts", "woodland.ts"],
+		header: (
+			<>
+				<div className="scene">
+					<h1>Forest river</h1>
+					<State>
+						<time id="tick" className="case" />
+					</State>
+				</div>
+				<Readings
+					items={[
+						["River in", "inflow", "—"],
+						["River out", "outflow", "—"],
+						["Water in the ground", "ground", "—"],
+					]}
+				/>
+			</>
+		),
+		picks: (
+			<>
+				<Pick
+					id="view"
+					name="View"
+					options={[
+						["river", "Along the river"],
+						["valley", "Valley"],
+						["close", "Close"],
+					]}
+				/>
+				<Pick
+					id="pace"
+					name="Pace"
+					options={[
+						["1", "Real time"],
+						["10", "10 times faster"],
+					]}
+				/>
+			</>
+		),
+		dock: (
+			<>
+				<div className="row">
+					<Act id="play" main>
+						Pause
+					</Act>
+					<Act id="dig">Dig here</Act>
+					<Act id="reset">Reset</Act>
+				</div>
+				<div className="dials">
+					<Dial
+						id="rain"
+						name="Rain"
+						out="rate"
+						first="0"
+						unit="mm/h"
+						min={0}
+						max={100}
+					/>
+					<Dial
+						id="river"
+						name="River"
+						out="feed"
+						first="1.8"
+						unit="m³/s"
+						min={0}
+						max={12}
+						step={0.1}
+						value={1.8}
+					/>
+				</div>
+			</>
+		),
+		about: () => (
+			<>
+				<Part name="About this scene">
+					<p>
+						A valley of 256 by 256 metres, opened from one short file. PhysZ
+						solves the water that runs over the ground, soaks in and flows to
+						the river below it. The rest is drawn.
+					</p>
+				</Part>
+				<Part name="Good to know">
+					<List
+						items={[
+							"Trees, ferns, dead wood, pebbles, ripples and foam are drawn. The simulation does not know them yet.",
+							"The simulation has one depth and one speed per square metre.",
+							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
+							"The sun does not warm or dry the forest yet.",
+						]}
+					/>
+				</Part>
+			</>
+		),
+	},
+	{
 		file: "throw",
 		script: "throw",
 		name: "Shot put",

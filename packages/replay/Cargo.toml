@@ -8,6 +8,10 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Books, past states and rewind (ADR-012). Same laws, same bits.
+instruments = []
+
 [dependencies]
 physz-thermal = { path = "../thermal" }
 physz-core.workspace = true

@@ -3755,3 +3755,59 @@ lake, the drops of a roof edge and how far a flame sinks as its fuel gets wet.
 contact, the split, mass on the sheets, uptake and refused input. The shared fixture
 compares Rust and WASM, and the native check passes. Unity, Godot and Unreal have
 matching checks that were not run for this change.
+
+## 2026-12-24 · F110 · Ground, soil, rain and river
+
+First laws of [`forest@0.1`](UNIVERSE.md#what-f110-measured): water on the ground in
+[surface.rs](../../packages/core/src/surface.rs), water in the ground in
+[ground.rs](../../packages/core/src/ground.rs). Searched for well-balanced shallow water
+schemes, thin overland flow on steep cells, analytic test cases, Manning values of
+streams, and hydraulic values of loam.
+
+**Surface water.** The first attempt followed the hydrostatic reconstruction of
+[Chen and Noelle](https://www.igpm.rwth-aachen.de/forschung/preprints/440) with
+an HLL flux and depths in the cells. A film of a few millimetres on a slope of 0.2 came out
+60% too thin at 4 m cells. [Delestre et al., 2012](https://arxiv.org/abs/1206.4986) describe
+this limit of reconstruction when the step between cells exceeds the depth. We dropped it.
+The model now keeps depths in cells and discharge on faces, after
+[Stelling and Duinmeijer, 2003](https://doi.org/10.1002/fld.537). Only the abstract and
+later descriptions were open to us, so the discretisation is ours to defend and not a
+checked copy of theirs. Friction is Manning, implicit.
+
+| Case | Limit | Result |
+|---|---|---|
+| Lake over uneven ground, 500 steps | 1e-12 m | passes |
+| Dam break on wet ground, exact solution of Stoker, 2, 1 and 0.5 m | mean depth error under 0.03 m and 0.015 m, falling 1.3 times per halving | passes |
+| Stream, slope 0.01, against Manning at 4, 2 and 1 m | 3% | passes |
+| Film of 3 mm, slope 0.2, against Manning at 4, 2 and 1 m | 3% | passes |
+
+[SWASHES](https://arxiv.org/abs/1110.0288) collects more analytic cases. We did not run them.
+
+**Ground water.** A topsoil takes in water by Green and Ampt and drains with the power law
+of Clapp and Hornberger. Below it, free water flows sideways by Darcy and Dupuit. Against
+the exact Green and Ampt curve, steps of a minute take in 6% too little in the first
+nine minutes. Steps of 1 s stay within 0.3%. A mound between two ditches is within 1% of the
+Dupuit solution at 4, 2 and 1 m.
+
+**Values.** Porosity 0.435, exponent 2b + 3 near 13 and conductivity 3.47e-5 m/s are those of
+sandy loam in Clapp and Hornberger, 1978. Suction 0.11 m is that of Rawls et al., 1983, for
+sandy loam. The river takes Manning 0.045, inside the range of natural streams with stones in
+[Barnes, 1967](https://pubs.usgs.gov/publication/wsp1849). Three values are assumptions with
+no source: 3e-4 m/s sideways, field capacity 0.25, and Manning 0.4 for the forest floor. No
+value belongs to a real place.
+
+**Rain on the whole forest.** Four hours of 25 mm/h after ten dry minutes, inflow 1.8 m³/s:
+
+| Cell | Outflow before, m³/s | Peak, m³/s | Soaked in, m³ |
+|---|---|---|---|
+| 8 m | 0.001 | not run on | |
+| 4 m | 1.734 | 1.839 | 6,228 |
+| 2 m | 1.810 | 1.858 | 6,206 |
+| 1 m | 1.880 | 1.926 | 5,976 |
+
+At 8 m the river is one cell wide and does not flow. The other three have not converged:
+the flow before the rain still grows as cells shrink. The test in the repository runs 4 and
+2 m only, because 1 m takes minutes.
+
+**Not covered.** A measured river, a measured hillside, evaporation, roots, burrows, more
+than one soil, erosion, and an independent review of the method.

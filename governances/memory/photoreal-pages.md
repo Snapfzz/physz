@@ -128,3 +128,17 @@ choose who waits by the light of the place (`who` in the stage). A drip edge at 
 
 GLTFExporter turns WebP textures into PNG, 47 MB for 13 props. Give it JPEG for opaque
 maps and small PNG only for leaves: 8 MB.
+
+## 2026-12-24 · Ground, water and trees of the forest page
+
+- A flat plane that only casts a shadow casts none until `shadowSide` is
+  `DoubleSide`. Its front faces away from the sun.
+- A mirror sampled with a rippled offset sparkles. Give the mirror target
+  mipmaps and average a few samples.
+- Rings of a clipmap overlap. The outer ring must sink under the inner one, or a
+  pale seam shows at the border. Move the camera low along the seam to check it.
+- Relief that only the shader knows buries leaves and stones. Compute the same
+  relief in TypeScript for whatever stands on the ground.
+- Water needs its own fog, or the far river glows through the haze.
+- Open `forest.html#hold` to step the page from a check with `window.forestPage`.
+  Without a graphics card one frame takes over ten seconds.

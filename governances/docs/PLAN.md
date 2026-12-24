@@ -196,7 +196,7 @@ Atmospheric circulation, cloud microphysics and climate evolution require separa
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
-| F110 | Open a forest of ground, soil, rain and river from its description | F13,F58 | UNI-1, UNI-2, UNI-3, UNI-4, UNI-5, UNI-6 | Planned. `forest@0.1` |
+| F110 | Open a forest of ground, soil, rain and river from its description | F13,F58 | UNI-1, UNI-2, UNI-3, UNI-4, UNI-5, UNI-6 | Partial. [`forest@0.1`](UNIVERSE.md#what-f110-measured) runs in Rust, C and the browser with the same bits. Open: the owner's verdict on its picture, its cost in the owner's browser, a measured river |
 | F111 | Give the forest sun, air and a local climate | F110 | UNI-2, UNI-3 | Planned. `forest@0.2` |
 | F112 | Grow plants that compete for light, water and nitrogen | F111 | UNI-2, UNI-3 | Planned. `forest@0.3` |
 | F113 | Close the loops with soil life and animals | F112 | UNI-2, UNI-3 | Planned. `forest@0.4` |
@@ -325,7 +325,7 @@ Checked on 2026-12-22 on gumpbox-dev, macOS arm64, using the [SRS verdict rules]
 | Unresolved: photorealism | F102–F108 | Four [blind comparisons](RESEARCH.md#2026-12-23--f102f108--fourth-blind-comparison) by AI agents named every rendered frame of the browser, Godot and Unity. A human verdict and physical GPU timing are missing |
 | Unresolved: application | F109 | Two of five calls are playable. The rules check passes for both. A player that only sees the picture won the cabin three times in a row. It never won the alley in more than ten plays, with one or two bought items. Its best play left one fire. It sprays lit walls, lamps and reflections, so it cannot judge a night. Nobody has played the alley yet. Simulated players who miss by up to 0.6 m win the alley with foam or a bigger nozzle. The forest call cannot be won in the rules check until its place is built. Play tests with people, a measured fire with several items and an independent review are open |
 | Unresolved: weather and fields | F93–F95, F97–F101 | Calibration, visible arrivals, open-system entropy and adapter restoration remain open |
-| Unresolved: first universe | F110–F115 | Planned on 2026-12-24. Nothing is built |
+| Unresolved: first universe | F110–F115 | Ground, soil, rain and river of `forest@0.1` run. [Next to a photograph](UNIVERSE.md#what-f110-measured) the stream comes close and the wide view does not. No measured river has been compared |
 
 ### Acceptance procedures
 

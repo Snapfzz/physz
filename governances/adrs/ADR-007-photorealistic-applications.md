@@ -1,6 +1,6 @@
 # ADR-007 · Physics for photorealistic applications
 
-Accepted 2026-12-22 by the owner. Extends [ADR-004](ADR-004-observed-phenomena.md) and [ADR-005](ADR-005-rust-ownership.md).
+Accepted 2026-12-22 by the owner. The purpose is amended by [ADR-010](ADR-010-vision-and-output.md). Extends [ADR-004](ADR-004-observed-phenomena.md) and [ADR-005](ADR-005-rust-ownership.md).
 
 ## Context
 

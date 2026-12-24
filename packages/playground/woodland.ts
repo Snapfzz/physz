@@ -484,6 +484,30 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 			],
 		]);
 
+	/** Let the river hide the part of a tree that stands in it. */
+	const sunk = <M extends T.Material>(material: M) => {
+		const { onBeforeCompile } = material;
+		const key = material.customProgramCacheKey();
+		material.customProgramCacheKey = () => key + "-sunk";
+		material.onBeforeCompile = (shader, renderer) => {
+			onBeforeCompile.call(material, shader, renderer);
+			Object.assign(shader.uniforms, uniforms);
+			shader.fragmentShader = shader.fragmentShader
+				.replace(
+					"void main() {",
+					() =>
+						`uniform float sunlit;${heightGlsl}${streamGlsl}\nvoid main() {`,
+				)
+				.replace(
+					"#include <opaque_fragment>",
+					() => `vec4 flood=texture2D(live,at.xz/extent.xy);silt=max(0.,flood.w);
+outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
+#include <opaque_fragment>`,
+				);
+		};
+		return material;
+	};
+
 	const dummy = new T.Object3D();
 	const skins = new Map<T.Material, T.Material>();
 	const skin = (material: T.Material, name: string, green = 0) => {
@@ -816,12 +840,14 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 		const trunks = instances(
 			scene,
 			trunk,
-			scanned(
-				scans.bark,
-				0.9,
-				{ color: 0x857a6c, roughness: 1 },
-				// Moss climbs the foot of the trunk.
-				"float up=local.y;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.018),.75*smoothstep(2.6,.2,up+1.5*mottles(at.xz*5.+at.y*2.)));",
+			sunk(
+				scanned(
+					scans.bark,
+					0.9,
+					{ color: 0x857a6c, roughness: 1 },
+					// Moss climbs the foot of the trunk.
+					"float up=local.y;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.018),.75*smoothstep(2.6,.2,up+1.5*mottles(at.xz*5.+at.y*2.)));",
+				),
 			),
 		);
 		// The trees that the forest knows come first, each as tall as it says.
@@ -858,6 +884,7 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 			height,
 			rand,
 		);
+		sunk(pictures.mesh.material);
 		scene.add(pictures.mesh);
 		stems = trunks.build();
 		stand = pictures.stand;

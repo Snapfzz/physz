@@ -58,7 +58,7 @@ const [scans, day, tufts, blades, figure] = await Promise.all([
 	// Turned so the sun rakes across the weave.
 	photograph(renderer, { ...alps, turn: 0.9 }),
 	model("asset:grass.glb"),
-	image("asset:blades-alpha.webp"),
+	image("asset:blades-alpha.webp", false, "from-image"),
 	model("asset:mannequin.glb"),
 ]);
 scene.environment = day.environment;

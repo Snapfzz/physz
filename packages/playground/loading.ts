@@ -31,7 +31,7 @@ if (page) say("Starting physics");
 
 /** Counts the bytes of a hosted file while it arrives, then loads it. A page in
  * one file holds its assets as data URLs. The frame around it may block or
- * replace `fetch`, so nothing but a hosted file goes through it. */
+ * replace `fetch` and refuse blob URLs, so only a hosted file needs either. */
 export async function asset<T>(url: string, load: (file: Blob) => Promise<T>) {
 	say("Loading scans");
 	const parts: BlobPart[] = [];
@@ -59,6 +59,14 @@ export async function asset<T>(url: string, load: (file: Blob) => Promise<T>) {
 		}
 	return load(new Blob(parts));
 }
+
+/** Decodes a picture without giving it an address, which a frame may refuse. */
+export const bitmap = (file: Blob, imageOrientation?: ImageOrientation) =>
+	createImageBitmap(file, {
+		imageOrientation,
+		premultiplyAlpha: "none",
+		colorSpaceConversion: "none",
+	});
 
 const painted = () =>
 	new Promise((next) => requestAnimationFrame(() => setTimeout(next)));

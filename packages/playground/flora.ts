@@ -195,8 +195,6 @@ export function turf(
 ) {
 	const skin = (tufts.children[0] as T.Mesh).material as T.MeshStandardMaterial;
 	skin.alphaMap = blades;
-	blades.flipY = false;
-	blades.needsUpdate = true;
 	skin.alphaTest = 0.42;
 	skin.alphaToCoverage = true;
 	skin.side = T.DoubleSide;

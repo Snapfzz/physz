@@ -42,7 +42,7 @@ function failed(event: ErrorEvent | PromiseRejectionEvent) {
 	alert.textContent ||=
 		"The scene could not start. Check that WebGL 2 and hardware acceleration are on, then reload.";
 	const cause = "reason" in event ? event.reason : event.error;
-	if (cause?.message) alert.textContent += ` Reason: ${cause.message}`;
+	alert.textContent += ` Reason: ${cause?.message ?? cause?.type ?? "unknown"}`;
 	document.body.dataset.loading = "failed";
 	const live = document.getElementById("live");
 	if (live) live.textContent = "NOT RUNNING";

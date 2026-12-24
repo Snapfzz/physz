@@ -88,7 +88,7 @@ export async function gather(renderer: T.WebGLRenderer) {
 		model("asset:rocks.glb"),
 		file("asset:woods.glb"),
 		model("asset:grass.glb"),
-		image("asset:blades-alpha.webp"),
+		image("asset:blades-alpha.webp", false, "from-image"),
 	]);
 	return { scans, day, light, rocks, woods: woods.scene, grass, blades };
 }

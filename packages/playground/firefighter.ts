@@ -34,7 +34,9 @@ const photos: Record<string, string> = {
 };
 
 const kept = (url: string) =>
-	asset(url, async (file) => URL.createObjectURL(file));
+	asset(url, async (file) =>
+		url.startsWith("data:") ? url : URL.createObjectURL(file),
+	);
 const solid = async (url: string) => (await file(url)).scene;
 const troupe = async (url: string) => {
 	const { scene, animations } = await file(url);

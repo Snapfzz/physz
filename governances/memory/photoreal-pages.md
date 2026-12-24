@@ -145,12 +145,14 @@ maps and small PNG only for leaves: 8 MB.
 - `valley.ts` and `visual.ts` cannot finish on a machine without a graphics card.
   Build main beside the branch and compare the same screenshots byte by byte.
 
-## 2026-12-24 · A page in one file must not use fetch
+## 2026-12-24 · A page in one file needs only scripts, WebAssembly and WebGL
 
-A preview frame can block `fetch` or replace it with one that passes messages.
-three.js calls it for HDR and GLB files and for the pictures inside a GLB, so
-`forest.html` failed there and blamed WebGL. `asset` in `loading.ts` hands over a
-`Blob`, and loaders parse its bytes. The first fix only avoided `data:` URLs and
-failed again, because it was checked against a guess of the frame. Naming the
-reason on the page found the cause. Check: replace `window.fetch` with a function
-that rejects, then open every built page.
+A preview frame can block or replace `fetch` and refuse `blob:` pictures.
+three.js uses both, so `forest.html` failed three times and blamed WebGL.
+`asset` and `bitmap` in `loading.ts` decode the embedded bytes instead. Two fixes
+failed because each was checked against a guess that was milder than the frame.
+Check every built page in a sandboxed frame with `default-src 'none'; script-src
+'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:;
+font-src data:` and `window.fetch` replaced by a function that rejects.
+Then compare frames with the build before: a bitmap ignores `flipY`, which turned
+the grass over. Give each file sent for review its own name.

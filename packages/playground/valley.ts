@@ -90,7 +90,7 @@ export async function valley(
 		photograph(renderer, scan.alps),
 		model("asset:rocks.glb"),
 		model("asset:grass.glb"),
-		image("asset:blades-alpha.webp"),
+		image("asset:blades-alpha.webp", false, "from-image"),
 	]);
 	let seed = 125;
 	const rand = () => {

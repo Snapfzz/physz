@@ -1,21 +1,22 @@
 import * as T from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
-import { asset } from "./loading.ts";
+import { asset, bitmap } from "./loading.ts";
 
 // Scanned surfaces and photographed light. Presentation only: nothing here
 // writes simulation state. Sources and licences are in assets/SOURCES.json.
 export type Loaded = { color: T.Texture; detail: T.Texture };
 type Load = () => Promise<Loaded>;
 
-export async function image(url: string, color = false) {
-	const map = await asset(url, async (file) => {
-		const local = URL.createObjectURL(file);
-		try {
-			return await new T.TextureLoader().loadAsync(local);
-		} finally {
-			URL.revokeObjectURL(local);
-		}
-	});
+/** A picture for a surface, turned over as three.js expects. Blade cards read
+ * theirs from the top. */
+export async function image(
+	url: string,
+	color = false,
+	turn: ImageOrientation = "flipY",
+) {
+	const map = new T.Texture(await asset(url, (file) => bitmap(file, turn)));
+	map.flipY = false;
+	map.needsUpdate = true;
 	map.wrapS = map.wrapT = T.RepeatWrapping;
 	map.anisotropy = 8;
 	if (color) map.colorSpace = T.SRGBColorSpace;

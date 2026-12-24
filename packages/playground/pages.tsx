@@ -663,7 +663,7 @@ export const pages: Page[] = [
 		note: "Ground, rain and a river from one file",
 		title: "Forest with a river, ground water and rain",
 		description:
-			"Walk up a forest river that PhysZ solves in your browser. Let it rain, raise the river or dig a pond that the ground water fills.",
+			"Walk up a forest river that PhysZ solves in your browser. Let it rain, raise the river dig a pond that the ground water fills, or push a stone.",
 		canvas: "Forest river",
 		sources: ["forest.ts", "woodland.ts"],
 		header: (
@@ -679,6 +679,7 @@ export const pages: Page[] = [
 						["River in", "inflow", "—"],
 						["River out", "outflow", "—"],
 						["Water in the ground", "ground", "—"],
+						["Stone pushed", "stone", "—"],
 					]}
 				/>
 			</>
@@ -711,6 +712,7 @@ export const pages: Page[] = [
 						Pause
 					</Act>
 					<Act id="dig">Dig here</Act>
+					<Act id="push">Push a stone</Act>
 					<Act id="reset">Reset</Act>
 				</div>
 				<div className="dials">
@@ -730,7 +732,7 @@ export const pages: Page[] = [
 						first="1.8"
 						unit="m³/s"
 						min={0}
-						max={12}
+						max={40}
 						step={0.1}
 						value={1.8}
 					/>
@@ -749,11 +751,16 @@ export const pages: Page[] = [
 						Rain on the hills upstream swells the river within minutes. Set the
 						pace to ten times faster to watch it rise.
 					</p>
+					<p>
+						Every stone wider than 16 cm has a weight. Click one to push it, dig
+						under it, or raise the river until the flood rolls it away.
+					</p>
 				</Part>
 				<Part name="Good to know">
 					<List
 						items={[
-							"Trees, ferns, dead wood, pebbles, ripples and foam are drawn. The simulation does not know them yet.",
+							"Trees, ferns, dead wood, pebbles below 16 cm, ripples and foam are drawn. The simulation does not know them yet.",
+							"The simulation moves each stone as a ball of its weight. Its drawn shape is a scan and does not change how it rolls.",
 							"The simulation has one depth and one speed per square metre.",
 							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
 							"The rings of the drops and the brown of the flood are drawn. The flood carries no solved soil.",

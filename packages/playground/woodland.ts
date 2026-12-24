@@ -6,6 +6,7 @@ import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import {
 	conifers,
+	crowd,
 	firs,
 	instances,
 	type Spot,
@@ -191,7 +192,6 @@ export function woodland(
 	const n = columns * rows;
 	const [wide, long] = [columns * cellM, rows * cellM];
 	const read = (name: string) => forest.field(name)!;
-	const boulders = read("boulders");
 
 	let seed = 77;
 	const rand = () => {
@@ -202,7 +202,12 @@ export function woodland(
 	const { smoothstep, clamp } = T.MathUtils;
 
 	// The river as it begins: its middle and level in each row.
-	let bed = read("bed");
+	let bed = read("ground");
+	/** The bed that the water runs over, stones included. */
+	let raised = read("bed");
+	/** Of each stone: middle, radius, mass and turn. */
+	let lies = read("stones"),
+		lain = lies;
 	const middle = new Float64Array(rows),
 		level = new Float64Array(rows);
 	{
@@ -216,12 +221,14 @@ export function woodland(
 				const w = flow[4 * i] > 0.1 ? flow[4 * i] : 0;
 				sum += w;
 				from += w * (c + 0.5) * cellM;
-				top += w * (bed[i] + flow[4 * i]);
+				top += w * (raised[i] + flow[4 * i]);
 			}
 			middle[r] = sum ? from / sum : middle[Math.max(0, r - 1)];
 			level[r] = sum ? top / sum : level[Math.max(0, r - 1)];
 		}
 	}
+	/** Level of the river in each row now. */
+	const risen = level.slice();
 	const along = (list: Float64Array, z: number) => {
 		let sum = 0;
 		for (let k = -4; k <= 4; k++)
@@ -485,57 +492,87 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 		}
 		return made;
 	};
-	const stones = rocks.children.map((o) => {
+	const crowds: ReturnType<typeof crowd>[] = [];
+	const herd = (geometry: T.BufferGeometry, material: T.Material) => {
+		const made = crowd(scene, geometry, material);
+		crowds.push(made);
+		return made;
+	};
+	const kinds = rocks.children.map((o) => {
 		const { geometry, material } = o as T.Mesh;
 		geometry.computeBoundingBox();
 		const size = geometry.boundingBox!.getSize(new T.Vector3());
 		geometry.boundingBox!.getCenter(dummy.position);
-		geometry.translate(
-			-dummy.position.x,
-			-geometry.boundingBox!.min.y,
-			-dummy.position.z,
+		geometry.translate(...dummy.position.negate().toArray());
+		// The forest moves spheres. A flat scan becomes rounder, so that it touches
+		// the ground where its sphere does.
+		const round = new T.Vector3(
+			...size.toArray().map((v) => 2.6 * v ** -0.3 * size.length() ** -0.7),
+		);
+		const set = crowd(
+			scene,
+			geometry,
+			skin(material as T.Material, "rock", 0.8),
 		);
 		return {
-			size,
-			set: instances(
-				scene,
-				geometry,
-				skin(material as T.Material, "rock", 0.8),
-			),
+			round,
+			half: size.clone().multiply(round).multiplyScalar(0.5),
+			set,
 		};
 	});
-	/** A stone `across` metres wide whose top stands at `top`. */
-	const stone = (x: number, z: number, across: number, top: number) => {
-		const rock = stones[Math.floor(rand() * stones.length)];
-		const scale = across / Math.max(rock.size.x, rock.size.z);
-		dummy.position.set(x, top - scale * rock.size.y, z);
-		dummy.rotation.set(0.25 * (rand() - 0.5), 6.283 * rand(), 0);
-		dummy.scale.setScalar(scale);
-		rock.set.add(dummy, 0.75 + 0.4 * rand());
+	const stones = Array.from({ length: lies.length / 9 }, (_, i) => {
+		const kind = kinds[Math.floor(rand() * kinds.length)];
+		const at = kind.set.places.length;
+		dummy.scale.copy(kind.round).multiplyScalar(lies[9 * i + 3]);
+		kind.set.add(dummy, 0.75 + 0.4 * rand());
+		return { ...kind, at };
+	});
+	/** Put the stones where they are at this `part` of the last tick. */
+	const settle = (part: number, all = false) => {
+		let moved = false;
+		for (const [i, { round, half, set, at }] of stones.entries()) {
+			const k = 9 * i;
+			if (
+				!all &&
+				lies[k] === lain[k] &&
+				lies[k + 1] === lain[k + 1] &&
+				lies[k + 2] === lain[k + 2]
+			)
+				continue;
+			moved = true;
+			dummy.position.fromArray(lain, k).lerp(near.fromArray(lies, k), part);
+			dummy.quaternion
+				.fromArray(lain, k + 5)
+				.slerp(turned.fromArray(lies, k + 5), part);
+			dummy.scale.copy(round).multiplyScalar(lies[k + 3]);
+			// Lower a flat side to where the sphere touches the ground.
+			near.set(0, 1, 0).applyQuaternion(turned.copy(dummy.quaternion).invert());
+			const low = near.multiply(half).length();
+			dummy.position.y -= Math.max(0, 0.9 - 0.9 * low) * lies[k + 3];
+			dummy.updateMatrix();
+			for (const [j, v] of dummy.matrix.elements.entries())
+				set.places[at + j] = v;
+		}
+		return moved;
 	};
-	const wake = (x: number, z: number, r: number) => {
-		// Broken water starts at a stone and drifts a few widths down.
-		for (let k = 0; k < 6; k++) {
-			const i =
-				Math.floor((z + k * r * 0.7) / cellM) * columns + Math.floor(x / cellM);
-			if (i >= 0 && i < n) stir[i] = Math.max(stir[i], 1 - k / 6);
+	const near = new T.Vector3(),
+		turned = new T.Quaternion();
+	settle(1, true);
+	/** Broken water starts at a stone and drifts a few widths down. */
+	const wakes = () => {
+		stir.fill(0);
+		for (let i = 0; i < lies.length; i += 9) {
+			const [x, , z, r] = lies.subarray(i, i + 4);
+			if (r < 0.2) continue;
+			for (let k = 0; k < 6; k++) {
+				const at =
+					Math.floor((z + k * r * 0.7) / cellM) * columns +
+					Math.floor(x / cellM);
+				if (at < n) stir[at] = Math.max(stir[at], 1 - k / 6);
+			}
 		}
 	};
-	for (let i = 0; i < boulders.length; i += 4) {
-		const [x, top, z, r] = boulders.slice(i, i + 4);
-		stone(x, z, 2.3 * r, top + 0.08);
-		wake(x, z, r);
-	}
-	for (let i = 0; i < 900; i++) {
-		const z = rand() * long,
-			x = along(middle, z) + (rand() + rand() - 1) * 9,
-			across = 0.16 + 0.75 * rand() ** 3;
-		if (above(x, z) > 0.9) continue;
-		const top = height(x, z) + across * (0.1 + 0.4 * rand());
-		stone(x, z, across, top);
-		if (top > along(level, z) && across > 0.4) wake(x, z, 0.5 * across);
-	}
-	for (const { set } of stones) set.build();
+	wakes();
 
 	// Cobbles in lengths of the river, so only the near ones are drawn.
 	const cobble = damp(
@@ -661,8 +698,7 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 					);
 					return {
 						reach: Math.max(max.x - min.x, max.z - min.z),
-						set: instances(
-							scene,
+						set: herd(
 							part.geometry,
 							skin(material as T.Material, name, name === "fern" ? 0 : 0.7),
 						),
@@ -715,11 +751,6 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 		lay("stump", ...beside(6 + 30 * rand()), 0.7 + 0.6 * rand(), 0.12);
 	for (let i = 0; i < 420; i++)
 		lay("branch", ...beside(2 + 24 * rand()), 0.5 + 0.9 * rand(), 0.01);
-	for (const [name, parts] of Object.entries(props))
-		for (const { set } of parts) {
-			const mesh = set.build();
-			if (name === "branch") mesh.layers.set(1);
-		}
 
 	// Wood: scanned firs as pictures, with a solid trunk where one can walk up to it.
 	{
@@ -908,9 +939,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	/** What stands on the ground sinks or rises with it. */
 	const follow = (was: Float32Array) => {
 		const now = bed;
-		scene.traverse((o) => {
-			if (!(o instanceof T.InstancedMesh)) return;
-			const to = o.instanceMatrix.array;
+		const sink = (to: { length: number; [at: number]: number }) => {
 			for (let i = 0; i < to.length; i += 16) {
 				const [x, z] = [to[i + 12]!, to[i + 14]!];
 				const after = height(x, z);
@@ -918,11 +947,20 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				to[i + 13]! += after - height(x, z);
 				bed = now;
 			}
-			o.instanceMatrix.needsUpdate = true;
-		});
+		};
+		for (const { places } of crowds) sink(places);
+		for (const mesh of [
+			solid[0] as T.InstancedMesh,
+			...small.map((s) => s.mesh),
+		]) {
+			sink(mesh.instanceMatrix.array);
+			mesh.instanceMatrix.needsUpdate = true;
+		}
 	};
-	const near = new T.Vector3();
-	let shown = -1;
+	/** Where the copies were last sorted by their distance. */
+	const sorted = new T.Vector3(1e9, 0, 0);
+	let shown = -1,
+		stale = 0;
 	return {
 		uniforms,
 		key,
@@ -930,13 +968,52 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		sky,
 		height,
 		size: [wide, long] as const,
-		river: (z: number) => [along(middle, z), along(level, z)] as const,
+		/** The stone that a ray meets first, as its place in the list. */
+		pick(from: T.Vector3, along: T.Vector3) {
+			let best = Number.POSITIVE_INFINITY,
+				found = -1;
+			for (let i = 0; i < lies.length; i += 9) {
+				near.fromArray(lies, i).sub(from);
+				const ahead = near.dot(along),
+					r = lies[i + 3];
+				const inside = r * r - near.lengthSq() + ahead * ahead;
+				if (inside < 0 || ahead - Math.sqrt(inside) > best) continue;
+				const at = ahead - Math.sqrt(inside);
+				near.copy(along).multiplyScalar(at).add(from);
+				if (at < 0 || near.y < height(near.x, near.z) - 0.05) continue;
+				best = at;
+				found = i;
+			}
+			return found < 0 ? null : lies.slice(found, found + 9);
+		},
+		/** The stone nearest to a place. */
+		beside(at: T.Vector3) {
+			let best = 0;
+			const far = (i: number) =>
+				Math.hypot(lies[i] - at.x, lies[i + 2] - at.z) - lies[i + 3];
+			for (let i = 9; i < lies.length; i += 9) if (far(i) < far(best)) best = i;
+			return lies.slice(best, best + 9);
+		},
+		river: (z: number) => [along(middle, z), along(risen, z)] as const,
 		/** Take what the forest publishes at this tick. */
 		take(forest: Forest, dug = false) {
-			if (dug || !still.version) {
+			lain = lies;
+			if (dug || forest.read("stonesMoving")) {
+				lies = forest.field("stones")!;
+				raised = forest.field("bed")!;
+				if (lain.length !== lies.length) lain = lies;
+				stale++;
+			}
+			// The wakes follow the stones twice a second.
+			if (dug || !still.version || stale > 4) {
+				stale = 0;
+				wakes();
 				const was = bed;
-				bed = forest.field("bed")!;
-				if (dug) follow(was);
+				bed = forest.field("ground")!;
+				if (dug) {
+					follow(was);
+					sorted.x = 1e9;
+				}
 				const cellsOf = new Float32Array(4 * n);
 				for (let i = 0; i < n; i++) {
 					const z = (Math.floor(i / columns) + 0.5) * cellM;
@@ -953,8 +1030,12 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			const flow = forest.field("flow")!;
 			// The surface goes on for three cells under dry ground, so the banks cut it.
 			const dry = -1e3;
-			for (let i = 0; i < n; i++)
-				surface[i] = flow[4 * i] > 0.015 ? bed[i] + flow[4 * i] : dry;
+			for (let i = 0; i < n; i++) {
+				const h = flow[4 * i],
+					stone = raised[i] - bed[i];
+				// Water on top of a boulder is not the river around it.
+				surface[i] = h > 0.015 && h > stone ? raised[i] + h : dry;
+			}
 			for (let turn = 0; turn < 3; turn++) {
 				const last = surface.slice();
 				for (let i = columns + 1; i < n - columns - 1; i++) {
@@ -968,6 +1049,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 						}
 					if (count) surface[i] = sum / count;
 				}
+			}
+			for (let r = 0; r < rows; r++) {
+				const top = surface[r * columns + Math.floor(middle[r] / cellM)];
+				if (top !== dry) risen[r] = top;
 			}
 			const out = new Float32Array(4 * n);
 			for (let i = 0; i < n; i++) {
@@ -1001,13 +1086,20 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			renderer: T.WebGLRenderer,
 			camera: T.PerspectiveCamera,
 			subject: T.Vector3,
+			part = 1,
 		) {
+			// Near things are drawn in full, so sort them when the camera has moved.
+			const moved = settle(part);
+			const walked = camera.position.distanceTo(sorted) > 0.3;
+			if (walked) sorted.copy(camera.position);
+			for (const { set } of kinds) if (walked || moved) set.look(sorted);
+			if (walked) for (const set of crowds) set.look(sorted);
 			if (uniforms.rain.value > 0) {
 				renderer.setRenderTarget(sheet);
 				pond.render(renderer);
 				renderer.setRenderTarget(null);
 			}
-			shower.value = drops.base.value = along(level, camera.position.z);
+			shower.value = drops.base.value = along(risen, camera.position.z);
 			drops.look(renderer, scene, camera);
 			jets.visible = uniforms.rain.value > 0;
 			jets.material.uniforms.pixels.value = renderer.getDrawingBufferSize(
@@ -1022,7 +1114,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				cell,
 			);
 			const z = clamp(subject.z, 0, long);
-			lake.position.set(wide / 2, along(level, z), z);
+			lake.position.set(wide / 2, along(risen, z), z);
 			const reachM = clamp(far * 1.6, 26, 150);
 			// Whole texels keep still shadows still.
 			const texel = (2 * reachM) / 4096;

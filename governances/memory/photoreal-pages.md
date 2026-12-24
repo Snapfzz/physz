@@ -183,3 +183,11 @@ the grass over. Give each file sent for review its own name.
 - Lay films of the real thing beside the page before judging weather. Five minutes with
   clips of rain showed four faults that no earlier look had found. Links are in
   `RESEARCH.md`, under "Next to films of rain". Keep the clips out of the repository.
+
+## 2026-12-24 · 62 million triangles in one frame
+
+- Count triangles before adding detail. Copies of scans in full detail at every distance,
+  drawn again for the mirror and the shadow, made up five parts of six. `crowd` in `flora.ts`
+  draws the near ones in full and the rest from a coarse copy.
+- A body that the core treats as a sphere needs its drawn shape lowered to the ground when it
+  lies flat, or it hovers.

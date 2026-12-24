@@ -329,3 +329,120 @@ export function lawn(
 		mesh.layers.set(1);
 	}
 }
+
+/** A coarse copy: corners in one of `cells` across become one. Corners that lie
+ * together keep one place, and stay apart where the picture on them is cut. */
+function crude(from: T.BufferGeometry, cells: number) {
+	const { position, normal, uv } = from.attributes;
+	from.computeBoundingBox();
+	const { min, max } = from.boundingBox!;
+	const side = Math.max(...max.clone().sub(min).toArray()) / cells;
+	const heaps = new Map<string, number[]>();
+	const corners = new Map<string, number>();
+	const at: number[][] = [],
+		of: number[] = [],
+		flat: number[] = [],
+		up: T.Vector3[] = [];
+	for (let i = 0; i < position.count; i++) {
+		const p = new T.Vector3().fromBufferAttribute(position, i);
+		const cell = p
+			.clone()
+			.sub(min)
+			.divideScalar(side)
+			.toArray()
+			.map(Math.floor)
+			.join();
+		const heap = heaps.get(cell) ?? [0, 0, 0, 0];
+		heaps.set(cell, heap);
+		for (const [k, v] of [...p.toArray(), 1].entries()) heap[k] += v;
+		const [u, v] = [uv.getX(i), uv.getY(i)];
+		const key = `${cell}/${Math.floor(u * 7)},${Math.floor(v * 7)}`;
+		const corner = corners.get(key) ?? at.length;
+		if (corner === at.length) {
+			corners.set(key, corner);
+			at.push(heap);
+			flat.push(u, v);
+			up.push(new T.Vector3());
+		}
+		up[corner].add(p.fromBufferAttribute(normal, i));
+		of.push(corner);
+	}
+	const index: number[] = [];
+	for (let i = 0; i < (from.index?.count ?? position.count); i += 3) {
+		const [a, b, c] = [0, 1, 2].map(
+			(k) => of[from.index?.getX(i + k) ?? i + k],
+		);
+		if (at[a] !== at[b] && at[b] !== at[c] && at[c] !== at[a])
+			index.push(a, b, c);
+	}
+	const list = (values: number[], size: number) =>
+		new T.Float32BufferAttribute(values, size);
+	const made = new T.BufferGeometry();
+	const places = at.flatMap(([x, y, z, n]) => [x / n, y / n, z / n]);
+	made.setAttribute("position", list(places, 3));
+	const sides = up.flatMap((v) => v.normalize().toArray());
+	made.setAttribute("normal", list(sides, 3));
+	made.setAttribute("uv", list(flat, 2));
+	made.setIndex(index);
+	return made;
+}
+
+/** Many copies of a scan. The near ones are drawn in full, the others from a
+ * coarse copy, and those smaller than a few pixels not at all. */
+export function crowd(
+	scene: T.Scene,
+	geometry: T.BufferGeometry,
+	material: T.Material,
+	cells = 14,
+) {
+	geometry.computeBoundingSphere();
+	const reach = geometry.boundingSphere!.radius;
+	const places: number[] = [],
+		shades: number[] = [];
+	const pair = (most: number) =>
+		[geometry, crude(geometry, cells)].map((shape) => {
+			const mesh = new T.InstancedMesh(shape, material, most);
+			mesh.setColorAt(0, new T.Color());
+			mesh.castShadow = mesh.receiveShadow = true;
+			// Copies come and go, so the box of the first ones would be wrong.
+			mesh.frustumCulled = false;
+			scene.add(mesh);
+			return mesh;
+		});
+	let meshes: T.InstancedMesh[] = [];
+	return {
+		/** Matrix of each copy, 16 numbers. */
+		places,
+		add(dummy: T.Object3D, shade = 1) {
+			dummy.updateMatrix();
+			places.push(...dummy.matrix.elements);
+			shades.push(shade);
+		},
+		look(eye: T.Vector3) {
+			if (!shades.length) return;
+			if (!meshes.length) meshes = pair(shades.length);
+			for (const mesh of meshes) mesh.count = 0;
+			for (let i = 0; i < shades.length; i++) {
+				const m = 16 * i;
+				const size =
+					2 * reach * Math.hypot(places[m], places[m + 1], places[m + 2]);
+				const far = Math.hypot(
+					places[m + 12] - eye.x,
+					places[m + 13] - eye.y,
+					places[m + 14] - eye.z,
+				);
+				if (far > 500 * size) continue;
+				const mesh = meshes[far > 9 * size ? 1 : 0];
+				const k = mesh.count++;
+				for (let j = 0; j < 16; j++)
+					mesh.instanceMatrix.array[16 * k + j] = places[m + j];
+				mesh.instanceColor!.array.fill(shades[i], 3 * k, 3 * k + 3);
+			}
+			for (const mesh of meshes) {
+				mesh.visible = mesh.count > 0;
+				mesh.instanceMatrix.needsUpdate = true;
+				mesh.instanceColor!.needsUpdate = true;
+			}
+		},
+	};
+}

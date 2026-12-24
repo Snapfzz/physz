@@ -116,7 +116,7 @@ function paint(seconds: number) {
 		(view === "close" ? 0.12 : 0.5);
 	if (y < least) camera.position.y = least;
 	land.uniforms.time.value = clock;
-	land.look(renderer, camera, controls.target);
+	land.look(renderer, camera, controls.target, Math.min(1, owed));
 	film.render(Math.round(clock * 60));
 }
 function frame(now: number) {
@@ -149,6 +149,34 @@ ui("dig").addEventListener("click", () => {
 	const { x, z } = controls.target;
 	act("dig", x, z, 3, 0.8);
 	land.take(forest, true);
+});
+/** A strong shove by one person, N s. */
+const SHOVE = 400;
+function push(stone: Float32Array | null) {
+	if (!stone) return;
+	const [x, , z, , kg] = stone;
+	const way = controls.target.clone().sub(camera.position).setY(0).normalize();
+	act("push", x, z, SHOVE * way.x, SHOVE * way.z);
+	say("stone", `${Math.round(kg).toLocaleString("en")} kg`);
+}
+ui("push").addEventListener("click", () => push(land.beside(controls.target)));
+let pressed = [0, 0];
+canvas.addEventListener("pointerdown", (e) => {
+	pressed = [e.clientX, e.clientY];
+});
+canvas.addEventListener("pointerup", (e) => {
+	// A drag turns the camera.
+	if (Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 4) return;
+	const box = canvas.getBoundingClientRect();
+	const way = new T.Vector3(
+		(2 * (e.clientX - box.left)) / box.width - 1,
+		1 - (2 * (e.clientY - box.top)) / box.height,
+		0.5,
+	)
+		.unproject(camera)
+		.sub(camera.position)
+		.normalize();
+	push(land.pick(camera.position, way));
 });
 function play(on: boolean) {
 	playing = on;
@@ -185,6 +213,6 @@ last = performance.now();
 // A check draws its own moments: open the page with #hold.
 if (location.hash === "#hold")
 	Object.assign(window, {
-		forestPage: { pass, paint, aim, camera, controls, scene },
+		forestPage: { pass, paint, aim, camera, controls, scene, land, act },
 	});
 else requestAnimationFrame(frame);

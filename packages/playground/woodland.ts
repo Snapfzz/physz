@@ -29,9 +29,9 @@ import {
 	scanned,
 } from "./surfaces.ts";
 
-// Draws the forest that PhysZ publishes: its ground, its water and its boulders.
-// Trees, ferns, dead wood, pebbles, ripples and foam are drawn on top. The core
-// does not know them yet, and nothing here writes to it.
+// Draws the forest that PhysZ publishes: its ground, water, soil in the water, stones
+// and trees. Ferns, dead wood, pebbles, ripples, foam and the trees beyond the edge
+// are drawn on top. The core does not know those, and nothing here writes to it.
 
 /** Read a map of cells as a smooth surface: a cubic B-spline over the cells. */
 const landGlsl = /* glsl */ `
@@ -50,7 +50,9 @@ const rain = {
 	lifeS: 1.2,
 };
 const streamGlsl = /* glsl */ `
-uniform sampler2D waves,rings;uniform float rain,silt;
+uniform sampler2D waves,rings;uniform float rain;
+/** Soil in the water, kg/m³. */
+float silt;
 // Each layer lies at its own angle and starts elsewhere on every beat, so the
 // tile never lines up with itself. Two fading copies keep one steepness.
 vec4 drift(vec2 p,vec2 v,float wide,float beat){
@@ -85,9 +87,9 @@ return vec3(s+pelted(p,v),foam);}
 vec3 steep(vec3 c,float depth,vec3 w,float sun){
 if(depth<=0.)return c;
 float path=depth*(1.2+1./max(.4,normalize(cameraPosition-w).y));
-// Runoff brings soil, which hides the bed and throws brown light back.
-vec3 t=exp(-path*(vec3(.52,.78,1.15)+silt*vec3(3.,4.,5.5)));
-return c*t+mix(vec3(.022,.016,.008),vec3(.2,.165,.115),silt)*(.35+.65*sun)*(1.-t);}
+// Soil hides the bed and throws brown light back.
+vec3 t=exp(-path*(vec3(.52,.78,1.15)+silt*vec3(20.,27.,37.)));
+return c*t+mix(vec3(.022,.016,.008),vec3(.2,.165,.115),silt/(silt+.04))*(.35+.65*sun)*(1.-t);}
 `;
 
 /** A sheet of rings that repeats. Every drop starts a short train of waves near
@@ -308,7 +310,6 @@ export function woodland(
 		sunlit: { value: 1 },
 		waves: { value: ripples(random(9)) },
 		rings: { value: sheet.texture },
-		silt: { value: 0 },
 	};
 	const pond = new FullScreenQuad(
 		new T.ShaderMaterial({
@@ -400,17 +401,17 @@ w=pow(w*(.35+min(1.,2.2*dot(one,vec3(.33)))),3.);c+=w*one;d+=w*e;sum+=w;}`,
 				],
 				[
 					"map_fragment",
-					`vec4 run=smoothly(live,at.xz);
-depth=brim-at.y;
+					`vec4 run=smoothly(live,at.xz),land=smoothly(still,at.xz);
+silt=max(0.,run.w);depth=brim-at.y;
 film=vec3(0.);vec2 p=at.xz;
-if(depth>0.){film=stream(at.xz,run.yz,smoothly(still,at.xz).z);
+if(depth>0.){film=stream(at.xz,run.yz,max(0.,land.z));
 // The surface bends the view of the bed.
 p+=film.xy*min(depth,.8)*.3;}
 float wander=mottles(p*.9+3.),fine=mottles(p*5.+8.);
 float stony=smoothstep(.5,.16,shore+.5*(wander-.5)+.2*(fine-.5));
-float steepness=1.-normalize(upward).y;
-float mossy=(1.-stony)*smoothstep(.5,.62,.55*mottles(p*.33+11.)+.3*wander+.15*fine+.22*exp(-shore*shore/3.)-.5*steepness);
-float bare_=(1.-stony)*(1.-mossy)*smoothstep(.12,.32,steepness+.2*(fine-.5));
+float steepness=1.-normalize(upward).y,raw=smoothstep(.15,.7,-land.z+.3*(fine-.5));stony*=1.-raw;
+float mossy=(1.-stony)*smoothstep(.5,.62,.55*mottles(p*.33+11.)+.3*wander+.15*fine+.22*exp(-shore*shore/3.)-.5*steepness)*(1.-raw);
+float bare_=(1.-stony)*(1.-mossy)*max(raw,smoothstep(.12,.32,steepness+.2*(fine-.5)));
 vec3 c=vec3(0.),d=vec3(0.);float total=0.;
 take(litterC,litterD,p/2.1,(1.-stony)*(1.-mossy)*(1.-bare_),c,d,total);
 take(mossC,mossD,p/2.,mossy,c,d,total);
@@ -421,7 +422,7 @@ c/=max(total,1e-5);landD=d/max(total,1e-5);
 c*=mix(vec3(1.),vec3(.62,.47,.36)*mix(.75,1.3,fine),(1.-mossy)*(1.-stony));c*=mix(vec3(1.),vec3(.36,.47,.25),mossy);
 c*=mix(vec3(1.),vec3(.66,.56,.45),stony);
 c*=mix(.72,1.12,mottles(p*.21+5.));
-damp=max(smoothstep(.62,.97,run.w),smoothstep(.16,.0,at.y-brim-.05*fine));
+damp=max(smoothstep(.62,.97,land.w),smoothstep(.16,.0,at.y-brim-.05*fine));
 c*=mix(1.,.42,damp);
 diffuseColor.rgb=c;`,
 				],
@@ -468,7 +469,8 @@ outgoingLight=steep(outgoingLight,depth,at,sunlit);
 			[
 				"roughnessmap_fragment",
 				`@
-float below=texture2D(live,at.xz/extent.xy).x+plain(at.z)-at.y;
+vec4 flood=texture2D(live,at.xz/extent.xy);silt=max(0.,flood.w);
+float below=flood.x+plain(at.z)-at.y;
 vec3 lie=inverseTransformDirection(normalize(vNormal),viewMatrix);
 float grown=${green.toFixed(2)}*smoothstep(.35,.8,lie.y+.9*(mottles(at.xz*2.3+at.y)-.5)+.5*(mottles(at.xz*11.)-.5))*smoothstep(-.02,-.25,below);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.062,.016)*(.3+1.2*mottles(at.xz*31.+at.y*17.)),grown);
@@ -753,6 +755,37 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 		lay("branch", ...beside(2 + 24 * rand()), 0.5 + 0.9 * rand(), 0.01);
 
 	// Wood: scanned firs as pictures, with a solid trunk where one can walk up to it.
+	/** Of each tree: foot, height, width, lean, way and hold. */
+	let grown = read("trees"),
+		stood = grown;
+	let stems: T.InstancedMesh;
+	let stand: ReturnType<typeof conifers>["stand"];
+	const spin: number[] = [];
+	const upright = new T.Vector3(0, 1, 0);
+	/** Put the trees that `which` names where they are at a `part` of the last tick. */
+	const plant = (part: number, which: (k: number) => boolean) => {
+		for (let i = 0, k = 0; k < grown.length; i++, k += 10) {
+			if (!which(k)) continue;
+			const mix = (j: number) =>
+				T.MathUtils.lerp(stood[k + j], grown[k + j], part);
+			const [x, z, tall, width] = [0, 2, 3, 4].map((j) => grown[k + j]);
+			near
+				.set(mix(5) * grown[k + 7], mix(6), mix(5) * grown[k + 8])
+				.normalize();
+			const foot = grown[k + 9] ? height(x, z) - 0.1 : mix(1);
+			stand(i, foot, tall, near);
+			dummy.position.set(x, foot, z);
+			dummy.quaternion
+				.setFromUnitVectors(upright, near)
+				.multiply(turned.setFromAxisAngle(upright, spin[i]));
+			dummy.scale.set(width / 0.4, tall / 20, width / 0.4);
+			dummy.updateMatrix();
+			stems.setMatrixAt(i, dummy.matrix);
+		}
+		stems.instanceMatrix.needsUpdate = true;
+	};
+	const falls = (k: number) =>
+		grown[k + 5] !== stood[k + 5] || grown[k + 1] !== stood[k + 1];
 	{
 		const spots: Spot[] = [];
 		const grid = new Map<string, [number, number][]>();
@@ -791,9 +824,24 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 				"float up=local.y;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.018),.75*smoothstep(2.6,.2,up+1.5*mottles(at.xz*5.+at.y*2.)));",
 			),
 		);
+		// The trees that the forest knows come first, each as tall as it says.
+		for (let k = 0; k < grown.length; k += 10) {
+			const [x, , z, tall, width] = grown.subarray(k, k + 5);
+			crowded(x, z, 0);
+			const list = tall < 10 ? saplings : firs;
+			const cell = list[Math.floor(rand() * list.length)];
+			spots.push([x, z, cell, tall / cell[4]]);
+			// The breast of the trunk below is 0.4 m wide.
+			dummy.position.set(x, 0, z);
+			dummy.scale.set(width / 0.4, tall / 20, width / 0.4);
+			spin.push(6.283 * rand());
+			trunks.add(dummy, 0.6 + 0.5 * rand());
+		}
+		// Others stand beyond its edge.
 		for (let i = 0; i < 60000 && spots.length < 7000; i++) {
 			const x = rand() * (wide + 160) - 80,
 				z = rand() * (long + 200) - 120;
+			if (x > 0 && x < wide && z > 0 && z < long) continue;
 			const off = Math.abs(x - along(middle, z));
 			if (off < 6.5 || above(x, z) < 0.5) continue;
 			if (off < 11 && rand() < 0.5) continue;
@@ -802,16 +850,18 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 			const size = young ? 0.15 + 0.5 * rand() : 0.95 + 0.55 * rand();
 			const list = young ? saplings : firs;
 			spots.push([x, z, list[Math.floor(rand() * list.length)], size]);
-			if (young || off > 60) continue;
-			dummy.position.set(x, height(x, z) - 0.25, z);
-			dummy.rotation.set(0.03 * (rand() - 0.5), 6.283 * rand(), 0);
-			dummy.scale.setScalar(size * (0.65 + 0.4 * rand()));
-			trunks.add(dummy, 0.6 + 0.5 * rand());
 		}
-		scene.add(
-			conifers(scans.conifers, { time: uniforms.time }, spots, height, rand),
+		const pictures = conifers(
+			scans.conifers,
+			{ time: uniforms.time },
+			spots,
+			height,
+			rand,
 		);
-		const near = trunks.build();
+		scene.add(pictures.mesh);
+		stems = trunks.build();
+		stand = pictures.stand;
+		plant(1, () => true);
 		// Leaves high up let the sun through in flecks. Only their shadow is drawn.
 		const roof = new T.PlaneGeometry(wide + 160, long + 200, 90, 90)
 			.rotateX(-Math.PI / 2)
@@ -842,7 +892,7 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 			],
 		);
 		scene.add(leaves);
-		solid.push(near, leaves);
+		solid.push(stems, leaves);
 	}
 
 	// Water. The mirror lies in the slope of the valley, so one plane serves the river.
@@ -891,7 +941,7 @@ void main(){
 vec2 p=worldPosition.xz;vec4 run=smoothly(live,p);
 if(over<-.3)discard;
 vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
-vec3 film=stream(p,run.yz,smoothly(still,p).z);
+vec3 film=stream(p,run.yz,max(0.,smoothly(still,p).z));
 vec2 slope=film.xy;
 vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
 float facing=max(dot(n,view),.0);
@@ -936,31 +986,45 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	const jets = spikes(uniforms, heightGlsl);
 	scene.add(drops.group, jets);
 	const target = new T.Vector3();
-	/** What stands on the ground sinks or rises with it. */
+	/** What stands on the ground sinks or rises with it, where it changed. */
 	const follow = (was: Float32Array) => {
 		const now = bed;
+		const moved = new Uint8Array(n);
+		for (let i = 2 * columns + 2; i < n - 2 * columns - 2; i++)
+			if (was[i] !== now[i])
+				for (let a = -2; a < 3; a++)
+					for (let b = -2; b < 3; b++) moved[i + a * columns + b] = 1;
+		const there = (x: number, z: number) =>
+			moved[Math.floor(z / cellM) * columns + Math.floor(x / cellM)];
 		const sink = (to: { length: number; [at: number]: number }) => {
+			let any = false;
 			for (let i = 0; i < to.length; i += 16) {
 				const [x, z] = [to[i + 12]!, to[i + 14]!];
+				if (!there(x, z)) continue;
+				any = true;
 				const after = height(x, z);
 				bed = was;
 				to[i + 13]! += after - height(x, z);
 				bed = now;
 			}
+			return any;
 		};
-		for (const { places } of crowds) sink(places);
-		for (const mesh of [
-			solid[0] as T.InstancedMesh,
-			...small.map((s) => s.mesh),
-		]) {
-			sink(mesh.instanceMatrix.array);
-			mesh.instanceMatrix.needsUpdate = true;
-		}
+		for (const { places } of crowds) if (sink(places)) sorted.x = 1e9;
+		for (const { mesh } of small)
+			if (sink(mesh.instanceMatrix.array))
+				mesh.instanceMatrix.needsUpdate = true;
+		plant(1, (k) => there(grown[k], grown[k + 2]) > 0);
 	};
+	/** The ground as the page last drew it, and as it was in the beginning. */
+	let drawn = bed;
+	const first = bed;
 	/** Where the copies were last sorted by their distance. */
 	const sorted = new T.Vector3(1e9, 0, 0);
 	let shown = -1,
-		stale = 0;
+		stale = 9,
+		laid = 0,
+		rolls = false,
+		standing = grown.length / 10;
 	return {
 		uniforms,
 		key,
@@ -994,6 +1058,20 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			for (let i = 9; i < lies.length; i += 9) if (far(i) < far(best)) best = i;
 			return lies.slice(best, best + 9);
 		},
+		/** Place of the standing grown tree nearest to a place, if one is near. */
+		tree(at: T.Vector3) {
+			const far = (k: number) =>
+				Math.hypot(grown[k] - at.x, grown[k + 2] - at.z);
+			let best = -1;
+			for (let k = 0; k < grown.length; k += 10)
+				if (
+					grown[k + 9] &&
+					grown[k + 3] > 10 &&
+					(best < 0 || far(k) < far(best))
+				)
+					best = k;
+			return best < 0 || far(best) > 25 ? null : [grown[best], grown[best + 2]];
+		},
 		river: (z: number) => [along(middle, z), along(risen, z)] as const,
 		/** Take what the forest publishes at this tick. */
 		take(forest: Forest, dug = false) {
@@ -1002,32 +1080,52 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				lies = forest.field("stones")!;
 				raised = forest.field("bed")!;
 				if (lain.length !== lies.length) lain = lies;
-				stale++;
+				rolls = true;
 			}
-			// The wakes follow the stones twice a second.
-			if (dug || !still.version || stale > 4) {
+			const upright = forest.read("treesStanding")!;
+			if (dug || forest.read("treesFalling") || upright !== standing) {
+				// Once more after the last one came to lie.
+				standing = forest.read("treesFalling") ? -1 : upright;
+				stood = grown;
+				grown = forest.field("trees")!;
+			} else if (stood !== grown) {
+				plant(1, falls);
+				stood = grown;
+			}
+			if (dug) stood = grown;
+			const flow = forest.field("flow")!;
+			// The ground follows at most twice a second, and without stones under way
+			// only every two seconds of the forest.
+			const now = forest.read("time")!;
+			if (dug || !still.version || (++stale > 4 && (rolls || now > laid + 2))) {
 				stale = 0;
+				rolls = false;
+				laid = now;
 				wakes();
-				const was = bed;
 				bed = forest.field("ground")!;
-				if (dug) {
-					follow(was);
-					sorted.x = 1e9;
+				if (bed.some((v, i) => Math.abs(v - drawn[i]) > 0.02)) {
+					follow(drawn);
+					drawn = bed;
 				}
+				if (dug) plant(1, () => true);
 				const cellsOf = new Float32Array(4 * n);
 				for (let i = 0; i < n; i++) {
 					const z = (Math.floor(i / columns) + 0.5) * cellM;
 					cellsOf.set(
-						[bed[i] - plane(z), bed[i] - along(level, z), stir[i], 0],
+						[
+							bed[i] - plane(z),
+							bed[i] - along(level, z),
+							// Below zero where soil came or went, so moss and litter are gone.
+							stir[i] || -Math.min(1, Math.abs(bed[i] - first[i]) * 8),
+							flow[4 * i + 3],
+						],
 						4 * i,
 					);
 				}
 				still.image.data = half(cellsOf);
 				still.needsUpdate = true;
 			}
-			uniforms.silt.value =
-				forest.read("runoff")! / forest.read("inflow")! || 0;
-			const flow = forest.field("flow")!;
+			const cloud = forest.field("silt")!;
 			// The surface goes on for three cells under dry ground, so the banks cut it.
 			const dry = -1e3;
 			for (let i = 0; i < n; i++) {
@@ -1037,17 +1135,22 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				surface[i] = h > 0.015 && h > stone ? raised[i] + h : dry;
 			}
 			for (let turn = 0; turn < 3; turn++) {
-				const last = surface.slice();
+				const last = surface.slice(),
+					thick = cloud.slice();
 				for (let i = columns + 1; i < n - columns - 1; i++) {
 					if (last[i] !== dry) continue;
 					let sum = 0,
+						mud = 0,
 						count = 0;
 					for (const j of [i - 1, i + 1, i - columns, i + columns])
 						if (last[j] !== dry) {
 							sum += last[j];
+							mud += thick[j];
 							count++;
 						}
-					if (count) surface[i] = sum / count;
+					if (!count) continue;
+					surface[i] = sum / count;
+					cloud[i] = mud / count;
 				}
 			}
 			for (let r = 0; r < rows; r++) {
@@ -1063,7 +1166,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				const slow = Math.min(1, flow[4 * i] / 0.12);
 				out[4 * i + 1] = slow * flow[4 * i + 1];
 				out[4 * i + 2] = slow * flow[4 * i + 2];
-				out[4 * i + 3] = flow[4 * i + 3];
+				out[4 * i + 3] = cloud[i];
 			}
 			live.image.data = half(out);
 			live.needsUpdate = true;
@@ -1090,6 +1193,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		) {
 			// Near things are drawn in full, so sort them when the camera has moved.
 			const moved = settle(part);
+			if (grown !== stood) plant(part, falls);
 			const walked = camera.position.distanceTo(sorted) > 0.3;
 			if (walked) sorted.copy(camera.position);
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);

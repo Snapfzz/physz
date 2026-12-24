@@ -42,6 +42,10 @@ export function instances(
 	};
 }
 
+/** Pictures of a tree that lies, and most trees that lie at once in full. */
+const LYING = 7,
+	MOST = 60;
+
 // Billboards that carry the scanned tree's colour, normals and outline.
 export function conifers(
 	atlas: Loaded,
@@ -60,15 +64,20 @@ export function conifers(
 	const turned: [string, string][] = [
 		[
 			"common",
-			"@\nattribute vec4 cell,habit;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward;varying vec3 at;varying float rise;",
+			"@\nattribute vec4 cell,habit;attribute vec4 stem;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;",
 		],
 		[
 			"begin_vertex",
 			`vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
-toward=isOrthographic?vec3(viewMatrix[0][2],0.,viewMatrix[2][2]):vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z);
-toward=normalize(toward);
-vec3 transformed=vec3(toward.z,0.,-toward.x)*position.x+vec3(0.,position.y,0.);
-part=cell;grown=habit;spot=uv;rise=position.y*length(instanceMatrix[1].xyz);`,
+// The picture turns about its stem, which leans when the tree falls.
+vec2 size_=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));axis=stem.xyz;lies=step(.01,stem.w);
+toward=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):cameraPosition-root;
+toward=normalize(toward-axis*dot(toward,axis));
+// A tree that lies would look flat, so it is several pictures that stay put.
+if(stem.w>0.){vec3 level=normalize(cross(axis,vec3(0.,1.,0.))),stay=cos(stem.w)*level+sin(stem.w)*cross(axis,level);
+toward=stay*(dot(stay,toward)<0.?-1.:1.);}
+vec3 transformed=(cross(axis,toward)*position.x*size_.x+axis*position.y*size_.y)/vec3(size_,1.);
+part=cell;grown=habit;spot=uv;rise=position.y*size_.y;`,
 		],
 		place[1],
 	];
@@ -84,13 +93,14 @@ vec2 twig=vec2(side*9.,up*26.)+grown.w*13.;
 cover-=grown.z*smoothstep(.05,.16,abs(side))*smoothstep(.42,.75,.65*mottle(twig)+.35*mottle(twig*3.1));
 cover*=step(abs(side),.5);`;
 	const pars =
-		"@\nuniform sampler2D crown,outline;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward;varying vec3 at;varying float rise;" +
+		"@\nuniform sampler2D crown,outline;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;" +
 		noise;
 	const material = extend(
 		new T.MeshStandardMaterial({
 			roughness: 0.85,
 			alphaTest: 0.5,
 			alphaToCoverage: true,
+			side: T.DoubleSide,
 			shadowSide: T.DoubleSide,
 		}),
 		"conifer",
@@ -104,7 +114,7 @@ cover*=step(abs(side),.5);`;
 					`
 // A blurred outline tells how deep a needle lies in the crown and in the wood.
 float deep=smoothstep(.25,.95,textureLod(outline,leaf,5.5).b),low=1.-smoothstep(1.,9.,rise);
-diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.42,max(deep,.75*low));diffuseColor.a=cover;`,
+diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.42,max(deep,.75*low));diffuseColor.rgb*=mix(vec3(1.),vec3(.8,.72,.5),lies);diffuseColor.a=cover;`,
 			],
 			[
 				// Far away the filtered outline tells the share of the pixel it covers.
@@ -114,7 +124,9 @@ diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.42,max(de
 			[
 				"normal_fragment_maps",
 				`vec2 m=pack.xy*2.-1.;vec3 face=normalize(toward);
-vec3 bent=vec3(face.z,0.,-face.x)*m.x+vec3(0.,m.y,0.)+face*sqrt(max(.04,1.-dot(m,m)));
+vec3 bent=cross(axis,face)*m.x+axis*m.y+face*sqrt(max(.04,1.-dot(m,m)));
+// The pictures of a tree that lies share the light of one round crown.
+bent=mix(bent,cross(axis,face)*(spot.x-.5)*3.+axis*m.y*.4+vec3(0.,.5,0.),lies);
 normal=normalize((viewMatrix*vec4(normalize(bent),0.)).xyz);`,
 			],
 			[
@@ -139,15 +151,21 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 			["map_fragment", cut + "\ndiffuseColor.a=cover;"],
 		],
 	);
-	const dummy = new T.Object3D();
+	const dummy = new T.Object3D(),
+		tint = new T.Color();
 	const mesh = new T.InstancedMesh(
 		new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
 		material,
-		spots.length,
+		spots.length + (LYING - 1) * MOST,
 	);
-	const cells = new Float32Array(spots.length * 4),
-		habits = new Float32Array(spots.length * 4);
+	const cells = new Float32Array(mesh.count * 4),
+		habits = new Float32Array(mesh.count * 4),
+		stems = new Float32Array(mesh.count * 4);
+	/** First of the further pictures of each tree that lies. */
+	const lying = new Map<number, number>();
+	mesh.count = spots.length;
 	for (const [i, [x, z, cell, scale]] of spots.entries()) {
+		stems[4 * i + 1] = 1;
 		const [u, v, w, h, metres] = cell;
 		dummy.position.set(x, height(x, z) - 0.1 * scale, z);
 		dummy.rotation.set(0, 0, 0);
@@ -181,10 +199,47 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		"habit",
 		new T.InstancedBufferAttribute(habits, 4),
 	);
+	const stem = new T.InstancedBufferAttribute(stems, 4);
+	mesh.geometry.setAttribute("stem", stem);
 	mesh.customDepthMaterial = depth;
 	mesh.castShadow = mesh.receiveShadow = true;
 	mesh.frustumCulled = false;
-	return mesh;
+	return {
+		mesh,
+		/** Put the foot of a tree of this length at a height and its stem along a way. */
+		stand(i: number, foot: number, tall: number, along: T.Vector3) {
+			const to = mesh.instanceMatrix.array;
+			to[16 * i + 5] = tall;
+			to[16 * i + 13] = foot;
+			const leans = along.y < 0.985;
+			stems.set([...along.toArray(), leans ? 0.4 : 0], 4 * i);
+			if (leans && !lying.has(i) && lying.size < MOST) {
+				lying.set(i, mesh.count);
+				for (let k = 1; k < LYING; k++, mesh.count++) {
+					mesh.setColorAt(
+						mesh.count,
+						tint.fromArray(mesh.instanceColor!.array, 3 * i),
+					);
+					for (const row of [cells, habits])
+						row.copyWithin(4 * mesh.count, 4 * i, 4 * i + 4);
+					habits[4 * mesh.count + 3] += k;
+				}
+				mesh.instanceColor!.needsUpdate = true;
+				for (const name of ["cell", "habit"])
+					mesh.geometry.attributes[name].needsUpdate = true;
+			}
+			const more = lying.get(i);
+			if (more !== undefined)
+				for (let k = 1, j = more; k < LYING; k++, j++) {
+					to.copyWithin(16 * j, 16 * i, 16 * i + 16);
+					// Upright again after a reset, they hide in the first one.
+					if (!leans) to.fill(0, 16 * j, 16 * j + 12);
+					stems.set([...along.toArray(), 0.4 + (k * Math.PI) / LYING], 4 * j);
+				}
+			mesh.instanceMatrix.needsUpdate = true;
+			stem.needsUpdate = true;
+		},
+	};
 }
 
 // Scanned grass clumps, lightest first.

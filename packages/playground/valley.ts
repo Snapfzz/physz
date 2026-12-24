@@ -642,7 +642,7 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			plant(x, z, saplings, 0.07 + 0.36 * rand() ** 2);
 			placed++;
 		}
-		const mesh = conifers(scans.conifers, shared, spots, height, rand);
+		const { mesh } = conifers(scans.conifers, shared, spots, height, rand);
 		// The wood across the lake never shades the camp: leave it out of that map.
 		const { count } = mesh;
 		mesh.onBeforeShadow = (_, __, ___, lamp) => {

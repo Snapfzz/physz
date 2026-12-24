@@ -160,6 +160,14 @@ function push(stone: Float32Array | null) {
 	say("stone", `${Math.round(kg).toLocaleString("en")} kg`);
 }
 ui("push").addEventListener("click", () => push(land.beside(controls.target)));
+ui("fell").addEventListener("click", () => {
+	const at = land.tree(controls.target);
+	if (!at) return;
+	// It falls over the place that the camera looks at.
+	const [east, south] = [controls.target.x - at[0], controls.target.z - at[1]];
+	act("fell", ...at, east || 1, south);
+	land.take(forest, true);
+});
 let pressed = [0, 0];
 canvas.addEventListener("pointerdown", (e) => {
 	pressed = [e.clientX, e.clientY];

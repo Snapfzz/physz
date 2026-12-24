@@ -663,7 +663,7 @@ export const pages: Page[] = [
 		note: "Ground, rain and a river from one file",
 		title: "Forest with a river, ground water and rain",
 		description:
-			"Walk up a forest river that PhysZ solves in your browser. Let it rain, raise the river dig a pond that the ground water fills, or push a stone.",
+			"Walk up a forest river that PhysZ solves in your browser. Let it rain, raise the river, dig under a tree or push a stone.",
 		canvas: "Forest river",
 		sources: ["forest.ts", "woodland.ts"],
 		header: (
@@ -713,6 +713,7 @@ export const pages: Page[] = [
 					</Act>
 					<Act id="dig">Dig here</Act>
 					<Act id="push">Push a stone</Act>
+					<Act id="fell">Fell a tree</Act>
 					<Act id="reset">Reset</Act>
 				</div>
 				<div className="dials">
@@ -755,15 +756,21 @@ export const pages: Page[] = [
 						Every stone wider than 16 cm has a weight. Click one to push it, dig
 						under it, or raise the river until the flood rolls it away.
 					</p>
+					<p>
+						Fast water cuts the banks, and soil that stands too steep slides.
+						Trees hold the soil with their roots, slow the river, catch the
+						first rain and fall when their ground is gone.
+					</p>
 				</Part>
 				<Part name="Good to know">
 					<List
 						items={[
-							"Trees, ferns, dead wood, pebbles below 16 cm, ripples and foam are drawn. The simulation does not know them yet.",
+							"Ferns, dead wood, pebbles below 16 cm, ripples, foam and the trees outside the square are drawn. The simulation does not know them.",
+							"A falling tree is a stiff rod. It does not break, float or push its neighbours, and wind does not move it.",
 							"The simulation moves each stone as a ball of its weight. Its drawn shape is a scan and does not change how it rolls.",
 							"The simulation has one depth and one speed per square metre.",
 							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
-							"The rings of the drops and the brown of the flood are drawn. The flood carries no solved soil.",
+							"The rings of the drops are drawn. The flood is brown where it carries soil. How easily banks give way is set so that a flood changes them within an hour. Most real banks hold longer.",
 							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
 							"The sun does not warm or dry the forest yet.",
 						]}

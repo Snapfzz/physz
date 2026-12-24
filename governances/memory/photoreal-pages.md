@@ -173,3 +173,10 @@ the grass over. Give each file sent for review its own name.
 - Sunlight that waves gather on the bed belongs to the direct light only, and to
   waves of a hand or more. Over all light and at 1 cm it drew an even black
   scribble that hid the stones, also in the shade.
+
+## 2026-12-24 · Rain that changed nothing
+
+- Rings kept inside their own cell never cross. Add the trains of all drops within
+  reach, once per frame, into a small sheet that repeats, and let shaders read it.
+- Run a storm for an hour at 1 m before calling rain done. A test of 15 minutes, or at
+  4 m, missed a river that jumped to a puddle and a cost that grew sixfold.

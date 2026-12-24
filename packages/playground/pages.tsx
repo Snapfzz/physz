@@ -745,12 +745,18 @@ export const pages: Page[] = [
 						solves the water that runs over the ground, soaks in and flows to
 						the river below it. The rest is drawn.
 					</p>
+					<p>
+						Rain on the hills upstream swells the river within minutes. Set the
+						pace to ten times faster to watch it rise.
+					</p>
 				</Part>
 				<Part name="Good to know">
 					<List
 						items={[
 							"Trees, ferns, dead wood, pebbles, ripples and foam are drawn. The simulation does not know them yet.",
 							"The simulation has one depth and one speed per square metre.",
+							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
+							"The rings of the drops and the brown of the flood are drawn. The flood carries no solved soil.",
 							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
 							"The sun does not warm or dry the forest yet.",
 						]}

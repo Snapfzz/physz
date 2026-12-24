@@ -2,6 +2,7 @@ import type { Forest } from "@snapfzz/physz/forest.js";
 import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
+import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import {
 	conifers,
@@ -41,8 +42,14 @@ vec2 s=a+b,t=c+d,u=(p-.5+b/s)/n,v=(p+1.5+d/t)/n;
 return (texture2D(map,u)*s.x+texture2D(map,vec2(v.x,u.y))*t.x)*s.y+(texture2D(map,vec2(u.x,v.y))*s.x+texture2D(map,v)*t.x)*t.y;}
 `;
 /** Ripples that the current carries along, and foam where it breaks. */
+const rain = {
+	/** Side of the sheet of rings, m, and drops along it in one life. */
+	tile: 2.4,
+	drops: 20,
+	lifeS: 1.2,
+};
 const streamGlsl = /* glsl */ `
-uniform sampler2D waves;uniform float rain;
+uniform sampler2D waves,rings;uniform float rain,silt;
 // Each layer lies at its own angle and starts elsewhere on every beat, so the
 // tile never lines up with itself. Two fading copies keep one steepness.
 vec4 drift(vec2 p,vec2 v,float wide,float beat){
@@ -51,15 +58,18 @@ vec3 x=texture2D(waves,r*(p-v*(fract(a)-.5)*beat)/wide+fract(floor(a)*vec2(.754,
 vec3 y=texture2D(waves,r*(p-v*(fract(b)-.5)*beat)/wide+fract(floor(b)*vec2(.569,.754)+.37)).xyz;
 x=mix(x,y,w)/sqrt(w*w+(1.-w)*(1.-w));return vec4(x.xy*r,x.z,0.);}
 vec2 carried(vec2 p,vec2 v,float wide,float beat){return drift(p,v,wide,beat).xy;}
-// Rings of drops on water: one drop per square of 12 cm and beat.
-vec2 pelted(vec2 p){
-vec2 sum=vec2(0.);if(rain<=0.)return sum;
-for(int k=0;k<3;k++){vec2 q=p/.12+float(k)*17.3,i=floor(q);float t=time*1.7+hash(i+float(k)*3.1);
-vec2 o=vec2(hash(i+floor(t)),hash(i-floor(t)+9.))*.5+.25,d=fract(q)-o;float r=length(d),age=fract(t);
-if(hash(i+floor(t)*1.7+5.)>rain)continue;
-sum+=d/max(r,.01)*sin((r-age*.45)*60.)*exp(-pow((r-age*.45)*16.,2.))*(1.-age)*.55;}
-return sum;}
+// Rings of drops ride with the water. Two sheets of them cross. The third number
+// is the spray where a drop has just landed.
+vec3 pelted(vec2 p,vec2 v){
+if(rain<=0.)return vec3(0.);
+float a=time/2.4,b=a+.5,w=abs(2.*fract(a)-1.);mat2 r=mat2(.8,.6,-.6,.8);vec3 sum=vec3(0.);
+for(int k=0;k<2;k++){float c=k==0?a:b,part=k==0?1.-w:w;
+vec2 q=p-v*(fract(c)-.5)*2.4+fract(floor(c)*vec2(.754,.569)+float(k)*.31)*${rain.tile.toFixed(1)};
+vec3 x=texture2D(rings,q/${rain.tile.toFixed(1)}).xyz,y=texture2D(rings,r*q/${(rain.tile * 1.17).toFixed(3)}+.4).xyz;
+sum+=part*vec3(x.xy+y.xy*r,x.z+y.z);}
+return sum/sqrt(w*w+(1.-w)*(1.-w));}
 // Slope of the surface and share of foam.
+float spray;
 vec3 stream(vec2 p,vec2 v,float stir){
 float speed=length(v),haste=smoothstep(.1,1.5,speed);
 // Smooth tongues lie between rough patches. Both stay where the bed makes them.
@@ -72,14 +82,34 @@ vec2 s=(carried(p,v,3.7,1.9)*(.012+.09*haste)+carried(p,v,1.3,1.1)*(.01+.12*hast
 float broken=.7*stir*smoothstep(.3,1.1,speed)+.6*smoothstep(1.3,2.4,speed);
 float froth=.6*drift(p,v,1.7,1.3).z+.5*drift(p,v,.6,.7).z;
 float foam=broken<.02?0.:smoothstep(2.1-1.6*broken,3.9-1.6*broken,froth);
-return vec3(s+pelted(p),foam);}
+vec3 drops=pelted(p,v);spray=drops.z;
+return vec3(s+drops.xy,foam);}
 // Light under a stream that runs off leaf litter: tannin takes the blue first.
 vec3 steep(vec3 c,float depth,vec3 w,float sun){
 if(depth<=0.)return c;
 float path=depth*(1.2+1./max(.4,normalize(cameraPosition-w).y));
-vec3 t=exp(-path*vec3(.52,.78,1.15));
-return c*t+vec3(.022,.016,.008)*(.35+.65*sun)*(1.-t);}
+// Runoff brings soil, which hides the bed and throws brown light back.
+vec3 t=exp(-path*(vec3(.52,.78,1.15)+silt*vec3(3.,4.,5.5)));
+return c*t+mix(vec3(.022,.016,.008),vec3(.11,.078,.046),silt)*(.35+.65*sun)*(1.-t);}
 `;
+
+/** A sheet of rings that repeats. Every drop starts a short train of waves near
+ * 3 cm, the length that Craeye et al. (1999) measured. Its crests move at 0.25 m/s and
+ * the train at 0.18 m/s, as gravity and surface tension give. Trains add up. */
+const ringsGlsl = /* glsl */ `
+uniform float time,rain;varying vec2 at;${noiseCode}
+void main(){
+const float side=${(rain.tile / rain.drops).toFixed(3)},count=${rain.drops.toFixed(1)},life=${rain.lifeS.toFixed(1)};
+vec2 p=at*count,own=floor(p);vec3 sum=vec3(0.);
+for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
+vec2 c=own+vec2(i,j),id=mod(c,count);float t=time/life+hash(id+3.7),beat=mod(floor(t),997.);
+if(hash(id+beat*1.31+41.)>rain)continue;
+vec2 d=(p-c-vec2(hash(id+beat*.73),hash(id.yx+beat*.91+17.)))*side;
+float r=max(length(d),1e-4),age=fract(t)*life,wide=.014+.045*age;
+float train=(r-.184*age)/wide,big=.5+.9*hash(id-beat*.37+7.);
+sum.xy+=d/r*cos(200.*r-50.4*age)*exp(-train*train-age/.5)*big*.42*sqrt(.02/max(r,.02))*smoothstep(0.,.006,r)*smoothstep(.24,.17,r);
+sum.z+=exp(-r*r/3e-5)*smoothstep(.09,.02,age)*big;}
+gl_FragColor=vec4(sum,1.);}`;
 
 export async function gather(renderer: T.WebGLRenderer) {
 	const [scans, day, light, rocks, woods, grass, blades] = await Promise.all([
@@ -256,6 +286,15 @@ export function woodland(
 		live = map();
 	const stir = new Float32Array(n);
 	const surface = new Float32Array(n);
+	const sheet = new T.WebGLRenderTarget(512, 512, {
+		type: T.HalfFloatType,
+		wrapS: T.RepeatWrapping,
+		wrapT: T.RepeatWrapping,
+		generateMipmaps: true,
+		minFilter: T.LinearMipmapLinearFilter,
+		anisotropy: 8,
+		depthBuffer: false,
+	});
 	const uniforms = {
 		still: { value: still },
 		live: { value: live },
@@ -266,7 +305,17 @@ export function woodland(
 		rain: { value: 0 },
 		sunlit: { value: 1 },
 		waves: { value: ripples(random(9)) },
+		rings: { value: sheet.texture },
+		silt: { value: 0 },
 	};
+	const pond = new FullScreenQuad(
+		new T.ShaderMaterial({
+			uniforms: { time: uniforms.time, rain: uniforms.rain },
+			vertexShader:
+				"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
+			fragmentShader: ringsGlsl,
+		}),
+	);
 	const heightGlsl = `${landGlsl}uniform vec2 slant;
 float plain(float z){return slant.x+slant.y*z;}`;
 
@@ -823,7 +872,7 @@ float facing=max(dot(n,view),.0);
 float f=.02037+.97963*pow(1.-max(facing,.05),5.);
 // The mirror shows the wood from below. Follow each reflected ray to the trees and
 // look there. Waves finer than a pixel spread the rays along the view.
-vec3 seen=vec3(0.);float sum=0.,spread_=.018+.1*smoothstep(4.,45.,range)*smoothstep(0.,1.2,length(run.yz));
+vec3 seen=vec3(0.);float sum=0.,spread_=.018+.1*smoothstep(4.,45.,range)*smoothstep(0.,1.2,length(run.yz))+.07*rain*smoothstep(2.,14.,range);
 float soft=log2(spread_*250.);vec2 onward=normalize(view.xz+1e-5),aside=vec2(-onward.y,onward.x);
 // A low ray ends on the bank, not on the trees behind it.
 vec3 ahead=reflect(-view,normalize(vec3(-slope.x,1.,-slope.y)));ahead.y=max(ahead.y,.01);
@@ -849,6 +898,7 @@ vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 float edge=smoothstep(0.,.02,over);
 gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
 float white=film.z*smoothstep(.04,.2,over)*smoothstep(-.4,2.4,.6*drift(p,run.yz,.31,.45).z+1.1*drift(p,run.yz,.17,.3).z);
+white=max(white,min(1.,spray)*smoothstep(12.,3.,range)*.8);
 vec3 foam=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
 gl_FragColor=mix(gl_FragColor,vec4(foam,1.),white*.6);
 gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range));
@@ -903,6 +953,8 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				still.image.data = half(cellsOf);
 				still.needsUpdate = true;
 			}
+			uniforms.silt.value =
+				forest.read("runoff")! / forest.read("inflow")! || 0;
 			const flow = forest.field("flow")!;
 			// The surface goes on for three cells under dry ground, so the banks cut it.
 			const dry = -1e3;
@@ -941,7 +993,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			if (mmPerHour !== shown) drops.set(mmPerHour, [1.2, 0, 0.6]);
 			shown = mmPerHour;
 			uniforms.sunlit.value = 1 - deck;
-			uniforms.rain.value = Math.min(1, mmPerHour / 60);
+			uniforms.rain.value = Math.min(1, mmPerHour / 80);
 			key.intensity = strength * (1 - deck);
 			sky.material.uniforms.veil.value = 0.4 + 0.6 * deck;
 			scene.environmentIntensity = 0.6 + 0.25 * deck;
@@ -955,6 +1007,11 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			camera: T.PerspectiveCamera,
 			subject: T.Vector3,
 		) {
+			if (uniforms.rain.value > 0) {
+				renderer.setRenderTarget(sheet);
+				pond.render(renderer);
+				renderer.setRenderTarget(null);
+			}
 			shower.value = drops.base.value = along(level, camera.position.z);
 			drops.look(renderer, scene, camera);
 			const far = camera.position.distanceTo(subject);

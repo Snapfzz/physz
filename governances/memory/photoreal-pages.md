@@ -144,3 +144,10 @@ maps and small PNG only for leaves: 8 MB.
   Without a graphics card one frame takes over ten seconds.
 - `valley.ts` and `visual.ts` cannot finish on a machine without a graphics card.
   Build main beside the branch and compare the same screenshots byte by byte.
+
+## 2026-12-24 · A page in one file must not fetch data URLs
+
+A preview frame can allow `blob:` and forbid `data:` in `connect-src`. three.js
+fetches HDR and GLB files, so `forest.html` failed there and blamed WebGL. `asset`
+in `loading.ts` now decodes data URLs itself, and a failed start names its reason.
+Check: serve a page with `connect-src 'self' blob:` in a sandboxed frame.

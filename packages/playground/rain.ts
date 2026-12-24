@@ -30,6 +30,8 @@ export function rainfall(
 	time: T.IUniform,
 	level: T.IUniform,
 	rand: () => number,
+	/** Pictures per second of shutter time. A longer one draws longer, fainter streaks. */
+	shutter = 60,
 ) {
 	const target = new T.WebGLRenderTarget(1024, 1024, {
 		type: T.HalfFloatType,
@@ -116,9 +118,9 @@ vec3 along(vec2 foot,float y){return vec3(foot.x-slant.x*y,y,foot.y-slant.y*y);}
 		`varying float fade,across_,along_;
 void main(){
 float y,ground,near;vec2 foot;follow(y,ground,foot,near);
-// Shutter time of 1/60 s. The surface cuts the streak.
+// The surface cuts the streak.
 // Small drops are slower than the solved one and leave shorter streaks.
-float a=max(mix(y,y+speed/60.*(.45+.65*fract(drop.w*97.)),position.y+.5),ground);
+float a=max(mix(y,y+speed/${shutter.toFixed(1)}*(.45+.65*fract(drop.w*97.)),position.y+.5),ground);
 vec3 p=along(foot,a);float range=distance(p,cameraPosition);
 vec3 way=normalize(vec3(-slant.x,1.,-slant.y));
 vec3 wide=normalize(cross(way,p-cameraPosition));
@@ -127,7 +129,7 @@ float pixel=2.*range/(pixels*projectionMatrix[1][1]);
 float broad=max(.002+.018*abs(1.-range/6.),1.6*pixel);
 p+=wide*position.x*broad;
 across_=position.x*2.;along_=position.y+.5;
-fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,.002/broad);
+fade=${(shutter / 60).toFixed(3)}*near*step(ground,y+speed/${shutter.toFixed(1)})*smoothstep(.35,1.1,range)*min(1.,.002/broad);
 // A wide streak spreads the light of one drop. Some drops catch more sky.
 fade*=.6+1.1*fract(drop.w*571.);
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);

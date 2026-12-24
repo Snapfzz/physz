@@ -180,3 +180,6 @@ the grass over. Give each file sent for review its own name.
   reach, once per frame, into a small sheet that repeats, and let shaders read it.
 - Run a storm for an hour at 1 m before calling rain done. A test of 15 minutes, or at
   4 m, missed a river that jumped to a puddle and a cost that grew sixfold.
+- Lay films of the real thing beside the page before judging weather. Five minutes with
+  clips of rain showed four faults that no earlier look had found. Links are in
+  `RESEARCH.md`, under "Next to films of rain". Keep the clips out of the repository.

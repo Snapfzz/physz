@@ -58,18 +58,15 @@ vec3 x=texture2D(waves,r*(p-v*(fract(a)-.5)*beat)/wide+fract(floor(a)*vec2(.754,
 vec3 y=texture2D(waves,r*(p-v*(fract(b)-.5)*beat)/wide+fract(floor(b)*vec2(.569,.754)+.37)).xyz;
 x=mix(x,y,w)/sqrt(w*w+(1.-w)*(1.-w));return vec4(x.xy*r,x.z,0.);}
 vec2 carried(vec2 p,vec2 v,float wide,float beat){return drift(p,v,wide,beat).xy;}
-// Rings of drops ride with the water. Two sheets of them cross. The third number
-// is the spray where a drop has just landed.
-vec3 pelted(vec2 p,vec2 v){
-if(rain<=0.)return vec3(0.);
-float a=time/2.4,b=a+.5,w=abs(2.*fract(a)-1.);mat2 r=mat2(.8,.6,-.6,.8);vec3 sum=vec3(0.);
+// Rings of drops ride with the water. Two sheets of them cross.
+vec2 pelted(vec2 p,vec2 v){
+if(rain<=0.)return vec2(0.);
+float a=time/2.4,b=a+.5,w=abs(2.*fract(a)-1.);mat2 r=mat2(.8,.6,-.6,.8);vec2 sum=vec2(0.);
 for(int k=0;k<2;k++){float c=k==0?a:b,part=k==0?1.-w:w;
 vec2 q=p-v*(fract(c)-.5)*2.4+fract(floor(c)*vec2(.754,.569)+float(k)*.31)*${rain.tile.toFixed(1)};
-vec3 x=texture2D(rings,q/${rain.tile.toFixed(1)}).xyz,y=texture2D(rings,r*q/${(rain.tile * 1.17).toFixed(3)}+.4).xyz;
-sum+=part*vec3(x.xy+y.xy*r,x.z+y.z);}
+sum+=part*(texture2D(rings,q/${rain.tile.toFixed(1)}).xy+texture2D(rings,r*q/${(rain.tile * 1.17).toFixed(3)}+.4).xy*r);}
 return sum/sqrt(w*w+(1.-w)*(1.-w));}
 // Slope of the surface and share of foam.
-float spray;
 vec3 stream(vec2 p,vec2 v,float stir){
 float speed=length(v),haste=smoothstep(.1,1.5,speed);
 // Smooth tongues lie between rough patches. Both stay where the bed makes them.
@@ -82,15 +79,14 @@ vec2 s=(carried(p,v,3.7,1.9)*(.012+.09*haste)+carried(p,v,1.3,1.1)*(.01+.12*hast
 float broken=.7*stir*smoothstep(.3,1.1,speed)+.6*smoothstep(1.3,2.4,speed);
 float froth=.6*drift(p,v,1.7,1.3).z+.5*drift(p,v,.6,.7).z;
 float foam=broken<.02?0.:smoothstep(2.1-1.6*broken,3.9-1.6*broken,froth);
-vec3 drops=pelted(p,v);spray=drops.z;
-return vec3(s+drops.xy,foam);}
+return vec3(s+pelted(p,v),foam);}
 // Light under a stream that runs off leaf litter: tannin takes the blue first.
 vec3 steep(vec3 c,float depth,vec3 w,float sun){
 if(depth<=0.)return c;
 float path=depth*(1.2+1./max(.4,normalize(cameraPosition-w).y));
 // Runoff brings soil, which hides the bed and throws brown light back.
 vec3 t=exp(-path*(vec3(.52,.78,1.15)+silt*vec3(3.,4.,5.5)));
-return c*t+mix(vec3(.022,.016,.008),vec3(.11,.078,.046),silt)*(.35+.65*sun)*(1.-t);}
+return c*t+mix(vec3(.022,.016,.008),vec3(.2,.165,.115),silt)*(.35+.65*sun)*(1.-t);}
 `;
 
 /** A sheet of rings that repeats. Every drop starts a short train of waves near
@@ -100,16 +96,15 @@ const ringsGlsl = /* glsl */ `
 uniform float time,rain;varying vec2 at;${noiseCode}
 void main(){
 const float side=${(rain.tile / rain.drops).toFixed(3)},count=${rain.drops.toFixed(1)},life=${rain.lifeS.toFixed(1)};
-vec2 p=at*count,own=floor(p);vec3 sum=vec3(0.);
+vec2 p=at*count,own=floor(p),sum=vec2(0.);
 for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
 vec2 c=own+vec2(i,j),id=mod(c,count);float t=time/life+hash(id+3.7),beat=mod(floor(t),997.);
 if(hash(id+beat*1.31+41.)>rain)continue;
 vec2 d=(p-c-vec2(hash(id+beat*.73),hash(id.yx+beat*.91+17.)))*side;
 float r=max(length(d),1e-4),age=fract(t)*life,wide=.014+.045*age;
-float train=(r-.184*age)/wide,big=.5+.9*hash(id-beat*.37+7.);
-sum.xy+=d/r*cos(200.*r-50.4*age)*exp(-train*train-age/.5)*big*.42*sqrt(.02/max(r,.02))*smoothstep(0.,.006,r)*smoothstep(.24,.17,r);
-sum.z+=exp(-r*r/3e-5)*smoothstep(.09,.02,age)*big;}
-gl_FragColor=vec4(sum,1.);}`;
+float train=(r-.184*age)/wide,big=.22+1.5*pow(hash(id-beat*.37+7.),4.);
+sum+=d/r*cos(200.*r-50.4*age)*exp(-train*train-age/.5)*big*.42*sqrt(.02/max(r,.02))*smoothstep(0.,.006,r)*smoothstep(.24,.17,r);}
+gl_FragColor=vec4(sum,0.,1.);}`;
 
 export async function gather(renderer: T.WebGLRenderer) {
 	const [scans, day, light, rocks, woods, grass, blades] = await Promise.all([
@@ -898,7 +893,6 @@ vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 float edge=smoothstep(0.,.02,over);
 gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
 float white=film.z*smoothstep(.04,.2,over)*smoothstep(-.4,2.4,.6*drift(p,run.yz,.31,.45).z+1.1*drift(p,run.yz,.17,.3).z);
-white=max(white,min(1.,spray)*smoothstep(12.,3.,range)*.8);
 vec3 foam=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
 gl_FragColor=mix(gl_FragColor,vec4(foam,1.),white*.6);
 gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range));
@@ -907,8 +901,9 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 
 	// Drops end on the river. Splashes on the ground are not drawn.
 	const shower = { value: 0 };
-	const drops = rainfall(uniforms.time, shower, rand);
-	scene.add(drops.group);
+	const drops = rainfall(uniforms.time, shower, rand, 32);
+	const jets = spikes(uniforms, heightGlsl);
+	scene.add(drops.group, jets);
 	const target = new T.Vector3();
 	/** What stands on the ground sinks or rises with it. */
 	const follow = (was: Float32Array) => {
@@ -1014,6 +1009,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			}
 			shower.value = drops.base.value = along(level, camera.position.z);
 			drops.look(renderer, scene, camera);
+			jets.visible = uniforms.rain.value > 0;
+			jets.material.uniforms.pixels.value = renderer.getDrawingBufferSize(
+				new T.Vector2(),
+			).height;
 			const far = camera.position.distanceTo(subject);
 			camera.getWorldDirection(near).setY(0).normalize();
 			const cell = far > 30 ? 0.35 : 0.1;
@@ -1132,6 +1131,64 @@ function ripples(rand: () => number) {
 	map.anisotropy = 8;
 	map.needsUpdate = true;
 	return map;
+}
+/** Where a drop lands: a dark hollow, then a jet that rises and drops a bead. They
+ * stand on the river around the camera. Seen from afar each is a dark speck with a
+ * bright tip, as in films of rain on rivers. */
+function spikes(uniforms: Record<string, T.IUniform>, heightGlsl: string) {
+	const count = 9000,
+		some = random(31);
+	const geometry = new T.InstancedBufferGeometry();
+	const quad = new T.PlaneGeometry(1, 1);
+	geometry.index = quad.index;
+	geometry.setAttribute("position", quad.attributes.position);
+	geometry.setAttribute(
+		"drop",
+		new T.InstancedBufferAttribute(
+			Float32Array.from({ length: 4 * count }, some),
+			4,
+		),
+	);
+	geometry.instanceCount = count;
+	const mesh = new T.Mesh(
+		geometry,
+		new T.ShaderMaterial({
+			transparent: true,
+			depthWrite: false,
+			uniforms: { ...uniforms, pixels: { value: 1 } },
+			vertexShader: `attribute vec4 drop;uniform float pixels,rain;varying vec2 at;varying float age,fade,big;
+${heightGlsl}
+void main(){
+const float side=16.,life=.28;
+float t=time/life/3.+drop.z,turn=floor(t);age=fract(t)*3.;
+// Each round lands somewhere else, in a square ahead of the camera.
+vec3 ahead=-vec3(viewMatrix[0][2],0.,viewMatrix[2][2]);vec2 middle=cameraPosition.xz+normalize(ahead.xz+1e-5)*7.;
+vec2 spot=fract(drop.xy+fract(turn*vec2(.754877,.569840)));
+vec2 foot=middle+(fract(spot-middle/side)-.5)*side;
+float top=smoothly(live,foot).x,deep=top-smoothly(still,foot).x;
+vec3 p=vec3(foot.x,top+plain(foot.y),foot.y);float range=distance(p,cameraPosition);
+big=.6+.9*fract(drop.w*57.)*fract(drop.w*57.);
+float wide=max(.03*big,3.*2.*range/(pixels*projectionMatrix[1][1]));
+at=vec2(position.x*2.,position.y+.5);
+vec3 aside=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));
+p+=aside*position.x*wide+vec3(0.,(at.y-.2)*wide,0.);
+fade=step(age,1.)*step(drop.w,rain)*step(.06,deep)*min(1.,.045*big/wide)*smoothstep(.4,1.,range)*smoothstep(11.,7.,range);
+gl_Position=fade>0.?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.);}`,
+			fragmentShader: `uniform float sunlit;varying vec2 at;varying float age,fade,big;
+void main(){
+float y=at.y-.2,tall=.5*4.*age*(1.-age);
+// The hollow lies flat, so it shows as a thin ellipse.
+float hollow=smoothstep(1.,.35,length(vec2(at.x*1.15,y*5.5)))*smoothstep(1.,.55,age);
+float stem=smoothstep(.26,.05,abs(at.x)+.12*y)*step(0.,y)*smoothstep(tall,tall-.12,y);
+float bead=smoothstep(.13,.05,length(vec2(at.x*.8,y-tall)));
+float light=max(.75*stem,bead)*smoothstep(0.,.15,age);
+vec3 c=mix(vec3(.02,.022,.022),vec3(.42,.45,.47)*(.8+.6*sunlit),light);
+float a=max(.85*hollow,.8*light)*fade;if(a<.01)discard;gl_FragColor=vec4(c,a);}`,
+		}),
+	);
+	mesh.frustumCulled = false;
+	mesh.renderOrder = 3;
+	return mesh;
 }
 function lump(noise: ImprovedNoise, k: number) {
 	const ball = new T.IcosahedronGeometry(1, 2);

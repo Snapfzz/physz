@@ -3842,3 +3842,13 @@ fifth to a sixth of before. Peaks at 4 and 2 m are the same to 1e-3 m³/s.
 
 **Rings.** Waves near 3 cm follow Craeye et al., 1999, who measured 2.2 and 2.8 mm drops.
 Read in a search summary, not in the paper. They are drawn, not solved.
+
+**Next to films of rain.** The page was laid beside free clips from Mixkit:
+[rain on a river](https://mixkit.co/free-stock-video/rain-drops-on-river-water-45571/),
+[on a lake](https://mixkit.co/free-stock-video/rain-falling-on-the-water-of-a-lake-seen-up-18312/),
+[a river after rain](https://mixkit.co/free-stock-video/river-flowing-after-the-rain-15337/) and
+[rain in a forest](https://mixkit.co/free-stock-video/heavy-rain-in-the-forest-9670/). The clips are
+not in the repository. In them each landing drop is a dark speck with a bright tip, a few strong
+rings stand out of a fine texture, flood water is pale khaki and streaks are long and faint.
+The page now draws these. Still missing: white water where a flood meets stones, drips from
+the trees, and the brightness of an open sky. One reader compared stills, not motion.

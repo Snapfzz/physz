@@ -6,6 +6,7 @@ Snapfzz maintainers review technical changes. The owner approves license selecti
 
 ## Decisions and project memory
 
+- [ADR-011 · Whole before rich](adrs/ADR-011-whole-before-rich.md) · [Plan of the first universe](docs/UNIVERSE.md)
 - [ADR-010 · PhysZ makes universes](adrs/ADR-010-vision-and-output.md)
 - [ADR-009 · What PhysZ owns when an application shows a person](adrs/ADR-009-framework-boundary.md)
 - [ADR-008 · Targeted checks during work, full checks at release](adrs/ADR-008-targeted-checks.md)

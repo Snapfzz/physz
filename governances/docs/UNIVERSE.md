@@ -82,7 +82,7 @@ Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a re
 | Asked by the step | Result |
 |---|---|
 | Same bits in Rust, WASM and C, in both builds | Rust, WASM in Node and C end with [one digest](../../benchmarks/fixtures/forest-v0.1.txt), on Linux x86-64 only. The debug build exists for Rust alone. It keeps books and the past. The digest per tick and the time per law that [ADR-012](../adrs/ADR-012-two-builds.md) asks for are missing |
-| Books balance | 3.2e-9 m³ missing of 2,941 m³ that moved |
+| Books balance | 1.0e-9 m³ missing of 2,941 m³ that moved |
 | Save and continue | The same bytes |
 | Flow against an analytic case at three cell sizes | Within 3% of Manning at 4, 2 and 1 m. A dam break converges at 2, 1 and 0.5 m. No measured river yet |
 | Rain soaks in, runs off, reaches the river and leaves | Four hours of 25 mm/h lift the outflow from 1.88 to 1.93 m³/s at 1 m cells. 4 m and 2 m cells agree on the peak within 5%. **8 m cells fail**: a river 9 m wide is then one cell and hardly flows |

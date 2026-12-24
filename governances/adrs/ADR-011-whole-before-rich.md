@@ -28,16 +28,19 @@ ADR-010 says that PhysZ makes universes. We then compared the code at 8eeda2d wi
 3. **Things meet in a shared state.** Two things interact because they are in the same place at the same time and both sides of the exchange are booked. A rule written for one pair of phenomena does not count as a meeting.
 4. **Measured averages judge.** A law fitted to an averaged observation checks a universe from outside. Inside it, the average has to come out of what happens. Existing kernels of that kind stay available and are described as estimates.
 5. **The first whole universe comes before new phenomena, pages and game levels.**
+6. **It is a forest with its whole ecosystem:** water, soil, climate, a river, plants and animals. The owner chose it on 2026-12-24. Small means a few hectares, not few kinds of things.
+7. **It is meant to be photorealistic, cinematic and hyperrealistic.** What the eye sees is read from the universe. Detail finer than its cells is drawn and never flows back into it.
 
 ## Alternatives and consequences
 
 - **Give the Valley a name and version now.** Quicker, and it would show more. Its parts still exchange numbers and its order of work lives in a page, so the split would only be hidden.
 - **Extend World v2 with fire and cloth.** Its decoder and state handling are in TypeScript. An engine without JavaScript could not run the result.
+- **A kettle over a wood fire.** Our first proposal. Smaller, and it would show water meeting fire. The owner preferred a living system. Its air also costs more to compute than a forest at metre scale.
 - **Keep adding measured kernels.** Each is correct on its own. The number of kernels does not bring them into one place.
 
 Nothing is removed. World v2, the application runtime, the kernels, the Valley and First Due keep working and receive repairs. They stop growing until the first universe is whole. The owner still approves any break in a public interface.
 
-The first universe will look poorer than the Valley for a while. That is the price of this order.
+The forest will look poorer than the Valley at first. That is the price of this order. Fire is not part of the first version, so water meeting a flame has to wait for a later one.
 
 ## Not decided
 

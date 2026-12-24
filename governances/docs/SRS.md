@@ -292,7 +292,8 @@ The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physi
 - UNI-2. Let matter interact through the state of the place it is in. Book every exchange on both sides and report the residual for heat and water. Radiation needs its own booked path. No law may name another phenomenon.
 - UNI-3. Compare averages of a running universe with independent measurements at no fewer than three cell sizes. Never feed the averaged law back in as a cause.
 - UNI-4. Let a universe state what it holds, its laws, units, limits and what it does not model. Save it at a tick and continue to the same history.
-- UNI-5. Draw a universe only from what it publishes.
+- UNI-5. Draw a universe only from what it publishes. Detail below its cell size never changes its state. Judge wide, moving and close views against named photographs.
+- UNI-6. Build debug and production from the same laws. Both give the same bits. Production carries no replay state, books, digests or timings.
 
 ### SCI · F85–F87
 

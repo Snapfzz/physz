@@ -196,12 +196,12 @@ Atmospheric circulation, cloud microphysics and climate evolution require separa
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
-| F110 | Open a universe of moving air from its description | F13,F58 | UNI-1, UNI-2, UNI-3, UNI-4 | Planned. `kettle@0.1` |
-| F111 | Heat a kettle through that air | F110,F41 | UNI-2 | Planned. `kettle@0.2` |
-| F112 | Pour water that meets the hot air | F111 | UNI-2 | Planned. `kettle@0.3` |
-| F113 | Burn wood that needs heat and oxygen | F112 | UNI-2, UNI-3 | Planned. `kettle@0.4` |
-| F114 | Hand the universe to a stranger | F113 | UNI-1, UNI-4 | Planned. `kettle@1` |
-| F115 | Draw the universe by reading it | F114 | UNI-5 | Planned. One page |
+| F110 | Open a forest of ground, soil, rain and river from its description | F13,F58 | UNI-1, UNI-2, UNI-3, UNI-4, UNI-5, UNI-6 | Planned. `forest@0.1` |
+| F111 | Give the forest sun, air and a local climate | F110 | UNI-2, UNI-3 | Planned. `forest@0.2` |
+| F112 | Grow plants that compete for light, water and nitrogen | F111 | UNI-2, UNI-3 | Planned. `forest@0.3` |
+| F113 | Close the loops with soil life and animals | F112 | UNI-2, UNI-3 | Planned. `forest@0.4` |
+| F114 | Hand the forest to a stranger | F113 | UNI-1, UNI-4, UNI-6 | Planned. `forest@1` |
+| F115 | Accept its picture against photographs | F114 | UNI-5 | Planned. `forest@1` |
 
 ## Continuous scientific review
 
@@ -364,7 +364,7 @@ Run each procedure on the revision under review after the [locked setup](../runb
 | Hillslope, channel and bed | F94–F96 | Run `node benchmarks/valley-rain.ts --refine` after building the SDK. Require the [erosion gate](../../benchmarks/erosion-release.ts) in `bun run release:check` to accept all six records. Run [environment.ts](../../benchmarks/environment.ts) after the SDK build. Compare the same catchment before rain, at outlet activation, after drainage and after drying. Record water and sediment closure, refinement and independently observed wetting fronts, outlet discharge and bed change. |
 | Photorealistic applications | F102–F108 | Run [valley.ts](../../benchmarks/valley.ts) and `bun run visual`, then compare every fixed camera, wide and close, with its named reference photograph. Trace each visible physical effect to a committed value and repeat it in the packaged engine players. Replay with different visual settings and require identical frames. Record asset sources and licenses, download size, frame time and the independent verdict under LAB-6 and PHOTO-7. |
 | Applications built on PhysZ | F109 | Run [brigade.test.ts](../../benchmarks/brigade.test.ts). Spray the wall, roof, porch floor, ground, lake and a fire in the built page, and look at frames 1/30 s apart and after 10 s. In the alley also spray a wall, an awning and the wet ground. A player that only sees the picture must win the cabin three times in a row. |
-| First whole universe | F110–F115 | Follow the [steps](UNIVERSE.md#steps). For each version run the same file in Rust, WASM and C and compare the bits, reconcile heat and water, save and continue, then remove one thing and see what depended on it change. |
+| First whole universe | F110–F115 | Follow the [steps](UNIVERSE.md#steps). For each version run the same file in Rust, WASM and C and compare the bits, compare the debug and production builds, reconcile water, energy, carbon and nitrogen, save and continue, then remove one thing and see what depended on it change. |
 | Storm presentation | F97 | Replay identical forcing and commands in the headless runtime, browser and extracted ZIP. Compare committed ticks and fixed-camera captures under RAIN-5. Reject visual changes that alter any physical inventory. |
 | Stochastic forcing and replay | F98, F101 | Measure field statistics independently of presentation. Evict and restore a tile with pending commands, then compare samples and world snapshots at common ticks across adapters. Require both statistical and replay evidence. |
 | Energy and entropy | F99–F100 | Trace each transfer to one producer and one receipt. Exercise equilibrium, forced, dissipative and open boundaries. Reconcile work and heat before scoring entropy production. Record missing fluxes as unresolved. |

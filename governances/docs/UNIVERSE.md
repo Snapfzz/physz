@@ -1,10 +1,8 @@
-# The first whole universe
+# The first whole universe: a forest
 
-Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md). Written 2026-12-24 against 8eeda2d. Status: proposed, nothing below is built.
+Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The forest, the two builds and the visual goal are decided. The rest is proposed, and nothing is built.
 
 ## What the code has today
-
-Three things are called a world. None passes the test of ADR-010.
 
 | | Description | What lives in it | Runs without JavaScript |
 |---|---|---|---|
@@ -12,77 +10,133 @@ Three things are called a world. None passes the test of ADR-010.
 | [World v2](../../packages/sdk/world.ts) | JSON read in TypeScript | Spheres, heat, water parcels, trees, sun | No |
 | [Application](../../packages/sdk/application.ts) | None. Its laws are closures of the page | Everything in the Valley | No |
 
-- **The oldest one has the right shape.** A host hands over a text, receives a handle and never learns the order of the laws. We grow this seam.
-- **The C interface has 160 functions.** An engine that wants the Valley must call the kernels itself, in the right order, and pass each result on. That order is part of the universe and only exists in a page.
-- **Reusable as it is:** clock, command timeline, tick transaction, dependency order, JSON reader and handles.
-- **Not reusable inside a universe:** `plume.rs`, `hearth`, `blaze` and `jet.rs` as causes. They become judges.
-- **`Water` in [thermal](../../packages/thermal/src/lib.rs)** loses heat at a fixed 5 W/K to an air temperature that the host supplies. In a universe the air around the kettle decides that.
+- **The oldest one has the right shape.** A host hands over a text, gets a handle and never learns the order of the laws. We grow this seam. The C interface has 160 functions today, and the order in which to call them only exists in a page.
+- **Water and ground are half there.** [Soil, runoff and erosion](../../packages/core/src/storage.rs), [sun and terrain shade](../../packages/core/src/solar.rs), [rain on crowns and swaying stems](../../packages/core/src/canopy.rs) exist as separate laws.
+- **Life is missing.** Nothing in Rust grows, eats, breeds, dies or rots. No law covers nutrients or carbon.
+- **The Valley already draws thousands of trees from scans.** That drawing can read a forest.
 
-## What we measured first
+## The universe
 
-A throwaway probe: air that moves, rises when warm and stays incompressible, carrying heat and vapour, with 2,000 to 5,000 drops exchanging momentum, heat and water with their cell. Release build, one thread, Node in the `solo-engineer-dev` VM on an M3 Max. It measures cost. Its physics was not checked.
+`forest`, 256 × 256 m, 6.5 hectares, with a river through it.
 
-| Box | Cell | Cells | Time per tick, median of 60 |
-|---|---|---|---|
-| 1.0 × 1.6 × 1.0 m | 4 cm | 25,000 | 2.5 to 5.7 ms |
-| 1.0 × 1.6 × 1.0 m | 2.5 cm | 102,400 | 10 to 23 ms |
-| 1.6 × 2.4 × 1.6 m | 5 cm | 49,152 | 8 to 11 ms |
-| 1.6 × 2.4 × 1.6 m | 2.5 cm | 393,216 | 46 to 61 ms |
-
-Ranges cover repeated runs. Other load on the machine moved the same run by a factor of two. A tick at 60 Hz lasts 16.7 ms.
-
-- **A kettle-sized box fits in a browser at 4 cm.** At 2.5 cm it fits at best with the air at 30 Hz. A garden does not fit on one CPU thread.
-- **4 cm is coarse for a kettle fire.** The characteristic diameter of an 8 kW fire is about 0.14 m, so 3.5 cells. FDS users quote at least 4. Kevin McGrattan, who worked on the study behind that number, [writes](https://groups.google.com/g/fds-smv/c/e66yfvAn6CU) that it is no rule and came without a grid study. We have to test refinement ourselves.
-- **The same history is possible, bit for bit.** With only + − × ÷ in its laws, the probe ended 600 ticks with identical bits natively and in WASM, with and without SIMD. With one `exp` in the drop law it did not. `exp` differed in 19,425 and `powf` in 23,645 of 200,000 inputs. Moving air amplifies the last bit, so a tolerance will not save us. Laws inside a universe use + − × ÷ √ and functions that we own. Tested on arm64 with V8 only.
-
-## The universe: `kettle`
-
-A kettle over a small wood fire in a box of air. A person can pour water, move the kettle and add wood.
-
-It is the smallest thing we found in which fire, water and air all have to be there. It is also the case that showed the gap: water that falls through a flame.
-
-| Part of ADR-010 | In `kettle` |
+| Part of ADR-010 | In `forest` |
 |---|---|
-| Matter | Air with heat, water vapour, oxygen and wood gas in every cell. Wood. A metal kettle. Liquid water, in the kettle and as drops |
-| Laws | Warm air rises. Wood gives off gas when hot. Gas burns where it finds oxygen and heat. Water takes heat, boils and leaves as vapour. Drops fall, drag air along and cool it |
-| Space and time | 1.0 × 1.6 × 1.0 m, floor closed, open elsewhere. 4 cm cells, 60 ticks per second. Both are part of the description |
-| Beginning | Everything at 20 °C, one patch of wood lit |
-| Identity | `kettle@0.1` and up. `kettle@1` when it is whole |
+| Matter | Water, soil, air, dead matter, nutrients, plants and animals |
+| Laws | See the four loops below |
+| Space | Ground in 1 m cells. Air in 8 m cells up to 128 m. Each tree and each larger animal is an individual with its own place |
+| Time | Each law has a fixed pace that belongs to the universe: river and animals 0.1 s, air 1 s, soil and plants 1 min, trees 10 min |
+| Beginning | A grown forest on a spring morning. It is authored, not grown |
+| Identity | `forest@0.1` and up. `forest@1` when it is whole |
 
-**The one rule that makes it a universe:** a law reads and changes only the cell it is in, and every exchange is booked on both sides. No law names another phenomenon. Radiation is the exception, because it acts at a distance. It needs its own booked path.
+Four loops make it one system. Each has a book that must balance.
 
-**What the host sees:** open a description, act on it, let a tick pass, read a named quantity with its unit, save and close. The universe can list what it holds, which laws it follows and what it does not model. These are new functions beside the old ones.
+- **Water:** rain, crowns, soil, river, roots, leaves, vapour, fog.
+- **Energy:** sun, shade, ground, air, evaporation, night.
+- **Carbon:** air, leaves, wood, animals, dead matter, soil life, air.
+- **Nitrogen:** soil, plants, animals, dead matter, soil life, soil.
 
-**Where it lives:** the air and its exchanges in `packages/core`, the description and the handle in `packages/replay`, which already links to WASM and C. No new dependency.
+**The rule that makes it a universe:** a law reads and changes the place it is in, and books every exchange on both sides. No law names another phenomenon. A deer does not know the river. It finds water where there is water.
+
+**What comes from outside.** A forest of this size does not make its own weather, and its river has a source further up. Sun, regional weather and inflow enter at the edge as recorded inputs. Cool shade, damp air, fog and wind between the trees have to arise inside.
+
+**What the host sees:** open a description, act on it, let time pass, read a named quantity with its unit, save, close. The forest can list what it holds, its laws and what it does not model.
+
+**Where it lives:** laws in `packages/core`, the description and the handle in `packages/replay`, which already links to WASM and C. No new dependency.
+
+## The picture
+
+The forest should pass for a photograph from far away, in motion and up close. Until now no picture of ours has. The latest AI review named all eight rendered frames among eight photographs ([seventh comparison](RESEARCH.md#2026-12-23--f102f104--wet-cloth-wear-and-soot-and-the-seventh-comparison)).
+
+| View | What it needs from the universe | What is only drawn |
+|---|---|---|
+| **Photorealistic**, a wide still | Leaf mass and season per tree, wet and dry ground, depth and murk of the river, fog, sun and shade | Bark, leaves and stones from scans, the land beyond the edge |
+| **Cinematic**, a moving shot | Wind at each crown, water speed, animals that go somewhere for a reason, changing weather and light | Camera, lens, exposure |
+| **Hyperrealistic**, a close-up | Water on this leaf, damp in this soil, dead leaves that fell here, tracks | Droplets, veins, fur, ripples smaller than a cell |
+
+- One page grows with the forest. Every step ends with frames of all three views, next to a named photograph.
+- Drawn detail takes its seed and strength from the universe. Remove the drawing and the history stays the same, bit for bit.
+- Close-ups are the largest risk. The water is known per square metre. Everything finer is invention that has to agree with it.
+- Animals that hold up in a close-up need models, fur and gaits we do not have. Their source and cost need the owner's approval.
 
 ## Steps
 
-Every step leaves a universe that runs from its file in Rust, the browser and C with the same bits, can be saved and continued, and accounts for its heat and water. That is the entry ticket of each step, not a last step.
+Every step leaves a forest that runs from its file in Rust, the browser and C with the same bits, in both builds, can be saved and continued, and balances its books.
 
 | Step | Universe | What is new in it | What proves it |
 |---|---|---|---|
-| F110 | `kettle@0.1` | Air over a hot plate | The description alone runs in a C program and a browser. Heat in equals heat held plus heat gone. Centreline speed and temperature against McCaffrey (1979) at three cell sizes |
-| F111 | `kettle@0.2` | A kettle with water | The water warms only because hot air passes. Slide the kettle aside and it stops, with no rule for that. Steam is water missing from the kettle |
-| F112 | `kettle@0.3` | Water you can pour | Drops cool the column, push it down and turn to vapour where it is hot. Without the plate they land cold. No line of code names water and plume together |
-| F113 | `kettle@0.4` | Fire that needs wood, heat and air | A flame height nobody typed in, against measured flames. A lid puts it out. Water puts it out, against Rasbash and Noaki |
-| F114 | `kettle@1` | Nothing. It is handed over | Someone who has never seen our pages runs, changes and reads it from the file and its own description. Unity or Godot opens the same file |
-| F115 | `kettle@1` | A picture of it | A page that only reads cells and drops. The owner judges whether water and fire meet |
+| F110 | `forest@0.1` | Ground, soil, rain and the river | Rain soaks in, runs off, reaches the river and leaves. Flow against a measured or analytic case at three cell sizes. A dug pond fills by itself |
+| F111 | `forest@0.2` | Sun, air and local climate | It is cooler and damper under the trees than in the clearing, and nobody typed that in. Fog comes from the water that left the ground |
+| F112 | `forest@0.3` | Grass, shrubs and trees that compete for light, water and nitrogen | Fell a tree and the ground there gets light, dries differently and grows over. Growth against published plots |
+| F113 | `forest@0.4` | Soil life, grazers, predators, fish and insects | All four books close. Take the predators out and follow the change through grazers, grass and soil to the river, with no law edited |
+| F114 | `forest@1` | Nothing. It is handed over | Someone who has never seen our pages runs, changes and reads it from the file. Unity or Godot opens the same file |
+| F115 | `forest@1` | The finished picture | Wide, moving and close views against named photographs, judged by people. The owner decides |
 
-F113 is the hard one. Burning at this cell size may come out too weak, too tall or unsteady. F110 to F112 stand without it.
+The chain in F113 shows that things are connected. It does not predict a real forest, where the size of this effect is disputed.
 
-Fire enters at F113 on purpose. A hot plate shows whether air, heat and water meet before we argue about combustion.
+Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a review of methods and for limits fixed before tuning. Ecology is new to this project and needs its sources from scratch.
 
-Before F110 and again before F113, [RB-003](../runbooks/RB-003-scientific-review.md) asks for a review of methods and for limits fixed before tuning. The limits for the comparisons above are set there, not here.
+## What we measured
+
+Throwaway probe, one thread, Node in the `solo-engineer-dev` VM on an M3 Max. Laws of a plausible size on real loops. It measures cost, and the ecology in it was not checked. Medians of three runs, in milliseconds.
+
+| One pass | 256 m, 4,000 trees, 1,000 animals | 512 m, 16,000 trees, 4,000 animals |
+|---|---|---|
+| River, every cell | 0.37 to 0.57 | 1.41 to 1.83 |
+| River, only tiles near water | 0.14 to 0.16 | 0.35 to 0.39 |
+| The same with full bookkeeping | 1.15 to 1.34 | 4.30 to 4.60 |
+| Soil, air near the ground, grass | 1.18 to 1.33 | 5.34 to 6.25 |
+| The same with SIMD | 0.65 to 0.69 | 2.57 to 3.14 |
+| Trees | 0.12 to 0.18 | 0.62 to 0.82 |
+| Animals | 0.03 to 0.04 | 0.21 to 0.25 |
+
+- **A forest at metre scale is cheap in real time.** At the paces above one second of the 256 m forest costs about 2 ms. Air in 8 m cells adds about 3 ms, scaled from another probe with 49,152 cells. A second has 1,000 ms.
+- **Fast time has a limit.** At 5 ms per second a day takes 7 minutes of one thread and a year about 44 hours. Seasons cannot pass while someone watches. They have to be computed ahead and saved. Decades cannot be computed this way at all, which is why the beginning is authored.
+- **The same history is possible, bit for bit.** Native, WASM, WASM with SIMD and the build with bookkeeping ended with identical bits. This holds only with + − × ÷ √. `exp` differed between macOS and WASM in 19,425 of 200,000 inputs and `powf` in 23,645. Laws of the forest use functions that we own. Tested on arm64 with V8 only.
+
+Real laws will cost more than the probe. By how much is unknown until F110.
+
+## Performance
+
+In order of what they bring. The first three are decided by the design of the universe and are hard to add later.
+
+| | Idea | Evidence |
+|---|---|---|
+| 1 | **Every law at its own pace.** Soil once a minute, not 60 times a second. Work due at the same time is spread over ticks in a fixed order | Soil costs eight times as much as a river step and is due 600 times less often |
+| 2 | **Still places sleep.** Work only where something happens | River 2.5 times faster at 256 m, 4 times at 512 m |
+| 3 | **No instruments in production** ([ADR-012](../adrs/ADR-012-two-builds.md)) | River step 8 to 12 times faster than with full bookkeeping |
+| 4 | **State stays inside the engine.** One call lets time pass. The page looks at the memory and copies nothing | In the Valley 12.5% of the tick is JavaScript around the kernels, plus 14.9% for records |
+| 5 | **Plain rows of 32-bit numbers** | About 1.4 times faster than 64-bit on soil at 256 m, half the memory. Needs a check that slow sums do not drift |
+| 6 | **SIMD** | Soil twice as fast. No gain for river, trees and animals |
+| 7 | **The forest runs in a worker.** The page only draws, and glides between two states of the forest | Not measured. Should remove stutter, not work |
+| 8 | **Drawing: crowns in groups, flat images far away, nothing behind a hill, quality that follows the measured frame time** | Not measured. Probably the largest cost on the owner's screen |
+| 9 | **Several threads** with a fixed split, so the bits stay the same | Not measured. The site needs two extra headers. Only if 1 to 8 are not enough |
+
+Three things we will not do:
+
+- **Compute less where nobody looks.** The camera would then change history ([ADR-004](../adrs/ADR-004-observed-phenomena.md)). A law may be coarser by the kind of thing it treats, never by the view.
+- **Laws on the GPU, for now.** Graphics cards round differently, so two machines would live two histories. The GPU draws and adds detail that never flows back.
+- **Compiler settings as a cure.** Link-time optimisation and SIMD left the present Valley at about 5 ms per tick in three alternating runs. The loops have to be laid out for it first.
+
+## Time, taken from the commits
+
+Observed: from 2026-12-22 15:19 to 2026-12-24 00:13 nine commits added or changed a physical law. The time since the commit before each was 14, 40, 40, 59, 62, 63, 68, 168 and 343 minutes. The median is 62. The two longest are the fire and the hose of First Due, which came with new scenes. The whole project went from its first commit to 8eeda2d in 3 days and 23 hours.
+
+Applied to this plan: F110 to F113 hold about 14 laws (water and ground 4, climate 3, plants 3, soil life and animals 4). That count is ours.
+
+| If the laws of the forest go like | F110 to F113 |
+|---|---|
+| The median commit, 62 min | about 14 hours |
+| The two longest, 168 to 343 min | about 39 to 80 hours |
+
+We expect the second row to be closer, because these laws depend on each other and come with pictures. F114 and F115 have no comparable finished work, so they get no number. Gaps between commits include waiting and exclude review by people. By [our estimate policy](../ESTIMATES.md) this is an observation carried over, not a forecast. Replace it with the real time of F110 as soon as that exists.
 
 ## When to stop and think again
 
-- **After F110:** if the air alone takes more than 8 ms per tick at 4 cm in the owner's browser, the GPU question of ADR-011 has to be decided before going on.
-- **After F110:** if the plume at 4 cm does not come closer to the measurements at 2.5 cm, the method is wrong, not the cell size.
-- **After F112:** if pouring water needs a rule that names the plume, the shared state is missing something.
-- **After F113:** if the flame only holds with a hidden source of heat, we say so and `kettle@1` keeps the hot plate.
+- **After F110:** if one second of the forest costs more than 20 ms in the owner's browser, cut the forest before adding life.
+- **After F110:** if the pictures of ground and river do not hold up next to a photograph, more life will not save them.
+- **After F111:** if fog or cool shade needs a rule of its own, the air is too coarse.
+- **After F113:** if animals die out or explode in every run, the loops are wrong. We do not hide that with a cap on their number.
 
 ## Left out
 
-Sound, cloth in the box, wind from outside, soot, ash, splashing inside the kettle, a second universe, an editor and a store of universes. A general description language too: the file describes this kind of universe until a second one shows what they share.
-
-No duration is given. [Our estimate policy](../ESTIMATES.md) wants three comparable finished features, and nothing here is comparable.
+Fire, snow and ice, sound, disease, evolution, people, weather made inside the forest, a second universe, an editor. A general description language too: the file describes this kind of universe until a second one shows what they share.

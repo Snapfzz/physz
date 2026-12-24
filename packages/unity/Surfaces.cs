@@ -42,6 +42,7 @@ namespace Snapfzz.PhysZ
         static extern int physz_v1_blaze([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_jet([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_rinse([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_patter([In] double[] input, uint length, [Out] double[] output, uint capacity);

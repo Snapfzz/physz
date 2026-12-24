@@ -2,9 +2,9 @@
 
 The only public address is https://snapfzz.com. It is the Cloudflare Pages
 project `snapfzz-landing-page`, built from the private repository
-`Snapfzz/snapfzz-landing-page`. That build copies the six playground pages from
+`Snapfzz/snapfzz-landing-page`. That build copies the seven playground pages from
 `dist/site` here and serves them at /world, /playground, /elements, /cloth,
-/throw and /boxing. Never create a second project for the playground. SDK
+/throw, /boxing and /firefighter. Never create a second project for the playground. SDK
 packages and engine plugins follow [RB-002](RB-002-candidate.md).
 
 ## Before
@@ -18,7 +18,7 @@ packages and engine plugins follow [RB-002](RB-002-candidate.md).
    If a scene changed its look, run `node capture.ts` there first. It records
    the clips, posters and link previews from this build.
 4. `find dist -size +25M` prints nothing.
-5. Serve that `dist` on 127.0.0.1 and open the landing pages and all six
+5. Serve that `dist` on 127.0.0.1 and open the landing pages and all seven
    playground pages. Require no failed request and no page error.
 6. `wrangler whoami` must name the project owner's account.
 

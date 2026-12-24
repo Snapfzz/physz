@@ -5,8 +5,14 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
-/** Aperture of a 50 mm lens at f/2.8, m. */
+/** Aperture of a 50 mm lens at f/2.8, m. `camera.userData.apertureM` replaces it. */
 const apertureM = 0.018;
+
+/** Volumes that share the uniforms `behind` and `screen`. `userData.scale` is
+ * their resolution against the picture. */
+type Gas = T.Object3D & {
+	material: { uniforms: Record<string, T.IUniform> };
+};
 
 // A lens in focus on the subject. Flames and steam are drawn after everything
 // solid, over its picture and depth.
@@ -60,12 +66,14 @@ gl_FragColor=vec4(seen/total*(1.-g.a)+g.rgb,1.);}`,
 	constructor(
 		private readonly camera: T.PerspectiveCamera,
 		private readonly subject: T.Vector3,
-		private readonly cloud?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
+		private readonly cloud?: Gas,
 	) {
 		super();
 	}
 	setSize(width: number, height: number) {
-		if (this.cloud) this.layer.setSize(width, height);
+		const { cloud, layer } = this;
+		const scale = cloud?.userData.scale ?? 1;
+		if (cloud) layer.setSize(width * scale, height * scale);
 	}
 	render(
 		renderer: T.WebGLRenderer,
@@ -81,7 +89,10 @@ gl_FragColor=vec4(seen/total*(1.-g.a)+g.rgb,1.);}`,
 		this.place.copy(this.subject).applyMatrix4(camera.matrixWorldInverse);
 		uniforms.focus.value = 1 / Math.max(0.3, -this.place.z);
 		uniforms.blur.value =
-			(apertureM * camera.projectionMatrix.elements[5] * from.height) / 4;
+			((camera.userData.apertureM ?? apertureM) *
+				camera.projectionMatrix.elements[5] *
+				from.height) /
+			4;
 		const { autoClear } = renderer;
 		const alpha = renderer.getClearAlpha();
 		renderer.setRenderTarget(layer);
@@ -90,8 +101,9 @@ gl_FragColor=vec4(seen/total*(1.-g.a)+g.rgb,1.);}`,
 		renderer.setClearAlpha(alpha);
 		renderer.autoClear = false;
 		if (cloud?.visible) {
-			cloud.material.uniforms.behind.value = from.depthTexture;
-			cloud.material.uniforms.screen.value.set(from.width, from.height);
+			const { behind, screen } = cloud.material.uniforms;
+			behind.value = from.depthTexture;
+			screen.value.set(layer.width, layer.height);
 			renderer.render(cloud, camera);
 		}
 		renderer.setRenderTarget(into);
@@ -108,7 +120,9 @@ export function develop(
 	exposure = 1.3,
 	/** The lens keeps this point sharp. */
 	subject = new T.Vector3(),
-	gas?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
+	gas?: Gas,
+	/** Drawn over the gas, without depth: water close to the lens. */
+	near?: T.Scene,
 ) {
 	renderer.toneMapping = T.AgXToneMapping;
 	renderer.toneMappingExposure = exposure;
@@ -122,6 +136,11 @@ export function develop(
 	);
 	composer.addPass(new RenderPass(scene, camera));
 	composer.addPass(new Lens(camera, subject, gas));
+	if (near) {
+		const pass = new RenderPass(near, camera);
+		pass.clear = false;
+		composer.addPass(pass);
+	}
 	composer.addPass(new UnrealBloomPass(new T.Vector2(), 0.09, 0.55, 1.6));
 	const print = new ShaderPass({
 		uniforms: { tDiffuse: { value: null }, grain: { value: 0 } },

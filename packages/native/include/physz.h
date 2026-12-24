@@ -361,6 +361,39 @@ PhysZStatus physz_v1_steam(const double *input, uint32_t length, double *out, ui
    boiled off kg and the part of it that condenses into view kg. At wetness 1
    the flames are out. To light the fire again pass wetness 0 and glow 1. */
 PhysZStatus physz_v1_hearth(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Fire that spreads between up to 64 separate pieces of fuel, with water on it.
+   Seconds (0..1], air C, wind x and z m/s, radiated share [0..1), share of the
+   water that acts [0..1], water that lands kg, where it lands XYZ m, radius of its
+   footprint m, cell count. Per cell: XYZ m, area m2, peak release W, growth W/s2,
+   heat left J, seconds in which the last heat burns off, least flux that ignites
+   it W/m2 and ignition slope (physz_v1_material "southern-pine@1"), then its state:
+   heated (0..1, 1 burns), release without water W, wetness (0..1). Then XYZ m of
+   points where only the flux is wanted. Output per cell: heat left J, heated,
+   release without water W, wetness (the next state), release W, flux from the
+   others W/m2, water boiled off kg, flame height m, lean of its tip x and z m.
+   Then the flux at each point W/m2. Pass heated 1 to light a cell. */
+PhysZStatus physz_v1_blaze(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* A fire hose with a smooth bore, to the first thing in its way. Pump pressure Pa,
+   hose length and bore m, nozzle bore m, nozzle XYZ m, target XYZ m, wind x and z
+   m/s, ground height m, point count (2..256), then water in the tank and its size
+   kg, refill kg/s, valve (0..1) and seconds, then how far the nozzle may be raised
+   above the line to the target rad (0..pi/2). Ten numbers per triangle may follow:
+   three corners XYZ m, and 1 where the water flies on into a room, else 0.
+   Output flow kg/s, pressure at the nozzle Pa, speed m/s, push on the nozzle N, 1
+   if the arc passes the target when nothing stops it, elevation and heading of the
+   nozzle rad (heading from -z towards +x), seconds in the air, water thrown in this
+   step and left in the tank kg, triangle hit or -1 for the ground, normal XYZ
+   towards the water, speed there m/s, share splattered, radius the rest covers m,
+   water of this step that stays there and that splatters kg, then XYZ m per point at equal time steps. */
+PhysZStatus physz_v1_jet(const double *input, uint32_t length, double *out, uint32_t capacity);
+/* Water on a sheet of cells for one step: a wall, a roof or level ground. Columns
+   and rows (1..256), cell width m, seconds, water taken up kg/m2 and its time s,
+   depth that stays on level ground m, splash count (0..256). Then per row its length
+   m and sine of the slope, per splash its column, row, radius m and
+   water kg, then film m and share taken up (0..1) per cell, top row first.
+   Output the last two per cell, kg that leaves each column at the bottom and kg
+   that runs off elsewhere. */
+PhysZStatus physz_v1_rinse(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* One raindrop on a thin film at 20 C. Diameter mm (1..3), film depth m (up to one
    diameter), gravity, wind x and z m/s, duration s, time count (2..256). Output fall
    speed, drift along x and z per metre of fall, splash number, its threshold, then

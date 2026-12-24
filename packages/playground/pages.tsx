@@ -1,4 +1,4 @@
-// The interface of the six scenes, drawn with Goozz UI in its Business
+// The interface of every scene, drawn with Goozz UI in its Business
 // material. build.tsx renders it once. The scene scripts find the parts by id.
 import { Alert } from "@goozz-ui/ui/alert";
 import { Inspector } from "@goozz-ui/ui/app-shell";
@@ -8,6 +8,7 @@ import { ChevronGlyph } from "@goozz-ui/ui/glyphs";
 import { Progress } from "@goozz-ui/ui/progress";
 import { Toggle } from "@goozz-ui/ui/toggle-group";
 import type { ReactNode } from "react";
+import { calls, gear, items } from "./calls.ts";
 import { Check, Dial, Pick, Readings, Version } from "./ui.tsx";
 
 export type Parts = {
@@ -35,6 +36,10 @@ type Page = {
 	picks: ReactNode;
 	dock: ReactNode;
 	dockName?: string;
+	/** Drawn over the picture. */
+	over?: ReactNode;
+	/** An application of the framework, listed apart from the scenes. */
+	built?: boolean;
 	about: (parts: Parts) => ReactNode;
 };
 
@@ -879,6 +884,191 @@ export const pages: Page[] = [
 			</>
 		),
 	},
+	{
+		file: "firefighter",
+		script: "firefighter",
+		built: true,
+		name: "First Due",
+		note: "Firefighting game",
+		title: "First Due, a firefighting game with real hose and fire physics",
+		description:
+			"Fight fires in a lake cabin and a dead-end alley. Aim the hose, send crews and rescue everyone in time. PhysZ computes the fire and the water in your browser.",
+		canvas:
+			"Burning building seen by the first fire crew. Point to aim, hold to spray.",
+		sources: [
+			"firefighter.ts",
+			"brigade.ts",
+			"yard.ts",
+			"stream.ts",
+			"rinse.ts",
+			"lakeside.ts",
+			"cabin.ts",
+			"night.ts",
+			"alley.ts",
+		],
+		header: (
+			<>
+				<div className="scene">
+					<h1>First Due</h1>
+					<State>
+						<span id="case">Loading</span>
+					</State>
+				</div>
+				<Readings
+					items={[
+						["Time left", "time", "—"],
+						["Rescued", "saved", "—"],
+						["Fires", "fires", "—"],
+						["Water", "water", "—"],
+						["Money", "purse", "—"],
+						["Reputation", "renown", "—"],
+					]}
+				/>
+			</>
+		),
+		picks: <Check id="sound" name="Sound" />,
+		dockName: "Fire crew controls",
+		dock: (
+			<>
+				<div className="row">
+					<Button id="spray" type="button" className="hold">
+						Hold to spray
+					</Button>
+					<Act id="near">Forward</Act>
+					<Act id="back">Back</Act>
+					<Act id="play">Pause</Act>
+					<Act id="restart">Restart</Act>
+					<Act id="base">Station</Act>
+				</div>
+				<p id="tip" aria-live="polite" />
+			</>
+		),
+		over: (
+			<>
+				<div id="marks">
+					<i id="ring" />
+					{[0, 1, 2, 3, 4].map((i) => (
+						<button key={i} type="button" hidden />
+					))}
+				</div>
+				<p id="line" aria-live="polite" />
+				<button id="skip" type="button" hidden>
+					Skip
+				</button>
+				<Button id="go" type="button" hidden>
+					Answer the call
+				</Button>
+				<section id="station" aria-label="Fire station" hidden>
+					<div id="result" hidden>
+						<h2 id="verdict">Result</h2>
+						<p id="tally" />
+						<div className="row">
+							<Act id="onward" main>
+								Next call
+							</Act>
+							<Act id="again">Try again</Act>
+						</div>
+					</div>
+					<div className="desk">
+						<div>
+							<h2>Calls</h2>
+							<ol className="calls">
+								{calls.map(({ id, name, brief, limit, pay }) => (
+									<li key={id}>
+										<button id={`call-${id}`} type="button" disabled>
+											<i id={`shot-${id}`} />
+											<b>{name}</b>
+											<span id={`stars-${id}`} className="stars" />
+											<span>{brief}</span>
+											<span>
+												{Math.floor(limit / 60)}:
+												{String(limit % 60).padStart(2, "0")} · from $
+												{pay.toLocaleString("en-US")}
+											</span>
+										</button>
+									</li>
+								))}
+							</ol>
+						</div>
+						<div>
+							<h2>
+								Equipment
+								<span>
+									<b id="money" /> · <b id="fame" /> reputation
+								</span>
+							</h2>
+							<ul className="gear">
+								{items.map((item) => (
+									<li key={item}>
+										<img id={`photo-${item}`} alt="" />
+										<b>{gear[item].name}</b>
+										<span>{gear[item].does}</span>
+										<span id={`step-${item}`} className="has" />
+										<Act id={`buy-${item}`}>Buy</Act>
+									</li>
+								))}
+							</ul>
+						</div>
+					</div>
+				</section>
+			</>
+		),
+		about: () => (
+			<>
+				<Part name="About this game">
+					<p>
+						You are first at the scene. Put the fire out and bring everyone home
+						before the time is up. PhysZ computes how the fire spreads by
+						radiation, contact and wind, how much heat each person feels, how
+						pressure is lost in the hose, how far the water flies and how much
+						heat it takes away.
+					</p>
+				</Part>
+				<Part name="How to play">
+					<List
+						items={[
+							"Point to aim. Hold the mouse, a finger or the space bar to spray. W, A, S and D walk. Arrow keys aim too.",
+							"Press a person's label, or its number key, to send a crew. The crew waits while the heat is above what its suit takes: cool the fire beside them first.",
+							"Everyone out and every fire out in time wins the call. It pays money and reputation. Stars count for speed and for what did not burn.",
+							"Reputation opens the next call. Money buys equipment. Both are stored only in this browser.",
+						]}
+					/>
+				</Part>
+				<Part name="Computed by PhysZ">
+					<List
+						items={[
+							"Fire: up to 64 pieces of fuel exchange radiant heat, touch each other with their flames and light up after a time measured on wood in a cone calorimeter.",
+							"Water: friction in the hose, speed at the nozzle, the arc with drag and wind, tank and supply. The stream ends on the first surface it meets. PhysZ splits it there into water that stays, runs down or soaks in and water that splatters back. What lands on fuel cools it and turns to steam.",
+							"Flame height, lean, and the rise and spread of smoke follow measured laws for fire plumes.",
+						]}
+					/>
+				</Part>
+				<Part name="Model limits">
+					<List
+						items={[
+							"Heat content, peak release and growth of each window, roof or tree are authored for play. They are not measurements of a real building.",
+							"Rooms, doors, oxygen, flying embers, collapse and toxic smoke are left out. In their place the game lights the nearest dry opening every 7 to 40 seconds while anything burns.",
+							"The share that splatters off a wall was measured on much smaller jets. Where the stream breaks up and the size of its drops are drawn.",
+							"The tank refills from a hydrant at a fixed rate. The hose is straight and level.",
+							"The walls do not stop heat radiation between two fires.",
+							"Do not use this game to train or plan for a real fire.",
+						]}
+					/>
+				</Part>
+				<Part name="Drawn, not simulated">
+					<List
+						items={[
+							"The cabin stands in the lake valley of the World page. Its logs, shakes and stones are 3D parts with scanned surfaces. They char, glow and darken where PhysZ says that something burns or is wet.",
+							"The alley is an invented place. Its walls, shutters, balconies and wires are 3D parts with scanned surfaces, and the wet ground mirrors them.",
+							"Eddies in flames and smoke, their way around the porch roof, spray, the splash on a surface, foam on the lake, embers and light are drawn. The opening shows the same simulated fire, sped up.",
+							"Two of the five calls are open, the cabin and the alley. The pictures of the other three on their cards were generated with an image model.",
+							"People and crew are 3D bodies from Google GNM with invented faces and clothes. No real person is shown.",
+						]}
+					/>
+				</Part>
+			</>
+		),
+	},
 ];
 
 const github = "https://github.com/Snapfzz/physz";
@@ -934,19 +1124,26 @@ export const Nav = ({ version, page }: { version: string; page?: string }) => (
 					</a>
 				))}
 			</Menu>
-			<Menu id="scenes" name="Playground">
-				{pages.map(({ file, name, note }) => (
-					<a
-						key={file}
-						href={`/${file}`}
-						aria-current={file === page ? "page" : undefined}
-					>
-						<i className={`still-${file}`} />
-						<b>{name}</b>
-						<span>{note}</span>
-					</a>
-				))}
-			</Menu>
+			{[
+				["scenes", "Playground", false] as const,
+				["built", "Built with PhysZ", true] as const,
+			].map(([id, title, built]) => (
+				<Menu key={id} id={id} name={title}>
+					{pages
+						.filter((item) => Boolean(item.built) === built)
+						.map(({ file, name, note }) => (
+							<a
+								key={file}
+								href={`/${file}`}
+								aria-current={file === page ? "page" : undefined}
+							>
+								<i className={`still-${file}`} />
+								<b>{name}</b>
+								<span>{note}</span>
+							</a>
+						))}
+				</Menu>
+			))}
 			{[
 				["/#docs", "Docs"],
 				["/#download", "Download"],
@@ -968,6 +1165,7 @@ export function Scene({ page, parts }: { page: Page; parts: Parts }) {
 			<main>
 				<article className={`still-${page.file}`} aria-busy="true">
 					<canvas aria-label={page.canvas} />
+					{page.over}
 				</article>
 				{/* It shows before any script arrives. loading.ts drives it. */}
 				<Card id="loading" className="plate" data-bytes={bytes}>
@@ -1032,7 +1230,7 @@ export function Scene({ page, parts }: { page: Page; parts: Parts }) {
 								<a href={zip} download>
 									playground ZIP
 								</a>
-								, all six scenes without a server, or the{" "}
+								, every scene without a server, or the{" "}
 								<a href={sdk} download>
 									SDK package
 								</a>

@@ -1720,6 +1720,39 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_blaze(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<25>(input, length, out, capacity, physz_core::blaze::blaze) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_jet(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<20>(input, length, out, capacity, physz_core::jet::jet) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_rinse(
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        // SAFETY: same buffer contract as the exported function.
+        unsafe { packed_buffer::<12>(input, length, out, capacity, physz_core::jet::rinse) }
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_patter(
         input: *const f64,
         length: u32,

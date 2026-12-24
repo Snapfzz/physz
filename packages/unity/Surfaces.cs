@@ -39,6 +39,12 @@ namespace Snapfzz.PhysZ
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_hearth([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_blaze([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_jet([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern int physz_v1_rinse([In] double[] input, uint length, [Out] double[] output, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_patter([In] double[] input, uint length, [Out] double[] output, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int physz_v1_haze([In] double[] input, uint length, [Out] double[] output, uint capacity);
@@ -109,6 +115,17 @@ namespace Snapfzz.PhysZ
             Solve(physz_v1_steam, input, input.Length < 8 ? 0 : 1 + 7 * (input.Length - 8));
         /// Rain on a wood fire: released W, pot W, ember W, wetness, glow, steam and visible steam kg.
         public static double[] Hearth(params double[] input) => Solve(physz_v1_hearth, input, 7);
+        /// Fire between pieces of fuel: ten values per cell, then the flux at each point.
+        public static double[] Blaze(params double[] input) =>
+            Solve(physz_v1_blaze, input, input.Length < 25 || !(input[11] >= 1 && input[11] <= 64) || input.Length < 12 + 13 * (int)input[11] ? 0
+                : 10 * (int)input[11] + (input.Length - 12 - 13 * (int)input[11]) / 3);
+        /// Fire hose: 19 values, then X, Y and Z per point of the stream.
+        public static double[] Jet(params double[] input) =>
+            Solve(physz_v1_jet, input, input.Length < 20 || !(input[13] >= 2 && input[13] <= 256) ? 0 : 19 + 3 * (int)input[13]);
+        /// Water on a wall, roof or ground: film and share taken up per cell, kg per column, kg elsewhere.
+        public static double[] Rinse(params double[] input) =>
+            Solve(physz_v1_rinse, input, input.Length < 12 || !(input[0] >= 1 && input[0] <= 256 && input[1] >= 1 && input[1] <= 256) ? 0
+                : (2 * (int)input[1] + 1) * (int)input[0] + 1);
         /// Raindrop on a thin film: five header values, then ring radius, bead distance and height per time.
         public static double[] Patter(params double[] input) =>
             Solve(physz_v1_patter, input, input.Length != 7 ? 0 : checked(5 + 3 * (int)input[6]));

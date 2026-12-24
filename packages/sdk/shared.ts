@@ -4,6 +4,7 @@ import {
 	arrivals,
 	basin,
 	bed_floor,
+	blaze,
 	breeze,
 	ClothWorld,
 	CommandTimeline,
@@ -45,6 +46,7 @@ import {
 	hydrostatic,
 	incandescence,
 	initSync,
+	jet,
 	landscape,
 	MotionBuffer,
 	mass_properties,
@@ -71,6 +73,7 @@ import {
 	registry_edit,
 	replay_frames,
 	resolve_weather,
+	rinse,
 	ripple,
 	route_regions,
 	runoff,
@@ -316,6 +319,9 @@ export const windWavesStep = checked(wind_waves);
 export const flameRow = checked(flame);
 export const steamRow = checked(steam);
 export const hearthRow = checked(hearth);
+export const blazeRow = checked(blaze);
+export const jetRow = checked(jet);
+export const rinseRow = checked(rinse);
 export const patterRow = checked(patter);
 export const glossRow = checked(gloss);
 export const hazeRow = checked(haze);

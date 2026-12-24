@@ -319,7 +319,11 @@ origin+=instanceMatrix[3].xyz*3.7;
 varying vec3 at,local,facing,origin;
 uniform sampler2D scanColor,scanDetail;uniform mat3 normalMatrix;
 ${Object.entries(uniforms)
-	.map(([name]) => `uniform float ${name};`)
+	.map(([name, { value }]) =>
+		Array.isArray(value)
+			? `uniform vec4 ${name}[${value.length}];`
+			: `uniform float ${name};`,
+	)
 	.join("")}
 ${noise}
 vec3 scanD;`,
@@ -473,6 +477,8 @@ sheenSpecularDirect*=shown;sheenSpecularIndirect*=shown*open;
 	);
 }
 
+/** Where the runoff plot lies: x of its left, z of its near side, width, depth. */
+export const camp = new T.Vector4(5.5, 6, 4, 10);
 // One material covers terrain, shore, lake bed, sand pit and runoff plot, so
 // no seam shows where a simulated patch meets the static ground.
 export function groundMaterial(
@@ -480,7 +486,10 @@ export function groundMaterial(
 	shared: Record<string, T.IUniform>,
 	sandOnly = false,
 ) {
-	const uniforms: Record<string, T.IUniform> = { ...shared };
+	const uniforms: Record<string, T.IUniform> = {
+		tract: { value: camp },
+		...shared,
+	};
 	const names = sandOnly
 		? (["sand"] as const)
 		: (["grass", "dirt", "pebbles", "sand"] as const);
@@ -498,7 +507,7 @@ export function groundMaterial(
 			[
 				"common",
 				`${place[0][1]}
-${sandOnly ? "" : "attribute vec4 splat;varying vec4 mixed;uniform sampler2D plot;"}`,
+${sandOnly ? "" : "attribute vec4 splat;varying vec4 mixed;uniform sampler2D plot;uniform vec4 tract;"}`,
 			],
 			[
 				"begin_vertex",
@@ -506,8 +515,8 @@ ${sandOnly ? "" : "attribute vec4 splat;varying vec4 mixed;uniform sampler2D plo
 					? "@"
 					: `@
 mixed=splat;
-vec2 cell=vec2((position.x-5.5)/4.,(6.-position.z)/10.);
-vec2 inner=min(cell,1.-cell)*vec2(4.,10.);
+vec2 cell=vec2(position.x-tract.x,tract.y-position.z)/tract.zw;
+vec2 inner=min(cell,1.-cell)*tract.zw;
 transformed.y+=smoothstep(-.6,0.,min(inner.x,inner.y))*texture2D(plot,cell).z;`,
 			],
 			place[1],
@@ -516,7 +525,7 @@ transformed.y+=smoothstep(-.6,0.,min(inner.x,inner.y))*texture2D(plot,cell).z;`,
 			[
 				"common",
 				`@
-varying vec3 at;uniform sampler2D plot,wood,mirror;uniform mat4 mirrored;uniform sampler2D rings;uniform vec2 soak;uniform float heat,time;
+varying vec3 at;uniform sampler2D plot,wood,mirror;uniform mat4 mirrored;uniform sampler2D rings;uniform vec2 soak;uniform vec4 tract;uniform float heat,time;
 ${sandOnly ? "" : "varying vec4 mixed;uniform vec4 props[16];"}
 ${names.map((n) => `uniform sampler2D ${n}C,${n}D;`).join("")}
 ${noise}${underwater}
@@ -551,8 +560,8 @@ ${
 }
 c=sumC/max(total,1e-5);landD=sumD/max(total,1e-5);
 c*=mix(.6,.98,mix(mottles(at.xz*.31),.5,smoothstep(.3,1.6,foot)))*mix(.8,1.1,mottles(at.xz*.043+9.));
-vec2 cell=vec2((at.x-5.5)/4.,(6.-at.z)/10.);
-vec2 inner=min(cell,1.-cell)*vec2(4.,10.);
+vec2 cell=vec2(at.x-tract.x,tract.y-at.z)/tract.zw;
+vec2 inner=min(cell,1.-cell)*tract.zw;
 float inside=smoothstep(-.6,.1,min(inner.x,inner.y));
 vec2 wet=mix(soak,texture2D(plot,cell).xy,inside);
 // Standing water fills the lowest ground first, up to the share PhysZ gives. The

@@ -109,7 +109,7 @@ for (const page of pages) {
 	}
 	for (const token of new Set(
 		(sheet + style + source).match(
-			/asset:[\w-]+\.(webp|glb|hdr|woff2)|(bob|tripo):[a-z]+/g,
+			/asset:[\w-]+\.(webp|glb|hdr|woff2)|(bob|tripo):[a-z\d-]+/g,
 		),
 	)) {
 		if (inlined.has(token)) continue;

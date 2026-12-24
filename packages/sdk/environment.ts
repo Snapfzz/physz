@@ -2,6 +2,7 @@ import type { ObservationRule, Plugin, Value } from "./application.js";
 import { assessScene } from "./scene.js";
 import {
 	basinStep,
+	blazeRow,
 	drenchRow,
 	fieldSpectrum,
 	fieldStep,
@@ -11,6 +12,7 @@ import {
 	hazeRow,
 	hearthRow,
 	incandescenceRow,
+	jetRow,
 	landscapeStep,
 	materialProfile,
 	meltStep,
@@ -23,6 +25,7 @@ import {
 	rainDepth,
 	rankQuantiles,
 	resolveWeather,
+	rinseRow,
 	sampleField,
 	solveBasin,
 	spectralPressure,
@@ -1266,6 +1269,229 @@ export function hearth(input: {
 		input.seconds,
 	);
 	return { releasedW, potW, emberW, wetness, glow, steamKg, mistKg };
+}
+
+type Point = readonly [x: number, y: number, z: number];
+/** One piece of fuel for {@link blaze}. The last three are its state. */
+export type Fuel = {
+	atM: Point;
+	areaM2: number;
+	/** What it releases at most. */
+	peakW: number;
+	/** Release grows as this times the square of the time. */
+	growthWPerS2: number;
+	heatJ: number;
+	/** Seconds in which the last heat burns off. */
+	burnoutS: number;
+	ignition: { leastWPerM2: number; slope: number };
+	/** 0 to 1. At 1 it burns: pass 1 to light it. */
+	heated: number;
+	dryW: number;
+	/** 0 to 1. At 1 the flames are out. */
+	wetness: number;
+};
+/** Ignition of a wood species by exact revision, for {@link Fuel}. */
+export function ignition(profile = "southern-pine@1") {
+	const row = materialProfile(profile);
+	requireValue(row.length === 2, "ignition material");
+	return { leastWPerM2: row[0], slope: row[1] };
+}
+
+/** Fire that spreads between separate pieces of fuel in at most one second, and
+ * the water that lands on them. Pass each returned state to the next step.
+ * `pointsM` are places where only the heat flux is wanted. */
+export function blaze(input: {
+	seconds: number;
+	airC: number;
+	windMps: Point;
+	radiantShare: number;
+	/** Share of the water that acts on the fuel. */
+	actingShare: number;
+	waterKg: number;
+	hitM: Point;
+	footprintM: number;
+	fuels: readonly Fuel[];
+	pointsM: readonly Point[];
+}) {
+	const { fuels } = input;
+	const [x, , z] = input.windMps;
+	const row = blazeRow(
+		input.seconds,
+		input.airC,
+		x,
+		z,
+		input.radiantShare,
+		input.actingShare,
+		input.waterKg,
+		input.hitM,
+		input.footprintM,
+		fuels.length,
+		...fuels.map((f) => [
+			...f.atM,
+			f.areaM2,
+			f.peakW,
+			f.growthWPerS2,
+			f.heatJ,
+			f.burnoutS,
+			f.ignition.leastWPerM2,
+			f.ignition.slope,
+			f.heated,
+			f.dryW,
+			f.wetness,
+		]),
+		...input.pointsM,
+	);
+	return {
+		fuels: fuels.map((_, i) => {
+			const [heatJ, heated, dryW, wetness, releasedW, ...rest] = row.subarray(
+				10 * i,
+				10 * i + 10,
+			);
+			const [fluxWPerM2, steamKg, tipM, leanX, leanZ] = rest;
+			return {
+				heatJ,
+				heated,
+				dryW,
+				wetness,
+				releasedW,
+				/** From the other fires. */
+				fluxWPerM2,
+				steamKg,
+				/** Height of the visible flame and how far the wind leans its tip. */
+				tipM,
+				leanM: [leanX, leanZ] as [number, number],
+			};
+		}),
+		fluxesWPerM2: Array.from(row.subarray(10 * fuels.length)),
+	};
+}
+
+/** A fire hose that aims at a point, and the first thing its water hits. A target
+ * that needs the nozzle raised by more than `liftRad` is missed. */
+export function jet(input: {
+	pumpPa: number;
+	hoseM: number;
+	hoseBoreM: number;
+	nozzleBoreM: number;
+	nozzleM: Point;
+	targetM: Point;
+	windMps: Point;
+	groundM: number;
+	points: number;
+	tankKg: number;
+	tankSizeKg: number;
+	supplyKgPerS: number;
+	open: boolean;
+	seconds: number;
+	/** How far the nozzle may point above the line to the target. */
+	liftRad: number;
+	/** Ten numbers per triangle in the way: three corners, then 1 where the water
+	 * flies on into a room. */
+	solids?: readonly number[];
+}) {
+	const [x, , z] = input.windMps;
+	const row = jetRow(
+		input.pumpPa,
+		input.hoseM,
+		input.hoseBoreM,
+		input.nozzleBoreM,
+		input.nozzleM,
+		input.targetM,
+		x,
+		z,
+		input.groundM,
+		input.points,
+		input.tankKg,
+		input.tankSizeKg,
+		input.supplyKgPerS,
+		Number(input.open),
+		input.seconds,
+		input.liftRad,
+		input.solids ?? [],
+	);
+	const [flowKgPerS, nozzlePa, speedMps, pushN, reaches] = row;
+	return {
+		flowKgPerS,
+		nozzlePa,
+		speedMps,
+		pushN,
+		/** False when the target is too far for this hose or this lift. */
+		reaches: reaches === 1,
+		/** Where the nozzle points: up from level, and from -z towards +x. */
+		elevationRad: row[5],
+		headingRad: row[6],
+		airborneS: row[7],
+		thrownKg: row[8],
+		tankKg: row[9],
+		/** The triangle that stops the water, or -1 for the ground. */
+		solid: row[10],
+		/** Of the surface there, towards the water. */
+		normal: [row[11], row[12], row[13]] as [number, number, number],
+		hitMps: row[14],
+		/** Share that splatters. The rest covers a disc of this radius, then drains. */
+		splatterShare: row[15],
+		spreadM: row[16],
+		/** Water of this step that stays on the surface and that splatters. */
+		staysKg: row[17],
+		splatteredKg: row[18],
+		path: Array.from(
+			{ length: input.points },
+			(_, i) =>
+				Array.from(row.subarray(19 + 3 * i, 22 + 3 * i)) as [
+					number,
+					number,
+					number,
+				],
+		),
+	};
+}
+
+/** Water on a sheet of cells, top row first: it soaks in, runs down a slope and
+ * spreads over level ground. Pass `cells` of one step to the next. */
+export function rinse(input: {
+	columns: number;
+	cellM: number;
+	seconds: number;
+	/** What the surface takes up at most, and how fast. */
+	takesKgPerM2: number;
+	takesS: number;
+	/** Depth that level ground keeps before it runs on. */
+	keepsM: number;
+	/** Length down the slope and its sine, per row. */
+	rows: readonly (readonly [lengthM: number, sine: number])[];
+	splashes: readonly (readonly [
+		column: number,
+		row: number,
+		radiusM: number,
+		kg: number,
+	])[];
+	/** Depth of the film in m and share taken up, per cell. */
+	cells: Float64Array;
+}) {
+	const { columns, rows, splashes, cells } = input;
+	const head = [
+		columns,
+		rows.length,
+		input.cellM,
+		input.seconds,
+		input.takesKgPerM2,
+		input.takesS,
+		input.keepsM,
+		splashes.length,
+		...rows.flat(),
+		...splashes.flat(),
+	];
+	const packed = new Float64Array(head.length + cells.length);
+	packed.set(head);
+	packed.set(cells, head.length);
+	const row = rinseRow(packed);
+	return {
+		cells: row.slice(0, cells.length),
+		/** What each column gives off at the bottom. */
+		drainedKg: row.slice(cells.length, cells.length + columns),
+		/** What left the sheet at its other sides. */
+		lostKg: row[row.length - 1],
+	};
 }
 
 /** One raindrop on a thin film of water. `drift` is how far the wind carries the

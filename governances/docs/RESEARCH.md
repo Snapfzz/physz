@@ -3659,3 +3659,99 @@ from 19.3 to 21.0 ms in the wide view and from 20.0 to 27.5 ms beside the fire. 
 part at a time was useless, because the host was busy: one build gave 31 to 102 ms.
 
 No blind review has judged these changes. **The goal is not met.**
+
+## 2026-12-23 · F105/F109 · Fire spread and hose streams
+
+Two kernels for the application First Due. Every host can call them.
+[blaze.rs](../../packages/core/src/blaze.rs) spreads fire between up to 64 separate
+pieces of fuel and puts water on them. [jet.rs](../../packages/core/src/jet.rs) solves a
+fire hose from the pump to the target. Both are deterministic pure functions. The host
+carries their state.
+
+**Fire.** Release grows with the square of time up to a supplied peak. Flame height, gas
+speed, temperature and width come from the existing [plume laws](#fire-and-steam-plumes).
+A fixed share of the heat radiates evenly along the leaning flame axis. Far away that sum
+is the point source of [NIST SP 1026](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1026r1.pdf),
+eq. 3.83. Hot gas adds 31 W/(m² K). Wood ignites after the time measured by
+[Tran and White, 1992](https://webharvest.gov/peth04/20041015071914/http://www.fpl.fs.fed.us/documnts/pdf1992/tran92b.pdf).
+Water that boils off takes heat by the same law as rain on the campfire.
+
+| Southern pine | Measured | Model |
+|---|---|---|
+| 15 kW/m² | 570 to 909 s | 548 s |
+| 22 kW/m² | 84 to 85 s | 94 s |
+| 34 kW/m² | 26 to 35 s | 25 s |
+| 51 kW/m² | 5 s | 9 s |
+
+The authors left 51 kW/m² out of their fit. The table checks the implementation against
+the data behind its law. It is not an independent validation.
+
+**Hose.** Friction follows Darcy with one factor, 0.0145, from the 2 Q² psi per 100 ft of
+the [San Diego drill manual](https://www.sandiego.gov/sites/default/files/2025-03/fire-rescue-drill-manual-chapter-15.pdf).
+It matches that handbook within 3% at 2½ and 1½ inches. Doull and Huynh (17th
+Australasian Fluid Mechanics Conference, 2010) measured about 0.05 in small canvas hose,
+so an unlined line loses more than this model says. The stream slows down in
+proportion to its speed through the air, which has the closed form of
+[Hou et al., 2021](https://techscience.com/fdmp/v17n5/43059/html). Its one constant was
+first set by a reach rule read only in a search summary. Measured reaches replaced it on
+the same day, see [Hose water on walls and ground](#2026-12-23--f109--hose-water-on-walls-and-ground).
+
+**Checks.** Fifteen Rust tests cover the two kernels and the changed plume: growth, burnt
+heat, near and far flux, climbing against crossing, wind, extinction, wet neighbours,
+shared water, flow, friction, reach, arcs in wind, tank and refused input. A shared
+fixture compares Rust, WASM and the C ABI. The Unity, Godot and Unreal wrappers have
+matching checks that were not run for this change.
+
+**Limits.** No fire test with several burning items has been compared with this model.
+Rooms, ventilation, flashover, burning drops, soot blocking and walls between two fires
+are missing. Embers are missing, although they carry real wildfires. The film that a wall
+keeps, 0.2 kg/m², is an assumption. The kernels must not support training or planning.
+
+**Application rules, outside PhysZ.** Peak release, growth and heat content of windows,
+roofs and trees are authored. Because rooms and embers are missing, the game lights the
+nearest dry opening at a set pace while anything burns. Its page says so. Difficulty was
+set with a scripted player, not with people.
+
+## 2026-12-23 · F109 · Hose water on walls and ground
+
+The first stream of First Due ended at its target and touched nothing else.
+[jet.rs](../../packages/core/src/jet.rs) now follows it to the first triangle it meets
+and splits the water there. `rinse` in the same file runs what stays.
+
+**Reach.** The maker's sheet
+[Flow & Reach Data, Turbojet Nozzles Rated at 100 Psi](https://media.idexcorp.com/m/1f213f936c5c73c9/original/Flow-Reach-Data-for-Turbojet-Nozzles-Rated-at-100-Psi.pdf)
+(Akron Brass) lists flow, pressure and effective reach of straight streams at 32 degrees
+in still air. The speed follows from the pressure and an equal bore from the flow. In 41
+rows a free fit gives a drag time of 2.65 s times the bore in inches to the power 1.03.
+The model uses the power 1. The fit misses the rows by 8.6% rms, at worst by -13% and
++26%. One row (125 psi, 140 gpm, 100 ft) breaks the order of its table and was left out
+as a likely misprint. The former constant, 1 s, made streams fall 47 to 65% short.
+Limits: the nozzles are adjustable ones, not smooth bores. The height of the nozzle is
+not given and 1 m was assumed. The sheet counts the reach where most drops fall. The rule
+of Freeman (1/2 p + 26 ft at 3/4 inch, quoted in the FSRI report below) gives about half
+of that, because it ends where the stream begins to break apart.
+
+**Splatter.** [Bhunia and Lienhard, 1994](https://web.mit.edu/lienhard/www/splattering_during_turbulent_liquid_jet_impingement.pdf)
+measured the share of a turbulent jet that a wall throws back. The kernel reads the
+plateaus of their figure 5: 2, 14, 30, 37 and 75% at Weber numbers of 1450, 3000, 5500,
+7300 and 31 000. Below 25 bores of distance the share rises in a line, which is rough. A
+fire hose has a Weber number near 200 000. The authors stop at 31 000 and call use above
+a Reynolds number of 100 000 doubtful, so the held 75% is an extrapolation. For slanting
+hits the speed along the normal is used, which is an assumption. The
+[FSRI water mapping report](https://fsri.org/sites/default/files/2021-07/DHS2013_Part_I_Water_Mapping.pdf)
+of real hose streams measured where water lands in rooms, not this share.
+
+**Spread and film.** The radius of the wetted patch follows equation 4 of
+[Aouad et al., 2016](https://arxiv.org/pdf/2407.14555), measured only from 0.5 to 4 L/min
+and 2.6 to 21 m/s. The film runs down as a laminar Nusselt film. Real films of this flow
+are turbulent. How much timber and soil take up, how fast, and the depth that level
+ground keeps are authored.
+
+**Not modelled.** Where the stream breaks up, how wide it gets and the size of its drops
+have no source here. Those looks are drawn. So are the splash on a wall, the foam on the
+lake, the drops of a roof edge and how far a flame sinks as its fuel gets wet.
+
+**Checks.** Twelve Rust tests cover reach against 11 of the rows, friction, wind, first
+contact, the split, mass on the sheets, uptake and refused input. The shared fixture
+compares Rust and WASM, and the native check passes. Unity, Godot and Unreal have
+matching checks that were not run for this change.

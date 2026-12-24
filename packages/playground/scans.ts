@@ -22,6 +22,16 @@ export const denim = () =>
 	pair("asset:denim-color.webp", "asset:denim-detail.webp");
 export const leather = () =>
 	pair("asset:leather-color.webp", "asset:leather-detail.webp");
+export const plaster = () =>
+	pair("asset:plaster-color.webp", "asset:plaster-detail.webp");
+export const concrete = () =>
+	pair("asset:concrete-color.webp", "asset:concrete-detail.webp");
+export const paving = () =>
+	pair("asset:paving-color.webp", "asset:paving-detail.webp");
+export const rust = () =>
+	pair("asset:rust-color.webp", "asset:rust-detail.webp");
+export const iron = () =>
+	pair("asset:iron-color.webp", "asset:iron-detail.webp");
 export const conifers = () =>
 	pair("asset:conifers-color.webp", "asset:conifers-detail.webp");
 export const alps = {

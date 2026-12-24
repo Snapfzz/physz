@@ -96,6 +96,25 @@ inline PhysZStatus Hearth(const std::vector<double>& input, std::vector<double>&
 {
     return SolveSurface(physz_v1_hearth, input, 7, out);
 }
+// Fire between pieces of fuel. Ten values per cell, then the flux at each point.
+inline PhysZStatus Blaze(const std::vector<double>& input, std::vector<double>& out)
+{
+    const size_t cells = input.size() > 11 && input[11] >= 1 && input[11] <= 64 ? size_t(input[11]) : 0;
+    return SolveSurface(physz_v1_blaze, input,
+        cells && input.size() >= 12 + 13*cells ? 10*cells + (input.size() - 12 - 13*cells) / 3 : 0, out);
+}
+// Fire hose. 19 values, then X, Y and Z per point of the stream.
+inline PhysZStatus Jet(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = input.size() >= 20 && input[13] >= 2 && input[13] <= 256;
+    return SolveSurface(physz_v1_jet, input, sized ? 19 + 3 * size_t(input[13]) : 0, out);
+}
+// Water on a wall, roof or ground. Film and share taken up per cell, kg per column, kg elsewhere.
+inline PhysZStatus Rinse(const std::vector<double>& input, std::vector<double>& out)
+{
+    const bool sized = input.size() >= 12 && input[0] >= 1 && input[0] <= 256 && input[1] >= 1 && input[1] <= 256;
+    return SolveSurface(physz_v1_rinse, input, sized ? (2 * size_t(input[1]) + 1) * size_t(input[0]) + 1 : 0, out);
+}
 // Raindrop on a thin film. Five header values, then ring radius, bead distance and height per time.
 inline PhysZStatus Patter(const std::vector<double>& input, std::vector<double>& out)
 {

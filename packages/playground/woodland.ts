@@ -14,6 +14,7 @@ import {
 import { file, model } from "./models.ts";
 import { rainfall } from "./rain.ts";
 import * as scan from "./scans.ts";
+import { random } from "./stream.ts";
 import {
 	daylight,
 	disc,
@@ -42,12 +43,14 @@ return (texture2D(map,u)*s.x+texture2D(map,vec2(v.x,u.y))*t.x)*s.y+(texture2D(ma
 /** Ripples that the current carries along, and foam where it breaks. */
 const streamGlsl = /* glsl */ `
 uniform sampler2D waves;uniform float rain;
-vec2 carried(vec2 p,vec2 v,float wide,float beat){
-float a=fract(time/beat),b=fract(a+.5);
-return mix(texture2D(waves,(p-v*(a-.5)*beat)/wide).xy,texture2D(waves,(p-v*(b-.5)*beat)/wide+.37).xy,abs(2.*a-1.));}
-float cells(vec2 p,vec2 v,float wide,float beat){
-float a=fract(time/beat),b=fract(a+.5);
-return mix(texture2D(waves,(p-v*(a-.5)*beat)/wide).z,texture2D(waves,(p-v*(b-.5)*beat)/wide+.37).z,abs(2.*a-1.));}
+// Each layer lies at its own angle and starts elsewhere on every beat, so the
+// tile never lines up with itself. Two fading copies keep one steepness.
+vec4 drift(vec2 p,vec2 v,float wide,float beat){
+float a=time/beat,b=a+.5,w=abs(2.*fract(a)-1.),t=wide*7.;mat2 r=mat2(cos(t),sin(t),-sin(t),cos(t));
+vec3 x=texture2D(waves,r*(p-v*(fract(a)-.5)*beat)/wide+fract(floor(a)*vec2(.754,.569))).xyz;
+vec3 y=texture2D(waves,r*(p-v*(fract(b)-.5)*beat)/wide+fract(floor(b)*vec2(.569,.754)+.37)).xyz;
+x=mix(x,y,w)/sqrt(w*w+(1.-w)*(1.-w));return vec4(x.xy*r,x.z,0.);}
+vec2 carried(vec2 p,vec2 v,float wide,float beat){return drift(p,v,wide,beat).xy;}
 // Rings of drops on water: one drop per square of 12 cm and beat.
 vec2 pelted(vec2 p){
 vec2 sum=vec2(0.);if(rain<=0.)return sum;
@@ -58,13 +61,18 @@ sum+=d/max(r,.01)*sin((r-age*.45)*60.)*exp(-pow((r-age*.45)*16.,2.))*(1.-age)*.5
 return sum;}
 // Slope of the surface and share of foam.
 vec3 stream(vec2 p,vec2 v,float stir){
-float speed=length(v),haste=smoothstep(.12,1.5,speed);
-vec2 s=carried(p,v,2.3,1.7)*(.025+.225*haste)+carried(p,v,.71,.9)*(.015+.175*haste);
+float speed=length(v),haste=smoothstep(.1,1.5,speed);
+// Smooth tongues lie between rough patches. Both stay where the bed makes them.
+float calm=smoothstep(-.5,.7,texture2D(waves,mat2(.8,.6,-.6,.8)*p/19.).z+.6*stir);
+vec2 s=(carried(p,v,3.7,1.9)*(.012+.09*haste)+carried(p,v,1.3,1.1)*(.01+.12*haste)*mix(.35,1.,calm)
++carried(p,v*.9,.47,.6)*(.006+.12*haste+.1*stir*haste)*calm
 // Waves that stand still over the stones below them.
-s+=texture2D(waves,p/1.9+.2).xy*.22*haste*haste+carried(p,v*.8,.33,.5)*stir*(.06+.3*haste);
-float froth=.55*cells(p,v,1.3,1.3)+.45*cells(p*vec2(1.,.6),v,.37,.7);
-float foam=smoothstep(.62,1.,froth+.3*stir*smoothstep(.25,1.1,speed)+.3*smoothstep(1.2,2.4,speed)-.1);
-return vec3(s+pelted(p),foam*smoothstep(.08,.35,speed));}
++texture2D(waves,mat2(.6,-.8,.8,.6)*p/2.9).xy*mat2(.6,-.8,.8,.6)*.1*haste);
+// Foam only where the water breaks.
+float broken=.7*stir*smoothstep(.3,1.1,speed)+.6*smoothstep(1.3,2.4,speed);
+float froth=.6*drift(p,v,1.7,1.3).z+.5*drift(p,v,.6,.7).z;
+float foam=broken<.02?0.:smoothstep(1.4-1.6*broken,3.2-1.6*broken,froth);
+return vec3(s+pelted(p),foam);}
 // Light under a stream that runs off leaf litter: tannin takes the blue first.
 vec3 steep(vec3 c,float depth,vec3 w,float sun){
 if(depth<=0.)return c;
@@ -257,7 +265,7 @@ export function woodland(
 		time: { value: 0 },
 		rain: { value: 0 },
 		sunlit: { value: 1 },
-		waves: { value: ripples(noise) },
+		waves: { value: ripples(random(9)) },
 	};
 	const heightGlsl = `${landGlsl}uniform vec2 slant;
 float plain(float z){return slant.x+slant.y*z;}`;
@@ -341,10 +349,10 @@ w=pow(w*(.35+min(1.,2.2*dot(one,vec3(.33)))),3.);c+=w*one;d+=w*e;sum+=w;}`,
 				],
 				[
 					"map_fragment",
-					`vec4 run=texture2D(live,at.xz/extent.xy);
+					`vec4 run=smoothly(live,at.xz);
 depth=brim-at.y;
 film=vec3(0.);vec2 p=at.xz;
-if(depth>0.){film=stream(at.xz,run.yz,texture2D(still,at.xz/extent.xy).z);
+if(depth>0.){film=stream(at.xz,run.yz,smoothly(still,at.xz).z);
 // The surface bends the view of the bed.
 p+=film.xy*min(depth,.8)*.3;}
 float wander=mottles(p*.9+3.),fine=mottles(p*5.+8.);
@@ -382,10 +390,12 @@ normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 				],
 				[
 					"opaque_fragment",
-					`if(depth>0.){vec2 e=vec2(.06,0.);vec2 v=run.yz;
-// A thin sheet of water focuses the sun by the curve of its surface.
-float curve=(carried(at.xz+e,v,.71,.9).x-carried(at.xz-e,v,.71,.9).x+carried(at.xz+e.yx,v,.71,.9).y-carried(at.xz-e.yx,v,.71,.9).y);
-outgoingLight*=mix(1.,clamp(1.+1.6*curve*min(depth*3.,1.),.6,2.2),sunlit);}
+					`if(depth>0.){vec2 e=vec2(.012,0.);
+// Each point of the surface bends sunlight by a quarter of its slope. Where the
+// bent rays meet on the bed, it is bright.
+vec2 v=run.yz;float gather_=(carried(at.xz+e,v,.71,.9).x-carried(at.xz-e,v,.71,.9).x+carried(at.xz+e.yx,v,.71,.9).y-carried(at.xz-e.yx,v,.71,.9).y)/(2.*e.x);
+float swell=.03+.1*smoothstep(.1,1.5,length(v));
+outgoingLight*=mix(1.,.8/max(.3,abs(1.-.25*min(depth,.5)*swell*gather_)),sunlit*smoothstep(0.,.06,depth));}
 outgoingLight=steep(outgoingLight,depth,at,sunlit);
 @`,
 				],
@@ -780,7 +790,7 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 	const haze = { value: new T.Vector4() };
 	Object.assign(water.uniforms, uniforms, { haze });
 	water.vertexShader = `
-uniform mat4 textureMatrix;varying vec4 mirrorCoord,worldPosition;varying float over;
+varying vec4 worldPosition;varying float over;
 ${heightGlsl}${ringGlsl}
 #include <common>
 #include <shadowmap_pars_vertex>
@@ -788,14 +798,13 @@ void main(){
 float under;vec2 here=spread(position,under);
 worldPosition=vec4(here.x,smoothly(live,here).x+plain(here.y)-under*(1.+.2*focus.z*pow(3.,position.y)),here.y,1.);
 over=worldPosition.y-smoothly(still,here).x-plain(here.y);
-mirrorCoord=textureMatrix*worldPosition;
 vec3 transformedNormal=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
 gl_Position=projectionMatrix*viewMatrix*worldPosition;
 #include <shadowmap_vertex>
 }`;
 	water.fragmentShader = `
-uniform sampler2D mirrorSampler;uniform vec3 eye,sunColor,sunDirection;uniform vec4 haze;uniform float sunlit;
-varying vec4 mirrorCoord,worldPosition;varying float over;
+uniform sampler2D mirrorSampler;uniform mat4 textureMatrix;uniform vec3 eye,sunColor,sunDirection;uniform vec4 haze;uniform float sunlit;
+varying vec4 worldPosition;varying float over;
 #include <common>
 #include <packing>
 #include <lights_pars_begin>
@@ -803,31 +812,44 @@ varying vec4 mirrorCoord,worldPosition;varying float over;
 #include <shadowmask_pars_fragment>
 ${noiseCode}${heightGlsl}${streamGlsl}
 void main(){
-vec2 p=worldPosition.xz;vec4 run=texture2D(live,p/extent.xy);
+vec2 p=worldPosition.xz;vec4 run=smoothly(live,p);
 if(over<-.3)discard;
 vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
-vec3 film=stream(p,run.yz,texture2D(still,p/extent.xy).z);
-vec2 slope=film.xy/(1.+range*.012);
+vec3 film=stream(p,run.yz,smoothly(still,p).z);
+vec2 slope=film.xy;
 vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
 float facing=max(dot(n,view),.0);
 float f=.02037+.97963*pow(1.-max(facing,.05),5.);
-vec2 uv=mirrorCoord.xy/mirrorCoord.w;
-// Reflected rays turn by twice the slope. Unresolved slopes stretch the image.
-float turn=.05+.5/(1.+range*.35);vec2 bend=n.xz*vec2(.9,1.5)*turn;
-vec3 seen=vec3(0.);float sum=0.,smear=.05*smoothstep(3.,40.,range)*(.3+length(run.yz));
+// The mirror shows the wood from below. Follow each reflected ray to the trees and
+// look there. Waves finer than a pixel spread the rays along the view.
+vec3 seen=vec3(0.);float sum=0.,spread_=.018+.1*smoothstep(4.,45.,range)*smoothstep(0.,1.2,length(run.yz));
+float soft=log2(spread_*250.);vec2 onward=normalize(view.xz+1e-5),aside=vec2(-onward.y,onward.x);
+// A low ray ends on the bank, not on the trees behind it.
+vec3 ahead=reflect(-view,normalize(vec3(-slope.x,1.,-slope.y)));ahead.y=max(ahead.y,.01);
+float far=18.,was=0.,gap=1.;
+for(int i=1;i<=6;i++){float t=.5*float(i*i);vec3 q=worldPosition.xyz+ahead*t;
+float left=q.y-plain(q.z)-texture2D(still,q.xz/extent.xy).x;
+if(left<0.){far=mix(was,t,gap/(gap-left));break;}was=t;gap=left;}
 for(int i=-3;i<=3;i++){float k=float(i)/3.,w=1.-.75*k*k;
-seen+=w*min(texture2D(mirrorSampler,1.-abs(1.-abs(uv+bend+vec2(k*smear*.15,k*smear)))).rgb,vec3(6.));sum+=w;}
+vec2 t=slope+(onward*k+aside*(fract(k*2.7+.5)-.5))*spread_;
+vec3 ray=reflect(-view,normalize(vec3(-t.x,1.,-t.y)));ray.y=max(ray.y,.01);
+vec4 to=textureMatrix*vec4(worldPosition.xyz+ray*far,1.);
+// Rays that leave the picture get the blurred light of its border.
+vec2 q=to.xy/max(to.w,.01),c=clamp(q,.02,.98);
+seen+=w*min(textureLod(mirrorSampler,c,min(6.,soft+24.*length(q-c))).rgb,vec3(6.));sum+=w;}
 seen/=sum;
+// The mirror cannot see under the edge of a bank this near: wet stones, dark.
+seen=mix(vec3(.045,.04,.032)*(.5+.5*sunlit),seen,smoothstep(1.,5.,far));
 float lit=sunlit*getShadowMask();
-vec3 h=normalize(view+sunDirection);float a=.0012+.00006*range,c=dot(n,h);
+vec3 h=normalize(view+sunDirection);float a=.006+.0001*range,c=dot(n,h);
 float g=a/(3.14159*pow(c*c*(a-1.)+1.,2.));
 vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 // The film thins out to nothing at its edge.
 float edge=smoothstep(0.,.02,over);
-gl_FragColor=vec4(seen*f+min(glint,vec3(30.)),f)*edge;
-float white=film.z*smoothstep(.04,.2,over)*smoothstep(.3,.75,cells(p,run.yz,.21,.45)+.2*film.z);
+gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
+float white=film.z*smoothstep(.04,.2,over)*smoothstep(-.4,2.4,.6*drift(p,run.yz,.31,.45).z+1.1*drift(p,run.yz,.09,.3).z);
 vec3 foam=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
-gl_FragColor=mix(gl_FragColor,vec4(foam,1.),white*.8);
+gl_FragColor=mix(gl_FragColor,vec4(foam,1.),white*.6);
 gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range));
 }`;
 	scene.add(lake);
@@ -997,41 +1019,47 @@ function mottles(x: number, z: number) {
 		0.15 * one(x * 4.31 + 3, z * 4.31 + 3)
 	);
 }
-/** Slope and height of small waves on a tile that repeats. */
-function ripples(noise: ImprovedNoise) {
-	const size = 256;
-	const h = new Float32Array(size * size);
-	// Noise on a torus repeats without a seam.
-	for (let j = 0; j < size; j++)
-		for (let i = 0; i < size; i++) {
-			const [a, b] = [(i / size) * 2 * Math.PI, (j / size) * 2 * Math.PI];
-			const [x, y, z, w] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
-			let sum = 0;
-			for (const [k, g] of [
-				[1.3, 1],
-				[2.7, 0.5],
-				[5.6, 0.25],
-			])
-				sum +=
-					g *
-					(noise.noise(x * k + 3, y * k, z * k) +
-						noise.noise(y * k, w * k + 7, z * k + x * k * 0.5));
-			h[j * size + i] = sum;
-		}
+/** Slope and height of small waves on a tile that repeats: many plane waves of
+ * random heading, short to long. Both have a spread of one. */
+function ripples(rand: () => number) {
+	const size = 512;
 	const data = new Float32Array(4 * size * size);
-	const at = (i: number, j: number) =>
-		h[((j + size) % size) * size + ((i + size) % size)];
-	for (let j = 0; j < size; j++)
-		for (let i = 0; i < size; i++)
-			data.set(
-				[
-					(at(i + 1, j) - at(i - 1, j)) * 9,
-					(at(i, j + 1) - at(i, j - 1)) * 9,
-					0.5 + 0.5 * at(i, j),
-					1,
-				],
-				4 * (j * size + i),
-			);
+	const wave = Float32Array.from({ length: size }, (_, i) =>
+		Math.sin((i * 2 * Math.PI) / size),
+	);
+	for (let n = 0; n < 110; n++) {
+		const turn = rand() * 2 * Math.PI,
+			long = 3 * 16 ** rand();
+		// Whole waves per tile meet at the seam.
+		const [a, b] = [long * Math.cos(turn), long * Math.sin(turn)].map(
+			Math.round,
+		);
+		const k = Math.hypot(a, b),
+			start = Math.floor(rand() * size);
+		const steep = (0.6 + 0.8 * rand()) / Math.sqrt(k);
+		for (let j = 0; j < size; j++)
+			for (let i = 0; i < size; i++) {
+				const at = 4 * (j * size + i);
+				const way = a * i + b * j + start;
+				const slope = steep * wave[(way + size / 4) & (size - 1)];
+				data[at] += (slope * a) / k;
+				data[at + 1] += (slope * b) / k;
+				data[at + 2] += (steep * wave[way & (size - 1)]) / k;
+			}
+	}
+	const spread = (c: number) => {
+		let sum = 0;
+		for (let i = c; i < data.length; i += 4) sum += data[i] ** 2;
+		return Math.sqrt(sum / size ** 2);
+	};
+	const [tilt, tall] = [spread(0), spread(2)];
+	for (let i = 0; i < data.length; i += 4) {
+		data[i + 2] /= tall;
+		// Crests are sharper than troughs.
+		const crest = Math.max(0.3, 1 + 0.35 * data[i + 2]) / tilt;
+		data[i] *= crest;
+		data[i + 1] *= crest;
+	}
 	const map = new T.DataTexture(
 		half(data),
 		size,

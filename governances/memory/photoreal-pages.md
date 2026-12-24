@@ -156,3 +156,17 @@ Check every built page in a sandboxed frame with `default-src 'none'; script-src
 font-src data:` and `window.fetch` replaced by a function that rejects.
 Then compare frames with the build before: a bitmap ignores `flipY`, which turned
 the grass over. Give each file sent for review its own name.
+
+## 2026-12-24 · River water that read as a grid
+
+- A repeating wave tile laid in line with the axes shows as rows, and its foam as
+  evenly spaced chips. Turn each layer by its own angle, move it on every beat, and
+  let calm and rough patches differ. Divide a fade of two copies by
+  `sqrt(w*w+(1-w)*(1-w))`, or the waves pulse.
+- Read the speed of the water with `smoothly`, not a plain texture read. Its kinks
+  at every 1 m cell bend the waves along the cells.
+- Do not shift a mirror by the wave slope in world axes. Follow the reflected ray
+  and project where it ends, at the bank or the trees. Set the blur with
+  `textureLod`; the automatic level breaks into blocks.
+- Look from above, from the close view and along the river. Each hid a fault that
+  another showed.

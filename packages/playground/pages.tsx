@@ -892,7 +892,7 @@ export const pages: Page[] = [
 		note: "Firefighting game",
 		title: "First Due, a firefighting game with real hose and fire physics",
 		description:
-			"Fight a cabin fire by a mountain lake against the clock. Rescue everyone, earn money and reputation, upgrade pump, hose and suit. Fire spread and water are computed by PhysZ in your browser.",
+			"Fight fires in a lake cabin and a dead-end alley. Aim the hose, send crews and rescue everyone in time. PhysZ computes the fire and the water in your browser.",
 		canvas:
 			"Burning building seen by the first fire crew. Point to aim, hold to spray.",
 		sources: [
@@ -901,7 +901,10 @@ export const pages: Page[] = [
 			"yard.ts",
 			"stream.ts",
 			"rinse.ts",
+			"lakeside.ts",
 			"cabin.ts",
+			"night.ts",
+			"alley.ts",
 		],
 		header: (
 			<>
@@ -1056,8 +1059,9 @@ export const pages: Page[] = [
 					<List
 						items={[
 							"The cabin stands in the lake valley of the World page. Its logs, shakes and stones are 3D parts with scanned surfaces. They char, glow and darken where PhysZ says that something burns or is wet.",
+							"The alley is an invented place. Its walls, shutters, balconies and wires are 3D parts with scanned surfaces, and the wet ground mirrors them.",
 							"Eddies in flames and smoke, their way around the porch roof, spray, the splash on a surface, foam on the lake, embers and light are drawn. The opening shows the same simulated fire, sped up.",
-							"Only the first call is open. The pictures of the other four on their cards were generated with an image model.",
+							"Two of the five calls are open, the cabin and the alley. The pictures of the other three on their cards were generated with an image model.",
 							"People and crew are 3D bodies from Google GNM with invented faces and clothes. No real person is shown.",
 						]}
 					/>

@@ -196,7 +196,7 @@ Atmospheric circulation, cloud microphysics and climate evolution require separa
 
 | ID | Feature | Needs | SRS | Exit evidence |
 |---|---|---|---|---|
-| F110 | Open a forest of ground, soil, rain and river from its description | F13,F58 | UNI-1, UNI-2, UNI-3, UNI-4, UNI-5, UNI-6 | Partial. [`forest@0.1`](UNIVERSE.md#what-f110-measured) runs in Rust, C and the browser with the same bits. Open: the owner's verdict on its picture, its cost in the owner's browser, a measured river |
+| F110 | Open a forest of ground, soil, rain and river from its description | F13,F58 | UNI-1, UNI-2, UNI-3, UNI-4, UNI-5, UNI-6 | Partial. [`forest@0.1`](UNIVERSE.md#what-f110-measured) runs in Rust, C and WASM with the same bits. Open: the digest per tick and time per law of the debug build, the owner's verdict on its picture, its cost in the owner's browser, a measured river |
 | F111 | Give the forest sun, air and a local climate | F110 | UNI-2, UNI-3 | Planned. `forest@0.2` |
 | F112 | Grow plants that compete for light, water and nitrogen | F111 | UNI-2, UNI-3 | Planned. `forest@0.3` |
 | F113 | Close the loops with soil life and animals | F112 | UNI-2, UNI-3 | Planned. `forest@0.4` |

@@ -15,6 +15,9 @@ pub const TICK_S: f64 = 0.1;
 /// Soil takes its turn once a minute, row by row, so no tick does it all.
 const TURN: u64 = 600;
 const TURN_S: f64 = 60.;
+/// Highest rates that an act or a record may set, mm/h and m³/s.
+const MOST_RAIN: f64 = 500.;
+const MOST_INFLOW: f64 = 1000.;
 /// Rows of numbers that make up the state.
 const ROWS: usize = 7;
 
@@ -22,6 +25,8 @@ const ROWS: usize = 7;
 type Record = Vec<[f64; 2]>;
 
 struct Plan {
+    /// Digest of the description, so that a state finds the forest it belongs to.
+    print: u64,
     columns: usize,
     rows: usize,
     cell_m: f64,
@@ -160,7 +165,9 @@ impl Plan {
             boulders: number(land, "boulders", 0., 1000.)? as usize,
             size_m: [columns * cell_m, rows * cell_m],
         };
+        let digest = |h: u64, b: u8| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
         Ok(Self {
+            print: v.to_string().bytes().fold(0xcbf2_9ce4_8422_2325, digest),
             columns: columns as usize,
             rows: rows as usize,
             cell_m,
@@ -169,8 +176,8 @@ impl Plan {
             soil,
             river: number(rough, "river", 0.005, 1.)?,
             floor: number(rough, "floor", 0.005, 1.)?,
-            rain: record(&v, "rainMmPerH", 500.)?,
-            inflow: record(&v, "inflowM3ps", 1000.)?,
+            rain: record(&v, "rainMmPerH", MOST_RAIN)?,
+            inflow: record(&v, "inflowM3ps", MOST_INFLOW)?,
         })
     }
 }
@@ -199,6 +206,8 @@ pub struct Forest {
     across: Vec<f64>,
     surface: Surface,
     supply: Vec<f64>,
+    /// Rain since the last turn of each row, m.
+    fallen: Vec<f64>,
     fault: bool,
     #[cfg(feature = "instruments")]
     pub books: Books,
@@ -213,8 +222,8 @@ pub struct Books {
     pub outflow: f64,
     pub seepage: f64,
     begun: f64,
-    /// State every `apart` ticks and every act since the beginning.
-    saves: Vec<(u64, Vec<u8>)>,
+    /// Tick, books and state every `apart` ticks, and every act since the beginning.
+    saves: Vec<(u64, [f64; 4], Vec<u8>)>,
     apart: u64,
     acts: Vec<(u64, String, Vec<f64>)>,
 }
@@ -255,6 +264,7 @@ impl Forest {
             across: vec![0.; n],
             surface: Surface::default(),
             supply: vec![0.; w],
+            fallen: vec![0.; rows],
             fault: false,
             #[cfg(feature = "instruments")]
             books: Books::default(),
@@ -326,7 +336,7 @@ impl Forest {
     fn turn(&mut self, r: usize) {
         let (w, dx) = (self.plan.columns, self.plan.cell_m);
         let soil = self.plan.soil;
-        let rain = self.rain_mm_h / 1000. / 3600. * TURN_S;
+        let rain = std::mem::take(&mut self.fallen[r]);
         for i in r * w..r * w + w {
             let mut column = self.column(i);
             ground::soak(&soil, self.soil[i], &mut column, rain, TURN_S);
@@ -390,7 +400,9 @@ impl Forest {
             let inflow = due(&self.plan.inflow, self.tick);
             self.inflow_m3ps = inflow.unwrap_or(self.inflow_m3ps);
         }
+        let rain = self.rain_mm_h / 1000. / 3600. * TICK_S;
         for r in 0..rows {
+            self.fallen[r] += rain;
             if r as u64 * TURN / rows as u64 == self.tick % TURN {
                 self.turn(r);
             }
@@ -484,8 +496,8 @@ impl Forest {
     pub fn act(&mut self, name: &str, values: &[f64]) -> Result<(), String> {
         let wrong = || format!("InvalidAct {name}");
         match (name, values) {
-            ("rain", &[rate]) if (0. ..=500.).contains(&rate) => self.rain_mm_h = rate,
-            ("inflow", &[rate]) if (0. ..=1000.).contains(&rate) => self.inflow_m3ps = rate,
+            ("rain", &[rate]) if (0. ..=MOST_RAIN).contains(&rate) => self.rain_mm_h = rate,
+            ("inflow", &[rate]) if (0. ..=MOST_INFLOW).contains(&rate) => self.inflow_m3ps = rate,
             ("dig", &[x, z, radius, depth])
                 if values.iter().all(|v| v.is_finite()) && radius > 0. && depth > 0. =>
             {
@@ -612,17 +624,22 @@ impl Forest {
     }
 
     /// The whole state at this tick. `load` continues to the same history.
-    pub fn save(&self) -> Vec<u8> {
+    pub fn save(&self) -> Result<Vec<u8>, String> {
+        if self.fault {
+            return Err("SolverFailure: there is no whole state to save".into());
+        }
         let mut out = NAME.as_bytes().to_vec();
+        out.extend(self.plan.print.to_le_bytes());
         out.extend(self.tick.to_le_bytes());
         for v in [self.rain_mm_h, self.inflow_m3ps, self.outflow_m3ps] {
             out.extend(v.to_le_bytes());
         }
-        out.extend(self.supply.iter().flat_map(|v| v.to_le_bytes()));
+        let edge = self.supply.iter().chain(&self.fallen);
+        out.extend(edge.flat_map(|v| v.to_le_bytes()));
         for row in self.state() {
             out.extend(row.iter().flat_map(|v| v.to_le_bytes()));
         }
-        out
+        Ok(out)
     }
 
     /// Continue from a state saved from the same description. A state that does
@@ -632,22 +649,32 @@ impl Forest {
         let body = state.strip_prefix(NAME.as_bytes()).ok_or(wrong)?;
         let (words, rest) = body.as_chunks::<8>();
         let (w, n) = (self.plan.columns, self.bed.len());
-        if !rest.is_empty() || words.len() != 4 + w + ROWS * n {
+        let head = 3 + w + self.plan.rows;
+        if !rest.is_empty()
+            || words.len() != 2 + head + ROWS * n
+            || u64::from_le_bytes(words[0]) != self.plan.print
+        {
             return Err(wrong.into());
         }
-        let numbers: Vec<f64> = words[1..].iter().map(|b| f64::from_le_bytes(*b)).collect();
-        let (_, rows) = numbers.split_at(3 + w);
+        let tick = u64::from_le_bytes(words[1]);
+        let numbers: Vec<f64> = words[2..].iter().map(|b| f64::from_le_bytes(*b)).collect();
+        let (_, rows) = numbers.split_at(head);
         let top = self.plan.soil.top_m;
-        if numbers.iter().any(|v| !v.is_finite())
+        if tick >= 1 << 53
+            || numbers.iter().any(|v| !v.is_finite())
+            || !(0. ..=MOST_RAIN).contains(&numbers[0])
+            || !(0. ..=MOST_INFLOW).contains(&numbers[1])
+            || numbers[2..head].iter().any(|&v| v < 0.)
             || rows[n..2 * n].iter().any(|&v| v <= top)
             || rows[2 * n..5 * n].iter().any(|&v| v < 0.)
         {
             return Err(wrong.into());
         }
-        self.tick = u64::from_le_bytes(words[0]);
+        self.tick = tick;
         [self.rain_mm_h, self.inflow_m3ps, self.outflow_m3ps] =
             [numbers[0], numbers[1], numbers[2]];
         self.supply.copy_from_slice(&numbers[3..3 + w]);
+        self.fallen.copy_from_slice(&numbers[3 + w..head]);
         for (to, from) in [
             &mut self.bed,
             &mut self.soil,
@@ -675,9 +702,11 @@ impl Forest {
 impl Forest {
     /// The books and the past start here.
     fn start_books(&mut self) {
+        // `begin` and `load` clear the fault before they come here.
+        let state = self.save().unwrap_or_default();
         self.books = Books {
             begun: self.water(),
-            saves: vec![(self.tick, self.save())],
+            saves: vec![(self.tick, [0.; 4], state)],
             apart: TURN,
             ..Books::default()
         };
@@ -687,15 +716,17 @@ impl Forest {
         if !self.tick.is_multiple_of(self.books.apart) {
             return;
         }
-        let state = self.save();
-        self.books.saves.push((self.tick, state));
+        let Ok(state) = self.save() else { return };
+        let b = &self.books;
+        let sums = [b.rain, b.inflow, b.outflow, b.seepage];
+        self.books.saves.push((self.tick, sums, state));
         // Thin out the past instead of growing without end.
         if self.books.saves.len() > 32 {
             self.books.apart *= 2;
             let apart = self.books.apart;
             self.books
                 .saves
-                .retain(|(t, _)| t.is_multiple_of(apart) || *t < apart);
+                .retain(|(t, ..)| t.is_multiple_of(apart) || *t < apart);
         }
     }
 
@@ -708,13 +739,20 @@ impl Forest {
     /// Return to a past tick by running from the state kept before it.
     pub fn rewind(&mut self, tick: f64) -> Result<(), String> {
         let to = tick as u64;
-        let past = self.books.saves.iter().rfind(|(t, _)| *t <= to);
-        let Some((_, state)) = past.filter(|_| to <= self.tick) else {
+        let past = self.books.saves.iter().rfind(|(t, ..)| *t <= to);
+        let Some((_, sums, state)) = past.filter(|_| (0. ..=self.tick()).contains(&tick)) else {
             return Err("OutOfReach".into());
         };
-        let state = state.clone();
+        let (sums, state) = (*sums, state.clone());
         let mut kept = std::mem::take(&mut self.books);
         self.load(&state)?;
+        self.books.begun = kept.begun;
+        [
+            self.books.rain,
+            self.books.inflow,
+            self.books.outflow,
+            self.books.seepage,
+        ] = sums;
         // An act at the tick of a save came after it.
         let from = self.tick;
         for (at, name, values) in kept.acts.iter().filter(|a| a.0 >= from) {
@@ -725,7 +763,7 @@ impl Forest {
             self.act(name, values)?;
         }
         self.pass((to - self.tick) as u32)?;
-        kept.saves.retain(|(t, _)| *t <= to);
+        kept.saves.retain(|(t, ..)| *t <= to);
         kept.acts.retain(|a| a.0 <= to);
         self.books.saves = kept.saves;
         self.books.acts = kept.acts;

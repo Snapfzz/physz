@@ -3126,7 +3126,7 @@ mod ffi {
         required: *mut u32,
     ) -> i32 {
         boundary(|| {
-            let state = forest(id, |f| Ok(f.save()))?;
+            let state = forest(id, |f| f.save().map_err(|_| Error::Step))?;
             // SAFETY: the caller upholds the contract of `hand`.
             unsafe { hand(&state, out, capacity, required) }
         })

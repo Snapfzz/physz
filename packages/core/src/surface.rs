@@ -329,6 +329,8 @@ impl Surface {
                     supply[c]
                 };
                 let h = water.depth_m[i] + rate * (west - next[i][0] + north - next[i][1]);
+                // `max` would turn a number that is lost into a dry cell.
+                left += if h.is_finite() { 0. } else { f64::NAN };
                 water.depth_m[i] = h.max(0.);
             }
         });

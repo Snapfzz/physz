@@ -81,20 +81,20 @@ Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a re
 
 | Asked by the step | Result |
 |---|---|
-| Same bits in Rust, WASM and C, in both builds | Yes, on Linux x86-64 only. [One digest](../../benchmarks/fixtures/forest-v0.1.txt) for all |
+| Same bits in Rust, WASM and C, in both builds | Rust, WASM in Node and C end with [one digest](../../benchmarks/fixtures/forest-v0.1.txt), on Linux x86-64 only. The debug build exists for Rust alone. It keeps books and the past. The digest per tick and the time per law that [ADR-012](../adrs/ADR-012-two-builds.md) asks for are missing |
 | Books balance | 3.2e-9 m³ missing of 2,941 m³ that moved |
 | Save and continue | The same bytes |
 | Flow against an analytic case at three cell sizes | Within 3% of Manning at 4, 2 and 1 m. A dam break converges at 2, 1 and 0.5 m. No measured river yet |
 | Rain soaks in, runs off, reaches the river and leaves | Four hours of 25 mm/h lift the outflow from 1.88 to 1.93 m³/s at 1 m cells. 4 m and 2 m cells agree on the peak within 5%. **8 m cells fail**: a river 9 m wide is then one cell and hardly flows |
 | A dug pond fills by itself | 0.43 m after digging, 0.94 m an hour later |
-| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 7 ms dry, 17 ms in 100 mm/h |
+| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 7 to 9 ms dry, 17 to 18 ms in 100 mm/h |
 
 **The picture.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
 
 - The water, the bed under it and the light on the bank come close.
 - The wide view does not. Its trees are flat cards that repeat, and the ground between them is smooth.
 - The photograph has moss with depth, broken rock and litter at every scale. Ours has none of that beyond a few metres.
-- Trees and ferns are only drawn. A pond dug under them leaves them standing in the water.
+- Trees and ferns are only drawn. A pond dug under them leaves them standing in the water. The core still lists a boulder at its old height after someone digs under it.
 
 The owner has not judged the picture yet.
 

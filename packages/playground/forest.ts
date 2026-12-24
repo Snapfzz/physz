@@ -67,7 +67,7 @@ function aim(next: View) {
 }
 
 const hz = 10;
-let playing = true,
+let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
 	clock = 0,
 	owed = 0,
 	deck = 0,
@@ -81,7 +81,14 @@ function readings() {
 	say("ground", `${Math.round(read("groundWater")).toLocaleString("en")} m³`);
 }
 function pass(ticks: number) {
-	forest.pass(ticks);
+	try {
+		forest.pass(ticks);
+	} catch {
+		// The state is lost, so time stops until the visitor resets.
+		play(false);
+		say("play", "Reset first");
+		return;
+	}
 	land.take(forest);
 	readings();
 }
@@ -143,10 +150,12 @@ ui("dig").addEventListener("click", () => {
 	act("dig", x, z, 3, 0.8);
 	land.take(forest, true);
 });
-ui("play").addEventListener("click", () => {
-	playing = !playing;
-	say("play", playing ? "Pause" : "Play");
-});
+function play(on: boolean) {
+	playing = on;
+	say("play", on ? "Pause" : "Play");
+}
+play(playing);
+ui("play").addEventListener("click", () => play(!playing));
 ui("reset").addEventListener("click", () => {
 	forest.free();
 	forest = Forest.open(JSON.stringify(description));
@@ -154,6 +163,7 @@ ui("reset").addEventListener("click", () => {
 	act("inflow", ui("river").valueAsNumber);
 	land.take(forest, true);
 	readings();
+	play(playing);
 });
 ui("view").addEventListener("change", () => aim(ui("view").value as View));
 function resize() {

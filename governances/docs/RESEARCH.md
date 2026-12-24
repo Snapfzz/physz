@@ -3801,13 +3801,18 @@ value belongs to a real place.
 | Cell | Outflow before, m³/s | Peak, m³/s | Soaked in, m³ |
 |---|---|---|---|
 | 8 m | 0.001 | not run on | |
-| 4 m | 1.734 | 1.839 | 6,228 |
-| 2 m | 1.810 | 1.858 | 6,206 |
-| 1 m | 1.880 | 1.926 | 5,976 |
+| 4 m | 1.734 | 1.840 | 6,223 |
+| 2 m | 1.810 | 1.861 | 6,204 |
+| 1 m | 1.880 | 1.927 | 5,974 |
 
 At 8 m the river is one cell wide and does not flow. The other three have not converged:
 the flow before the rain still grows as cells shrink. The test in the repository runs 4 and
 2 m only, because 1 m takes minutes.
+
+**Rain between turns.** Each row of ground takes its turn once a minute. The first version gave
+it a full minute of the rate at that moment, so 0.1 s of 500 mm/h added 2.13 m³ instead of
+0.91 m³. An independent review of the code found it. Each row now collects the rain that fell
+since its last turn. The books match the prescribed rain within 1e-6 m³ after 15 minutes.
 
 **Not covered.** A measured river, a measured hillside, evaporation, roots, burrows, more
 than one soil, erosion, and an independent review of the method.

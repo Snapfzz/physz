@@ -33,19 +33,19 @@ fn same_bits_in_every_build() {
     let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
     script(&mut f);
     let expected = include_str!("../../../benchmarks/fixtures/forest-v0.1.txt").trim();
-    assert_eq!(format!("{:016x}", hash(&f.save())), expected);
+    assert_eq!(format!("{:016x}", hash(&f.save().unwrap())), expected);
 }
 
 #[test]
 fn continues_from_a_save() {
     let mut a = forest(2, "[[0, 20], [90, 0]]", "[[0, 1.8]]");
     a.pass(500).unwrap();
-    let state = a.save();
+    let state = a.save().unwrap();
     let mut b = forest(2, "[[0, 20], [90, 0]]", "[[0, 1.8]]");
     b.load(&state).unwrap();
     a.pass(900).unwrap();
     b.pass(900).unwrap();
-    assert!(a.save() == b.save());
+    assert!(a.save().unwrap() == b.save().unwrap());
     // A state that does not fit changes nothing.
     let mut bad = state.clone();
     let end = bad.len();
@@ -53,13 +53,32 @@ fn continues_from_a_save() {
     for wrong in [&bad[..], &state[1..], &state[..end - 8], &[]] {
         assert!(b.load(wrong).is_err());
     }
-    assert!(a.save() == b.save());
+    // Nor does a rate, a tick or a discharge that no forest reaches.
+    let word = "forest@0.1".len() + 8;
+    let mut tick = state.clone();
+    tick[word..word + 8].copy_from_slice(&u64::MAX.to_le_bytes());
+    let mut rain = state.clone();
+    rain[word + 8..word + 16].copy_from_slice(&(-1e6_f64).to_le_bytes());
+    assert!(b.load(&tick).is_err() && b.load(&rain).is_err());
+    assert!(a.save().unwrap() == b.save().unwrap());
+    let mut other = forest(2, "[[0, 20], [90, 1]]", "[[0, 1.8]]");
+    assert!(other.load(&state).is_err());
+    let mut wild = state.clone();
+    for at in (wild.len() - 128 * 128 * 16..wild.len()).step_by(8) {
+        wild[at..at + 8].copy_from_slice(&1e308_f64.to_le_bytes());
+    }
+    b.load(&wild).unwrap();
+    assert!(b.pass(1).is_err() && b.save().is_err());
+    b.load(&state).unwrap();
+    b.pass(900).unwrap();
+    assert!(a.save().unwrap() == b.save().unwrap());
 }
 
 #[test]
+#[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
 fn rain_reaches_the_river_at_two_cell_sizes() {
     // Four hours at 25 mm/h, then the peak and the water left behind. One metre
-    // takes minutes: 1.926 m3/s and 5976 m3 on 2026-12-24.
+    // takes minutes: 1.927 m3/s and 5974 m3 on 2026-12-24.
     let mut peaks = Vec::new();
     for cell in [4, 2] {
         let mut f = forest(cell, "[[0, 0], [600, 25], [15000, 0]]", "[[0, 1.8]]");
@@ -79,6 +98,7 @@ fn rain_reaches_the_river_at_two_cell_sizes() {
 }
 
 #[test]
+#[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
 fn a_dug_pond_fills_from_the_ground() {
     let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
     f.pass(600).unwrap();
@@ -121,7 +141,7 @@ fn says_what_it_is_and_refuses_nonsense() {
         assert!(field.iter().all(|v| v.is_finite()), "{row}");
     }
     assert!(f.read("fire").is_none() && f.field("fire").is_none());
-    let before = f.save();
+    let before = f.save().unwrap();
     for (name, values) in [
         ("rain", &[-1.][..]),
         ("rain", &[]),
@@ -131,7 +151,7 @@ fn says_what_it_is_and_refuses_nonsense() {
     ] {
         assert!(f.act(name, values).is_err());
     }
-    assert!(before == f.save());
+    assert!(before == f.save().unwrap());
     for (from, to) in [
         ("forest@0.1", "forest@0.2"),
         ("\"seed\"", "\"sead\""),
@@ -150,19 +170,26 @@ fn says_what_it_is_and_refuses_nonsense() {
 fn books_close_and_the_past_returns() {
     let mut f = forest(2, "[[0, 40], [900, 0]]", "[[0, 1.8]]");
     f.pass(700).unwrap();
-    let past = f.save();
+    let past = f.save().unwrap();
     f.act("dig", &[100., 90., 8., 0.9]).unwrap();
     f.pass(12000).unwrap();
-    let (last, tick) = (f.save(), f.tick());
+    let (last, tick) = (f.save().unwrap(), f.tick());
     let moved = f.books.rain + f.books.inflow;
+    // Every row had its turn since the rain ended, so all of it is booked.
+    let fell = 256. * 256. * 0.04 / 3600. * 900.;
+    assert!((f.books.rain - fell).abs() < 1e-6, "{}", f.books.rain);
     println!("residual {:e} m3 of {moved:.0} m3", f.residual());
     assert!(f.residual().abs() < 1e-9 * moved);
     // Forward again from the past gives the same history, acts included.
+    let booked = f.books.rain + f.books.inflow + f.books.outflow;
     f.rewind(tick - 100.).unwrap();
     f.pass(100).unwrap();
-    assert!(f.save() == last);
+    assert!(f.books.rain + f.books.inflow + f.books.outflow == booked);
+    assert!(f.save().unwrap() == last);
     f.rewind(699.).unwrap();
     f.pass(1).unwrap();
-    assert!(f.save() == past);
-    assert!(f.rewind(1e9).is_err());
+    assert!(f.save().unwrap() == past);
+    for wrong in [1e9, -5., f64::NAN] {
+        assert!(f.rewind(wrong).is_err());
+    }
 }

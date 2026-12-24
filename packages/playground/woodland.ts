@@ -837,6 +837,22 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	const drops = rainfall(uniforms.time, shower, rand);
 	scene.add(drops.group);
 	const target = new T.Vector3();
+	/** What stands on the ground sinks or rises with it. */
+	const follow = (was: Float32Array) => {
+		const now = bed;
+		scene.traverse((o) => {
+			if (!(o instanceof T.InstancedMesh)) return;
+			const to = o.instanceMatrix.array;
+			for (let i = 0; i < to.length; i += 16) {
+				const [x, z] = [to[i + 12]!, to[i + 14]!];
+				const after = height(x, z);
+				bed = was;
+				to[i + 13]! += after - height(x, z);
+				bed = now;
+			}
+			o.instanceMatrix.needsUpdate = true;
+		});
+	};
 	const near = new T.Vector3();
 	let shown = -1;
 	return {
@@ -850,7 +866,9 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		/** Take what the forest publishes at this tick. */
 		take(forest: Forest, dug = false) {
 			if (dug || !still.version) {
+				const was = bed;
 				bed = forest.field("bed")!;
+				if (dug) follow(was);
 				const cellsOf = new Float32Array(4 * n);
 				for (let i = 0; i < n; i++) {
 					const z = (Math.floor(i / columns) + 0.5) * cellM;

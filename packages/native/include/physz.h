@@ -596,7 +596,8 @@ PhysZStatus physz_v1_read(PhysZHandle world, double *values, uint32_t capacity,
 PhysZStatus physz_v1_destroy(PhysZHandle world);
 /* A forest from a description, see governances/docs/UNIVERSE.md. The JSON is
    UTF-8 and one tick is a tenth of a second. Names end with a NUL. A refused act
-   or load changes nothing. After STEP the forest is spent until a load.
+   or load changes nothing. After STEP the forest is spent until a load, and save
+   answers STEP too.
    field and save count floats and bytes, and answer NULL, 0 with SHORT_BUFFER
    and the length. A state only fits the description it was saved from. */
 PhysZStatus physz_v1_forest_open(const uint8_t *json, uint32_t length, PhysZHandle *out);

@@ -58,9 +58,15 @@ try {
 			.evaluateAll((links: Element[]) =>
 				links.map((link) => link.getAttribute("href")),
 			),
-		["world", "playground", "elements", "cloth", "throw", "boxing"].map(
-			(name) => name + ".html",
-		),
+		[
+			"world",
+			"playground",
+			"elements",
+			"cloth",
+			"forest",
+			"throw",
+			"boxing",
+		].map((name) => name + ".html"),
 	);
 	assert.equal(await page.locator("#download").count(), offline ? 0 : 1);
 	await page.click("#details");

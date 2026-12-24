@@ -142,3 +142,5 @@ maps and small PNG only for leaves: 8 MB.
 - Water needs its own fog, or the far river glows through the haze.
 - Open `forest.html#hold` to step the page from a check with `window.forestPage`.
   Without a graphics card one frame takes over ten seconds.
+- `valley.ts` and `visual.ts` cannot finish on a machine without a graphics card.
+  Build main beside the branch and compare the same screenshots byte by byte.

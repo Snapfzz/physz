@@ -8,9 +8,10 @@
 /// A film that surface tension holds in place, m.
 pub const STILL_M: f64 = 1e-5;
 /// Side of the blocks that sleep while they and their neighbours are still.
-const TILE: usize = 8;
-/// Share of a cell that the fastest waves of both axes may cross together.
-const COURANT: f64 = 0.7;
+const TILE: usize = 4;
+/// Share of a cell that water may cross on both axes, with waves at √2 of their speed
+/// for the two axes. Depths take the new discharges, which stands up to a share of 1.
+const COURANT: f64 = 0.9;
 /// More steps than this in one call means that the grid cannot hold the flow.
 const STEPS: f64 = 64.;
 
@@ -50,11 +51,13 @@ pub struct Water<'a> {
 #[derive(Default)]
 pub struct Surface {
     /// Next discharges along x and z.
-    next: Vec<[f64; 2]>,
-    /// Depth that passes over each face along x and z.
-    over: Vec<[f64; 2]>,
+    next: [Vec<f64>; 2],
+    /// Depth that passes over each face along x and z, and its speed.
+    over: [Vec<f64>; 2],
+    fast: [Vec<f64>; 2],
     share: Vec<f64>,
     awake: Vec<bool>,
+    was: Vec<bool>,
 }
 
 /// Depth over the sill between two cells.
@@ -77,6 +80,89 @@ fn stretches(awake: &[bool], w: usize, rows: usize, mut f: impl FnMut(usize, usi
                 f(r, t * TILE, ((t + 1) * TILE).min(w));
             }
         }
+    }
+}
+
+/// What the faces see when their next discharge is found. Still ones are zero.
+struct Faces<'a> {
+    ground: &'a Ground<'a>,
+    supply: &'a [f64],
+    depth: &'a [f64],
+    flow: [&'a [f64]; 2],
+    over: &'a [Vec<f64>; 2],
+    fast: &'a [Vec<f64>; 2],
+    dt: f64,
+}
+
+impl Faces<'_> {
+    /// Next discharge through the face of a cell along x (0) or z (1).
+    #[inline(always)]
+    fn next<const K: usize>(&self, r: usize, c: usize) -> f64 {
+        let Ground {
+            columns: w,
+            cell_m: dx,
+            gravity: g,
+            bed_m: bed,
+            manning,
+            fall,
+        } = *self.ground;
+        let i = r * w + c;
+        let h = self.over[K][i];
+        if h <= STILL_M {
+            return 0.;
+        }
+        let rows = bed.len() / w;
+        let (depth, dt) = (self.depth, self.dt);
+        let (q, speed) = (self.flow[K], &self.fast[K]);
+        let cross = self.flow[1 - K];
+        // One cell on (a) and one aside (b).
+        let (a, b, first, edge, side, far) = if K == 0 {
+            (1, w, c == 0, false, r == 0, r + 1 == rows)
+        } else {
+            (w, 1, r == 0, r + 1 == rows, c == 0, c + 1 == w)
+        };
+        let (own, here) = (q[i], speed[i]);
+        // Momentum that enters through the cell behind and leaves through the one
+        // ahead, each carried by what flows there.
+        let (before, behind) = if !first {
+            (q[i - a], speed[i - a])
+        } else if K == 1 {
+            (self.supply[c], here)
+        } else {
+            (0., here)
+        };
+        let through = 0.5 * (before + own);
+        let mut gain = through * if through > 0. { behind } else { here };
+        if edge {
+            gain -= own * here;
+        } else {
+            let through = 0.5 * (own + q[i + a]);
+            gain -= through * if through > 0. { here } else { speed[i + a] };
+        }
+        let mut beside = 0.;
+        let j = if edge { i } else { i + a };
+        if !side {
+            let through = 0.5 * (cross[i - b] + cross[j - b]);
+            gain += through * if through > 0. { speed[i - b] } else { here };
+            beside += 0.5 * through;
+        }
+        if !far {
+            let through = 0.5 * (cross[i] + cross[j]);
+            gain -= through * if through > 0. { here } else { speed[i + b] };
+            beside += 0.5 * through;
+        }
+        let (drop, thick) = if edge {
+            (fall * dx, h)
+        } else {
+            (
+                depth[i] + bed[i] - depth[j] - bed[j],
+                h.min(0.5 * (depth[i] + depth[j])),
+            )
+        };
+        let free = own + dt / dx * (gain + g * thick * drop);
+        let rough = 0.5 * (manning[i] + manning[j]);
+        let kept = hold(free, beside, dt * g * rough * rough / (h * h * cbrt(h)));
+        if edge { kept.max(0.) } else { kept }
     }
 }
 
@@ -130,10 +216,14 @@ impl Surface {
         {
             return None;
         }
-        self.next.resize(n, [0.; 2]);
-        self.over.resize(n, [0.; 2]);
+        for rows in [&mut self.next, &mut self.over, &mut self.fast] {
+            for row in rows {
+                row.resize(n, 0.);
+            }
+        }
         self.share.resize(n, 1.);
         self.wake(w, water, supply);
+        self.was.resize(self.awake.len(), true);
         let mut pace = 0_f64;
         let mut finite = true;
         stretches(&self.awake, w, n / w, |r, from, to| {
@@ -150,7 +240,7 @@ impl Surface {
                     };
                     let speed = face(water.along[i], (i % w + 1 < w).then_some(i + 1))
                         + face(water.across[i], (i + w < n).then_some(i + w))
-                        + 2. * (g * h).sqrt();
+                        + (2. * g * h).sqrt();
                     finite &= speed.is_finite();
                     pace = pace.max(speed);
                 }
@@ -171,8 +261,7 @@ impl Surface {
     }
 
     fn part(&mut self, ground: &Ground, water: &mut Water, supply: &[f64], dt: f64) -> f64 {
-        let (w, dx, g) = (ground.columns, ground.cell_m, ground.gravity);
-        let (bed, manning) = (ground.bed_m, ground.manning);
+        let (w, dx, bed) = (ground.columns, ground.cell_m, ground.bed_m);
         let n = bed.len();
         let rows = n / w;
         let rate = dt / dx;
@@ -180,123 +269,71 @@ impl Surface {
         let Self {
             next,
             over,
+            fast,
             share,
             awake,
+            was,
         } = self;
-        let up = |r: usize, c: usize| awake[r / TILE * tiles + c / TILE];
+        // Beyond an awake block nothing moves, so what the buffers held there goes.
+        for (t, (&now, was)) in awake.iter().zip(was.iter_mut()).enumerate() {
+            if *was && !now {
+                for r in (t / tiles * TILE..rows).take(TILE) {
+                    let from = r * w + t % tiles * TILE;
+                    let to = (from + TILE).min(r * w + w);
+                    share[from..to].fill(1.);
+                    for k in 0..2 {
+                        over[k][from..to].fill(0.);
+                        fast[k][from..to].fill(0.);
+                        next[k][from..to].fill(0.);
+                    }
+                }
+            }
+            *was = now;
+        }
         let depth = &*water.depth_m;
+        let flow = [&*water.along, &*water.across];
         stretches(awake, w, rows, |r, from, to| {
             for i in r * w + from..r * w + to {
-                let c = i - r * w;
-                over[i] = [
-                    if c + 1 < w {
-                        sill(depth, bed, i, i + 1)
-                    } else {
-                        0.
-                    },
-                    if r + 1 < rows {
-                        sill(depth, bed, i, i + w)
-                    } else {
-                        depth[i]
-                    },
+                let there = [
+                    (i - r * w + 1 < w).then_some(i + 1),
+                    (r + 1 < rows).then_some(i + w),
                 ];
+                for k in 0..2 {
+                    let h = match there[k] {
+                        Some(j) => sill(depth, bed, i, j),
+                        None if k == 0 => 0.,
+                        None => depth[i],
+                    };
+                    over[k][i] = h;
+                    fast[k][i] = if h > STILL_M { flow[k][i] / h } else { 0. };
+                }
             }
         });
-        // Beyond an awake block nothing moves. Its buffers there are out of date.
-        let q = |i: usize, k: usize| [&*water.along, &*water.across][k][i];
-        let speed = |r: usize, c: usize, k: usize| {
-            let i = r * w + c;
-            if up(r, c) && over[i][k] > STILL_M {
-                q(i, k) / over[i][k]
-            } else {
-                0.
-            }
+        let faces = Faces {
+            ground,
+            supply,
+            depth,
+            flow,
+            over,
+            fast,
+            dt,
         };
         stretches(awake, w, rows, |r, from, to| {
-            for i in r * w + from..r * w + to {
-                let c = i - r * w;
-                for k in 0..2 {
-                    next[i][k] = 0.;
-                    let h = over[i][k];
-                    if h <= STILL_M {
-                        continue;
-                    }
-                    // One cell on (a) and one aside (b), in rows and columns.
-                    let ((ar, ac, a), (br, bc, b)) = if k == 0 {
-                        ((0, 1, 1), (1, 0, w))
-                    } else {
-                        ((1, 0, w), (0, 1, 1))
-                    };
-                    let edge = r + ar == rows;
-                    let behind = r >= ar && c >= ac;
-                    let aside = r >= br && c >= bc;
-                    let here = speed(r, c, k);
-                    // Momentum that enters through the cell behind and leaves
-                    // through the one ahead, each carried by what flows there.
-                    let mut gain = 0.;
-                    let before = if behind {
-                        q(i - a, k)
-                    } else if k == 1 {
-                        supply[c]
-                    } else {
-                        0.
-                    };
-                    let through = 0.5 * (before + q(i, k));
-                    let from_behind = if behind {
-                        speed(r - ar, c - ac, k)
-                    } else {
-                        here
-                    };
-                    gain += through * if through > 0. { from_behind } else { here };
-                    if !edge {
-                        let through = 0.5 * (q(i, k) + q(i + a, k));
-                        let ahead = speed(r + ar, c + ac, k);
-                        gain -= through * if through > 0. { here } else { ahead };
-                    } else {
-                        gain -= q(i, k) * here;
-                    }
-                    let mut beside = 0.;
-                    let j = if edge { i } else { i + a };
-                    if aside {
-                        let through = 0.5 * (q(i - b, 1 - k) + q(j - b, 1 - k));
-                        let there = speed(r - br, c - bc, k);
-                        gain += through * if through > 0. { there } else { here };
-                        beside += 0.5 * through;
-                    }
-                    if r + br < rows && c + bc < w {
-                        let through = 0.5 * (q(i, 1 - k) + q(j, 1 - k));
-                        let there = speed(r + br, c + bc, k);
-                        gain -= through * if through > 0. { here } else { there };
-                        beside += 0.5 * through;
-                    }
-                    let (drop, thick) = if edge {
-                        (ground.fall * dx, h)
-                    } else {
-                        (
-                            depth[i] + bed[i] - depth[j] - bed[j],
-                            h.min(0.5 * (depth[i] + depth[j])),
-                        )
-                    };
-                    let free = q(i, k) + rate * (gain + g * thick * drop);
-                    let rough = 0.5 * (manning[i] + manning[j]);
-                    let kept = hold(free, beside, dt * g * rough * rough / (h * h * cbrt(h)));
-                    next[i][k] = if edge { kept.max(0.) } else { kept };
-                }
+            for c in from..to {
+                next[0][r * w + c] = faces.next::<0>(r, c);
+                next[1][r * w + c] = faces.next::<1>(r, c);
             }
         });
         // No cell gives more water than it has.
-        let ahead = |next: &[[f64; 2]], r: usize, c: usize, k: usize| {
-            if up(r, c) { next[r * w + c][k] } else { 0. }
-        };
         stretches(awake, w, rows, |r, from, to| {
             for i in r * w + from..r * w + to {
                 let c = i - r * w;
-                let mut out = next[i][0].max(0.) + next[i][1].max(0.);
+                let mut out = next[0][i].max(0.) + next[1][i].max(0.);
                 if c > 0 {
-                    out -= ahead(next, r, c - 1, 0).min(0.);
+                    out -= next[0][i - 1].min(0.);
                 }
                 if r > 0 {
-                    out -= ahead(next, r - 1, c, 1).min(0.);
+                    out -= next[1][i - w].min(0.);
                 }
                 share[i] = if out * rate > depth[i] {
                     depth[i] / (out * rate)
@@ -310,32 +347,28 @@ impl Surface {
             for i in r * w + from..r * w + to {
                 let c = i - r * w;
                 let far = [
-                    (c + 1 < w && up(r, c + 1)).then_some(i + 1),
-                    (r + 1 < rows && up(r + 1, c)).then_some(i + w),
+                    (c + 1 < w).then_some(i + 1),
+                    (r + 1 < rows).then_some(i + w),
                 ];
                 for (k, q) in [&mut *water.along, &mut *water.across]
                     .into_iter()
                     .enumerate()
                 {
-                    let giver = if next[i][k] > 0. { Some(i) } else { far[k] };
-                    next[i][k] *= giver.map_or(1., |i| share[i]);
-                    q[i] = next[i][k];
+                    let giver = if next[k][i] > 0. { Some(i) } else { far[k] };
+                    next[k][i] *= giver.map_or(1., |i| share[i]);
+                    q[i] = next[k][i];
                 }
                 if r + 1 == rows {
-                    left += next[i][1];
+                    left += next[1][i];
                 }
             }
         });
         stretches(awake, w, rows, |r, from, to| {
             for i in r * w + from..r * w + to {
                 let c = i - r * w;
-                let west = if c > 0 { ahead(next, r, c - 1, 0) } else { 0. };
-                let north = if r > 0 {
-                    ahead(next, r - 1, c, 1)
-                } else {
-                    supply[c]
-                };
-                let h = water.depth_m[i] + rate * (west - next[i][0] + north - next[i][1]);
+                let west = if c > 0 { next[0][i - 1] } else { 0. };
+                let north = if r > 0 { next[1][i - w] } else { supply[c] };
+                let h = water.depth_m[i] + rate * (west - next[0][i] + north - next[1][i]);
                 // `max` would turn a number that is lost into a dry cell.
                 left += if h.is_finite() { 0. } else { f64::NAN };
                 water.depth_m[i] = h.max(0.);
@@ -440,8 +473,10 @@ mod tests {
             };
         }
         let mut surface = Surface::default();
-        for _ in 0..(t / 0.05).round() as u32 {
-            case.run(&mut surface, 0., 0.05).unwrap();
+        // Steps shrink with the cells, or their error would stay.
+        let step = 0.05 * cell;
+        for _ in 0..(t / step).round() as u32 {
+            case.run(&mut surface, 0., step).unwrap();
         }
         // Depth behind the front, from the jump conditions, by bisection.
         let speed = |h: f64| 2. * ((g * high).sqrt() - (g * h).sqrt());

@@ -24,5 +24,6 @@
 	},
 	"roughness": { "river": 0.045, "floor": 0.4 },
 	"rainMmPerH": [[0, 0]],
-	"inflowM3ps": [[0, 1.8]]
+	"inflowM3ps": [[0, 1.8]],
+	"upstream": { "areaKm2": 0.5, "runoffShare": 0.3, "lagS": 350 }
 }

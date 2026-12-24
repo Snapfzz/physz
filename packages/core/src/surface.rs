@@ -142,8 +142,15 @@ impl Surface {
                 finite &= h.is_finite();
                 if h > STILL_M {
                     // A discharge that a block cannot hold is a fault, not a speed.
-                    let q = water.along[i].abs() + water.across[i].abs();
-                    let speed = q / h.max(0.01) + 2. * (g * h).sqrt();
+                    // Its speed is that over the face. A cell from which water falls
+                    // is thin and would ask for many needless steps.
+                    let face = |q: f64, there: Option<usize>| {
+                        let over = there.map_or(h, |j| sill(water.depth_m, ground.bed_m, i, j));
+                        q.abs() / over.max(0.01)
+                    };
+                    let speed = face(water.along[i], (i % w + 1 < w).then_some(i + 1))
+                        + face(water.across[i], (i + w < n).then_some(i + w))
+                        + 2. * (g * h).sqrt();
                     finite &= speed.is_finite();
                     pace = pace.max(speed);
                 }

@@ -3816,3 +3816,29 @@ since its last turn. The books match the prescribed rain within 1e-6 m³ after 1
 
 **Not covered.** A measured river, a measured hillside, evaporation, roots, burrows, more
 than one soil, erosion, and an independent review of the method.
+
+### Rain that swells the river
+
+Question: why did heavy rain leave the river as it was? The owner asked. In 100 mm/h for
+50 minutes the outflow stayed near 1.9 m³/s, because the soil takes in 125 mm/h and only the
+valley itself caught rain. The river also comes from further up, where it rains too.
+
+**Catchment above.** Runoff is the rational method, share × rain × area, through one linear
+store. All three values are assumptions about no real place: 0.5 km²; a share of 0.3, as a
+[town code](https://codelibrary.amlegal.com/codes/winchester/latest/winchester_in/0-0-0-1962)
+lists for steep woodland on sand; a lag of 350 s, which is 0.6 of the time of concentration
+that [Kirpich's equation](https://www.txdot.gov/manuals/des/hyd/chapter-4--hydrology/section-11--time-of-concentration/the-kirpich-method.html)
+gives for 1 km of channel at a slope of 0.1. Kirpich belongs to farm land. Real forest soil
+sheds little until it is wet, which a fixed share leaves out.
+
+**A river that moved.** After 55 minutes of that rain the inflow jumped 109 m sideways. It was
+shared among all cells of the first row by depth, and a hollow at the edge had filled. The
+river lost up to 70% of its water for some minutes. Inflow now enters only through the bed.
+
+**Needless steps.** The time step took the discharge over the depth of a cell. Where water falls
+off a stone that depth is a film, so the solver saw 60 m/s and took nine steps. It now takes
+the depth over the face, which is what carries the momentum. A minute of flood costs a
+fifth to a sixth of before. Peaks at 4 and 2 m are the same to 1e-3 m³/s.
+
+**Rings.** Waves near 3 cm follow Craeye et al., 1999, who measured 2.2 and 2.8 mm drops.
+Read in a search summary, not in the paper. They are drawn, not solved.

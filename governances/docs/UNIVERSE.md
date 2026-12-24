@@ -37,7 +37,7 @@ Four loops make it one system. Each has a book that must balance.
 
 **The rule that makes it a universe:** a law reads and changes the place it is in, and books every exchange on both sides. No law names another phenomenon. A deer does not know the river. It finds water where there is water.
 
-**What comes from outside.** A forest of this size does not make its own weather, and its river has a source further up. Sun, regional weather and inflow enter at the edge as recorded inputs. Cool shade, damp air, fog and wind between the trees have to arise inside.
+**What comes from outside.** A forest of this size does not make its own weather, and its river has a source further up. Sun, regional weather and the dry flow of the river enter at the edge as recorded inputs. Rain also reaches a catchment above the first row, which the description gives as an area, a share that runs off and a lag. Cool shade, damp air, fog and wind between the trees have to arise inside.
 
 **What the host sees:** open a description, act on it, let time pass, read a named quantity with its unit, save, close. The forest can list what it holds, its laws and what it does not model.
 
@@ -86,8 +86,9 @@ Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a re
 | Save and continue | The same bytes |
 | Flow against an analytic case at three cell sizes | Within 3% of Manning at 4, 2 and 1 m. A dam break converges at 2, 1 and 0.5 m. No measured river yet |
 | Rain soaks in, runs off, reaches the river and leaves | Four hours of 25 mm/h lift the outflow from 1.88 to 1.93 m³/s at 1 m cells. 4 m and 2 m cells agree on the peak within 5%. **8 m cells fail**: a river 9 m wide is then one cell and hardly flows |
+| A storm swells the river | 100 mm/h lifts it from 1.8 to 6 m³/s within half an hour, most of it from the catchment above. Mean depth in the middle rows goes from 0.38 to 0.59 m and speed from 0.85 to 1.24 m/s |
 | A dug pond fills by itself | 0.43 m after digging, 0.94 m an hour later |
-| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 7 to 9 ms dry, 17 to 18 ms in 100 mm/h |
+| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 7 to 9 ms dry. In a storm of 100 mm/h, 21 to 31 ms with other jobs on the machine, and up to 56 ms after an hour, when the ground is full |
 
 **The picture.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
 

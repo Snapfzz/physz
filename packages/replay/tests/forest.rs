@@ -99,6 +99,26 @@ fn rain_reaches_the_river_at_two_cell_sizes() {
 
 #[test]
 #[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
+fn a_long_storm_swells_the_river_and_keeps_it_in_its_bed() {
+    // At 1 m cells, rain that stood in a hollow of the first row once drew the
+    // whole river away after 55 minutes.
+    let mut f = forest(2, "[[0, 0], [600, 100]]", "[[0, 1.8]]");
+    f.pass(6000).unwrap();
+    let dry = f.read("outflow").unwrap();
+    let mut rows = Vec::new();
+    for _ in 0..9 {
+        f.pass(6000).unwrap();
+        rows.push((f.read("inflow").unwrap(), f.read("outflow").unwrap()));
+    }
+    println!("dry {dry:.2}, in and out every ten minutes {rows:.2?}");
+    // 100 mm/h on 0.5 km², of which 0.3 runs off.
+    assert!((f.read("runoff").unwrap() - 0.15e6 * 0.1 / 3600.).abs() < 1e-3);
+    assert!(rows[1].1 > 2. * dry);
+    assert!(rows[2..].iter().all(|(i, o)| *o > 0.9 * i), "{rows:?}");
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "takes minutes without --release")]
 fn a_dug_pond_fills_from_the_ground() {
     let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
     f.pass(600).unwrap();

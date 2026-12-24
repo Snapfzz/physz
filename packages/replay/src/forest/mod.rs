@@ -37,6 +37,8 @@ struct Plan {
     floor: f64,
     rain: Record,
     inflow: Record,
+    /// Catchment above the first row: m³/s of runoff per mm/h, and its lag, s.
+    upstream: [f64; 2],
 }
 
 fn number(v: &Value, key: &str, low: f64, high: f64) -> Result<f64, String> {
@@ -100,6 +102,7 @@ impl Plan {
                 "roughness",
                 "rainMmPerH",
                 "inflowM3ps",
+                "upstream",
             ],
         )?;
         if v["universe"] != NAME {
@@ -153,6 +156,8 @@ impl Plan {
         }
         let rough = &v["roughness"];
         fields(rough, "roughness", &["river", "floor"])?;
+        let above = &v["upstream"];
+        fields(above, "upstream", &["areaKm2", "runoffShare", "lagS"])?;
         let shape = Shape {
             seed: number(land, "seed", 0., f64::from(u32::MAX))? as u32,
             fall: number(land, "fall", 1e-4, 0.1)?,
@@ -178,6 +183,11 @@ impl Plan {
             floor: number(rough, "floor", 0.005, 1.)?,
             rain: record(&v, "rainMmPerH", MOST_RAIN)?,
             inflow: record(&v, "inflowM3ps", MOST_INFLOW)?,
+            upstream: [
+                // One mm/h on one km² is 1/3.6 m³/s.
+                number(above, "areaKm2", 0., 100.)? * number(above, "runoffShare", 0., 1.)? / 3.6,
+                number(above, "lagS", 1., 1e6)?,
+            ],
         })
     }
 }
@@ -197,6 +207,10 @@ pub struct Forest {
     rain_mm_h: f64,
     inflow_m3ps: f64,
     outflow_m3ps: f64,
+    /// Runoff from the catchment above.
+    runoff_m3ps: f64,
+    /// Cells of the first row that belong to the river.
+    mouth: Vec<bool>,
     bed: Vec<f64>,
     soil: Vec<f64>,
     film: Vec<f64>,
@@ -257,6 +271,8 @@ impl Forest {
             rain_mm_h: plan.rain[0][1],
             inflow_m3ps: plan.inflow[0][1],
             outflow_m3ps: 0.,
+            runoff_m3ps: 0.,
+            mouth: (0..w).map(wide).collect(),
             film: vec![0.; n],
             top: vec![0.; n],
             sub: vec![0.; n],
@@ -407,19 +423,35 @@ impl Forest {
                 self.turn(r);
             }
         }
-        // The river enters where the first row is deepest.
+        // The catchment above answers the rain as one linear store.
+        let [per_mm_h, lag] = self.plan.upstream;
+        self.runoff_m3ps += (self.rain_mm_h * per_mm_h - self.runoff_m3ps) * (TICK_S / lag);
+        let inflow = self.inflow_m3ps + self.runoff_m3ps;
+        // The river enters through its own bed, most where that is deepest. Rain
+        // that stands elsewhere on the first row must not draw the river there.
         let mut total = 0.;
-        for (q, &h) in self.supply.iter_mut().zip(&self.film) {
-            *q = if h > 1e-3 { h * cbrt(h) * cbrt(h) } else { 0. };
+        for ((q, &h), &river) in self.supply.iter_mut().zip(&self.film).zip(&self.mouth) {
+            *q = if river && h > 1e-3 {
+                h * cbrt(h) * cbrt(h)
+            } else {
+                0.
+            };
             total += *q;
         }
         if total == 0. {
-            let lowest = (0..w).fold(0, |a, b| if self.bed[b] < self.bed[a] { b } else { a });
+            let river = |i: usize| self.mouth[i] || !self.mouth.contains(&true);
+            let lowest = (0..w)
+                .filter(|&i| river(i))
+                .fold(None, |a, b| match a {
+                    Some(a) if self.bed[a] <= self.bed[b] => Some(a),
+                    _ => Some(b),
+                })
+                .unwrap_or(0);
             self.supply[lowest] = 1.;
             total = 1.;
         }
         for q in &mut self.supply {
-            *q *= self.inflow_m3ps / (total * dx);
+            *q *= inflow / (total * dx);
         }
         let left = self.surface.step(
             &Ground {
@@ -446,7 +478,7 @@ impl Forest {
         self.tick += 1;
         #[cfg(feature = "instruments")]
         {
-            self.books.inflow += self.inflow_m3ps * TICK_S;
+            self.books.inflow += inflow * TICK_S;
             self.books.outflow += left;
             self.keep();
         }
@@ -535,7 +567,8 @@ impl Forest {
         Some(match name {
             "time" => self.tick as f64 * TICK_S,
             "rain" => self.rain_mm_h,
-            "inflow" => self.inflow_m3ps,
+            "inflow" => self.inflow_m3ps + self.runoff_m3ps,
+            "runoff" => self.runoff_m3ps,
             "outflow" => self.outflow_m3ps,
             "surfaceWater" => self.film.iter().sum::<f64>() * area,
             "groundWater" => (self.top.iter().sum::<f64>() + self.sub.iter().sum::<f64>()) * area,
@@ -600,13 +633,15 @@ impl Forest {
                 { "law": "Shallow water with Manning friction", "source": "Stelling and Duinmeijer 2003", "limits": "One speed per depth. No spray, waves below two cells or turbulence. At most 64 steps per tick." },
                 { "law": "Infiltration", "source": "Green and Ampt 1911", "limits": "One front in the topsoil. With steps of a minute the first nine minutes take in about 6% too little." },
                 { "law": "Drainage of the topsoil", "source": "Clapp and Hornberger 1978", "limits": "One kind of soil. No roots, cracks or burrows." },
+                { "law": "Runoff from the catchment above", "source": "Rational method with one linear store", "limits": "A fixed share of the rain runs off, wet or dry before. No flood wave." },
                 { "law": "Ground water", "source": "Darcy 1856, Dupuit 1863", "limits": "Flat flow above tight rock. Water that passes the topsoil joins it at once." },
             ],
-            "outside": ["rain", "river inflow"],
+            "outside": ["rain", "river inflow without rain"],
             "reads": [
                 field("time", "s", "since the beginning"),
                 field("rain", "mm/h", ""),
-                field("inflow", "m3/s", ""),
+                field("inflow", "m3/s", "over the first row, with the runoff"),
+                field("runoff", "m3/s", "from the catchment above the first row"),
                 field("outflow", "m3/s", "over the last row"),
                 field("surfaceWater", "m3", ""),
                 field("groundWater", "m3", ""),
@@ -631,7 +666,12 @@ impl Forest {
         let mut out = NAME.as_bytes().to_vec();
         out.extend(self.plan.print.to_le_bytes());
         out.extend(self.tick.to_le_bytes());
-        for v in [self.rain_mm_h, self.inflow_m3ps, self.outflow_m3ps] {
+        for v in [
+            self.rain_mm_h,
+            self.inflow_m3ps,
+            self.outflow_m3ps,
+            self.runoff_m3ps,
+        ] {
             out.extend(v.to_le_bytes());
         }
         let edge = self.supply.iter().chain(&self.fallen);
@@ -649,7 +689,7 @@ impl Forest {
         let body = state.strip_prefix(NAME.as_bytes()).ok_or(wrong)?;
         let (words, rest) = body.as_chunks::<8>();
         let (w, n) = (self.plan.columns, self.bed.len());
-        let head = 3 + w + self.plan.rows;
+        let head = 4 + w + self.plan.rows;
         if !rest.is_empty()
             || words.len() != 2 + head + ROWS * n
             || u64::from_le_bytes(words[0]) != self.plan.print
@@ -671,10 +711,14 @@ impl Forest {
             return Err(wrong.into());
         }
         self.tick = tick;
-        [self.rain_mm_h, self.inflow_m3ps, self.outflow_m3ps] =
-            [numbers[0], numbers[1], numbers[2]];
-        self.supply.copy_from_slice(&numbers[3..3 + w]);
-        self.fallen.copy_from_slice(&numbers[3 + w..head]);
+        [
+            self.rain_mm_h,
+            self.inflow_m3ps,
+            self.outflow_m3ps,
+            self.runoff_m3ps,
+        ] = [numbers[0], numbers[1], numbers[2], numbers[3]];
+        self.supply.copy_from_slice(&numbers[4..4 + w]);
+        self.fallen.copy_from_slice(&numbers[4 + w..head]);
         for (to, from) in [
             &mut self.bed,
             &mut self.soil,

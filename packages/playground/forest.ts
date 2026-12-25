@@ -21,6 +21,7 @@ const camera = new T.PerspectiveCamera(42, 1, 0.05, 3200);
 camera.layers.enable(1);
 const controls = new OrbitControls(camera, canvas);
 controls.enablePan = false;
+controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.49;
 const film = develop(renderer, scene, camera, 1.5, controls.target);
 const parts = await gather(renderer);
@@ -119,8 +120,21 @@ function paint(seconds: number) {
 	land.look(renderer, camera, controls.target, Math.min(1, owed));
 	film.render(Math.round(clock * 60));
 }
+/** Pixels of the picture per pixel of the page. A slow machine gets fewer. */
+let sharp = Math.min(1.5, devicePixelRatio);
+const times: number[] = [];
+function pace(ms: number) {
+	// A pause of the page says nothing about the machine.
+	if (ms > 250 || times.push(ms) < 45) return;
+	const usual = times.sort((a, b) => a - b)[22];
+	times.length = 0;
+	if (usual < 20 || sharp <= 0.75) return;
+	sharp = Math.max(0.75, sharp * 0.85);
+	resize();
+}
 function frame(now: number) {
 	requestAnimationFrame(frame);
+	pace(now - last);
 	const seconds = Math.min(0.1, (now - last) / 1000);
 	last = now;
 	if (document.hidden) return;
@@ -204,7 +218,7 @@ ui("reset").addEventListener("click", () => {
 ui("view").addEventListener("change", () => aim(ui("view").value as View));
 function resize() {
 	const { clientWidth: w, clientHeight: h } = canvas;
-	renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+	renderer.setPixelRatio(sharp);
 	renderer.setSize(w, h, false);
 	film.setSize(w, h);
 	camera.aspect = w / h;

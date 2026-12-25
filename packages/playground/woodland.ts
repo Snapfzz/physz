@@ -170,8 +170,14 @@ vec2 near=abs(p-floor(focus.xy/(6.*last))*6.*last);
 under=grid.y>.5&&max(near.x,near.y)<77.*last?1.:0.;
 return p;}`;
 
-const half = (values: ArrayLike<number>) =>
-	Uint16Array.from(values, (v) => T.DataUtils.toHalfFloat(v));
+const half = (
+	values: ArrayLike<number>,
+	into: Uint16Array<ArrayBuffer> = new Uint16Array(values.length),
+) => {
+	for (let i = 0; i < into.length; i++)
+		into[i] = T.DataUtils.toHalfFloat(values[i]);
+	return into;
+};
 
 export function woodland(
 	{
@@ -232,9 +238,12 @@ export function woodland(
 	/** Level of the river in each row now. */
 	const risen = level.slice();
 	const along = (list: Float64Array, z: number) => {
-		let sum = 0;
-		for (let k = -4; k <= 4; k++)
-			sum += list[clamp(Math.floor(z / cellM) + k, 0, rows - 1)];
+		// Glides from cell to cell. The camera follows it and must not step.
+		const at = z / cellM - 0.5,
+			first = Math.floor(at),
+			row = (k: number) => list[clamp(first + k, 0, rows - 1)];
+		let sum = T.MathUtils.lerp(row(-4), row(5), at - first);
+		for (let k = -3; k <= 4; k++) sum += row(k);
 		return sum / 9;
 	};
 	// Heights are kept over a plane down the valley, so 16 bits resolve a millimetre.
@@ -289,7 +298,15 @@ export function woodland(
 	const still = map(),
 		live = map();
 	const stir = new Float32Array(n);
-	const surface = new Float32Array(n);
+	/** What goes to `still` or `live` next. */
+	const sent = new Float32Array(4 * n);
+	const slopes = Float64Array.from({ length: rows }, (_, r) =>
+		plane((r + 0.5) * cellM),
+	);
+	const surface = new Float32Array(n),
+		before = new Float32Array(n),
+		thick = new Float32Array(n),
+		sides = [-1, 1, -columns, columns];
 	const sheet = new T.WebGLRenderTarget(512, 512, {
 		type: T.HalfFloatType,
 		wrapS: T.RepeatWrapping,
@@ -341,6 +358,8 @@ float plain(float z){return slant.x+slant.y*z;}`;
 	key.shadow.mapSize.set(4096, 4096);
 	key.shadow.bias = -0.0004;
 	key.shadow.normalBias = 0.03;
+	// Trees and stones at rest keep their shadows, so these are drawn on a change.
+	key.shadow.autoUpdate = false;
 	scene.add(key, key.target);
 
 	// Ground
@@ -565,8 +584,9 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 				lies[k + 2] === lain[k + 2]
 			)
 				continue;
-			moved = true;
 			dummy.position.fromArray(lain, k).lerp(near.fromArray(lies, k), part);
+			// One that creeps a millimetre does not need a new list and new shadows.
+			moved ||= near.distanceTo(wasAt.fromArray(lain, k)) > 2e-3;
 			dummy.quaternion
 				.fromArray(lain, k + 5)
 				.slerp(turned.fromArray(lies, k + 5), part);
@@ -582,6 +602,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		return moved;
 	};
 	const near = new T.Vector3(),
+		wasAt = new T.Vector3(),
 		turned = new T.Quaternion();
 	settle(1, true);
 	/** Broken water starts at a stone and drifts a few widths down. */
@@ -1050,6 +1071,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	let shown = -1,
 		stale = 9,
 		laid = 0,
+		lately = 0,
 		rolls = false,
 		standing = grown.length / 10;
 	return {
@@ -1103,6 +1125,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		/** Take what the forest publishes at this tick. */
 		take(forest: Forest, dug = false) {
 			lain = lies;
+			if (dug) key.shadow.needsUpdate = true;
 			if (dug || forest.read("stonesMoving")) {
 				lies = forest.field("stones")!;
 				raised = forest.field("bed")!;
@@ -1132,24 +1155,22 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				bed = forest.field("ground")!;
 				if (bed.some((v, i) => Math.abs(v - drawn[i]) > 0.02)) {
 					follow(drawn);
+					key.shadow.needsUpdate = true;
 					drawn = bed;
 				}
 				if (dug) plant(1, () => true);
-				const cellsOf = new Float32Array(4 * n);
-				for (let i = 0; i < n; i++) {
-					const z = (Math.floor(i / columns) + 0.5) * cellM;
-					cellsOf.set(
-						[
-							bed[i] - plane(z),
-							bed[i] - along(level, z),
-							// Below zero where soil came or went, so moss and litter are gone.
-							stir[i] || -Math.min(1, Math.abs(bed[i] - first[i]) * 8),
-							flow[4 * i + 3],
-						],
-						4 * i,
-					);
+				for (let r = 0, i = 0; r < rows; r++) {
+					const river = along(level, (r + 0.5) * cellM);
+					for (let c = 0; c < columns; c++, i++) {
+						sent[4 * i] = bed[i] - slopes[r];
+						sent[4 * i + 1] = bed[i] - river;
+						// Below zero where soil came or went, so moss and litter are gone.
+						sent[4 * i + 2] =
+							stir[i] || -Math.min(1, Math.abs(bed[i] - first[i]) * 8);
+						sent[4 * i + 3] = flow[4 * i + 3];
+					}
 				}
-				still.image.data = half(cellsOf);
+				half(sent, still.image.data as Uint16Array<ArrayBuffer>);
 				still.needsUpdate = true;
 			}
 			const cloud = forest.field("silt")!;
@@ -1162,40 +1183,43 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				surface[i] = h > 0.015 && h > stone ? raised[i] + h : dry;
 			}
 			for (let turn = 0; turn < 3; turn++) {
-				const last = surface.slice(),
-					thick = cloud.slice();
+				before.set(surface);
+				thick.set(cloud);
 				for (let i = columns + 1; i < n - columns - 1; i++) {
-					if (last[i] !== dry) continue;
+					if (before[i] !== dry) continue;
 					let sum = 0,
 						mud = 0,
 						count = 0;
-					for (const j of [i - 1, i + 1, i - columns, i + columns])
-						if (last[j] !== dry) {
-							sum += last[j];
-							mud += thick[j];
-							count++;
-						}
+					for (let k = 0; k < 4; k++) {
+						const j = i + sides[k];
+						if (before[j] === dry) continue;
+						sum += before[j];
+						mud += thick[j];
+						count++;
+					}
 					if (!count) continue;
 					surface[i] = sum / count;
 					cloud[i] = mud / count;
 				}
 			}
+			// Waves pass in a tick. The camera and the mirror follow the mean of a second.
+			const soon = dug ? 1 : Math.min(1, now - lately);
+			lately = now;
 			for (let r = 0; r < rows; r++) {
 				const top = surface[r * columns + Math.floor(middle[r] / cellM)];
-				if (top !== dry) risen[r] = top;
+				if (top !== dry) risen[r] += (top - risen[r]) * soon;
 			}
-			const out = new Float32Array(4 * n);
-			for (let i = 0; i < n; i++) {
-				const z = (Math.floor(i / columns) + 0.5) * cellM;
-				const top = surface[i] === dry ? bed[i] - 0.6 : surface[i];
-				out[4 * i] = top - plane(z);
-				// A film on stones runs fast, but ripples need depth.
-				const slow = Math.min(1, flow[4 * i] / 0.12);
-				out[4 * i + 1] = slow * flow[4 * i + 1];
-				out[4 * i + 2] = slow * flow[4 * i + 2];
-				out[4 * i + 3] = cloud[i];
-			}
-			live.image.data = half(out);
+			for (let r = 0, i = 0; r < rows; r++)
+				for (let c = 0; c < columns; c++, i++) {
+					const top = surface[i] === dry ? bed[i] - 0.6 : surface[i];
+					sent[4 * i] = top - slopes[r];
+					// A film on stones runs fast, but ripples need depth.
+					const slow = Math.min(1, flow[4 * i] / 0.12);
+					sent[4 * i + 1] = slow * flow[4 * i + 1];
+					sent[4 * i + 2] = slow * flow[4 * i + 2];
+					sent[4 * i + 3] = cloud[i];
+				}
+			half(sent, live.image.data as Uint16Array<ArrayBuffer>);
 			live.needsUpdate = true;
 		},
 		/** Weather of this frame, from 0 clear to 1 closed. */
@@ -1221,6 +1245,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			// Near things are drawn in full, so sort them when the camera has moved.
 			const moved = settle(part);
 			if (grown !== stood) plant(part, falls);
+			if (moved || grown !== stood) key.shadow.needsUpdate = true;
 			const walked = camera.position.distanceTo(sorted) > 0.3;
 			if (walked) sorted.copy(camera.position);
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);
@@ -1246,17 +1271,24 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			);
 			const z = clamp(subject.z, 0, long);
 			lake.position.set(wide / 2, along(risen, z), z);
-			const reachM = clamp(far * 1.6, 26, 150);
+			const reachM = Math.min(
+				150,
+				26 *
+					1.25 ** Math.max(0, Math.ceil(Math.log(far / 16) / Math.log(1.25))),
+			);
 			// Whole texels keep still shadows still.
 			const texel = (2 * reachM) / 4096;
 			target
 				.copy(subject)
-				.divideScalar(16 * texel)
-				.round();
-			key.target.position.copy(target.multiplyScalar(16 * texel));
+				.divideScalar(64 * texel)
+				.round()
+				.multiplyScalar(64 * texel);
+			if (!target.equals(key.target.position)) key.shadow.needsUpdate = true;
+			key.target.position.copy(target);
 			key.position.copy(sun).multiplyScalar(220).add(key.target.position);
 			const box = key.shadow.camera;
 			if (box.right !== reachM) {
+				key.shadow.needsUpdate = true;
 				Object.assign(box, {
 					left: -reachM,
 					right: reachM,

@@ -201,3 +201,12 @@ the grass over. Give each file sent for review its own name.
   anything that moves.
 - State that is worked out from other state must be worked out again after a change, or a loaded
   forest differs from the one that was saved. Compare both one tick after a load and at a flood.
+
+## 2026-12-25 · A camera that jerked
+
+- Stills hide it. The camera read the river by whole cells and jumped up to 40 cm sideways in
+  one frame. Step a view at 60 frames a second and look at the second difference of its place:
+  it should stay under a millimetre.
+- Time every frame that carries a tick, not the mean. The forest took 1 ms of a tick and the page
+  36 ms to prepare textures, mostly small arrays made per cell. Reuse rows and write plain loops.
+- Draw shadows on a change only. One stone that creeps must not count as a change.

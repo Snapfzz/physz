@@ -3926,3 +3926,26 @@ with the new discharges, which is stable on waves up to √2·√(gh) over two a
 that with a share of 0.9. Outflow of the flood changes by 0.7%, the dam break still converges at
 2, 1 and 0.5 m, and one second of flood in WASM went from about
 120 to 54 ms, together with a tighter loop that by itself changed no bit.
+
+### Water that breaks
+
+Question: when does the river throw drops, and how high? Searched on 2026-12-25 for strong turbulence
+at a free surface.
+
+**Chosen.** `leap` in [splash.rs](../../packages/core/src/splash.rs) gives a drop no more energy per
+mass than the water had, so it rises at most v²/2g. The surface holds while that energy cannot lift a
+lump of its own size against weight and tension. For water at 20 C the least speed is 0.33 m/s. This
+is our own estimate from those two forces. [Brocchini and Peregrine 2001](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/dynamics-of-strong-turbulence-at-free-surfaces-part-1-description/C600E1A3806B22028BE990CD4BC79C3D)
+sort surfaces by speed and size of the turbulence in the same spirit. Only the abstract was read, so
+their borders were not compared.
+
+The speed comes from two places. Over a hole that is dug, water falls as deep as the ground went.
+Where two streams meet, each brings half of the speed at which they close.
+
+**Observed.** The river at rest throws less than 1 cm. A hole 0.8 m deep throws 0.8 m, and the water
+that rushes in afterwards 0.18 m.
+
+**Limits.** Spray is read from the flow. It takes no water or energy from it and wets nothing. No air
+drag, which matters for fine drops. Speeds are means over a metre, so a jet at a stone is too low.
+Stones and trees that fall into the river throw nothing up. How many drops fly, how large they are and
+which way they go is drawn, as is the time that foam lasts. No splash was compared with a film.

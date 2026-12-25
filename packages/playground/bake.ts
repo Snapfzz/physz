@@ -137,6 +137,12 @@ await Promise.all([
 				return {
 					"model.gltf": main,
 					...include,
+					// The flat twigs of the young fir, for trees near the camera.
+					...(id === trees[1] && {
+						"twigs-color.jpg": f.twigs_diff["2k"].jpg,
+						"twigs-normal.jpg": f.twigs_nor_gl["2k"].jpg,
+						"twigs-alpha.jpg": f.twigs_alpha["2k"].jpg,
+					}),
 					...(alpha ? { "alpha.jpg": alpha["1k"].jpg } : {}),
 				};
 			},
@@ -203,6 +209,7 @@ try {
 		"skies",
 		"surfaces",
 		"trees",
+		"needles",
 		"models",
 		"street",
 		"woods",
@@ -210,7 +217,12 @@ try {
 	for (const job of jobs)
 		await tab.evaluate(
 			([name, input]: [string, unknown]) => (window as any).bake[name](input),
-			[job, { skies, surfaces, trees, models, street, woods }[job]],
+			[
+				job,
+				{ skies, surfaces, trees, needles: trees[1], models, street, woods }[
+					job
+				],
+			],
 		);
 } finally {
 	await browser.close();

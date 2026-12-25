@@ -95,9 +95,9 @@ Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a re
 **The picture.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
 
 - The water, the bed under it and the light on the bank come close.
-- The wide view does not. Its trees are flat cards that repeat, and the ground between them is smooth.
+- The wide view does not. Its trees are flat cards that repeat from 17 m on, and the ground between them is smooth.
 - The photograph has moss with depth, broken rock and litter at every scale. Ours has none of that beyond a few metres.
-- Ferns and dead wood are only drawn. The crown of a fallen tree is seven crossed pictures and shows it from close by.
+- Ferns and dead wood are only drawn. Trees within 17 m of the camera grow limbs with scanned twigs in place of their picture. The limbs are placed by a rule, not scanned.
 
 The owner has not judged the picture yet.
 

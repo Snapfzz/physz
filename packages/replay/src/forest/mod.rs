@@ -5,6 +5,7 @@ mod land;
 use land::Shape;
 use physz_core::banks::{self, Bank, CARRIES_M};
 use physz_core::ground::{self, Soil};
+use physz_core::splash;
 use physz_core::stones::{self, Around, Stone};
 use physz_core::surface::{Ground, Surface, Water, cbrt};
 use physz_core::trees::{self, Tree};
@@ -12,6 +13,8 @@ use serde_json::{Value, json};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+/// Water shallower than this throws nothing up, m.
+const SPRAYS_M: f64 = 0.05;
 const NAME: &str = "forest@0.1";
 /// One tick moves surface water by a tenth of a second.
 pub const TICK_S: f64 = 0.1;
@@ -312,6 +315,9 @@ pub struct Forest {
     fallen: Vec<f64>,
     /// The same under the crowns.
     dripped: Vec<f64>,
+    /// Speed at which water struck the ground of a hole dug since the last tick, m/s.
+    /// Only `spray` reads it, so it is not in a save.
+    struck: Vec<f64>,
     /// Stones under way in the last tick.
     moving: usize,
     fault: bool,
@@ -384,6 +390,7 @@ impl Forest {
             surface: Surface::default(),
             supply: vec![0.; w],
             fallen: vec![0.; rows],
+            struck: vec![0.; n],
             moving: 0,
             fault: false,
             #[cfg(feature = "instruments")]
@@ -963,6 +970,7 @@ impl Forest {
             let inflow = due(&self.plan.inflow, self.tick);
             self.inflow_m3ps = inflow.unwrap_or(self.inflow_m3ps);
         }
+        self.struck.fill(0.);
         let rain = self.rain_mm_h / 1000. / 3600. * TICK_S;
         #[cfg(feature = "instruments")]
         {
@@ -1123,6 +1131,11 @@ impl Forest {
                     let far = (a * a + b * b) / (radius * radius);
                     if far < 1. {
                         let cut = (depth * (1. - far * far)).min(self.spare(i));
+                        if self.film[i] > SPRAYS_M {
+                            // The water above falls after the ground.
+                            let fell = (2. * self.plan.gravity * cut).sqrt();
+                            self.struck[i] = self.struck[i].max(fell);
+                        }
                         self.loose[i] = (self.loose[i] - cut).max(0.);
                         self.heap(i, -cut);
                         self.gone_m3 += cut * dx * dx;
@@ -1237,6 +1250,21 @@ impl Forest {
                 }
                 out
             }
+            // Where two streams run into each other, each brings half of the speed at
+            // which they close.
+            "spray" => (0..n)
+                .flat_map(|i| {
+                    let pace = |j: usize, q: f64| q / self.film[j].max(SPRAYS_M);
+                    let mut speed = self.struck[i];
+                    if self.film[i] > SPRAYS_M && i % w > 0 && i >= w {
+                        let x = pace(i - 1, self.along[i - 1]) - pace(i, self.along[i]);
+                        let z = pace(i - w, self.across[i - w]) - pace(i, self.across[i]);
+                        speed = speed.max(0.5 * x.max(z));
+                    }
+                    splash::leap(speed, self.plan.gravity)
+                })
+                .map(|v| v as f32)
+                .collect(),
             "table" => (0..n)
                 .map(|i| {
                     let deep = self.soil[i];
@@ -1293,7 +1321,7 @@ impl Forest {
             },
             "time": { "tickS": TICK_S, "surfaceWaterS": TICK_S, "groundS": TURN_S },
             "laws": [
-                { "law": "Shallow water with Manning friction", "source": "Stelling and Duinmeijer 2003", "limits": "One speed per depth. No spray, waves below two cells or turbulence. At most 64 steps per tick." },
+                { "law": "Shallow water with Manning friction", "source": "Stelling and Duinmeijer 2003", "limits": "One speed per depth. No waves below two cells or turbulence. At most 64 steps per tick. Spray is read from the flow and from holes dug in it, and takes no water. Stones and trees that fall in throw none up." },
                 { "law": "Infiltration", "source": "Green and Ampt 1911", "limits": "One front in the topsoil. With steps of a minute the first nine minutes take in about 6% too little." },
                 { "law": "Drainage of the topsoil", "source": "Clapp and Hornberger 1978", "limits": "One kind of soil. No roots, cracks or burrows." },
                 { "law": "Runoff from the catchment above", "source": "Rational method with one linear store", "limits": "A fixed share of the rain runs off, wet or dry before. No flood wave." },
@@ -1323,6 +1351,7 @@ impl Forest {
                 field("bed", "m", "height of the ground with the mean height of the stones on it"),
                 field("ground", "m", "height of the ground without stones"),
                 field("flow", "m, m/s, m/s, 1", "depth, speed along x, speed along z, saturation of the topsoil"),
+                field("spray", "m, s", "height that the fastest drops reach where water breaks in this tick, and their time in the air"),
                 field("table", "m", "height of the ground water"),
                 field("silt", "kg/m3", "soil in the water"),
                 field("trees", "m, 1", "foot x, y, z, height, width of the stem, sine and cosine of its lean, way it leans along x and z, 1 while its roots hold"),

@@ -4,6 +4,8 @@ import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { boughs, type Tree } from "./boughs.ts";
+import { bursts } from "./burst.ts";
 import {
 	conifers,
 	crowd,
@@ -118,6 +120,7 @@ export async function gather(renderer: T.WebGLRenderer) {
 			dirt: scan.dirt,
 			bark: scan.bark,
 			conifers: scan.conifers,
+			needles: scan.needles,
 		}),
 		photograph(renderer, { ...scan.alps, turn: 0.2 }),
 		daylight(renderer, scan.monbach),
@@ -298,6 +301,11 @@ export function woodland(
 	const still = map(),
 		live = map();
 	const stir = new Float32Array(n);
+	/** Bubbles in the water of each cell, 0 to 255. */
+	const white = new Uint8Array(n);
+	const foam = new T.DataTexture(white, columns, rows, T.RedFormat);
+	foam.minFilter = foam.magFilter = T.LinearFilter;
+	foam.unpackAlignment = 1;
 	/** What goes to `still` or `live` next. */
 	const sent = new Float32Array(4 * n);
 	const slopes = Float64Array.from({ length: rows }, (_, r) =>
@@ -804,7 +812,9 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 	let grown = read("trees"),
 		stood = grown;
 	let stems: T.InstancedMesh;
-	let stand: ReturnType<typeof conifers>["stand"];
+	let pictures: ReturnType<typeof conifers>;
+	/** Each tree as it stands now, for the limbs of the near ones. */
+	const poses: Tree[] = [];
 	const spin: number[] = [];
 	const upright = new T.Vector3(0, 1, 0);
 	/** Put the trees that `which` names where they are at a `part` of the last tick. */
@@ -818,7 +828,13 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 				.set(mix(5) * grown[k + 7], mix(6), mix(5) * grown[k + 8])
 				.normalize();
 			const foot = grown[k + 9] ? height(x, z) - 0.1 : mix(1);
-			stand(i, foot, tall, near);
+			pictures.stand(i, foot, tall, near);
+			poses[i] = {
+				foot: new T.Vector3(x, foot, z),
+				stem: near.clone(),
+				tall,
+				width,
+			};
 			dummy.position.set(x, foot, z);
 			dummy.quaternion
 				.setFromUnitVectors(upright, near)
@@ -898,7 +914,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			const list = young ? saplings : firs;
 			spots.push([x, z, list[Math.floor(rand() * list.length)], size]);
 		}
-		const pictures = conifers(
+		pictures = conifers(
 			scans.conifers,
 			{ time: uniforms.time },
 			spots,
@@ -908,7 +924,6 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		sunk(pictures.mesh.material);
 		scene.add(pictures.mesh);
 		stems = trunks.build();
-		stand = pictures.stand;
 		plant(1, () => true);
 		// Leaves high up let the sun through in flecks. Only their shadow is drawn.
 		const roof = new T.PlaneGeometry(wide + 160, long + 200, 90, 90)
@@ -943,6 +958,10 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		solid.push(stems, leaves);
 	}
 
+	const limbs = boughs(scans.needles, rand, height);
+	sunk(limbs.material);
+	scene.add(limbs.group);
+
 	// Water. The mirror lies in the slope of the valley, so one plane serves the river.
 	const lake = new Water(net, {
 		textureWidth: 1024,
@@ -962,7 +981,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 	mirror.minFilter = T.LinearMipmapLinearFilter;
 	water.uniforms.sunColor.value.multiplyScalar(strength);
 	const haze = { value: new T.Vector4() };
-	Object.assign(water.uniforms, uniforms, { haze });
+	Object.assign(water.uniforms, uniforms, { haze, foam: { value: foam } });
 	water.vertexShader = `
 varying vec4 worldPosition;varying float over;
 ${heightGlsl}${ringGlsl}
@@ -977,7 +996,7 @@ gl_Position=projectionMatrix*viewMatrix*worldPosition;
 #include <shadowmap_vertex>
 }`;
 	water.fragmentShader = `
-uniform sampler2D mirrorSampler;uniform mat4 textureMatrix;uniform vec3 eye,sunColor,sunDirection;uniform vec4 haze;uniform float sunlit;
+uniform sampler2D mirrorSampler;uniform mat4 textureMatrix;uniform vec3 eye,sunColor,sunDirection;uniform vec4 haze;uniform float sunlit;uniform sampler2D foam;
 varying vec4 worldPosition;varying float over;
 #include <common>
 #include <packing>
@@ -1021,9 +1040,14 @@ vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 // The film thins out to nothing at its edge.
 float edge=smoothstep(0.,.02,over);
 gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
-float white=film.z*smoothstep(.04,.2,over)*smoothstep(-.4,2.4,.6*drift(p,run.yz,.31,.45).z+1.1*drift(p,run.yz,.17,.3).z);
-vec3 foam=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
-gl_FragColor=mix(gl_FragColor,vec4(foam,1.),white*.6);
+float churn=texture2D(foam,p/extent.xy).r;
+churn*=churn<.02?0.:smoothstep(-.4,1.,.6*drift(p,run.yz,1.7,1.3).z+.4*drift(p,run.yz,.6,.7).z+1.4*churn-.5);
+// Bubbles ride with the water. Noise without a tile, as a small one shows its grid.
+float beat=fract(time/.8),other=fract(beat+.5);
+float lace=mix(mottles((p-run.yz*(beat-.5)*.8)*15.),mottles((p-run.yz*(other-.5)*.8)*15.+9.),abs(2.*beat-1.));
+float white=max(film.z,churn)*smoothstep(.04,.2,over)*smoothstep(.38,.72,lace);
+vec3 froth=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
+gl_FragColor=mix(gl_FragColor,vec4(froth,1.),white*.6);
 gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range));
 }`;
 	scene.add(lake);
@@ -1033,6 +1057,11 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	const drops = rainfall(uniforms.time, shower, rand, 32);
 	const jets = spikes(uniforms, heightGlsl);
 	scene.add(drops.group, jets);
+	const spray = bursts({
+		sunColor: water.uniforms.sunColor as T.IUniform<T.Color>,
+		sunlit: uniforms.sunlit as T.IUniform<number>,
+	});
+	scene.add(spray.mesh);
 	const target = new T.Vector3();
 	/** What stands on the ground sinks or rises with it, where it changed. */
 	const follow = (was: Float32Array) => {
@@ -1136,6 +1165,8 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			if (dug || forest.read("treesFalling") || upright !== standing) {
 				// Once more after the last one came to lie.
 				standing = forest.read("treesFalling") ? -1 : upright;
+				// No picture may come between two ticks.
+				plant(1, falls);
 				stood = grown;
 				grown = forest.field("trees")!;
 			} else if (stood !== grown) {
@@ -1173,6 +1204,31 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				half(sent, still.image.data as Uint16Array<ArrayBuffer>);
 				still.needsUpdate = true;
 			}
+			const broken = forest.field("spray")!;
+			if (now < lately) spray.clear();
+			for (let i = 0; i < n; i++) {
+				const [high, air] = [broken[2 * i]!, broken[2 * i + 1]!];
+				// Bubbles rise and burst in a few seconds.
+				white[i] = Math.max(
+					0.95 * white[i]!,
+					255 * Math.min(1, 2 * Math.sqrt(high)),
+				);
+				if (!high) continue;
+				const [x, z] = [(i % columns) + 0.5, Math.floor(i / columns) + 0.5];
+				near.set(x * cellM, 0, z * cellM);
+				const { x: east, y: south } = uniforms.focus.value;
+				if (Math.hypot(near.x - east, near.z - south) > 45) continue;
+				const top = raised[i]! + flow[4 * i]!;
+				// The water over a new hole falls before it comes up.
+				spray.add(
+					[near.x, top, near.z],
+					cellM,
+					high,
+					air,
+					now + (dug ? air / 2 : 0),
+				);
+			}
+			foam.needsUpdate = true;
 			const cloud = forest.field("silt")!;
 			// The surface goes on for three cells under dry ground, so the banks cut it.
 			const dry = -1e3;
@@ -1250,11 +1306,13 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			if (walked) sorted.copy(camera.position);
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);
 			if (walked) for (const set of crowds) set.look(sorted);
+			if (walked || grown !== stood) pictures.fade(limbs.grow(poses, sorted));
 			if (uniforms.rain.value > 0) {
 				renderer.setRenderTarget(sheet);
 				pond.render(renderer);
 				renderer.setRenderTarget(null);
 			}
+			spray.look(renderer, lately - 0.1 * (1 - part));
 			shower.value = drops.base.value = along(risen, camera.position.z);
 			drops.look(renderer, scene, camera);
 			jets.visible = uniforms.rain.value > 0;

@@ -42,6 +42,8 @@ export function instances(
 	};
 }
 
+/** Layer of what the mirror of the water leaves out. */
+export const NEAR = 1;
 /** Pictures of a tree that lies, and most trees that lie at once in full. */
 const LYING = 7,
 	MOST = 60;
@@ -59,12 +61,14 @@ export function conifers(
 	const uniforms = {
 		crown: { value: atlas.color },
 		outline: { value: atlas.detail },
+		/** Zero in the mirror of the water, which shows every tree as a picture. */
+		limbs: { value: 1 },
 		...shared,
 	};
 	const turned: [string, string][] = [
 		[
 			"common",
-			"@\nattribute vec4 cell,habit;attribute vec4 stem;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;",
+			"@\nattribute vec4 cell,habit;attribute vec4 stem;attribute float near;uniform float limbs;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;",
 		],
 		[
 			"begin_vertex",
@@ -77,7 +81,7 @@ toward=normalize(toward-axis*dot(toward,axis));
 if(stem.w>0.){vec3 level=normalize(cross(axis,vec3(0.,1.,0.))),stay=cos(stem.w)*level+sin(stem.w)*cross(axis,level);
 toward=stay*(dot(stay,toward)<0.?-1.:1.);}
 vec3 transformed=(cross(axis,toward)*position.x*size_.x+axis*position.y*size_.y)/vec3(size_,1.);
-part=cell;grown=habit;spot=uv;rise=position.y*size_.y;`,
+part=cell;grown=habit;gone=near*limbs;spot=uv;rise=position.y*size_.y;`,
 		],
 		place[1],
 	];
@@ -93,7 +97,7 @@ vec2 twig=vec2(side*9.,up*26.)+grown.w*13.;
 cover-=grown.z*smoothstep(.05,.16,abs(side))*smoothstep(.42,.75,.65*mottle(twig)+.35*mottle(twig*3.1));
 cover*=step(abs(side),.5);`;
 	const pars =
-		"@\nuniform sampler2D crown,outline;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;" +
+		"@\nuniform sampler2D crown,outline;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;" +
 		noise;
 	const material = extend(
 		new T.MeshStandardMaterial({
@@ -110,7 +114,9 @@ cover*=step(abs(side),.5);`;
 			["common", pars],
 			[
 				"map_fragment",
-				cut +
+				// Near trees show the limbs of boughs.ts in place of their picture.
+				"if(gone>0.&&hash(gl_FragCoord.xy)<=gone)discard;" +
+					cut +
 					`
 // A blurred outline tells how deep a needle lies in the crown and in the wood.
 float deep=smoothstep(.25,.95,textureLod(outline,leaf,5.5).b),low=1.-smoothstep(1.,9.,rise);
@@ -199,13 +205,29 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		"habit",
 		new T.InstancedBufferAttribute(habits, 4),
 	);
+	const nears = new T.InstancedBufferAttribute(
+		new Float32Array(cells.length / 4),
+		1,
+	);
+	mesh.geometry.setAttribute("near", nears);
 	const stem = new T.InstancedBufferAttribute(stems, 4);
 	mesh.geometry.setAttribute("stem", stem);
 	mesh.customDepthMaterial = depth;
 	mesh.castShadow = mesh.receiveShadow = true;
 	mesh.frustumCulled = false;
+	mesh.onBeforeRender = (_renderer, _scene, camera) => {
+		uniforms.limbs.value = camera.layers.isEnabled(NEAR) ? 1 : 0;
+	};
 	return {
 		mesh,
+		/** Hide this share of the picture of each tree from the front of the list. */
+		fade(shares: Float32Array) {
+			const to = nears.array as Float32Array;
+			to.set(shares);
+			for (const [i, more] of lying)
+				to.fill(shares[i] ?? 0, more, more + LYING - 1);
+			nears.needsUpdate = true;
+		},
 		/** Put the foot of a tree of this length at a height and its stem along a way. */
 		stand(i: number, foot: number, tall: number, along: T.Vector3) {
 			const to = mesh.instanceMatrix.array;

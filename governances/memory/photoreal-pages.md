@@ -210,3 +210,11 @@ the grass over. Give each file sent for review its own name.
 - Time every frame that carries a tick, not the mean. The forest took 1 ms of a tick and the page
   36 ms to prepare textures, mostly small arrays made per cell. Reuse rows and write plain loops.
 - Draw shadows on a change only. One stone that creeps must not count as a change.
+
+## 2026-12-25 · Needles and spray up close
+
+- A picture of a tree is only as good as its nearest view. Look from inside the crown of a fallen
+  tree, because the river camera passes through it. Near trees need geometry.
+- The seeded generator of the page repeats along lines. Four numbers per drop put thousands of drops
+  on a visible grid. A small tile of noise shows a grid too as soon as foam covers metres.
+- Paint once before an act in a scripted picture. Places that follow the camera are not set before.

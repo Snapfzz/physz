@@ -386,6 +386,18 @@
 			{
 				"url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_sapling_medium/fir_sapling_medium_twigs_alpha_1k.jpg",
 				"md5": "9a681881886a9889f662bcfc2db42a97"
+			},
+			{
+				"url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_twigs_diff_2k.jpg",
+				"md5": "f5e2dd9085334845f662fc11c60eb713"
+			},
+			{
+				"url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_twigs_nor_gl_2k.jpg",
+				"md5": "2072f6b164184f0ca9b41f8623bfec06"
+			},
+			{
+				"url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_twigs_alpha_2k.jpg",
+				"md5": "2adf3baea4bc1efc98693c5427cd872f"
 			}
 		]
 	},

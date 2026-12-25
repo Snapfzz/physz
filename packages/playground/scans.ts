@@ -38,6 +38,8 @@ export const moss = () =>
 	pair("asset:moss-color.webp", "asset:moss-detail.webp");
 export const conifers = () =>
 	pair("asset:conifers-color.webp", "asset:conifers-detail.webp");
+export const needles = () =>
+	pair("asset:needles-color.webp", "asset:needles-detail.webp");
 export const alps = {
 	probe: "asset:alps.hdr",
 	photo: "asset:alps.webp",

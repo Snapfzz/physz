@@ -337,6 +337,35 @@ fn crowns_hold_the_first_rain_and_drip_after_the_last() {
 }
 
 #[test]
+fn a_hole_throws_the_river_up() {
+    let mut f = forest(1, "[[0, 0]]", "[[0, 1.8]]");
+    f.pass(300).unwrap();
+    let high = |f: &Forest| -> f32 {
+        let spray = f.field("spray").unwrap();
+        spray.chunks(2).fold(0., |a, v| a.max(v[0]))
+    };
+    println!("river {:.3} m", high(&f));
+    assert!(high(&f) < 0.05, "a river at rest does not spray");
+    // The deepest water of the middle row.
+    let flow = f.field("flow").unwrap();
+    let deep =
+        (0..256).max_by(|&a, &b| flow[4 * (128 * 256 + a)].total_cmp(&flow[4 * (128 * 256 + b)]));
+    let x = deep.unwrap() as f64 + 0.5;
+    f.act("dig", &[x, 128.5, 3., 0.8]).unwrap();
+    println!("hole {:.3} m", high(&f));
+    assert!((0.6..=0.8001).contains(&high(&f)));
+    // The walls of water that rush in meet, and in the end the river is quiet.
+    f.pass(1).unwrap();
+    let mut met = 0_f32;
+    for _ in 0..40 {
+        f.pass(1).unwrap();
+        met = met.max(high(&f));
+    }
+    println!("rush {met:.3} m");
+    assert!((0.01..0.8).contains(&met));
+}
+
+#[test]
 fn says_what_it_is_and_refuses_nonsense() {
     let mut f = forest(4, "[[0, 0]]", "[[0, 1.8]]");
     let about: serde_json::Value = serde_json::from_str(&f.about()).unwrap();

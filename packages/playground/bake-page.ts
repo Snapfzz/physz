@@ -306,6 +306,41 @@ async function trees([fir, sapling]: string[]) {
 	await encode("conifers-detail.webp", canvas, 0.86);
 }
 
+/** Flat twigs of the young fir: colour, and normals with the outline in blue. */
+async function needles(id: string) {
+	const [wide, high] = [1624, 1644];
+	const [color, normal, alpha] = await Promise.all(
+		["color", "normal", "alpha"].map((m) => image(`${id}/twigs-${m}.jpg`)),
+	);
+	const [canvas, ctx] = sheet(wide, high);
+	const cut = (from: ImageBitmap) => {
+		ctx.drawImage(from, -370, -70);
+		return ctx.getImageData(0, 0, wide, high);
+	};
+	const outline = cut(alpha),
+		detail = cut(normal),
+		picture = cut(color);
+	for (let i = 0; i < outline.data.length; i += 4) {
+		detail.data[i + 2] = outline.data[i];
+		picture.data[i + 3] = outline.data[i];
+	}
+	ctx.putImageData(detail, 0, 0);
+	await encode("needles-detail.webp", canvas, 0.86);
+	// Colour goes on past the outline, so small copies keep no dark fringe.
+	ctx.putImageData(picture, 0, 0);
+	const whole = await createImageBitmap(canvas);
+	ctx.globalCompositeOperation = "destination-over";
+	for (let part = 2; part <= 256; part *= 2) {
+		const [small, brush] = sheet(wide / part, high / part);
+		brush.drawImage(whole, 0, 0, small.width, small.height);
+		for (let k = 0; k < 6; k++) ctx.drawImage(small, 0, 0, wide, high);
+	}
+	ctx.fillStyle = "#3f4c27";
+	ctx.fillRect(0, 0, wide, high);
+	ctx.globalCompositeOperation = "source-over";
+	await encode("needles-color.webp", canvas, 0.84);
+}
+
 async function models(ids: string[]) {
 	for (const [name, list] of [
 		["rocks", ids.slice(0, 2)],
@@ -438,6 +473,7 @@ Object.assign(window, {
 		skies,
 		surfaces,
 		trees,
+		needles,
 		models,
 		street: props.bind(null, "street.glb"),
 		woods: props.bind(null, "woods.glb"),

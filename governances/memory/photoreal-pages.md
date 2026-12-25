@@ -242,3 +242,8 @@ the grass over. Give each file sent for review its own name.
 - To find steps, add up the change of the pixels between frames at 60 Hz. A peak at every sixth frame
   is a tick that shows. `run` under `#hold` passes time as the page does.
 - The level that carries the camera and the mirror jumped with a dig. Let it follow per frame.
+
+## 2026-12-25 · Rain that hardly touched the river
+
+- A drawn count needs a law, not an eye. The page drew one splash in forty and films beside stills
+  did not show it from 1.3 m. Look straight down from under a metre too.

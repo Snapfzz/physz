@@ -3,6 +3,7 @@
 mod land;
 
 use land::Shape;
+use physz_core::arrivals::landings;
 use physz_core::banks::{self, Bank, CARRIES_M};
 use physz_core::ground::{self, Soil};
 use physz_core::splash;
@@ -15,6 +16,8 @@ use wasm_bindgen::prelude::*;
 
 /// Water shallower than this throws nothing up, m.
 const SPRAYS_M: f64 = 0.05;
+/// Drops wider than this throw a jet that the eye sees, mm.
+const SPLASH_MM: f64 = 2.;
 const NAME: &str = "forest@0.1";
 /// One tick moves surface water by a tenth of a second.
 pub const TICK_S: f64 = 0.1;
@@ -1201,6 +1204,7 @@ impl Forest {
         Some(match name {
             "time" => self.tick as f64 * TICK_S,
             "rain" => self.rain_mm_h,
+            "splashes" => landings(self.rain_mm_h, SPLASH_MM)?,
             "inflow" => self.inflow_m3ps + self.runoff_m3ps,
             "runoff" => self.runoff_m3ps,
             "outflow" => self.outflow_m3ps,
@@ -1335,6 +1339,7 @@ impl Forest {
             "reads": [
                 field("time", "s", "since the beginning"),
                 field("rain", "mm/h", ""),
+                field("splashes", "1/m2/s", "drops over 2 mm that land on open ground"),
                 field("inflow", "m3/s", "over the first row, with the runoff"),
                 field("runoff", "m3/s", "from the catchment above the first row"),
                 field("outflow", "m3/s", "over the last row"),

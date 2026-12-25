@@ -3853,6 +3853,16 @@ rings stand out of a fine texture, flood water is pale khaki and streaks are lon
 The page now draws these. Still missing: white water where a flood meets stones, drips from
 the trees, and the brightness of an open sky. One reader compared stills, not motion.
 
+**How many drops land.** Reviewed 2026-12-25. The page drew 42 splashes on a square metre each second
+in the heaviest rain, a number that nobody had checked. `landings` in
+[arrivals.rs](../../packages/core/src/arrivals.rs) now gives it: the sizes of
+[Marshall and Palmer 1948](https://phaustin.github.io/a301_eoas/notebooks/week9/marshall_palmer.html)
+times the fall speed of Atlas et al. 1973. At 96 mm/h about 1,600 drops over 2 mm land. The same sum
+carries within a quarter of the rain that was asked for. Within 2 m of the camera the page draws them
+all, further off about one in ten. Limits: the law is a mean over steady rain and overstates small
+drops. That 2 mm is where a splash becomes visible, and how high the jets rise, are our assumptions.
+Drops on top of stones are not drawn.
+
 ### Stones that water moves
 
 Question: which forces decide whether a river moves a stone, and does a simple balance agree

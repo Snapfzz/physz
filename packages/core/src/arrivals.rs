@@ -119,6 +119,43 @@ pub fn still_rain(input: &[f64]) -> Option<Vec<f64>> {
     Some(vec![speed, count, momentum, energy])
 }
 
+/// Drops wider than `least_mm` that land on a square metre each second, in rain of
+/// `mm_per_h` through still air. Marshall and Palmer (1948) give their number in the
+/// air, Atlas et al. (1973) their speed. Below 1 mm both laws fail.
+pub fn landings(mm_per_h: f64, least_mm: f64) -> Option<f64> {
+    if !(0. ..=500.).contains(&mm_per_h) || !(1. ..=6.).contains(&least_mm) {
+        return None;
+    }
+    if mm_per_h == 0. {
+        return Some(0.);
+    }
+    let slope = 4.1 * mm_per_h.powf(-0.21);
+    let part = |speed: f64, slope: f64| speed * (-slope * least_mm).exp() / slope;
+    Some(8000. * (part(9.65, slope) - part(10.3, slope + 0.6)))
+}
+
+#[test]
+fn heavy_rain_lands_in_thousands() {
+    // The same law summed drop by drop, and the water that it carries.
+    for rate in [5., 25., 96.] {
+        let slope = 4.1 * f64::powf(rate, -0.21);
+        let (mut count, mut water) = (0., 0.);
+        for i in 0..80_000 {
+            let mm = (f64::from(i) + 0.5) * 1e-4;
+            let (speed, drop) = terminal_drop(mm);
+            let land = 8000. * (-slope * mm).exp() * speed.max(0.) * 1e-4;
+            water += land * drop * 3.6e6;
+            count += if mm > 2. { land } else { 0. };
+        }
+        let whole = landings(rate, 2.).unwrap();
+        assert!((whole / count - 1.).abs() < 0.01, "{whole} {count}");
+        assert!((water / rate - 1.).abs() < 0.25, "{water} mm/h for {rate}");
+    }
+    assert!((1500. ..1800.).contains(&landings(96., 2.).unwrap()));
+    assert_eq!(landings(0., 2.), Some(0.));
+    assert!(landings(-1., 2.).is_none() && landings(10., 0.5).is_none());
+}
+
 fn terminal_drop(diameter: f64) -> (f64, f64) {
     let speed = 9.65 - 10.3 * (-0.6 * diameter).exp();
     let drop = std::f64::consts::PI / 6. * (diameter * 0.001).powi(3);

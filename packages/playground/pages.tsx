@@ -678,8 +678,8 @@ export const pages: Page[] = [
 					items={[
 						["River in", "inflow", "—"],
 						["River out", "outflow", "—"],
-						["Water in the ground", "ground", "—"],
-						["Stone pushed", "stone", "—"],
+						["Ground water", "ground", "—"],
+						["Stone", "stone", "—"],
 					]}
 				/>
 			</>
@@ -761,6 +761,14 @@ export const pages: Page[] = [
 						Trees hold the soil with their roots, slow the river, catch the
 						first rain and fall when their ground is gone.
 					</p>
+				</Part>
+				<Part name="On this machine">
+					<Readings
+						items={[
+							["One second of forest", "cost", "—"],
+							["Picture", "frames", "—"],
+						]}
+					/>
 				</Part>
 				<Part name="Good to know">
 					<List

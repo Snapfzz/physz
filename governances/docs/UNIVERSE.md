@@ -81,25 +81,27 @@ Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a re
 
 | Asked by the step | Result |
 |---|---|
-| Same bits in Rust, WASM and C, in both builds | Rust, WASM in Node and C end with [one digest](../../benchmarks/fixtures/forest-v0.1.txt), on Linux x86-64 only. The debug build exists for Rust alone. It keeps books and the past. The digest per tick and the time per law that [ADR-012](../adrs/ADR-012-two-builds.md) asks for are missing |
+| Same bits in Rust, WASM and C, in both builds | Rust, WASM in Node and C end with [one digest](../../benchmarks/fixtures/forest-v0.1.txt), on Linux x86-64 only. The debug build exists for Rust alone. It keeps books of water, the past, a digest per tick, and time and events per law, as [ADR-012](../adrs/ADR-012-two-builds.md) asks. The digests name the first tick at which two histories part |
 | Books balance | 1.0e-9 m³ missing of 2,941 m³ that moved |
 | Save and continue | The same bytes |
-| Flow against an analytic case at three cell sizes | Within 3% of Manning at 4, 2 and 1 m. A dam break converges at 2, 1 and 0.5 m. No measured river yet |
+| Flow against an analytic case at three cell sizes | Within 3% of Manning at 4, 2 and 1 m. A dam break converges at 2, 1 and 0.5 m |
+| Depth against measured rivers | Ten rivers that the USGS surveyed in flood, 8 to 131 m wide. With friction from the size of their stones alone the depth is 17% too low to 22% too high, the same at 4, 2 and 1 m cells ([register](RESEARCH.md#measured-rivers)). The forest's own river, its hillside and its soil are still compared with no measurement |
 | Rain soaks in, runs off, reaches the river and leaves | Four hours of 25 mm/h lift the outflow from 1.88 to 1.93 m³/s at 1 m cells. 4 m and 2 m cells agree on the peak within 5%. **8 m cells fail**: a river 9 m wide is then one cell and hardly flows |
 | A storm swells the river | 100 mm/h lifts it from 1.8 to 6 m³/s within half an hour, most of it from the catchment above. Mean depth in the middle rows goes from 0.38 to 0.59 m and speed from 0.85 to 1.24 m/s |
 | Stones are bodies | 887 stones wider than 16 cm have a weight, a place and a pit that holds them. In a flood of 40 m³/s over five minutes 134 of 465 small ones and 41 of 340 middle ones moved more than a metre, and none of 82 boulders. Dig under one and it falls. The storm of 100 mm/h moves almost none, as speeds seen in floods predict |
 | Banks and trees | In an hour of 40 m³/s with rain the water and slides move 66 m³ and the lowest cell loses 0.28 m. The flood carries about 1 kg/m³ of soil and turns brown. 2,400 trees stand until their ground is gone or somebody cuts them, then fall in seconds and lie in the river as roughness. Soil adds up to 0.05 m³ of 903,293 |
 | A dug pond fills by itself | 0.43 m after digging, 0.94 m an hour later |
-| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 11 to 17 ms dry, 15 ms in a storm of 100 mm/h, and 54 ms with the river raised to 40 m³/s. The last was about 120 ms before the loop of the water was laid out anew |
+| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 11 to 17 ms dry, 15 ms in a storm of 100 mm/h, and 54 ms with the river raised to 40 m³/s. The last was about 120 ms before the loop of the water was laid out anew. The details of the page now show both numbers that decide: what one second costs and how many pictures it draws |
+| Where the time goes | Debug build in Rust, dry: water 57%, banks 22%, trees 11%, stones 10%, ground 1% of 10 ms. In a flood of 40 m³/s with 100 mm/h: water 62%, stones 24%, banks 10% of 37 ms |
 
-**The picture.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
+**The picture on 2026-12-24.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
 
 - The water, the bed under it and the light on the bank come close.
 - The wide view does not. Its trees are flat cards that repeat from 17 m on, and the ground between them is smooth.
 - The photograph has moss with depth, broken rock and litter at every scale. Ours has none of that beyond a few metres.
 - Ferns and dead wood are only drawn. Trees within 17 m of the camera grow limbs with scanned twigs in place of their picture. The limbs are placed by a rule, not scanned.
 
-The owner has not judged the picture yet.
+**Since then.** Rain lands as many drops as its rate holds and their rings cross. Water that is dug, or that meets other water, throws drops and foam. Water moves in every frame. A frame costs about a third of what it did in software. After several rounds of corrections the owner accepted the rain and its rings on 2026-12-25. The wide view, moss, broken rock and litter close by are as described above, and the owner's verdict on the whole picture is open.
 
 ### Things that push back
 

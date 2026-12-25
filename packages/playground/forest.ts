@@ -81,7 +81,11 @@ function readings() {
 	say("outflow", `${read("outflow").toFixed(1)} m³/s`);
 	say("ground", `${Math.round(read("groundWater")).toLocaleString("en")} m³`);
 }
+/** Milliseconds that the laws took, and the ticks they passed in them. */
+let spent = 0,
+	passed = 0;
 function pass(ticks: number) {
+	const from = performance.now();
 	try {
 		forest.pass(ticks);
 	} catch {
@@ -89,6 +93,12 @@ function pass(ticks: number) {
 		play(false);
 		say("play", "Reset first");
 		return;
+	}
+	spent += performance.now() - from;
+	passed += ticks;
+	if (passed >= 5 * hz) {
+		say("cost", `${((spent / passed) * hz).toFixed(1)} ms`);
+		spent = passed = 0;
 	}
 	land.take(forest);
 	readings();
@@ -128,6 +138,7 @@ function pace(ms: number) {
 	if (ms > 250 || times.push(ms) < 45) return;
 	const usual = times.sort((a, b) => a - b)[22];
 	times.length = 0;
+	say("frames", `${Math.round(1000 / usual)} per second`);
 	if (usual < 20 || sharp <= 0.75) return;
 	sharp = Math.max(0.75, sharp * 0.85);
 	resize();

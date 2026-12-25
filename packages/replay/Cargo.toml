@@ -9,6 +9,9 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [features]
+default = ["forest"]
+# The SDK builds the core without it, so only forest.js pays for its size.
+forest = []
 # Books, past states and rewind (ADR-012). Same laws, same bits.
 instruments = []
 

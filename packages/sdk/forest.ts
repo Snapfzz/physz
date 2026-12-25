@@ -1,7 +1,6 @@
-import { Forest, initSync } from "./bridge.js";
-import { bytes } from "./embedded.js";
+import { Forest, initSync } from "./forestbridge.js";
+import { bytes } from "./forestbytes.js";
 
-// The page may already run the thermal core, which is the same module.
 initSync({
 	module: await WebAssembly.compile(
 		Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)),

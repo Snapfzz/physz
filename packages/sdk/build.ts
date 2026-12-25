@@ -6,26 +6,24 @@ const run = (name: string, ...args: string[]) =>
 	execFileSync(name, args, { stdio: "inherit" });
 const out = "dist/sdk";
 mkdirSync(out, { recursive: true });
-run(
-	"cargo",
-	"build",
-	"--locked",
-	"--release",
-	"-p",
-	"physz-replay",
-	"-p",
-	"physz-supports",
-	"-p",
-	"physz-bag",
-	"--lib",
-	"--target",
-	"wasm32-unknown-unknown",
-);
-for (const [crate, name, entry] of [
-	["replay", "bridge", "embedded"],
+for (const [crate, name, entry, ...features] of [
+	["replay", "bridge", "embedded", "--no-default-features"],
+	["replay", "forestbridge", "forestbytes"],
 	["supports", "links", "linkbytes"],
 	["bag", "bagbridge", "bagbytes"],
 ]) {
+	run(
+		"cargo",
+		"build",
+		"--locked",
+		"--release",
+		"-p",
+		"physz-" + crate,
+		"--lib",
+		"--target",
+		"wasm32-unknown-unknown",
+		...features,
+	);
 	run(
 		"wasm-bindgen",
 		"--remove-name-section",

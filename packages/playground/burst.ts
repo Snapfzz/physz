@@ -24,6 +24,8 @@ export function bursts(shared: {
 	/** Place and time of the start. Then height, seconds in the air, and two numbers
 	 * from 0 to 1. */
 	const [home, leap] = [row("home"), row("leap")];
+	const start = home.array as Float32Array,
+		flight = leap.array as Float32Array;
 	const moment = { value: 0 },
 		screen = { value: new T.Vector2() };
 	const mesh = new T.Mesh(
@@ -84,22 +86,22 @@ if(cover<=0.||c.w<.1)gl_Position=vec4(2.,2.,2.,1.);}`,
 				left > 0;
 				left--
 			) {
-				home.setXYZW(
-					next,
-					x + cellM * (rand() - 0.5),
-					y,
-					z + cellM * (rand() - 0.5),
-					// Water does not break all at once.
-					when + 0.25 * air * rand(),
-				);
-				leap.setXYZW(next, high, air, rand(), rand());
+				start[4 * next] = x + cellM * (rand() - 0.5);
+				start[4 * next + 1] = y;
+				start[4 * next + 2] = z + cellM * (rand() - 0.5);
+				// Water does not break all at once.
+				start[4 * next + 3] = when + 0.25 * air * rand();
+				flight[4 * next] = high;
+				flight[4 * next + 1] = air;
+				flight[4 * next + 2] = rand();
+				flight[4 * next + 3] = rand();
 				next = (next + 1) % MOST;
 			}
 			until = Math.max(until, when + 1.25 * air);
 			home.needsUpdate = leap.needsUpdate = true;
 		},
 		clear() {
-			(leap.array as Float32Array).fill(0);
+			flight.fill(0);
 			leap.needsUpdate = true;
 			until = 0;
 		},

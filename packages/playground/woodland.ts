@@ -239,7 +239,8 @@ export function woodland(
 		}
 	}
 	/** Level of the river in each row now. */
-	const risen = level.slice();
+	const risen = level.slice(),
+		tops = level.slice();
 	const along = (list: Float64Array, z: number) => {
 		// Glides from cell to cell. The camera follows it and must not step.
 		const at = z / cellM - 0.5,
@@ -298,14 +299,49 @@ export function woodland(
 		made.minFilter = made.magFilter = T.LinearFilter;
 		return made;
 	};
-	const still = map(),
-		live = map();
+	const still = map();
+	/** The water at the last tick and the one before. Each picture shows a mix, or
+	 * water that moves fast would step ten times a second. */
+	let live = map(),
+		older = map();
 	const stir = new Float32Array(n);
 	/** Bubbles in the water of each cell, 0 to 255. */
 	const white = new Uint8Array(n);
-	const foam = new T.DataTexture(white, columns, rows, T.RedFormat);
-	foam.minFilter = foam.magFilter = T.LinearFilter;
-	foam.unpackAlignment = 1;
+	const froth = () => {
+		const made = new T.DataTexture(
+			new Uint8Array(n),
+			columns,
+			rows,
+			T.RedFormat,
+		);
+		made.minFilter = made.magFilter = T.LinearFilter;
+		made.unpackAlignment = 1;
+		return made;
+	};
+	let foam = froth(),
+		thinner = froth();
+	const mixed = (type: T.TextureDataType, format: T.PixelFormat) =>
+		new T.WebGLRenderTarget(columns, rows, {
+			type,
+			format,
+			depthBuffer: false,
+		});
+	const waters = mixed(T.HalfFloatType, T.RGBAFormat),
+		foams = mixed(T.UnsignedByteType, T.RedFormat);
+	const mixer = new FullScreenQuad(
+		new T.ShaderMaterial({
+			uniforms: {
+				a: { value: null },
+				b: { value: null },
+				part: { value: 1 },
+			},
+			vertexShader:
+				"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
+			fragmentShader:
+				"uniform sampler2D a,b;uniform float part;varying vec2 at;void main(){gl_FragColor=mix(texture2D(a,at),texture2D(b,at),part);}",
+			depthTest: false,
+		}),
+	);
 	/** What goes to `still` or `live` next. */
 	const sent = new Float32Array(4 * n);
 	const slopes = Float64Array.from({ length: rows }, (_, r) =>
@@ -326,7 +362,7 @@ export function woodland(
 	});
 	const uniforms = {
 		still: { value: still },
-		live: { value: live },
+		live: { value: waters.texture },
 		extent: { value: new T.Vector3(wide, long, cellM) },
 		slant: { value: new T.Vector2(plane(0), -fall) },
 		focus: { value: new T.Vector3(0, 0, 0.1) },
@@ -1023,7 +1059,10 @@ gl_FragColor=vec4(vec3(clamp(.5+8.*(open-.54+.05*smoothstep(1.2,.2,smoothly(stil
 	mirror.minFilter = T.LinearMipmapLinearFilter;
 	water.uniforms.sunColor.value.multiplyScalar(strength);
 	const haze = { value: new T.Vector4() };
-	Object.assign(water.uniforms, uniforms, { haze, foam: { value: foam } });
+	Object.assign(water.uniforms, uniforms, {
+		haze,
+		foam: { value: foams.texture },
+	});
 	water.vertexShader = `
 varying vec4 worldPosition;varying float over;
 ${heightGlsl}${ringGlsl}
@@ -1111,12 +1150,14 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	});
 	scene.add(spray.mesh);
 	const target = new T.Vector3();
+	/** Soil comes and goes by less than this all along the river. */
+	const SHIFT_M = 5e-3;
 	/** What stands on the ground sinks or rises with it, where it changed. */
 	const follow = (was: Float32Array) => {
-		const now = bed;
+		const change = bed.map((v, i) => v - was[i]!);
 		const moved = new Uint8Array(n);
 		for (let i = 2 * columns + 2; i < n - 2 * columns - 2; i++)
-			if (was[i] !== now[i])
+			if (Math.abs(change[i]!) > SHIFT_M)
 				for (let a = -2; a < 3; a++)
 					for (let b = -2; b < 3; b++) moved[i + a * columns + b] = 1;
 		const there = (x: number, z: number) =>
@@ -1127,21 +1168,23 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				const [x, z] = [to[i + 12]!, to[i + 14]!];
 				if (!there(x, z)) continue;
 				any = true;
-				const after = height(x, z);
-				bed = was;
-				to[i + 13]! += after - height(x, z);
-				bed = now;
+				to[i + 13]! += spline(change, x, z);
 			}
 			return any;
 		};
 		for (const { places } of crowds) if (sink(places)) sorted.x = 1e9;
-		for (const { mesh } of small)
-			if (sink(mesh.instanceMatrix.array))
+		// More than a hundred thousand small things lie in strips across the valley.
+		const strips = new Set<number>();
+		for (let i = 0; i < n; i++)
+			if (moved[i])
+				strips.add(Math.floor((Math.floor(i / columns) * cellM) / reach));
+		for (const { z, mesh } of small)
+			if (strips.has(Math.floor(z / reach)) && sink(mesh.instanceMatrix.array))
 				mesh.instanceMatrix.needsUpdate = true;
 		plant(1, (k) => there(grown[k], grown[k + 2]) > 0);
 	};
 	/** The ground as the page last drew it, and as it was in the beginning. */
-	let drawn = bed;
+	const drawn = bed.slice();
 	const first = bed;
 	/** Where the trees were last sorted by their distance. */
 	const ranked = new T.Vector3(1e9, 0, 0);
@@ -1153,6 +1196,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		/** A shadow is out of date, and when the shadows were last drawn. */
 		due = false,
 		drawnAt = -1,
+		seenAt = 0,
 		standing = grown.length / 10;
 	return {
 		uniforms,
@@ -1220,6 +1264,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				plant(1, falls);
 				stood = grown;
 				grown = forest.field("trees")!;
+				if (dug) plant(1, falls);
 			} else if (stood !== grown) {
 				plant(1, falls);
 				stood = grown;
@@ -1235,12 +1280,13 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				laid = now;
 				wakes();
 				bed = forest.field("ground")!;
-				if (bed.some((v, i) => Math.abs(v - drawn[i]) > 0.02)) {
+				if (bed.some((v, i) => Math.abs(v - drawn[i]!) > 0.02)) {
 					follow(drawn);
 					key.shadow.needsUpdate = true;
-					drawn = bed;
+					// Small changes add up until they count.
+					for (let i = 0; i < n; i++)
+						if (Math.abs(bed[i]! - drawn[i]!) > SHIFT_M) drawn[i] = bed[i]!;
 				}
-				if (dug) plant(1, () => true);
 				for (let r = 0, i = 0; r < rows; r++) {
 					const river = along(level, (r + 0.5) * cellM);
 					for (let c = 0; c < columns; c++, i++) {
@@ -1256,7 +1302,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				still.needsUpdate = true;
 			}
 			const broken = forest.field("spray")!;
-			if (now < lately) spray.clear();
+			if (now < lately) {
+				spray.clear();
+				white.fill(0);
+			}
 			for (let i = 0; i < n; i++) {
 				const [high, air] = [broken[2 * i]!, broken[2 * i + 1]!];
 				// Bubbles rise and burst in a few seconds.
@@ -1279,6 +1328,12 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 					now + (dug ? air / 2 : 0),
 				);
 			}
+			// An act changes the water of this tick, so the one before it stays.
+			if (!dug) {
+				[live, older] = [older, live];
+				[foam, thinner] = [thinner, foam];
+			}
+			foam.image.data!.set(white);
 			foam.needsUpdate = true;
 			const cloud = forest.field("silt")!;
 			// The surface goes on for three cells under dry ground, so the banks cut it.
@@ -1309,13 +1364,13 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 					cloud[i] = mud / count;
 				}
 			}
-			// Waves pass in a tick. The camera and the mirror follow the mean of a second.
-			const soon = dug ? 1 : Math.min(1, now - lately);
+			const again = now < lately || !older.version;
 			lately = now;
 			for (let r = 0; r < rows; r++) {
 				const top = surface[r * columns + Math.floor(middle[r] / cellM)];
-				if (top !== dry) risen[r] += (top - risen[r]) * soon;
+				if (top !== dry) tops[r] = top;
 			}
+			if (again) risen.set(tops);
 			for (let r = 0, i = 0; r < rows; r++)
 				for (let c = 0; c < columns; c++, i++) {
 					const top = surface[i] === dry ? bed[i] - 0.6 : surface[i];
@@ -1328,6 +1383,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				}
 			half(sent, live.image.data as Uint16Array<ArrayBuffer>);
 			live.needsUpdate = true;
+			if (!older.version) {
+				older.image.data!.set(live.image.data!);
+				older.needsUpdate = true;
+			}
 		},
 		/** Weather of this frame, from 0 clear to 1 closed. */
 		weather(deck: number, mmPerHour: number) {
@@ -1352,11 +1411,15 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			// Near things are drawn in full, so sort them when the camera has moved.
 			const moved = settle(part);
 			if (grown !== stood) plant(part, falls);
+			// Waves pass in a tick. The camera and the mirror follow the mean of a second.
+			const { value: clock } = uniforms.time;
+			const soon = Math.min(1, Math.max(0, clock - seenAt));
+			seenAt = clock;
+			for (let r = 0; r < rows; r++) risen[r]! += (tops[r]! - risen[r]!) * soon;
 			// Shadows cost as much as the rest of the picture, so what moves gets
 			// new ones five times a second.
 			due ||= moved || grown !== stood;
-			const { value: at } = uniforms.time;
-			if (due && Math.abs(at - drawnAt) > 0.2) key.shadow.needsUpdate = true;
+			if (due && Math.abs(clock - drawnAt) > 0.2) key.shadow.needsUpdate = true;
 			const walked = camera.position.distanceTo(sorted) > 0.3;
 			if (walked) sorted.copy(camera.position);
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);
@@ -1371,6 +1434,18 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				renderer.setRenderTarget(null);
 			}
 			roofing?.(renderer);
+			const { uniforms: mix } = mixer.material as T.ShaderMaterial;
+			for (const [a, b, into] of [
+				[older, live, waters],
+				[thinner, foam, foams],
+			] as const) {
+				mix.a!.value = a;
+				mix.b!.value = b;
+				mix.part!.value = part;
+				renderer.setRenderTarget(into);
+				mixer.render(renderer);
+			}
+			renderer.setRenderTarget(null);
 			spray.look(renderer, lately - 0.1 * (1 - part));
 			shower.value = drops.base.value = along(risen, camera.position.z);
 			drops.look(renderer, scene, camera);
@@ -1419,7 +1494,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			}
 			if (key.shadow.needsUpdate) {
 				due = false;
-				drawnAt = at;
+				drawnAt = clock;
 			}
 			solid[0].visible = far < 30;
 			for (const { z: at, mesh } of small)

@@ -137,7 +137,9 @@ function frame(now: number) {
 	pace(now - last);
 	const seconds = Math.min(0.1, (now - last) / 1000);
 	last = now;
-	if (document.hidden) return;
+	if (!document.hidden) run(seconds);
+}
+function run(seconds: number) {
 	if (playing) {
 		owed += seconds * hz * Number(ui("pace").value);
 		const ticks = Math.floor(owed);
@@ -235,6 +237,6 @@ last = performance.now();
 // A check draws its own moments: open the page with #hold.
 if (location.hash === "#hold")
 	Object.assign(window, {
-		forestPage: { pass, paint, aim, camera, controls, scene, land, act },
+		forestPage: { pass, paint, run, aim, camera, controls, scene, land, act },
 	});
 else requestAnimationFrame(frame);

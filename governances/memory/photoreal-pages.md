@@ -232,3 +232,13 @@ the grass over. Give each file sent for review its own name.
   close view before and after a cut, not only the river view.
 - Foam cut from one threshold of noise looks like confetti. Broken water has a milky body, webs of
   foam that the stream pulls and soft spray, and it fades from body to strings.
+
+## 2026-12-25 · A splash that seemed to run slower than the rest
+
+- The frame rate was the same. The surface and the foam changed only with each tick, ten times a
+  second, while drops and camera moved in every frame. Everything that a tick publishes and the eye
+  follows needs a mix of the last two ticks. `mixer` in `woodland.ts` does it for the water.
+- Hide one part at a time first: the drops cost 6% of a frame and the foam nothing measurable.
+- To find steps, add up the change of the pixels between frames at 60 Hz. A peak at every sixth frame
+  is a tick that shows. `run` under `#hold` passes time as the page does.
+- The level that carries the camera and the mirror jumped with a dig. Let it follow per frame.

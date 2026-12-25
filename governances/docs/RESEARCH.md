@@ -3814,8 +3814,41 @@ it a full minute of the rate at that moment, so 0.1 s of 500 mm/h added 2.13 m³
 0.91 m³. An independent review of the code found it. Each row now collects the rain that fell
 since its last turn. The books match the prescribed rain within 1e-6 m³ after 15 minutes.
 
-**Not covered.** A measured river, a measured hillside, evaporation, roots, burrows, more
+**Not covered.** A measured hillside, evaporation, roots, burrows, more
 than one soil, erosion, and an independent review of the method.
+
+### Measured rivers
+
+Question: does the water run as deep as in a real river of stones? Reviewed on 2026-12-25.
+
+**Chosen.** [Barnes, 1967](https://pubs.usgs.gov/wsp/wsp_1849/pdf/wsp_1849.pdf) gives discharge, sections
+and fall of the water for rivers in flood, and for eleven of them the size of the stones. Friction
+comes from those stones by [Limerinos, 1970](https://pubs.usgs.gov/wsp/1898b/report.pdf), n = 0.0926 R^(1/6) /
+(1.16 + 2 log10(R/d84)) in feet, with the depth in place of R. He fitted it to other rivers. The Merced is
+in his fit, so it is left out. The slope is that of the energy line between the first and last section. Each
+river runs through the forest's own water law as a straight channel of its mean width until it is steady, at
+4, 2 and 1 m cells. All three sizes agree within 1%. Nothing was tuned.
+
+| River | Width, m | Measured depth, m | Friction from stones | Barnes | Depth here over measured |
+|---|---|---|---|---|---|
+| Clark Fork at St. Regis | 130.8 | 4.98 | 0.037 | 0.028 | 1.16 |
+| Clark Fork above Missoula | 88.2 | 3.88 | 0.042 | 0.030 | 1.16 |
+| Blackfoot near Ovando | 59.1 | 1.86 | 0.043 | 0.031 | 1.22 |
+| Spokane at Spokane | 90.0 | 4.42 | 0.043 | 0.038 | 1.07 |
+| Middle Fork Flathead | 55.4 | 2.68 | 0.043 | 0.041 | 1.03 |
+| Grande Ronde at La Grande | 34.7 | 1.66 | 0.039 | 0.043 | 0.92 |
+| South Fork Clearwater | 46.2 | 2.68 | 0.049 | 0.051 | 0.96 |
+| Rock Creek Canal | 7.6 | 0.40 | 0.075 | 0.060 | 1.13 |
+| Boundary Creek | 25.5 | 1.29 | 0.055 | 0.073 | 0.83 |
+| Rock Creek near Darby | 15.0 | 1.13 | 0.059 | 0.075 | 0.86 |
+
+The limit of 25% in the test was set after a first estimate by hand, so it guards against change and
+is no blind forecast. The error is that of the friction. It is too smooth for the two steep creeks, where
+boulders break the surface, and too rough for the large rivers. For the forest's river, 0.38 m deep
+in the middle, stones of 16 cm would give 0.050 by the same formula. Its file says 0.045.
+
+**Limits.** One mean depth per river. Bends, pools, banks with trees and the spread of speed across
+the channel are not compared, and neither is a flood that rises and falls.
 
 ### Rain that swells the river
 

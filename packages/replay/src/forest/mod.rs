@@ -341,6 +341,21 @@ pub struct Books {
     saves: Vec<(u64, [f64; 4], Vec<u8>)>,
     apart: u64,
     acts: Vec<(u64, String, Vec<f64>)>,
+    /// Digest of the whole state after each tick. The first is that of the beginning.
+    pub digests: Vec<u64>,
+    /// Seconds on the clock and events of each law of `LAWS`.
+    pub laws: [(f64, u64); 5],
+}
+
+/// What the debug build times, with the event that it counts: cells that took their
+/// turn, wet cells, stones under way, passes over the banks, trees falling.
+#[cfg(feature = "instruments")]
+pub const LAWS: [&str; 5] = ["ground", "water", "stones", "banks", "trees"];
+
+/// WebAssembly has no clock of its own, so the debug build times nothing there.
+#[cfg(feature = "instruments")]
+fn clock() -> Option<std::time::Instant> {
+    (!cfg!(target_arch = "wasm32")).then(std::time::Instant::now)
 }
 
 impl Forest {
@@ -974,6 +989,8 @@ impl Forest {
             self.inflow_m3ps = inflow.unwrap_or(self.inflow_m3ps);
         }
         self.struck.fill(0.);
+        #[cfg(feature = "instruments")]
+        let (from, mut turned) = (clock(), 0);
         let rain = self.rain_mm_h / 1000. / 3600. * TICK_S;
         #[cfg(feature = "instruments")]
         {
@@ -988,8 +1005,14 @@ impl Forest {
             self.dripped[r] += drip;
             if r as u64 * TURN / rows as u64 == self.tick % TURN {
                 self.turn(r);
+                #[cfg(feature = "instruments")]
+                {
+                    turned += w as u64;
+                }
             }
         }
+        #[cfg(feature = "instruments")]
+        let from = self.time(0, from, turned);
         // The catchment above answers the rain as one linear store.
         let [per_mm_h, lag] = self.plan.upstream;
         self.runoff_m3ps += (self.rain_mm_h * per_mm_h - self.runoff_m3ps) * (TICK_S / lag);
@@ -1051,14 +1074,26 @@ impl Forest {
             return Err(format!("SolverFailure at tick {}", self.tick + 1));
         };
         self.outflow_m3ps = left / TICK_S;
+        #[cfg(feature = "instruments")]
+        let from = self.time(
+            1,
+            from,
+            self.film.iter().filter(|&&h| h > 0.).count() as u64,
+        );
         self.tumble();
+        #[cfg(feature = "instruments")]
+        let from = self.time(2, from, self.moving as u64);
         if self.tick.is_multiple_of(2) {
             self.wash(2. * TICK_S);
         }
         if self.tick.is_multiple_of(10) {
             self.slide();
         }
+        #[cfg(feature = "instruments")]
+        let from = self.time(3, from, u64::from(self.tick.is_multiple_of(2)));
         self.sway();
+        #[cfg(feature = "instruments")]
+        self.time(4, from, self.read("treesFalling").unwrap_or(0.) as u64);
         self.tick += 1;
         #[cfg(feature = "instruments")]
         {
@@ -1081,6 +1116,29 @@ impl Forest {
         };
         let above = (0..self.film.len()).map(above).sum::<f64>() * area;
         sum(&self.film) + sum(&self.top) + sum(&self.sub) + above
+    }
+    /// Every number that decides what comes next, in the order of a save.
+    fn numbers(&self, mut take: impl FnMut(f64)) {
+        [
+            self.rain_mm_h,
+            self.inflow_m3ps,
+            self.outflow_m3ps,
+            self.runoff_m3ps,
+            self.wet_crowns,
+            self.moved_m3,
+            self.gone_m3,
+        ]
+        .into_iter()
+        .for_each(&mut take);
+        for row in [&self.supply, &self.fallen, &self.dripped] {
+            row.iter().copied().for_each(&mut take);
+        }
+        for row in self.state() {
+            row.iter().copied().for_each(&mut take);
+        }
+        let stones = self.stones.iter().flat_map(Stone::numbers);
+        let trees = self.trees.iter().flat_map(Tree::numbers);
+        stones.chain(trees).for_each(take);
     }
     fn state(&self) -> [&Vec<f64>; ROWS] {
         [
@@ -1376,25 +1434,7 @@ impl Forest {
         let mut out = NAME.as_bytes().to_vec();
         out.extend(self.plan.print.to_le_bytes());
         out.extend(self.tick.to_le_bytes());
-        for v in [
-            self.rain_mm_h,
-            self.inflow_m3ps,
-            self.outflow_m3ps,
-            self.runoff_m3ps,
-            self.wet_crowns,
-            self.moved_m3,
-            self.gone_m3,
-        ] {
-            out.extend(v.to_le_bytes());
-        }
-        let edge = self.supply.iter().chain(&self.fallen).chain(&self.dripped);
-        out.extend(edge.flat_map(|v| v.to_le_bytes()));
-        for row in self.state() {
-            out.extend(row.iter().flat_map(|v| v.to_le_bytes()));
-        }
-        let stones = self.stones.iter().flat_map(Stone::numbers);
-        let trees = self.trees.iter().flat_map(Tree::numbers);
-        out.extend(stones.chain(trees).flat_map(f64::to_le_bytes));
+        self.numbers(|v| out.extend(v.to_le_bytes()));
         Ok(out)
     }
 
@@ -1501,13 +1541,35 @@ impl Forest {
         let state = self.save().unwrap_or_default();
         self.books = Books {
             begun: self.water(),
+            digests: vec![self.digest()],
             saves: vec![(self.tick, [0.; 4], state)],
             apart: TURN,
             ..Books::default()
         };
     }
 
+    /// FNV over the numbers of the state.
+    fn digest(&self) -> u64 {
+        let mut hash = 0xcbf2_9ce4_8422_2325;
+        self.numbers(|v| hash = (hash ^ v.to_bits()).wrapping_mul(0x100_0000_01b3));
+        hash
+    }
+
+    /// Book what a law took since `from`, and start the clock of the next one.
+    fn time(
+        &mut self,
+        law: usize,
+        from: Option<std::time::Instant>,
+        events: u64,
+    ) -> Option<std::time::Instant> {
+        let (seconds, count) = &mut self.books.laws[law];
+        *seconds += from.map_or(0., |t| t.elapsed().as_secs_f64());
+        *count += events;
+        clock()
+    }
+
     fn keep(&mut self) {
+        self.books.digests.push(self.digest());
         if !self.tick.is_multiple_of(self.books.apart) {
             return;
         }
@@ -1560,6 +1622,11 @@ impl Forest {
         self.pass((to - self.tick) as u32)?;
         kept.saves.retain(|(t, ..)| *t <= to);
         kept.acts.retain(|a| a.0 <= to);
+        // Time spent stays spent. The digests end at the tick that is now.
+        let first = kept.saves[0].0;
+        kept.digests.truncate((to - first) as usize + 1);
+        self.books.digests = kept.digests;
+        self.books.laws = kept.laws;
         self.books.saves = kept.saves;
         self.books.acts = kept.acts;
         self.books.apart = kept.apart;

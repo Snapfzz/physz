@@ -543,6 +543,60 @@ mod tests {
         }
     }
 
+    /// Ten rivers over cobbles and boulders that Barnes measured in flood (USGS Water
+    /// Supply Paper 1849, 1967). The friction comes from the size of their stones alone,
+    /// by Limerinos (Paper 1898-B, 1970), who fitted it to other rivers. The eleventh
+    /// with stone sizes, the Merced, is in his fit and left out. All in m, m³/s.
+    #[test]
+    fn measured_rivers_run_as_deep() {
+        // Discharge, mean width, mean depth, slope of the energy line, d84.
+        const RIVERS: [(&str, [f64; 5]); 10] = [
+            ("Clark Fork, St. Regis", [1951., 130.8, 4.98, 0.0009, 0.205]),
+            ("Clark Fork, Missoula", [892., 88.2, 3.88, 0.0012, 0.325]),
+            ("Blackfoot", [232.2, 59.1, 1.86, 0.0019, 0.28]),
+            ("Spokane", [1121.3, 90., 4.42, 0.0016, 0.36]),
+            ("Middle Fork Flathead", [410.6, 55.4, 2.68, 0.0034, 0.285]),
+            ("Grande Ronde", [130.8, 34.7, 1.66, 0.0052, 0.157]),
+            ("South Fork Clearwater", [356.8, 46.2, 2.68, 0.0061, 0.44]),
+            ("Rock Creek Canal", [3.91, 7.6, 0.40, 0.0211, 0.375]),
+            ("Boundary Creek", [71.6, 25.5, 1.29, 0.0191, 0.375]),
+            ("Rock Creek", [42.5, 15., 1.13, 0.0311, 0.415]),
+        ];
+        const FOOT: f64 = 0.3048;
+        for (name, [discharge, width, measured, slope, stone]) in RIVERS {
+            let q = discharge / width;
+            // The friction depends on the depth, so both are found together.
+            let (mut n, mut deep) = (0.05, 0.);
+            for _ in 0..200 {
+                deep = 0.5 * (deep + (n * q / slope.sqrt()).powf(0.6));
+                let smooth = 1.16 + 2. * (deep / stone).max(0.6).log10();
+                n = 0.0926 * (deep / FOOT).powf(1. / 6.) / smooth;
+            }
+            let ratios = [4., 2., 1.].map(|cell| {
+                let mut case = Case::new(3, (60. / cell) as usize, cell, n, |z| 50. - slope * z);
+                case.fall = slope;
+                case.depth.fill(0.7 * deep);
+                let mut surface = Surface::default();
+                let middle = 3 * (case.depth.len() / 6) + 1;
+                // Until it has run as deep for five minutes.
+                for _ in 0..40 {
+                    let before = case.depth[middle];
+                    for _ in 0..3000 {
+                        case.run(&mut surface, q, 0.1).unwrap();
+                    }
+                    if (case.depth[middle] / before - 1.).abs() < 1e-3 {
+                        break;
+                    }
+                }
+                case.depth[middle] / measured
+            });
+            println!("{name}: n {n:.3}, depth over measured {ratios:.2?}");
+            for ratio in ratios {
+                assert!((0.75..1.25).contains(&ratio), "{name} {ratio}");
+            }
+        }
+    }
+
     #[test]
     fn dry_ground_takes_water_and_loses_none() {
         let mut case = Case::new(40, 60, 1., 0.05, |z| 3. - 0.05 * z);

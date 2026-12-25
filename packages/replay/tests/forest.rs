@@ -413,6 +413,17 @@ fn books_close_and_the_past_returns() {
     f.act("dig", &[100., 90., 8., 0.9]).unwrap();
     f.pass(12000).unwrap();
     let (last, tick) = (f.save().unwrap(), f.tick());
+    // One digest per tick, and time and events of each law.
+    let digests = f.books.digests.clone();
+    assert_eq!(digests.len(), 12701);
+    let whole: f64 = f.books.laws.iter().map(|l| l.0).sum();
+    for (name, (seconds, events)) in physz_replay::forest::LAWS.iter().zip(f.books.laws) {
+        println!(
+            "{name}: {:.0}% of {whole:.1} s, {events} events",
+            100. * seconds / whole
+        );
+        assert!(seconds > 0.);
+    }
     let moved = f.books.rain + f.books.inflow;
     // Every row had its turn since the rain ended, so all of it is booked.
     let fell = 256. * 256. * 0.04 / 3600. * 900.;
@@ -424,11 +435,42 @@ fn books_close_and_the_past_returns() {
     f.rewind(tick - 100.).unwrap();
     f.pass(100).unwrap();
     assert!(f.books.rain + f.books.inflow + f.books.outflow == booked);
-    assert!(f.save().unwrap() == last);
+    assert!(f.save().unwrap() == last && f.books.digests == digests);
     f.rewind(699.).unwrap();
     f.pass(1).unwrap();
-    assert!(f.save().unwrap() == past);
+    assert!(f.save().unwrap() == past && f.books.digests == digests[..701]);
+    // Another history parts from this one at the tick after the act.
+    f.act("rain", &[41.]).unwrap();
+    f.pass(9).unwrap();
+    let parts = f
+        .books
+        .digests
+        .iter()
+        .zip(&digests)
+        .position(|(a, b)| a != b);
+    assert_eq!(parts, Some(701));
     for wrong in [1e9, -5., f64::NAN] {
         assert!(f.rewind(wrong).is_err());
+    }
+}
+
+/// Not a check. Prints what each law costs in the forest itself.
+#[cfg(feature = "instruments")]
+#[test]
+#[ignore = "a measurement"]
+fn what_each_law_costs() {
+    for (rain, inflow) in [("[[0, 0]]", "[[0, 1.8]]"), ("[[0, 100]]", "[[0, 40]]")] {
+        let mut f = forest(1, rain, inflow);
+        f.pass(600).unwrap();
+        let before = f.books.laws;
+        f.pass(600).unwrap();
+        let ms = |i: usize| (f.books.laws[i].0 - before[i].0) / 60. * 1000.;
+        for (i, name) in physz_replay::forest::LAWS.iter().enumerate() {
+            println!("{name} {:.2} ms of one second", ms(i));
+        }
+        println!(
+            "together {:.1} ms, rain {rain}, inflow {inflow}",
+            (0..5).map(ms).sum::<f64>()
+        );
     }
 }

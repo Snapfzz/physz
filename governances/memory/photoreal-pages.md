@@ -218,3 +218,17 @@ the grass over. Give each file sent for review its own name.
 - The seeded generator of the page repeats along lines. Four numbers per drop put thousands of drops
   on a visible grid. A small tile of noise shows a grid too as soon as foam covers metres.
 - Paint once before an act in a scripted picture. Places that follow the camera are not set before.
+
+## 2026-12-25 · A slow page, and foam like confetti
+
+- Triangles did not explain a slow page. A shadow map of 4096 by 4096 cost half of each frame,
+  because one stone in the river moved and asked for all shadows again, 60 times a second. Count how
+  often `key.shadow.needsUpdate` is set while stones roll, after a dig and in a flood. Things
+  that move now get new shadows five times a second.
+- Hide one group at a time and read a pixel back to time a frame without a graphics card. Set
+  aside frames that draw the shadows, or their cost lands on whatever was hidden.
+- A mesh that writes no colour still costs its pixels. The leaf roof covered the whole picture.
+- Skipping the shadow filter where ten points are hidden put dots on sunny pebbles. Compare the
+  close view before and after a cut, not only the river view.
+- Foam cut from one threshold of noise looks like confetti. Broken water has a milky body, webs of
+  foam that the stream pulls and soft spray, and it fades from body to strings.

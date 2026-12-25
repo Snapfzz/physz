@@ -350,6 +350,8 @@ float plain(float z){return slant.x+slant.y*z;}`;
 	// Sun and sky. The lamp of the alpine day lights the wood, and the light under
 	// real trees by the Monbach fills its shade.
 	const { sun, sky } = day;
+	// Last of the solid things, so that only the open sky costs.
+	sky.renderOrder = 1;
 	scene.add(sky);
 	scene.environment = light.environment;
 	const facing = (v: T.Vector3) => Math.atan2(v.z, v.x);
@@ -513,6 +515,8 @@ roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+
 
 	/** Let the river hide the part of a tree that stands in it. */
 	const sunk = <M extends T.Material>(material: M) => {
+		// Only the ground is smooth enough to show how soft the edge of a shadow is.
+		Object.assign(material, { defines: { STANDARD: "", PLAIN_SHADOW: "" } });
 		const { onBeforeCompile } = material;
 		const key = material.customProgramCacheKey();
 		material.customProgramCacheKey = () => key + "-sunk";
@@ -581,6 +585,8 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		return { ...kind, at };
 	});
 	/** Put the stones where they are at this `part` of the last tick. */
+	/** Where the copies were last sorted by their distance. */
+	const sorted = new T.Vector3(1e9, 0, 0);
 	const settle = (part: number, all = false) => {
 		let moved = false;
 		for (const [i, { round, half, set, at }] of stones.entries()) {
@@ -594,7 +600,11 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 				continue;
 			dummy.position.fromArray(lain, k).lerp(near.fromArray(lies, k), part);
 			// One that creeps a millimetre does not need a new list and new shadows.
-			moved ||= near.distanceTo(wasAt.fromArray(lain, k)) > 2e-3;
+			// Nor does a pebble, or a stone out of sight.
+			moved ||=
+				near.distanceTo(wasAt.fromArray(lain, k)) > 2e-3 &&
+				lies[k + 3]! > 0.06 &&
+				near.distanceTo(sorted) < 40;
 			dummy.quaternion
 				.fromArray(lain, k + 5)
 				.slerp(turned.fromArray(lies, k + 5), part);
@@ -813,6 +823,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		stood = grown;
 	let stems: T.InstancedMesh;
 	let pictures: ReturnType<typeof conifers>;
+	let roofing: ((renderer: T.WebGLRenderer) => void) | undefined;
 	/** Each tree as it stands now, for the limbs of the near ones. */
 	const poses: Tree[] = [];
 	const spin: number[] = [];
@@ -860,15 +871,15 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			grid.set(cell, [...(grid.get(cell) ?? []), [x, z]]);
 			return false;
 		};
-		const trunk = new T.CylinderGeometry(0.15, 0.24, 9, 14, 14, true).translate(
+		const trunk = new T.CylinderGeometry(0.15, 0.24, 9, 9, 7, true).translate(
 			0,
 			4.5,
 			0,
 		);
 		const p = trunk.attributes.position;
 		for (let i = 0; i < p.count; i++) {
-			// The foot widens into its roots.
-			const y = p.getY(i),
+			// The foot widens into its roots, so it gets most of the rows.
+			const y = p.getY(i) ** 2 / 9,
 				a = Math.atan2(p.getZ(i), p.getX(i));
 			const wide = 1 + (0.9 + 0.5 * Math.sin(3 * a + 1)) * Math.exp(-y * 2.6);
 			p.setXYZ(i, p.getX(i) * wide, y, p.getZ(i) * wide);
@@ -926,6 +937,24 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		stems = trunks.build();
 		plant(1, () => true);
 		// Leaves high up let the sun through in flecks. Only their shadow is drawn.
+		// Their pattern is drawn once, as every new shadow asks for all of it.
+		const gaps = new T.WebGLRenderTarget(1536, 2560, { depthBuffer: false });
+		roofing = (renderer) => {
+			const quad = new FullScreenQuad(
+				new T.ShaderMaterial({
+					uniforms,
+					vertexShader: `varying vec2 at;void main(){at=vec2(uv.x*${(wide + 160).toFixed(3)}-80.,(1.-uv.y)*${(long + 200).toFixed(3)}-120.);gl_Position=vec4(position.xy,0.,1.);}`,
+					fragmentShader: `varying vec2 at;${noiseCode}${heightGlsl}
+void main(){float open=.5*mottles(at*.16+4.)+.3*mottles(at*.62)+.2*mottles(at*2.9);
+gl_FragColor=vec4(vec3(clamp(.5+8.*(open-.54+.05*smoothstep(1.2,.2,smoothly(still,at).y)),0.,1.)),1.);}`,
+				}),
+			);
+			renderer.setRenderTarget(gaps);
+			quad.render(renderer);
+			renderer.setRenderTarget(null);
+			quad.dispose();
+			roofing = undefined;
+		};
 		const roof = new T.PlaneGeometry(wide + 160, long + 200, 90, 90)
 			.rotateX(-Math.PI / 2)
 			.translate(wide / 2, 0, long / 2 - 20);
@@ -941,17 +970,20 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			}),
 		);
 		leaves.castShadow = true;
+		roof.setDrawRange(0, 0);
+		leaves.onBeforeShadow = () => roof.setDrawRange(0, Infinity);
+		leaves.onAfterShadow = () => roof.setDrawRange(0, 0);
 		leaves.customDepthMaterial = extend(
 			new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }),
 			"canopy",
-			uniforms,
-			place,
+			{ gaps: { value: gaps.texture } },
 			[
-				["common", `@\nvarying vec3 at;${noiseCode}${heightGlsl}`],
-				[
-					"map_fragment",
-					"float open=.5*mottles(at.xz*.16+4.)+.3*mottles(at.xz*.62)+.2*mottles(at.xz*2.9);if(open>.54-.05*smoothstep(1.2,.2,smoothly(still,at.xz).y))discard;",
-				],
+				["common", "@\nvarying vec2 above;"],
+				["begin_vertex", "@\nabove=vec2(uv.x,uv.y);"],
+			],
+			[
+				["common", "@\nvarying vec2 above;uniform sampler2D gaps;"],
+				["map_fragment", "if(texture2D(gaps,above).r>.5)discard;"],
 			],
 		);
 		scene.add(leaves);
@@ -964,15 +996,25 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 
 	// Water. The mirror lies in the slope of the valley, so one plane serves the river.
 	const lake = new Water(net, {
-		textureWidth: 1024,
-		textureHeight: 1024,
+		textureWidth: 512,
+		textureHeight: 512,
 		sunDirection: sun,
 		sunColor: sunlight,
 	});
 	lake.rotation.x = -Math.PI / 2 + Math.atan(fall);
 	lake.frustumCulled = false;
+	// What it shows moves slowly, so every second picture has a new one.
+	const reflect = lake.onBeforeRender;
+	let turn = 0;
+	lake.onBeforeRender = (...given) => {
+		if (turn++ % 2 === 0) reflect.apply(lake, given);
+	};
 	const water = lake.material;
-	Object.assign(water, { transparent: true, premultipliedAlpha: true });
+	Object.assign(water, {
+		transparent: true,
+		premultipliedAlpha: true,
+		defines: { PLAIN_SHADOW: "" },
+	});
 	const mirror = water.uniforms.mirrorSampler.value as T.Texture;
 	mirror.type = T.HalfFloatType;
 	// Needles in the mirror are thinner than its pixels.
@@ -1004,6 +1046,10 @@ varying vec4 worldPosition;varying float over;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${noiseCode}${heightGlsl}${streamGlsl}
+float webs(vec2 p,float air){
+vec2 q=p+.16*vec2(mottle(p*4.),mottle(p*4.+7.))+.04*vec2(mottle(p*17.),mottle(p*17.+3.));
+float strings=1.-abs(2.*mottle(q*5.)-1.),fine=1.-abs(2.*mottle(q*13.+4.)-1.);
+return smoothstep(1.25-.85*air,1.55-.5*air,.72*strings+.4*fine+.12*mottle(p*60.));}
 void main(){
 vec2 p=worldPosition.xz;vec4 run=smoothly(live,p);
 if(over<-.3)discard;
@@ -1040,14 +1086,16 @@ vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
 // The film thins out to nothing at its edge.
 float edge=smoothstep(0.,.02,over);
 gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
-float churn=texture2D(foam,p/extent.xy).r;
-churn*=churn<.02?0.:smoothstep(-.4,1.,.6*drift(p,run.yz,1.7,1.3).z+.4*drift(p,run.yz,.6,.7).z+1.4*churn-.5);
-// Bubbles ride with the water. Noise without a tile, as a small one shows its grid.
-float beat=fract(time/.8),other=fract(beat+.5);
-float lace=mix(mottles((p-run.yz*(beat-.5)*.8)*15.),mottles((p-run.yz*(other-.5)*.8)*15.+9.),abs(2.*beat-1.));
-float white=max(film.z,churn)*smoothstep(.04,.2,over)*smoothstep(.38,.72,lace);
-vec3 froth=(sunColor*lit*.3*max(dot(n,sunDirection),0.)+vec3(.16,.17,.16)*(.5+.5*sunlit))*(.6+.6*mottles(p*23.));
-gl_FragColor=mix(gl_FragColor,vec4(froth,1.),white*.6);
+// Broken water: a milky body of small bubbles, and on it foam that the stream pulls
+// into webs. As it thins, the body goes first and strings are left.
+float air=max(film.z*.8,texture2D(foam,p/extent.xy).r)*smoothstep(.04,.2,over);
+if(air>.01){
+air*=.55+.9*mottles(p*1.7);
+float beat=fract(time/1.6),other=fract(beat+.5);
+float web=mix(webs(p-run.yz*(beat-.5)*1.6,air),webs(p-run.yz*(other-.5)*1.6+9.,air),abs(2.*beat-1.));
+float body=smoothstep(.25,1.1,air),white=clamp(body*.55+web*(.35+.5*body),0.,.92);
+vec3 froth=sunColor*lit*.2*max(dot(n,sunDirection),0.)+vec3(.2,.22,.215)*(.5+.5*sunlit);
+gl_FragColor=mix(gl_FragColor,vec4(froth*mix(.62,1.,web),1.),white);}
 gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range));
 }`;
 	scene.add(lake);
@@ -1095,13 +1143,16 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	/** The ground as the page last drew it, and as it was in the beginning. */
 	let drawn = bed;
 	const first = bed;
-	/** Where the copies were last sorted by their distance. */
-	const sorted = new T.Vector3(1e9, 0, 0);
+	/** Where the trees were last sorted by their distance. */
+	const ranked = new T.Vector3(1e9, 0, 0);
 	let shown = -1,
 		stale = 9,
 		laid = 0,
 		lately = 0,
 		rolls = false,
+		/** A shadow is out of date, and when the shadows were last drawn. */
+		due = false,
+		drawnAt = -1,
 		standing = grown.length / 10;
 	return {
 		uniforms,
@@ -1301,17 +1352,25 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			// Near things are drawn in full, so sort them when the camera has moved.
 			const moved = settle(part);
 			if (grown !== stood) plant(part, falls);
-			if (moved || grown !== stood) key.shadow.needsUpdate = true;
+			// Shadows cost as much as the rest of the picture, so what moves gets
+			// new ones five times a second.
+			due ||= moved || grown !== stood;
+			const { value: at } = uniforms.time;
+			if (due && Math.abs(at - drawnAt) > 0.2) key.shadow.needsUpdate = true;
 			const walked = camera.position.distanceTo(sorted) > 0.3;
 			if (walked) sorted.copy(camera.position);
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);
 			if (walked) for (const set of crowds) set.look(sorted);
+			if (camera.position.distanceTo(ranked) > 6) {
+				pictures.sort(ranked.copy(camera.position));
+			}
 			if (walked || grown !== stood) pictures.fade(limbs.grow(poses, sorted));
 			if (uniforms.rain.value > 0) {
 				renderer.setRenderTarget(sheet);
 				pond.render(renderer);
 				renderer.setRenderTarget(null);
 			}
+			roofing?.(renderer);
 			spray.look(renderer, lately - 0.1 * (1 - part));
 			shower.value = drops.base.value = along(risen, camera.position.z);
 			drops.look(renderer, scene, camera);
@@ -1357,6 +1416,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				});
 				box.updateProjectionMatrix();
 				disc(key);
+			}
+			if (key.shadow.needsUpdate) {
+				due = false;
+				drawnAt = at;
 			}
 			solid[0].visible = far < 30;
 			for (const { z: at, mesh } of small)

@@ -86,7 +86,7 @@ function limb(rand: () => number) {
 			.clone()
 			.multiplyScalar(Math.cos(roll))
 			.addScaledVector(across, -Math.sin(roll));
-		const rows = [0, 0.55, 1].map((t) =>
+		const rows = [0, 1].map((t) =>
 			[0, stem, w].map((x) => {
 				const off = ((x - stem) / h) * long * flip;
 				const p = foot
@@ -104,19 +104,18 @@ function limb(rand: () => number) {
 				return point(p, n, (left + x) / wide, 1 - (top + h * (1 - t)) / high);
 			}),
 		);
-		for (let j = 0; j < 2; j++)
-			for (let i = 0; i < 2; i++) {
-				const [a, b] = [rows[j]![i]!, rows[j]![i + 1]!];
-				const [c, d] = [rows[j + 1]![i]!, rows[j + 1]![i + 1]!];
-				index.push(a, b, c, c, b, d);
-			}
+		for (let i = 0; i < 2; i++) {
+			const [a, b] = [rows[0]![i]!, rows[0]![i + 1]!];
+			const [c, d] = [rows[1]![i]!, rows[1]![i + 1]!];
+			index.push(a, b, c, c, b, d);
+		}
 	};
-	for (let k = 0; k < 12; k++)
+	for (let k = 0; k < 7; k++)
 		tube(
-			spine(k / 12, new T.Vector3()),
-			spine((k + 1) / 12, new T.Vector3()),
-			0.007 * (1 - k / 13),
-			0.007 * (1 - (k + 1) / 13),
+			spine(k / 7, new T.Vector3()),
+			spine((k + 1) / 7, new T.Vector3()),
+			0.007 * (1 - k / 8),
+			0.007 * (1 - (k + 1) / 8),
 		);
 	for (let x = 0.1, hand = 1; x < 0.97; x += 0.032, hand = -hand) {
 		const long =

@@ -93,8 +93,9 @@ vec4 pack=texture2D(outline,leaf);
 vec2 px=leaf*vec2(4096.,2432.);
 float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
 float cover=pack.b*(1.+.28*mip),far=smoothstep(0.,1.2,mip);
+if(cover<.05||abs(side)>.5)discard;
 vec2 twig=vec2(side*9.,up*26.)+grown.w*13.;
-cover-=grown.z*smoothstep(.05,.16,abs(side))*smoothstep(.42,.75,.65*mottle(twig)+.35*mottle(twig*3.1));
+if(mip<4.)cover-=grown.z*smoothstep(.05,.16,abs(side))*smoothstep(.42,.75,.65*mottle(twig)+.35*mottle(twig*3.1));
 cover*=step(abs(side),.5);`;
 	const pars =
 		"@\nuniform sampler2D crown,outline;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;" +
@@ -167,6 +168,8 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 	const cells = new Float32Array(mesh.count * 4),
 		habits = new Float32Array(mesh.count * 4),
 		stems = new Float32Array(mesh.count * 4);
+	/** Where each picture lies in the lists below, which are kept near to far. */
+	const slot = Uint32Array.from(cells.subarray(0, mesh.count), (_, i) => i);
 	/** First of the further pictures of each tree that lies. */
 	const lying = new Map<number, number>();
 	mesh.count = spots.length;
@@ -220,30 +223,58 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 	};
 	return {
 		mesh,
+		/** Draw near trees first, so that they hide the ones behind before those cost. */
+		sort(eye: T.Vector3) {
+			const at = mesh.instanceMatrix.array;
+			const far = Float32Array.from(slot, (j) =>
+				Math.hypot(at[16 * j + 12]! - eye.x, at[16 * j + 14]! - eye.z),
+			);
+			const order = Array.from({ length: mesh.count }, (_, i) => i).sort(
+				(a, b) => far[a]! - far[b]!,
+			);
+			const { cell, habit } = mesh.geometry.attributes;
+			for (const row of [
+				mesh.instanceMatrix,
+				mesh.instanceColor!,
+				cell as T.InstancedBufferAttribute,
+				habit as T.InstancedBufferAttribute,
+				stem,
+				nears,
+			]) {
+				const was = row.array.slice(),
+					w = row.itemSize;
+				for (const [to, i] of order.entries())
+					row.array.set(was.subarray(slot[i]! * w, slot[i]! * w + w), to * w);
+				row.needsUpdate = true;
+			}
+			for (const [to, i] of order.entries()) slot[i] = to;
+		},
 		/** Hide this share of the picture of each tree from the front of the list. */
 		fade(shares: Float32Array) {
 			const to = nears.array as Float32Array;
-			to.set(shares);
+			for (const [i, share] of shares.entries()) to[slot[i]!] = share;
 			for (const [i, more] of lying)
-				to.fill(shares[i] ?? 0, more, more + LYING - 1);
+				for (let k = 0; k < LYING - 1; k++)
+					to[slot[more + k]!] = shares[i] ?? 0;
 			nears.needsUpdate = true;
 		},
 		/** Put the foot of a tree of this length at a height and its stem along a way. */
 		stand(i: number, foot: number, tall: number, along: T.Vector3) {
 			const to = mesh.instanceMatrix.array;
-			to[16 * i + 5] = tall;
-			to[16 * i + 13] = foot;
+			const at = slot[i]!;
+			to[16 * at + 5] = tall;
+			to[16 * at + 13] = foot;
 			const leans = along.y < 0.985;
-			stems.set([...along.toArray(), leans ? 0.4 : 0], 4 * i);
+			stems.set([...along.toArray(), leans ? 0.4 : 0], 4 * at);
 			if (leans && !lying.has(i) && lying.size < MOST) {
 				lying.set(i, mesh.count);
 				for (let k = 1; k < LYING; k++, mesh.count++) {
 					mesh.setColorAt(
 						mesh.count,
-						tint.fromArray(mesh.instanceColor!.array, 3 * i),
+						tint.fromArray(mesh.instanceColor!.array, 3 * at),
 					);
 					for (const row of [cells, habits])
-						row.copyWithin(4 * mesh.count, 4 * i, 4 * i + 4);
+						row.copyWithin(4 * mesh.count, 4 * at, 4 * at + 4);
 					habits[4 * mesh.count + 3] += k;
 				}
 				mesh.instanceColor!.needsUpdate = true;
@@ -252,8 +283,9 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 			}
 			const more = lying.get(i);
 			if (more !== undefined)
-				for (let k = 1, j = more; k < LYING; k++, j++) {
-					to.copyWithin(16 * j, 16 * i, 16 * i + 16);
+				for (let k = 1; k < LYING; k++) {
+					const j = slot[more + k - 1]!;
+					to.copyWithin(16 * j, 16 * at, 16 * at + 16);
 					// Upright again after a reset, they hide in the first one.
 					if (!leans) to.fill(0, 16 * j, 16 * j + 12);
 					stems.set([...along.toArray(), 0.4 + (k * Math.PI) / LYING], 4 * j);

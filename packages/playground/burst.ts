@@ -35,11 +35,13 @@ export function bursts(shared: {
 			// A drop that leaves with a share f of the speed flies the same arc, f² as
 			// large and f as long.
 			vertexShader: /* glsl */ `
-attribute vec4 home,leap;uniform float moment;uniform vec2 screen;varying vec2 across;varying float cover,stretch;
+attribute vec4 home,leap;uniform float moment;uniform vec2 screen;varying vec2 across;varying float cover,stretch,puff;
 float part(float v){return fract(sin(v*91.7)*4375.5);}
 void main(){
-float turn=6.2832*leap.z,fast=.2+.8*leap.w*leap.w,tilt=.75*part(leap.z+leap.w);
+float turn=6.2832*leap.z,puff_=part(leap.z*7.+leap.w*3.),fast=.2+.8*leap.w*leap.w,tilt=.75*part(leap.z+leap.w);
 vec2 lean=vec2(sin(tilt),cos(tilt));
+// One in ten is a puff of water too fine to see drop by drop. It stays low.
+puff=step(.9,puff_);fast*=1.-.45*puff;
 float high=leap.x*fast*fast,air=leap.y*fast*lean.y,age=moment-home.w;
 vec4 at[2];
 for(int k=0;k<2;k++){
@@ -50,14 +52,16 @@ vec4 c=at[0];
 vec2 run=(c.xy/c.w-at[1].xy/at[1].w)*screen*.5;float trail=length(run);
 run=trail>.01?run/trail:vec2(0.,1.);
 // Many fine drops, some lumps. Large bursts throw larger ones.
-float size=mix(.0018,.004+.007*min(1.,leap.x),pow(part(leap.w*3.1+leap.z),4.));
+float size=mix(.0014,.003+.004*min(1.,leap.x),pow(part(leap.w*3.1+leap.z),5.));
+float grown=clamp(age/max(air,1e-3),0.,1.);
+if(puff>.5)size=(.05+.16*min(1.,leap.x))*(.4+grown);
 float wide=size*projectionMatrix[1][1]*screen.y*.5/max(c.w,.1),drawn=max(wide,.75);
-stretch=1.+.5*trail/drawn;across=position.xy*vec2(1.,stretch);
+stretch=1.+.5*trail/drawn;if(puff>.5)stretch=min(stretch,1.4);across=position.xy*vec2(1.,stretch);
 gl_Position=c;gl_Position.xy+=(position.x*vec2(run.y,-run.x)+position.y*run*stretch)*drawn/screen*2.*c.w;
-cover=step(0.,age)*step(age,air)*min(1.,wide/.75)/(.4+.6*stretch)*.62;
+cover=step(0.,age)*step(age,air)*(puff>.5?.2*(1.-grown)*smoothstep(0.,.15,grown):min(1.,wide/.75)/(.5+.5*stretch)*.6);
 if(cover<=0.||c.w<.1)gl_Position=vec4(2.,2.,2.,1.);}`,
 			fragmentShader:
-				"uniform vec3 sunColor;uniform float sunlit;varying vec2 across;varying float cover,stretch;void main(){vec2 q=vec2(across.x,max(abs(across.y)-stretch+1.,0.));float d=1.-dot(q,q);if(d<=0.)discard;gl_FragColor=vec4(vec3(.34,.38,.4)*(.6+.4*sunlit)+sunColor*sunlit*.09,cover*sqrt(d));}",
+				"uniform vec3 sunColor;uniform float sunlit;varying vec2 across;varying float cover,stretch,puff;void main(){vec2 q=vec2(across.x,max(abs(across.y)-stretch+1.,0.));float d=1.-dot(q,q);if(d<=0.)discard;gl_FragColor=vec4(vec3(.34,.38,.4)*(.6+.4*sunlit)+sunColor*sunlit*.09,cover*(puff>.5?d*d:sqrt(d)));}",
 		}),
 	);
 	mesh.frustumCulled = false;

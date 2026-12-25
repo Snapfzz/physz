@@ -42,6 +42,11 @@ export async function loadScans<K extends string>(list: Record<K, Load>) {
 	const to = body.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
 	if (from < 0 || to < from) throw Error("Unexpected three.js shadow chunk");
 	T.ShaderChunk.shadowmap_pars_fragment = `${body.slice(0, from)}
+#ifdef PLAIN_SHADOW
+float spin=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+shadow=0.;for(int i=0;i<4;i++){float a=spin+1.5708*float(i),r=(1.+float(i))/shadowMapSize.x;
+shadow+=.25*texture2DCompare(shadowMap,shadowCoord.xy+r*vec2(cos(a),sin(a)),shadowCoord.z);}
+#else
 vec2 texel=1./shadowMapSize;
 // One pixel can span many texels of a narrow shadow, so it averages them too.
 vec3 px=.7*dFdx(shadowCoord.xyz),py=.7*dFdy(shadowCoord.xyz);
@@ -66,6 +71,7 @@ float a=spin+2.39996*float(i),r=sqrt((float(i)+.5)/20.);
 vec3 q=shadowCoord.xyz+r*(vec3(wide*cos(a),wide*sin(a),0.)+cos(a)*px+sin(a)*py);
 shadow+=texture2DCompare(shadowMap,q.xy,q.z);}
 shadow/=20.;}
+#endif
 ${body.slice(to)}`;
 }
 /** Fit the shadow of a disc `spread` radians wide. The sun spans 0.0093. */

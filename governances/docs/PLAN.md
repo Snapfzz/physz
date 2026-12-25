@@ -1,6 +1,6 @@
 # PhysZ · Framework vision and engineering plan
 
-Workspace 0.0.3 · [Foundations implementation checklist](FOUNDATIONS.md) · [Requirements](SRS.md) · [Architecture and proposed API](ARCHITECTURE.md) · [Estimation policy](../ESTIMATES.md)
+Workspace 0.0.4 · [Foundations implementation checklist](FOUNDATIONS.md) · [Requirements](SRS.md) · [Architecture and proposed API](ARCHITECTURE.md) · [Estimation policy](../ESTIMATES.md)
 
 ## Vision
 

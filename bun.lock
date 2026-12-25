@@ -19,7 +19,7 @@
       "name": "physz-three-playground",
       "dependencies": {
         "@goozz-ui/ui": "0.39.0",
-        "@snapfzz/physz": "0.0.3",
+        "@snapfzz/physz": "0.0.4",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "three": "0.180.0",
@@ -31,7 +31,7 @@
     },
     "packages/sdk": {
       "name": "@snapfzz/physz",
-      "version": "0.0.3",
+      "version": "0.0.4",
     },
   },
   "packages": {

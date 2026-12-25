@@ -3862,6 +3862,9 @@ carries within a quarter of the rain that was asked for. Within 2 m of the camer
 all, further off about one in ten. Limits: the law is a mean over steady rain and overstates small
 drops. That 2 mm is where a splash becomes visible, and how high the jets rise, are our assumptions.
 Drops on top of stones are not drawn.
+Each drop near the camera now sends out its own train of waves from where it lands, and the trains add
+up in one texture, so they cross and cancel. All trains share one wave length of 3 cm. Real ones
+hold a range of lengths, and how steep a train starts was set by eye.
 
 ### Stones that water moves
 

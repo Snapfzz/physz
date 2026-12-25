@@ -51,8 +51,10 @@ const rain = {
 	drops: 34,
 	lifeS: 1.2,
 };
+/** Side of the square around the camera where every drop is drawn, m. */
+const POOL_M = 5;
 const streamGlsl = /* glsl */ `
-uniform sampler2D waves,rings;uniform float rain;
+uniform sampler2D waves,rings,near_;uniform float rain;uniform vec2 pool;
 /** Soil in the water, kg/m³. */
 float silt;
 // Each layer lies at its own angle and starts elsewhere on every beat, so the
@@ -63,14 +65,17 @@ vec3 x=texture2D(waves,r*(p-v*(fract(a)-.5)*beat)/wide+fract(floor(a)*vec2(.754,
 vec3 y=texture2D(waves,r*(p-v*(fract(b)-.5)*beat)/wide+fract(floor(b)*vec2(.569,.754)+.37)).xyz;
 x=mix(x,y,w)/sqrt(w*w+(1.-w)*(1.-w));return vec4(x.xy*r,x.z,0.);}
 vec2 carried(vec2 p,vec2 v,float wide,float beat){return drift(p,v,wide,beat).xy;}
-// Rings of drops ride with the water. Two sheets of them cross.
+// Rings of drops ride with the water. Close by they are the rings of the drops that
+// one sees land. Further off two sheets of them cross.
 vec2 pelted(vec2 p,vec2 v){
 if(rain<=0.)return vec2(0.);
+vec2 off=(p-pool)/${POOL_M.toFixed(1)};float here=smoothstep(.5,.4,length(off));
+vec2 met=here>0.?texture2D(near_,off+.5).xy*here:vec2(0.);if(here>=1.)return met;
 float a=time/2.4,b=a+.5,w=abs(2.*fract(a)-1.);mat2 r=mat2(.8,.6,-.6,.8);vec2 sum=vec2(0.);
 for(int k=0;k<2;k++){float c=k==0?a:b,part=k==0?1.-w:w;
 vec2 q=p-v*(fract(c)-.5)*2.4+fract(floor(c)*vec2(.754,.569)+float(k)*.31)*${rain.tile.toFixed(1)};
 sum+=part*(texture2D(rings,q/${rain.tile.toFixed(1)}).xy+texture2D(rings,r*q/${(rain.tile * 1.17).toFixed(3)}+.4).xy*r);}
-return sum/sqrt(w*w+(1.-w)*(1.-w));}
+return met+(1.-here)*sum/sqrt(w*w+(1.-w)*(1.-w));}
 // Slope of the surface and share of foam.
 vec3 stream(vec2 p,vec2 v,float stir){
 float speed=length(v),haste=smoothstep(.1,1.5,speed);
@@ -360,6 +365,14 @@ export function woodland(
 		anisotropy: 8,
 		depthBuffer: false,
 	});
+	/** Slope of the water from the rings of the drops near the camera, summed. */
+	const swell = new T.WebGLRenderTarget(1024, 1024, {
+		type: T.HalfFloatType,
+		generateMipmaps: true,
+		minFilter: T.LinearMipmapLinearFilter,
+		anisotropy: 8,
+		depthBuffer: false,
+	});
 	const uniforms = {
 		still: { value: still },
 		live: { value: waters.texture },
@@ -373,6 +386,8 @@ export function woodland(
 		sunlit: { value: 1 },
 		waves: { value: ripples(random(9)) },
 		rings: { value: sheet.texture },
+		near_: { value: swell.texture },
+		pool: { value: new T.Vector2() },
 	};
 	const pond = new FullScreenQuad(
 		new T.ShaderMaterial({
@@ -1144,7 +1159,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	// Drops end on the river. Splashes on the ground are not drawn.
 	const shower = { value: 0 };
 	const drops = rainfall(uniforms.time, shower, rand, 32);
-	const jets = spikes(uniforms, heightGlsl);
+	// Its splashes are made for a thin film on something solid.
+	drops.group.children[1]!.visible = false;
+	const { jets, circles } = spikes(uniforms, heightGlsl);
+	const pooled = new T.Scene().add(circles);
 	scene.add(drops.group, jets);
 	const spray = bursts({
 		sunColor: water.uniforms.sunColor as T.IUniform<T.Color>,
@@ -1434,7 +1452,19 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			if (uniforms.rain.value > 0) {
 				renderer.setRenderTarget(sheet);
 				pond.render(renderer);
+				camera.getWorldDirection(near).setY(0).normalize();
+				uniforms.pool.value.set(
+					camera.position.x + near.x * 2.2,
+					camera.position.z + near.z * 2.2,
+				);
+				const clear = renderer.getClearColor(new T.Color()),
+					alpha = renderer.getClearAlpha();
+				renderer.setClearColor(0, 0);
+				renderer.setRenderTarget(swell);
+				renderer.clear();
+				renderer.render(pooled, camera);
 				renderer.setRenderTarget(null);
+				renderer.setClearColor(clear, alpha);
 			}
 			roofing?.(renderer);
 			const { uniforms: mix } = mixer.material as T.ShaderMaterial;
@@ -1586,52 +1616,87 @@ function ripples(rand: () => number) {
 	map.needsUpdate = true;
 	return map;
 }
-/** Where a drop lands: a dark hollow, then a jet that rises and drops a bead. They
- * stand on the river around the camera. Seen from afar each is a dark speck with a
- * bright tip, as in films of rain on rivers. */
+/** Where a drop lands: a dark hollow, then a jet that rises and drops a bead, and rings
+ * that run out from it. Jets stand on the river around the camera. Seen from afar each is
+ * a dark speck with a bright tip, as in films of rain on rivers. The rings add up in a
+ * texture, so they cross and cancel as small waves do. Their waves are near 3 cm long,
+ * the length that Craeye et al. (1999) measured. Crests move at 0.25 m/s and the train at
+ * 0.18 m/s, as gravity and surface tension give. */
 function spikes(uniforms: Record<string, T.IUniform>, heightGlsl: string) {
-	const count = 24000,
-		some = random(31);
-	const geometry = new T.InstancedBufferGeometry();
+	/** Drops close by and further off. */
+	const [thick, thin] = [36000, 24000];
+	const some = random(31);
 	const quad = new T.PlaneGeometry(1, 1);
-	geometry.index = quad.index;
-	geometry.setAttribute("position", quad.attributes.position);
-	geometry.setAttribute(
-		"drop",
-		new T.InstancedBufferAttribute(
-			Float32Array.from({ length: 4 * count }, some),
-			4,
-		),
+	const drops = new T.InstancedBufferAttribute(
+		Float32Array.from({ length: 4 * (thick + thin) }, some),
+		4,
 	);
-	geometry.instanceCount = count;
+	const copies = (count: number) => {
+		const geometry = new T.InstancedBufferGeometry();
+		geometry.index = quad.index;
+		geometry.setAttribute("position", quad.attributes.position!);
+		geometry.setAttribute("drop", drops);
+		geometry.instanceCount = count;
+		return geometry;
+	};
+	const landing = `attribute vec4 drop;uniform float splashes;uniform vec2 pool;varying float big;
+${noiseCode}${heightGlsl}
+// Where a drop landed and the seconds since. Every drop close by, further off some.
+bool landed(out vec2 foot,out float since){
+const float round_=.75,few_=${thin.toFixed(1)}/round_/256.;
+bool close=gl_InstanceID<${thick};float side=close?${POOL_M.toFixed(1)}:16.,few=min(splashes,few_);
+float share=close?(splashes-few)*side*side*round_/${thick.toFixed(1)}:few/few_;
+if(drop.w>share)return false;
+float t=time/round_+drop.z,turn=floor(t);since=fract(t)*round_;
+// Each round lands somewhere else, in a square ahead of the camera.
+vec2 middle=close?pool:cameraPosition.xz+(pool-cameraPosition.xz)*3.2;
+vec2 spot=fract(drop.xy+fract(turn*vec2(.754877,.569840)));
+foot=middle+(fract(spot-middle/side)-.5)*side;
+// The thick square thins out to its rim.
+if(close&&drop.w>share*smoothstep(.5,.4,length(foot-middle)/side))return false;
+// Few drops are much wider than the rest.
+float luck=fract(drop.w*5707.+turn*.618);big=.55+.95*luck*luck*luck;
+// The stream takes along what it carries.
+foot+=smoothly(live,foot).yz*since;
+return true;}
+`;
+	const circles = new T.Mesh(
+		copies(thick),
+		new T.ShaderMaterial({
+			transparent: true,
+			depthTest: false,
+			depthWrite: false,
+			blending: T.CustomBlending,
+			blendSrc: T.OneFactor,
+			blendDst: T.OneFactor,
+			uniforms,
+			vertexShader: `${landing}varying vec2 off;varying float age;
+void main(){
+gl_Position=vec4(2.);vec2 foot;if(!landed(foot,age))return;
+float reach=.184*age+2.*(.012+.045*age);
+off=position.xy*2.*reach;
+gl_Position=vec4((foot+off-pool)/${(POOL_M / 2).toFixed(2)},0.,1.);}`,
+			fragmentShader: `varying vec2 off;varying float age,big;
+void main(){
+float r=max(length(off),1e-4),wide=.012+.045*age,train=(r-.184*age)/wide;
+if(abs(train)>2.)discard;
+gl_FragColor=vec4(off/r*cos(200.*r-50.4*age)*(exp(-train*train)-.018)*exp(-age/.3)*(.3+big-.55)*.75*sqrt(.02/max(r,.02))*smoothstep(0.,.006,r)*smoothstep(.75,.55,age),0.,0.);}`,
+		}),
+	);
+	circles.frustumCulled = false;
 	const mesh = new T.Mesh(
-		geometry,
+		copies(thick + thin),
 		new T.ShaderMaterial({
 			transparent: true,
 			depthWrite: false,
 			uniforms: { ...uniforms, pixels: { value: 1 } },
-			vertexShader: `attribute vec4 drop;uniform float pixels,splashes;varying vec2 at;varying float age,fade,big,dry;
-${noiseCode}${heightGlsl}
+			vertexShader: `${landing}uniform float pixels;varying vec2 at;varying float age,fade,dry;
 void main(){
-gl_Position=vec4(2.);
-// Every drop close by, and further off about one in ten.
-const float life=.25,most=${(count / 2).toFixed(1)}/life;
-bool close=gl_InstanceID<${count / 2};float side=close?5.:16.,few=min(splashes,most/256.);
-float share=(close?splashes-few:few)*side*side/most;
-if(drop.w>share)return;
-float t=time/life+drop.z,turn=floor(t);age=fract(t);
-// Each round lands somewhere else, in a square ahead of the camera.
-vec3 ahead=-vec3(viewMatrix[0][2],0.,viewMatrix[2][2]);vec2 middle=cameraPosition.xz+normalize(ahead.xz+1e-5)*(close?2.2:7.);
-vec2 spot=fract(drop.xy+fract(turn*vec2(.754877,.569840)));
-vec2 foot=middle+(fract(spot-middle/side)-.5)*side;
-// The thick square thins out to its rim.
-if(close&&drop.w>share*smoothstep(2.5,1.6,length(foot-middle)))return;
+gl_Position=vec4(2.);vec2 foot;if(!landed(foot,age)||age>.25)return;age*=4.;
 float top=smoothly(live,foot).x,deep=top-smoothly(still,foot).x;
 // On land a drop leaves only beads.
 dry=step(deep,.03);
 vec3 p=vec3(foot.x,(dry>0.?top-deep+.07*(mottles(foot*1.3)-.5)+.03*(mottles(foot*6.1)-.5)+.004:top)+plain(foot.y),foot.y);float range=distance(p,cameraPosition);
-// Few drops are much wider than the rest.
-float luck=fract(drop.w*5707.+turn*.618);big=.55+.95*luck*luck*luck;
 float wide=max(.03*big,3.*2.*range/(pixels*projectionMatrix[1][1]));
 at=vec2(position.x*2.,position.y+.5);
 vec3 aside=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));
@@ -1640,23 +1705,23 @@ fade=min(1.,.045*big/wide)*smoothstep(.25,.6,range)*smoothstep(14.,9.,range);
 gl_Position=fade>0.?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.);}`,
 			fragmentShader: `uniform float sunlit;varying vec2 at;varying float age,fade,big,dry;
 void main(){
-// No two jets are as high or as straight.
-float y=at.y-.2,odd=fract(big*173.),tall=(.22+.5*odd)*4.*age*(1.-age);
+// Only wide drops raise a jet. No two are as high or as straight.
+float y=at.y-.2,odd=fract(big*173.),tall=(.1+(.15+.5*odd)*smoothstep(.56,.9,big))*4.*age*(1.-age);
 // The hollow lies flat, so it shows as a thin ellipse.
 float hollow=smoothstep(1.,.35,length(vec2(at.x*1.15,y*5.5)))*smoothstep(1.,.55,age);
-float stem=smoothstep(.26,.05,abs(at.x+(fract(odd*7.)-.5)*.5*y)+.12*y)*step(0.,y)*smoothstep(tall,tall-.12,y);
+float stem=smoothstep(.2,.03,abs(at.x+(fract(odd*7.)-.5)*.5*y)+.12*y)*step(0.,y)*smoothstep(tall,tall-.12,y);
 float bead=smoothstep(.13,.05,length(vec2((at.x+(fract(odd*7.)-.5)*.5*y)*.8,y-tall)));
 float light=max(.75*stem,bead)*smoothstep(0.,.15,age);
 if(dry>0.){light=0.;hollow=0.;
 for(int i=0;i<5;i++){float k=float(i)-2.,out_=.8+.2*sin(big*90.+k*5.);
 light=max(light,.7*smoothstep(.1,.03,length(vec2(at.x-.42*k*age*out_,y-(1.7-.22*k*k)*age*(1.-age)*out_)))*(1.-age));}}
 vec3 c=mix(vec3(.02,.022,.022),vec3(.42,.45,.47)*(.8+.6*sunlit),light);
-float a=max(.85*hollow,.8*light)*fade;if(a<.01)discard;gl_FragColor=vec4(c,a);}`,
+float a=max(.7*hollow,.55*light)*fade;if(a<.01)discard;gl_FragColor=vec4(c,a);}`,
 		}),
 	);
 	mesh.frustumCulled = false;
 	mesh.renderOrder = 3;
-	return mesh;
+	return { jets: mesh, circles };
 }
 function lump(noise: ImprovedNoise, k: number) {
 	const ball = new T.IcosahedronGeometry(1, 2);

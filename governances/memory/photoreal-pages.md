@@ -247,3 +247,5 @@ the grass over. Give each file sent for review its own name.
 
 - A drawn count needs a law, not an eye. The page drew one splash in forty and films beside stills
   did not show it from 1.3 m. Look straight down from under a metre too.
+- One cause, one source. Splashes and rings came from two separate patterns, so drops fell without a
+  ring. Draw all that one event leaves from the same seed: here `landed` in `woodland.ts`.

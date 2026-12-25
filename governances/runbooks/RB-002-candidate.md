@@ -38,6 +38,16 @@ so a stray `npm publish` cannot run from a checkout.
 5. A published version cannot be replaced. To roll back, move `latest` to the
    previous version with `npm dist-tag add` and deprecate the bad one.
 
+**0.0.4 at 5478619, 2026-12-25.** Published as experimental on the owner's
+instruction. It adds `forest.js` and removes no file or declaration. The six
+scientific gates failed on the same cases as for 0.0.3, and the size gate at
+23.0%. The first candidate stood at 133%: the forest had been compiled into the
+core module, which `bun run candidate` reports as the same failure as before.
+Read `growthPercent`, not only the exit code. The full check, parity through
+Chrome and the C interface passed on Linux at 337f0fc, and everything the split
+touched passed again at 35457ff. The Unity, Godot and Unreal checks and macOS
+did not run. The publish ran from a cloud container that holds the npm key.
+
 **0.0.3 at 10db97e, 2026-12-22.** Published as experimental on the owner's
 instruction. It adds weather, fire and steam to `environment.js` and removes no
 export. The size gate and the six scientific gates failed exactly as for 0.0.2.

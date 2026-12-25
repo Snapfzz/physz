@@ -30,6 +30,8 @@ export function rainfall(
 	time: T.IUniform,
 	level: T.IUniform,
 	rand: () => number,
+	/** Pictures per second of shutter time. A longer one draws longer, fainter streaks. */
+	shutter = 60,
 ) {
 	const target = new T.WebGLRenderTarget(1024, 1024, {
 		type: T.HalfFloatType,
@@ -39,6 +41,8 @@ export function rainfall(
 	const uniforms = {
 		time,
 		level,
+		/** The heights above count from here, m. */
+		base: { value: 0 },
 		slant: { value: new T.Vector2() },
 		middle: { value: new T.Vector2() },
 		speed: { value: 1 },
@@ -71,11 +75,11 @@ gl_Position=vec4((p.xz+slant*p.y-middle)/${(side / 2).toFixed(1)},-p.y/60.,1.);}
 		4,
 	);
 	const fall = /* glsl */ `attribute vec4 drop;${slanted}
-uniform float time,level,speed,rate,pixels;uniform sampler2D roofs;
+uniform float time,level,base,speed,rate,pixels;uniform sampler2D roofs;
 // Height of this drop, its surface, and where it crosses height zero.
 void follow(out float y,out float floor_,out vec2 foot,out float near){
 float way=drop.z*${high - low}.+speed*time,turn=floor(way/${high - low}.);
-y=${high}.-(way-turn*${high - low}.);
+y=base+${high}.-(way-turn*${high - low}.);
 // Each round falls somewhere else.
 vec2 spot=fract(drop.xy+turn*vec2(.754877,.569840));
 foot=middle+(fract(spot-middle/${side}.)-.5)*${side}.;
@@ -114,9 +118,9 @@ vec3 along(vec2 foot,float y){return vec3(foot.x-slant.x*y,y,foot.y-slant.y*y);}
 		`varying float fade,across_,along_;
 void main(){
 float y,ground,near;vec2 foot;follow(y,ground,foot,near);
-// Shutter time of 1/60 s. The surface cuts the streak.
+// The surface cuts the streak.
 // Small drops are slower than the solved one and leave shorter streaks.
-float a=max(mix(y,y+speed/60.*(.45+.65*fract(drop.w*97.)),position.y+.5),ground);
+float a=max(mix(y,y+speed/${shutter.toFixed(1)}*(.45+.65*fract(drop.w*97.)),position.y+.5),ground);
 vec3 p=along(foot,a);float range=distance(p,cameraPosition);
 vec3 way=normalize(vec3(-slant.x,1.,-slant.y));
 vec3 wide=normalize(cross(way,p-cameraPosition));
@@ -125,7 +129,7 @@ float pixel=2.*range/(pixels*projectionMatrix[1][1]);
 float broad=max(.002+.018*abs(1.-range/6.),1.6*pixel);
 p+=wide*position.x*broad;
 across_=position.x*2.;along_=position.y+.5;
-fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,.002/broad);
+fade=${(shutter / 60).toFixed(3)}*near*step(ground,y+speed/${shutter.toFixed(1)})*smoothstep(.35,1.1,range)*min(1.,.002/broad);
 // A wide streak spreads the light of one drop. Some drops catch more sky.
 fade*=.6+1.1*fract(drop.w*571.);
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -186,6 +190,7 @@ gl_FragColor=vec4(vec3(.74,.8,.86),min(1.,shine)*.4*fade);}`,
 	const ahead = new T.Vector3();
 	return {
 		group,
+		base: uniforms.base,
 		/** One committed tick of rain. */
 		set(mmPerHour: number, windMps: [number, number, number]) {
 			group.visible = mmPerHour > 0;

@@ -41,7 +41,7 @@ const [scans, day, tufts, blades] = await Promise.all([
 	}),
 	photograph(renderer, { ...scan.alps, turn: 0.8 }),
 	model("asset:grass.glb"),
-	image("asset:blades-alpha.webp"),
+	image("asset:blades-alpha.webp", false, "from-image"),
 ]);
 scene.environment = day.environment;
 scene.environmentRotation.y = day.turn;

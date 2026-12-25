@@ -128,3 +128,134 @@ choose who waits by the light of the place (`who` in the stage). A drip edge at 
 
 GLTFExporter turns WebP textures into PNG, 47 MB for 13 props. Give it JPEG for opaque
 maps and small PNG only for leaves: 8 MB.
+
+## 2026-12-24 · Ground, water and trees of the forest page
+
+- A flat plane that only casts a shadow casts none until `shadowSide` is
+  `DoubleSide`. Its front faces away from the sun.
+- A mirror sampled with a rippled offset sparkles. Give the mirror target
+  mipmaps and average a few samples.
+- Rings of a clipmap overlap. The outer ring must sink under the inner one, or a
+  pale seam shows at the border. Move the camera low along the seam to check it.
+- Relief that only the shader knows buries leaves and stones. Compute the same
+  relief in TypeScript for whatever stands on the ground.
+- Water needs its own fog, or the far river glows through the haze.
+- Open `forest.html#hold` to step the page from a check with `window.forestPage`.
+  Without a graphics card one frame takes over ten seconds.
+- `valley.ts` and `visual.ts` cannot finish on a machine without a graphics card.
+  Build main beside the branch and compare the same screenshots byte by byte.
+
+## 2026-12-24 · A page in one file needs only scripts, WebAssembly and WebGL
+
+A preview frame can block or replace `fetch` and refuse `blob:` pictures.
+three.js uses both, so `forest.html` failed three times and blamed WebGL.
+`asset` and `bitmap` in `loading.ts` decode the embedded bytes instead. Two fixes
+failed because each was checked against a guess that was milder than the frame.
+Check every built page in a sandboxed frame with `default-src 'none'; script-src
+'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:;
+font-src data:` and `window.fetch` replaced by a function that rejects.
+Then compare frames with the build before: a bitmap ignores `flipY`, which turned
+the grass over. Give each file sent for review its own name.
+
+## 2026-12-24 · River water that read as a grid
+
+- A repeating wave tile laid in line with the axes shows as rows, and its foam as
+  evenly spaced chips. Turn each layer by its own angle, move it on every beat, and
+  let calm and rough patches differ. Divide a fade of two copies by
+  `sqrt(w*w+(1-w)*(1-w))`, or the waves pulse.
+- Read the speed of the water with `smoothly`, not a plain texture read. Its kinks
+  at every 1 m cell bend the waves along the cells.
+- Do not shift a mirror by the wave slope in world axes. Follow the reflected ray
+  and project where it ends, at the bank or the trees. Set the blur with
+  `textureLod`; the automatic level breaks into blocks.
+- Look from above, from the close view and along the river. Each hid a fault that
+  another showed.
+- Sunlight that waves gather on the bed belongs to the direct light only, and to
+  waves of a hand or more. Over all light and at 1 cm it drew an even black
+  scribble that hid the stones, also in the shade.
+
+## 2026-12-24 · Rain that changed nothing
+
+- Rings kept inside their own cell never cross. Add the trains of all drops within
+  reach, once per frame, into a small sheet that repeats, and let shaders read it.
+- Run a storm for an hour at 1 m before calling rain done. A test of 15 minutes, or at
+  4 m, missed a river that jumped to a puddle and a cost that grew sixfold.
+- Lay films of the real thing beside the page before judging weather. Five minutes with
+  clips of rain showed four faults that no earlier look had found. Links are in
+  `RESEARCH.md`, under "Next to films of rain". Keep the clips out of the repository.
+
+## 2026-12-24 · 62 million triangles in one frame
+
+- Count triangles before adding detail. Copies of scans in full detail at every distance,
+  drawn again for the mirror and the shadow, made up five parts of six. `crowd` in `flora.ts`
+  draws the near ones in full and the rest from a coarse copy.
+- A body that the core treats as a sphere needs its drawn shape lowered to the ground when it
+  lies flat, or it hovers.
+
+## 2026-12-24 · Trees that fall
+
+- A picture that turns to the camera needs the stem as its axis, or it cannot lean. A lying crown
+  drawn as one picture is a cut-out. Seven pictures that stay put around the stem, lit as one round
+  crown, hold up to a few metres.
+- `#hold` paints the start of a tick, because no time is owed. Pass one more tick before a look at
+  anything that moves.
+- State that is worked out from other state must be worked out again after a change, or a loaded
+  forest differs from the one that was saved. Compare both one tick after a load and at a flood.
+
+## 2026-12-25 · A camera that jerked
+
+- Stills hide it. The camera read the river by whole cells and jumped up to 40 cm sideways in
+  one frame. Step a view at 60 frames a second and look at the second difference of its place:
+  it should stay under a millimetre.
+- Time every frame that carries a tick, not the mean. The forest took 1 ms of a tick and the page
+  36 ms to prepare textures, mostly small arrays made per cell. Reuse rows and write plain loops.
+- Draw shadows on a change only. One stone that creeps must not count as a change.
+
+## 2026-12-25 · Needles and spray up close
+
+- A picture of a tree is only as good as its nearest view. Look from inside the crown of a fallen
+  tree, because the river camera passes through it. Near trees need geometry.
+- The seeded generator of the page repeats along lines. Four numbers per drop put thousands of drops
+  on a visible grid. A small tile of noise shows a grid too as soon as foam covers metres.
+- Paint once before an act in a scripted picture. Places that follow the camera are not set before.
+
+## 2026-12-25 · A slow page, and foam like confetti
+
+- Triangles did not explain a slow page. A shadow map of 4096 by 4096 cost half of each frame,
+  because one stone in the river moved and asked for all shadows again, 60 times a second. Count how
+  often `key.shadow.needsUpdate` is set while stones roll, after a dig and in a flood. Things
+  that move now get new shadows five times a second.
+- Hide one group at a time and read a pixel back to time a frame without a graphics card. Set
+  aside frames that draw the shadows, or their cost lands on whatever was hidden.
+- A mesh that writes no colour still costs its pixels. The leaf roof covered the whole picture.
+- Skipping the shadow filter where ten points are hidden put dots on sunny pebbles. Compare the
+  close view before and after a cut, not only the river view.
+- Foam cut from one threshold of noise looks like confetti. Broken water has a milky body, webs of
+  foam that the stream pulls and soft spray, and it fades from body to strings.
+
+## 2026-12-25 · A splash that seemed to run slower than the rest
+
+- The frame rate was the same. The surface and the foam changed only with each tick, ten times a
+  second, while drops and camera moved in every frame. Everything that a tick publishes and the eye
+  follows needs a mix of the last two ticks. `mixer` in `woodland.ts` does it for the water.
+- Hide one part at a time first: the drops cost 6% of a frame and the foam nothing measurable.
+- To find steps, add up the change of the pixels between frames at 60 Hz. A peak at every sixth frame
+  is a tick that shows. `run` under `#hold` passes time as the page does.
+- The level that carries the camera and the mirror jumped with a dig. Let it follow per frame.
+
+## 2026-12-25 · Rain that hardly touched the river
+
+- A drawn count needs a law, not an eye. The page drew one splash in forty and films beside stills
+  did not show it from 1.3 m. Look straight down from under a metre too.
+- One cause, one source. Splashes and rings came from two separate patterns, so drops fell without a
+  ring. Draw all that one event leaves from the same seed: here `landed` in `woodland.ts`.
+
+## 2026-12-25 · A page that never finished without a graphics card
+
+- The valley did not open here in 15 minutes, on main as well. It was not one slow draw. A frame took
+  about five seconds, the page kept asking for more, and they queued. Read one pixel back after each
+  draw in a test script and it opens in under a minute. Then stop `requestAnimationFrame` and take
+  the picture.
+- Build main in a second worktree and run the same script on both before calling a failure ours.
+- Measure `scrollWidth` at 390 px after adding or renaming a reading. Four long labels pushed the
+  forest page 7 px too wide on a phone and nobody saw it.

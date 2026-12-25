@@ -3755,3 +3755,243 @@ lake, the drops of a roof edge and how far a flame sinks as its fuel gets wet.
 contact, the split, mass on the sheets, uptake and refused input. The shared fixture
 compares Rust and WASM, and the native check passes. Unity, Godot and Unreal have
 matching checks that were not run for this change.
+
+## 2026-12-24 · F110 · Ground, soil, rain and river
+
+First laws of [`forest@0.1`](UNIVERSE.md#what-f110-measured): water on the ground in
+[surface.rs](../../packages/core/src/surface.rs), water in the ground in
+[ground.rs](../../packages/core/src/ground.rs). Searched for well-balanced shallow water
+schemes, thin overland flow on steep cells, analytic test cases, Manning values of
+streams, and hydraulic values of loam.
+
+**Surface water.** The first attempt followed the hydrostatic reconstruction of
+[Chen and Noelle](https://www.igpm.rwth-aachen.de/forschung/preprints/440) with
+an HLL flux and depths in the cells. A film of a few millimetres on a slope of 0.2 came out
+60% too thin at 4 m cells. [Delestre et al., 2012](https://arxiv.org/abs/1206.4986) describe
+this limit of reconstruction when the step between cells exceeds the depth. We dropped it.
+The model now keeps depths in cells and discharge on faces, after
+[Stelling and Duinmeijer, 2003](https://doi.org/10.1002/fld.537). Only the abstract and
+later descriptions were open to us, so the discretisation is ours to defend and not a
+checked copy of theirs. Friction is Manning, implicit.
+
+| Case | Limit | Result |
+|---|---|---|
+| Lake over uneven ground, 500 steps | 1e-12 m | passes |
+| Dam break on wet ground, exact solution of Stoker, 2, 1 and 0.5 m | mean depth error under 0.03 m and 0.015 m, falling 1.3 times per halving | passes |
+| Stream, slope 0.01, against Manning at 4, 2 and 1 m | 3% | passes |
+| Film of 3 mm, slope 0.2, against Manning at 4, 2 and 1 m | 3% | passes |
+
+[SWASHES](https://arxiv.org/abs/1110.0288) collects more analytic cases. We did not run them.
+
+**Ground water.** A topsoil takes in water by Green and Ampt and drains with the power law
+of Clapp and Hornberger. Below it, free water flows sideways by Darcy and Dupuit. Against
+the exact Green and Ampt curve, steps of a minute take in 6% too little in the first
+nine minutes. Steps of 1 s stay within 0.3%. A mound between two ditches is within 1% of the
+Dupuit solution at 4, 2 and 1 m.
+
+**Values.** Porosity 0.435, exponent 2b + 3 near 13 and conductivity 3.47e-5 m/s are those of
+sandy loam in Clapp and Hornberger, 1978. Suction 0.11 m is that of Rawls et al., 1983, for
+sandy loam. The river takes Manning 0.045, inside the range of natural streams with stones in
+[Barnes, 1967](https://pubs.usgs.gov/publication/wsp1849). Three values are assumptions with
+no source: 3e-4 m/s sideways, field capacity 0.25, and Manning 0.4 for the forest floor. No
+value belongs to a real place.
+
+**Rain on the whole forest.** Four hours of 25 mm/h after ten dry minutes, inflow 1.8 m³/s:
+
+| Cell | Outflow before, m³/s | Peak, m³/s | Soaked in, m³ |
+|---|---|---|---|
+| 8 m | 0.001 | not run on | |
+| 4 m | 1.734 | 1.840 | 6,223 |
+| 2 m | 1.810 | 1.861 | 6,204 |
+| 1 m | 1.880 | 1.927 | 5,974 |
+
+At 8 m the river is one cell wide and does not flow. The other three have not converged:
+the flow before the rain still grows as cells shrink. The test in the repository runs 4 and
+2 m only, because 1 m takes minutes.
+
+**Rain between turns.** Each row of ground takes its turn once a minute. The first version gave
+it a full minute of the rate at that moment, so 0.1 s of 500 mm/h added 2.13 m³ instead of
+0.91 m³. An independent review of the code found it. Each row now collects the rain that fell
+since its last turn. The books match the prescribed rain within 1e-6 m³ after 15 minutes.
+
+**Not covered.** A measured hillside, evaporation, roots, burrows, more
+than one soil, erosion, and an independent review of the method.
+
+### Measured rivers
+
+Question: does the water run as deep as in a real river of stones? Reviewed on 2026-12-25.
+
+**Chosen.** [Barnes, 1967](https://pubs.usgs.gov/wsp/wsp_1849/pdf/wsp_1849.pdf) gives discharge, sections
+and fall of the water for rivers in flood, and for eleven of them the size of the stones. Friction
+comes from those stones by [Limerinos, 1970](https://pubs.usgs.gov/wsp/1898b/report.pdf), n = 0.0926 R^(1/6) /
+(1.16 + 2 log10(R/d84)) in feet, with the depth in place of R. He fitted it to other rivers. The Merced is
+in his fit, so it is left out. The slope is that of the energy line between the first and last section. Each
+river runs through the forest's own water law as a straight channel of its mean width until it is steady, at
+4, 2 and 1 m cells. All three sizes agree within 1%. Nothing was tuned.
+
+| River | Width, m | Measured depth, m | Friction from stones | Barnes | Depth here over measured |
+|---|---|---|---|---|---|
+| Clark Fork at St. Regis | 130.8 | 4.98 | 0.037 | 0.028 | 1.16 |
+| Clark Fork above Missoula | 88.2 | 3.88 | 0.042 | 0.030 | 1.16 |
+| Blackfoot near Ovando | 59.1 | 1.86 | 0.043 | 0.031 | 1.22 |
+| Spokane at Spokane | 90.0 | 4.42 | 0.043 | 0.038 | 1.07 |
+| Middle Fork Flathead | 55.4 | 2.68 | 0.043 | 0.041 | 1.03 |
+| Grande Ronde at La Grande | 34.7 | 1.66 | 0.039 | 0.043 | 0.92 |
+| South Fork Clearwater | 46.2 | 2.68 | 0.049 | 0.051 | 0.96 |
+| Rock Creek Canal | 7.6 | 0.40 | 0.075 | 0.060 | 1.13 |
+| Boundary Creek | 25.5 | 1.29 | 0.055 | 0.073 | 0.83 |
+| Rock Creek near Darby | 15.0 | 1.13 | 0.059 | 0.075 | 0.86 |
+
+The limit of 25% in the test was set after a first estimate by hand, so it guards against change and
+is no blind forecast. The error is that of the friction. It is too smooth for the two steep creeks, where
+boulders break the surface, and too rough for the large rivers. For the forest's river, 0.38 m deep
+in the middle, stones of 16 cm would give 0.050 by the same formula. Its file says 0.045.
+
+**Limits.** One mean depth per river. Bends, pools, banks with trees and the spread of speed across
+the channel are not compared, and neither is a flood that rises and falls.
+
+### Rain that swells the river
+
+Question: why did heavy rain leave the river as it was? The owner asked. In 100 mm/h for
+50 minutes the outflow stayed near 1.9 m³/s, because the soil takes in 125 mm/h and only the
+valley itself caught rain. The river also comes from further up, where it rains too.
+
+**Catchment above.** Runoff is the rational method, share × rain × area, through one linear
+store. All three values are assumptions about no real place: 0.5 km²; a share of 0.3, as a
+[town code](https://codelibrary.amlegal.com/codes/winchester/latest/winchester_in/0-0-0-1962)
+lists for steep woodland on sand; a lag of 350 s, which is 0.6 of the time of concentration
+that [Kirpich's equation](https://www.txdot.gov/manuals/des/hyd/chapter-4--hydrology/section-11--time-of-concentration/the-kirpich-method.html)
+gives for 1 km of channel at a slope of 0.1. Kirpich belongs to farm land. Real forest soil
+sheds little until it is wet, which a fixed share leaves out.
+
+**A river that moved.** After 55 minutes of that rain the inflow jumped 109 m sideways. It was
+shared among all cells of the first row by depth, and a hollow at the edge had filled. The
+river lost up to 70% of its water for some minutes. Inflow now enters only through the bed.
+
+**Needless steps.** The time step took the discharge over the depth of a cell. Where water falls
+off a stone that depth is a film, so the solver saw 60 m/s and took nine steps. It now takes
+the depth over the face, which is what carries the momentum. A minute of flood costs a
+fifth to a sixth of before. Peaks at 4 and 2 m are the same to 1e-3 m³/s.
+
+**Rings.** Waves near 3 cm follow Craeye et al., 1999, who measured 2.2 and 2.8 mm drops.
+Read in a search summary, not in the paper. They are drawn, not solved.
+
+**Next to films of rain.** The page was laid beside free clips from Mixkit:
+[rain on a river](https://mixkit.co/free-stock-video/rain-drops-on-river-water-45571/),
+[on a lake](https://mixkit.co/free-stock-video/rain-falling-on-the-water-of-a-lake-seen-up-18312/),
+[a river after rain](https://mixkit.co/free-stock-video/river-flowing-after-the-rain-15337/) and
+[rain in a forest](https://mixkit.co/free-stock-video/heavy-rain-in-the-forest-9670/). The clips are
+not in the repository. In them each landing drop is a dark speck with a bright tip, a few strong
+rings stand out of a fine texture, flood water is pale khaki and streaks are long and faint.
+The page now draws these. Still missing: white water where a flood meets stones, drips from
+the trees, and the brightness of an open sky. One reader compared stills, not motion.
+
+**How many drops land.** Reviewed 2026-12-25. The page drew 42 splashes on a square metre each second
+in the heaviest rain, a number that nobody had checked. `landings` in
+[arrivals.rs](../../packages/core/src/arrivals.rs) now gives it: the sizes of
+[Marshall and Palmer 1948](https://phaustin.github.io/a301_eoas/notebooks/week9/marshall_palmer.html)
+times the fall speed of Atlas et al. 1973. At 96 mm/h about 1,600 drops over 2 mm land. The same sum
+carries within a quarter of the rain that was asked for. Within 2 m of the camera the page draws them
+all, further off about one in ten. Limits: the law is a mean over steady rain and overstates small
+drops. That 2 mm is where a splash becomes visible, and how high the jets rise, are our assumptions.
+Drops on top of stones are not drawn.
+Each drop near the camera now sends out its own train of waves from where it lands, and the trains add
+up in one texture, so they cross and cancel. All trains share one wave length of 3 cm. Real ones
+hold a range of lengths, and how steep a train starts was set by eye.
+
+### Stones that water moves
+
+Question: which forces decide whether a river moves a stone, and does a simple balance agree
+with floods? Searched on 2026-12-24 for incipient motion of boulders.
+
+**Chosen.** [stones.rs](../../packages/core/src/stones.rs) treats each stone as a sphere with
+weight, buoyancy, drag, lift and the pit it lies in. It moves when these outweigh the rim of the
+pit, so the threshold follows from the depth of the pit and is not entered as a speed.
+
+| Value | Taken as | Status |
+|---|---|---|
+| Density | 2,650 kg/m³ | Common value for granite and quartz |
+| Drag, lift | 0.95, 0.178 | Between a sphere and a cube, and the lift used in boulder balances. From memory, the primary papers were not opened |
+| Sink into the bed | 0.1 of the radius, 26° to roll out | Assumption |
+| Loss while rolling | 0.15 of the normal force | Assumption |
+| Speed kept after a blow | 0.2 | Assumption |
+
+**Against floods.** Costa's law for the mean speed at which floods moved boulders,
+0.27 d^0.40 with d in mm, as a [CSDMS manual](https://csdms.colorado.edu/w/images/Read_me.pdf)
+gives it. No value above was tuned to it.
+
+| Width | Here | Costa |
+|---|---|---|
+| 0.1 m | 1.15 m/s | 1.70 |
+| 0.3 m | 1.98 m/s | 2.64 |
+| 0.6 m | 2.80 m/s | 3.49 |
+| 1.2 m | 3.96 m/s | 4.60 |
+
+Our stones move at 0.68 to 0.86 of that speed. They lie loose, while his were measured from
+deposits. [Bressan et al. 2018](https://pearl.plymouth.ac.uk/handle/10026.1/11880) found that
+such balances overestimate what a boulder in shallow, partly covering flow needs.
+
+**Limits.** A sphere rolls further than a slab. Water loses no momentum to a moving stone, and
+stones narrower than half a cell do not steer it. No stone breaks or wears. No measured river
+has been compared.
+
+### Banks that give way and trees that fall
+
+Question: how much soil does a flood take from its banks, when does a bank slide, and when does a
+tree lose its hold? Searched on 2026-12-24 for bank erodibility, slope stability with pore water,
+canopy storage and tree anchorage.
+
+**Chosen.** [banks.rs](../../packages/core/src/banks.rs) takes soil in proportion to the drag above
+a threshold. A slope stands by friction, cohesion and roots, less the water in it. Taken soil
+travels with the water and settles where it slackens. [trees.rs](../../packages/core/src/trees.rs)
+is a stiff rod on a plate of roots. It falls when its weight and the water at its stem outweigh
+what is left of the ground under the plate.
+
+| Value | Taken as | Status |
+|---|---|---|
+| Drag that starts to take soil | 2.2 Pa | Median 2.22 Pa of jet tests on stream banks, 0 to 21.91 ([Clark and Wynn 2007](https://vtechworks.lib.vt.edu/bitstream/handle/10919/48200/SW6621.pdf?sequence=1)). Read in an extracted summary, the tables were not checked |
+| Soil taken per drag | 3 cm³/(N s) | **Set high on purpose**, so that a flood shows within an hour. The same tests have medians of 0.10 to 0.13 and reach 6.08 |
+| Rain that crowns hold | 2.5 mm | Inside 1.9 to 4.3 mm for Douglas-fir ([HESS 22, 3701, 2018](https://hess.copernicus.org/articles/22/3701/2018/)) |
+| Cohesion and friction of the bank | 3 kPa, 0.65 | Assumption for sandy loam |
+| Cohesion that roots add | up to 8 kPa | Assumption. No primary source opened |
+| Moment that roots withstand | 130 N m per kg of stem | From memory of pulling tests. No primary source opened |
+| Drip lag, soil of a flood from above, drag share of the bank | 300 s, 1.5 kg/m³, 0.75 | Assumptions |
+
+**Observed.** A flood of 40 m³/s with 80 mm/h of rain moved 6 m³ in 15 minutes and 66 m³ in an
+hour. The lowest cell lost 0.28 m and no tree fell. At the first flow nothing erodes, and
+5.5 m³ creep in the first half minute, when ground water finds its place. Soil that lies, floats
+and has left adds up to 0.05 m³ of 903,293. A tree of 28 m with half its roots dug away falls in
+less than 13 seconds. No value was fitted to a river.
+
+**Limits.** Cobbles armour the bed, so it does not deepen. One grain size. A cell slides to its
+neighbour, so a slump has no shape finer than a metre. Fallen trees do not float, break or strike
+others. No wind. Roots hold until the tree falls and rot never.
+
+**Steps of the water.** The step was limited by 2√(gh) and a share of 0.7. The scheme updates depth
+with the new discharges, which is stable on waves up to √2·√(gh) over two axes, so the limit is now
+that with a share of 0.9. Outflow of the flood changes by 0.7%, the dam break still converges at
+2, 1 and 0.5 m, and one second of flood in WASM went from about
+120 to 54 ms, together with a tighter loop that by itself changed no bit.
+
+### Water that breaks
+
+Question: when does the river throw drops, and how high? Searched on 2026-12-25 for strong turbulence
+at a free surface.
+
+**Chosen.** `leap` in [splash.rs](../../packages/core/src/splash.rs) gives a drop no more energy per
+mass than the water had, so it rises at most v²/2g. The surface holds while that energy cannot lift a
+lump of its own size against weight and tension. For water at 20 C the least speed is 0.33 m/s. This
+is our own estimate from those two forces. [Brocchini and Peregrine 2001](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/dynamics-of-strong-turbulence-at-free-surfaces-part-1-description/C600E1A3806B22028BE990CD4BC79C3D)
+sort surfaces by speed and size of the turbulence in the same spirit. Only the abstract was read, so
+their borders were not compared.
+
+The speed comes from two places. Over a hole that is dug, water falls as deep as the ground went.
+Where two streams meet, each brings half of the speed at which they close.
+
+**Observed.** The river at rest throws less than 1 cm. A hole 0.8 m deep throws 0.8 m, and the water
+that rushes in afterwards 0.18 m.
+
+**Limits.** Spray is read from the flow. It takes no water or energy from it and wets nothing. No air
+drag, which matters for fine drops. Speeds are means over a metre, so a jet at a stone is too low.
+Stones and trees that fall into the river throw nothing up. How many drops fly, how large they are and
+which way they go is drawn, as is the time that foam lasts. No splash was compared with a film.

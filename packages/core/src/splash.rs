@@ -314,6 +314,35 @@ pub fn patter(input: &[f64]) -> Option<Vec<f64>> {
     out.iter().all(|v| v.is_finite()).then_some(out)
 }
 
+/// Height (m) that the fastest drops of water reach that breaks at `speed` (m/s), and
+/// their time in the air (s). No drop gets more energy per mass than the water had.
+///
+/// The surface holds while that energy cannot lift a lump of its own size against
+/// weight and tension, g L + s / (rho L), for any size L. The least of it, at the
+/// capillary length, is 2 sqrt(s g / rho), so water slower than 0.33 m/s stays whole.
+/// Drag and the number of drops are left out.
+pub fn leap(speed: f64, gravity: f64) -> [f64; 2] {
+    let twice = speed * speed;
+    if twice > 4. * (TENSION * gravity / DENSITY).sqrt() {
+        [twice / (2. * gravity), 2. * speed / gravity]
+    } else {
+        [0.; 2]
+    }
+}
+#[test]
+fn water_breaks_only_when_it_is_fast() {
+    assert_eq!(leap(0., 9.81), [0.; 2]);
+    assert_eq!(leap(0.32, 9.81), [0.; 2]);
+    // The least speed over all sizes of lump, found by trying them.
+    let need = |mm: f64| 9.81 * mm / 1e3 + TENSION / (DENSITY * mm / 1e3);
+    let least = (1..200).map(|k| need(k as f64 / 10.)).fold(9., f64::min);
+    assert!(leap((2. * least).sqrt() * 1.001, 9.81)[0] > 0.);
+    assert!(leap((2. * least).sqrt() * 0.999, 9.81)[0] == 0.);
+    // Water that fell 0.8 m comes back up to 0.8 m at most.
+    let [high, air] = leap((2. * 9.81 * 0.8_f64).sqrt(), 9.81);
+    assert!((high - 0.8).abs() < 1e-12 && (air - 0.8077).abs() < 1e-3);
+}
+
 #[test]
 fn rain_splashes_on_wet_ground() {
     let row = [2., 3e-4, 9.81, 0.65, -1.3, 0.3, 101.];

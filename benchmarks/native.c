@@ -56,6 +56,50 @@ static PhysZStatus contact_tick(PhysZHandle pipeline, const struct ContactRow *r
     return status;
 }
 
+/* The script of packages/replay/tests/forest.rs. */
+static void forest(void) {
+    static uint8_t json[8192];
+    FILE *file = fopen("packages/replay/universes/forest-0.1.json", "r");
+    assert(file);
+    uint32_t length = (uint32_t)fread(json, 1, sizeof json, file), need = 0, again = 0;
+    assert(feof(file) && length > 0);
+    fclose(file);
+    PhysZHandle id = 0;
+    assert(physz_v1_forest_open(json, length - 9, &id) == PHYSZ_PRESET && !id);
+    assert(physz_v1_forest_open(json, length, &id) == PHYSZ_OK && id);
+    const double wet = 60, dry = 0, wrong = -1, hole[] = {100, 90, 5, 0.9};
+    double value = 0;
+    assert(physz_v1_forest_pass(id, 300) == PHYSZ_OK);
+    assert(physz_v1_forest_act(id, "rain", &wrong, 1) == PHYSZ_PRESET);
+    assert(physz_v1_forest_act(id, "rain", &wet, 1) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 900) == PHYSZ_OK);
+    assert(physz_v1_forest_act(id, "dig", hole, 4) == PHYSZ_OK);
+    assert(physz_v1_forest_act(id, "rain", &dry, 1) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 300) == PHYSZ_OK);
+    assert(physz_v1_forest_read(id, "time", &value) == PHYSZ_OK && value == 150);
+    assert(physz_v1_forest_read(id, "fire", &value) == PHYSZ_PRESET);
+    assert(physz_v1_forest_field(id, "flow", NULL, 0, &need) == PHYSZ_SHORT_BUFFER);
+    assert(need == 256 * 256 * 4);
+    float *flow = malloc(need * sizeof *flow);
+    assert(flow && physz_v1_forest_field(id, "flow", flow, need, &need) == PHYSZ_OK);
+    free(flow);
+    assert(physz_v1_forest_save(id, NULL, 0, &need) == PHYSZ_SHORT_BUFFER);
+    uint8_t *state = malloc(need);
+    assert(state && physz_v1_forest_save(id, state, need, &again) == PHYSZ_OK && again == need);
+    uint64_t hash = UINT64_C(0xcbf29ce484222325), expected = 0;
+    for (uint32_t i = 0; i < need; i++) hash = (hash ^ state[i]) * UINT64_C(0x100000001b3);
+    file = fopen("benchmarks/fixtures/forest-v0.1.txt", "r");
+    assert(file && fscanf(file, "%" SCNx64, &expected) == 1);
+    fclose(file);
+    assert(hash == expected);
+    assert(physz_v1_forest_load(id, state, need - 1) == PHYSZ_PRESET);
+    assert(physz_v1_forest_load(id, state, need) == PHYSZ_OK);
+    free(state);
+    assert(physz_v1_forest_destroy(id) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 1) == PHYSZ_INVALID_HANDLE);
+    puts("Forest: same bits through C");
+}
+
 static void contact_heat(void) {
     FILE *file = fopen("benchmarks/fixtures/contact-heat-v1.txt", "r");
     assert(file);
@@ -1965,6 +2009,7 @@ int main(int argc, char **argv) {
     assert(physz_negotiate(1, 2, &abi) == PHYSZ_OK && abi == PHYSZ_ABI_V1);
     pipeline_rows();
     contact_heat();
+    forest();
     cloth_world("benchmarks/fixtures/cloth-world-v1.txt");
     cloth_world("benchmarks/fixtures/cloth-limbs-v1.txt");
     FILE *file = fopen("benchmarks/fixtures/world.json", "rb");

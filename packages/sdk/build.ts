@@ -65,6 +65,7 @@ for (const file of [
 	"cloth",
 	"systems",
 	"supports",
+	"forest",
 ])
 	copyFileSync("packages/sdk/" + file + ".ts", out + "/" + file + ".ts");
 writeFileSync(
@@ -117,6 +118,7 @@ run(
 	out + "/cloth.ts",
 	out + "/systems.ts",
 	out + "/supports.ts",
+	out + "/forest.ts",
 );
 
 writeFileSync(out + "/THIRD_PARTY_NOTICES", notices());

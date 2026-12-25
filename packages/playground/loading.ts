@@ -29,33 +29,44 @@ function received(bytes: number) {
 }
 if (page) say("Starting physics");
 
-/** Counts the bytes of a hosted file while it arrives, then loads it. */
-export async function asset<T>(url: string, load: (url: string) => Promise<T>) {
-	if (url.startsWith("data:")) return load(url);
+/** Counts the bytes of a hosted file while it arrives, then loads it. A page in
+ * one file holds its assets as data URLs. The frame around it may block or
+ * replace `fetch` and refuse blob URLs, so only a hosted file needs either. */
+export async function asset<T>(url: string, load: (file: Blob) => Promise<T>) {
 	say("Loading scans");
 	const parts: BlobPart[] = [];
-	try {
-		const response = await fetch(url);
-		if (!response.ok) throw Error(`${response.status} for ${url}`);
-		const reader = response.body!.getReader();
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			parts.push(value);
-			received(value.length);
+	if (url.startsWith("data:"))
+		parts.push(
+			Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) =>
+				c.charCodeAt(0),
+			),
+		);
+	else
+		try {
+			const response = await fetch(url);
+			if (!response.ok) throw Error(`${response.status} for ${url}`);
+			const reader = response.body!.getReader();
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				parts.push(value);
+				received(value.length);
+			}
+		} catch (cause) {
+			panel.querySelector("[role=alert]")!.textContent =
+				"A scene file did not arrive. Check your connection, then try again.";
+			throw Error("Could not load " + url, { cause });
 		}
-	} catch (cause) {
-		panel.querySelector("[role=alert]")!.textContent =
-			"A scene file did not arrive. Check your connection, then try again.";
-		throw Error("Could not load " + url, { cause });
-	}
-	const local = URL.createObjectURL(new Blob(parts));
-	try {
-		return await load(local);
-	} finally {
-		URL.revokeObjectURL(local);
-	}
+	return load(new Blob(parts));
 }
+
+/** Decodes a picture without giving it an address, which a frame may refuse. */
+export const bitmap = (file: Blob, imageOrientation?: ImageOrientation) =>
+	createImageBitmap(file, {
+		imageOrientation,
+		premultiplyAlpha: "none",
+		colorSpaceConversion: "none",
+	});
 
 const painted = () =>
 	new Promise((next) => requestAnimationFrame(() => setTimeout(next)));

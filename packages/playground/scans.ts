@@ -32,8 +32,14 @@ export const rust = () =>
 	pair("asset:rust-color.webp", "asset:rust-detail.webp");
 export const iron = () =>
 	pair("asset:iron-color.webp", "asset:iron-detail.webp");
+export const litter = () =>
+	pair("asset:litter-color.webp", "asset:litter-detail.webp");
+export const moss = () =>
+	pair("asset:moss-color.webp", "asset:moss-detail.webp");
 export const conifers = () =>
 	pair("asset:conifers-color.webp", "asset:conifers-detail.webp");
+export const needles = () =>
+	pair("asset:needles-color.webp", "asset:needles-detail.webp");
 export const alps = {
 	probe: "asset:alps.hdr",
 	photo: "asset:alps.webp",
@@ -48,3 +54,5 @@ export const gym = {
 	window: [0.24, 0.6, 0.22, 0.8],
 	limit: 6,
 } as const;
+/** Light under the trees by the Monbach. Its picture is not drawn. */
+export const monbach = { probe: "asset:monbach.hdr", turn: 0, limit: 12 };

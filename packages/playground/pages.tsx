@@ -657,6 +657,137 @@ export const pages: Page[] = [
 		),
 	},
 	{
+		file: "forest",
+		script: "forest",
+		name: "Forest",
+		note: "Ground, rain and a river from one file",
+		title: "Forest with a river, ground water and rain",
+		description:
+			"Walk up a forest river that PhysZ solves in your browser. Let it rain, raise the river, dig under a tree or push a stone.",
+		canvas: "Forest river",
+		sources: ["forest.ts", "woodland.ts"],
+		header: (
+			<>
+				<div className="scene">
+					<h1>Forest river</h1>
+					<State>
+						<time id="tick" className="case" />
+					</State>
+				</div>
+				<Readings
+					items={[
+						["River in", "inflow", "—"],
+						["River out", "outflow", "—"],
+						["Ground water", "ground", "—"],
+						["Stone", "stone", "—"],
+					]}
+				/>
+			</>
+		),
+		picks: (
+			<>
+				<Pick
+					id="view"
+					name="View"
+					options={[
+						["river", "Along the river"],
+						["valley", "Valley"],
+						["close", "Close"],
+					]}
+				/>
+				<Pick
+					id="pace"
+					name="Pace"
+					options={[
+						["1", "Real time"],
+						["10", "10 times faster"],
+					]}
+				/>
+			</>
+		),
+		dock: (
+			<>
+				<div className="row">
+					<Act id="play" main>
+						Pause
+					</Act>
+					<Act id="dig">Dig here</Act>
+					<Act id="push">Push a stone</Act>
+					<Act id="fell">Fell a tree</Act>
+					<Act id="reset">Reset</Act>
+				</div>
+				<div className="dials">
+					<Dial
+						id="rain"
+						name="Rain"
+						out="rate"
+						first="0"
+						unit="mm/h"
+						min={0}
+						max={100}
+					/>
+					<Dial
+						id="river"
+						name="River"
+						out="feed"
+						first="1.8"
+						unit="m³/s"
+						min={0}
+						max={40}
+						step={0.1}
+						value={1.8}
+					/>
+				</div>
+			</>
+		),
+		about: () => (
+			<>
+				<Part name="About this scene">
+					<p>
+						A valley of 256 by 256 metres, opened from one short file. PhysZ
+						solves the water that runs over the ground, soaks in and flows to
+						the river below it. The rest is drawn.
+					</p>
+					<p>
+						Rain on the hills upstream swells the river within minutes. Set the
+						pace to ten times faster to watch it rise.
+					</p>
+					<p>
+						Every stone wider than 16 cm has a weight. Click one to push it, dig
+						under it, or raise the river until the flood rolls it away.
+					</p>
+					<p>
+						Fast water cuts the banks, and soil that stands too steep slides.
+						Trees hold the soil with their roots, slow the river, catch the
+						first rain and fall when their ground is gone.
+					</p>
+				</Part>
+				<Part name="On this machine">
+					<Readings
+						items={[
+							["One second of forest", "cost", "—"],
+							["Picture", "frames", "—"],
+						]}
+					/>
+				</Part>
+				<Part name="Good to know">
+					<List
+						items={[
+							"Ferns, dead wood, pebbles below 16 cm, ripples, foam and the trees outside the square are drawn. The simulation does not know them.",
+							"A falling tree is a stiff rod. It does not break, float or push its neighbours, and wind does not move it.",
+							"The simulation moves each stone as a ball of its weight. Its drawn shape is a scan and does not change how it rolls.",
+							"The simulation has one depth and one speed per square metre.",
+							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
+							"The rings of the drops are drawn. The flood is brown where it carries soil. How easily banks give way is set so that a flood changes them within an hour. Most real banks hold longer.",
+							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
+							"The sun does not warm or dry the forest yet.",
+						]}
+					/>
+				</Part>
+			</>
+		),
+	},
+	{
 		file: "throw",
 		script: "throw",
 		name: "Shot put",

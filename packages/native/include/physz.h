@@ -594,6 +594,23 @@ PhysZStatus physz_v1_step(PhysZHandle world);
 PhysZStatus physz_v1_read(PhysZHandle world, double *values, uint32_t capacity,
                           uint32_t *required, uint64_t *tick);
 PhysZStatus physz_v1_destroy(PhysZHandle world);
+/* A forest from a description, see governances/docs/UNIVERSE.md. The JSON is
+   UTF-8 and one tick is a tenth of a second. Names end with a NUL. A refused act
+   or load changes nothing. After STEP the forest is spent until a load, and save
+   answers STEP too.
+   field and save count floats and bytes, and answer NULL, 0 with SHORT_BUFFER
+   and the length. A state only fits the description it was saved from. */
+PhysZStatus physz_v1_forest_open(const uint8_t *json, uint32_t length, PhysZHandle *out);
+PhysZStatus physz_v1_forest_pass(PhysZHandle forest, uint32_t ticks);
+PhysZStatus physz_v1_forest_act(PhysZHandle forest, const char *name,
+    const double *values, uint32_t count);
+PhysZStatus physz_v1_forest_read(PhysZHandle forest, const char *name, double *value);
+PhysZStatus physz_v1_forest_field(PhysZHandle forest, const char *name, float *values,
+    uint32_t capacity, uint32_t *required);
+PhysZStatus physz_v1_forest_save(PhysZHandle forest, uint8_t *state, uint32_t capacity,
+    uint32_t *required);
+PhysZStatus physz_v1_forest_load(PhysZHandle forest, const uint8_t *state, uint32_t length);
+PhysZStatus physz_v1_forest_destroy(PhysZHandle forest);
 #ifdef __cplusplus
 }
 #endif

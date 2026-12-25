@@ -1,12 +1,11 @@
 // The page of First Due: input, readings, station and sound. The rules are in
 // brigade.ts and the picture is in yard.ts.
 import * as T from "three";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buy, Incident, recall, settle } from "./brigade.ts";
 import { calls, gear, items, prices, type Vec } from "./calls.ts";
 import { lakeside } from "./lakeside.ts";
 import { asset, shown, step } from "./loading.ts";
+import { file } from "./models.ts";
 import { night } from "./night.ts";
 import { type Film, overture } from "./overture.ts";
 import { type Setting, yard } from "./yard.ts";
@@ -35,11 +34,9 @@ const photos: Record<string, string> = {
 };
 
 const kept = (url: string) =>
-	asset(url, async (local) =>
-		URL.createObjectURL(await (await fetch(local)).blob()),
+	asset(url, async (file) =>
+		url.startsWith("data:") ? url : URL.createObjectURL(file),
 	);
-const file = (url: string) =>
-	new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
 const solid = async (url: string) => (await file(url)).scene;
 const troupe = async (url: string) => {
 	const { scene, animations } = await file(url);
@@ -65,13 +62,9 @@ const here = calls[level].id;
 const [shots, stock, monitors, people, crew] = await Promise.all([
 	Promise.all(calls.map(({ id }) => kept(cards[id]))),
 	Promise.all(items.map((item) => kept(photos[item]))),
-	Promise.all(
-		["bob:monitor-1", "bob:monitor-2", "bob:monitor-3"].map(async (url) =>
-			solid(await kept(url)),
-		),
-	),
-	kept("bob:people").then(troupe),
-	kept("bob:firefighter").then(troupe),
+	Promise.all(["bob:monitor-1", "bob:monitor-2", "bob:monitor-3"].map(solid)),
+	troupe("bob:people"),
+	troupe("bob:firefighter"),
 ]);
 const ground = await yard(canvas, { people, crew, monitors }, settings[here]);
 items.forEach((item, i) => {

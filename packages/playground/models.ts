@@ -1,11 +1,24 @@
 import * as T from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { asset } from "./loading.ts";
+import { asset, bitmap } from "./loading.ts";
 
 export const file = (url: string) =>
-	asset(url, (local) =>
-		new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(local),
+	asset(url, async (blob) =>
+		new GLTFLoader()
+			.setMeshoptDecoder(MeshoptDecoder)
+			.register((parser) => {
+				// three.js would fetch these pictures from a blob URL.
+				parser.loadImageSource = async (index: number) => {
+					const { bufferView, mimeType: type } = parser.json.images[index];
+					const bytes = await parser.getDependency("bufferView", bufferView);
+					const map = new T.Texture(await bitmap(new Blob([bytes], { type })));
+					map.needsUpdate = true;
+					return map;
+				};
+				return { name: "pictures" };
+			})
+			.parseAsync(await blob.arrayBuffer(), ""),
 	);
 export async function model(url: string) {
 	const root = (await file(url)).scene;

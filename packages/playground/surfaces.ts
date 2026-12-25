@@ -1,16 +1,22 @@
 import * as T from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
-import { asset } from "./loading.ts";
+import { asset, bitmap } from "./loading.ts";
 
 // Scanned surfaces and photographed light. Presentation only: nothing here
 // writes simulation state. Sources and licences are in assets/SOURCES.json.
 export type Loaded = { color: T.Texture; detail: T.Texture };
 type Load = () => Promise<Loaded>;
 
-export async function image(url: string, color = false) {
-	const map = await asset(url, (local) =>
-		new T.TextureLoader().loadAsync(local),
-	);
+/** A picture for a surface, turned over as three.js expects. Blade cards read
+ * theirs from the top. */
+export async function image(
+	url: string,
+	color = false,
+	turn: ImageOrientation = "flipY",
+) {
+	const map = new T.Texture(await asset(url, (file) => bitmap(file, turn)));
+	map.flipY = false;
+	map.needsUpdate = true;
 	map.wrapS = map.wrapT = T.RepeatWrapping;
 	map.anisotropy = 8;
 	if (color) map.colorSpace = T.SRGBColorSpace;
@@ -36,6 +42,11 @@ export async function loadScans<K extends string>(list: Record<K, Load>) {
 	const to = body.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
 	if (from < 0 || to < from) throw Error("Unexpected three.js shadow chunk");
 	T.ShaderChunk.shadowmap_pars_fragment = `${body.slice(0, from)}
+#ifdef PLAIN_SHADOW
+float spin=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+shadow=0.;for(int i=0;i<4;i++){float a=spin+1.5708*float(i),r=(1.+float(i))/shadowMapSize.x;
+shadow+=.25*texture2DCompare(shadowMap,shadowCoord.xy+r*vec2(cos(a),sin(a)),shadowCoord.z);}
+#else
 vec2 texel=1./shadowMapSize;
 // One pixel can span many texels of a narrow shadow, so it averages them too.
 vec3 px=.7*dFdx(shadowCoord.xyz),py=.7*dFdy(shadowCoord.xyz);
@@ -60,6 +71,7 @@ float a=spin+2.39996*float(i),r=sqrt((float(i)+.5)/20.);
 vec3 q=shadowCoord.xyz+r*(vec3(wide*cos(a),wide*sin(a),0.)+cos(a)*px+sin(a)*py);
 shadow+=texture2DCompare(shadowMap,q.xy,q.z);}
 shadow/=20.;}
+#endif
 ${body.slice(to)}`;
 }
 /** Fit the shadow of a disc `spread` radians wide. The sun spans 0.0093. */
@@ -68,32 +80,41 @@ export function disc(light: T.DirectionalLight, spread = 0.0093) {
 	light.shadow.radius = (spread * (far - near)) / (right - left);
 }
 
-type Photograph = {
+type Light = {
 	probe: string;
-	photo: string;
 	/** Panorama column, 0 to 1, that faces the negative z axis. */
 	turn: number;
-	/** Panorama window kept in the photo: left, right, top, bottom. */
-	window: readonly [number, number, number, number];
 	/** Radiance above this belongs to the lamp, not to the probe. */
 	limit: number;
 };
-// One capture gives the backdrop, the ambient light and the direct lamp.
-export async function photograph(
+type Photograph = Light & {
+	photo: string;
+	/** Panorama window kept in the photo: left, right, top, bottom. */
+	window: readonly [number, number, number, number];
+};
+/** The ambient light and the direct lamp of one capture. */
+export async function daylight(
 	renderer: T.WebGLRenderer,
-	{ probe: probeUrl, photo: photoUrl, turn, window, limit }: Photograph,
+	{ probe: url, turn, limit }: Light,
 ) {
-	const [probe, photo] = await Promise.all([
-		asset(probeUrl, (local) =>
-			new HDRLoader().setDataType(T.FloatType).loadAsync(local),
-		),
-		image(photoUrl),
-	]);
-	const { data, width, height } = probe.image as unknown as {
-		data: Float32Array;
-		width: number;
-		height: number;
-	};
+	const { data, width, height } = await asset(url, async (file) => {
+		const loader = new HDRLoader().setDataType(T.FloatType);
+		return loader.parse(await file.arrayBuffer()) as {
+			data: Float32Array<ArrayBuffer>;
+			width: number;
+			height: number;
+		};
+	});
+	const probe = new T.DataTexture(
+		data,
+		width,
+		height,
+		T.RGBAFormat,
+		T.FloatType,
+	);
+	probe.colorSpace = T.LinearSRGBColorSpace;
+	probe.minFilter = probe.magFilter = T.LinearFilter;
+	probe.flipY = true;
 	// Move the lamp out of the probe and into one shadowed light, so its energy
 	// is counted once.
 	const irradiance = new T.Vector3();
@@ -124,6 +145,20 @@ export async function photograph(
 	const environment = pmrem.fromEquirectangular(probe).texture;
 	pmrem.dispose();
 	probe.dispose();
+	return {
+		sun,
+		irradiance,
+		environment,
+		turn: -2 * Math.PI * (turn + 0.25),
+	};
+}
+// The same capture also gives the backdrop.
+export async function photograph(renderer: T.WebGLRenderer, from: Photograph) {
+	const { photo: url, turn, window } = from;
+	const [light, photo] = await Promise.all([
+		daylight(renderer, from),
+		image(url),
+	]);
 	photo.wrapS = photo.wrapT = T.ClampToEdgeWrapping;
 	if (window[1] - window[0] === 1) photo.wrapS = T.RepeatWrapping;
 	photo.generateMipmaps = false;
@@ -157,13 +192,7 @@ gl_FragColor=vec4(c,1.);
 	);
 	sky.frustumCulled = false;
 	sky.renderOrder = -1;
-	return {
-		sky,
-		sun,
-		irradiance,
-		environment,
-		turn: -2 * Math.PI * (turn + 0.25),
-	};
+	return { sky, ...light };
 }
 
 export const noise = /* glsl */ `

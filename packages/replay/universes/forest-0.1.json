@@ -1,0 +1,33 @@
+{
+	"universe": "forest@0.1",
+	"cells": [256, 256],
+	"cellM": 1,
+	"gravityMps2": 9.81,
+	"land": {
+		"seed": 11,
+		"fall": 0.012,
+		"riverWidthM": 9,
+		"riverDepthM": 1,
+		"floodplainM": 13,
+		"reliefM": 27,
+		"soilM": [0.8, 2.4],
+		"boulders": 90,
+		"stones": 900,
+		"trees": 2400
+	},
+	"soil": {
+		"porosity": 0.435,
+		"fieldCapacity": 0.25,
+		"suctionM": 0.11,
+		"downMps": 3.47e-5,
+		"sidewaysMps": 3e-4,
+		"exponent": 13,
+		"topsoilM": 0.3
+	},
+	"roughness": { "river": 0.045, "floor": 0.4 },
+	"rainMmPerH": [[0, 0]],
+	"inflowM3ps": [[0, 1.8]],
+	"upstream": { "areaKm2": 0.5, "runoffShare": 0.3, "lagS": 350, "soilKgPerM3": 1.5 },
+	"banks": { "holdsPa": 2.2, "givesM3PerNs": 3e-6, "cohesionPa": 3000, "friction": 0.65 },
+	"crownsMm": 2.5
+}

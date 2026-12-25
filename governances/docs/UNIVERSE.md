@@ -1,6 +1,6 @@
 # The first whole universe: a forest
 
-Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The owner approved this plan the same day and asked to wait before starting. Nothing is built.
+Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The owner approved this plan the same day. F110 is built. See [what it measured](#what-f110-measured). The rest is a plan.
 
 ## What the code has today
 
@@ -37,7 +37,7 @@ Four loops make it one system. Each has a book that must balance.
 
 **The rule that makes it a universe:** a law reads and changes the place it is in, and books every exchange on both sides. No law names another phenomenon. A deer does not know the river. It finds water where there is water.
 
-**What comes from outside.** A forest of this size does not make its own weather, and its river has a source further up. Sun, regional weather and inflow enter at the edge as recorded inputs. Cool shade, damp air, fog and wind between the trees have to arise inside.
+**What comes from outside.** A forest of this size does not make its own weather, and its river has a source further up. Sun, regional weather and the dry flow of the river enter at the edge as recorded inputs. Rain also reaches a catchment above the first row, which the description gives as an area, a share that runs off and a lag. Cool shade, damp air, fog and wind between the trees have to arise inside.
 
 **What the host sees:** open a description, act on it, let time pass, read a named quantity with its unit, save, close. The forest can list what it holds, its laws and what it does not model.
 
@@ -74,6 +74,47 @@ Every step leaves a forest that runs from its file in Rust, the browser and C wi
 The chain in F113 shows that things are connected. It does not predict a real forest, where the size of this effect is disputed.
 
 Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a review of methods and for limits fixed before tuning. Ecology is new to this project and needs its sources from scratch.
+
+## What F110 measured
+
+`forest@0.1` lives in [packages/replay/src/forest](../../packages/replay/src/forest/mod.rs) and opens from [forest-0.1.json](../../packages/replay/universes/forest-0.1.json). Methods and sources are in the [register](RESEARCH.md#2026-12-24--f110--ground-soil-rain-and-river). Measured on 2026-12-24 on a 4-core cloud machine without a graphics card.
+
+| Asked by the step | Result |
+|---|---|
+| Same bits in Rust, WASM and C, in both builds | Rust, WASM in Node and C end with [one digest](../../benchmarks/fixtures/forest-v0.1.txt), on Linux x86-64 only. The debug build exists for Rust alone. It keeps books of water, the past, a digest per tick, and time and events per law, as [ADR-012](../adrs/ADR-012-two-builds.md) asks. The digests name the first tick at which two histories part |
+| Books balance | 1.0e-9 m³ missing of 2,941 m³ that moved |
+| Save and continue | The same bytes |
+| Flow against an analytic case at three cell sizes | Within 3% of Manning at 4, 2 and 1 m. A dam break converges at 2, 1 and 0.5 m |
+| Depth against measured rivers | Ten rivers that the USGS surveyed in flood, 8 to 131 m wide. With friction from the size of their stones alone the depth is 17% too low to 22% too high, the same at 4, 2 and 1 m cells ([register](RESEARCH.md#measured-rivers)). The forest's own river, its hillside and its soil are still compared with no measurement |
+| Rain soaks in, runs off, reaches the river and leaves | Four hours of 25 mm/h lift the outflow from 1.88 to 1.93 m³/s at 1 m cells. 4 m and 2 m cells agree on the peak within 5%. **8 m cells fail**: a river 9 m wide is then one cell and hardly flows |
+| A storm swells the river | 100 mm/h lifts it from 1.8 to 6 m³/s within half an hour, most of it from the catchment above. Mean depth in the middle rows goes from 0.38 to 0.59 m and speed from 0.85 to 1.24 m/s |
+| Stones are bodies | 887 stones wider than 16 cm have a weight, a place and a pit that holds them. In a flood of 40 m³/s over five minutes 134 of 465 small ones and 41 of 340 middle ones moved more than a metre, and none of 82 boulders. Dig under one and it falls. The storm of 100 mm/h moves almost none, as speeds seen in floods predict |
+| Banks and trees | In an hour of 40 m³/s with rain the water and slides move 66 m³ and the lowest cell loses 0.28 m. The flood carries about 1 kg/m³ of soil and turns brown. 2,400 trees stand until their ground is gone or somebody cuts them, then fall in seconds and lie in the river as roughness. Soil adds up to 0.05 m³ of 903,293 |
+| A dug pond fills by itself | 0.43 m after digging, 0.94 m an hour later |
+| Under 20 ms for one second, in the owner's browser | **Not measured there.** WASM in Node on this machine: 11 to 17 ms dry, 15 ms in a storm of 100 mm/h, and 54 ms with the river raised to 40 m³/s. The last was about 120 ms before the loop of the water was laid out anew. The details of the page now show both numbers that decide: what one second costs and how many pictures it draws |
+| Where the time goes | Debug build in Rust, dry: water 57%, banks 22%, trees 11%, stones 10%, ground 1% of 10 ms. In a flood of 40 m³/s with 100 mm/h: water 62%, stones 24%, banks 10% of 37 ms |
+
+**The picture on 2026-12-24.** Frames of the river, the bank and the valley were laid beside [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank) from Poly Haven. This is the builder's own reading, not a blind test.
+
+- The water, the bed under it and the light on the bank come close.
+- The wide view does not. Its trees are flat cards that repeat from 17 m on, and the ground between them is smooth.
+- The photograph has moss with depth, broken rock and litter at every scale. Ours has none of that beyond a few metres.
+- Ferns and dead wood are only drawn. Trees within 17 m of the camera grow limbs with scanned twigs in place of their picture. The limbs are placed by a rule, not scanned.
+
+**Since then.** Rain lands as many drops as its rate holds and their rings cross. Water that is dug, or that meets other water, throws drops and foam. Water moves in every frame. A frame costs about a third of what it did in software. After several rounds of corrections the owner accepted the rain and its rings on 2026-12-25. The wide view, moss, broken rock and litter close by are as described above, and the owner's verdict on the whole picture is open.
+
+### Things that push back
+
+The owner asked on 2026-12-24 that what one sees also has weight and answers, and that only what a view needs is drawn. This comes before sun and air.
+
+| Order | What becomes a body or a load | What it meets |
+|---|---|---|
+| 1 | Stones wider than 16 cm. **Done** | Water, slope, digging, a push, each other |
+| 2 | Banks. **Done** | Water that cuts their foot, water in their pores, roots. The soil they lose makes the flood brown |
+| 3 | Trees, without growth. **Done**, except that they do not float | Water at the trunk, rain in the crown, the bank that holds them. A tree that loses its ground falls into the river |
+
+- **Draw by view, compute by event.** Copies near the camera are drawn in full and the others from a coarse copy. A frame along the river went from 62 to 11 million triangles. A law never asks where the camera is. Stones and water that are at rest sleep instead.
+- **Below a size things are counted by cell.** Pebbles under 16 cm, needles and leaves are drawn from the state of their square metre.
 
 ## What we measured
 

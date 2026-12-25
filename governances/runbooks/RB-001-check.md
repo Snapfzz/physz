@@ -30,6 +30,7 @@ Format, lint and type-check what you touched: `cargo clippy -p <crate> --all-tar
 | The Unity yard | `bun benchmarks/unity.ts scene <folder>` with `UNITY_EDITOR` set, then look at the twelve frames. The run stops on a shader error |
 | What either yard feeds to a kernel | Both yards, then compare their `PHYSZ_SCENE` lines with `diff`. They must be identical: a difference near 1e-7 means that a host rounded an input to single precision |
 | Thermal physics or replay | `bun run parity` |
+| The forest universe | `cargo test --release -p physz-replay --features instruments --test forest`, `bun run native`, then `bun run sdk` and `node benchmarks/forest.ts` |
 | MODELS, PLAN or SRS | `node benchmarks/requirements.ts` |
 
 List the checks you ran and the relevant ones you skipped in the commit or pull request.

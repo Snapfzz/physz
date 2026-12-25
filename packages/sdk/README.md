@@ -17,7 +17,7 @@ shot.advance(1 / 60);
 shot.dispose();
 ```
 
-Heat, cloth, free flight, impacts, rain, soil and lake models have their own entries, for example `@snapfzz/physz/cloth.js`.
+Heat, cloth, free flight, impacts, rain, soil and lake models have their own entries, for example `@snapfzz/physz/cloth.js`. `forest.js` opens a forest with a river from one JSON file.
 
 [Playground](https://snapfzz.com/world) · [Getting started](https://github.com/Snapfzz/physz/blob/main/governances/docs/GETTING-STARTED.md) · [Models and limits](https://github.com/Snapfzz/physz/blob/main/governances/docs/MODELS.md)
 

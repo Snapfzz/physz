@@ -330,7 +330,7 @@ The base checkout uses Bob vegetation. To reproduce the optional Tripo3D birch i
 
 For an offline regression test, set `PHYSZ_OFFLINE_DIR` to the extracted folder and rerun the browser command above from the same checkout with matching model inputs. The test disables networking and checks replay, model downloads, editor contents and SDK navigation targets.
 
-To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.3.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
+To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.4.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
 
 ### Registry verification
 

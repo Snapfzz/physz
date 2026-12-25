@@ -249,3 +249,13 @@ the grass over. Give each file sent for review its own name.
   did not show it from 1.3 m. Look straight down from under a metre too.
 - One cause, one source. Splashes and rings came from two separate patterns, so drops fell without a
   ring. Draw all that one event leaves from the same seed: here `landed` in `woodland.ts`.
+
+## 2026-12-25 · A page that never finished without a graphics card
+
+- The valley did not open here in 15 minutes, on main as well. It was not one slow draw. A frame took
+  about five seconds, the page kept asking for more, and they queued. Read one pixel back after each
+  draw in a test script and it opens in under a minute. Then stop `requestAnimationFrame` and take
+  the picture.
+- Build main in a second worktree and run the same script on both before calling a failure ours.
+- Measure `scrollWidth` at 390 px after adding or renaming a reading. Four long labels pushed the
+  forest page 7 px too wide on a phone and nobody saw it.

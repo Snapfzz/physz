@@ -103,6 +103,8 @@ Before each step [RB-003](../runbooks/RB-003-scientific-review.md) asks for a re
 
 **Since then.** Rain lands as many drops as its rate holds and their rings cross. Water that is dug, or that meets other water, throws drops and foam. Water moves in every frame. A frame costs about a third of what it did in software. After several rounds of corrections the owner accepted the rain and its rings on 2026-12-25. The wide view, moss, broken rock and litter close by are as described above, and the owner's verdict on the whole picture is open.
 
+**The wide view on 2026-12-26.** Trees seen from above were half black along a straight edge, because the picture of a tree that the sun sees shaded the one that the camera sees. That is gone and crowns are lit as round bodies. The 26 nearest trees within 40 m have limbs, so a view from above the wood has them too. Ferns grow in all of the wood, and ground seen from afar has dark gaps. A frame of 960 by 540 pixels in software took 2 to 5% longer along the river and close by, and 15% longer from above. Triangles rose by 15 to 40%. Still open: trees beyond the near ones are pictures of seventeen scans, and from above the river looks like a brown path, not like water.
+
 ### Things that push back
 
 The owner asked on 2026-12-24 that what one sees also has weight and answers, and that only what a view needs is drawn. This comes before sun and air.

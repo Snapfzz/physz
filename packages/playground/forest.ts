@@ -134,8 +134,9 @@ function paint(seconds: number) {
 let sharp = Math.min(1.5, devicePixelRatio);
 const times: number[] = [];
 function pace(ms: number) {
-	// A pause of the page says nothing about the machine.
-	if (ms > 250 || times.push(ms) < 45) return;
+	// A pause of the page says nothing about the machine, and in fast time the laws
+	// take the time that a smaller picture would not give back.
+	if (ms > 250 || ui("pace").value !== "1" || times.push(ms) < 45) return;
 	const usual = times.sort((a, b) => a - b)[22];
 	times.length = 0;
 	say("frames", `${Math.round(1000 / usual)} per second`);

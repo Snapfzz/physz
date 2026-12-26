@@ -5,6 +5,7 @@ pub fn tick_seconds(hz: NonZeroU32) -> f64 {
     1.0 / f64::from(hz.get())
 }
 
+pub mod air;
 pub mod arrivals;
 pub mod assess;
 pub mod bag;
@@ -21,6 +22,7 @@ pub mod ground;
 pub mod hydrostatic;
 pub mod jet;
 pub mod ledger;
+pub mod light;
 pub mod look;
 pub mod mass;
 pub mod mechanics;

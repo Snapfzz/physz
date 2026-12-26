@@ -417,7 +417,7 @@ fn books_close_and_the_past_returns() {
     let digests = f.books.digests.clone();
     assert_eq!(digests.len(), 12701);
     let whole: f64 = f.books.laws.iter().map(|l| l.0).sum();
-    for (name, (seconds, events)) in physz_replay::forest::LAWS.iter().zip(f.books.laws) {
+    for (name, (seconds, events)) in physz_replay::forest::LAWS[..5].iter().zip(f.books.laws) {
         println!(
             "{name}: {:.0}% of {whole:.1} s, {events} events",
             100. * seconds / whole
@@ -465,7 +465,7 @@ fn what_each_law_costs() {
         let before = f.books.laws;
         f.pass(600).unwrap();
         let ms = |i: usize| (f.books.laws[i].0 - before[i].0) / 60. * 1000.;
-        for (i, name) in physz_replay::forest::LAWS.iter().enumerate() {
+        for (i, name) in physz_replay::forest::LAWS[..5].iter().enumerate() {
             println!("{name} {:.2} ms of one second", ms(i));
         }
         println!(

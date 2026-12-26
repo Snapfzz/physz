@@ -3995,3 +3995,88 @@ that rushes in afterwards 0.18 m.
 drag, which matters for fine drops. Speeds are means over a metre, so a jet at a stone is too low.
 Stones and trees that fall into the river throw nothing up. How many drops fly, how large they are and
 which way they go is drawn, as is the time that foam lasts. No splash was compared with a film.
+
+## 2026-12-26 · F111 · Sun, air and local climate
+
+Second step of the [forest](UNIVERSE.md#steps). Question: does air under trees come out cooler
+and damper than in a clearing, and does mist form from water that left the ground, when no law
+says so? Regime: 256 m of forest, air to 128 m in 8 m cells, one day, winds under 12 m/s.
+Baseline 3b72ccd.
+
+**Search.** Queries on 2026-12-26: temperature offsets under canopies, evaporation at the forest
+floor, water in radiation fog, wind and drag in canopies, open microclimate models, mixing in
+stable air, force-restore ground, conductance of conifers, warm radiation of a clear sky.
+**We read summaries of the results, not the papers.** A tool that was to open six of them stopped
+before it returned anything. Every measured range below is therefore second-hand, and the
+comparison stays open until somebody has read the originals.
+
+| Range that we test against | Where it is said to come from |
+|---|---|
+| Hottest hours cooler by about 4 °C under trees, coldest hours warmer by about 1 °C, over 50 paired studies | [De Frenne et al., 2019](https://jyx.jyu.fi/jyx/Record/jyx_123456789_61772) |
+| Net radiation at the floor about a fifth of that above, floor evaporation under 0.5 mm a day, in a leafy wood | [Wilson et al., 2000](https://nature.berkeley.edu/biometlab/pdf/wilson_ddb_agfm_200_100_1.pdf) |
+| Fog holds 0.01 to 0.4 g/m³ of water. Deposition on the ground and on trees erodes it | [Mazoyer et al., 2017](https://acp.copernicus.org/articles/17/13017/2017/) and its reviews |
+
+A 1 m model with leaves from laser scans, [ForEdgeClim, 2026](https://gmd.copernicus.org/articles/19/4661/2026/),
+is the closest recent work we found. We did not compare with it.
+
+**Limits, fixed before the first run of the whole forest.**
+
+| Case | Limit |
+|---|---|
+| Sun against the almanac in `solar.rs` | 0.6° |
+| Shade of a crown, summed over the ground, against half its leaf area, at 1, 0.5 and 0.25 m | 3.2% at 1 m, falling with the cell |
+| Ground under a daily wave of heat against the half space | 3% of the swing, 6% of the delay |
+| Wave in layered air against its exact pace, at 16, 8 and 4 m | 5%, not worse on finer cells |
+| Water and warmth of the whole forest | 1e-9 of the water that moved, 1e-9 of the warmth that came in |
+| Same place, same weather, trees standing or cut over 40 m, clear day | Air under the trees cooler by 0.3 to 6 °C in the hottest hours and damper. Warmer by 0 to 3 °C before dawn |
+| Net radiation at the floor under trees at noon | 5 to 30% of that above |
+| Evaporation of the floor, and of the whole forest, over a clear day | Under 1 mm, and 1 to 6 mm |
+| Mist in a clear, calm night | 0.01 to 0.5 g/m³ in the lowest air, gone by noon |
+| Mist when no water may leave the ground, the leaves and the river | Less than a tenth of that |
+| Cells of air of 16, 8 and 4 m | The sign of every difference holds |
+| Cost | 5 ms for one second in WebAssembly on the machine of F110, on top of `forest@0.1` |
+
+**What we built.** Light: the sun after Cooper, beam and sky after Liu and Jordan, clouds after
+Kasten and Czeplak, crowns as spheroids of leaves. Warm radiation passes leaves and mist up and
+down. Ground, river and leaves each balance light, heat and vapour. Air flows without piling up,
+rises when warm or damp and is slowed by leaves. It cannot hold more vapour than it can hold, and
+the rest is drops that sink. No law names fog or shade. Code:
+[light](../../packages/core/src/light.rs), [air](../../packages/core/src/air.rs),
+[climate](../../packages/replay/src/forest/climate.rs).
+
+**Results on 2026-12-26**, against the limits above. Air in 8 m cells and ground in 8 m cells
+unless named otherwise. The commands are in [RB-001](../runbooks/RB-001-check.md#targeted-checks).
+
+| Case | Result | |
+|---|---|---|
+| Sun against the almanac | 0.35° | holds |
+| Shade of a crown at 1 m | 0.9% | holds |
+| Daily wave in the ground | 7.56 K for 7.57 K, 3.00 h late | holds |
+| Wave in layered air | 88.0, 86.5 and 86.1 s at 16, 8 and 4 m for 85.4 s | holds |
+| Water and warmth of the whole forest | Under 1e-9 in half an hour with rain, wind and felled trees, 16 m air | holds |
+| Clearing of 40 m, warmer at 11 to 16 h | 0.10 to 0.31 °C at 8 m, −0.11 to 0.14 °C at 16 m | **fails**. One hour of five reaches 0.3 °C |
+| Before dawn, trees warmer | 0.05 to 0.07 °C at 8 m, nothing clear at 16 m | holds, and is close to nothing |
+| Light and warmth that the floor under crowns keeps at noon | 37 to 38% of that above | **fails**, limit 30% |
+| Vapour from the floor in a day, and water that leaves through the lid | 0.45 mm and 1.4 mm | holds |
+| Mist in the night, lowest air | 0.42 g/m³ at 16 m, 0.43 g/m³ at 8 m. Gone by 8:30 | holds |
+| The same with no water from ground and leaves | 0.000 g/m³ at both | holds |
+| Sign of every difference at 16, 8 and 4 m | At 16 m the clearing is cooler until noon. 4 m was not run for the whole forest, as a day would take hours | **fails** |
+| Cost in WebAssembly | 6 ms on top of 14.5 ms. 20.5 ms together | **fails**, limit 5 ms |
+
+**What we learned.**
+
+- Mist hangs on the damp of the afternoon before. With 72% at 14 °C the night stays almost clear,
+  with 73.5% it is a layer some 70 m deep, with 75% it reaches the lid and four times the water is
+  in the air. We chose 73.5% after seeing the three. The morning in the description is therefore an
+  example, not a forecast. In one drier evening 8 m cells of ground made mist and 4 m cells did not,
+  as a wide cell of river gives more vapour. After a shower both agreed.
+- With 75% the lowest air reached 0.51 g/m³, above the limit.
+- Clear air does not radiate here, only leaves, ground and drops do. Real nights cool the air
+  itself. This may be why the start of the mist is so sharp. Not tested.
+- The shade is felt by the ground much more than by the air, whose lowest cell is a mean over 8 m
+  and mixes with its neighbours. The studies above measured near the ground. We did not add a rule
+  that would make the difference larger.
+- Air takes a turn every two seconds to save time. We did not lay one night with one-second turns beside it.
+
+**Verdict.** Mist from the water of the forest is adopted. The coolness under trees has the right
+sign at 8 m and is too weak, so that claim stays open. Independent review is due.

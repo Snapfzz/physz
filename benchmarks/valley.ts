@@ -33,7 +33,7 @@ try {
 	if (offline) await page.context().setOffline(true);
 	await page.goto(
 		pathToFileURL(
-			offline ? resolve(offline, "index.html") : resolve("dist/world.html"),
+			offline ? resolve(offline, "world.html") : resolve("dist/world.html"),
 		).href,
 	);
 	await page.waitForFunction(
@@ -58,15 +58,9 @@ try {
 			.evaluateAll((links: Element[]) =>
 				links.map((link) => link.getAttribute("href")),
 			),
-		[
-			"world",
-			"playground",
-			"elements",
-			"cloth",
-			"forest",
-			"throw",
-			"boxing",
-		].map((name) => name + ".html"),
+		["world", "playground", "elements", "cloth", "throw", "boxing"].map(
+			(name) => name + ".html",
+		),
 	);
 	assert.equal(await page.locator("#download").count(), offline ? 0 : 1);
 	await page.click("#details");

@@ -1,7 +1,9 @@
 //! `forest@0.1`: ground, soil, stones, trees, rain and a river. `forest@0.2` adds sun, air
-//! and what they take from the ground. A host opens a description, acts on it, lets time pass and reads it. It never learns the order of the laws.
+//! and what they take from the ground. `forest@0.3` lets wind bend the trees, and water
+//! that something falls into is thrown up and aside. A host opens a description, acts on it, lets time pass and reads it. It never learns the order of the laws.
 mod climate;
 mod land;
+mod wind;
 
 use climate::{Climate, Setting};
 use land::Shape;
@@ -15,12 +17,13 @@ use physz_core::trees::{self, Tree};
 use serde_json::{Value, json};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
+use wind::Wind;
 
 /// Water shallower than this throws nothing up, m.
 const SPRAYS_M: f64 = 0.05;
 /// Drops wider than this throw a jet that the eye sees, mm.
 const SPLASH_MM: f64 = 2.;
-const NAMES: [&str; 2] = ["forest@0.1", "forest@0.2"];
+const NAMES: [&str; 3] = ["forest@0.1", "forest@0.2", "forest@0.3"];
 /// One tick moves surface water by a tenth of a second.
 pub const TICK_S: f64 = 0.1;
 /// Soil takes its turn once a minute, row by row, so no tick does it all.
@@ -39,6 +42,7 @@ const DRIP_S: f64 = 300.;
 const BARE: f64 = 0.35;
 /// Cohesion that roots add right at a grown tree, Pa.
 const ROOTS_PA: f64 = 8000.;
+const WATER_KG_M3: f64 = 1000.;
 
 /// Rate from a second on. The last one holds.
 type Record = Vec<[f64; 2]>;
@@ -203,15 +207,14 @@ impl Plan {
                 "climate",
             ],
         )?;
-        let [plain, whole] = NAMES;
         let Some(name) = NAMES.into_iter().find(|n| v["universe"] == *n) else {
-            return Err(format!(
-                "UnsupportedVersion at universe: expected {plain} or {whole}"
-            ));
+            let names = NAMES.join(" or ");
+            return Err(format!("UnsupportedVersion at universe: expected {names}"));
         };
-        if (name == whole) != v.get("climate").is_some() {
+        if (name == NAMES[0]) == v.get("climate").is_some() {
             return Err(format!(
-                "InvalidValue at climate: {whole} has one, {plain} has none"
+                "InvalidValue at climate: every forest but {} has one",
+                NAMES[0]
             ));
         }
         let [columns, rows] = pair(&v, "cells", 16., 600.)?;
@@ -372,6 +375,8 @@ pub struct Forest {
     /// Water on the crowns, m. One store, or one under each column of air.
     wet_crowns: Vec<f64>,
     climate: Option<Climate>,
+    /// Wind in the trees, from `forest@0.3` on.
+    wind: Option<Wind>,
     stones: Vec<Stone>,
     tick: u64,
     rain_mm_h: f64,
@@ -478,6 +483,7 @@ impl Forest {
             stems: Vec::new(),
             wet_crowns: vec![0.],
             climate: None,
+            wind: None,
             lift: vec![0.; n],
             loose: vec![0.; n],
             silt: vec![0.; n],
@@ -539,6 +545,9 @@ impl Forest {
         if let Some(c) = &forest.climate {
             forest.wet_crowns = vec![0.; c.w * c.rows];
             forest.dripped = vec![0.; c.w * rows];
+            if forest.plan.name == NAMES[2] {
+                forest.wind = Some(Wind::new(&forest.trees, c));
+            }
         }
         forest.ground = land;
         forest.lay(0..n);
@@ -927,34 +936,82 @@ impl Forest {
             ..
         } = self.plan;
         let all = self.tick.is_multiple_of(10);
-        let (ground, bed) = (&self.ground, &self.bed);
+        if let (Some(wind), Some(climate)) = (&mut self.wind, &self.climate) {
+            wind.pass(&self.trees, climate, TICK_S);
+        }
+        let (ground, bed, film) = (&self.ground, &self.bed, &self.film);
+        let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
         let mut changed = false;
-        for t in &mut self.trees {
+        let mut thrown = Vec::new();
+        for (k, t) in self.trees.iter_mut().enumerate() {
             if t.holds {
                 if !all {
                     continue;
                 }
-                let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
                 let i = cell(t.at[1], rows) * w + cell(t.at[0], w);
-                let h = self.film[i];
+                let h = film[i];
                 let water = if h > 0.05 {
                     [h, self.along[i] / h, self.across[i] / h]
                 } else {
                     [0.; 3]
                 };
-                t.check(|x, z| lie(ground, w, dx, x, z)[0], water, gravity);
+                let blows = (self.wind.as_ref())
+                    .map_or([0.; 2], |v| t.strain(&v.bends[k], v.at(k), gravity));
+                t.check(|x, z| lie(ground, w, dx, x, z)[0], water, blows, gravity);
                 changed |= !t.holds;
             } else if t.rate != 0. || all {
                 let from = (t.lean[0], t.foot);
+                let before = (t.lean, t.rate);
                 if t.rate == 0. {
                     t.foot = t.foot.min(lie(ground, w, dx, t.at[0], t.at[1])[0]);
                 }
-                t.fall(|x, z| lie(bed, w, dx, x, z)[0], gravity, TICK_S);
+                let fell = t.fall(|x, z| lie(bed, w, dx, x, z)[0], gravity, TICK_S);
                 changed |= t.rate == 0. && (t.lean[0], t.foot) != from;
+                if self.wind.is_some() && fell && before.1 > 0. {
+                    let size = self.plan.shape.size_m;
+                    let level = |x: f64, z: f64| {
+                        let i = cell(z, rows) * w + cell(x, w);
+                        let inside = (0. ..size[0]).contains(&x) && (0. ..size[1]).contains(&z);
+                        (inside && film[i] > SPRAYS_M).then(|| [bed[i] + film[i], film[i]])
+                    };
+                    // The water leaves to both sides of the stem.
+                    let aside = Some([t.way[1], t.way[0]]);
+                    t.strike(before, 0.5 * dx, level, |at, speed, kg| {
+                        thrown.push((at, speed, kg, aside));
+                    });
+                }
             }
+        }
+        for (at, speed, kg, aside) in thrown {
+            self.throw(at, speed, kg, aside);
         }
         if changed {
             self.shade();
+        }
+    }
+    /// Something drives `kg` of water at a place aside at `speed`: to both sides along a
+    /// line, or to all four. What it cannot push away flies up. Volume stays.
+    fn throw(&mut self, [x, z]: [f64; 2], speed: f64, kg: f64, aside: Option<[f64; 2]>) {
+        let (w, dx) = (self.plan.columns, self.plan.cell_m);
+        let (r, c) = ((z / dx) as usize, (x / dx) as usize);
+        let i = r * w + c;
+        if c == 0 || r == 0 || c + 1 >= w || r + 1 >= self.plan.rows {
+            return;
+        }
+        self.struck[i] = self.struck[i].max(speed);
+        let ways = aside.map_or([0.5; 2], |v| v.map(f64::abs));
+        // Half of the momentum to each side, spread over a cell of water.
+        let q = 0.5 * kg * speed / (WATER_KG_M3 * dx * dx);
+        for (k, before) in [(0, i - 1), (1, i - w)] {
+            let row = if k == 0 {
+                &mut self.along
+            } else {
+                &mut self.across
+            };
+            // No water moves faster than what struck it.
+            let most = |j: usize| speed * self.film[j];
+            row[i] += (q * ways[k]).min(most(i));
+            row[before] -= (q * ways[k]).min(most(before));
         }
     }
 
@@ -1008,6 +1065,18 @@ impl Forest {
             TICK_S,
         );
         self.moving = moved.len();
+        if self.wind.is_some() {
+            for &i in &moved {
+                let s = self.stones[i];
+                let at = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
+                let k = at(s.at[2], rows) * w + at(s.at[0], w);
+                let top = self.bed[k] + self.film[k];
+                if self.film[k] > SPRAYS_M && before[i][1] > top && s.at[1] <= top {
+                    let (speed, kg) = s.strikes();
+                    self.throw([s.at[0], s.at[2]], speed, kg, None);
+                }
+            }
+        }
         let mut cells = Vec::new();
         for i in moved {
             let s = &self.stones[i];
@@ -1250,7 +1319,21 @@ impl Forest {
             && let Some(climate) = &mut self.climate
         {
             let (wet, most) = (&mut self.wet_crowns, self.plan.crowns_m);
-            climate.breathe(self.tick, self.rain_mm_h > 0., wet, most);
+            climate.breathe(
+                self.tick,
+                self.rain_mm_h > 0.,
+                wet,
+                most,
+                self.wind.is_none(),
+            );
+            if let Some(wind) = &mut self.wind {
+                wind.steps = climate.gather(self.tick, wind.tall);
+            }
+        }
+        if let (Some(wind), Some(climate)) = (&mut self.wind, &mut self.climate)
+            && climate.drift(self.tick, wind.steps)
+        {
+            wind.hear(&self.trees, climate);
         }
         #[cfg(feature = "instruments")]
         self.time(
@@ -1304,6 +1387,9 @@ impl Forest {
         let stones = self.stones.iter().flat_map(Stone::numbers);
         let trees = self.trees.iter().flat_map(Tree::numbers);
         stones.chain(trees).for_each(&mut take);
+        if let Some(wind) = &self.wind {
+            wind.numbers().for_each(&mut take);
+        }
         if let Some(climate) = &self.climate {
             climate
                 .state()
@@ -1404,11 +1490,32 @@ impl Forest {
             // Wind over the forest, m/s along x and z, until another act.
             ("wind", &[east, south])
                 if self.climate.is_some()
-                    && (east * east + south * south).sqrt() <= climate::MOST_WIND =>
+                    && (east * east + south * south).sqrt()
+                        <= if self.wind.is_some() {
+                            climate::STORM
+                        } else {
+                            climate::MOST_WIND
+                        } =>
             {
                 if let Some(climate) = &mut self.climate {
                     climate.blow(east, south);
                 }
+            }
+            // A stone of `kg` thrown into the water at `speed`, m/s. It is not kept.
+            ("toss", &[x, z, kg, speed])
+                if self.wind.is_some()
+                    && (0. ..self.plan.shape.size_m[0]).contains(&x)
+                    && (0. ..self.plan.shape.size_m[1]).contains(&z)
+                    && (0. ..=100.).contains(&kg)
+                    && (0. ..=30.).contains(&speed) =>
+            {
+                let dx = self.plan.cell_m;
+                let i = (z / dx) as usize * self.plan.columns + (x / dx) as usize;
+                if self.film[i] <= SPRAYS_M {
+                    return Err(wrong());
+                }
+                let (speed, water) = stones::strikes(kg, speed);
+                self.throw([x, z], speed, water, None);
             }
             // Cut the nearest standing tree within reach. It falls to that side.
             ("fell", &[x, z, east, south])
@@ -1555,6 +1662,8 @@ impl Forest {
                 })
                 .map(|v| v as f32)
                 .collect(),
+            "sway" => self.wind.as_ref()?.sway(&self.trees),
+            "grass" => self.wind.as_ref()?.grass(self.climate.as_ref()?),
             "stones" => self
                 .stones
                 .iter()
@@ -1738,10 +1847,60 @@ impl Forest {
                     field("warmth", "C", "of the ground"),
                 ],
             );
+            if self.wind.is_some() {
+                all["laws"][0]["limits"] = json!(
+                    "One speed per depth. No waves below two cells or turbulence. At most 64 steps per tick. Spray takes no water. A stone that a visitor throws leaves its push and is gone."
+                );
+                all["laws"][7]["limits"] = json!(
+                    "Stiff stems on round plates of roots. A falling tree passes through others. Water does not lift or carry stems."
+                );
+                more(
+                    &mut all,
+                    "laws",
+                    vec![
+                        law(
+                            "Trees and grass that bend in the wind",
+                            "Uniform cantilever in its first mode, stiffness after Jackson 2019, crown drag after Rudnicki 2004",
+                            "One way to bend per stem. Limbs and grass follow the wind of the moment. The crown takes nothing from the wind beyond what the leaves of the air do.",
+                        ),
+                        law(
+                            "Gusts",
+                            "Eddies over plants after Raupach 1996, carried as a frozen pattern",
+                            "Eight waves. How strong they are is chosen: half of the mean wind along it and 0.4 across. A wind that somebody sets arrives in the time that it needs to cross the forest.",
+                        ),
+                        law(
+                            "Water that something falls into",
+                            "Momentum shared with the water driven aside, von Karman 1929",
+                            "The stem and three rows of limbs in parts of half a cell. Drops fly as high as their energy lets them, without drag.",
+                        ),
+                    ],
+                );
+                more(
+                    &mut all,
+                    "fields",
+                    vec![
+                        field(
+                            "sway",
+                            "m, 1",
+                            "of each tree: how far its top is from upright along x and z, and how far the tips of its limbs bend as a share of their length",
+                        ),
+                        field(
+                            "grass",
+                            "1",
+                            "sine of the angle at which grass leans along x and z, for each column of air",
+                        ),
+                    ],
+                );
+                all["acts"]["toss"] = json!(["x m", "z m", "kg", "m/s"]);
+            }
             all["acts"]["wind"] = json!(["along x m/s", "along z m/s"]);
             all["notModelled"] = json!([
                 "growth, animals and soil life",
-                "wind that bends or fells trees",
+                if self.wind.is_some() {
+                    "drops with drag"
+                } else {
+                    "wind that bends or fells trees"
+                },
                 "snow, ice and fire",
                 "weather made inside the forest"
             ]);
@@ -1778,12 +1937,17 @@ impl Forest {
         let climate = self.climate.as_ref().map_or(0, |c| {
             climate::SINGLES + c.state().iter().map(|r| r.0.len()).sum::<usize>()
         });
+        let windy = self
+            .wind
+            .as_ref()
+            .map_or(0, |v| wind::SINGLES + wind::NUMBERS * v.bends.len());
         if !rest.is_empty()
             || words.len()
                 != 2 + head
                     + ROWS * n
                     + stones::NUMBERS * self.stones.len()
                     + trees::NUMBERS * self.trees.len()
+                    + windy
                     + climate
             || u64::from_le_bytes(words[0]) != self.plan.print
         {
@@ -1811,6 +1975,7 @@ impl Forest {
         }
         let (stones, trees) = stones.split_at(stones::NUMBERS * self.stones.len());
         let (trees, sky) = trees.split_at(trees::NUMBERS * self.trees.len());
+        let (blown, sky) = sky.split_at(windy);
         let mut grown = self.trees.clone();
         for (t, row) in grown.iter_mut().zip(trees.chunks_exact(trees::NUMBERS)) {
             t.load(row).ok_or(wrong)?;
@@ -1822,6 +1987,9 @@ impl Forest {
             .map(|(row, s)| Stone::from(s.radius, row, size))
             .collect();
         let stones = stones.ok_or(wrong)?;
+        let blown = (self.wind.as_ref())
+            .map(|wind| wind.read(blown).ok_or(wrong))
+            .transpose()?;
         if let Some(climate) = &mut self.climate {
             climate.load(sky).ok_or(wrong)?;
             climate.minute = tick.saturating_sub(1) / TURN;
@@ -1863,6 +2031,9 @@ impl Forest {
         let film = self.film.clone();
         self.shade();
         self.film = film;
+        if let (Some(wind), Some(blown), Some(climate)) = (&mut self.wind, blown, &self.climate) {
+            wind.load(blown, climate);
+        }
         self.moving = self.stones.iter().filter(|s| !s.rests()).count();
         self.fault = false;
         #[cfg(feature = "instruments")]

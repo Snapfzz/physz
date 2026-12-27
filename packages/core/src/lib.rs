@@ -19,6 +19,7 @@ pub mod fabric;
 pub mod field;
 pub mod flight;
 pub mod ground;
+pub mod gusts;
 pub mod hydrostatic;
 pub mod jet;
 pub mod ledger;

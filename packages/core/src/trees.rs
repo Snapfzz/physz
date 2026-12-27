@@ -1,6 +1,9 @@
 //! Trees as stems on a plate of roots. Each holds until its own weight and the water
 //! at its stem outweigh what is left of its ground, then it falls as a stiff rod.
+//! In wind the stem bends as a beam in its first mode, and limbs and blades of grass
+//! bend with the wind of the moment. What falls into water throws it aside.
 //! Only + - * / and square roots.
+use crate::light::AIR;
 use std::f64::consts::PI;
 
 /// Fresh stem wood, kg/m³, share of a cylinder that a stem fills, and branches and
@@ -15,6 +18,29 @@ const DEEP: f64 = 0.5;
 const DRAG: f64 = 1.;
 const WATER_KG_M3: f64 = 1000.;
 const PARTS: usize = 10;
+/// Drag of a conifer crown and the wind that would halve its face, after Rudnicki,
+/// Mitchell and Novak (2004): 0.47 and about 60% of its face left at 20 m/s.
+const CROWN_DRAG: f64 = 0.47;
+const FOLDS_MPS: f64 = 30.;
+/// Bending stiffness of green wood, Pa. Jackson et al. (2019) take 9.5 GPa.
+const STIFF_PA: f64 = 9.5e9;
+/// First mode of a uniform cantilever: 1.875² / 4, for the pace in 1/s of a round stem.
+const FIRST: f64 = 0.879;
+/// Shape of that mode is taken as height squared. Share of the stem's mass that moves
+/// with the top, for a stem that tapers and a crown that the wind meets mostly at
+/// 0.75 of the height, as wind grows quickly there.
+const MOVES: f64 = 0.11;
+pub const MIDDLE: f64 = 0.75;
+/// Damping inside the wood and between crowns, as a share of critical. Air adds its own.
+const DAMPS: f64 = 0.05;
+/// Largest bend, as a share of the height. The beam is linear and holds for less.
+const MOST_BEND: f64 = 0.3;
+/// Bend at the tip over the length of a limb per (m/s)²: a cantilever 60 times as long as
+/// it is thick, half as broad with its twigs as it is long.
+const LIMB: f64 = 4.9e-4;
+/// The same for a blade of grass 25 cm long, 4 mm wide and 0.3 mm thick of 1 GPa, by the
+/// wind at 4 m. At the grass 0.39 of that is left (log profile over litter of 3 cm).
+const BLADE: f64 = 0.076;
 /// Numbers of a tree in a save.
 pub const NUMBERS: usize = 7;
 
@@ -77,7 +103,14 @@ impl Tree {
     }
 
     /// Whether the ground, the weight and the water still leave it standing.
-    pub fn check(&mut self, ground: impl Fn(f64, f64) -> f64, [depth, u, v]: [f64; 3], g: f64) {
+    /// `wind` is what the air and the bent crown add to the turning moment, N m.
+    pub fn check(
+        &mut self,
+        ground: impl Fn(f64, f64) -> f64,
+        [depth, u, v]: [f64; 3],
+        wind: [f64; 2],
+        g: f64,
+    ) {
         const SIDE: f64 = std::f64::consts::FRAC_1_SQRT_2;
         const RING: [[f64; 2]; 8] = [
             [1., 0.],
@@ -106,7 +139,7 @@ impl Tree {
         let water = 0.25 * WATER_KG_M3 * DRAG * self.width * depth * depth * speed;
         let turn = [0, 1].map(|k| {
             let off = if kept > 0. { gone[k] / kept } else { 0. };
-            CROWN * stem * g * off + water * [u, v][k]
+            CROWN * stem * g * off + water * [u, v][k] + wind[k]
         });
         let size = (turn[0] * turn[0] + turn[1] * turn[1]).sqrt();
         // Both the area that holds and the arm it holds with shrink.
@@ -119,6 +152,30 @@ impl Tree {
             self.fell(way);
         }
     }
+    /// Force of the air on the crown over the square of the wind, kg/m, at a wind.
+    fn catches(&self, speed: f64) -> f64 {
+        let face = PI * self.crown * 0.35 * self.height;
+        0.5 * AIR * CROWN_DRAG * face / (1. + speed / FOLDS_MPS)
+    }
+    /// What the wind needs to know of it to bend it.
+    pub fn beam(&self) -> Beam {
+        let kg = MOVES * self.stem_kg();
+        Beam {
+            pace: FIRST * self.width / (self.height * self.height)
+                * (STIFF_PA / FRESH_KG_M3).sqrt(),
+            catches: MIDDLE * MIDDLE * self.catches(0.) / kg,
+            most: MOST_BEND * self.height,
+        }
+    }
+    /// Turning moment at the foot, N m, of the wind in the crown and of the weight that
+    /// hangs over when the stem is bent.
+    pub fn strain(&self, bend: &[f64; 4], wind: [f64; 2], g: f64) -> [f64; 2] {
+        let speed = (wind[0] * wind[0] + wind[1] * wind[1]).sqrt();
+        let push = self.catches(speed) * speed * MIDDLE * self.height;
+        let hangs = CROWN * self.stem_kg() * g * 2. * MOVES;
+        [0, 1].map(|k| push * wind[k] + hangs * bend[k])
+    }
+
     /// Cut it, or let it go, so that it falls along `way`, a unit vector.
     pub fn fell(&mut self, way: [f64; 2]) {
         if self.holds {
@@ -160,6 +217,111 @@ impl Tree {
         }
         self.lean != from
     }
+
+    /// What went into water since the stem leant by `from` at `rate`: parts of the stem,
+    /// and the limbs that hang under it from 0.4 of its height on. `level` gives the
+    /// surface of the water at a place and its depth. Each part shares its momentum with
+    /// the water it drives aside, a round of its own size (von Karman 1929), and the tree
+    /// slows by that. `into` gets the place, the speed that this water leaves with, m/s,
+    /// and its mass, kg.
+    pub fn strike(
+        &mut self,
+        (from, rate): ([f64; 2], f64),
+        step_m: f64,
+        level: impl Fn(f64, f64) -> Option<[f64; 2]>,
+        mut into: impl FnMut([f64; 2], f64, f64),
+    ) {
+        let n = (self.height / step_m) as usize + 1;
+        let part = self.height / n as f64;
+        let line = self.stem_kg() / n as f64;
+        let round = 0.25 * PI * self.width * self.width;
+        let mut taken = 0.;
+        for k in 0..n {
+            let out = (k as f64 + 0.5) * part;
+            let far = out * self.lean[0];
+            let mut enters = |aside: f64, hangs: f64, kg: f64, water: &dyn Fn(f64) -> f64| {
+                let [e, s] = self.way;
+                let at = [
+                    self.at[0] + far * e - aside * s,
+                    self.at[1] + far * s + aside * e,
+                ];
+                let Some([top, depth]) = level(at[0], at[1]) else {
+                    return;
+                };
+                let low = |lean: [f64; 2]| self.foot + out * lean[1] - hangs;
+                if low(from) < top || low(self.lean) >= top {
+                    return;
+                }
+                let water = water(depth);
+                into(at, rate * out * kg / (kg + water), water);
+                taken += water * out * out;
+            };
+            enters(0., 0.5 * self.width, line, &|depth| {
+                WATER_KG_M3 * part * round.min(depth * self.width)
+            });
+            let up = out / self.height;
+            if up > 0.4 {
+                // A cone of limbs. Each displaces its own size, thick or thin.
+                let wide = self.crown * (1. - up) / 0.6;
+                let kg = (CROWN - 1.) * self.stem_kg() / (0.6 * n as f64) / 3.;
+                for aside in [-0.6, 0., 0.6] {
+                    let hangs = wide * (1. - aside * aside);
+                    enters(aside * wide, hangs, kg, &|_| kg * WATER_KG_M3 / FRESH_KG_M3);
+                }
+            }
+        }
+        // A rod that is thicker at its foot turns with a fifth of its mass at the top.
+        let turns = 0.2 * CROWN * self.stem_kg() * self.height * self.height;
+        self.rate *= turns / (turns + taken);
+    }
+}
+/// A stem that wind bends.
+#[derive(Clone, Copy)]
+pub struct Beam {
+    /// Of its swing, 1/s.
+    pace: f64,
+    /// Push per moving mass and square of the wind, 1/m.
+    catches: f64,
+    /// Farthest that the top may be from upright, m.
+    most: f64,
+}
+impl Beam {
+    /// Let `wind` at the crown bend it for `seconds`. `bend` is how far the top is from
+    /// upright, m, and its speed. Steps of any length stay stable.
+    pub fn sway(&self, bend: &mut [f64; 4], wind: [f64; 2], seconds: f64) {
+        let part = MIDDLE * MIDDLE;
+        let met = [wind[0] - part * bend[2], wind[1] - part * bend[3]];
+        let speed = (met[0] * met[0] + met[1] * met[1]).sqrt();
+        let push = self.catches * speed / (1. + speed / FOLDS_MPS);
+        // The middle of the step, solved for its speed.
+        let half = 0.5 * seconds;
+        let spring = self.pace * self.pace;
+        let damp = 2. * DAMPS * self.pace + push * part;
+        let under = 1. / (1. + half * damp + half * half * spring);
+        for k in 0..2 {
+            let (at, was) = (bend[k], bend[k + 2]);
+            let mid = (was + half * (push * wind[k] - spring * at)) * under;
+            bend[k] = at + seconds * mid;
+            bend[k + 2] = 2. * mid - was;
+        }
+        let far = bend[0] * bend[0] + bend[1] * bend[1];
+        if far > self.most * self.most {
+            let share = self.most / far.sqrt();
+            *bend = [bend[0] * share, bend[1] * share, 0., 0.];
+        }
+    }
+}
+/// How far the tip of a limb bends in a wind, as a share of its length, along x and z.
+pub fn limb(wind: [f64; 2]) -> [f64; 2] {
+    let speed = (wind[0] * wind[0] + wind[1] * wind[1]).sqrt();
+    wind.map(|v| LIMB * speed * v / (1. + speed / FOLDS_MPS))
+}
+/// How far a blade of grass leans in the wind 4 m above it, as the sine of its angle, along x and z.
+pub fn blade(wind: [f64; 2]) -> [f64; 2] {
+    let speed = (wind[0] * wind[0] + wind[1] * wind[1]).sqrt();
+    let bends = BLADE * speed * speed;
+    let lean = BLADE * speed / (1. + bends * bends).sqrt();
+    wind.map(|v| v * lean)
 }
 
 #[cfg(test)]
@@ -174,15 +336,25 @@ mod tests {
             tree.stem_kg(),
             tree.plate()
         );
-        tree.check(|_, _| 0., [0.; 3], 9.81);
+        tree.check(|_, _| 0., [0.; 3], [0.; 2], 9.81);
         assert!(tree.holds);
         // A little of its ground gone changes nothing.
-        tree.check(|x, _| if x > 1.2 { -2. } else { 0. }, [0.; 3], 9.81);
+        tree.check(
+            |x, _| if x > 1.2 { -2. } else { 0. },
+            [0.; 3],
+            [0.; 2],
+            9.81,
+        );
         assert!(tree.holds);
         // A flood at the stem of a tree on whole ground does not fell it.
-        tree.check(|_, _| 0., [1.5, 2.5, 0.], 9.81);
+        tree.check(|_, _| 0., [1.5, 2.5, 0.], [0.; 2], 9.81);
         assert!(tree.holds);
-        tree.check(|x, _| if x > -0.9 { -2. } else { 0. }, [0.; 3], 9.81);
+        tree.check(
+            |x, _| if x > -0.9 { -2. } else { 0. },
+            [0.; 3],
+            [0.; 2],
+            9.81,
+        );
         assert!(!tree.holds && tree.way[0] > 0.9);
         let mut seconds = 0.;
         while tree.fall(|_, _| -0.5, 9.81, 0.1) {
@@ -191,6 +363,91 @@ mod tests {
         println!("down after {seconds:.1} s, lean {:?}", tree.lean);
         assert!((2.0..8.).contains(&seconds));
         assert!(tree.lean[0] > 0.99);
+    }
+
+    #[test]
+    fn a_stem_sways_at_the_pace_of_its_beam_and_comes_to_rest_where_the_wind_holds_it() {
+        let tree = Tree::standing([0., 0.], 0., 24.);
+        let mut bend = [0.5, 0., 0., 0.];
+        let (mut turns, mut before) = (0, bend[0]);
+        for _ in 0..1000 {
+            tree.beam().sway(&mut bend, [0.; 2], 0.1);
+            turns += usize::from(before > 0. && bend[0] <= 0.);
+            before = bend[0];
+        }
+        let hz = turns as f64 / 100.;
+        println!("{hz} Hz, {:.4} m left", bend[0]);
+        // 3.516/(2 pi) d/(4 h²) sqrt(E/rho) of a uniform cantilever.
+        let beam = 0.1399 * 0.4 / (24. * 24.) * (9.5e9_f64 / 900.).sqrt();
+        assert!((hz / beam - 1.).abs() < 0.05, "{beam}");
+        assert!(bend[0].abs() < 0.005);
+        for speed in [2., 6., 15.] {
+            let mut bend = [0.; 4];
+            for _ in 0..3000 {
+                tree.beam().sway(&mut bend, [speed, 0.], 0.1);
+            }
+            let force = tree.catches(speed) * speed * speed * MIDDLE * MIDDLE;
+            let pace = std::f64::consts::TAU * beam;
+            let held = force / (MOVES * tree.stem_kg() * pace * pace);
+            println!("{speed} m/s bends it {:.2} m", bend[0]);
+            assert!((bend[0] / held - 1.).abs() < 0.01 && bend[1] == 0.);
+        }
+        // A sapling is stiff for a step of 0.1 s and still keeps its head.
+        let young = Tree::standing([0., 0.], 0., 1.5);
+        let mut bend = [0.; 4];
+        for k in 0..2000 {
+            young
+                .beam()
+                .sway(&mut bend, [f64::from(k % 7) * 3., -4.], 0.1);
+            assert!(bend[0].abs() <= 0.45 && bend[1].abs() <= 0.45);
+        }
+    }
+
+    #[test]
+    fn wind_fells_a_tree_only_in_a_storm() {
+        let holds = |speed: f64| {
+            let mut tree = Tree::standing([0., 0.], 0., 24.);
+            let mut bend = [0.; 4];
+            for _ in 0..600 {
+                tree.beam().sway(&mut bend, [0., speed], 0.1);
+            }
+            let strain = tree.strain(&bend, [0., speed], 9.81);
+            tree.check(|_, _| 0., [0.; 3], strain, 9.81);
+            (tree.holds, tree.way)
+        };
+        assert!(holds(12.).0);
+        let least = (12..60).find(|&v| !holds(f64::from(v)).0).unwrap();
+        println!("falls at {least} m/s at the crown");
+        assert!((18..40).contains(&least) && holds(f64::from(least)).1[1] > 0.99);
+    }
+
+    #[test]
+    fn a_stem_that_falls_into_water_gives_it_momentum_once() {
+        let mut tree = Tree::standing([0., 0.], 1., 20.);
+        tree.fell([1., 0.]);
+        let river = |x: f64, _: f64| (4. ..14.).contains(&x).then_some([0., 0.8]);
+        let (mut hits, mut fastest) = (Vec::new(), 0_f64);
+        loop {
+            let from = (tree.lean, tree.rate);
+            if !tree.fall(
+                |x, _| if (4. ..14.).contains(&x) { -0.8 } else { 0. },
+                9.81,
+                0.1,
+            ) {
+                break;
+            }
+            tree.strike(from, 0.5, river, |at, speed, kg| {
+                hits.push(at[0]);
+                fastest = fastest.max(speed);
+                assert!(speed >= 0. && kg > 0.);
+            });
+        }
+        println!("{} parts, up to {fastest:.1} m/s", hits.len());
+        // Limbs weigh about as much as the water they drive aside.
+        assert!(hits.len() > 5 && (3. ..14.).contains(&fastest));
+        // No part goes in twice: at most three sides of limbs and the stem at a place.
+        let most = |x: f64| hits.iter().filter(|h| (**h - x).abs() < 0.24).count();
+        assert!(hits.iter().all(|x| most(*x) <= 4));
     }
 
     #[test]

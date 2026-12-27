@@ -13,10 +13,10 @@ const twigs = [
 	[14, 22, 496, 548, 242],
 ] as const;
 const [wide, high] = [1624, 1644];
-/** Trees with limbs at once, and the distances at which they begin and are whole, m. */
+/** Trees with limbs at once, and the farthest one, m. From above the wood few trees
+ * are near, so they reach further there for the same work. */
 const MOST = 26,
-	FAR = 17,
-	WHOLE = 15;
+	FAR = 40;
 
 const [side, at, way, up] = Array.from({ length: 4 }, () => new T.Vector3());
 
@@ -32,7 +32,7 @@ function limb(rand: () => number) {
 		normal.push(...n.toArray());
 		uv.push(u, v);
 		// Needles deep in the crown get less sky.
-		const lit = 0.5 + 0.5 * T.MathUtils.smoothstep(p.x, 0.08, 0.75);
+		const lit = 0.22 + 0.78 * T.MathUtils.smoothstep(p.x, 0.1, 0.95);
 		color.push(lit, lit, lit);
 		return position.length / 3 - 1;
 	};
@@ -230,7 +230,7 @@ vec2 px=leaf*vec2(${wide}.,${high}.);float mip=max(0.,.5*log2(max(dot(dFdx(px),d
 float cover=pack.b*(1.+.3*mip);
 diffuseColor.a=clamp((cover-.45)/max(fwidth(cover),.15)+.5,0.,1.);
 if(diffuseColor.a<.15)discard;
-diffuseColor.rgb*=texture2D(twigC,leaf).rgb*vec3(2.,1.9,1.6);}`,
+diffuseColor.rgb*=texture2D(twigC,leaf).rgb*vec3(1.25,1.3,.9);}`,
 			],
 			[
 				"normal_fragment_begin",
@@ -304,12 +304,14 @@ if(!wood)reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*(.04+.
 					return [at.addScaledVector(stem, -t).length(), i] as const;
 				})
 				.filter(([far]) => far < FAR)
-				.sort((a, b) => a[0] - b[0])
-				.slice(0, MOST);
+				.sort((a, b) => a[0] - b[0]);
+			// The first tree without limbs sets where they end, so none appears at once.
+			const end = list[MOST]?.[0] ?? FAR;
+			list.length = Math.min(list.length, MOST);
 			for (const { mesh } of kinds) mesh.count = 0;
 			for (const [far, i] of list) {
 				const { foot, stem, tall, width } = trees[i]!;
-				const shown = 1 - T.MathUtils.smoothstep(far, WHOLE, FAR);
+				const shown = 1 - T.MathUtils.smoothstep(far, 0.85 * end, end);
 				shares[i] = shown;
 				// The same tree always grows the same limbs.
 				let seed = 7919 * (i + 1);

@@ -259,3 +259,14 @@ the grass over. Give each file sent for review its own name.
 - Build main in a second worktree and run the same script on both before calling a failure ours.
 - Measure `scrollWidth` at 390 px after adding or renaming a reading. Four long labels pushed the
   forest page 7 px too wide on a phone and nobody saw it.
+
+## 2026-12-26 · Half of every far tree was black
+
+- A flat tree turns to the camera and, in the shadow map, to the sun. The two cut each other along the
+  stem, so the half behind the cut was in shade with a ruler-straight edge. Look up the shadow from the
+  sunny side of the crown (`shadowmap_vertex` in `flora.ts`) and let round normals shade the rest.
+- Placing more things in the middle of `woodland.ts` moved everything placed after them, as all share
+  one row of random numbers. Add new things last, or the view that was accepted changes.
+- `flora.ts` also draws the trees of the valley. Compare both pages before and after.
+- The page lowered its sharpness when a frame was late, and fast time made frames late through the
+  laws. The picture then stayed blurred. Adapt only on what the adaptation can change.

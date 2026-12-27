@@ -501,9 +501,11 @@ take(pebblesC,pebblesD,p/1.6,stony,c,d,total);
 take(dirtC,dirtD,p/2.3,bare_,c,d,total);
 c/=max(total,1e-5);landD=d/max(total,1e-5);
 // Needles redden the litter. The stones of the bed carry a brown skin.
-c*=mix(vec3(1.),vec3(.62,.47,.36)*mix(.75,1.3,fine),(1.-mossy)*(1.-stony));c*=mix(vec3(1.),vec3(.36,.47,.25),mossy);
+c*=mix(vec3(1.),vec3(.62,.47,.36)*mix(.75,1.3,fine),(1.-mossy)*(1.-stony));c*=mix(vec3(1.),vec3(.27,.4,.16),mossy);
 c*=mix(vec3(1.),vec3(.66,.56,.45),stony);
 c*=mix(.72,1.12,mottles(p*.21+5.));
+// Seen from afar, herbs and hummocks too small to draw leave dark gaps.
+c*=mix(1.,mix(.5,1.25,smoothstep(.28,.72,.6*mottles(p*1.7)+.4*fine)),(1.-stony)*smoothstep(9.,35.,length(vViewPosition)));
 damp=max(smoothstep(.62,.97,land.w),smoothstep(.16,.0,at.y-brim-.05*fine));
 c*=mix(1.,.42,damp);
 diffuseColor.rgb=c;`,
@@ -851,13 +853,13 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		const z = rand() * long;
 		return [along(middle, z) + (rand() < 0.5 ? -1 : 1) * far, z] as const;
 	};
-	for (let i = 0; i < 5200; i++) {
-		const [x, z] = beside(4 + 34 * rand() ** 1.6);
+	const fern = (x: number, z: number) => {
 		// Ferns stand in groups on damp ground.
-		if (above(x, z) < 0.45) continue;
-		if (noise.noise(x * 0.16, z * 0.16, 31) < 0.02 + 0.3 * rand()) continue;
+		if (above(x, z) < 0.45) return;
+		if (noise.noise(x * 0.16, z * 0.16, 31) < 0.02 + 0.3 * rand()) return;
 		lay("fern", x, z, 0.8 + 0.8 * rand(), 0.02);
-	}
+	};
+	for (let i = 0; i < 5200; i++) fern(...beside(4 + 34 * rand() ** 1.6));
 	for (let i = 0; i < 46; i++)
 		lay(
 			i % 2 ? "log" : "snag",
@@ -985,7 +987,8 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			height,
 			rand,
 		);
-		sunk(pictures.mesh.material);
+		// Under a closed roof needles are darker than those of the open valley.
+		sunk(pictures.mesh.material).color.setRGB(0.61, 0.69, 0.47);
 		scene.add(pictures.mesh);
 		stems = trunks.build();
 		plant(1, () => true);
@@ -1169,6 +1172,8 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		sunlit: uniforms.sunlit as T.IUniform<number>,
 	});
 	scene.add(spray.mesh);
+	// More ferns in the wood behind. They come last, so all else keeps its place.
+	for (let i = 0; i < 6000; i++) fern(rand() * wide, rand() * long);
 	const target = new T.Vector3();
 	/** Soil comes and goes by less than this all along the river. */
 	const SHIFT_M = 5e-3;

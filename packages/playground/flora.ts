@@ -110,7 +110,18 @@ cover*=step(abs(side),.5);`;
 		}),
 		"conifer",
 		uniforms,
-		turned,
+		[
+			...turned,
+			[
+				// The picture that the sun sees cuts this one along the stem and would leave
+				// half of it black. Look for shadows from the sunny side of the crown.
+				"shadowmap_vertex",
+				`#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+worldPosition.xyz-=normalize(vec3(directionalShadowMatrix[0][0][2],directionalShadowMatrix[0][1][2],directionalShadowMatrix[0][2][2]))*size_.x*.5;
+#endif
+@`,
+			],
+		],
 		[
 			["common", pars],
 			[
@@ -120,8 +131,8 @@ cover*=step(abs(side),.5);`;
 					cut +
 					`
 // A blurred outline tells how deep a needle lies in the crown and in the wood.
-float deep=smoothstep(.25,.95,textureLod(outline,leaf,5.5).b),low=1.-smoothstep(1.,9.,rise);
-diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.42,max(deep,.75*low));diffuseColor.rgb*=mix(vec3(1.),vec3(.8,.72,.5),lies);diffuseColor.a=cover;`,
+float deep=smoothstep(.25,.95,.6*textureLod(outline,leaf,5.5).b+.4*textureLod(outline,leaf,3.).b),low=1.-smoothstep(1.,9.,rise);
+diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.25,max(deep,.75*low));diffuseColor.rgb*=mix(vec3(1.),vec3(.8,.72,.5),lies);diffuseColor.a=cover;`,
 			],
 			[
 				// Far away the filtered outline tells the share of the pixel it covers.
@@ -134,6 +145,8 @@ diffuseColor.rgb*=texture2D(crown,leaf).rgb*vec3(.72,.8,.78)*mix(1.45,.42,max(de
 vec3 bent=cross(axis,face)*m.x+axis*m.y+face*sqrt(max(.04,1.-dot(m,m)));
 // The pictures of a tree that lies share the light of one round crown.
 bent=mix(bent,cross(axis,face)*(spot.x-.5)*3.+axis*m.y*.4+vec3(0.,.5,0.),lies);
+// A crown is round, whatever its picture says.
+bent+=(1.-lies)*(cross(axis,face)*side*2.6+axis*.35);
 normal=normalize((viewMatrix*vec4(normalize(bent),0.)).xyz);`,
 			],
 			[

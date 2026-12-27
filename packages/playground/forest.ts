@@ -231,7 +231,10 @@ canvas.addEventListener("pointerup", (e) => {
 		.normalize();
 	const met = land.touch(camera.position, way);
 	if (met?.kind === "stone") push(met.stone);
-	else if (met?.kind === "tree") act("fell", met.x, met.z, way.x || 1, way.z);
+	else if (met?.kind === "wood") {
+		const to = way.clone().setY(0).normalize().multiplyScalar(SHOVE);
+		act("push", met.x, met.z, to.x, to.z);
+	} else if (met?.kind === "tree") act("fell", met.x, met.z, way.x || 1, way.z);
 	else if (met?.kind === "water") act("toss", met.x, met.z, ...THROWN);
 	else if (met) act("dig", met.x, met.z, ...SPADE);
 	if (met) land.take(forest, true, met.kind === "ground");

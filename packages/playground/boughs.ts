@@ -191,6 +191,7 @@ transformed+=inside(instanceMatrix,off_);`,
 			{ length: 7 },
 			() => new T.Vector3(),
 		);
+	const over = new T.Quaternion();
 	const scans = (tree: Tree) => {
 		const { tall, young } = species[tree.species];
 		return plan.trees.filter(
@@ -203,8 +204,10 @@ transformed+=inside(instanceMatrix,off_);`,
 		const scan = list[i % list.length]!;
 		const { stem, foot } = tree;
 		const spin = 2.39996 * i;
-		east.set(Math.cos(spin), 0, Math.sin(spin));
-		east.addScaledVector(stem, -east.dot(stem)).normalize();
+		// Leant over the shortest way, so no way to lie flattens a tree.
+		east
+			.set(Math.cos(spin), 0, Math.sin(spin))
+			.applyQuaternion(over.setFromUnitVectors(T.Object3D.DEFAULT_UP, stem));
 		south.crossVectors(east, stem);
 		const size = tree.tall / scan.tall;
 		turn

@@ -324,11 +324,11 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 			nears.needsUpdate = true;
 		},
 		/** Put the foot of a tree of this length at a height and its stem along a way. */
-		stand(i: number, foot: number, tall: number, along: T.Vector3) {
+		stand(i: number, foot: T.Vector3, tall: number, along: T.Vector3) {
 			const to = mesh.instanceMatrix.array;
 			const at = slot[i]!;
 			to[16 * at + 5] = tall;
-			to[16 * at + 13] = foot;
+			foot.toArray(to, 16 * at + 12);
 			const leans = along.y < 0.985;
 			stems.set([...along.toArray(), leans ? 0.4 : 0], 4 * at);
 			if (leans && !lying.has(i) && lying.size < MOST) {

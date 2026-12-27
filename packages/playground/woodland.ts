@@ -694,6 +694,13 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		crowds.push(made);
 		return made;
 	};
+	/** The same for what the forest moves, so the ground does not carry it along. */
+	const stray: typeof herd = (geometry, material) => {
+		const made = crowd(scene, geometry, material, 14, 90);
+		strays.push(made);
+		return made;
+	};
+	const strays: typeof crowds = [];
 	const kinds = rocks.children.map((o) => {
 		const { geometry, material } = o as T.Mesh;
 		geometry.computeBoundingBox();
@@ -762,22 +769,48 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		wasAt = new T.Vector3(),
 		turned = new T.Quaternion();
 	settle(1, true);
-	/** Broken water starts at a stone and drifts a few widths down. */
-	const wakes = () => {
-		stir.fill(0);
-		for (let i = 0; i < lies.length; i += 9) {
-			const [x, , z, r] = lies.subarray(i, i + 4);
-			if (r < 0.2) continue;
-			for (let k = 0; k < 6; k++) {
-				const at =
-					Math.floor((z + k * r * 0.7) / cellM) * columns +
-					Math.floor(x / cellM);
-				if (at < n) stir[at] = Math.max(stir[at], 1 - k / 6);
-			}
+	/** Of each log: middle, way to its thin end, length and width. */
+	let logs = read("wood"),
+		were = logs;
+	const timber: {
+		set: ReturnType<typeof crowd>;
+		at: number;
+		size: T.Vector3;
+		slim: boolean;
+	}[] = [];
+	const pose = new T.Matrix4();
+	/** Put logs and branches where they are at this `part` of the last tick. */
+	const drift = (part: number, all = false) => {
+		let moved = false;
+		if (!all && logs === were) return moved;
+		for (const [i, { set, at, size, slim }] of timber.entries()) {
+			const k = 8 * i;
+			if (!all && [0, 1, 2, 3, 4, 5].every((j) => logs[k + j] === were[k + j]))
+				continue;
+			const [long, wide] = [logs[k + 6], logs[k + 7]];
+			const way = new T.Vector3()
+				.fromArray(were, k + 3)
+				.lerp(near.fromArray(logs, k + 3), part)
+				.normalize();
+			const up = new T.Vector3(0, 1, 0).addScaledVector(way, -way.y);
+			if (up.lengthSq() < 1e-4) up.set(1, 0, 0);
+			up.normalize();
+			near.crossVectors(way, up);
+			// The scan of a bare log is as thick as the log. Others have stubs and twigs.
+			const thick = slim ? wide / size.y : long / size.x;
+			dummy.position
+				.fromArray(were, k)
+				.lerp(wasAt.fromArray(logs, k), part)
+				.addScaledVector(up, -0.5 * wide - (slim ? 0 : 0.1 * thick * size.y));
+			moved ||= dummy.position.distanceTo(sorted) < 60;
+			pose
+				.makeBasis(way, up, near)
+				.scale(wasAt.set(long / size.x, thick, thick))
+				.setPosition(dummy.position);
+			for (const [j, v] of pose.elements.entries()) set.places[at + j] = v;
 		}
+		return moved;
 	};
-	wakes();
-
 	// Cobbles in lengths of the river, so only the near ones are drawn.
 	const cobble = damp(
 		new T.MeshStandardMaterial({
@@ -906,7 +939,11 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 						),
 					);
 					part.updateMatrix();
-					part.geometry.applyMatrix4(part.matrix).computeBoundingBox();
+					part.geometry.applyMatrix4(part.matrix);
+					const loose = ["log", "snag", "branch"].includes(name);
+					// The scans of branches lie along z.
+					if (name === "branch") part.geometry.rotateY(Math.PI / 2);
+					part.geometry.computeBoundingBox();
 					const { min, max } = part.geometry.boundingBox!;
 					// Each part stands on its own foot.
 					part.geometry.translate(
@@ -916,7 +953,8 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 					);
 					return {
 						reach: Math.max(max.x - min.x, max.z - min.z),
-						set: herd(
+						size: max.clone().sub(min),
+						set: (loose ? stray : herd)(
 							part.geometry,
 							skin(material as T.Material, name, plants[name] ? 0 : 0.7),
 							// Small herbs are lost in the grass before large ferns are.
@@ -1014,17 +1052,21 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		() => 1.2 + 2 * rand(),
 		(_high, spot) => 0.3 + 2 * spot,
 	);
-	for (let i = 0; i < 46; i++)
-		lay(
-			i % 2 ? "log" : "snag",
-			...beside(1 + 26 * rand()),
-			0.8 + 0.7 * rand(),
-			0.06,
-		);
 	for (let i = 0; i < 60; i++)
 		lay("stump", ...beside(6 + 30 * rand()), 0.7 + 0.6 * rand(), 0.12);
-	for (let i = 0; i < 420; i++)
-		lay("branch", ...beside(2 + 24 * rand()), 0.5 + 0.9 * rand(), 0.01);
+	// Logs and branches are bodies of the forest. Each gets a scan with its length along x.
+	timber.push(
+		...Array.from({ length: logs.length / 8 }, (_, i) => {
+			const name =
+				logs[8 * i + 6] < 2.4 ? "branch" : logs[8 * i + 6] < 4 ? "snag" : "log";
+			const list = props[name];
+			const { set, size } = list[Math.floor(rand() * list.length)];
+			const at = set.places.length;
+			set.add(dummy, 0.7 + 0.45 * rand());
+			return { set, at, size, slim: name === "log" };
+		}),
+	);
+	drift(1, true);
 
 	// Wood: scanned firs as pictures, with a solid trunk where one can walk up to it.
 	/** Of each tree: foot, height, width, lean, way and hold. */
@@ -1039,6 +1081,8 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 	/** Each tree as it stands now, for the limbs of the near ones. */
 	const poses: Tree[] = [];
 	const spin: number[] = [];
+	/** A tree near by moved, so its branches are out of place. */
+	let stirred = false;
 	const upright = new T.Vector3(0, 1, 0);
 	/** Put the trees that `which` names where they are at a `part` of the last tick. */
 	const plant = (part: number, which: (k: number) => boolean) => {
@@ -1046,21 +1090,31 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			if (!which(k)) continue;
 			const mix = (j: number) =>
 				T.MathUtils.lerp(stood[k + j], grown[k + j], part);
-			const [x, z, tall, width] = [0, 2, 3, 4].map((j) => grown[k + j]);
-			near
-				.set(mix(5) * grown[k + 7], mix(6), mix(5) * grown[k + 8])
-				.normalize();
-			const foot = grown[k + 9] ? height(x, z) - 0.1 : mix(1);
+			const [x, z, tall, width] = [mix(0), mix(2), grown[k + 3], grown[k + 4]];
+			// The way of a stem that nearly stands may turn round between two ticks.
+			const lean = (j: number) =>
+				T.MathUtils.lerp(
+					stood[k + 5] * stood[k + j],
+					grown[k + 5] * grown[k + j],
+					part,
+				);
+			near.set(lean(7), mix(6), lean(8)).normalize();
+			const foot = new T.Vector3(
+				x,
+				grown[k + 9] ? height(x, z) - 0.1 : mix(1),
+				z,
+			);
 			const [sheet, cell] = whose[i];
 			sheets[sheet].pictures.stand(cell, foot, tall, near);
 			poses[i] = {
-				foot: new T.Vector3(x, foot, z),
+				foot,
 				stem: near.clone(),
 				tall,
 				width,
 				species: sorts[i],
 			};
-			dummy.position.set(x, foot, z);
+			stirred ||= foot.distanceTo(sorted) < 80;
+			dummy.position.copy(foot);
 			dummy.quaternion
 				.setFromUnitVectors(upright, near)
 				.multiply(turned.setFromAxisAngle(upright, spin[i]));
@@ -1073,7 +1127,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		stems.instanceMatrix.needsUpdate = true;
 	};
 	const falls = (k: number) =>
-		grown[k + 5] !== stood[k + 5] || grown[k + 1] !== stood[k + 1];
+		[0, 1, 2, 5, 7].some((j) => grown[k + j] !== stood[k + j]);
 	{
 		const spots: Spot[] = [];
 		const grid = new Map<string, [number, number][]>();
@@ -1342,7 +1396,11 @@ vec3 ray=reflect(-view,normalize(vec3(-t.x,1.,-t.y)));ray.y=max(ray.y,.01);
 vec4 to=textureMatrix*vec4(worldPosition.xyz+ray*far,1.);
 // Rays that leave the picture get the blurred light of its border.
 vec2 q=to.xy/max(to.w,.01),c=clamp(q,.02,.98);
-seen+=w*min(textureLod(mirrorSampler,c,min(6.,soft+24.*length(q-c))).rgb,vec3(6.));sum+=w;}
+vec3 got=textureLod(mirrorSampler,c,min(6.,soft+24.*length(q-c))).rgb;
+// One broken texel at the outline of a tree would blacken a whole block of the
+// blurred copies, so look at the sharp one there.
+if(!(min(got.r,min(got.g,got.b))>=0.))got=textureLod(mirrorSampler,c,0.).rgb;
+seen+=w*clamp(got,0.,6.);sum+=w;}
 seen/=sum;
 // The mirror cannot see under the edge of a bank this near: wet stones, dark.
 seen=mix(vec3(.045,.04,.032)*(.5+.5*sunlit),seen,smoothstep(1.,5.,far));
@@ -1463,11 +1521,31 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				? null
 				: { stone: lies.slice(found, found + 9), far: best };
 		},
-		/** What a line meets first: a stone, a standing tree, the water or the ground. */
+		/** What a line meets first: a stone, wood that lies, a standing tree, the water or the ground. */
 		touch(from: T.Vector3, along: T.Vector3) {
 			const hit = this.pick(from, along);
 			let far = hit?.far ?? 90,
-				tree = -1;
+				tree = -1,
+				log: T.Vector3 | undefined;
+			const ray = new T.Ray(from, along);
+			const lying = (one: T.Vector3, other: T.Vector3, wide: number) => {
+				const [on, at] = [new T.Vector3(), new T.Vector3()];
+				const off = Math.sqrt(ray.distanceSqToSegment(one, other, on, at));
+				const ahead = on.distanceTo(from);
+				if (ahead > far || off > Math.max(0.6 * wide, 0.008 * ahead)) return;
+				far = ahead;
+				log = at;
+			};
+			for (let k = 0; k < logs.length; k += 8) {
+				const [middle, way] = [0, 3].map((j) =>
+					new T.Vector3().fromArray(logs, k + j),
+				);
+				way.multiplyScalar(0.5 * logs[k + 6]);
+				lying(middle.clone().sub(way), middle.add(way), logs[k + 7]);
+			}
+			for (const [i, { foot, stem, tall, width }] of poses.entries())
+				if (!grown[10 * i + 9])
+					lying(foot, stem.clone().multiplyScalar(tall).add(foot), width);
 			for (const [i, { foot, stem, tall, width }] of poses.entries()) {
 				if (!grown[10 * i + 9]) continue;
 				near.subVectors(foot, from);
@@ -1492,6 +1570,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				if (y > Math.max(height(x, z), wet)) continue;
 				return { kind: wet > height(x, z) ? "water" : "ground", x, z } as const;
 			}
+			if (log && tree < 0) return { kind: "wood", x: log.x, z: log.z } as const;
 			if (tree >= 0) {
 				const { x, z } = poses[tree].foot;
 				return { kind: "tree", x, z } as const;
@@ -1543,6 +1622,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				if (lain.length !== lies.length) lain = lies;
 				rolls = true;
 			}
+			were = logs;
+			if (dug || forest.read("woodMoving")) logs = forest.field("wood")!;
+			if (dug) were = logs;
+			if (dug) drift(1, true);
 			const upright = forest.read("treesStanding")!;
 			if (dug || forest.read("treesFalling") || upright !== standing) {
 				// Once more after the last one came to lie.
@@ -1558,6 +1641,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			}
 			if (dug) stood = grown;
 			const flow = forest.field("flow")!;
+			const froth = forest.field("foam")!;
 			// The ground follows at most twice a second, and without stones under way
 			// only every two seconds of the forest.
 			const now = forest.read("time")!;
@@ -1565,7 +1649,8 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				stale = 0;
 				rolls = false;
 				laid = now;
-				wakes();
+				for (let i = 0; i < n; i++)
+					stir[i] = Math.min(1, 2 * froth[2 * i + 1]!);
 				bed = forest.field("ground")!;
 				if (bed.some((v, i) => Math.abs(v - drawn[i]!) > 0.02)) {
 					follow(drawn);
@@ -1591,15 +1676,10 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			const broken = forest.field("spray")!;
 			if (now < lately) {
 				spray.clear();
-				white.fill(0);
 			}
 			for (let i = 0; i < n; i++) {
 				const [high, air] = [broken[2 * i]!, broken[2 * i + 1]!];
-				// Bubbles rise and burst in a few seconds.
-				white[i] = Math.max(
-					0.95 * white[i]!,
-					255 * Math.min(1, 2 * Math.sqrt(high)),
-				);
+				white[i] = 255 * froth[2 * i]!;
 				if (!high) continue;
 				const [x, z] = [(i % columns) + 0.5, Math.floor(i / columns) + 0.5];
 				near.set(x * cellM, 0, z * cellM);
@@ -1705,6 +1785,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			// Near things are drawn in full, so sort them when the camera has moved.
 			wind.look(part);
 			const moved = settle(part);
+			const drifts = drift(part);
 			if (grown !== stood) plant(part, falls);
 			// Waves pass in a tick. The camera and the mirror follow the mean of a second.
 			const { value: clock } = uniforms.time;
@@ -1713,18 +1794,20 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			for (let r = 0; r < rows; r++) risen[r]! += (tops[r]! - risen[r]!) * soon;
 			// Shadows cost as much as the rest of the picture, so what moves gets
 			// new ones five times a second.
-			due ||= moved || grown !== stood;
+			due ||= moved || drifts || grown !== stood;
 			if (due && Math.abs(clock - drawnAt) > 0.2) key.shadow.needsUpdate = true;
 			const walked = camera.position.distanceTo(sorted) > 0.3;
 			if (walked) sorted.copy(camera.position);
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);
+			if (walked || drifts) for (const set of strays) set.look(sorted);
 			if (walked) for (const set of crowds) set.look(sorted);
 			if (camera.position.distanceTo(ranked) > 6) {
 				ranked.copy(camera.position);
 				for (const { pictures } of sheets) pictures.sort(ranked);
 			}
 			// They fade over metres, so a step of one is soon enough.
-			if (grown !== stood || camera.position.distanceTo(leafed) > 1) {
+			if (stirred || camera.position.distanceTo(leafed) > 1) {
+				stirred = false;
 				leafed.copy(camera.position);
 				const shares = limbs.grow(poses, sorted);
 				for (const { pictures, of } of sheets)

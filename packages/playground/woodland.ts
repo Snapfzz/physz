@@ -1435,6 +1435,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		/** Second of the forest at which the air is looked at again. */
 		aired = 0,
 		standing = grown.length / 10;
+	const river = (z: number) => [along(middle, z), along(risen, z)] as const;
 	return {
 		uniforms,
 		key,
@@ -1458,7 +1459,44 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				best = at;
 				found = i;
 			}
-			return found < 0 ? null : lies.slice(found, found + 9);
+			return found < 0
+				? null
+				: { stone: lies.slice(found, found + 9), far: best };
+		},
+		/** What a line meets first: a stone, a standing tree, the water or the ground. */
+		touch(from: T.Vector3, along: T.Vector3) {
+			const hit = this.pick(from, along);
+			let far = hit?.far ?? 90,
+				tree = -1;
+			for (const [i, { foot, stem, tall, width }] of poses.entries()) {
+				if (!grown[10 * i + 9]) continue;
+				near.subVectors(foot, from);
+				// Where the line passes the stem most closely, seen from above.
+				const flat = along.x ** 2 + along.z ** 2;
+				const at = (near.x * along.x + near.z * along.z) / flat;
+				if (!(at > 0 && at < far)) continue;
+				const up = from.y + at * along.y - foot.y;
+				const off = Math.hypot(
+					near.x + stem.x * up - at * along.x,
+					near.z + stem.z * up - at * along.z,
+				);
+				if (up < 0 || up > tall || off > Math.max(0.6 * width, 0.006 * at))
+					continue;
+				far = at;
+				tree = i;
+			}
+			for (let at = 0.2; at < far; at += 0.05 + 0.01 * at) {
+				const [x, y, z] = near.copy(along).multiplyScalar(at).add(from);
+				if (x < 0 || z < 0 || x > wide || z > long) continue;
+				const wet = river(z)[1];
+				if (y > Math.max(height(x, z), wet)) continue;
+				return { kind: wet > height(x, z) ? "water" : "ground", x, z } as const;
+			}
+			if (tree >= 0) {
+				const { x, z } = poses[tree].foot;
+				return { kind: "tree", x, z } as const;
+			}
+			return hit ? ({ kind: "stone", stone: hit.stone } as const) : null;
 		},
 		/** The stone nearest to a place. */
 		beside(at: T.Vector3) {
@@ -1482,14 +1520,15 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 					best = k;
 			return best < 0 || far(best) > 25 ? null : [grown[best], grown[best + 2]];
 		},
-		river: (z: number) => [along(middle, z), along(risen, z)] as const,
+		river,
 		mist: mist.mesh,
 		/** Warmth of the air under and over the crowns, C. */
 		warmth: mist.warmth,
 		/** How much an eye opens for the light of this moment. */
 		opens: () => Math.min(8, (1.5 / (0.05 + 0.6 * dome + 0.9 * beam)) ** 0.8),
-		/** Take what the forest publishes at this tick. */
-		take(forest: Forest, dug = false) {
+		/** Take what the forest publishes at this tick, which may be again after an act.
+		 * Water falls into a `hole` before it leaps. */
+		take(forest: Forest, dug = false, hole = dug) {
 			lain = lies;
 			if (dug || forest.read("time")! >= aired) {
 				shine(forest, dug ? 1 : 0.25);
@@ -1573,7 +1612,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 					cellM,
 					high,
 					air,
-					now + (dug ? air / 2 : 0),
+					now + (hole ? air / 2 : 0),
 				);
 			}
 			// An act changes the water of this tick, so the one before it stays.

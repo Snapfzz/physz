@@ -772,8 +772,10 @@ export const pages: Page[] = [
 						vapour with the air, and it clears when the sun has warmed the wood.
 					</p>
 					<p>
-						Every stone wider than 16 cm has a weight. Click one to push it, dig
-						under it, or raise the river until the flood rolls it away.
+						Click anything. A stone takes a shove, a tree is cut and falls away
+						from you, the ground gives a spade of soil, and the water takes a
+						stone that you throw. Raise the river until the flood rolls the
+						large stones away.
 					</p>
 					<p>
 						Fast water cuts the banks, and soil that stands too steep slides.
@@ -792,8 +794,8 @@ export const pages: Page[] = [
 				<Part name="Good to know">
 					<List
 						items={[
-							"Ferns, dead wood, pebbles below 16 cm, ripples, foam and the trees outside the square are drawn. The simulation does not know them.",
-							"A falling tree is a stiff rod. It does not break, float or push its neighbours, and wind does not move it.",
+							"Ferns, herbs, bushes, dead wood, pebbles below 16 cm, ripples, foam and the trees outside the square are drawn. The simulation does not know them.",
+							"A falling tree is a stiff rod. It does not break, float or push its neighbours.",
 							"The simulation moves each stone as a ball of its weight. Its drawn shape is a scan and does not change how it rolls.",
 							"The simulation has one depth and one speed per square metre.",
 							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
@@ -801,7 +803,7 @@ export const pages: Page[] = [
 							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
 							"Air moves in blocks of 8 metres. The wisps of mist inside a block are drawn. The sky and its clouds are a photograph.",
 							"The night before the first minute was computed once with the same laws and is stored in the file. How much mist it leaves depends strongly on the size of the blocks and on the damp of the air that day, so it is not a forecast.",
-							"Wind moves the mist and the air between the trees. The trees themselves do not bend.",
+							"Wind bends every stem and fells the ones that it overloads. All trees have the strength of fir, whatever their leaves. How the twigs and the grass flutter around that lean is drawn.",
 						]}
 					/>
 				</Part>

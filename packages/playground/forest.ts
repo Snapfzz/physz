@@ -193,6 +193,10 @@ ui("dig").addEventListener("click", () => {
 });
 /** A strong shove by one person, N s. */
 const SHOVE = 400;
+/** A stone that a hand throws, kg and m/s. */
+const THROWN = [3, 9] as const;
+/** The hole of a spade or two, radius and depth in m. */
+const SPADE = [0.9, 0.3] as const;
 function push(stone: Float32Array | null) {
 	if (!stone) return;
 	const [x, , z, , kg] = stone;
@@ -225,7 +229,12 @@ canvas.addEventListener("pointerup", (e) => {
 		.unproject(camera)
 		.sub(camera.position)
 		.normalize();
-	push(land.pick(camera.position, way));
+	const met = land.touch(camera.position, way);
+	if (met?.kind === "stone") push(met.stone);
+	else if (met?.kind === "tree") act("fell", met.x, met.z, way.x || 1, way.z);
+	else if (met?.kind === "water") act("toss", met.x, met.z, ...THROWN);
+	else if (met) act("dig", met.x, met.z, ...SPADE);
+	if (met) land.take(forest, true, met.kind === "ground");
 });
 function play(on: boolean) {
 	playing = on;

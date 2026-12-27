@@ -1,7 +1,7 @@
 import { Forest } from "@snapfzz/physz/forest.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import description from "../replay/universes/forest-0.1.json";
+import description from "../replay/universes/forest-0.2.json";
 import { develop } from "./film.ts";
 import { step as phase, shown } from "./loading.ts";
 import { gather, woodland } from "./woodland.ts";
@@ -23,13 +23,13 @@ const controls = new OrbitControls(camera, canvas);
 controls.enablePan = false;
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.49;
-const film = develop(renderer, scene, camera, 1.5, controls.target);
 const parts = await gather(renderer);
 await phase("Laying the ground");
 let forest = Forest.open(JSON.stringify(description));
 await phase("Planting");
 const land = woodland(parts, scene, forest);
-land.take(forest);
+const film = develop(renderer, scene, camera, 1.5, controls.target, land.mist);
+land.take(forest, true);
 
 type View = "river" | "valley" | "close";
 /** Metres of river that the moving camera has left behind. */
@@ -71,12 +71,17 @@ const hz = 10;
 let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
 	clock = 0,
 	owed = 0,
-	deck = 0,
+	deck = forest.read("cloud")!,
 	last = performance.now();
 function readings() {
 	const read = (name: string) => forest.read(name)!;
-	const s = Math.round(read("time"));
+	// host input: hours to the seconds of a clock face.
+	const s = Math.round(read("hour") * 3600);
 	say("tick", new Date(s * 1000).toISOString().slice(11, 19));
+	const [under, over] = land.warmth;
+	say("under", `${under.toFixed(1)} °C`);
+	say("over", `${over.toFixed(1)} °C`);
+	say("mist", `${Math.round(read("mist")).toLocaleString("en")} kg`);
 	say("inflow", `${read("inflow").toFixed(1)} m³/s`);
 	say("outflow", `${read("outflow").toFixed(1)} m³/s`);
 	say("ground", `${Math.round(read("groundWater")).toLocaleString("en")} m³`);
@@ -106,8 +111,7 @@ function pass(ticks: number) {
 function paint(seconds: number) {
 	clock += seconds;
 	const rain = ui("rain").valueAsNumber;
-	const cloud = Math.min(1, rain / 8);
-	deck += (cloud - deck) * Math.min(1, seconds * 0.8);
+	deck += (forest.read("cloud")! - deck) * Math.min(1, seconds * 0.8);
 	land.weather(deck, rain);
 	if (view === "river" && playing) {
 		gone += seconds * 0.55;
@@ -128,6 +132,7 @@ function paint(seconds: number) {
 	if (y < least) camera.position.y = least;
 	land.uniforms.time.value = clock;
 	land.look(renderer, camera, controls.target, Math.min(1, owed));
+	renderer.toneMappingExposure = 1.5 * land.opens();
 	film.render(Math.round(clock * 60));
 }
 /** Pixels of the picture per pixel of the page. A slow machine gets fewer. */
@@ -172,6 +177,14 @@ ui("rain").addEventListener("input", () => {
 ui("river").addEventListener("input", () => {
 	act("inflow", ui("river").valueAsNumber);
 	say("feed", ui("river").value);
+});
+/** Wind that the visitor set. */
+let blows: [number, number] | undefined;
+ui("wind").addEventListener("input", () => {
+	const speed = ui("wind").valueAsNumber;
+	blows = [0.55 * speed, 0.835 * speed];
+	act("wind", ...blows);
+	say("gust", ui("wind").value);
 });
 ui("dig").addEventListener("click", () => {
 	const { x, z } = controls.target;
@@ -225,6 +238,7 @@ ui("reset").addEventListener("click", () => {
 	forest = Forest.open(JSON.stringify(description));
 	act("rain", ui("rain").valueAsNumber);
 	act("inflow", ui("river").valueAsNumber);
+	if (blows) act("wind", ...blows);
 	land.take(forest, true);
 	readings();
 	play(playing);

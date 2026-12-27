@@ -15,6 +15,7 @@ import {
 	saplings,
 	turf,
 } from "./flora.ts";
+import { DIMS, mists } from "./mist.ts";
 import { file, model } from "./models.ts";
 import { rainfall } from "./rain.ts";
 import * as scan from "./scans.ts";
@@ -408,7 +409,11 @@ float plain(float z){return slant.x+slant.y*z;}`;
 	scene.add(sky);
 	scene.environment = light.environment;
 	const facing = (v: T.Vector3) => Math.atan2(v.z, v.x);
-	scene.environmentRotation.y = light.turn - (facing(sun) - facing(light.sun));
+	const face = () => {
+		scene.environmentRotation.y =
+			light.turn - (facing(sun) - facing(light.sun));
+	};
+	face();
 	const strength = Math.max(...day.irradiance.toArray());
 	const sunlight = new T.Color(
 		...day.irradiance.clone().divideScalar(strength).toArray(),
@@ -424,6 +429,50 @@ float plain(float z){return slant.x+slant.y*z;}`;
 	// Trees and stones at rest keep their shadows, so these are drawn on a change.
 	key.shadow.autoUpdate = false;
 	scene.add(key, key.target);
+	const mist = mists(forest, uniforms, key, sun, fog.color);
+	/** Beam and light of the sky against those of a clear spring noon. */
+	let beam = 1,
+		dome = 1,
+		/** The same above the mist. */
+		aloft = [1, 1];
+	const breeze = new T.Vector2(),
+		shone = new T.Vector3(),
+		pale = key.color.clone();
+	/** Follow the hour, the light and the mist of the forest. */
+	const shine = (forest: Forest, soon: number) => {
+		const up = forest.read("sunUp")!;
+		if (up > 0.02)
+			sun
+				.set(forest.read("sunEast")!, up, forest.read("sunSouth")!)
+				.normalize();
+		// Shadows as long as the forest have no map to stand in.
+		const [flat, sky] = [forest.read("sunlight")!, forest.read("skylight")!];
+		const low = Math.max(up, 0.1);
+		aloft = [flat / low / 900, (sky + 0.1 * flat) / 155];
+		// Mist turns the beam into light from everywhere and sends some back up.
+		const mean = forest.read("mist")! / (cells[0] * cellM) ** 2;
+		const straight = Math.exp((-DIMS * mean) / low);
+		const passes = 1 / (1 + 20 * mean);
+		beam = aloft[0] * straight;
+		dome = (sky * passes + flat * (0.1 + Math.max(0, passes - straight))) / 155;
+		// Low light has lost its blue on the way through the air.
+		const long = 1 / Math.max(up, 0.06) - 1.25;
+		key.color
+			.copy(pale)
+			.multiply(
+				new T.Color(
+					1,
+					Math.exp(-0.045 * Math.max(0, long)),
+					Math.exp(-0.12 * Math.max(0, long)),
+				),
+			);
+		if (shone.distanceTo(sun) > 0.004) {
+			shone.copy(sun);
+			face();
+			key.shadow.needsUpdate = true;
+		}
+		mist.take(forest, bed, soon, breeze);
+	};
 
 	// Ground
 	const net = rings(4);
@@ -1222,6 +1271,8 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		due = false,
 		drawnAt = -1,
 		seenAt = 0,
+		/** Second of the forest at which the air is looked at again. */
+		aired = 0,
 		standing = grown.length / 10;
 	return {
 		uniforms,
@@ -1271,9 +1322,18 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			return best < 0 || far(best) > 25 ? null : [grown[best], grown[best + 2]];
 		},
 		river: (z: number) => [along(middle, z), along(risen, z)] as const,
+		mist: mist.mesh,
+		/** Warmth of the air under and over the crowns, C. */
+		warmth: mist.warmth,
+		/** How much an eye opens for the light of this moment. */
+		opens: () => Math.min(8, (1.5 / (0.05 + 0.6 * dome + 0.9 * beam)) ** 0.8),
 		/** Take what the forest publishes at this tick. */
 		take(forest: Forest, dug = false) {
 			lain = lies;
+			if (dug || forest.read("time")! >= aired) {
+				shine(forest, dug ? 1 : 0.25);
+				aired = Math.floor(forest.read("time")!) + 1;
+			}
 			uniforms.splashes.value = forest.read("splashes")!;
 			if (dug) key.shadow.needsUpdate = true;
 			if (dug || forest.read("stonesMoving")) {
@@ -1418,12 +1478,13 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		weather(deck: number, mmPerHour: number) {
 			if (mmPerHour !== shown) drops.set(mmPerHour, [1.2, 0, 0.6]);
 			shown = mmPerHour;
-			uniforms.sunlit.value = 1 - deck;
+			uniforms.sunlit.value = Math.min(1, beam);
 			uniforms.rain.value = Math.min(1, mmPerHour / 80);
-			key.intensity = strength * (1 - deck);
+			key.intensity = strength * beam;
+			sky.material.uniforms.gain.value = aloft[1];
 			sky.material.uniforms.veil.value = 0.4 + 0.6 * deck;
-			scene.environmentIntensity = 0.6 + 0.25 * deck;
-			fog.color.copy(clear).lerp(grey, deck);
+			scene.environmentIntensity = 0.6 * dome;
+			fog.color.copy(clear).lerp(grey, deck).multiplyScalar(dome);
 			fog.density = 0.0016 + 0.006 * deck;
 			haze.value.set(fog.color.r, fog.color.g, fog.color.b, fog.density);
 		},
@@ -1434,6 +1495,12 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			subject: T.Vector3,
 			part = 1,
 		) {
+			mist.look(
+				camera,
+				uniforms.time.value - seenAt,
+				breeze,
+				strength * aloft[0],
+			);
 			// Near things are drawn in full, so sort them when the camera has moved.
 			const moved = settle(part);
 			if (grown !== stood) plant(part, falls);

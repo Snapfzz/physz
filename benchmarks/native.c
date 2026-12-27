@@ -56,14 +56,29 @@ static PhysZStatus contact_tick(PhysZHandle pipeline, const struct ContactRow *r
     return status;
 }
 
-/* The script of packages/replay/tests/forest.rs. */
-static void forest(void) {
-    static uint8_t json[8192];
-    FILE *file = fopen("packages/replay/universes/forest-0.1.json", "r");
+static uint32_t text(const char *name, uint8_t *to, uint32_t most) {
+    FILE *file = fopen(name, "r");
     assert(file);
-    uint32_t length = (uint32_t)fread(json, 1, sizeof json, file), need = 0, again = 0;
+    uint32_t length = (uint32_t)fread(to, 1, most, file);
     assert(feof(file) && length > 0);
     fclose(file);
+    return length;
+}
+
+static void same_bits(const uint8_t *state, uint32_t length, const char *fixture) {
+    uint64_t hash = UINT64_C(0xcbf29ce484222325), expected = 0;
+    for (uint32_t i = 0; i < length; i++) hash = (hash ^ state[i]) * UINT64_C(0x100000001b3);
+    FILE *file = fopen(fixture, "r");
+    assert(file && fscanf(file, "%" SCNx64, &expected) == 1);
+    fclose(file);
+    assert(hash == expected);
+}
+
+/* The scripts of packages/replay/tests/forest.rs and climate.rs. */
+static void forest(void) {
+    static uint8_t json[1 << 19];
+    uint32_t length = text("packages/replay/universes/forest-0.1.json", json, sizeof json);
+    uint32_t need = 0, again = 0;
     PhysZHandle id = 0;
     assert(physz_v1_forest_open(json, length - 9, &id) == PHYSZ_PRESET && !id);
     assert(physz_v1_forest_open(json, length, &id) == PHYSZ_OK && id);
@@ -86,17 +101,25 @@ static void forest(void) {
     assert(physz_v1_forest_save(id, NULL, 0, &need) == PHYSZ_SHORT_BUFFER);
     uint8_t *state = malloc(need);
     assert(state && physz_v1_forest_save(id, state, need, &again) == PHYSZ_OK && again == need);
-    uint64_t hash = UINT64_C(0xcbf29ce484222325), expected = 0;
-    for (uint32_t i = 0; i < need; i++) hash = (hash ^ state[i]) * UINT64_C(0x100000001b3);
-    file = fopen("benchmarks/fixtures/forest-v0.1.txt", "r");
-    assert(file && fscanf(file, "%" SCNx64, &expected) == 1);
-    fclose(file);
-    assert(hash == expected);
+    same_bits(state, need, "benchmarks/fixtures/forest-v0.1.txt");
     assert(physz_v1_forest_load(id, state, need - 1) == PHYSZ_PRESET);
     assert(physz_v1_forest_load(id, state, need) == PHYSZ_OK);
     free(state);
     assert(physz_v1_forest_destroy(id) == PHYSZ_OK);
     assert(physz_v1_forest_pass(id, 1) == PHYSZ_INVALID_HANDLE);
+    const double wind[] = {3, -2};
+    length = text("packages/replay/universes/forest-0.2.json", json, sizeof json);
+    assert(physz_v1_forest_open(json, length, &id) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 200) == PHYSZ_OK);
+    assert(physz_v1_forest_act(id, "wind", wind, 2) == PHYSZ_OK);
+    assert(physz_v1_forest_act(id, "rain", &wet, 1) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 200) == PHYSZ_OK);
+    assert(physz_v1_forest_save(id, NULL, 0, &need) == PHYSZ_SHORT_BUFFER);
+    state = malloc(need);
+    assert(state && physz_v1_forest_save(id, state, need, &again) == PHYSZ_OK);
+    same_bits(state, need, "benchmarks/fixtures/forest-v0.2.txt");
+    free(state);
+    assert(physz_v1_forest_destroy(id) == PHYSZ_OK);
     puts("Forest: same bits through C");
 }
 

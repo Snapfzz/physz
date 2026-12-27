@@ -270,3 +270,13 @@ the grass over. Give each file sent for review its own name.
 - `flora.ts` also draws the trees of the valley. Compare both pages before and after.
 - The page lowered its sharpness when a frame was late, and fast time made frames late through the
   laws. The picture then stayed blurred. Adapt only on what the adaptation can change.
+
+## 2026-12-26 · Mist and a sun that moves
+
+- Dense fog was dark because only the direct beam and the sky lit it. Mist turns the beam into light
+  from everywhere. Take that share off the lamp and add it to the light of the surroundings, as
+  `shine` in `woodland.ts` does.
+- Fog at a cell size that was not checked is not a result. The same weather gave mist with 8 m ground
+  and none with 4 m. Try both before writing down that mist forms.
+- Compare means over the hour. Single moments differ by 0.8 °C as eddies pass.
+- Rebuild the SDK after a change of the laws before looking at pages. They carry their own copy.

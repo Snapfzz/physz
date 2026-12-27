@@ -1,6 +1,6 @@
 # The first whole universe: a forest
 
-Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The owner approved this plan the same day. F110 is built. See [what it measured](#what-f110-measured). The rest is a plan.
+Plan for [ADR-011](../adrs/ADR-011-whole-before-rich.md) and [ADR-012](../adrs/ADR-012-two-builds.md). Written 2026-12-24 against 8eeda2d. The owner approved this plan the same day. F110 and F111 are built. See what [F110](#what-f110-measured) and [F111](#what-f111-measured) measured. The rest is a plan.
 
 ## What the code has today
 
@@ -117,6 +117,22 @@ The owner asked on 2026-12-24 that what one sees also has weight and answers, an
 
 - **Draw by view, compute by event.** Copies near the camera are drawn in full and the others from a coarse copy. A frame along the river went from 62 to 11 million triangles. A law never asks where the camera is. Stones and water that are at rest sleep instead.
 - **Below a size things are counted by cell.** Pebbles under 16 cm, needles and leaves are drawn from the state of their square metre.
+
+## What F111 measured
+
+`forest@0.2` opens from [forest-0.2.json](../../packages/replay/universes/forest-0.2.json) and adds sun, shade, air in 8 m cells up to 128 m, vapour, mist, and warmth of ground and leaves. Limits, sources and every result are in the [register](RESEARCH.md#2026-12-26--f111--sun-air-and-local-climate).
+
+| Asked by the step | Result |
+|---|---|
+| Fog from the water that left the ground, and no law for it | Holds. A clear night leaves a layer of about 0.4 g/m³. It clears by half past eight. With no water from ground and leaves there is none |
+| Cooler and damper under the trees than in the clearing | **Too weak.** 0.1 to 0.3 °C and up to 1% damper on a clear afternoon in 8 m air. Studies report about 4 °C near the ground, against open land. In 16 m air the clearing is cooler until noon |
+| Same bits in Rust, WASM and C | One [digest](../../benchmarks/fixtures/forest-v0.2.txt), on Linux x86-64 only |
+| Books of water and warmth | Under 1e-9 of what moved |
+| Cost | 20.5 ms for one second in WASM on this machine, 14.5 ms without the climate. The limit of 20 ms holds in the owner's browser, where it is not measured |
+
+How much mist a night leaves depends sharply on the damp of the afternoon: at 72% almost none, at 75% four times that of 73.5%. The description carries a morning that was computed once with the same laws, so nobody waits through a night.
+
+**The picture.** Sun, its colour, shadows, fog and exposure now follow the forest. Mist is drawn from the published grid. Wisps inside a cell are drawn. The sky and its clouds are still one photograph. With mist a frame in software takes about 40% longer. The owner has not seen it yet.
 
 ## What we measured
 

@@ -172,10 +172,11 @@ export async function photograph(renderer: T.WebGLRenderer, from: Photograph) {
 				photo: { value: photo },
 				window: { value: new T.Vector4(...window) },
 				veil: { value: 0 },
+				gain: { value: 1 },
 			},
 			vertexShader:
 				"varying vec3 ray;void main(){ray=(modelMatrix*vec4(position,0.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(ray+cameraPosition,1.);}",
-			fragmentShader: `uniform sampler2D photo;uniform vec4 window;uniform float veil;varying vec3 ray;void main(){
+			fragmentShader: `uniform sampler2D photo;uniform vec4 window;uniform float veil,gain;varying vec3 ray;void main(){
 vec3 d=normalize(ray);
 float u=atan(d.z,d.x)/6.2831853+${(turn + 0.25).toFixed(4)};
 u=fract(u-window.x)/(window.y-window.x);
@@ -184,7 +185,7 @@ vec3 c=pow(textureLod(photo,vec2(u,1.-clamp(v,.001,.999)),0.).rgb,vec3(2.2));
 c/=max(vec3(.004),1.-c);
 // Rain cloud lowers and greys the photographed sky. Distance goes first.
 c=mix(c,mix(vec3(.3,.34,.38),vec3(.52,.56,.6),smoothstep(-.02,.5,d.y)),veil*mix(.72,.97,smoothstep(.22,.4,d.y)));
-gl_FragColor=vec4(c,1.);
+gl_FragColor=vec4(c*gain,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,

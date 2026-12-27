@@ -660,10 +660,10 @@ export const pages: Page[] = [
 		file: "forest",
 		script: "forest",
 		name: "Forest",
-		note: "Ground, rain and a river from one file",
-		title: "Forest with a river, ground water and rain",
+		note: "A spring morning from one file",
+		title: "Forest with a river, sun, mist and rain",
 		description:
-			"Walk up a forest river that PhysZ solves in your browser. Let it rain, raise the river, dig under a tree or push a stone.",
+			"Walk up a forest river on a misty morning that PhysZ solves in your browser. Let it rain, set the wind, raise the river or push a stone.",
 		canvas: "Forest river",
 		sources: ["forest.ts", "woodland.ts"],
 		header: (
@@ -679,6 +679,9 @@ export const pages: Page[] = [
 						["River in", "inflow", "—"],
 						["River out", "outflow", "—"],
 						["Ground water", "ground", "—"],
+						["Under the trees", "under", "—"],
+						["Above them", "over", "—"],
+						["Mist", "mist", "—"],
 						["Stone", "stone", "—"],
 					]}
 				/>
@@ -737,6 +740,17 @@ export const pages: Page[] = [
 						step={0.1}
 						value={1.8}
 					/>
+					<Dial
+						id="wind"
+						name="Wind above"
+						out="gust"
+						first="1.4"
+						unit="m/s"
+						min={0}
+						max={12}
+						step={0.1}
+						value={1.4}
+					/>
 				</div>
 			</>
 		),
@@ -751,6 +765,11 @@ export const pages: Page[] = [
 					<p>
 						Rain on the hills upstream swells the river within minutes. Set the
 						pace to ten times faster to watch it rise.
+					</p>
+					<p>
+						It opens at half past seven on a clear spring morning. The mist is
+						water that left the ground, the leaves and the river, or came as
+						vapour with the air, and it clears when the sun has warmed the wood.
 					</p>
 					<p>
 						Every stone wider than 16 cm has a weight. Click one to push it, dig
@@ -780,7 +799,9 @@ export const pages: Page[] = [
 							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
 							"The rings of the drops are drawn. The flood is brown where it carries soil. How easily banks give way is set so that a flood changes them within an hour. Most real banks hold longer.",
 							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
-							"The sun does not warm or dry the forest yet.",
+							"Air moves in blocks of 8 metres. The wisps of mist inside a block are drawn. The sky and its clouds are a photograph.",
+							"The night before the first minute was computed once with the same laws and is stored in the file. How much mist it leaves depends strongly on the size of the blocks and on the damp of the air that day, so it is not a forecast.",
+							"Wind moves the mist and the air between the trees. The trees themselves do not bend.",
 						]}
 					/>
 				</Part>

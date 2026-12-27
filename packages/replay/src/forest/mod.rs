@@ -1,7 +1,9 @@
-//! `forest@0.1`: ground, soil, stones, trees, rain and a river. A host opens a description, acts
-//! on it, lets time pass and reads it. It never learns the order of the laws.
+//! `forest@0.1`: ground, soil, stones, trees, rain and a river. `forest@0.2` adds sun, air
+//! and what they take from the ground. A host opens a description, acts on it, lets time pass and reads it. It never learns the order of the laws.
+mod climate;
 mod land;
 
+use climate::{Climate, Setting};
 use land::Shape;
 use physz_core::arrivals::landings;
 use physz_core::banks::{self, Bank, CARRIES_M};
@@ -18,7 +20,7 @@ use wasm_bindgen::prelude::*;
 const SPRAYS_M: f64 = 0.05;
 /// Drops wider than this throw a jet that the eye sees, mm.
 const SPLASH_MM: f64 = 2.;
-const NAME: &str = "forest@0.1";
+const NAMES: [&str; 2] = ["forest@0.1", "forest@0.2"];
 /// One tick moves surface water by a tenth of a second.
 pub const TICK_S: f64 = 0.1;
 /// Soil takes its turn once a minute, row by row, so no tick does it all.
@@ -42,6 +44,7 @@ const ROOTS_PA: f64 = 8000.;
 type Record = Vec<[f64; 2]>;
 
 struct Plan {
+    name: &'static str,
     /// Digest of the description, so that a state finds the forest it belongs to.
     print: u64,
     columns: usize,
@@ -61,6 +64,76 @@ struct Plan {
     inflow: Record,
     /// Catchment above the first row: m³/s of runoff per mm/h, and its lag, s.
     upstream: [f64; 2],
+}
+
+/// The sky and what lives under it, which `forest@0.2` adds.
+fn setting(v: &Value, soil: &Soil, cell_m: f64, cells: [f64; 2]) -> Result<Setting, String> {
+    fields(
+        v,
+        "climate",
+        &[
+            "latitudeDeg",
+            "day",
+            "startHour",
+            "airCellM",
+            "airTopM",
+            "sky",
+            "riverC",
+            "groundC",
+            "leafM2PerM2",
+            "litterSPerM",
+            "stomataMps",
+            "wilting",
+            "morning",
+        ],
+    )?;
+    let set = Setting {
+        latitude: number(v, "latitudeDeg", -66., 66.)?,
+        day: number(v, "day", 1., 365.)?,
+        hour: number(v, "startHour", 0., 24.)?,
+        cell_m: number(v, "airCellM", 2., 32.)?,
+        top_m: number(v, "airTopM", 32., 512.)?,
+        sky: climate::rows(&v["sky"]).ok_or(
+            "InvalidValue at sky: expected rising [second, C, humidity, wind x, wind z, cloud] rows from 0",
+        )?,
+        river_c: number(v, "riverC", 0., 35.)?,
+        ground_c: number(v, "groundC", -20., 45.)?,
+        leaves: number(v, "leafM2PerM2", 0., 20.)?,
+        litter: number(v, "litterSPerM", 0., 1e5)?,
+        stomata: number(v, "stomataMps", 0., 0.1)?,
+        wilting: number(v, "wilting", 0., 0.9 * soil.field)?,
+        morning: match v.get("morning") {
+            Some(text) => Some(
+                text.as_str()
+                    .and_then(climate::words)
+                    .ok_or("InvalidValue at morning: expected Base64")?,
+            ),
+            None => None,
+        },
+    };
+    let per = set.cell_m / cell_m;
+    let layers = set.top_m / set.cell_m;
+    let fits = cells
+        .iter()
+        .all(|c| (c / per).fract() == 0. && c / per >= 4.);
+    if per < 1.
+        || per.fract() != 0.
+        || layers.fract() != 0.
+        || layers < 4.
+        || !fits
+        || cells[0] != cells[1]
+    {
+        return Err(
+            "InvalidValue at airCellM: expected cells that fill a square forest and its air".into(),
+        );
+    }
+    let air = (cells[0] * cells[1] / per / per) as usize;
+    if let Some(words) = &set.morning
+        && words.len() != Climate::words(air, layers as usize)
+    {
+        return Err("InvalidValue at morning: it belongs to other cells".into());
+    }
+    Ok(set)
 }
 
 fn number(v: &Value, key: &str, low: f64, high: f64) -> Result<f64, String> {
@@ -106,7 +179,7 @@ fn record(v: &Value, key: &str, high: f64) -> Result<Record, String> {
 }
 
 impl Plan {
-    fn read(text: &str) -> Result<Self, String> {
+    fn read(text: &str) -> Result<(Self, Option<Setting>), String> {
         if text.len() > 1 << 20 {
             return Err("LimitExceeded at $".into());
         }
@@ -127,10 +200,19 @@ impl Plan {
                 "upstream",
                 "banks",
                 "crownsMm",
+                "climate",
             ],
         )?;
-        if v["universe"] != NAME {
-            return Err(format!("UnsupportedVersion at universe: expected {NAME}"));
+        let [plain, whole] = NAMES;
+        let Some(name) = NAMES.into_iter().find(|n| v["universe"] == *n) else {
+            return Err(format!(
+                "UnsupportedVersion at universe: expected {plain} or {whole}"
+            ));
+        };
+        if (name == whole) != v.get("climate").is_some() {
+            return Err(format!(
+                "InvalidValue at climate: {whole} has one, {plain} has none"
+            ));
         }
         let [columns, rows] = pair(&v, "cells", 16., 600.)?;
         if columns.fract() != 0. || rows.fract() != 0. {
@@ -217,8 +299,13 @@ impl Plan {
             trees: number(land, "trees", 0., 10_000.)? as usize,
             size_m: [columns * cell_m, rows * cell_m],
         };
+        let set = match v.get("climate") {
+            Some(climate) => Some(setting(climate, &soil, cell_m, [columns, rows])?),
+            None => None,
+        };
         let digest = |h: u64, b: u8| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
-        Ok(Self {
+        let plan = Self {
+            name,
             print: v.to_string().bytes().fold(0xcbf2_9ce4_8422_2325, digest),
             columns: columns as usize,
             rows: rows as usize,
@@ -238,7 +325,8 @@ impl Plan {
                 number(above, "areaKm2", 0., 100.)? * number(above, "runoffShare", 0., 1.)? / 3.6,
                 number(above, "lagS", 1., 1e6)?,
             ],
-        })
+        };
+        Ok((plan, set))
     }
 }
 
@@ -281,8 +369,9 @@ pub struct Forest {
     cover: Vec<f64>,
     /// Stems in the river: cell, height of the lower side, width and length there.
     stems: Vec<(usize, [f64; 3])>,
-    /// Water on the crowns, m.
-    wet_crowns: f64,
+    /// Water on the crowns, m. One store, or one under each column of air.
+    wet_crowns: Vec<f64>,
+    climate: Option<Climate>,
     stones: Vec<Stone>,
     tick: u64,
     rain_mm_h: f64,
@@ -316,7 +405,7 @@ pub struct Forest {
     supply: Vec<f64>,
     /// Rain since the last turn of each row, m.
     fallen: Vec<f64>,
-    /// The same under the crowns.
+    /// The same under the crowns, for each store in the row.
     dripped: Vec<f64>,
     /// Speed at which water struck the ground of a hole dug since the last tick, m/s.
     /// Only `spray` reads it, so it is not in a save.
@@ -337,20 +426,21 @@ pub struct Books {
     pub outflow: f64,
     pub seepage: f64,
     begun: f64,
+    warm: f64,
     /// Tick, books and state every `apart` ticks, and every act since the beginning.
-    saves: Vec<(u64, [f64; 4], Vec<u8>)>,
+    saves: Vec<(u64, [f64; 6], Vec<u8>)>,
     apart: u64,
     acts: Vec<(u64, String, Vec<f64>)>,
     /// Digest of the whole state after each tick. The first is that of the beginning.
     pub digests: Vec<u64>,
     /// Seconds on the clock and events of each law of `LAWS`.
-    pub laws: [(f64, u64); 5],
+    pub laws: [(f64, u64); 6],
 }
 
 /// What the debug build times, with the event that it counts: cells that took their
-/// turn, wet cells, stones under way, passes over the banks, trees falling.
+/// turn, wet cells, stones under way, passes over the banks, trees falling, breaths.
 #[cfg(feature = "instruments")]
-pub const LAWS: [&str; 5] = ["ground", "water", "stones", "banks", "trees"];
+pub const LAWS: [&str; 6] = ["ground", "water", "stones", "banks", "trees", "air"];
 
 /// WebAssembly has no clock of its own, so the debug build times nothing there.
 #[cfg(feature = "instruments")]
@@ -359,7 +449,7 @@ fn clock() -> Option<std::time::Instant> {
 }
 
 impl Forest {
-    fn begin(plan: Plan) -> Self {
+    fn begin((plan, set): (Plan, Option<Setting>)) -> Self {
         let Plan {
             columns: w,
             rows,
@@ -386,7 +476,8 @@ impl Forest {
             roots: vec![0.; n],
             cover: vec![0.; n],
             stems: Vec::new(),
-            wet_crowns: 0.,
+            wet_crowns: vec![0.],
+            climate: None,
             lift: vec![0.; n],
             loose: vec![0.; n],
             silt: vec![0.; n],
@@ -435,6 +526,20 @@ impl Forest {
         let on = |x: f64, z: f64| lie(&land, w, dx, x, z)[0];
         forest.stones = forest.plan.shape.stones(on);
         forest.trees = forest.plan.shape.trees(on);
+        forest.climate = set.map(|set| {
+            let land = climate::Land {
+                wide: w,
+                dx,
+                height: &land,
+                gravity: forest.plan.gravity,
+                fall: forest.plan.shape.fall,
+            };
+            Climate::begin(set, &land)
+        });
+        if let Some(c) = &forest.climate {
+            forest.wet_crowns = vec![0.; c.w * c.rows];
+            forest.dripped = vec![0.; c.w * rows];
+        }
         forest.ground = land;
         forest.lay(0..n);
         forest.shade();
@@ -626,8 +731,20 @@ impl Forest {
         // Rain on the crowns that are gone falls to the ground.
         for (i, was) in was.into_iter().enumerate() {
             let less = was - self.cover[i];
-            let r = i / w;
-            self.film[i] += less * (self.wet_crowns + self.dripped[r] - self.fallen[r]);
+            let (crown, strip) = self.over(i);
+            self.film[i] +=
+                less * (self.wet_crowns[crown] + self.dripped[strip] - self.fallen[i / w]);
+        }
+        if let Some(climate) = &mut self.climate {
+            climate.grow(&self.trees, &self.cover);
+        }
+    }
+    /// The store of the crowns over a cell, and that of what dripped from it.
+    fn over(&self, i: usize) -> (usize, usize) {
+        let (r, c) = (i / self.plan.columns, i % self.plan.columns);
+        match &self.climate {
+            Some(a) => (r / a.per * a.w + c / a.per, r * a.w + c / a.per),
+            None => (0, r),
         }
     }
 
@@ -927,12 +1044,34 @@ impl Forest {
         let (w, dx) = (self.plan.columns, self.plan.cell_m);
         let soil = self.plan.soil;
         let open = std::mem::take(&mut self.fallen[r]);
-        let under = std::mem::take(&mut self.dripped[r]);
+        let stores = self.dripped.len() / self.plan.rows;
+        let under = self.dripped[r * stores..(r + 1) * stores].to_vec();
+        self.dripped[r * stores..(r + 1) * stores].fill(0.);
         for i in r * w..r * w + w {
+            let under = under[self.over(i).1 - r * stores];
             let rain = open + (under - open) * self.cover[i];
             let mut column = self.column(i);
             ground::soak(&soil, self.soil[i], &mut column, rain, TURN_S);
             self.put(i, column);
+        }
+        if let Some(mut climate) = self.climate.take() {
+            let mut water: Vec<_> = (r * w..r * w + w).map(|i| self.column(i)).collect();
+            let rows = self.plan.rows;
+            climate.ground(r, &soil, &mut water, |c| {
+                let lean = |a: usize, b: usize, cells: usize| {
+                    (self.ground[b] - self.ground[a]) / (cells.max(1) as f64 * dx)
+                };
+                let (west, east) = (c.saturating_sub(1), (c + 1).min(w - 1));
+                let (north, south) = (r.saturating_sub(1), (r + 1).min(rows - 1));
+                [
+                    lean(r * w + west, r * w + east, east - west),
+                    lean(north * w + c, south * w + c, south - north),
+                ]
+            });
+            for (i, column) in (r * w..).zip(water) {
+                self.put(i, column);
+            }
+            self.climate = Some(climate);
         }
         let side = |f: &Self, i: usize| {
             let (deep, column) = (f.soil[i], f.column(i));
@@ -997,12 +1136,25 @@ impl Forest {
             self.books.rain += rain * dx * dx * (w * rows) as f64;
         }
         // Crowns fill first. What is more than they hold drips off after a while.
-        self.wet_crowns += rain;
-        let drip = (self.wet_crowns - self.plan.crowns_m).max(0.) * (TICK_S / DRIP_S);
-        self.wet_crowns -= drip;
+        let mut drips = std::mem::take(&mut self.wet_crowns);
+        for wet in &mut drips {
+            *wet += rain;
+            let drip = (*wet - self.plan.crowns_m).max(0.) * (TICK_S / DRIP_S);
+            self.wet_crowns.push(*wet - drip);
+            *wet = drip;
+        }
+        if self.tick.is_multiple_of(TURN)
+            && let Some(climate) = &mut self.climate
+        {
+            climate.look(self.tick / TURN);
+            climate.thirst(&self.plan.soil, &self.top);
+        }
+        let stores = self.dripped.len() / rows;
         for r in 0..rows {
             self.fallen[r] += rain;
-            self.dripped[r] += drip;
+            for c in 0..stores {
+                self.dripped[r * stores + c] += drips[self.over(r * w + c * (w / stores)).0];
+            }
             if r as u64 * TURN / rows as u64 == self.tick % TURN {
                 self.turn(r);
                 #[cfg(feature = "instruments")]
@@ -1093,7 +1245,19 @@ impl Forest {
         let from = self.time(3, from, u64::from(self.tick.is_multiple_of(2)));
         self.sway();
         #[cfg(feature = "instruments")]
-        self.time(4, from, self.read("treesFalling").unwrap_or(0.) as u64);
+        let from = self.time(4, from, self.read("treesFalling").unwrap_or(0.) as u64);
+        if self.tick.is_multiple_of(climate::BREATH)
+            && let Some(climate) = &mut self.climate
+        {
+            let (wet, most) = (&mut self.wet_crowns, self.plan.crowns_m);
+            climate.breathe(self.tick, self.rain_mm_h > 0., wet, most);
+        }
+        #[cfg(feature = "instruments")]
+        self.time(
+            5,
+            from,
+            u64::from(self.tick.is_multiple_of(climate::BREATH)),
+        );
         self.tick += 1;
         #[cfg(feature = "instruments")]
         {
@@ -1111,11 +1275,13 @@ impl Forest {
         let sum = |row: &[f64]| row.iter().sum::<f64>() * area;
         let w = self.plan.columns;
         let above = |i: usize| {
-            let (open, under) = (self.fallen[i / w], self.dripped[i / w]);
-            open + (self.wet_crowns + under - open) * self.cover[i]
+            let (crown, strip) = self.over(i);
+            let (open, under) = (self.fallen[i / w], self.dripped[strip]);
+            open + (self.wet_crowns[crown] + under - open) * self.cover[i]
         };
         let above = (0..self.film.len()).map(above).sum::<f64>() * area;
-        sum(&self.film) + sum(&self.top) + sum(&self.sub) + above
+        let air = self.climate.as_ref().map_or(0., |c| c.stock(self.tick)[0]);
+        sum(&self.film) + sum(&self.top) + sum(&self.sub) + above + air
     }
     /// Every number that decides what comes next, in the order of a save.
     fn numbers(&self, mut take: impl FnMut(f64)) {
@@ -1124,11 +1290,10 @@ impl Forest {
             self.inflow_m3ps,
             self.outflow_m3ps,
             self.runoff_m3ps,
-            self.wet_crowns,
-            self.moved_m3,
-            self.gone_m3,
         ]
         .into_iter()
+        .chain(self.wet_crowns.iter().copied())
+        .chain([self.moved_m3, self.gone_m3])
         .for_each(&mut take);
         for row in [&self.supply, &self.fallen, &self.dripped] {
             row.iter().copied().for_each(&mut take);
@@ -1138,7 +1303,16 @@ impl Forest {
         }
         let stones = self.stones.iter().flat_map(Stone::numbers);
         let trees = self.trees.iter().flat_map(Tree::numbers);
-        stones.chain(trees).for_each(take);
+        stones.chain(trees).for_each(&mut take);
+        if let Some(climate) = &self.climate {
+            climate
+                .state()
+                .iter()
+                .flat_map(|r| r.0)
+                .copied()
+                .for_each(&mut take);
+            climate.singles().into_iter().for_each(take);
+        }
     }
     fn state(&self) -> [&Vec<f64>; ROWS] {
         [
@@ -1227,6 +1401,15 @@ impl Forest {
                 )[0];
                 self.stones[near].kick(under, [east, south]);
             }
+            // Wind over the forest, m/s along x and z, until another act.
+            ("wind", &[east, south])
+                if self.climate.is_some()
+                    && (east * east + south * south).sqrt() <= climate::MOST_WIND =>
+            {
+                if let Some(climate) = &mut self.climate {
+                    climate.blow(east, south);
+                }
+            }
             // Cut the nearest standing tree within reach. It falls to that side.
             ("fell", &[x, z, east, south])
                 if values.iter().all(|v| v.is_finite()) && (east != 0. || south != 0.) =>
@@ -1267,7 +1450,22 @@ impl Forest {
             "runoff" => self.runoff_m3ps,
             "outflow" => self.outflow_m3ps,
             "surfaceWater" => self.film.iter().sum::<f64>() * area,
-            "drip" => (self.wet_crowns - self.plan.crowns_m).max(0.) / DRIP_S * 1000. * 3600.,
+            "drip" => {
+                let drips = |wet: &f64| (wet - self.plan.crowns_m).max(0.) / DRIP_S;
+                let sum: f64 = self.wet_crowns.iter().map(drips).sum();
+                sum / self.wet_crowns.len() as f64 * 1000. * 3600.
+            }
+            "hour" => {
+                let c = self.climate.as_ref()?;
+                (c.start() + self.tick as f64 * TICK_S / 3600.).rem_euclid(24.)
+            }
+            "cloud" => self.climate.as_ref()?.cloud(),
+            "sunUp" => self.climate.as_ref()?.sun[1],
+            "sunEast" => self.climate.as_ref()?.sun[0],
+            "sunSouth" => self.climate.as_ref()?.sun[2],
+            "sunlight" => self.climate.as_ref()?.light()[0],
+            "skylight" => self.climate.as_ref()?.light()[1],
+            "mist" => self.climate.as_ref()?.mist_kg(),
             "treesStanding" => self.trees.iter().filter(|t| t.holds).count() as f64,
             "treesFalling" => self
                 .trees
@@ -1366,6 +1564,32 @@ impl Forest {
                 })
                 .map(|v| v as f32)
                 .collect(),
+            "air" => {
+                let c = self.climate.as_ref()?;
+                (0..c.w * c.rows * c.layers)
+                    .flat_map(|i| {
+                        let [u, v, up] = c.air.speed(&c.room(), i);
+                        let mist = c.air.parts[5][i] * physz_core::light::AIR * 1000.;
+                        [u, up, v, c.celsius(i), c.humidity(i), mist]
+                    })
+                    .map(|v| v as f32)
+                    .collect()
+            }
+            "shade" => {
+                let c = self.climate.as_ref()?;
+                c.beam
+                    .iter()
+                    .zip(&c.open)
+                    .flat_map(|(b, o)| [*b as f32, *o as f32])
+                    .collect()
+            }
+            "warmth" => {
+                let c = self.climate.as_ref()?;
+                c.warm
+                    .iter()
+                    .map(|k| (k - physz_core::light::ZERO_C) as f32)
+                    .collect()
+            }
             _ => return None,
         })
     }
@@ -1373,8 +1597,8 @@ impl Forest {
     /// What this universe holds, its laws, and what it leaves out.
     pub fn about(&self) -> String {
         let field = |name: &str, unit: &str, holds: &str| json!({ "name": name, "unit": unit, "holds": holds });
-        json!({
-            "universe": NAME,
+        let mut all = json!({
+            "universe": self.plan.name,
             "matter": ["water on the ground", "water in topsoil and subsoil", "soil", "stones", "trees"],
             "space": {
                 "cells": [self.plan.columns, self.plan.rows],
@@ -1422,8 +1646,112 @@ impl Forest {
             ],
             "acts": { "rain": ["mm/h"], "inflow": ["m3/s"], "dig": ["x m", "z m", "radius m", "depth m"], "push": ["x m", "z m", "along x N s", "along z N s"], "fell": ["x m", "z m", "towards x", "towards z"] },
             "notModelled": ["sun, air and evaporation", "growth, animals and soil life", "wind", "snow, ice and fire"],
-        })
-        .to_string()
+        });
+        if let Some(c) = &self.climate {
+            let law = |law: &str, source: &str, limits: &str| json!({ "law": law, "source": source, "limits": limits });
+            let more = |all: &mut Value, key: &str, rows: Vec<Value>| {
+                if let Some(list) = all[key].as_array_mut() {
+                    list.extend(rows);
+                }
+            };
+            all["matter"] = json!([
+                "water on the ground",
+                "water in topsoil and subsoil",
+                "soil",
+                "stones",
+                "trees",
+                "leaves",
+                "air",
+                "vapour",
+                "mist"
+            ]);
+            all["space"]["air"] = json!([c.w, c.layers, c.rows]);
+            all["space"]["airCellM"] = json!(c.room().cell_m);
+            all["time"]["airS"] = json!(climate::BREATH as f64 * TICK_S);
+            all["laws"][8]["limits"] =
+                json!("They dry into the air. Mist that drifts through leaves does not wet them.");
+            more(
+                &mut all,
+                "laws",
+                vec![
+                    law(
+                        "Sun, sky and shade of crowns and hills",
+                        "Beer's law in upright spheroids. Liu and Jordan 1960, Kasten and Czeplak 1980, Brunt 1932",
+                        "Looked at once a minute. Shadows of trees fall on level ground, hills are as wide as a cell of air. A sun lower than 6 degrees shines like the sky. Light that a leaf throws back leaves the forest. Fallen crowns give no shade.",
+                    ),
+                    law(
+                        "Air that flows, mixes and rises",
+                        "Incompressible flow with buoyancy. Eddies after Smagorinsky 1963 and Lilly 1962, drag of leaves",
+                        "Eddies smaller than a cell are a mean. The sides wrap around, so the land beyond is the same forest. The fall of the valley drives no wind. The air above the lid is given.",
+                    ),
+                    law(
+                        "Balance of leaves and ground",
+                        "Penman 1948 with one resistance of leaves and one of litter. Ground after Bhumralkar 1975",
+                        "One warmth for all leaves in a cell of air. Warm radiation goes straight up and down, and clear air takes none of it. The river keeps the warmth it came with. Rain has no warmth.",
+                    ),
+                    law(
+                        "Mist",
+                        "Vapour beyond what air can hold, after Magnus. Drops sink after Stokes",
+                        "One number of drops everywhere. All of a cell is in mist or none. Mist scatters sunlight but does not take it in.",
+                    ),
+                ],
+            );
+            all["outside"] = json!([
+                "rain",
+                "river inflow without rain",
+                "sun",
+                "warmth, vapour, wind and cloud above the lid",
+                "warmth of the river"
+            ]);
+            more(
+                &mut all,
+                "reads",
+                vec![
+                    field("hour", "h", "solar time"),
+                    field(
+                        "sunUp",
+                        "1",
+                        "height of the sun as a sine, with sunEast and sunSouth",
+                    ),
+                    field("sunEast", "1", ""),
+                    field("sunSouth", "1", ""),
+                    field("sunlight", "W/m2", "beam on flat open ground"),
+                    field("skylight", "W/m2", "from the sky on flat open ground"),
+                    field("cloud", "1", "share of the sky"),
+                    field("mist", "kg", "water in the air as drops"),
+                ],
+            );
+            more(
+                &mut all,
+                "fields",
+                vec![
+                    field(
+                        "air",
+                        "m/s, C, 1, g/m3",
+                        "speed along x, up and along z, warmth, share of the vapour it can hold, mist. Columns, then rows, then layers from the ground up",
+                    ),
+                    field(
+                        "shade",
+                        "1",
+                        "share of the beam and of the light of the sky that reaches the ground",
+                    ),
+                    field("warmth", "C", "of the ground"),
+                ],
+            );
+            all["acts"]["wind"] = json!(["along x m/s", "along z m/s"]);
+            all["notModelled"] = json!([
+                "growth, animals and soil life",
+                "wind that bends or fells trees",
+                "snow, ice and fire",
+                "weather made inside the forest"
+            ]);
+        }
+        all.to_string()
+    }
+
+    /// The air of this moment as the `morning` of a description.
+    pub fn morning(&self) -> Option<String> {
+        self.climate.as_ref().map(Climate::morning)
     }
 
     /// The whole state at this tick. `load` continues to the same history.
@@ -1431,7 +1759,7 @@ impl Forest {
         if self.fault {
             return Err("SolverFailure: there is no whole state to save".into());
         }
-        let mut out = NAME.as_bytes().to_vec();
+        let mut out = self.plan.name.as_bytes().to_vec();
         out.extend(self.plan.print.to_le_bytes());
         out.extend(self.tick.to_le_bytes());
         self.numbers(|v| out.extend(v.to_le_bytes()));
@@ -1442,16 +1770,21 @@ impl Forest {
     /// not fit changes nothing.
     pub fn load(&mut self, state: &[u8]) -> Result<(), String> {
         let wrong = "InvalidState";
-        let body = state.strip_prefix(NAME.as_bytes()).ok_or(wrong)?;
+        let body = state.strip_prefix(self.plan.name.as_bytes()).ok_or(wrong)?;
         let (words, rest) = body.as_chunks::<8>();
         let (w, n) = (self.plan.columns, self.bed.len());
-        let head = 7 + w + 2 * self.plan.rows;
+        let wet = 4 + self.wet_crowns.len();
+        let head = wet + 2 + w + self.plan.rows + self.dripped.len();
+        let climate = self.climate.as_ref().map_or(0, |c| {
+            climate::SINGLES + c.state().iter().map(|r| r.0.len()).sum::<usize>()
+        });
         if !rest.is_empty()
             || words.len()
                 != 2 + head
                     + ROWS * n
                     + stones::NUMBERS * self.stones.len()
                     + trees::NUMBERS * self.trees.len()
+                    + climate
             || u64::from_le_bytes(words[0]) != self.plan.print
         {
             return Err(wrong.into());
@@ -1464,9 +1797,9 @@ impl Forest {
             || numbers.iter().any(|v| !v.is_finite())
             || !(0. ..=MOST_RAIN).contains(&numbers[0])
             || !(0. ..=MOST_INFLOW).contains(&numbers[1])
-            || numbers[2..6]
+            || numbers[2..=wet]
                 .iter()
-                .chain(&numbers[7..head])
+                .chain(&numbers[wet + 2..head])
                 .any(|&v| v < 0.)
             || rows[n..2 * n].iter().any(|&v| v <= top)
             || rows[2 * n..5 * n]
@@ -1477,6 +1810,7 @@ impl Forest {
             return Err(wrong.into());
         }
         let (stones, trees) = stones.split_at(stones::NUMBERS * self.stones.len());
+        let (trees, sky) = trees.split_at(trees::NUMBERS * self.trees.len());
         let mut grown = self.trees.clone();
         for (t, row) in grown.iter_mut().zip(trees.chunks_exact(trees::NUMBERS)) {
             t.load(row).ok_or(wrong)?;
@@ -1487,7 +1821,12 @@ impl Forest {
             .zip(&self.stones)
             .map(|(row, s)| Stone::from(s.radius, row, size))
             .collect();
-        self.stones = stones.ok_or(wrong)?;
+        let stones = stones.ok_or(wrong)?;
+        if let Some(climate) = &mut self.climate {
+            climate.load(sky).ok_or(wrong)?;
+            climate.minute = tick.saturating_sub(1) / TURN;
+        }
+        self.stones = stones;
         self.trees = grown;
         self.tick = tick;
         [
@@ -1496,9 +1835,10 @@ impl Forest {
             self.outflow_m3ps,
             self.runoff_m3ps,
         ] = [numbers[0], numbers[1], numbers[2], numbers[3]];
-        [self.wet_crowns, self.moved_m3, self.gone_m3] = [numbers[4], numbers[5], numbers[6]];
-        self.supply.copy_from_slice(&numbers[7..7 + w]);
-        let (fallen, dripped) = numbers[7 + w..head].split_at(self.plan.rows);
+        self.wet_crowns.copy_from_slice(&numbers[4..wet]);
+        [self.moved_m3, self.gone_m3] = [numbers[wet], numbers[wet + 1]];
+        self.supply.copy_from_slice(&numbers[wet + 2..wet + 2 + w]);
+        let (fallen, dripped) = numbers[wet + 2 + w..head].split_at(self.plan.rows);
         self.fallen.copy_from_slice(fallen);
         self.dripped.copy_from_slice(dripped);
         for (to, from) in [
@@ -1539,10 +1879,16 @@ impl Forest {
     fn start_books(&mut self) {
         // `begin` and `load` clear the fault before they come here.
         let state = self.save().unwrap_or_default();
+        let tick = self.tick;
+        let warm = self.climate.as_mut().map_or(0., |c| {
+            (c.came, c.rose) = (0., 0.);
+            c.stock(tick)[1]
+        });
         self.books = Books {
             begun: self.water(),
+            warm,
             digests: vec![self.digest()],
-            saves: vec![(self.tick, [0.; 4], state)],
+            saves: vec![(self.tick, [0.; 6], state)],
             apart: TURN,
             ..Books::default()
         };
@@ -1575,7 +1921,8 @@ impl Forest {
         }
         let Ok(state) = self.save() else { return };
         let b = &self.books;
-        let sums = [b.rain, b.inflow, b.outflow, b.seepage];
+        let [came, rose] = self.climate.as_ref().map_or([0.; 2], |c| [c.came, c.rose]);
+        let sums = [b.rain, b.inflow, b.outflow, b.seepage, came, rose];
         self.books.saves.push((self.tick, sums, state));
         // Thin out the past instead of growing without end.
         if self.books.saves.len() > 32 {
@@ -1590,7 +1937,21 @@ impl Forest {
     /// Water that the books cannot explain, m³.
     pub fn residual(&self) -> f64 {
         let b = &self.books;
-        self.water() - b.begun - b.rain - b.inflow + b.outflow + b.seepage
+        let rose = self.climate.as_ref().map_or(0., |c| c.rose);
+        self.water() - b.begun - b.rain - b.inflow + b.outflow + b.seepage + rose
+    }
+
+    /// Warmth that the books cannot explain, and warmth that came over the edge, J.
+    pub fn warmth(&self) -> Option<[f64; 2]> {
+        let c = self.climate.as_ref()?;
+        Some([c.stock(self.tick)[1] - self.books.warm - c.came, c.came])
+    }
+    /// J/m² of light and warm radiation that ground under crowns kept and that the forest
+    /// kept, and m³ of vapour from the ground and the river and m³ of water that left
+    /// through the lid, since the forest was opened.
+    pub fn kept(&self) -> Option<[f64; 4]> {
+        let c = self.climate.as_ref()?;
+        Some([c.kept[0], c.kept[1], c.kept[2], c.rose])
     }
 
     /// Return to a past tick by running from the state kept before it.
@@ -1603,13 +1964,16 @@ impl Forest {
         let (sums, state) = (*sums, state.clone());
         let mut kept = std::mem::take(&mut self.books);
         self.load(&state)?;
-        self.books.begun = kept.begun;
+        (self.books.begun, self.books.warm) = (kept.begun, kept.warm);
+        if let Some(c) = &mut self.climate {
+            (c.came, c.rose) = (sums[4], sums[5]);
+        }
         [
             self.books.rain,
             self.books.inflow,
             self.books.outflow,
             self.books.seepage,
-        ] = sums;
+        ] = [sums[0], sums[1], sums[2], sums[3]];
         // An act at the tick of a save came after it.
         let from = self.tick;
         for (at, name, values) in kept.acts.iter().filter(|a| a.0 >= from) {

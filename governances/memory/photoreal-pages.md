@@ -280,3 +280,21 @@ the grass over. Give each file sent for review its own name.
   and none with 4 m. Try both before writing down that mist forms.
 - Compare means over the hour. Single moments differ by 0.8 °C as eddies pass.
 - Rebuild the SDK after a change of the laws before looking at pages. They carry their own copy.
+
+## 2026-12-27 · Leaves, and things that move
+
+- Ask what a leaf is made of before turning colours. The far picture of a scan can never pass for
+  leaves close by. Real twigs were already in the scans: cut them out, stand them where the scan has
+  them, and show the picture only beyond them (`bake-trees.ts`, `boughs.ts`).
+- A colour map without `SRGBColorSpace` looks washed out, and widening the cover of leaf cards makes
+  lettuce. Use the true cover in small copies.
+- Scans store positions as whole numbers. Multiply them in place and everything past 1 m wraps.
+- When a test page takes long steps, a list that is rebuilt "while something moves" misses the last
+  step: the stem lay on the ground and its crown hung in the air. Mark it out of date where the pose
+  is written.
+- One broken texel in a picture with mipmaps becomes a black block. In the mirror of the river it was
+  -32752 on the outline of a tree, in one camera position only, in the software renderer. Freeze the
+  camera first, then hide objects one by one, then read the target back. The cause was not found.
+  The water now looks at the sharp mirror there.
+- Move wood in the core and let the page draw its pose. What the ground carries along (`follow`) must
+  leave it out, or it sinks twice.

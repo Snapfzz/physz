@@ -66,8 +66,9 @@ Every step leaves a forest that runs from its file in Rust, the browser and C wi
 |---|---|---|---|
 | F110 | `forest@0.1` | Ground, soil, rain and the river | Rain soaks in, runs off, reaches the river and leaves. Flow against a measured or analytic case at three cell sizes. A dug pond fills by itself |
 | F111 | `forest@0.2` | Sun, air and local climate | It is cooler and damper under the trees than in the clearing, and nobody typed that in. Fog comes from the water that left the ground |
-| F112 | `forest@0.3` | Grass, shrubs and trees that compete for light, water and nitrogen | Fell a tree and the ground there gets light, dries differently and grows over. Growth against published plots |
-| F113 | `forest@0.4` | Soil life, grazers, predators, fish and insects | All four books close. Take the predators out and follow the change through grazers, grass and soil to the river, with no law edited |
+| F116 | `forest@0.3` | Gusts, wood that floats, and a touch for everything in sight. The owner put it before growth on 2026-12-27 | A stone, a stem, a log, the ground and the water each answer a push by the same laws |
+| F112 | `forest@0.4` | Grass, shrubs and trees that compete for light, water and nitrogen | Fell a tree and the ground there gets light, dries differently and grows over. Growth against published plots |
+| F113 | `forest@0.5` | Soil life, grazers, predators, fish and insects | All four books close. Take the predators out and follow the change through grazers, grass and soil to the river, with no law edited |
 | F114 | `forest@1` | Nothing. It is handed over | Someone who has never seen our pages runs, changes and reads it from the file. Unity or Godot opens the same file |
 | F115 | `forest@1` | The finished picture | Wide, moving and close views against named photographs, judged by people. The owner decides |
 
@@ -133,6 +134,20 @@ The owner asked on 2026-12-24 that what one sees also has weight and answers, an
 How much mist a night leaves depends sharply on the damp of the afternoon: at 72% almost none, at 75% four times that of 73.5%. The description carries a morning that was computed once with the same laws, so nobody waits through a night.
 
 **The picture.** Sun, its colour, shadows, fog and exposure now follow the forest. Mist is drawn from the published grid. Wisps inside a cell are drawn. The sky and its clouds are still one photograph. With mist a frame in software takes about 40% longer. The owner has not seen it yet.
+
+## What F116 measured
+
+`forest@0.3` opens from [forest-0.3.json](../../packages/replay/universes/forest-0.3.json) and adds gusts, stems that sway, splashes, foam and 460 dead logs and branches. Laws, sources, cases and limits are in the [register](RESEARCH.md#2026-12-27--f116--wind-in-the-trees-wood-in-the-water).
+
+| Asked by the step | Result |
+|---|---|
+| A stone, a stem, a log, the ground and the water answer a push | Holds. The page sends the push and the core answers. Plants under a metre are drawn and bend with the wind only |
+| A stem that falls into the river throws water up | Holds, and no water is lost |
+| Wood floats, drifts and catches | Holds in the tests and once by eye with a tree of 20 m. Not compared with a measured flood |
+| Same bits in Rust, WASM and C | One [digest](../../benchmarks/fixtures/forest-v0.3.txt), on Linux x86-64 only |
+| Cost | 34.7 ms for one calm second in WASM on this machine, against 24.1 ms for `forest@0.2`. A flood of 40 m³/s with a wind of 10 m/s costs 112.5 ms. That is over the 20 ms that we want in the owner's browser, where it is not measured |
+
+**Not built.** Stems do not break. Drifting wood takes nothing from the flow. No stump or hole is left where a tree floated away.
 
 ## What we measured
 

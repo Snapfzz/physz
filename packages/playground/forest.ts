@@ -1,7 +1,7 @@
 import { Forest } from "@snapfzz/physz/forest.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import description from "../replay/universes/forest-0.2.json";
+import description from "../replay/universes/forest-0.3.json";
 import { develop } from "./film.ts";
 import { step as phase, shown } from "./loading.ts";
 import { gather, woodland } from "./woodland.ts";

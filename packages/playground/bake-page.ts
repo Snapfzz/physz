@@ -3,6 +3,8 @@ import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { Picture } from "./bake-trees.ts";
 
 const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true });
 renderer.outputColorSpace = T.LinearSRGBColorSpace;
@@ -95,25 +97,30 @@ async function load(id: string) {
 	return { root, meshes };
 }
 
-async function trees([fir, sapling]: string[]) {
+/** Far pictures. A row of cells holds trees of a scan, each named by its place in it. */
+async function trees(list: Record<string, [string, number][][]>) {
+	for (const [name, rows] of Object.entries(list)) await portraits(name, rows);
+}
+async function portraits(name: string, rows: [string, number][][]) {
 	const width = 4096,
 		rowsAt = [0, 1024, 2432];
 	const sum = new Float32Array(width * 2432 * 6);
 	const depth = new Float32Array(width * 2432);
 	const metres = new Float32Array(width * 2432);
 	const over = 3;
-	for (const [row, id, views] of [
-		[0, fir, [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]],
-		[1, sapling, [0, 0, 1, 1, 2]],
-	] as const) {
-		const { root } = await load(id);
+	const scans = new Map<string, { root: T.Object3D; alphaMap: T.Texture }>();
+	for (const id of new Set(rows.flat().map(([id]) => id))) {
 		const alphaMap = await new T.TextureLoader().loadAsync(id + "/alpha.jpg");
 		alphaMap.flipY = false;
 		alphaMap.generateMipmaps = false;
 		alphaMap.minFilter = T.LinearFilter;
+		scans.set(id, { root: (await load(id)).root, alphaMap });
+	}
+	for (const [row, views] of rows.entries()) {
 		const cellH = rowsAt[row + 1] - rowsAt[row],
 			cellW = Math.floor(width / views.length);
-		for (const [cell, variant] of views.entries()) {
+		for (const [cell, [id, variant]] of views.entries()) {
+			const { root, alphaMap } = scans.get(id)!;
 			const plant = root.children[variant];
 			const box = new T.Box3().setFromObject(plant);
 			const x = plant.getWorldPosition(new T.Vector3()).x;
@@ -125,16 +132,17 @@ async function trees([fir, sapling]: string[]) {
 			);
 			const tall = Math.max(box.max.y + 0.1, (2 * half * cellH) / cellW);
 			const wide = (tall * cellW) / cellH;
-			if (cell === 0 || views[cell - 1] !== variant)
-				console.log(
-					"tree",
-					id,
-					variant,
-					"metres",
-					tall.toFixed(3),
-					"top",
-					box.max.y.toFixed(2),
-				);
+			console.log(
+				name,
+				row,
+				cell,
+				id,
+				variant,
+				"metres",
+				tall.toFixed(3),
+				"top",
+				box.max.y.toFixed(2),
+			);
 			const target = new T.WebGLRenderTarget(cellW * over, cellH * over, {
 				colorSpace: T.NoColorSpace,
 			});
@@ -156,7 +164,7 @@ async function trees([fir, sapling]: string[]) {
 					if (!(o instanceof T.Mesh)) return;
 					o.userData.source ??= o.material;
 					const source = o.userData.source as T.MeshStandardMaterial;
-					const leafy = /twig/.test(source.name);
+					const leafy = /twig|leaves/.test(source.name);
 					o.material = new T.ShaderMaterial({
 						side: T.DoubleSide,
 						uniforms: {
@@ -301,44 +309,147 @@ async function trees([fir, sapling]: string[]) {
 		color.data[4 * i + 3] = detail.data[4 * i + 3] = 255;
 	}
 	ctx.putImageData(color, 0, 0);
-	await encode("conifers-color.webp", canvas, 0.82);
+	await encode(name + "-color.webp", canvas, 0.82);
 	ctx.putImageData(detail, 0, 0);
-	await encode("conifers-detail.webp", canvas, 0.86);
+	await encode(name + "-detail.webp", canvas, 0.86);
 }
 
-/** Flat twigs of the young fir: colour, and normals with the outline in blue. */
-async function needles(id: string) {
-	const [wide, high] = [1624, 1644];
-	const [color, normal, alpha] = await Promise.all(
-		["color", "normal", "alpha"].map((m) => image(`${id}/twigs-${m}.jpg`)),
-	);
-	const [canvas, ctx] = sheet(wide, high);
-	const cut = (from: ImageBitmap) => {
-		ctx.drawImage(from, -370, -70);
-		return ctx.getImageData(0, 0, wide, high);
+/** Twigs and branches that bake-trees.ts laid flat, each seen from above its card. */
+async function twigs({
+	high,
+	pictures,
+	maps,
+}: {
+	high: number;
+	pictures: Picture[];
+	/** Colour, normals and outline of each scan. */
+	maps: Record<string, [string, string, string]>;
+}) {
+	const [wide, over] = [2048, 4];
+	const [color, paint] = sheet(wide, high),
+		[detail, ink] = sheet(wide, high);
+	ink.fillStyle = "rgb(128,128,0)";
+	ink.fillRect(0, 0, wide, high);
+	const load = async (url: string) => {
+		const map = await new T.TextureLoader().loadAsync(url);
+		map.flipY = false;
+		map.wrapS = map.wrapT = T.RepeatWrapping;
+		map.anisotropy = 8;
+		return map;
 	};
-	const outline = cut(alpha),
-		detail = cut(normal),
-		picture = cut(color);
-	for (let i = 0; i < outline.data.length; i += 4) {
-		detail.data[i + 2] = outline.data[i];
-		picture.data[i + 3] = outline.data[i];
+	const skins = new Map<string, T.Texture[]>();
+	for (const [scan, urls] of Object.entries(maps))
+		skins.set(scan, await Promise.all(urls.map(load)));
+	for (const [map] of skins.values()) map!.colorSpace = T.SRGBColorSpace;
+	for (const { scan, box, place, at, uv, index } of pictures) {
+		const [map, bump, outline] = skins.get(scan)!;
+		const geometry = new T.BufferGeometry();
+		geometry.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+		geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+		geometry.setIndex(index);
+		geometry.computeVertexNormals();
+		const [x, y, w, h] = place;
+		const target = new T.WebGLRenderTarget(w * over, h * over);
+		// Two pixels stay free around each picture.
+		const pad = [2, 2].map(
+			(v, k) => (v * (box[2 + k]! - box[k]!)) / (place[2 + k]! - 4),
+		);
+		const camera = new T.OrthographicCamera(
+			box[0] - pad[0]!,
+			box[2] + pad[0]!,
+			box[3] + pad[1]!,
+			box[1] - pad[1]!,
+			-9,
+			9,
+		);
+		const [seen, normal] = [0, 1].map((pass) => {
+			const mesh = new T.Mesh(
+				geometry,
+				new T.ShaderMaterial({
+					side: T.DoubleSide,
+					uniforms: {
+						map: { value: map },
+						bump: { value: bump },
+						outline: { value: outline },
+					},
+					vertexShader:
+						"varying vec2 vUv;varying vec3 n,p;void main(){vUv=uv;n=normal;p=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
+					fragmentShader: `uniform sampler2D map,bump,outline;varying vec2 vUv;varying vec3 n,p;void main(){
+if(texture2D(outline,vUv).g<.5)discard;
+${
+	pass
+		? `vec3 m=normalize(n);m*=m.z<0.?-1.:1.;vec2 t=texture2D(bump,vUv).xy*2.-1.;
+vec3 a=dFdx(p),b=dFdy(p);vec2 u=dFdx(vUv),v=dFdy(vUv);
+vec3 q=normalize(a*v.y-b*u.y+1e-9),r=normalize(b*u.x-a*v.x+1e-9);
+m=normalize(m+t.x*q-t.y*r);gl_FragColor=vec4(m*.5+.5,1.);`
+		: "gl_FragColor=vec4(sqrt(texture2D(map,vUv).rgb),1.);"
+}}`,
+				}),
+			);
+			const scene = new T.Scene().add(mesh);
+			renderer.setRenderTarget(target);
+			renderer.setClearColor(0, 0);
+			renderer.clear();
+			renderer.render(scene, camera);
+			const pixels = new Uint8Array(4 * target.width * target.height);
+			renderer.readRenderTargetPixels(
+				target,
+				0,
+				0,
+				target.width,
+				target.height,
+				pixels,
+			);
+			return pixels;
+		});
+		target.dispose();
+		const colors = paint.createImageData(w, h),
+			details = ink.createImageData(w, h);
+		for (let row = 0; row < h; row++)
+			for (let c = 0; c < w; c++) {
+				const sum = [0, 0, 0, 0, 0, 0];
+				for (let k = 0; k < over * over; k++) {
+					const from =
+						4 *
+						(((h - 1 - row) * over + Math.floor(k / over)) * w * over +
+							c * over +
+							(k % over));
+					if (!seen![from + 3]) continue;
+					sum[5]!++;
+					for (let j = 0; j < 3; j++) sum[j]! += (seen![from + j]! / 255) ** 2;
+					for (let j = 0; j < 2; j++) sum[3 + j]! += normal![from + j];
+				}
+				const to = 4 * (row * w + c),
+					n = sum[5]!;
+				for (let j = 0; j < 3; j++)
+					colors.data[to + j] = n ? 255 * (sum[j]! / n) ** (1 / 2.2) : 0;
+				colors.data[to + 3] = n ? 255 : 0;
+				details.data[to] = n ? sum[3]! / n : 128;
+				details.data[to + 1] = n ? sum[4]! / n : 128;
+				details.data[to + 2] = (255 * n) / over ** 2;
+				details.data[to + 3] = 255;
+			}
+		paint.putImageData(colors, x, y);
+		ink.putImageData(details, x, y);
 	}
-	ctx.putImageData(detail, 0, 0);
-	await encode("needles-detail.webp", canvas, 0.86);
-	// Colour goes on past the outline, so small copies keep no dark fringe.
-	ctx.putImageData(picture, 0, 0);
+	await encode("branches-detail.webp", detail, 0.88);
+	await bleed(color, paint);
+	await encode("branches-color.webp", color, 0.86);
+}
+
+/** Let colour go on past its outline, so small copies keep no dark fringe. */
+async function bleed(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+	const { width, height } = canvas;
 	const whole = await createImageBitmap(canvas);
 	ctx.globalCompositeOperation = "destination-over";
 	for (let part = 2; part <= 256; part *= 2) {
-		const [small, brush] = sheet(wide / part, high / part);
+		const [small, brush] = sheet(width / part, height / part);
 		brush.drawImage(whole, 0, 0, small.width, small.height);
-		for (let k = 0; k < 6; k++) ctx.drawImage(small, 0, 0, wide, high);
+		for (let k = 0; k < 6; k++) ctx.drawImage(small, 0, 0, width, height);
 	}
 	ctx.fillStyle = "#3f4c27";
-	ctx.fillRect(0, 0, wide, high);
+	ctx.fillRect(0, 0, width, height);
 	ctx.globalCompositeOperation = "source-over";
-	await encode("needles-color.webp", canvas, 0.84);
 }
 
 async function models(ids: string[]) {
@@ -389,9 +500,41 @@ async function cutout(map: T.Texture, url: string, size: number) {
 	return made;
 }
 
+/** Stem and leaves of a plant share one picture, so they become one mesh. */
+function joined(meshes: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[]) {
+	const plants = new Map<unknown, typeof meshes>();
+	for (const mesh of meshes) {
+		// Parts of one plant hang together. Single plants hang on the scene.
+		const key =
+			mesh.parent instanceof T.Scene || !/LOD/.test(mesh.parent!.name)
+				? mesh
+				: mesh.parent;
+		plants.set(key, [...(plants.get(key) ?? []), mesh]);
+	}
+	return [...plants.values()].map((parts) => {
+		const { material, matrixWorld } = parts[0]!;
+		const geometry = mergeGeometries(
+			parts.map(({ geometry }) => {
+				const g = geometry.clone();
+				for (const name of Object.keys(g.attributes))
+					if (!["position", "normal", "uv"].includes(name))
+						g.deleteAttribute(name);
+				return g;
+			}),
+		);
+		return {
+			geometry,
+			material: parts.length > 1 ? meshes[0]!.material : material,
+			matrixWorld,
+		};
+	});
+}
+
 /** Props in one file, one node each, on the ground around the origin. */
 async function props(
 	file: string,
+	/** Plants keep the outline of their leaves in a file of its own. */
+	plant: boolean,
 	list: Record<string, [string, string, number]>,
 ) {
 	const scene = new T.Scene();
@@ -408,7 +551,11 @@ async function props(
 	};
 	for (const [name, [id, part, size]] of Object.entries(list)) {
 		const { meshes } = await load(id);
-		const kept = meshes.filter(({ name }) => new RegExp(part).test(name));
+		const kept = meshes.filter(
+			({ name, parent }) =>
+				new RegExp(part).test(name) ||
+				(plant && new RegExp(part).test(parent!.name)),
+		);
 		const box = new T.Box3();
 		for (const mesh of kept) box.expandByObject(mesh, true);
 		const { min, max } = box;
@@ -421,7 +568,9 @@ async function props(
 		group.name = name;
 		const skins = new Map<T.Material, T.MeshStandardMaterial>();
 		const reach = max.clone().sub(min).length();
-		for (const { geometry, material, matrixWorld } of kept) {
+		for (const { geometry, material, matrixWorld } of plant
+			? joined(kept)
+			: kept) {
 			let skin = skins.get(material);
 			if (!skin) {
 				skin = material.clone();
@@ -429,7 +578,7 @@ async function props(
 				const holes = material.alphaTest > 0;
 				skin.map = shrink(material.map, holes ? size / 2 : size, holes);
 				// Some scans keep their outline in a file of its own.
-				if (id === "fern_02")
+				if (plant || id === "fern_02")
 					skin.map = await cutout(material.map!, `${id}/alpha.jpg`, size);
 				skin.transparent = false;
 				skin.normalMap = shrink(material.normalMap, size);
@@ -473,9 +622,10 @@ Object.assign(window, {
 		skies,
 		surfaces,
 		trees,
-		needles,
+		twigs,
 		models,
-		street: props.bind(null, "street.glb"),
-		woods: props.bind(null, "woods.glb"),
+		street: props.bind(null, "street.glb", false),
+		woods: props.bind(null, "woods.glb", false),
+		herbs: props.bind(null, "herbs.glb", true),
 	},
 });

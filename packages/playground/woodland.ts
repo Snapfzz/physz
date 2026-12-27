@@ -4,16 +4,19 @@ import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { Water } from "three/addons/objects/Water.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { boughs, type Tree } from "./boughs.ts";
+import { boughs, type Species, type Tree } from "./boughs.ts";
 import { bursts } from "./burst.ts";
 import {
+	broadleaves,
 	conifers,
 	crowd,
 	firs,
 	instances,
+	pines,
 	type Spot,
 	saplings,
 	turf,
+	youngPines,
 } from "./flora.ts";
 import { DIMS, mists } from "./mist.ts";
 import { file, model } from "./models.ts";
@@ -31,6 +34,7 @@ import {
 	place,
 	scanned,
 } from "./surfaces.ts";
+import { blown, winds } from "./sway.ts";
 
 // Draws the forest that PhysZ publishes: its ground, water, soil in the water, stones
 // and trees. Ferns, dead wood, pebbles, ripples, foam and the trees beyond the edge
@@ -118,23 +122,27 @@ sum+=d/r*cos(200.*r-50.4*age)*exp(-train*train-age/.5)*big*.42*sqrt(.02/max(r,.0
 gl_FragColor=vec4(sum,0.,1.);}`;
 
 export async function gather(renderer: T.WebGLRenderer) {
-	const [scans, day, light, rocks, woods, grass, blades] = await Promise.all([
-		loadScans({
-			litter: scan.litter,
-			moss: scan.moss,
-			pebbles: scan.pebbles,
-			dirt: scan.dirt,
-			bark: scan.bark,
-			conifers: scan.conifers,
-			needles: scan.needles,
-		}),
-		photograph(renderer, { ...scan.alps, turn: 0.2 }),
-		daylight(renderer, scan.monbach),
-		model("asset:rocks.glb"),
-		file("asset:woods.glb"),
-		model("asset:grass.glb"),
-		image("asset:blades-alpha.webp", false, "from-image"),
-	]);
+	const [scans, day, light, rocks, woods, herbs, grass, blades] =
+		await Promise.all([
+			loadScans({
+				litter: scan.litter,
+				moss: scan.moss,
+				pebbles: scan.pebbles,
+				dirt: scan.dirt,
+				bark: scan.bark,
+				conifers: scan.conifers,
+				mixed: scan.mixed,
+				branches: scan.branches,
+			}),
+			photograph(renderer, { ...scan.alps, turn: 0.2 }),
+			daylight(renderer, scan.monbach),
+			model("asset:rocks.glb"),
+			file("asset:woods.glb"),
+			file("asset:herbs.glb"),
+			model("asset:grass.glb"),
+			image("asset:blades-alpha.webp", false, "from-image"),
+		]);
+	for (const plant of [...herbs.scene.children]) woods.scene.add(plant);
 	return { scans, day, light, rocks, woods: woods.scene, grass, blades };
 }
 
@@ -643,19 +651,46 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		return material;
 	};
 
+	const wind = winds(forest, uniforms.time);
 	const dummy = new T.Object3D();
 	const skins = new Map<T.Material, T.Material>();
+	/** Plants on the ground, and how far they give way to the wind against grass. */
+	const plants: Record<string, number> = {
+		fern: 0.5,
+		bush: 0.12,
+		shrub: 0.25,
+		nettle: 0.5,
+		celandine: 0.4,
+		dandelion: 0.7,
+	};
 	const skin = (material: T.Material, name: string, green = 0) => {
 		let made = skins.get(material);
 		if (!made) {
 			made = damp(material as T.MeshStandardMaterial, name + green, green);
 			skins.set(material, made);
+			// Fronds and twigs are stiffer than grass. How much is drawn.
+			const soft = plants[name];
+			if (soft)
+				blown(
+					made,
+					wind.uniforms,
+					`transformed+=inside(instanceMatrix,leans(instanceMatrix[3].xz,max(0.,position.y)*length(instanceMatrix[1].xyz),${soft.toFixed(2)}));`,
+				);
 		}
 		return made;
 	};
+	/** Fresh leaves of a wet valley, where a scan comes from a dry one. */
+	const hues: Record<string, [number, number, number]> = {
+		bush: [0.42, 0.62, 0.26],
+		shrub: [0.7, 0.85, 0.5],
+	};
 	const crowds: ReturnType<typeof crowd>[] = [];
-	const herd = (geometry: T.BufferGeometry, material: T.Material) => {
-		const made = crowd(scene, geometry, material);
+	const herd = (
+		geometry: T.BufferGeometry,
+		material: T.Material,
+		most?: number,
+	) => {
+		const made = crowd(scene, geometry, material, 14, most);
 		crowds.push(made);
 		return made;
 	};
@@ -790,10 +825,12 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		return g;
 	});
 	dry.vertexColors = true;
-	const turfed = turf(grass, blades, {
-		lean: { value: new T.Vector2(0.4, 0.2) },
-		time: uniforms.time,
-	});
+	const turfed = turf(grass, blades);
+	blown(
+		turfed.skin,
+		wind.uniforms,
+		"transformed+=inside(instanceMatrix,leans(instanceMatrix[3].xz,position.y*length(instanceMatrix[1].xyz)*lift,1.));",
+	);
 	const tufts = turfed.clumps.slice(0, 3);
 	const small: { z: number; mesh: T.InstancedMesh }[] = [];
 	const reach = 12;
@@ -844,18 +881,30 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 
 	// Dead wood and ferns
 	const props = Object.fromEntries(
-		["fern", "log", "snag", "stump", "branch"].map((name) => {
+		[...Object.keys(plants), "log", "snag", "stump", "branch"].map((name) => {
 			const parts = woods.getObjectByName(name)!.children as T.Mesh[];
 			return [
 				name,
 				parts.map((part) => {
 					const { material } = part;
-					if (name === "fern")
+					if (plants[name])
 						Object.assign(material, {
+							color: new T.Color(...(hues[name] ?? [1, 1, 1])),
 							side: T.DoubleSide,
 							alphaTest: 0.35,
 							alphaToCoverage: true,
 						});
+					// The file has whole numbers, which hold nothing past a metre.
+					const { position } = part.geometry.attributes;
+					part.geometry.setAttribute(
+						"position",
+						new T.Float32BufferAttribute(
+							Array.from({ length: 3 * position.count }, (_, i) =>
+								position.getComponent(Math.floor(i / 3), i % 3),
+							),
+							3,
+						),
+					);
 					part.updateMatrix();
 					part.geometry.applyMatrix4(part.matrix).computeBoundingBox();
 					const { min, max } = part.geometry.boundingBox!;
@@ -869,7 +918,9 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 						reach: Math.max(max.x - min.x, max.z - min.z),
 						set: herd(
 							part.geometry,
-							skin(material as T.Material, name, name === "fern" ? 0 : 0.7),
+							skin(material as T.Material, name, plants[name] ? 0 : 0.7),
+							// Small herbs are lost in the grass before large ferns are.
+							name in plants && name !== "fern" ? 110 : undefined,
 						),
 					};
 				}),
@@ -909,6 +960,60 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		lay("fern", x, z, 0.8 + 0.8 * rand(), 0.02);
 	};
 	for (let i = 0; i < 5200; i++) fern(...beside(4 + 34 * rand() ** 1.6));
+	/** Plants of a kind stand together, where `odds` is above zero. */
+	const patch = (
+		name: string,
+		count: number,
+		far: () => number,
+		size: () => number,
+		odds: (high: number, spot: number) => number,
+	) => {
+		const own = name.length * 13.7;
+		for (let i = 0; i < count; i++) {
+			const [x, z] = beside(far());
+			const spot = noise.noise(x * 0.21, z * 0.21, own);
+			const high = above(x, z);
+			if (high > 0.3 && odds(high, spot) > rand())
+				lay(name, x, z, size(), 0.01);
+		}
+	};
+	// Celandine covers damp ground, nettles stand in the rich soil above it, dandelions
+	// want the light of the open bank, and low shrubs the dry slope.
+	patch(
+		"celandine",
+		16000,
+		() => 3.5 + 22 * rand() ** 1.7,
+		() => 0.8 + 0.7 * rand(),
+		(high, spot) => (high < 2.5 ? 5 * spot + 0.1 : 0),
+	);
+	patch(
+		"nettle",
+		4000,
+		() => 4 + 16 * rand(),
+		() => 2 + 2.4 * rand(),
+		(high, spot) => (high < 3 ? 6 * spot - 0.2 : 0),
+	);
+	patch(
+		"dandelion",
+		900,
+		() => 3.5 + 6 * rand(),
+		() => 0.8 + 0.6 * rand(),
+		(_high, spot) => 0.35 + 2 * spot,
+	);
+	patch(
+		"shrub",
+		3200,
+		() => 7 + 34 * rand(),
+		() => 1 + 1.6 * rand(),
+		(high, spot) => (high > 1.2 ? 4 * spot : 0),
+	);
+	patch(
+		"bush",
+		420,
+		() => 4.5 + 26 * rand() ** 1.5,
+		() => 1.2 + 2 * rand(),
+		(_high, spot) => 0.3 + 2 * spot,
+	);
 	for (let i = 0; i < 46; i++)
 		lay(
 			i % 2 ? "log" : "snag",
@@ -926,7 +1031,10 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 	let grown = read("trees"),
 		stood = grown;
 	let stems: T.InstancedMesh;
-	let pictures: ReturnType<typeof conifers>;
+	/** The two sheets of far pictures, and of each tree its sheet and its place there. */
+	let sheets: { pictures: ReturnType<typeof conifers>; of: number[] }[] = [];
+	const whose: [number, number][] = [];
+	const sorts: Species[] = [];
 	let roofing: ((renderer: T.WebGLRenderer) => void) | undefined;
 	/** Each tree as it stands now, for the limbs of the near ones. */
 	const poses: Tree[] = [];
@@ -943,18 +1051,22 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 				.set(mix(5) * grown[k + 7], mix(6), mix(5) * grown[k + 8])
 				.normalize();
 			const foot = grown[k + 9] ? height(x, z) - 0.1 : mix(1);
-			pictures.stand(i, foot, tall, near);
+			const [sheet, cell] = whose[i];
+			sheets[sheet].pictures.stand(cell, foot, tall, near);
 			poses[i] = {
 				foot: new T.Vector3(x, foot, z),
 				stem: near.clone(),
 				tall,
 				width,
+				species: sorts[i],
 			};
 			dummy.position.set(x, foot, z);
 			dummy.quaternion
 				.setFromUnitVectors(upright, near)
 				.multiply(turned.setFromAxisAngle(upright, spin[i]));
-			dummy.scale.set(width / 0.4, tall / 20, width / 0.4);
+			// The stem of a broadleaved tree bends, so it comes with its limbs.
+			if (sorts[i] === "broad") dummy.scale.setScalar(0);
+			else dummy.scale.set(width / 0.4, tall / 20, width / 0.4);
 			dummy.updateMatrix();
 			stems.setMatrixAt(i, dummy.matrix);
 		}
@@ -996,18 +1108,43 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 				scanned(
 					scans.bark,
 					0.9,
-					{ color: 0x857a6c, roughness: 1 },
-					// Moss climbs the foot of the trunk.
-					"float up=local.y;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.018),.75*smoothstep(2.6,.2,up+1.5*mottles(at.xz*5.+at.y*2.)));",
+					{ color: 0xc9c2b6, roughness: 1 },
+					// Old bark is grey. Moss climbs the foot of the trunk.
+					"diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.55);float up=local.y;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.018),.75*smoothstep(2.6,.2,up+1.5*mottles(at.xz*5.+at.y*2.)));",
 				),
 			),
 		);
+		// They come in the order of the forest. A trunk of scale 1 belongs to 20 m.
+		blown(
+			trunks.material,
+			wind.uniforms,
+			"vec4 sways=swayed(float(gl_InstanceID));float up_=position.y/20.;transformed+=inside(instanceMatrix,vec3(sways.x,0.,sways.y)*up_*up_);",
+		);
+		/** What grows at a place: broad leaves by the river, pines on the dry slopes and
+		 * firs between. Gives the picture of the scan that boughs.ts grows near by. */
+		const grow = (i: number, x: number, z: number, tall: number) => {
+			const off = Math.abs(x - along(middle, z)),
+				dry = T.MathUtils.smoothstep(above(x, z), 3, 14);
+			const patch = 0.5 + 0.5 * Math.sin(x * 0.09 + 2) * Math.sin(z * 0.07);
+			const odds = rand();
+			const kind: Species =
+				tall < 8 && odds < (off < 16 ? 0.75 : 0.22)
+					? "broad"
+					: odds > 0.9 - 0.75 * dry * patch - 0.1 * patch
+						? "pine"
+						: "fir";
+			sorts.push(kind);
+			const young = tall < 10;
+			if (kind === "broad") return broadleaves[i % 2];
+			if (kind === "pine")
+				return young ? youngPines[i % 3] : pines[4 * (i % 3) + (i % 4)];
+			return young ? saplings[[0, 2, 4][i % 3]] : firs[4 * (i % 3) + (i % 4)];
+		};
 		// The trees that the forest knows come first, each as tall as it says.
 		for (let k = 0; k < grown.length; k += 10) {
 			const [x, , z, tall, width] = grown.subarray(k, k + 5);
 			crowded(x, z, 0);
-			const list = tall < 10 ? saplings : firs;
-			const cell = list[Math.floor(rand() * list.length)];
+			const cell = grow(spots.length, x, z, tall);
 			spots.push([x, z, cell, tall / cell[4]]);
 			// The breast of the trunk below is 0.4 m wide.
 			dummy.position.set(x, 0, z);
@@ -1015,6 +1152,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			spin.push(6.283 * rand());
 			trunks.add(dummy, 0.6 + 0.5 * rand());
 		}
+		const known = spots.length;
 		// Others stand beyond its edge.
 		for (let i = 0; i < 60000 && spots.length < 7000; i++) {
 			const x = rand() * (wide + 160) - 80,
@@ -1026,19 +1164,40 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			const young = rand() < 0.24;
 			if (crowded(x, z, young ? 1.6 : 3.1)) continue;
 			const size = young ? 0.15 + 0.5 * rand() : 0.95 + 0.55 * rand();
-			const list = young ? saplings : firs;
-			spots.push([x, z, list[Math.floor(rand() * list.length)], size]);
+			const cell = grow(spots.length, x, z, (young ? 8 : 20) * size);
+			spots.push([x, z, cell, size]);
 		}
-		pictures = conifers(
-			scans.conifers,
-			{ time: uniforms.time },
-			spots,
-			height,
-			rand,
+		// Those beyond the edge move with one of its trees that is about as tall.
+		const heights = Array.from(
+			{ length: known },
+			(_, i) => grown[10 * i + 3] as number,
 		);
-		// Under a closed roof needles are darker than those of the open valley.
-		sunk(pictures.mesh.material).color.setRGB(0.61, 0.69, 0.47);
-		scene.add(pictures.mesh);
+		const whos = spots.map(([, , cell, size], i) => {
+			if (i < known) return i;
+			const off = (j: number) => Math.abs(heights[j] - size * cell[4]);
+			return Array.from(
+				{ length: 9 },
+				(_, k) => (i * 61 + k * 997) % known,
+			).reduce((a, b) => (off(b) < off(a) ? b : a));
+		});
+		sheets = [scans.conifers, scans.mixed].map((sheet, k) => {
+			const of = [...spots.keys()].filter(
+				(i) => (sorts[i] === "fir" ? 0 : 1) === k,
+			);
+			for (const [j, i] of of.entries()) whose[i] = [k, j];
+			const pictures = conifers(
+				sheet,
+				wind.uniforms,
+				of.map((i) => spots[i]),
+				height,
+				rand,
+				of.map((i) => whos[i]),
+			);
+			// Under a closed roof needles are darker than those of the open valley.
+			sunk(pictures.mesh.material).color.setRGB(0.61, 0.69, 0.47);
+			scene.add(pictures.mesh);
+			return { pictures, of };
+		});
 		stems = trunks.build();
 		plant(1, () => true);
 		// Leaves high up let the sun through in flecks. Only their shadow is drawn.
@@ -1095,7 +1254,7 @@ gl_FragColor=vec4(vec3(clamp(.5+8.*(open-.54+.05*smoothstep(1.2,.2,smoothly(stil
 		solid.push(stems, leaves);
 	}
 
-	const limbs = boughs(scans.needles, rand, height);
+	const limbs = boughs(scans.branches, height, wind.uniforms);
 	sunk(limbs.material);
 	scene.add(limbs.group);
 
@@ -1262,6 +1421,8 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	const first = bed;
 	/** Where the trees were last sorted by their distance. */
 	const ranked = new T.Vector3(1e9, 0, 0);
+	/** Where the branches of the near trees were last put up. */
+	const leafed = new T.Vector3(1e9, 0, 0);
 	let shown = -1,
 		stale = 9,
 		laid = 0,
@@ -1335,6 +1496,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				aired = Math.floor(forest.read("time")!) + 1;
 			}
 			uniforms.splashes.value = forest.read("splashes")!;
+			wind.take(forest);
 			if (dug) key.shadow.needsUpdate = true;
 			if (dug || forest.read("stonesMoving")) {
 				lies = forest.field("stones")!;
@@ -1502,6 +1664,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				strength * aloft[0],
 			);
 			// Near things are drawn in full, so sort them when the camera has moved.
+			wind.look(part);
 			const moved = settle(part);
 			if (grown !== stood) plant(part, falls);
 			// Waves pass in a tick. The camera and the mirror follow the mean of a second.
@@ -1518,9 +1681,16 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);
 			if (walked) for (const set of crowds) set.look(sorted);
 			if (camera.position.distanceTo(ranked) > 6) {
-				pictures.sort(ranked.copy(camera.position));
+				ranked.copy(camera.position);
+				for (const { pictures } of sheets) pictures.sort(ranked);
 			}
-			if (walked || grown !== stood) pictures.fade(limbs.grow(poses, sorted));
+			// They fade over metres, so a step of one is soon enough.
+			if (grown !== stood || camera.position.distanceTo(leafed) > 1) {
+				leafed.copy(camera.position);
+				const shares = limbs.grow(poses, sorted);
+				for (const { pictures, of } of sheets)
+					pictures.fade(Float32Array.from(of, (i) => shares[i] ?? 0));
+			}
 			if (uniforms.rain.value > 0) {
 				renderer.setRenderTarget(sheet);
 				pond.render(renderer);

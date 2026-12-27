@@ -747,7 +747,7 @@ export const pages: Page[] = [
 						first="1.4"
 						unit="m/s"
 						min={0}
-						max={12}
+						max={30}
 						step={0.1}
 						value={1.4}
 					/>

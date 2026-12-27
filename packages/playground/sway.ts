@@ -1,0 +1,88 @@
+import type { Forest } from "@snapfzz/physz/forest.js";
+import * as T from "three";
+
+// What the wind of the forest does to stems, limbs and grass, for the shaders. Rust says
+// how far each one leans. Only the flutter around that is drawn, as a share of it.
+const WIDE = 64;
+
+export const swayGlsl = /* glsl */ `
+uniform highp sampler2D bends;uniform sampler2D meadow;uniform vec2 acres;uniform float time;
+// Of a tree: how far its top is off, m, and its limbs, as a share of their length.
+vec4 swayed(float who){int i=int(who+.5);return texelFetch(bends,ivec2(i%${WIDE},i/${WIDE}),0);}
+// A way in the world as a way in the space of a copy.
+vec3 inside(mat4 m,vec3 way){mat3 r=mat3(m);return way*r/vec3(dot(r[0],r[0]),dot(r[1],r[1]),dot(r[2],r[2]));}
+// How far a blade that is this high leans, m.
+vec3 leans(vec2 root,float high,float soft){
+vec2 way=texture2D(meadow,root/acres).xy*soft;
+way*=1.+.4*sin(time*4.7+dot(root,vec2(2.1,1.3)))+.2*sin(time*9.1+dot(root,vec2(-3.7,5.3)));
+float s=min(.95,length(way));
+return vec3(way.x,sqrt(1.-s*s)-1.,way.y)*high;}
+`;
+
+/** Move a material with the wind, after what it already does to its vertices. */
+export function blown<M extends T.Material>(
+	material: M,
+	uniforms: Record<string, T.IUniform>,
+	code: string,
+	attributes = "",
+) {
+	const { onBeforeCompile } = material;
+	const key = material.customProgramCacheKey();
+	material.customProgramCacheKey = () => key + "-blown";
+	material.onBeforeCompile = (shader, renderer) => {
+		onBeforeCompile.call(material, shader, renderer);
+		Object.assign(shader.uniforms, uniforms);
+		shader.vertexShader = shader.vertexShader
+			.replace("void main() {", `${attributes}${swayGlsl}void main() {`)
+			.replace("#include <begin_vertex>", `#include <begin_vertex>\n${code}`);
+	};
+	return material;
+}
+
+export function winds(forest: Forest, time: T.IUniform<number>) {
+	const { air, airCellM } = JSON.parse(forest.about()).space as {
+		air: [number, number, number];
+		airCellM: number;
+	};
+	let sways = [forest.field("sway")!, forest.field("sway")!],
+		grass = [forest.field("grass")!, forest.field("grass")!];
+	const bends = new T.DataTexture(
+		new Float32Array(4 * WIDE * Math.ceil(sways[0].length / 4 / WIDE)),
+		WIDE,
+		Math.ceil(sways[0].length / 4 / WIDE),
+		T.RGBAFormat,
+		T.FloatType,
+	);
+	const meadow = new T.DataTexture(
+		new Uint16Array(grass[0].length),
+		air[0],
+		air[2],
+		T.RGFormat,
+		T.HalfFloatType,
+	);
+	meadow.minFilter = meadow.magFilter = T.LinearFilter;
+	return {
+		uniforms: {
+			bends: { value: bends },
+			meadow: { value: meadow },
+			acres: { value: new T.Vector2(air[0], air[2]).multiplyScalar(airCellM) },
+			time,
+		},
+		take(forest: Forest) {
+			sways = [sways[1], forest.field("sway")!];
+			grass = [grass[1], forest.field("grass")!];
+		},
+		/** Show a moment at this part of the last tick. */
+		look(part: number) {
+			const [was, now] = sways,
+				[sank, sinks] = grass;
+			const to = bends.image.data as Float32Array,
+				low = meadow.image.data as unknown as Uint16Array;
+			for (let i = 0; i < now.length; i++)
+				to[i] = was[i] + (now[i] - was[i]) * part;
+			for (let i = 0; i < sinks.length; i++)
+				low[i] = T.DataUtils.toHalfFloat(sank[i] + (sinks[i] - sank[i]) * part);
+			bends.needsUpdate = meadow.needsUpdate = true;
+		},
+	};
+}

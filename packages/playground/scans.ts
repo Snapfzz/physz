@@ -38,8 +38,11 @@ export const moss = () =>
 	pair("asset:moss-color.webp", "asset:moss-detail.webp");
 export const conifers = () =>
 	pair("asset:conifers-color.webp", "asset:conifers-detail.webp");
-export const needles = () =>
-	pair("asset:needles-color.webp", "asset:needles-detail.webp");
+/** Far pictures of pines and broadleaved trees. */
+export const mixed = () =>
+	pair("asset:mixed-color.webp", "asset:mixed-detail.webp");
+export const branches = () =>
+	pair("asset:branches-color.webp", "asset:branches-detail.webp");
 export const alps = {
 	probe: "asset:alps.hdr",
 	photo: "asset:alps.webp",

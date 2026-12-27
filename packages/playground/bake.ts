@@ -3,9 +3,16 @@
 // Downloads about 700 MB on the first run. Every file is checked against the
 // digest published by Poly Haven and listed in assets/SOURCES.json.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
+import { describe } from "./bake-trees.ts";
 import { alps, gym } from "./scans.ts";
 
 const cache = resolve(process.argv[2] ?? "dist/scans");
@@ -61,10 +68,37 @@ const woods: typeof street = {
 	stump: ["tree_stump_01", "", 1024],
 	branch: ["dry_branches_medium_01", "", 1024],
 };
-const trees = ["fir_tree_01", "fir_sapling_medium"];
+const herbs: typeof street = {
+	bush: ["searsia_lucida", "_[fg]_", 1024],
+	shrub: ["shrub_03", "_[ac]$", 512],
+	nettle: ["nettle_plant", "tall_a", 512],
+	celandine: ["celandine_01", "_[abe]_", 512],
+	dandelion: ["dandelion_01", "_[cd]_", 512],
+};
+/** Trees of the far pictures, in cells of two rows: a scan and the tree in it. */
+const row = (id: string, trees: number[]) =>
+	trees.map((tree): [string, number] => [id, tree]);
+const trees = {
+	conifers: [
+		row("fir_tree_01", [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]),
+		row("fir_sapling_medium", [0, 0, 1, 1, 2]),
+	],
+	mixed: [
+		row("pine_tree_01", [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]),
+		[...row("pine_sapling_medium", [0, 1, 2]), ...row("tree_small_02", [0, 0])],
+	],
+};
+/** Scans that bake-trees.ts takes apart. A tree may use the branches of one before it. */
+const grown = [
+	"fir_sapling_medium",
+	"fir_tree_01",
+	"pine_sapling_medium",
+	"pine_tree_01",
+	"tree_small_02",
+];
 
 const props = new Map(
-	Object.entries({ street, woods }).flatMap(([file, list]) =>
+	Object.entries({ street, woods, herbs }).flatMap(([file, list]) =>
 		Object.values(list).map(([id]) => [id, file]),
 	),
 );
@@ -128,25 +162,20 @@ await Promise.all([
 			name,
 		),
 	),
-	...[...models, ...trees, ...props.keys()].map((id) =>
+	...[...models, ...grown, ...props.keys()].map((id) =>
 		pull(
 			id,
 			(f) => {
 				const { include, ...main } = f.gltf["1k"].gltf;
-				const alpha = f.twig_alpha ?? f.twigs_alpha ?? f.Alpha;
+				const alpha =
+					f.twig_alpha ?? f.twigs_alpha ?? f.leaves_alpha ?? f.Alpha;
 				return {
 					"model.gltf": main,
 					...include,
-					// The flat twigs of the young fir, for trees near the camera.
-					...(id === trees[1] && {
-						"twigs-color.jpg": f.twigs_diff["2k"].jpg,
-						"twigs-normal.jpg": f.twigs_nor_gl["2k"].jpg,
-						"twigs-alpha.jpg": f.twigs_alpha["2k"].jpg,
-					}),
 					...(alpha ? { "alpha.jpg": alpha["1k"].jpg } : {}),
 				};
 			},
-			trees.includes(id) ? "conifers" : (props.get(id) ?? id),
+			grown.includes(id) ? "trees" : (props.get(id) ?? id),
 		),
 	),
 ]);
@@ -209,20 +238,41 @@ try {
 		"skies",
 		"surfaces",
 		"trees",
-		"needles",
+		"twigs",
 		"models",
 		"street",
 		"woods",
+		"herbs",
 	];
+	const twigs = () => {
+		const { high, pictures, page } = describe(cache, grown);
+		writeFileSync(
+			import.meta.dir + "/models/branches.json",
+			JSON.stringify(page),
+		);
+		const maps = Object.fromEntries(
+			grown.map((id) => {
+				const files = readdirSync(`${cache}/${id}/textures`);
+				const map = (kind: string) =>
+					`${id}/textures/${files.find((f) => /twig|leaves/.test(f) && f.includes(kind))}`;
+				return [id, [map("diff"), map("nor_gl"), `${id}/alpha.jpg`]];
+			}),
+		);
+		return { high, pictures, maps };
+	};
+	const inputs: Record<string, unknown> = {
+		skies,
+		surfaces,
+		trees,
+		models,
+		street,
+		woods,
+		herbs,
+	};
 	for (const job of jobs)
 		await tab.evaluate(
 			([name, input]: [string, unknown]) => (window as any).bake[name](input),
-			[
-				job,
-				{ skies, surfaces, trees, needles: trees[1], models, street, woods }[
-					job
-				],
-			],
+			[job, job === "twigs" ? twigs() : inputs[job]],
 		);
 } finally {
 	await browser.close();

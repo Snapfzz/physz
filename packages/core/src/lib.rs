@@ -18,6 +18,7 @@ pub mod environment;
 pub mod fabric;
 pub mod field;
 pub mod flight;
+pub mod froth;
 pub mod ground;
 pub mod gusts;
 pub mod hydrostatic;
@@ -45,6 +46,7 @@ pub mod timeline;
 pub mod trees;
 pub mod waves;
 pub mod weather;
+pub mod wood;
 
 /// Exact World v2 profile revision to signed Y acceleration in SI units.
 pub fn profile_gravity(profile: &[u8]) -> Option<f64> {

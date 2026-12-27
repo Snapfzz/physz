@@ -8,9 +8,9 @@ use std::f64::consts::PI;
 
 /// Fresh stem wood, kg/m³, share of a cylinder that a stem fills, and branches and
 /// needles on top of the stem's own mass.
-const FRESH_KG_M3: f64 = 900.;
-const TAPER: f64 = 0.45;
-const CROWN: f64 = 1.3;
+pub const FRESH_KG_M3: f64 = 900.;
+pub const TAPER: f64 = 0.45;
+pub const CROWN: f64 = 1.3;
 /// Turning moment that roots withstand per kg of stem, N m/kg.
 const ANCHOR: f64 = 130.;
 /// Roots reach this deep under the plate, m.
@@ -176,6 +176,71 @@ impl Tree {
         [0, 1].map(|k| push * wind[k] + hangs * bend[k])
     }
 
+    /// Where a falling stem that leant by `from` a moment ago now meets the stem of
+    /// `other` or its limbs: place along it, height on the other, both m, and how deep
+    /// the limbs reach into each other, 0 to 1. The last is 1 when the stems meet.
+    pub fn meets(&self, from: [f64; 2], other: &Tree) -> Option<[f64; 3]> {
+        let off = [other.at[0] - self.at[0], other.at[1] - self.at[1]];
+        let ahead = off[0] * self.way[0] + off[1] * self.way[1];
+        let aside = (off[0] * self.way[1] - off[1] * self.way[0]).abs();
+        let reach = |[s, c]: [f64; 2]| {
+            let place = ahead / s.max(1e-9);
+            let high = self.foot + place * c - other.foot;
+            (place < self.height && high > 0. && high < other.height).then_some([place, high])
+        };
+        if ahead < 0.5 || aside > self.crown + other.crown || reach(from).is_some() {
+            return None;
+        }
+        let [place, high] = reach(self.lean)?;
+        if aside < 0.5 * (self.width + other.width) {
+            return Some([place, high, 1.]);
+        }
+        let wide = |t: &Tree, up: f64| {
+            let up = up / t.height;
+            if up > 0.4 {
+                t.crown * (1. - up) / 0.6
+            } else {
+                0.
+            }
+        };
+        let room = wide(self, place) + wide(other, high);
+        (aside < room).then(|| [place, high, 0.9 * (1. - aside / room)])
+    }
+    /// Turning inertia about the foot, kg m². A rod that is thicker at its foot turns
+    /// with a fifth of its mass at the top.
+    fn turns(&self) -> f64 {
+        0.2 * CROWN * self.stem_kg() * self.height * self.height
+    }
+    /// A falling stem strikes a standing one at `[place, high, deep]` of `meets`. The
+    /// one that stands gives way as a beam, so the blow peaks at the pace of the fall
+    /// times the root of its stiffness there and the inertia of what falls. Returns
+    /// the speed that its top takes, m/s, or None when that tears its roots.
+    pub fn knock(&mut self, other: &mut Tree, [place, high, deep]: [f64; 3]) -> Option<f64> {
+        let up = high / other.height;
+        let moves = MOVES * other.stem_kg() / (up * up * up * up);
+        let turns = self.turns();
+        if deep == 1. {
+            let pace = other.beam().pace;
+            // A cantilever is stiffer nearer its foot, with the cube of the height.
+            let stiff = MOVES * other.stem_kg() * pace * pace / (up * up * up);
+            let force = self.rate * (stiff * turns).sqrt();
+            if force * high > ANCHOR * other.stem_kg() {
+                // Both go on together.
+                let both = self.rate * turns / (turns + other.turns());
+                other.fell(self.way);
+                other.rate = other.rate.max(both);
+                self.rate = both;
+                return None;
+            }
+        }
+        // Limbs share their momentum with the crown that they brush.
+        let limbs = deep * (CROWN - 1.) * self.stem_kg();
+        let speed = self.rate * place * self.lean[1].abs();
+        let gets = speed * limbs / (limbs + moves);
+        self.rate *= turns / (turns + limbs * place * place * moves / (limbs + moves));
+        Some((gets / (up * up)).min(2. * other.beam().most * other.beam().pace))
+    }
+
     /// Cut it, or let it go, so that it falls along `way`, a unit vector.
     pub fn fell(&mut self, way: [f64; 2]) {
         if self.holds {
@@ -270,8 +335,7 @@ impl Tree {
                 }
             }
         }
-        // A rod that is thicker at its foot turns with a fifth of its mass at the top.
-        let turns = 0.2 * CROWN * self.stem_kg() * self.height * self.height;
+        let turns = self.turns();
         self.rate *= turns / (turns + taken);
     }
 }
@@ -450,6 +514,34 @@ mod tests {
         assert!(hits.iter().all(|x| most(*x) <= 4));
     }
 
+    #[test]
+    fn a_falling_stem_takes_a_slim_one_along_and_only_shakes_a_stout_one() {
+        let mut falls = Tree::standing([0., 0.], 0., 25.);
+        falls.fell([1., 0.]);
+        let before = [0.5, 0.75_f64.sqrt()];
+        (falls.lean, falls.rate) = ([0.6, 0.8], 0.8);
+        let at = |x: f64, z: f64, tall: f64| Tree::standing([x, z], 0., tall);
+        // Its tip comes down past 12.5 m, so nothing beyond meets it, nor behind.
+        assert!(falls.meets(before, &at(16., 0., 25.)).is_none());
+        assert!(falls.meets(before, &at(-14., 0., 25.)).is_none());
+        let met = falls.meets(before, &at(14., 0., 25.)).unwrap();
+        assert_eq!(met[2], 1.);
+        let (mut one, mut slim) = (falls, at(14., 0., 20.));
+        assert!(one.knock(&mut slim, met).is_none() && !slim.holds);
+        assert!(one.rate < 0.8 && slim.rate == one.rate);
+        let mut slow = falls;
+        slow.rate = 0.2;
+        let mut stout = at(14., 0., 30.);
+        assert!(slow.knock(&mut stout, met).unwrap() > 0. && stout.holds);
+        // Crowns brush at the side, and stems that pass far off do not.
+        let mut near = at(14., 0.8, 25.);
+        let brush = falls.meets(before, &near).unwrap();
+        assert!(brush[2] < 1.);
+        let mut one = falls;
+        let shakes = one.knock(&mut near, brush).unwrap();
+        assert!(shakes > 0.1 && one.rate < 0.8 && near.holds, "{shakes}");
+        assert!(falls.meets(before, &at(14., 9., 25.)).is_none());
+    }
     #[test]
     fn a_rod_falls_as_fast_as_its_energy_says() {
         let mut tree = Tree::standing([0., 0.], 0., 20.);

@@ -3,6 +3,7 @@
 //! change the land. Only + - * / and square roots.
 use physz_core::stones::{SINK, Stone};
 use physz_core::trees::Tree;
+use physz_core::wood::Log;
 
 pub struct Shape {
     pub seed: u32,
@@ -18,6 +19,8 @@ pub struct Shape {
     pub boulders: usize,
     pub stones: usize,
     pub trees: usize,
+    /// Fallen logs and branches, of which one in ten is a log.
+    pub wood: usize,
     /// Extent along x and z, m.
     pub size_m: [f64; 2],
 }
@@ -141,6 +144,64 @@ impl Shape {
             }
         }
         grown
+    }
+    /// Dead wood on the dry ground beside the river, clear of the trees and stones.
+    pub fn wood(
+        &self,
+        ground: impl Fn(f64, f64) -> f64,
+        trees: &[Tree],
+        stones: &[Stone],
+    ) -> Vec<Log> {
+        let mut laid: Vec<Log> = Vec::new();
+        for i in 0..8 * self.wood {
+            if laid.len() == self.wood {
+                break;
+            }
+            let p = |k| chance(self.seed ^ 0x71c9, i, k);
+            let big = laid.len() * 10 < self.wood;
+            let [length, width] = if big {
+                [2.5 + 4.5 * p(0), 0.22 + 0.3 * p(1)]
+            } else {
+                [0.6 + 1.6 * p(0), 0.03 + 0.06 * p(1)]
+            };
+            let z = p(2) * self.size_m[1];
+            let side = if p(3) < 0.5 { -1. } else { 1. };
+            let x = self.middle(z) + side * (0.62 * self.width_m + 24. * p(4));
+            let (a, b) = (2. * p(5) - 1., 2. * p(6) - 1.);
+            let flat = (a * a + b * b).sqrt().max(1e-3);
+            let (a, b) = (a / flat, b / flat);
+            let reach = 0.5 * length;
+            let ends = [-1., 1.].map(|k| [x + k * reach * a, z + k * reach * b]);
+            let inside = |[x, z]: [f64; 2]| {
+                (1. ..self.size_m[0] - 1.).contains(&x) && (1. ..self.size_m[1] - 1.).contains(&z)
+            };
+            if !ends.into_iter().all(inside) {
+                continue;
+            }
+            let [low, high] = ends.map(|[x, z]| ground(x, z));
+            let y = 0.5 * (low + high) + 0.5 * width;
+            let log = Log::dead(
+                length,
+                width,
+                [x, y, z],
+                [a * length, high - low, b * length],
+            );
+            let above = |t: &Tree| log.far([t.at[0], y, t.at[1]]) > t.width;
+            let clear = |s: &Stone| log.far(s.at) > s.radius;
+            let apart = |o: &Log| {
+                let d = [0, 1, 2].map(|k| o.at[k] - log.at[k]);
+                let near = 0.5 * (o.length + length);
+                !big || d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > near * near
+            };
+            if low.min(high) - self.fall * (self.size_m[1] - z) > 0.2
+                && trees.iter().all(above)
+                && stones.iter().all(clear)
+                && laid.iter().all(apart)
+            {
+                laid.push(log);
+            }
+        }
+        laid
     }
     /// Boulders and stones as they lie on `ground`, the larger ones first. One that
     /// would cut into another is left out.

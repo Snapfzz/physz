@@ -13,7 +13,8 @@
 		"soilM": [0.8, 2.4],
 		"boulders": 90,
 		"stones": 900,
-		"trees": 2400
+		"trees": 2400,
+		"wood": 460
 	},
 	"soil": {
 		"porosity": 0.435,

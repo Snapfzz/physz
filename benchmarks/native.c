@@ -74,7 +74,7 @@ static void same_bits(const uint8_t *state, uint32_t length, const char *fixture
     assert(hash == expected);
 }
 
-/* The scripts of packages/replay/tests/forest.rs and climate.rs. */
+/* The scripts of packages/replay/tests/forest.rs, climate.rs and wind.rs. */
 static void forest(void) {
     static uint8_t json[1 << 19];
     uint32_t length = text("packages/replay/universes/forest-0.1.json", json, sizeof json);
@@ -118,6 +118,23 @@ static void forest(void) {
     state = malloc(need);
     assert(state && physz_v1_forest_save(id, state, need, &again) == PHYSZ_OK);
     same_bits(state, need, "benchmarks/fixtures/forest-v0.2.txt");
+    free(state);
+    assert(physz_v1_forest_destroy(id) == PHYSZ_OK);
+
+    const double storm[] = {6, 8};
+    float trees[10 * 2400];
+    length = text("packages/replay/universes/forest-0.3.json", json, sizeof json);
+    assert(physz_v1_forest_open(json, length, &id) == PHYSZ_OK);
+    assert(physz_v1_forest_act(id, "wind", storm, 2) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 200) == PHYSZ_OK);
+    assert(physz_v1_forest_field(id, "trees", trees, 10 * 2400, &need) == PHYSZ_OK);
+    const double cut[] = {trees[0], trees[2], 1, 0.5};
+    assert(physz_v1_forest_act(id, "fell", cut, 4) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 200) == PHYSZ_OK);
+    assert(physz_v1_forest_save(id, NULL, 0, &need) == PHYSZ_SHORT_BUFFER);
+    state = malloc(need);
+    assert(state && physz_v1_forest_save(id, state, need, &again) == PHYSZ_OK);
+    same_bits(state, need, "benchmarks/fixtures/forest-v0.3.txt");
     free(state);
     assert(physz_v1_forest_destroy(id) == PHYSZ_OK);
     puts("Forest: same bits through C");

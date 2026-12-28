@@ -6,6 +6,8 @@ import { blown } from "./sway.ts";
 
 // Branches of the trees near the camera. bake-trees.ts found them in scanned trees, and
 // each stands where the scan has it. Farther trees are the pictures of flora.ts.
+/** A stem below this height of its unit vector counts as fallen. */
+const LIES = 0.985;
 /** Farthest tree with branches, m, and most branches at once. */
 const FAR = 46,
 	MOST = 60000;
@@ -219,7 +221,7 @@ transformed+=inside(instanceMatrix,off_);`,
 	/** Lists of the branches of a tree. */
 	const branch = (tree: Tree, i: number): Grown => {
 		const { scan } = stand(tree, i);
-		const lies = tree.stem.y < 0.985;
+		const lies = tree.stem.y < LIES;
 		const [hue] = looks[tree.species];
 		const wide = 0.16 * scan.tall;
 		const lists: number[][][] = plan.branches.map(() => [[], [], []]);
@@ -304,11 +306,14 @@ transformed+=inside(instanceMatrix,off_);`,
 		for (let i = at; i < at + count; i++) share.array.set(looks, 4 * i);
 		mesh.count += count;
 	};
-	/** A limb from one place in the space of the tree to another. */
+	/** A limb between two places in the space of the tree. Like the twigs, those under a
+	 * fallen stem spread over the ground. */
 	const stick = (
 		i: number,
+		stem: T.Vector3,
 		tall: number,
 		ends: number[],
+		/** Of its foot, m. */
 		thick: number,
 		/** Of the tip, against that of the foot. */
 		taper: number,
@@ -323,6 +328,10 @@ transformed+=inside(instanceMatrix,off_);`,
 			to.y,
 			Math.hypot(to.x, to.z),
 		];
+		for (const end of [from, to]) {
+			end.applyMatrix4(turn);
+			if (stem.y < LIES) end.y = Math.max(end.y, height(end.x, end.z) + 0.05);
+		}
 		way.copy(to).sub(from);
 		side.set(way.z, 0, -way.x);
 		if (side.lengthSq() < 1e-6) side.set(0, 0, 1);
@@ -330,8 +339,7 @@ transformed+=inside(instanceMatrix,off_);`,
 		up.crossVectors(side, way).normalize();
 		copy
 			.makeBasis(way, up.multiplyScalar(thick), side.multiplyScalar(thick))
-			.setPosition(from)
-			.premultiply(turn);
+			.setPosition(from);
 		const at = bare.mesh.count++;
 		bare.mesh.setMatrixAt(at, copy);
 		bare.mesh.instanceColor!.setXYZ(at, 0.7, 0.7, 0.7);
@@ -387,16 +395,25 @@ transformed+=inside(instanceMatrix,off_);`,
 				if (tree.species !== "broad")
 					stick(
 						i,
+						tree.stem,
 						scan.tall,
 						[0, 0.3 * scan.tall, 0, 0, 0.99 * scan.tall, 0],
-						0.4 * wide,
+						0.4 * wide * grown,
 						0.2,
 						shown,
 					);
 				// The list starts with the thickest limb.
 				const most = Math.ceil(scan.limbs.length * Math.min(1, (9 / far) ** 2));
 				for (const limb of scan.limbs.slice(0, Math.max(60, most)))
-					stick(i, scan.tall, limb, limb[6]!, limb[7]! / limb[6]!, shown);
+					stick(
+						i,
+						tree.stem,
+						scan.tall,
+						limb,
+						limb[6]! * grown,
+						limb[7]! / limb[6]!,
+						shown,
+					);
 			}
 			if (kept.size > 400)
 				for (const i of kept.keys()) if (!shares[i]) kept.delete(i);

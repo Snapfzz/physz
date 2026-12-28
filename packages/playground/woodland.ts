@@ -1521,7 +1521,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				? null
 				: { stone: lies.slice(found, found + 9), far: best };
 		},
-		/** What a line meets first: a stone, wood that lies, a standing tree, the water or the ground. */
+		/** What a line meets first: a stone, wood that lies, a standing tree, a plant, the water or the ground. */
 		touch(from: T.Vector3, along: T.Vector3) {
 			const hit = this.pick(from, along);
 			let far = hit?.far ?? 90,
@@ -1563,6 +1563,21 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				far = at;
 				tree = i;
 			}
+			let plant: { x: number; z: number } | undefined;
+			for (const name of Object.keys(plants))
+				for (const { size, set } of props[name])
+					for (let k = 0; k < set.places.length; k += 16) {
+						// A ball in the middle of its leaves.
+						const big = Math.hypot(...set.places.slice(k, k + 3));
+						near.fromArray(set.places, k + 12).sub(from);
+						near.y += 0.5 * size.y * big;
+						const at = near.dot(along);
+						if (!(at > 0 && at < far)) continue;
+						const wide = 0.35 * Math.max(size.x, size.y, size.z) * big;
+						if (near.lengthSq() - at * at > wide * wide) continue;
+						far = at;
+						plant = { x: set.places[k + 12], z: set.places[k + 14] };
+					}
 			for (let at = 0.2; at < far; at += 0.05 + 0.01 * at) {
 				const [x, y, z] = near.copy(along).multiplyScalar(at).add(from);
 				if (x < 0 || z < 0 || x > wide || z > long) continue;
@@ -1570,6 +1585,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 				if (y > Math.max(height(x, z), wet)) continue;
 				return { kind: wet > height(x, z) ? "water" : "ground", x, z } as const;
 			}
+			if (plant) return { kind: "plant", ...plant } as const;
 			if (log && tree < 0) return { kind: "wood", x: log.x, z: log.z } as const;
 			if (tree >= 0) {
 				const { x, z } = poses[tree].foot;

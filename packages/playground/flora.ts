@@ -1,5 +1,6 @@
 import * as T from "three";
 import { extend, type Loaded, noise, place } from "./surfaces.ts";
+import { swayGlsl } from "./sway.ts";
 
 // Impostor cells baked from scanned trees: x, y and size in atlas pixels, then
 // the cell height in metres. See bake-page.ts.
@@ -14,6 +15,41 @@ export const saplings = [9.353, 9.353, 7.777, 7.777, 7.704].map((metres, i) => [
 	metres,
 ]);
 
+/** Cells of the second sheet: height in the sheet, metres it shows and metres of tree. */
+const mixed = (
+	row: number,
+	column: number,
+	metres: number,
+	top: number,
+	hue: number[],
+) => {
+	const [from, wide, high] = row ? [0, 819, 1408] : [1408, 341, 1024];
+	return [
+		column * wide,
+		from,
+		wide,
+		Math.round((high * top) / metres),
+		top,
+		...hue,
+	];
+};
+const needled = [1.15, 1.2, 0.95];
+export const pines = [
+	[26.923, 20.29],
+	[24.441, 14.79],
+	[26.041, 17.45],
+].flatMap(([metres, top], i) =>
+	[0, 1, 2, 3].map((k) => mixed(0, 4 * i + k, metres!, top!, needled)),
+);
+export const youngPines = [
+	[11.389, 11.29],
+	[9.801, 8.91],
+	[6.9, 6.8],
+].map(([metres, top], i) => mixed(1, i, metres!, top!, needled));
+export const broadleaves = [3, 4].map((i) =>
+	mixed(1, i, 10.005, 4.53, [2.4, 1.9, 0.9]),
+);
+
 export type Spot = [x: number, z: number, cell: number[], scale: number];
 
 export function instances(
@@ -24,6 +60,7 @@ export function instances(
 	const list: T.Matrix4[] = [],
 		tints: T.Color[] = [];
 	return {
+		material,
 		add(dummy: T.Object3D, shade = 1) {
 			dummy.updateMatrix();
 			list.push(dummy.matrix.clone());
@@ -55,6 +92,8 @@ export function conifers(
 	spots: Spot[],
 	height: (x: number, z: number) => number,
 	rand: () => number,
+	/** Of each spot, the tree in the texture of sway.ts that it moves with. */
+	whos?: number[],
 ) {
 	for (const map of [atlas.color, atlas.detail])
 		map.wrapS = map.wrapT = T.ClampToEdgeWrapping;
@@ -65,10 +104,10 @@ export function conifers(
 		limbs: { value: 1 },
 		...shared,
 	};
-	const turned: [string, string][] = [
+	const turned = (blown?: number[]): [string, string][] => [
 		[
 			"common",
-			"@\nattribute vec4 cell,habit;attribute vec4 stem;attribute float near;uniform float limbs;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;",
+			`@\n${blown ? `attribute float who;${swayGlsl}` : ""}attribute vec4 cell,habit;varying float droop;attribute vec4 stem;attribute float near;uniform float limbs;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;`,
 		],
 		[
 			"begin_vertex",
@@ -81,13 +120,16 @@ toward=normalize(toward-axis*dot(toward,axis));
 if(stem.w>0.){vec3 level=normalize(cross(axis,vec3(0.,1.,0.))),stay=cos(stem.w)*level+sin(stem.w)*cross(axis,level);
 toward=stay*(dot(stay,toward)<0.?-1.:1.);}
 vec3 transformed=(cross(axis,toward)*position.x*size_.x+axis*position.y*size_.y)/vec3(size_,1.);
-part=cell;grown=habit;gone=near*limbs;spot=uv;rise=position.y*size_.y;`,
+part=cell;grown=habit;gone=near*limbs;spot=uv;rise=position.y*size_.y;droop=0.;
+${blown ? "vec4 sways=swayed(who);transformed+=vec3(sways.x,0.,sways.y)*position.y*position.y/vec3(size_,1.);vec3 over_=cross(axis,toward);droop=dot(sways.zw,over_.xz)*(1.+.4*sin(time*4.1+habit.w*5.)+.25*sin(time*7.3+habit.w*9.+position.y*9.));" : ""}`,
 		],
 		place[1],
 	];
 	// Seventeen scans make thousands of trees, so each one tapers, leans, bows and
 	// loses twigs in its own way.
 	const cut = `float up=spot.y,side=(spot.x-.5)*(1.+grown.x*up*up)+grown.y*up*(1.-up)*(1.+.8*sin(up*9.+grown.w));
+// Limbs bend with the wind, most at their tips.
+side-=2.*droop*side*side;
 vec2 leaf=mix(part.xy,part.zw,vec2(clamp(side+.5,0.,1.),up));
 vec4 pack=texture2D(outline,leaf);
 vec2 px=leaf*vec2(4096.,2432.);
@@ -98,7 +140,7 @@ vec2 twig=vec2(side*9.,up*26.)+grown.w*13.;
 if(mip<4.)cover-=grown.z*smoothstep(.05,.16,abs(side))*smoothstep(.42,.75,.65*mottle(twig)+.35*mottle(twig*3.1));
 cover*=step(abs(side),.5);`;
 	const pars =
-		"@\nuniform sampler2D crown,outline;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;" +
+		"@\nuniform sampler2D crown,outline;varying float droop;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;" +
 		noise;
 	const material = extend(
 		new T.MeshStandardMaterial({
@@ -108,10 +150,10 @@ cover*=step(abs(side),.5);`;
 			side: T.DoubleSide,
 			shadowSide: T.DoubleSide,
 		}),
-		"conifer",
+		whos ? "conifer-blown" : "conifer",
 		uniforms,
 		[
-			...turned,
+			...turned(whos),
 			[
 				// The picture that the sun sees cuts this one along the stem and would leave
 				// half of it black. Look for shadows from the sunny side of the crown.
@@ -165,7 +207,8 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		}),
 		"conifer-depth",
 		uniforms,
-		turned,
+		// Shadows are drawn seldom, so they stay where the trees rest.
+		turned(),
 		[
 			["common", pars],
 			["map_fragment", cut + "\ndiffuseColor.a=cover;"],
@@ -174,7 +217,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 	const dummy = new T.Object3D(),
 		tint = new T.Color();
 	const mesh = new T.InstancedMesh(
-		new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
+		new T.PlaneGeometry(1, 1, 1, whos ? 4 : 1).translate(0, 0.5, 0),
 		material,
 		spots.length + (LYING - 1) * MOST,
 	);
@@ -188,7 +231,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 	mesh.count = spots.length;
 	for (const [i, [x, z, cell, scale]] of spots.entries()) {
 		stems[4 * i + 1] = 1;
-		const [u, v, w, h, metres] = cell;
+		const [u, v, w, h, metres, red = 1, green = 1, blue = 1] = cell;
 		dummy.position.set(x, height(x, z) - 0.1 * scale, z);
 		dummy.rotation.set(0, 0, 0);
 		dummy.scale.set(
@@ -202,9 +245,9 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		mesh.setColorAt(
 			i,
 			new T.Color(
-				shade * (0.84 + 0.34 * rand()),
-				shade,
-				shade * (0.8 + 0.3 * rand()),
+				red * shade * (0.84 + 0.34 * rand()),
+				green * shade,
+				blue * shade * (0.8 + 0.3 * rand()),
 			),
 		);
 		const edges = [(u + 2) / 4096, (u + w - 2) / 4096];
@@ -226,6 +269,14 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		1,
 	);
 	mesh.geometry.setAttribute("near", nears);
+	const who = new T.InstancedBufferAttribute(
+		new Float32Array(cells.length / 4),
+		1,
+	);
+	if (whos) {
+		who.set(whos);
+		mesh.geometry.setAttribute("who", who);
+	}
 	const stem = new T.InstancedBufferAttribute(stems, 4);
 	mesh.geometry.setAttribute("stem", stem);
 	mesh.customDepthMaterial = depth;
@@ -253,6 +304,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 				habit as T.InstancedBufferAttribute,
 				stem,
 				nears,
+				who,
 			]) {
 				const was = row.array.slice(),
 					w = row.itemSize;
@@ -272,11 +324,11 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 			nears.needsUpdate = true;
 		},
 		/** Put the foot of a tree of this length at a height and its stem along a way. */
-		stand(i: number, foot: number, tall: number, along: T.Vector3) {
+		stand(i: number, foot: T.Vector3, tall: number, along: T.Vector3) {
 			const to = mesh.instanceMatrix.array;
 			const at = slot[i]!;
 			to[16 * at + 5] = tall;
-			to[16 * at + 13] = foot;
+			foot.toArray(to, 16 * at + 12);
 			const leans = along.y < 0.985;
 			stems.set([...along.toArray(), leans ? 0.4 : 0], 4 * at);
 			if (leans && !lying.has(i) && lying.size < MOST) {
@@ -289,10 +341,12 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 					for (const row of [cells, habits])
 						row.copyWithin(4 * mesh.count, 4 * at, 4 * at + 4);
 					habits[4 * mesh.count + 3] += k;
+					who.setX(mesh.count, whos?.[i] ?? i);
 				}
 				mesh.instanceColor!.needsUpdate = true;
 				for (const name of ["cell", "habit"])
 					mesh.geometry.attributes[name].needsUpdate = true;
+				who.needsUpdate = true;
 			}
 			const more = lying.get(i);
 			if (more !== undefined)
@@ -313,7 +367,8 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 export function turf(
 	tufts: T.Group,
 	blades: T.Texture,
-	sway: { lean: T.IUniform<T.Vector2>; time: T.IUniform<number> },
+	/** Left out where sway.ts moves the blades. */
+	sway?: { lean: T.IUniform<T.Vector2>; time: T.IUniform<number> },
 ) {
 	const skin = (tufts.children[0] as T.Mesh).material as T.MeshStandardMaterial;
 	skin.alphaMap = blades;
@@ -323,19 +378,24 @@ export function turf(
 	skin.roughness = 0.75;
 	extend(
 		skin,
-		"tuft",
-		sway,
+		sway ? "tuft" : "turf",
+		sway ?? {},
 		[
-			["common", "@\nuniform vec2 lean;uniform float time;varying float lift;"],
+			[
+				"common",
+				`@\n${sway ? "uniform vec2 lean;uniform float time;" : ""}varying float lift;`,
+			],
 			[
 				"begin_vertex",
-				`@
+				sway
+					? `@
 lift=clamp(position.y*4.,0.,1.);
 vec2 root=instanceMatrix[3].xz;
 transformed.xz+=lift*lift*(.012+.02*length(lean))*vec2(sin(time*2.3+root.x*2.+root.y),cos(time*1.9+root.y*2.3));
 // Clumps are turned at random. Undo that turn so all of them lean downwind.
 vec3 downwind=vec3(lean.x,0.,lean.y)*mat3(instanceMatrix);
-transformed.xz+=lift*lift*.02*downwind.xz/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`,
+transformed.xz+=lift*lift*.02*downwind.xz/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`
+					: "@\nlift=clamp(position.y*4.,0.,1.);",
 			],
 		],
 		[
@@ -516,14 +576,16 @@ export function crowd(
 	geometry: T.BufferGeometry,
 	material: T.Material,
 	cells = 14,
+	/** Farthest copy that is drawn, in sizes of the scan. */
+	most = 500,
 ) {
 	geometry.computeBoundingSphere();
 	const reach = geometry.boundingSphere!.radius;
 	const places: number[] = [],
 		shades: number[] = [];
-	const pair = (most: number) =>
+	const pair = (count: number) =>
 		[geometry, crude(geometry, cells)].map((shape) => {
-			const mesh = new T.InstancedMesh(shape, material, most);
+			const mesh = new T.InstancedMesh(shape, material, count);
 			mesh.setColorAt(0, new T.Color());
 			mesh.castShadow = mesh.receiveShadow = true;
 			// Copies come and go, so the box of the first ones would be wrong.
@@ -553,7 +615,7 @@ export function crowd(
 					places[m + 13] - eye.y,
 					places[m + 14] - eye.z,
 				);
-				if (far > 500 * size) continue;
+				if (far > most * size) continue;
 				const mesh = meshes[far > 9 * size ? 1 : 0];
 				const k = mesh.count++;
 				for (let j = 0; j < 16; j++)

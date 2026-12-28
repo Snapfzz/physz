@@ -80,6 +80,160 @@ const State = ({ children }: { children: ReactNode }) => (
 
 export const pages: Page[] = [
 	{
+		file: "forest",
+		script: "forest",
+		name: "Forest",
+		note: "A spring morning from one file",
+		title: "Forest with a river, sun, mist and rain",
+		description:
+			"Walk up a forest river on a misty morning that PhysZ solves in your browser. Let it rain, set the wind, raise the river or push a stone.",
+		canvas: "Forest river",
+		sources: ["forest.ts", "woodland.ts"],
+		header: (
+			<>
+				<div className="scene">
+					<h1>Forest river</h1>
+					<State>
+						<time id="tick" className="case" />
+					</State>
+				</div>
+				<Readings
+					items={[
+						["River in", "inflow", "—"],
+						["River out", "outflow", "—"],
+						["Ground water", "ground", "—"],
+						["Under the trees", "under", "—"],
+						["Above them", "over", "—"],
+						["Mist", "mist", "—"],
+						["Stone", "stone", "—"],
+					]}
+				/>
+			</>
+		),
+		picks: (
+			<>
+				<Pick
+					id="view"
+					name="View"
+					options={[
+						["river", "Along the river"],
+						["valley", "Valley"],
+						["close", "Close"],
+					]}
+				/>
+				<Pick
+					id="pace"
+					name="Pace"
+					options={[
+						["1", "Real time"],
+						["10", "10 times faster"],
+					]}
+				/>
+			</>
+		),
+		dock: (
+			<>
+				<div className="row">
+					<Act id="play" main>
+						Pause
+					</Act>
+					<Act id="dig">Dig here</Act>
+					<Act id="push">Push a stone</Act>
+					<Act id="fell">Fell a tree</Act>
+					<Act id="reset">Reset</Act>
+				</div>
+				<div className="dials">
+					<Dial
+						id="rain"
+						name="Rain"
+						out="rate"
+						first="0"
+						unit="mm/h"
+						min={0}
+						max={100}
+					/>
+					<Dial
+						id="river"
+						name="River"
+						out="feed"
+						first="1.8"
+						unit="m³/s"
+						min={0}
+						max={40}
+						step={0.1}
+						value={1.8}
+					/>
+					<Dial
+						id="wind"
+						name="Wind above"
+						out="gust"
+						first="1.4"
+						unit="m/s"
+						min={0}
+						max={30}
+						step={0.1}
+						value={1.4}
+					/>
+				</div>
+			</>
+		),
+		about: () => (
+			<>
+				<Part name="About this scene">
+					<p>
+						A valley of 256 by 256 metres, opened from one short file. PhysZ
+						solves the water that runs over the ground, soaks in and flows to
+						the river below it. The rest is drawn.
+					</p>
+					<p>
+						Rain on the hills upstream swells the river within minutes. Set the
+						pace to ten times faster to watch it rise.
+					</p>
+					<p>
+						It opens at half past seven on a clear spring morning. The mist is
+						water that left the ground, the leaves and the river, or came as
+						vapour with the air, and it clears when the sun has warmed the wood.
+					</p>
+					<p>
+						Click anything. A stone takes a shove, a tree is cut and falls away
+						from you, the ground gives a spade of soil, and the water takes a
+						stone that you throw. Raise the river until the flood rolls the
+						large stones away.
+					</p>
+					<p>
+						Fast water cuts the banks, and soil that stands too steep slides.
+						Trees hold the soil with their roots, slow the river, catch the
+						first rain and fall when their ground is gone.
+					</p>
+				</Part>
+				<Part name="On this machine">
+					<Readings
+						items={[
+							["One second of forest", "cost", "—"],
+							["Picture", "frames", "—"],
+						]}
+					/>
+				</Part>
+				<Part name="Good to know">
+					<List
+						items={[
+							"Ferns, herbs, bushes, dead wood, pebbles below 16 cm, ripples, foam and the trees outside the square are drawn. The simulation does not know them.",
+							"A falling tree is a stiff rod. It does not break, float or push its neighbours.",
+							"The simulation moves each stone as a ball of its weight. Its drawn shape is a scan and does not change how it rolls.",
+							"The simulation has one depth and one speed per square metre.",
+							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
+							"The rings of the drops are drawn. The flood is brown where it carries soil. How easily banks give way is set so that a flood changes them within an hour. Most real banks hold longer.",
+							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
+							"Air moves in blocks of 8 metres. The wisps of mist inside a block are drawn. The sky and its clouds are a photograph.",
+							"The night before the first minute was computed once with the same laws and is stored in the file. How much mist it leaves depends strongly on the size of the blocks and on the damp of the air that day, so it is not a forecast.",
+							"Wind bends every stem and fells the ones that it overloads. All trees have the strength of fir, whatever their leaves. How the twigs and the grass flutter around that lean is drawn.",
+						]}
+					/>
+				</Part>
+			</>
+		),
+	},
+	{
 		file: "world",
 		script: "viewer",
 		name: "Alpine valley",
@@ -657,158 +811,6 @@ export const pages: Page[] = [
 		),
 	},
 	{
-		file: "forest",
-		script: "forest",
-		name: "Forest",
-		note: "A spring morning from one file",
-		title: "Forest with a river, sun, mist and rain",
-		description:
-			"Walk up a forest river on a misty morning that PhysZ solves in your browser. Let it rain, set the wind, raise the river or push a stone.",
-		canvas: "Forest river",
-		sources: ["forest.ts", "woodland.ts"],
-		header: (
-			<>
-				<div className="scene">
-					<h1>Forest river</h1>
-					<State>
-						<time id="tick" className="case" />
-					</State>
-				</div>
-				<Readings
-					items={[
-						["River in", "inflow", "—"],
-						["River out", "outflow", "—"],
-						["Ground water", "ground", "—"],
-						["Under the trees", "under", "—"],
-						["Above them", "over", "—"],
-						["Mist", "mist", "—"],
-						["Stone", "stone", "—"],
-					]}
-				/>
-			</>
-		),
-		picks: (
-			<>
-				<Pick
-					id="view"
-					name="View"
-					options={[
-						["river", "Along the river"],
-						["valley", "Valley"],
-						["close", "Close"],
-					]}
-				/>
-				<Pick
-					id="pace"
-					name="Pace"
-					options={[
-						["1", "Real time"],
-						["10", "10 times faster"],
-					]}
-				/>
-			</>
-		),
-		dock: (
-			<>
-				<div className="row">
-					<Act id="play" main>
-						Pause
-					</Act>
-					<Act id="dig">Dig here</Act>
-					<Act id="push">Push a stone</Act>
-					<Act id="fell">Fell a tree</Act>
-					<Act id="reset">Reset</Act>
-				</div>
-				<div className="dials">
-					<Dial
-						id="rain"
-						name="Rain"
-						out="rate"
-						first="0"
-						unit="mm/h"
-						min={0}
-						max={100}
-					/>
-					<Dial
-						id="river"
-						name="River"
-						out="feed"
-						first="1.8"
-						unit="m³/s"
-						min={0}
-						max={40}
-						step={0.1}
-						value={1.8}
-					/>
-					<Dial
-						id="wind"
-						name="Wind above"
-						out="gust"
-						first="1.4"
-						unit="m/s"
-						min={0}
-						max={12}
-						step={0.1}
-						value={1.4}
-					/>
-				</div>
-			</>
-		),
-		about: () => (
-			<>
-				<Part name="About this scene">
-					<p>
-						A valley of 256 by 256 metres, opened from one short file. PhysZ
-						solves the water that runs over the ground, soaks in and flows to
-						the river below it. The rest is drawn.
-					</p>
-					<p>
-						Rain on the hills upstream swells the river within minutes. Set the
-						pace to ten times faster to watch it rise.
-					</p>
-					<p>
-						It opens at half past seven on a clear spring morning. The mist is
-						water that left the ground, the leaves and the river, or came as
-						vapour with the air, and it clears when the sun has warmed the wood.
-					</p>
-					<p>
-						Every stone wider than 16 cm has a weight. Click one to push it, dig
-						under it, or raise the river until the flood rolls it away.
-					</p>
-					<p>
-						Fast water cuts the banks, and soil that stands too steep slides.
-						Trees hold the soil with their roots, slow the river, catch the
-						first rain and fall when their ground is gone.
-					</p>
-				</Part>
-				<Part name="On this machine">
-					<Readings
-						items={[
-							["One second of forest", "cost", "—"],
-							["Picture", "frames", "—"],
-						]}
-					/>
-				</Part>
-				<Part name="Good to know">
-					<List
-						items={[
-							"Ferns, dead wood, pebbles below 16 cm, ripples, foam and the trees outside the square are drawn. The simulation does not know them.",
-							"A falling tree is a stiff rod. It does not break, float or push its neighbours, and wind does not move it.",
-							"The simulation moves each stone as a ball of its weight. Its drawn shape is a scan and does not change how it rolls.",
-							"The simulation has one depth and one speed per square metre.",
-							"The hills upstream are one number: 0.5 km² that sheds 30% of the rain with a lag of about six minutes. They are not a real place.",
-							"The rings of the drops are drawn. The flood is brown where it carries soil. How easily banks give way is set so that a flood changes them within an hour. Most real banks hold longer.",
-							"The soil parameters come from tables for sandy loam. They are not calibrated to a real valley.",
-							"Air moves in blocks of 8 metres. The wisps of mist inside a block are drawn. The sky and its clouds are a photograph.",
-							"The night before the first minute was computed once with the same laws and is stored in the file. How much mist it leaves depends strongly on the size of the blocks and on the damp of the air that day, so it is not a forecast.",
-							"Wind moves the mist and the air between the trees. The trees themselves do not bend.",
-						]}
-					/>
-				</Part>
-			</>
-		),
-	},
-	{
 		file: "throw",
 		script: "throw",
 		name: "Shot put",
@@ -1276,13 +1278,20 @@ export const Nav = ({ version, page }: { version: string; page?: string }) => (
 					</a>
 				))}
 			</Menu>
+			<Button asChild variant="ghost">
+				<a href="/forest" aria-current={page === "forest" ? "page" : undefined}>
+					Forest
+				</a>
+			</Button>
 			{[
-				["scenes", "Playground", false] as const,
+				["scenes", "Mini playgrounds", false] as const,
 				["built", "Built with PhysZ", true] as const,
 			].map(([id, title, built]) => (
 				<Menu key={id} id={id} name={title}>
 					{pages
-						.filter((item) => Boolean(item.built) === built)
+						.filter(
+							(item) => Boolean(item.built) === built && item.file !== "forest",
+						)
 						.map(({ file, name, note }) => (
 							<a
 								key={file}

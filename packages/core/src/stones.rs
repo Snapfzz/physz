@@ -115,6 +115,10 @@ impl Stone {
         self.speed[0] += impulse[0] / self.mass_kg();
         self.speed[2] += impulse[1] / self.mass_kg();
     }
+    /// See [`strikes`].
+    pub fn strikes(&self) -> (f64, f64) {
+        strikes(self.mass_kg(), dot(self.speed, self.speed).sqrt())
+    }
     pub fn rests(&self) -> bool {
         self.slow < 0.
     }
@@ -261,6 +265,14 @@ impl Stone {
         let long = (q.iter().map(|v| v * v).sum::<f64>()).sqrt();
         self.turn = q.map(|v| v / long);
     }
+}
+
+/// Speed that a stone of `kg` leaves the water with that it falls into at `speed`, m/s,
+/// and the mass of that water, kg: half of what a sphere of its size displaces. The two
+/// share their momentum (von Karman 1929).
+pub fn strikes(kg: f64, speed: f64) -> (f64, f64) {
+    let water = 0.5 * kg * WATER_KG_M3 / STONE_KG_M3;
+    (speed * kg / (kg + water), water)
 }
 
 /// Let `seconds` pass. `ground` gives height and slopes at a place, `around` the

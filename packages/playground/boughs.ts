@@ -1,182 +1,67 @@
 import * as T from "three";
 import { NEAR } from "./flora.ts";
+import plan from "./models/branches.json";
 import { extend, type Loaded, noise, place } from "./surfaces.ts";
+import { blown } from "./sway.ts";
 
-// Limbs with scanned twigs, for the few trees near the camera. Farther trees are the
-// pictures of flora.ts. The places of the limbs are drawn, the stems are solved.
-/** Twigs in the picture: left, top, width and height in pixels, and the foot of the
- * stem from the left. Turned over as bake-page.ts leaves them. */
-const twigs = [
-	[260, 746, 686, 774, 358],
-	[926, 856, 668, 774, 320],
-	[964, 10, 588, 676, 320],
-	[14, 22, 496, 548, 242],
-] as const;
-const [wide, high] = [1624, 1644];
-/** Trees with limbs at once, and the farthest one, m. From above the wood few trees
- * are near, so they reach further there for the same work. */
-const MOST = 26,
-	FAR = 40;
+// Branches of the trees near the camera. bake-trees.ts found them in scanned trees, and
+// each stands where the scan has it. Farther trees are the pictures of flora.ts.
+/** A stem below this height of its unit vector counts as fallen. */
+const LIES = 0.985;
+/** Farthest tree with branches, m, and most branches at once. */
+const FAR = 46,
+	MOST = 60000;
+/** Up to here a branch is made of its twigs, m. Farther on it is one bent picture. */
+const CLOSE = 11;
 
-const [side, at, way, up] = Array.from({ length: 4 }, () => new T.Vector3());
+export const species = {
+	fir: { tall: "fir_tree_01", young: "fir_sapling_medium" },
+	pine: { tall: "pine_tree_01", young: "pine_sapling_medium" },
+	broad: { tall: "tree_small_02", young: "tree_small_02" },
+} as const;
+export type Species = keyof typeof species;
+/** Colour of the leaves against that of the scan, and how much light they pass. */
+const looks: Record<Species, [T.Color, number]> = {
+	fir: [new T.Color(0.62, 0.72, 0.52), 0.8],
+	pine: [new T.Color(0.6, 0.78, 0.5), 0.7],
+	// Leaves are young in spring.
+	broad: [new T.Color(1.2, 1.05, 0.5), 2.4],
+};
 
-/** One limb, 1 long along x with its upper side along y. */
-function limb(rand: () => number) {
+type Card = { place: number[]; card: number[]; wide: number };
+/** Cards of a branch with its foot at the origin. */
+function leafy(cards: Card[], [x, y, z]: number[]) {
 	const position: number[] = [],
-		normal: number[] = [],
 		uv: number[] = [],
-		color: number[] = [],
 		index: number[] = [];
-	const point = (p: T.Vector3, n: T.Vector3, u: number, v: number) => {
-		position.push(...p.toArray());
-		normal.push(...n.toArray());
-		uv.push(u, v);
-		// Needles deep in the crown get less sky.
-		const lit = 0.22 + 0.78 * T.MathUtils.smoothstep(p.x, 0.1, 0.95);
-		color.push(lit, lit, lit);
-		return position.length / 3 - 1;
-	};
-	const odd = 6 * rand();
-	/** The limb sags under its needles and rises at the end. */
-	const spine = (x: number, to: T.Vector3) =>
-		to.set(
-			x,
-			0.32 * x * x * x -
-				0.24 * x * x -
-				0.03 * x +
-				0.008 * Math.sin(17 * x + odd),
-			0.05 * x * x + 0.012 * Math.sin(11 * x + 2 * odd),
-		);
-	const tube = (from: T.Vector3, to: T.Vector3, a: number, b: number) => {
-		way.subVectors(to, from).normalize();
-		side.set(-way.z, 0, way.x).normalize();
-		up.crossVectors(side, way);
+	for (const { place, card, wide } of cards) {
+		const [left, top, w, h] = place as [number, number, number, number];
 		const first = position.length / 3;
-		for (const [end, r] of [
-			[from, a],
-			[to, b],
-		] as const)
-			for (let k = 0; k < 4; k++) {
-				const turn = (k * Math.PI) / 2;
-				const n = side
-					.clone()
-					.multiplyScalar(Math.cos(turn))
-					.addScaledVector(up, Math.sin(turn));
-				point(end.clone().addScaledVector(n, r), n, -1, -1);
-			}
-		for (let k = 0; k < 4; k++) {
-			const [i, j] = [first + k, first + ((k + 1) % 4)];
-			index.push(i, i + 4, j, j, i + 4, j + 4);
-		}
-	};
-	/** A twig from a foot along a way, folded a little along its stem. */
-	const twig = (foot: T.Vector3, along: T.Vector3, long: number) => {
-		const [left, top, w, h, stem] = twigs[Math.floor(rand() * twigs.length)]!;
-		const roll = 0.9 * (rand() - 0.5),
-			fold = 0.12 + 0.3 * rand(),
-			flip = rand() < 0.5 ? -1 : 1;
-		const across = new T.Vector3(-along.z, 0, along.x).normalize();
-		const over = new T.Vector3().crossVectors(across, along).normalize();
-		if (over.y < 0) over.negate();
-		const flat = across
-			.clone()
-			.multiplyScalar(Math.cos(roll))
-			.addScaledVector(over, Math.sin(roll));
-		const face = over
-			.clone()
-			.multiplyScalar(Math.cos(roll))
-			.addScaledVector(across, -Math.sin(roll));
-		const rows = [0, 1].map((t) =>
-			[0, stem, w].map((x) => {
-				const off = ((x - stem) / h) * long * flip;
-				const p = foot
-					.clone()
-					.addScaledVector(along, t * long)
-					.addScaledVector(flat, off)
-					// The edges and the tip hang.
-					.addScaledVector(face, -fold * Math.abs(off));
-				p.y -= 0.1 * long * t * t;
-				const n = face
-					.clone()
-					.addScaledVector(flat, (0.8 * off) / long)
-					.add(new T.Vector3(0.25, 0.5, 0))
-					.normalize();
-				return point(p, n, (left + x) / wide, 1 - (top + h * (1 - t)) / high);
-			}),
-		);
-		for (let i = 0; i < 2; i++) {
-			const [a, b] = [rows[0]![i]!, rows[0]![i + 1]!];
-			const [c, d] = [rows[1]![i]!, rows[1]![i + 1]!];
-			index.push(a, b, c, c, b, d);
-		}
-	};
-	for (let k = 0; k < 7; k++)
-		tube(
-			spine(k / 7, new T.Vector3()),
-			spine((k + 1) / 7, new T.Vector3()),
-			0.007 * (1 - k / 8),
-			0.007 * (1 - (k + 1) / 8),
-		);
-	for (let x = 0.1, hand = 1; x < 0.97; x += 0.032, hand = -hand) {
-		const long =
-			(0.1 + 0.3 * Math.min(1, 1.5 * (1 - x))) * (0.7 + 0.5 * rand());
-		const foot = spine(x, new T.Vector3());
-		const turn = hand * (0.75 + 0.35 * rand());
-		const along = new T.Vector3(
-			Math.cos(turn),
-			0.16 * (rand() - 0.75),
-			Math.sin(turn),
-		).normalize();
-		const tip = foot.clone().addScaledVector(along, long * 0.8);
-		tube(foot, tip, 0.0035, 0.0012);
-		// Twigs sit along the shoot, each over the foot of the next.
-		const size = 0.15;
-		for (let t = 0; t < long - 0.05; t += 0.075) {
-			const bend = along.clone();
-			const lean = (rand() < 0.5 ? -1 : 1) * (0.25 + 0.4 * rand());
-			bend
-				.applyAxisAngle(up.set(0, 1, 0), t + 0.1 > long ? 0 : lean)
-				.normalize();
-			twig(
-				foot.clone().addScaledVector(along, t),
-				bend,
-				size * (0.8 + 0.4 * rand()),
+		for (let i = 0; i < card.length / 3; i++) {
+			const [row, column] = [Math.floor(i / wide), i % wide];
+			position.push(
+				card[3 * i]! - x!,
+				card[3 * i + 1]! - y!,
+				card[3 * i + 2]! - z!,
 			);
+			uv.push(left + (w * column) / (wide - 1), 1 - top - h * (1 - row / 2));
+			if (!row || !column) continue;
+			const at = first + i;
+			index.push(at - wide - 1, at - wide, at - 1, at - 1, at - wide, at);
 		}
-	}
-	// Short ones on top hide the wood.
-	for (let x = 0.2; x < 1; x += 0.06) {
-		const a = 1.2 * (rand() - 0.5);
-		twig(
-			spine(x, new T.Vector3()),
-			new T.Vector3(Math.cos(a), 0.35 * rand(), Math.sin(a)).normalize(),
-			0.13,
-		);
 	}
 	const geometry = new T.BufferGeometry();
-	for (const [name, list, size] of [
-		["position", position, 3],
-		["normal", normal, 3],
-		["color", color, 3],
-		["uv", uv, 2],
-	] as const)
-		geometry.setAttribute(name, new T.Float32BufferAttribute(list, size));
+	geometry.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+	geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
 	geometry.setIndex(index);
+	geometry.computeVertexNormals();
 	return geometry;
 }
-
-/** The stem above the solid trunk, 1 tall and 1 wide at the foot. */
-function spar() {
-	const geometry = new T.CylinderGeometry(0.03, 0.5, 1, 8, 1, true).translate(
-		0,
-		0.5,
-		0,
-	);
-	const { count } = geometry.attributes.position!;
-	geometry.setAttribute(
-		"color",
-		new T.Float32BufferAttribute(new Float32Array(3 * count).fill(0.6), 3),
-	);
+/** A limb or the top of a stem, 1 long along x and 1 thick at the foot. */
+function wood() {
+	const geometry = new T.CylinderGeometry(1, 1, 1, 6, 1, true)
+		.translate(0, 0.5, 0)
+		.rotateZ(-Math.PI / 2);
 	(geometry.attributes.uv!.array as Float32Array).fill(-1);
 	return geometry;
 }
@@ -188,49 +73,54 @@ export type Tree = {
 	tall: number;
 	/** Of the trunk at the foot, m. */
 	width: number;
+	species: Species;
 };
+/** What a tree adds to the list of each kind of branch. */
+type Grown = { matrix: Float32Array; hang: Float32Array; tint: Float32Array }[];
 
 export function boughs(
-	needles: Loaded,
-	rand: () => number,
+	sheet: Loaded,
 	height: (x: number, z: number) => number,
+	wind: Record<string, T.IUniform>,
 ) {
 	const material = extend(
 		new T.MeshStandardMaterial({
-			roughness: 0.75,
-			vertexColors: true,
+			roughness: 1,
 			side: T.DoubleSide,
 			alphaToCoverage: true,
 		}),
-		"boughs",
-		{ twigC: { value: needles.color }, twigD: { value: needles.detail } },
+		"branches",
+		{ twigC: { value: sheet.color }, twigD: { value: sheet.detail } },
 		[
 			[
 				"common",
-				"@\nattribute float share;varying float shown;varying vec2 leaf;varying vec3 at;",
+				"@\nattribute vec4 share;varying vec4 shown;varying vec2 leaf;varying vec3 at;",
 			],
-			["begin_vertex", "@\nshown=share;leaf=uv;"],
+			[
+				"begin_vertex",
+				"@\nshown=share;leaf=uv;transformed*=share.z;if(uv.x<0.)transformed.yz*=mix(1.,share.w,position.x);",
+			],
 			place[1]!,
 		],
 		[
 			[
 				"common",
-				`@\nuniform sampler2D twigC,twigD;varying float shown;varying vec2 leaf;varying vec3 at;${noise}`,
+				`@\nuniform sampler2D twigC,twigD;varying vec4 shown;varying vec2 leaf;varying vec3 at;${noise}`,
 			],
 			[
 				"map_fragment",
 				`float odds=hash(gl_FragCoord.xy);
 // Limbs that touch the lens give way.
-if(odds>shown||length(vViewPosition)<.3+.4*odds)discard;
+if(odds<shown.x||odds>=shown.y||length(vViewPosition)<.3+.4*odds)discard;
 bool wood=leaf.x<0.;vec4 pack=vec4(.5,.5,1.,1.);
-if(wood)diffuseColor.rgb*=vec3(.07,.05,.03)*(.35+1.3*mottle(at.xz*90.+at.y*70.));
-else{pack=texture2D(twigD,leaf);
-// Thin needles fade in small copies of the picture, so widen what is left.
-vec2 px=leaf*vec2(${wide}.,${high}.);float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
-float cover=pack.b*(1.+.3*mip);
-diffuseColor.a=clamp((cover-.45)/max(fwidth(cover),.15)+.5,0.,1.);
-if(diffuseColor.a<.15)discard;
-diffuseColor.rgb*=texture2D(twigC,leaf).rgb*vec3(1.25,1.3,.9);}`,
+if(wood)diffuseColor.rgb*=vec3(.1,.088,.07)*(.35+1.3*mottle(at.xz*90.+at.y*70.));
+else{pack=texture2D(twigD,leaf,-.8);
+// Small copies of the picture know the share of a pixel that needles cover, so they
+// stay as open as the twig is.
+vec2 px=leaf*vec2(textureSize(twigD,0));float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));
+diffuseColor.a=mix(clamp((pack.b-.45)/max(fwidth(pack.b),.15)+.5,0.,1.),clamp(pack.b*1.7-.2,0.,1.),smoothstep(.8,2.2,mip));
+if(diffuseColor.a<.06)discard;
+diffuseColor.rgb*=texture2D(twigC,leaf,-.8).rgb;}`,
 			],
 			[
 				"normal_fragment_begin",
@@ -249,133 +139,298 @@ if(!wood)normal=normalize(normal+.8*(m.x*tu+m.y*tv));`,
 				`@
 // Needles pass some of the light that falls on their far side.
 float through=pow(max(0.,dot(-geometryViewDir,directLight.direction)),2.);
-if(!wood)reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*(.04+.3*through);`,
+if(!wood)reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*(.04+.3*through)*shown.w;`,
 			],
 		],
 	);
-	const kinds = [limb(rand), limb(rand), limb(rand), spar()].map((geometry) => {
-		const most = MOST * (geometry.index!.count > 100 ? 44 : 1);
+	// Limbs go with their stem and bend more toward their tips, as a beam does.
+	blown(
+		material,
+		wind,
+		`vec4 sways=swayed(hang.x);vec2 at_=hang.yz+run*position.x;
+float beat=1.+.35*sin(time*5.3+hang.y*91.)+.25*sin(time*8.9+hang.y*57.+hang.z*3.);
+vec3 off_=vec3(sways.x,0.,sways.y)*at_.x*at_.x+vec3(sways.z,0.,sways.w)*at_.y*at_.y/hang.w*beat;
+// The twigs of a branch shake more than the branch.
+float loose=length(sways.zw)*length(position)*length(instanceMatrix[0].xyz);
+off_+=loose*.5*vec3(sin(time*11.+hang.y*133.+position.x*9.),sin(time*9.3+hang.y*71.+position.z*9.),cos(time*10.+hang.z*31.+position.y*9.))*(1.-step(1e-4,dot(run,run)));
+transformed+=inside(instanceMatrix,off_);`,
+		"attribute vec4 hang;attribute vec2 run;",
+	);
+	/** Foot of each branch in the space of its scan. */
+	const feet = plan.branches.map(({ whole: { card, wide } }) => {
+		const i = 3 * Math.floor(wide / 2);
+		return card.slice(i, i + 3);
+	});
+	const crowd = (geometry: T.BufferGeometry, most: number) => {
 		const mesh = new T.InstancedMesh(geometry, material, most);
-		const share = new T.InstancedBufferAttribute(new Float32Array(most), 1);
-		geometry.setAttribute("share", share);
+		const row = (name: string, size: number) => {
+			const list = new T.InstancedBufferAttribute(
+				new Float32Array(size * most),
+				size,
+			);
+			geometry.setAttribute(name, list);
+			return list;
+		};
+		const [share, hang, run] = [row("share", 4), row("hang", 4), row("run", 2)];
 		mesh.setColorAt(0, new T.Color());
 		mesh.receiveShadow = true;
 		mesh.layers.set(NEAR);
 		mesh.frustumCulled = false;
 		mesh.count = 0;
-		return { mesh, share };
-	});
-	const matrix = new T.Matrix4(),
-		tint = new T.Color(),
-		out = new T.Vector3(),
-		tip = new T.Vector3(),
-		level = new T.Vector3();
-	const put = (
-		{ mesh, share }: (typeof kinds)[number],
-		x: T.Vector3,
-		y: T.Vector3,
-		size: [number, number, number],
-		shown: number,
-		shade: number,
+		return { mesh, share, hang, run };
+	};
+	/** Of each branch, its twigs for near trees and its one picture for the rest. */
+	const kinds = plan.branches.map(({ twigs, whole }, i) => [
+		crowd(leafy(twigs, feet[i]!), 4000),
+		crowd(leafy([whole], feet[i]!), 12000),
+	]);
+	const bare = crowd(wood(), 24000);
+	const all = [...kinds.flat(), bare];
+
+	const turn = new T.Matrix4(),
+		copy = new T.Matrix4(),
+		[east, south, from, to, way, side, up] = Array.from(
+			{ length: 7 },
+			() => new T.Vector3(),
+		);
+	const over = new T.Quaternion();
+	const scans = (tree: Tree) => {
+		const { tall, young } = species[tree.species];
+		return plan.trees.filter(
+			({ id }) => id === (tree.tall < 10 ? young : tall),
+		);
+	};
+	/** The space of a tree in that of the wood. The same tree always grows the same. */
+	const stand = (tree: Tree, i: number) => {
+		const list = scans(tree);
+		const scan = list[i % list.length]!;
+		const { stem, foot } = tree;
+		const spin = 2.39996 * i;
+		// Leant over the shortest way, so no way to lie flattens a tree.
+		east
+			.set(Math.cos(spin), 0, Math.sin(spin))
+			.applyQuaternion(over.setFromUnitVectors(T.Object3D.DEFAULT_UP, stem));
+		south.crossVectors(east, stem);
+		const size = tree.tall / scan.tall;
+		turn
+			.makeBasis(east, stem, south)
+			.scale(from.setScalar(size))
+			.setPosition(foot);
+		return { scan, size };
+	};
+	/** Lists of the branches of a tree. */
+	const branch = (tree: Tree, i: number): Grown => {
+		const { scan } = stand(tree, i);
+		const lies = tree.stem.y < LIES;
+		const [hue] = looks[tree.species];
+		const wide = 0.16 * scan.tall;
+		const lists: number[][][] = plan.branches.map(() => [[], [], []]);
+		let odd = 7919 * (i + 1);
+		const rand = () => {
+			odd = (odd * 16807) % 2147483647;
+			return odd / 2147483647;
+		};
+		const shade = 0.8 + 0.35 * rand(),
+			warm = 0.9 + 0.2 * rand();
+		for (const [n, ...m] of scan.copies as number[][]) {
+			copy.set(
+				...(m as [
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+				]),
+				0,
+				0,
+				0,
+				1,
+			);
+			from.fromArray(feet[n!]!).applyMatrix4(copy);
+			const [out, high] = [Math.hypot(from.x, from.z), from.y / scan.tall];
+			copy.setPosition(from).premultiply(turn);
+			if (lies) {
+				// Branches under a fallen stem spread over the ground.
+				const e = copy.elements;
+				e[13] = Math.max(e[13]!, height(e[12]!, e[14]!) + 0.08);
+			}
+			const [matrix, hang, tint] = lists[n!]!;
+			matrix!.push(...copy.elements);
+			hang!.push(i, high, out, wide);
+			// Needles deep in the crown and low in it get less sky.
+			const lit =
+				shade *
+				(0.16 + 0.84 * T.MathUtils.smoothstep(out / wide, 0.1, 0.9)) *
+				(0.65 + 0.45 * high) *
+				(0.85 + 0.3 * rand());
+			tint!.push(hue.r * lit * warm, hue.g * lit, hue.b * lit);
+		}
+		return lists.map(([matrix, hang, tint]) => ({
+			matrix: Float32Array.from(matrix!),
+			hang: Float32Array.from(hang!),
+			tint: Float32Array.from(tint!),
+		}));
+	};
+	const kept = new Map<
+		number,
+		{ foot: T.Vector3; stem: T.Vector3; grown: Grown }
+	>();
+	const lists = (tree: Tree, i: number) => {
+		const was = kept.get(i);
+		if (was?.stem.equals(tree.stem) && was.foot.equals(tree.foot))
+			return was.grown;
+		const grown = branch(tree, i);
+		kept.set(i, { foot: tree.foot.clone(), stem: tree.stem.clone(), grown });
+		return grown;
+	};
+	/** Put the first part of a list of branches at the end of what is drawn. */
+	const add = (
+		{ mesh, share, hang }: (typeof kinds)[number][number],
+		list: Grown[number],
+		part: number,
+		looks: [number, number, number, number],
 	) => {
-		if (mesh.count === share.count) return;
-		matrix
-			.makeBasis(x, y, level.crossVectors(x, y))
-			.scale(tip.set(...size))
-			.setPosition(at);
-		mesh.setMatrixAt(mesh.count, matrix);
-		mesh.setColorAt(mesh.count, tint.setScalar(shade));
-		share.setX(mesh.count++, shown);
+		const room = share.count - mesh.count;
+		const count = Math.min(room, Math.ceil((part * list.hang.length) / 4));
+		const at = mesh.count;
+		mesh.instanceMatrix.array.set(list.matrix.subarray(0, 16 * count), 16 * at);
+		mesh.instanceColor!.array.set(list.tint.subarray(0, 3 * count), 3 * at);
+		hang.array.set(list.hang.subarray(0, 4 * count), 4 * at);
+		for (let i = at; i < at + count; i++) share.array.set(looks, 4 * i);
+		mesh.count += count;
+	};
+	/** A limb between two places in the space of the tree. Like the twigs, those under a
+	 * fallen stem spread over the ground. */
+	const stick = (
+		i: number,
+		stem: T.Vector3,
+		tall: number,
+		ends: number[],
+		/** Of its foot, m. */
+		thick: number,
+		/** Of the tip, against that of the foot. */
+		taper: number,
+		shown: number,
+	) => {
+		if (bare.mesh.count === bare.share.count) return;
+		from.fromArray(ends);
+		to.fromArray(ends, 3);
+		const run = [
+			from.y,
+			Math.hypot(from.x, from.z),
+			to.y,
+			Math.hypot(to.x, to.z),
+		];
+		for (const end of [from, to]) {
+			end.applyMatrix4(turn);
+			if (stem.y < LIES) end.y = Math.max(end.y, height(end.x, end.z) + 0.05);
+		}
+		way.copy(to).sub(from);
+		side.set(way.z, 0, -way.x);
+		if (side.lengthSq() < 1e-6) side.set(0, 0, 1);
+		side.normalize();
+		up.crossVectors(side, way).normalize();
+		copy
+			.makeBasis(way, up.multiplyScalar(thick), side.multiplyScalar(thick))
+			.setPosition(from);
+		const at = bare.mesh.count++;
+		bare.mesh.setMatrixAt(at, copy);
+		bare.mesh.instanceColor!.setXYZ(at, 0.7, 0.7, 0.7);
+		bare.share.setXYZW(at, 0, shown, 1, taper);
+		bare.hang.setXYZW(at, i, run[0]! / tall, run[1]!, 0.16 * tall);
+		bare.run.setXY(at, (run[2]! - run[0]!) / tall, run[3]! - run[1]!);
 	};
 	return {
-		group: new T.Group().add(...kinds.map(({ mesh }) => mesh)),
+		group: new T.Group().add(...all.map(({ mesh }) => mesh)),
 		material,
-		/** Grow limbs on the trees near the eye. Returns the share of each tree that
-		 * its limbs show, from 0 far to 1 near. */
+		/** Grow branches on the trees near the eye. Returns the share of each tree that
+		 * they show, from 0 far to 1 near. */
 		grow(trees: Tree[], eye: T.Vector3) {
 			const shares = new Float32Array(trees.length);
-			const list = trees
+			const near = trees
 				.map(({ foot, stem, tall }, i) => {
 					const t = T.MathUtils.clamp(
-						at.subVectors(eye, foot).dot(stem),
+						way.subVectors(eye, foot).dot(stem),
 						0.2 * tall,
 						tall,
 					);
-					return [at.addScaledVector(stem, -t).length(), i] as const;
+					return [way.addScaledVector(stem, -t).length(), i] as const;
 				})
 				.filter(([far]) => far < FAR)
 				.sort((a, b) => a[0] - b[0]);
-			// The first tree without limbs sets where they end, so none appears at once.
-			const end = list[MOST]?.[0] ?? FAR;
-			list.length = Math.min(list.length, MOST);
-			for (const { mesh } of kinds) mesh.count = 0;
+			/** Share of its branches that a tree at a distance shows, each one larger. */
+			const thin = (far: number) => T.MathUtils.clamp(9 / far, 0.18, 1);
+			// The first tree past what fits sets where they end, so none appears at once.
+			let room = MOST,
+				end = FAR;
+			const list = near.filter(([far, i]) => {
+				const tree = trees[i]!;
+				const all = scans(tree);
+				room -= thin(far) * all[i % all.length]!.copies.length;
+				if (room < 0) end = Math.min(end, far);
+				return room >= 0;
+			});
+			for (const { mesh } of all) mesh.count = 0;
 			for (const [far, i] of list) {
-				const { foot, stem, tall, width } = trees[i]!;
-				const shown = 1 - T.MathUtils.smoothstep(far, 0.85 * end, end);
+				const tree = trees[i]!;
+				const shown = 1 - T.MathUtils.smoothstep(far, 0.9 * end, end);
+				const close = 1 - T.MathUtils.smoothstep(far, 0.75 * CLOSE, CLOSE);
 				shares[i] = shown;
-				// The same tree always grows the same limbs.
-				let seed = 7919 * (i + 1);
-				const odd = () => {
-					seed = (seed * 16807) % 2147483647;
-					return seed / 2147483647;
-				};
-				const lies = stem.y < 0.985;
-				const [east, south] = [new T.Vector3(), new T.Vector3()];
-				east.set(1, 0, 0).addScaledVector(stem, -stem.x);
-				if (east.lengthSq() < 0.05) east.set(0, 0, 1);
-				east.addScaledVector(stem, -east.dot(stem)).normalize();
-				south.crossVectors(east, stem);
-				const young = tall < 10;
-				const from = young ? 0.08 : 0.3,
-					many = young ? 60 : 120;
-				at.copy(foot).addScaledVector(stem, 0.3 * tall);
-				put(
-					kinds[3]!,
-					east,
-					stem,
-					[0.8 * width, 0.7 * tall, 0.8 * width],
-					shown,
-					1,
-				);
-				for (let k = 0; k < many; k++) {
-					const y = from + (0.985 - from) * ((k + odd()) / many) ** 0.9;
-					const turn = 2.39996 * k + odd();
-					const long = (0.16 * tall * (1.06 - y) + 0.25) * (0.8 + 0.4 * odd());
-					// Low limbs hang, high ones rise.
-					const rise = -0.25 + 1.1 * y * y + 0.25 * (odd() - 0.5);
-					at.copy(foot).addScaledVector(stem, y * tall);
-					out
-						.copy(east)
-						.multiplyScalar(Math.cos(turn))
-						.addScaledVector(south, Math.sin(turn))
-						.addScaledVector(stem, rise)
-						.normalize();
-					if (lies) {
-						// Limbs under a fallen stem spread over the ground.
-						tip.copy(at).addScaledVector(out, long);
-						const under = height(tip.x, tip.z) + 0.1 - tip.y;
-						if (under > 0) {
-							out.y += under / long;
-							out.normalize();
-						}
-					}
-					way.copy(stem).addScaledVector(out, -stem.dot(out)).normalize();
-					const thick = long * (0.9 + 0.3 * odd());
-					put(
-						kinds[k % 3]!,
-						out,
-						way,
-						[long, thick, thick * (odd() < 0.5 ? -1 : 1)],
-						shown,
-						0.75 + 0.45 * odd(),
-					);
+				const part = thin(far);
+				const [size, soft] = [part ** -0.5, looks[tree.species][1]];
+				for (const [n, list] of lists(tree, i).entries()) {
+					const [twigs, whole] = kinds[n]!;
+					if (close > 0) add(twigs!, list, part, [0, close, size, soft]);
+					if (close < 1) add(whole!, list, part, [close, shown, size, soft]);
 				}
+				const { scan, size: grown } = stand(tree, i);
+				const wide = tree.width / grown;
+				if (tree.species !== "broad")
+					stick(
+						i,
+						tree.stem,
+						scan.tall,
+						[0, 0.3 * scan.tall, 0, 0, 0.99 * scan.tall, 0],
+						0.4 * wide * grown,
+						0.2,
+						shown,
+					);
+				// The list starts with the thickest limb.
+				const most = Math.ceil(scan.limbs.length * Math.min(1, (9 / far) ** 2));
+				for (const limb of scan.limbs.slice(0, Math.max(60, most)))
+					stick(
+						i,
+						tree.stem,
+						scan.tall,
+						limb,
+						limb[6]! * grown,
+						limb[7]! / limb[6]!,
+						shown,
+					);
 			}
-			for (const { mesh, share } of kinds) {
+			if (kept.size > 400)
+				for (const i of kept.keys()) if (!shares[i]) kept.delete(i);
+			for (const { mesh, share, hang, run } of all) {
 				mesh.visible = mesh.count > 0;
-				mesh.instanceMatrix.needsUpdate = true;
-				mesh.instanceColor!.needsUpdate = true;
-				share.needsUpdate = true;
+				for (const list of [
+					mesh.instanceMatrix,
+					mesh.instanceColor!,
+					share,
+					hang,
+					run,
+				]) {
+					// Only what is drawn goes to the graphics card.
+					list.clearUpdateRanges();
+					list.addUpdateRange(0, list.itemSize * mesh.count);
+					list.needsUpdate = true;
+				}
 			}
 			return shares;
 		},

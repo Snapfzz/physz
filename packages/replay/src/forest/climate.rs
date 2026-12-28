@@ -565,7 +565,8 @@ impl Climate {
 
     /// The air takes its two seconds. `wet` is the water on the crowns of each column, m, of
     /// `most` that they hold.
-    pub fn breathe(&mut self, tick: u64, rain: bool, wet: &mut [f64], most: f64) {
+    /// `whole` lets it flow at once. Otherwise [`Climate::drift`] does that tick by tick.
+    pub fn breathe(&mut self, tick: u64, rain: bool, wet: &mut [f64], most: f64, whole: bool) {
         let second = tick as f64 * super::TICK_S;
         let cloud = if rain { 1. } else { self.cloud_at(second) };
         self.cloud += (cloud - self.cloud) * BREATH_S / CLOUDS_S;
@@ -683,7 +684,8 @@ impl Climate {
                 let from = if film > 0. && self.covered[c] > 0. {
                     let on = 1000. * self.covered[c];
                     let part = (kg * film / (film + pores)).min(*wet * on);
-                    *wet -= part / on;
+                    // Rounding may leave less than nothing, which no save takes back.
+                    *wet = (*wet - part / on).max(0.);
                     part
                 } else {
                     0.
@@ -694,26 +696,68 @@ impl Climate {
                 }
             }
         }
-        let mut air = std::mem::replace(&mut self.air, Air::new(1, 1, 1));
-        let room = self.room();
-        let up = air.flow(&room, above, BREATH_S);
-        air.condense(&room);
-        let mut lands = vec![0.; n];
-        air.settle(&room, BREATH_S, |c, kg| lands[c] += kg);
-        self.air = air;
-        for (c, kg) in lands.into_iter().enumerate() {
-            for r in 0..self.per {
-                self.strips[1][((c / self.w) * self.per + r) * self.w + c % self.w] += kg;
-            }
+        if whole {
+            self.flow(|air, room| air.flow(room, above, BREATH_S));
+            self.rain_out();
         }
+    }
+    /// Lend the air to `run` and book what that says went up through the lid.
+    fn flow(&mut self, run: impl FnOnce(&mut Air, &Room) -> [f64; 3]) {
+        let mut air = std::mem::replace(&mut self.air, Air::new(1, 1, 1));
+        let up = run(&mut air, &self.room());
+        self.air = air;
         #[cfg(feature = "instruments")]
         {
-            let side = cell * cell * AIR;
+            let side = self.set.cell_m * self.set.cell_m * AIR;
             self.came -= (CP * up[0] + LATENT * up[1]) * side;
             self.rose += (up[1] + up[2]) * side / 1000.;
         }
         #[cfg(not(feature = "instruments"))]
         let _ = up;
+    }
+    /// Vapour that air cannot hold turns to mist, and mist sinks.
+    fn rain_out(&mut self) {
+        let mut lands = vec![0.; self.w * self.rows];
+        self.flow(|air, room| {
+            air.condense(room);
+            air.settle(room, BREATH_S, |c, kg| lands[c] += kg);
+            [0.; 3]
+        });
+        for (c, kg) in lands.into_iter().enumerate() {
+            for r in 0..self.per {
+                self.strips[1][((c / self.w) * self.per + r) * self.w + c % self.w] += kg;
+            }
+        }
+    }
+    /// Passes that the two seconds from now on need, after a wind that somebody set came in
+    /// from the side over a wood of the height `tall`.
+    pub fn gather(&mut self, tick: u64, tall: f64) -> f64 {
+        let above = self.above(tick as f64 * super::TICK_S);
+        let comes = self.blown[0] != 0.;
+        let mut steps = 1.;
+        self.flow(|air, room| {
+            if comes {
+                air.arrive(room, above.wind, tall, BREATH_S);
+            }
+            steps = air.steps(room, BREATH_S);
+            [0.; 3]
+        });
+        steps
+    }
+    /// Do the share of the `steps` passes that falls on this tick, so that no tick has to
+    /// do them all. Says whether the two seconds are over.
+    pub fn drift(&mut self, tick: u64, steps: f64) -> bool {
+        let part = tick % BREATH;
+        let above = self.above((tick - part) as f64 * super::TICK_S);
+        let done = |ticks: u64| ticks * steps as u64 / BREATH;
+        for _ in done(part)..done(part + 1) {
+            self.flow(|air, room| air.pass(room, above, BREATH_S / steps));
+        }
+        let over = part + 1 == BREATH;
+        if over {
+            self.rain_out();
+        }
+        over
     }
     /// W/m² of ground that leaves and mist of a cell take from warm radiation.
     fn leaf_gets(&mut self, k: usize, c: usize, leaves: f64, mist: f64) {
@@ -781,7 +825,7 @@ impl Climate {
         }
         if !left.is_empty()
             || !(0. ..=1.).contains(&singles[0])
-            || singles[2..].iter().any(|v| v.abs() > MOST_WIND)
+            || singles[2..].iter().any(|v| v.abs() > STORM)
         {
             return None;
         }
@@ -862,8 +906,10 @@ impl Climate {
         [water / 1000., warmth]
     }
 }
-/// Fastest wind that the lid may bring, m/s.
+/// Fastest wind that the lid may bring, m/s, and that somebody may set over trees that
+/// bend in it.
 pub const MOST_WIND: f64 = 12.;
+pub const STORM: f64 = 35.;
 
 /// Read the rows of the sky from a description.
 pub fn rows(v: &serde_json::Value) -> Option<Vec<[f64; 6]>> {

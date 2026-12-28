@@ -1,26 +1,31 @@
 //! `forest@0.1`: ground, soil, stones, trees, rain and a river. `forest@0.2` adds sun, air
-//! and what they take from the ground. A host opens a description, acts on it, lets time pass and reads it. It never learns the order of the laws.
+//! and what they take from the ground. `forest@0.3` lets wind bend the trees, water
+//! that something falls into is thrown up and aside, and wood lies, rolls and drifts. A host opens a description, acts on it, lets time pass and reads it. It never learns the order of the laws.
 mod climate;
 mod land;
+mod wind;
 
 use climate::{Climate, Setting};
 use land::Shape;
 use physz_core::arrivals::landings;
 use physz_core::banks::{self, Bank, CARRIES_M};
+use physz_core::froth::{Froth, Stream};
 use physz_core::ground::{self, Soil};
 use physz_core::splash;
 use physz_core::stones::{self, Around, Stone};
 use physz_core::surface::{Ground, Surface, Water, cbrt};
 use physz_core::trees::{self, Tree};
+use physz_core::wood::{self, Blow, Firm, Log, World};
 use serde_json::{Value, json};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
+use wind::Wind;
 
 /// Water shallower than this throws nothing up, m.
 const SPRAYS_M: f64 = 0.05;
 /// Drops wider than this throw a jet that the eye sees, mm.
 const SPLASH_MM: f64 = 2.;
-const NAMES: [&str; 2] = ["forest@0.1", "forest@0.2"];
+const NAMES: [&str; 3] = ["forest@0.1", "forest@0.2", "forest@0.3"];
 /// One tick moves surface water by a tenth of a second.
 pub const TICK_S: f64 = 0.1;
 /// Soil takes its turn once a minute, row by row, so no tick does it all.
@@ -39,6 +44,7 @@ const DRIP_S: f64 = 300.;
 const BARE: f64 = 0.35;
 /// Cohesion that roots add right at a grown tree, Pa.
 const ROOTS_PA: f64 = 8000.;
+const WATER_KG_M3: f64 = 1000.;
 
 /// Rate from a second on. The last one holds.
 type Record = Vec<[f64; 2]>;
@@ -203,15 +209,14 @@ impl Plan {
                 "climate",
             ],
         )?;
-        let [plain, whole] = NAMES;
         let Some(name) = NAMES.into_iter().find(|n| v["universe"] == *n) else {
-            return Err(format!(
-                "UnsupportedVersion at universe: expected {plain} or {whole}"
-            ));
+            let names = NAMES.join(" or ");
+            return Err(format!("UnsupportedVersion at universe: expected {names}"));
         };
-        if (name == whole) != v.get("climate").is_some() {
+        if (name == NAMES[0]) == v.get("climate").is_some() {
             return Err(format!(
-                "InvalidValue at climate: {whole} has one, {plain} has none"
+                "InvalidValue at climate: every forest but {} has one",
+                NAMES[0]
             ));
         }
         let [columns, rows] = pair(&v, "cells", 16., 600.)?;
@@ -220,22 +225,21 @@ impl Plan {
         }
         let cell_m = number(&v, "cellM", 0.25, 16.)?;
         let land = &v["land"];
-        fields(
-            land,
-            "land",
-            &[
-                "seed",
-                "fall",
-                "riverWidthM",
-                "riverDepthM",
-                "floodplainM",
-                "reliefM",
-                "soilM",
-                "boulders",
-                "stones",
-                "trees",
-            ],
-        )?;
+        let known = [
+            "seed",
+            "fall",
+            "riverWidthM",
+            "riverDepthM",
+            "floodplainM",
+            "reliefM",
+            "soilM",
+            "boulders",
+            "stones",
+            "trees",
+            "wood",
+        ];
+        let lies = name == NAMES[2];
+        fields(land, "land", &known[..known.len() - usize::from(!lies)])?;
         let earth = &v["soil"];
         fields(
             earth,
@@ -297,6 +301,11 @@ impl Plan {
             boulders: number(land, "boulders", 0., 1000.)? as usize,
             stones: number(land, "stones", 0., 4000.)? as usize,
             trees: number(land, "trees", 0., 10_000.)? as usize,
+            wood: if lies {
+                number(land, "wood", 0., 4000.)? as usize
+            } else {
+                0
+            },
             size_m: [columns * cell_m, rows * cell_m],
         };
         let set = match v.get("climate") {
@@ -363,6 +372,15 @@ pub struct Forest {
     plan: Plan,
     manning: Vec<f64>,
     trees: Vec<Tree>,
+    /// Where each tree grew.
+    homes: Vec<[f64; 2]>,
+    /// Wood that lies on the land, then the trees that came down, and which those are.
+    wood: Vec<Log>,
+    felled: Vec<usize>,
+    /// Scratch: what drifting wood takes from the water of each cell in this tick, N s, and
+    /// the speed of that wood. Empty but for the cells in the list.
+    takes: Vec<[f64; 4]>,
+    taken: Vec<usize>,
     /// From the trees that stand: cohesion of their roots, Pa, and share of each cell
     /// under a crown.
     roots: Vec<f64>,
@@ -372,6 +390,8 @@ pub struct Forest {
     /// Water on the crowns, m. One store, or one under each column of air.
     wet_crowns: Vec<f64>,
     climate: Option<Climate>,
+    /// Wind in the trees, from `forest@0.3` on.
+    wind: Option<Wind>,
     stones: Vec<Stone>,
     tick: u64,
     rain_mm_h: f64,
@@ -410,6 +430,8 @@ pub struct Forest {
     /// Speed at which water struck the ground of a hole dug since the last tick, m/s.
     /// Only `spray` reads it, so it is not in a save.
     struck: Vec<f64>,
+    /// Foam and eddies, which only a picture reads. After a load they start anew.
+    froth: Froth,
     /// Stones under way in the last tick.
     moving: usize,
     fault: bool,
@@ -473,11 +495,17 @@ impl Forest {
             manning,
             stones: plan.shape.stones(|x, z| lie(&ground, w, dx, x, z)[0]),
             trees: plan.shape.trees(|x, z| lie(&ground, w, dx, x, z)[0]),
+            homes: Vec::new(),
+            wood: Vec::new(),
+            felled: Vec::new(),
+            takes: vec![[0.; 4]; n],
+            taken: Vec::new(),
             roots: vec![0.; n],
             cover: vec![0.; n],
             stems: Vec::new(),
             wet_crowns: vec![0.],
             climate: None,
+            wind: None,
             lift: vec![0.; n],
             loose: vec![0.; n],
             silt: vec![0.; n],
@@ -500,6 +528,7 @@ impl Forest {
             supply: vec![0.; w],
             fallen: vec![0.; rows],
             struck: vec![0.; n],
+            froth: Froth::default(),
             moving: 0,
             fault: false,
             #[cfg(feature = "instruments")]
@@ -526,6 +555,8 @@ impl Forest {
         let on = |x: f64, z: f64| lie(&land, w, dx, x, z)[0];
         forest.stones = forest.plan.shape.stones(on);
         forest.trees = forest.plan.shape.trees(on);
+        forest.homes = forest.trees.iter().map(|t| t.at).collect();
+        forest.wood = (forest.plan.shape).wood(on, &forest.trees, &forest.stones);
         forest.climate = set.map(|set| {
             let land = climate::Land {
                 wide: w,
@@ -539,9 +570,19 @@ impl Forest {
         if let Some(c) = &forest.climate {
             forest.wet_crowns = vec![0.; c.w * c.rows];
             forest.dripped = vec![0.; c.w * rows];
+            if forest.plan.name == NAMES[2] {
+                forest.wind = Some(Wind::new(&forest.trees, c));
+            }
         }
         forest.ground = land;
         forest.lay(0..n);
+        // Wood finds its place before there is water.
+        for tick in 0..200 {
+            forest.roll(tick);
+        }
+        for log in &mut forest.wood {
+            log.still();
+        }
         forest.shade();
         forest.fill(&off);
         #[cfg(feature = "instruments")]
@@ -665,13 +706,11 @@ impl Forest {
             columns: w,
             rows,
             cell_m: dx,
-            river,
             ..
         } = self.plan;
         let n = self.ground.len();
         let was = std::mem::replace(&mut self.cover, vec![0.; n]);
         self.roots.fill(0.);
-        self.stems.clear();
         let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
         for t in &self.trees {
             let [x, z] = t.at;
@@ -694,7 +733,50 @@ impl Forest {
                 );
                 near(t.crown, &mut self.cover, 0.9);
             }
-            // A stem in the river stands or lies in its way.
+        }
+        // Rain on the crowns that are gone falls to the ground.
+        for (i, was) in was.into_iter().enumerate() {
+            let less = was - self.cover[i];
+            let (crown, strip) = self.over(i);
+            self.film[i] +=
+                less * (self.wet_crowns[crown] + self.dripped[strip] - self.fallen[i / w]);
+        }
+        if let Some(climate) = &mut self.climate {
+            climate.grow(&self.trees, &self.cover);
+        }
+        self.block();
+    }
+    /// Stems in the river stand or lie in its way.
+    fn block(&mut self) {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            river,
+            ..
+        } = self.plan;
+        self.stems.clear();
+        let size = self.plan.shape.size_m;
+        let spot = |x: f64, z: f64| {
+            let inside = (0. ..size[0]).contains(&x) && (0. ..size[1]).contains(&z);
+            inside.then(|| {
+                let cell = |v: f64, most: usize| ((v / dx) as usize).min(most - 1);
+                cell(z, rows) * w + cell(x, w)
+            })
+        };
+        // Wood that drifts pushes the water in `roll`.
+        for log in self.wood.iter().filter(|l| l.rests() && !l.left()) {
+            for ([x, y, z], radius, part) in log.parts() {
+                if let Some(i) = spot(x, z).filter(|&i| self.manning[i] == river) {
+                    self.stems.push((i, [y - radius, 2. * radius, part]));
+                }
+            }
+        }
+        for (k, t) in self.trees.iter().enumerate() {
+            if self.felled.contains(&k) {
+                continue;
+            }
+            let [x, z] = t.at;
             let steps = if t.holds {
                 1
             } else {
@@ -711,10 +793,7 @@ impl Forest {
                         z + out * t.lean[0] * t.way[1],
                     )
                 };
-                let size = self.plan.shape.size_m;
-                let i = cell(z, rows) * w + cell(x, w);
-                let inside = (0. ..size[0]).contains(&x) && (0. ..size[1]).contains(&z);
-                if inside && self.manning[i] == river {
+                if let Some(i) = spot(x, z).filter(|&i| self.manning[i] == river) {
                     let low = t.foot + out * t.lean[1];
                     // Standing, it blocks its width at every depth.
                     self.stems.push((
@@ -727,16 +806,6 @@ impl Forest {
                     ));
                 }
             }
-        }
-        // Rain on the crowns that are gone falls to the ground.
-        for (i, was) in was.into_iter().enumerate() {
-            let less = was - self.cover[i];
-            let (crown, strip) = self.over(i);
-            self.film[i] +=
-                less * (self.wet_crowns[crown] + self.dripped[strip] - self.fallen[i / w]);
-        }
-        if let Some(climate) = &mut self.climate {
-            climate.grow(&self.trees, &self.cover);
         }
     }
     /// The store of the crowns over a cell, and that of what dripped from it.
@@ -927,34 +996,227 @@ impl Forest {
             ..
         } = self.plan;
         let all = self.tick.is_multiple_of(10);
-        let (ground, bed) = (&self.ground, &self.bed);
+        if let (Some(wind), Some(climate)) = (&mut self.wind, &self.climate) {
+            wind.pass(&self.trees, climate, TICK_S);
+        }
+        let (ground, bed, film) = (&self.ground, &self.bed, &self.film);
+        let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
         let mut changed = false;
-        for t in &mut self.trees {
+        let mut thrown = Vec::new();
+        let mut falls = Vec::new();
+        for (k, t) in self.trees.iter_mut().enumerate() {
             if t.holds {
                 if !all {
                     continue;
                 }
-                let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
                 let i = cell(t.at[1], rows) * w + cell(t.at[0], w);
-                let h = self.film[i];
+                let h = film[i];
                 let water = if h > 0.05 {
                     [h, self.along[i] / h, self.across[i] / h]
                 } else {
                     [0.; 3]
                 };
-                t.check(|x, z| lie(ground, w, dx, x, z)[0], water, gravity);
+                let blows = (self.wind.as_ref())
+                    .map_or([0.; 2], |v| t.strain(&v.bends[k], v.at(k), gravity));
+                t.check(|x, z| lie(ground, w, dx, x, z)[0], water, blows, gravity);
                 changed |= !t.holds;
-            } else if t.rate != 0. || all {
+            } else if (t.rate != 0. || all) && !self.felled.contains(&k) {
                 let from = (t.lean[0], t.foot);
+                let before = (t.lean, t.rate);
                 if t.rate == 0. {
                     t.foot = t.foot.min(lie(ground, w, dx, t.at[0], t.at[1])[0]);
                 }
-                t.fall(|x, z| lie(bed, w, dx, x, z)[0], gravity, TICK_S);
+                let fell = t.fall(|x, z| lie(bed, w, dx, x, z)[0], gravity, TICK_S);
                 changed |= t.rate == 0. && (t.lean[0], t.foot) != from;
+                if self.wind.is_some() {
+                    // What stops it takes the blow as that of a body that is free.
+                    let stops = t.rate == 0.;
+                    if stops {
+                        t.rate = before.1;
+                    }
+                    falls.push((k, before.0, stops));
+                }
+                if self.wind.is_some() && fell && before.1 > 0. {
+                    let size = self.plan.shape.size_m;
+                    let level = |x: f64, z: f64| {
+                        let i = cell(z, rows) * w + cell(x, w);
+                        let inside = (0. ..size[0]).contains(&x) && (0. ..size[1]).contains(&z);
+                        (inside && film[i] > SPRAYS_M).then(|| [bed[i] + film[i], film[i]])
+                    };
+                    // The water leaves to both sides of the stem.
+                    let aside = Some([t.way[1], t.way[0]]);
+                    t.strike(before, 0.5 * dx, level, |at, speed, kg| {
+                        thrown.push((at, speed, kg, aside));
+                    });
+                }
+            }
+        }
+        for (at, speed, kg, aside) in thrown {
+            self.throw(at, speed, kg, aside);
+        }
+        for (k, from, mut stops) in falls {
+            let mut t = self.trees[k];
+            for i in 0..self.trees.len() {
+                let other = &mut self.trees[i];
+                let Some(met) = (other.holds).then(|| t.meets(from, other)).flatten() else {
+                    continue;
+                };
+                match t.knock(other, met) {
+                    None => changed = true,
+                    Some(speed) => {
+                        if let Some(wind) = &mut self.wind {
+                            wind.bends[i][2] += speed * t.way[0];
+                            wind.bends[i][3] += speed * t.way[1];
+                        }
+                        stops |= met[2] == 1.;
+                    }
+                }
+            }
+            self.trees[k] = t;
+            if stops {
+                self.wood.push(Log::felled(&t));
+                self.felled.push(k);
+                changed = true;
             }
         }
         if changed {
             self.shade();
+        }
+    }
+    /// Wood lies, rolls and drifts. It meets the ground, stones, stems and other wood.
+    fn roll(&mut self, tick: u64) {
+        let Plan {
+            columns: w,
+            rows,
+            cell_m: dx,
+            gravity,
+            ..
+        } = self.plan;
+        if self.wood.is_empty() {
+            return;
+        }
+        let (ground, bed, film) = (&self.ground, &self.bed, &self.film);
+        let (along, across) = (&self.along, &self.across);
+        let (stones, trees) = (&self.stones, &self.trees);
+        let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
+        let world = World {
+            ground: |x: f64, z: f64| lie(ground, w, dx, x, z),
+            water: |x: f64, z: f64| {
+                let i = cell(z, rows) * w + cell(x, w);
+                let h = film[i];
+                (h > SPRAYS_M).then(|| [bed[i] + h, h, along[i] / h, across[i] / h])
+            },
+            size: self.plan.shape.size_m,
+            gravity,
+        };
+        let firm = |log: &Log, more: f64| {
+            let reach = log.length + more;
+            let near = |x: f64, z: f64, wide: f64| {
+                (x - log.at[0]).abs() < reach + wide && (z - log.at[2]).abs() < reach + wide
+            };
+            let balls = (stones.iter().enumerate())
+                .filter(|(_, s)| near(s.at[0], s.at[2], s.radius))
+                .map(|(k, s)| {
+                    let (at, radius) = (s.at, s.radius);
+                    (k, Firm::Ball { at, radius })
+                });
+            let posts = (trees.iter().enumerate())
+                .filter(|(_, t)| t.holds && near(t.at[0], t.at[1], t.width))
+                .map(|(k, t)| {
+                    let at = [t.at[0], t.foot, t.at[1]];
+                    let (radius, height) = (0.5 * t.width, t.height);
+                    (stones.len() + k, Firm::Post { at, radius, height })
+                });
+            balls.chain(posts).collect()
+        };
+        let mut blows: Vec<(usize, [f64; 3])> = Vec::new();
+        let mut thrown = Vec::new();
+        let (takes, taken) = (&mut self.takes, &mut self.taken);
+        let changed = wood::step(
+            &mut self.wood,
+            &world,
+            firm,
+            tick,
+            TICK_S,
+            |blow| match blow {
+                Blow::Enters(at, speed, kg) => thrown.push((at, speed, kg)),
+                Blow::Drags([x, z], [a, b], [u, v]) => {
+                    let i = cell(z, rows) * w + cell(x, w);
+                    if takes[i] == [0.; 4] {
+                        taken.push(i);
+                    }
+                    takes[i] = [takes[i][0] + a, takes[i][1] + b, u, v];
+                }
+                Blow::Hits(k, size) => match blows.iter_mut().find(|b| b.0 == k) {
+                    Some(b) => (0..3).for_each(|a| b.1[a] += size[a]),
+                    None => blows.push((k, size)),
+                },
+            },
+        );
+        for i in std::mem::take(&mut self.taken) {
+            let [a, b, u, v] = std::mem::take(&mut self.takes[i]);
+            if i % w == 0 || i < w || i % w + 1 == w || i + w >= self.film.len() {
+                continue;
+            }
+            for (row, before, size, speed) in [
+                (&mut self.along, i - 1, a, u),
+                (&mut self.across, i - w, b, v),
+            ] {
+                // Half to each side of the cell, and no further than the wood itself goes.
+                let more = 0.5 * size / (WATER_KG_M3 * dx * dx);
+                let most = speed * self.film[i];
+                for j in [i, before] {
+                    row[j] = if more > 0. {
+                        (row[j] + more).min(most.max(row[j]))
+                    } else {
+                        (row[j] + more).max(most.min(row[j]))
+                    };
+                }
+            }
+        }
+        for (k, [x, _, z]) in blows {
+            if let Some(s) = self.stones.get_mut(k) {
+                // A blow that hardly moves a stone leaves it in its pit.
+                let most = 0.3 * s.mass_kg();
+                if x * x + z * z > most * most {
+                    s.kick(lie(&self.ground, w, dx, s.at[0], s.at[2])[0], [x, z]);
+                }
+            }
+        }
+        for (at, speed, kg) in thrown {
+            self.throw(at, speed, kg, None);
+        }
+        let lies = self.wood.len() - self.felled.len();
+        for (log, &k) in self.wood[lies..].iter().zip(&self.felled) {
+            log.pose(&mut self.trees[k]);
+        }
+        if changed {
+            self.block();
+        }
+    }
+    /// Something drives `kg` of water at a place aside at `speed`: to both sides along a
+    /// line, or to all four. What it cannot push away flies up. Volume stays.
+    fn throw(&mut self, [x, z]: [f64; 2], speed: f64, kg: f64, aside: Option<[f64; 2]>) {
+        let (w, dx) = (self.plan.columns, self.plan.cell_m);
+        let (r, c) = ((z / dx) as usize, (x / dx) as usize);
+        let i = r * w + c;
+        if c == 0 || r == 0 || c + 1 >= w || r + 1 >= self.plan.rows {
+            return;
+        }
+        self.struck[i] = self.struck[i].max(speed);
+        let ways = aside.map_or([0.5; 2], |v| v.map(f64::abs));
+        // Half of the momentum to each side, spread over a cell of water.
+        let q = 0.5 * kg * speed / (WATER_KG_M3 * dx * dx);
+        for (k, before) in [(0, i - 1), (1, i - w)] {
+            let row = if k == 0 {
+                &mut self.along
+            } else {
+                &mut self.across
+            };
+            // No water moves faster than what struck it.
+            let most = |j: usize| speed * self.film[j];
+            row[i] += (q * ways[k]).min(most(i));
+            row[before] -= (q * ways[k]).min(most(before));
         }
     }
 
@@ -1008,6 +1270,18 @@ impl Forest {
             TICK_S,
         );
         self.moving = moved.len();
+        if self.wind.is_some() {
+            for &i in &moved {
+                let s = self.stones[i];
+                let at = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
+                let k = at(s.at[2], rows) * w + at(s.at[0], w);
+                let top = self.bed[k] + self.film[k];
+                if self.film[k] > SPRAYS_M && before[i][1] > top && s.at[1] <= top {
+                    let (speed, kg) = s.strikes();
+                    self.throw([s.at[0], s.at[2]], speed, kg, None);
+                }
+            }
+        }
         let mut cells = Vec::new();
         for i in moved {
             let s = &self.stones[i];
@@ -1029,6 +1303,62 @@ impl Forest {
         for i in cells {
             self.put(i, self.column(i));
         }
+    }
+
+    /// Speed at which water breaks in a cell: what struck its ground, or half of that at
+    /// which two streams close.
+    fn breaks(&self, i: usize) -> f64 {
+        let w = self.plan.columns;
+        let pace = |j: usize, q: f64| q / self.film[j].max(SPRAYS_M);
+        let mut speed = self.struck[i];
+        // Water leaves over the last row, so nothing closes there.
+        if self.film[i] > SPRAYS_M && !i.is_multiple_of(w) && i >= w && i + w < self.film.len() {
+            let x = pace(i - 1, self.along[i - 1]) - pace(i, self.along[i]);
+            let z = pace(i - w, self.across[i - w]) - pace(i, self.across[i]);
+            speed = speed.max(0.5 * x.max(z));
+        }
+        speed
+    }
+    fn stream(&self) -> Stream<'_> {
+        Stream {
+            columns: self.plan.columns,
+            cell_m: self.plan.cell_m,
+            depth: &self.film,
+            along: &self.along,
+            across: &self.across,
+        }
+    }
+    /// Water that breaks turns white, and what stands in the river leaves eddies.
+    fn foam(&mut self) {
+        if self.wind.is_none() {
+            return;
+        }
+        let (w, dx, g) = (self.plan.columns, self.plan.cell_m, self.plan.gravity);
+        let mut froth = std::mem::take(&mut self.froth);
+        let cell = |v: f64, most: usize| ((v / dx).max(0.) as usize).min(most - 1);
+        let stones = self.stones.iter().filter_map(|s| {
+            let i = cell(s.at[2], self.plan.rows) * w + cell(s.at[0], w);
+            // The face of a sphere between the ground and the surface, as a square.
+            let low = (s.at[1] - s.radius).max(self.ground[i]);
+            let high = (s.at[1] + s.radius).min(self.bed[i] + self.film[i]);
+            (self.film[i] > 0. && high > low).then_some((i, 1.6 * s.radius * (high - low)))
+        });
+        let stems = self.stems.iter().map(|&(i, [low, tall, long])| {
+            let h = self.film[i];
+            let wet = (self.bed[i] + h - low.max(self.bed[i])).clamp(0., tall);
+            (i, wet * long)
+        });
+        // Water that stays whole makes no foam.
+        let breaks = |i| {
+            let speed = self.breaks(i);
+            if splash::leap(speed, g)[0] > 0. {
+                speed
+            } else {
+                0.
+            }
+        };
+        froth.step(&self.stream(), breaks, stones.chain(stems), TICK_S);
+        self.froth = froth;
     }
 
     fn column(&self, i: usize) -> ground::Column {
@@ -1244,13 +1574,28 @@ impl Forest {
         #[cfg(feature = "instruments")]
         let from = self.time(3, from, u64::from(self.tick.is_multiple_of(2)));
         self.sway();
+        self.roll(self.tick);
         #[cfg(feature = "instruments")]
         let from = self.time(4, from, self.read("treesFalling").unwrap_or(0.) as u64);
         if self.tick.is_multiple_of(climate::BREATH)
             && let Some(climate) = &mut self.climate
         {
             let (wet, most) = (&mut self.wet_crowns, self.plan.crowns_m);
-            climate.breathe(self.tick, self.rain_mm_h > 0., wet, most);
+            climate.breathe(
+                self.tick,
+                self.rain_mm_h > 0.,
+                wet,
+                most,
+                self.wind.is_none(),
+            );
+            if let Some(wind) = &mut self.wind {
+                wind.steps = climate.gather(self.tick, wind.tall);
+            }
+        }
+        if let (Some(wind), Some(climate)) = (&mut self.wind, &mut self.climate)
+            && climate.drift(self.tick, wind.steps)
+        {
+            wind.hear(&self.trees, climate);
         }
         #[cfg(feature = "instruments")]
         self.time(
@@ -1258,6 +1603,7 @@ impl Forest {
             from,
             u64::from(self.tick.is_multiple_of(climate::BREATH)),
         );
+        self.foam();
         self.tick += 1;
         #[cfg(feature = "instruments")]
         {
@@ -1304,6 +1650,14 @@ impl Forest {
         let stones = self.stones.iter().flat_map(Stone::numbers);
         let trees = self.trees.iter().flat_map(Tree::numbers);
         stones.chain(trees).for_each(&mut take);
+        if let Some(wind) = &self.wind {
+            wind.numbers().for_each(&mut take);
+            let lies = self.wood.len() - self.felled.len();
+            self.wood[..lies]
+                .iter()
+                .flat_map(Log::numbers)
+                .for_each(&mut take);
+        }
         if let Some(climate) = &self.climate {
             climate
                 .state()
@@ -1311,7 +1665,15 @@ impl Forest {
                 .flat_map(|r| r.0)
                 .copied()
                 .for_each(&mut take);
-            climate.singles().into_iter().for_each(take);
+            climate.singles().into_iter().for_each(&mut take);
+        }
+        if self.wind.is_some() {
+            let lies = self.wood.len() - self.felled.len();
+            for (log, &k) in self.wood[lies..].iter().zip(&self.felled) {
+                take(k as f64);
+                log.numbers().into_iter().for_each(&mut take);
+            }
+            take(self.felled.len() as f64);
         }
     }
     fn state(&self) -> [&Vec<f64>; ROWS] {
@@ -1379,7 +1741,8 @@ impl Forest {
                     }
                 }
             }
-            // The nearest stone within reach takes an impulse. A buried one keeps still.
+            // The nearest stone or wood within reach takes an impulse. A buried stone
+            // keeps still.
             ("push", &[x, z, east, south])
                 if values.iter().all(|v| v.is_finite()) && east * east + south * south <= 1e12 =>
             {
@@ -1389,26 +1752,65 @@ impl Forest {
                 };
                 let near = (0..self.stones.len())
                     .min_by(|&a, &b| far(&self.stones[a]).total_cmp(&far(&self.stones[b])))
-                    .filter(|&i| far(&self.stones[i]) < 0.5)
-                    .ok_or_else(wrong)?;
+                    .filter(|&i| far(&self.stones[i]) < 0.5);
+                let gap = near.map_or(0.5, |i| far(&self.stones[i]));
+                let (w, dx) = (self.plan.columns, self.plan.cell_m);
+                // At the height of the wood there, as if seen from above.
+                let away = |l: &Log| l.far([x, l.above(x, z), z]);
+                let wood = (0..self.wood.len())
+                    .filter(|&i| !self.wood[i].left() && away(&self.wood[i]) < gap)
+                    .min_by(|&a, &b| away(&self.wood[a]).total_cmp(&away(&self.wood[b])));
+                if let Some(i) = wood {
+                    let log = &mut self.wood[i];
+                    log.push([x, log.above(x, z), z], [east, south]);
+                    self.block();
+                    #[cfg(feature = "instruments")]
+                    self.books
+                        .acts
+                        .push((self.tick, name.into(), values.to_vec()));
+                    return Ok(());
+                }
+                let near = near.ok_or_else(wrong)?;
                 let at = self.stones[near].at;
-                let under = lie(
-                    &self.ground,
-                    self.plan.columns,
-                    self.plan.cell_m,
-                    at[0],
-                    at[2],
-                )[0];
+                let under = lie(&self.ground, w, dx, at[0], at[2])[0];
                 self.stones[near].kick(under, [east, south]);
+            }
+            // A hand presses the plants at a place aside: sine of the angle along x and z.
+            ("brush", &[x, z, east, south])
+                if x.is_finite() && z.is_finite() && east * east + south * south <= 1. =>
+            {
+                let wind = self.wind.as_mut().ok_or_else(wrong)?;
+                wind.press([x, z], [east, south]);
             }
             // Wind over the forest, m/s along x and z, until another act.
             ("wind", &[east, south])
                 if self.climate.is_some()
-                    && (east * east + south * south).sqrt() <= climate::MOST_WIND =>
+                    && (east * east + south * south).sqrt()
+                        <= if self.wind.is_some() {
+                            climate::STORM
+                        } else {
+                            climate::MOST_WIND
+                        } =>
             {
                 if let Some(climate) = &mut self.climate {
                     climate.blow(east, south);
                 }
+            }
+            // A stone of `kg` thrown into the water at `speed`, m/s. It is not kept.
+            ("toss", &[x, z, kg, speed])
+                if self.wind.is_some()
+                    && (0. ..self.plan.shape.size_m[0]).contains(&x)
+                    && (0. ..self.plan.shape.size_m[1]).contains(&z)
+                    && (0. ..=100.).contains(&kg)
+                    && (0. ..=30.).contains(&speed) =>
+            {
+                let dx = self.plan.cell_m;
+                let i = (z / dx) as usize * self.plan.columns + (x / dx) as usize;
+                if self.film[i] <= SPRAYS_M {
+                    return Err(wrong());
+                }
+                let (speed, water) = stones::strikes(kg, speed);
+                self.throw([x, z], speed, water, None);
             }
             // Cut the nearest standing tree within reach. It falls to that side.
             ("fell", &[x, z, east, south])
@@ -1474,6 +1876,10 @@ impl Forest {
                 .count() as f64,
             "soilMoved" => self.moved_m3,
             "soilGone" => self.gone_m3,
+            "woodMoving" => {
+                self.wind.as_ref()?;
+                self.wood.iter().filter(|l| !l.rests()).count() as f64
+            }
             "stonesMoving" => self.moving as f64,
             "groundWater" => (self.top.iter().sum::<f64>() + self.sub.iter().sum::<f64>()) * area,
             _ => return None,
@@ -1510,21 +1916,19 @@ impl Forest {
                 }
                 out
             }
-            // Where two streams run into each other, each brings half of the speed at
-            // which they close.
             "spray" => (0..n)
-                .flat_map(|i| {
-                    let pace = |j: usize, q: f64| q / self.film[j].max(SPRAYS_M);
-                    let mut speed = self.struck[i];
-                    if self.film[i] > SPRAYS_M && i % w > 0 && i >= w {
-                        let x = pace(i - 1, self.along[i - 1]) - pace(i, self.along[i]);
-                        let z = pace(i - w, self.across[i - w]) - pace(i, self.across[i]);
-                        speed = speed.max(0.5 * x.max(z));
-                    }
-                    splash::leap(speed, self.plan.gravity)
-                })
+                .flat_map(|i| splash::leap(self.breaks(i), self.plan.gravity))
                 .map(|v| v as f32)
                 .collect(),
+            "foam" => {
+                self.wind.as_ref()?;
+                let stream = self.stream();
+                let air = |i: usize| self.froth.air.get(i).copied().unwrap_or(0.);
+                (0..n)
+                    .flat_map(|i| [air(i), self.froth.unrest(&stream, i)])
+                    .map(|v| v as f32)
+                    .collect()
+            }
             "table" => (0..n)
                 .map(|i| {
                     let deep = self.soil[i];
@@ -1555,6 +1959,17 @@ impl Forest {
                 })
                 .map(|v| v as f32)
                 .collect(),
+            "wood" => {
+                self.wind.as_ref()?;
+                self.wood[..self.wood.len() - self.felled.len()]
+                    .iter()
+                    .flat_map(|l| l.at.into_iter().chain(l.along).chain([l.length, l.width]))
+                    .map(|v| v as f32)
+                    .collect()
+            }
+            "sway" => self.wind.as_ref()?.sway(&self.trees),
+            "grass" => self.wind.as_ref()?.grass(self.climate.as_ref()?),
+            "pressed" => self.wind.as_ref()?.pressed(),
             "stones" => self
                 .stones
                 .iter()
@@ -1738,10 +2153,95 @@ impl Forest {
                     field("warmth", "C", "of the ground"),
                 ],
             );
+            if self.wind.is_some() {
+                all["laws"][0]["limits"] = json!(
+                    "One speed per depth. No waves below two cells or turbulence. At most 64 steps per tick. Spray takes no water. A stone that a visitor throws leaves its push and is gone."
+                );
+                all["laws"][7]["limits"] = json!(
+                    "Stiff stems on round plates of roots. A falling stem that strikes another tears it out or stops at it, and brushes crowns aside. No stem breaks."
+                );
+                more(
+                    &mut all,
+                    "laws",
+                    vec![
+                        law(
+                            "Trees and grass that bend in the wind",
+                            "Uniform cantilever in its first mode, stiffness after Jackson 2019, crown drag after Rudnicki 2004",
+                            "One way to bend per stem. Limbs and grass follow the wind of the moment. The crown takes nothing from the wind beyond what the leaves of the air do.",
+                        ),
+                        law(
+                            "Gusts",
+                            "Eddies over plants after Raupach 1996, carried as a frozen pattern",
+                            "Eight waves. How strong they are is chosen: half of the mean wind along it and 0.4 across. A wind that somebody sets arrives in the time that it needs to cross the forest.",
+                        ),
+                        law(
+                            "Water that something falls into",
+                            "Momentum shared with the water driven aside, von Karman 1929",
+                            "The stem and three rows of limbs in parts of half a cell. Drops fly as high as their energy lets them, without drag.",
+                        ),
+                        law(
+                            "Wood that lies, rolls, floats and drifts",
+                            "Stiff straight rods with weight, buoyancy, drag across and along, and contacts with friction",
+                            "Logs, branches and trees that came down. They do not break, bend, rot or soak, nor spin about their own axis. Water that drags wood along gives up as much momentum, and flows around wood that rests. Stones and standing trees stop it. A hard blow moves a stone but fells no tree.",
+                        ),
+                        law(
+                            "Foam and eddies",
+                            "Carried by the flow. Eddies made by drag and lost as in the k-epsilon model",
+                            "For pictures only: they act on nothing and are not in a save. Foam lasts two seconds and is full where water meets at 2.2 m/s, both by eye.",
+                        ),
+                    ],
+                );
+                more(
+                    &mut all,
+                    "fields",
+                    vec![
+                        field(
+                            "sway",
+                            "m, 1",
+                            "of each tree: how far its top is from upright along x and z, and how far the tips of its limbs bend as a share of their length",
+                        ),
+                        field(
+                            "wood",
+                            "m, 1",
+                            "of each log and branch: middle x, y, z, way to its thin end x, y, z, length, width. Trees that came down are in trees",
+                        ),
+                        field(
+                            "foam",
+                            "1",
+                            "share of the water that is white, and speed of its eddies against the two together",
+                        ),
+                        field(
+                            "grass",
+                            "1",
+                            "sine of the angle at which grass leans along x and z, for each column of air",
+                        ),
+                        field(
+                            "pressed",
+                            "m, 1",
+                            "x, z of each place where a hand pressed the plants, and how far they still lean there as a sine along x and z",
+                        ),
+                    ],
+                );
+                more(
+                    &mut all,
+                    "reads",
+                    vec![field(
+                        "woodMoving",
+                        "1",
+                        "logs, branches and fallen trees under way",
+                    )],
+                );
+                all["acts"]["toss"] = json!(["x m", "z m", "kg", "m/s"]);
+                all["acts"]["brush"] = json!(["x m", "z m", "sine along x", "sine along z"]);
+            }
             all["acts"]["wind"] = json!(["along x m/s", "along z m/s"]);
             all["notModelled"] = json!([
                 "growth, animals and soil life",
-                "wind that bends or fells trees",
+                if self.wind.is_some() {
+                    "drops with drag"
+                } else {
+                    "wind that bends or fells trees"
+                },
                 "snow, ice and fire",
                 "weather made inside the forest"
             ]);
@@ -1778,13 +2278,29 @@ impl Forest {
         let climate = self.climate.as_ref().map_or(0, |c| {
             climate::SINGLES + c.state().iter().map(|r| r.0.len()).sum::<usize>()
         });
+        let lies = self.wood.len() - self.felled.len();
+        let windy = (self.wind.as_ref()).map_or(0, |v| {
+            wind::SINGLES + wind::NUMBERS * v.bends.len() + wood::NUMBERS * lies
+        });
+        // Trees that came down follow at the end, and last their count.
+        let down = match (&self.wind, words.last()) {
+            (Some(_), Some(b)) => f64::from_le_bytes(*b),
+            _ => 0.,
+        };
+        if !(0. ..=self.trees.len() as f64).contains(&down) || down.fract() != 0. {
+            return Err(wrong.into());
+        }
+        let fallen = (1 + wood::NUMBERS) * down as usize;
+        let tail = fallen + usize::from(self.wind.is_some());
         if !rest.is_empty()
             || words.len()
                 != 2 + head
                     + ROWS * n
                     + stones::NUMBERS * self.stones.len()
                     + trees::NUMBERS * self.trees.len()
+                    + windy
                     + climate
+                    + tail
             || u64::from_le_bytes(words[0]) != self.plan.print
         {
             return Err(wrong.into());
@@ -1811,9 +2327,31 @@ impl Forest {
         }
         let (stones, trees) = stones.split_at(stones::NUMBERS * self.stones.len());
         let (trees, sky) = trees.split_at(trees::NUMBERS * self.trees.len());
+        let (blown, sky) = sky.split_at(windy);
+        let (sky, last) = sky.split_at(climate);
+        let (blown, laid) =
+            blown.split_at(windy - if windy > 0 { wood::NUMBERS * lies } else { 0 });
         let mut grown = self.trees.clone();
-        for (t, row) in grown.iter_mut().zip(trees.chunks_exact(trees::NUMBERS)) {
-            t.load(row).ok_or(wrong)?;
+        for (k, row) in trees.chunks_exact(trees::NUMBERS).enumerate() {
+            grown[k].at = self.homes[k];
+            grown[k].load(row).ok_or(wrong)?;
+        }
+        let mut logs = self.wood[..lies].to_vec();
+        for (log, row) in logs.iter_mut().zip(laid.chunks_exact(wood::NUMBERS)) {
+            log.load(row).ok_or(wrong)?;
+        }
+        let mut felled = Vec::new();
+        for row in last[..fallen].chunks_exact(1 + wood::NUMBERS) {
+            let k = row[0] as usize;
+            let tree = grown.get_mut(k).filter(|t| !t.holds).ok_or(wrong)?;
+            if row[0] != k as f64 || felled.contains(&k) {
+                return Err(wrong.into());
+            }
+            let mut log = Log::felled(tree);
+            log.load(&row[1..]).ok_or(wrong)?;
+            log.pose(tree);
+            felled.push(k);
+            logs.push(log);
         }
         let size = self.plan.shape.size_m;
         let stones: Option<Vec<Stone>> = stones
@@ -1822,12 +2360,16 @@ impl Forest {
             .map(|(row, s)| Stone::from(s.radius, row, size))
             .collect();
         let stones = stones.ok_or(wrong)?;
+        let blown = (self.wind.as_ref())
+            .map(|wind| wind.read(blown).ok_or(wrong))
+            .transpose()?;
         if let Some(climate) = &mut self.climate {
             climate.load(sky).ok_or(wrong)?;
             climate.minute = tick.saturating_sub(1) / TURN;
         }
         self.stones = stones;
         self.trees = grown;
+        (self.wood, self.felled) = (logs, felled);
         self.tick = tick;
         [
             self.rain_mm_h,
@@ -1863,8 +2405,12 @@ impl Forest {
         let film = self.film.clone();
         self.shade();
         self.film = film;
+        if let (Some(wind), Some(blown), Some(climate)) = (&mut self.wind, blown, &self.climate) {
+            wind.load(blown, climate);
+        }
         self.moving = self.stones.iter().filter(|s| !s.rests()).count();
         self.fault = false;
+        self.froth.clear();
         #[cfg(feature = "instruments")]
         self.start_books();
         Ok(())

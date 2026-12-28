@@ -166,7 +166,7 @@ ${fill(source, urls)}</script></body></html>`;
 site["goozz.css"] = encode(sheet.replaceAll("asset:", "assets/"));
 site["chrome.js"] = encode(chrome);
 archive["index.html"] = encode(
-	'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=world.html"><a href="world.html">Open PhysZ</a>',
+	'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=forest.html"><a href="forest.html">Open PhysZ</a>',
 );
 for (const path of new Bun.Glob("vs/**/*").scanSync({
 	cwd: "dist",

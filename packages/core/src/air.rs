@@ -247,11 +247,7 @@ impl Air {
     /// Let the air move for `seconds`. Returns what went up through the lid per area of
     /// a cell: warmth in K m, vapour and mist in m.
     pub fn flow(&mut self, room: &Room, above: Above, seconds: f64) -> [f64; 3] {
-        let dx = room.cell_m;
-        let most = (0..self.parts[0].len()).fold(0_f64, |m, i| {
-            m.max(self.speed(room, i).iter().map(|v| v.abs()).sum())
-        });
-        let steps = (most * seconds / (COURANT * dx)).ceil().clamp(1., 32.);
+        let steps = self.steps(room, seconds);
         let mut out = [0.; 3];
         for _ in 0..steps as usize {
             let up = self.pass(room, above, seconds / steps);
@@ -261,8 +257,18 @@ impl Air {
         }
         out
     }
+    /// Whole number of passes that the air as it moves now needs for `seconds`.
+    pub fn steps(&self, room: &Room, seconds: f64) -> f64 {
+        let most = (0..self.parts[0].len()).fold(0_f64, |m, i| {
+            m.max(self.speed(room, i).iter().map(|v| v.abs()).sum())
+        });
+        (most * seconds / (COURANT * room.cell_m))
+            .ceil()
+            .clamp(1., 32.)
+    }
 
-    fn pass(&mut self, room: &Room, above: Above, dt: f64) -> [f64; 3] {
+    /// One pass of [`Air::flow`].
+    pub fn pass(&mut self, room: &Room, above: Above, dt: f64) -> [f64; 3] {
         let (w, rows, dx, g) = (room.columns, room.rows, room.cell_m, room.gravity);
         let (n, layers) = (w * rows, room.layers());
         for i in 0..n * layers {
@@ -351,6 +357,29 @@ impl Air {
         }
         self.settle_volume(w, n);
         out
+    }
+
+    /// A new wind arrives with the air from the land upwind, which has the same wood on
+    /// it, in the time that it needs to cross the room. Above plants `tall` m high it
+    /// grows with the cube root of the height over 0.7 of theirs, up to `wind` at the
+    /// lid. The air between the plants is left to the eddies.
+    pub fn arrive(&mut self, room: &Room, wind: [f64; 2], tall: f64, seconds: f64) {
+        let (dx, n) = (room.cell_m, room.land_m.len());
+        let layers = room.layers();
+        let up = |k: usize| (k as f64 + 0.5) * dx - 0.7 * tall;
+        for k in (0..layers).filter(|&k| (k as f64 + 0.5) * dx > tall) {
+            let share = cbrt(up(k) / up(layers - 1));
+            let range = k * n..(k + 1) * n;
+            let mean = [0, 1].map(|p| self.parts[p][range.clone()].iter().sum::<f64>() / n as f64);
+            let size = |v: [f64; 2]| (v[0] * v[0] + v[1] * v[1]).sqrt();
+            let pace = size(wind).max(size(mean)) * seconds / (room.columns as f64 * dx);
+            for p in 0..2 {
+                let more = (wind[p] * share - mean[p]) * pace / (1. + pace);
+                self.parts[p][range.clone()]
+                    .iter_mut()
+                    .for_each(|v| *v += more);
+            }
+        }
     }
 
     /// Take away the part of the flow that would pile air up.

@@ -6,7 +6,9 @@ Use a checkout of the repository and run commands from its root. The web build r
 
 ## Fire and Water
 
-Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/elements.html` locally in a WebGL 2 browser. Select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
+Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/forest.html` locally in a WebGL 2 browser. The forest is the default sample. Click a stone, a tree, the ground or the water. The other pages are mini playgrounds, one topic each.
+
+In `dist/elements.html`, select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
 
 Fire integrates prescribed power in joules. Water uses the [thermal model](../../packages/thermal/src/lib.rs). Both pages show the campfire of the Alpine Valley with [renderer.ts](../../packages/playground/renderer.ts). PhysZ returns the flame, smoke and steam from the power and the wind, and the water level from its mass and temperature. Tongues, bubbles and ripples are drawn. Power is heat into the pot, or all released heat on the Fire scene. Wind does not cool the water. The pages load the valley scans, about 21 MB instead of 4 MB.
 
@@ -330,7 +332,7 @@ The base checkout uses Bob vegetation. To reproduce the optional Tripo3D birch i
 
 For an offline regression test, set `PHYSZ_OFFLINE_DIR` to the extracted folder and rerun the browser command above from the same checkout with matching model inputs. The test disables networking and checks replay, model downloads, editor contents and SDK navigation targets.
 
-To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.5.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
+To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.6.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
 
 ### Registry verification
 

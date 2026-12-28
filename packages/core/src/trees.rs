@@ -41,6 +41,10 @@ const LIMB: f64 = 4.9e-4;
 /// The same for a blade of grass 25 cm long, 4 mm wide and 0.3 mm thick of 1 GPa, by the
 /// wind at 4 m. At the grass 0.39 of that is left (log profile over litter of 3 cm).
 const BLADE: f64 = 0.076;
+/// Pace of that blade when it springs back, 1/s: first mode of a cantilever of 800 kg/m³,
+/// and its damping as a share of critical, which is assumed.
+const SPRINGS: f64 = 5.45;
+const SETTLES: f64 = 0.1;
 /// Numbers of a tree in a save.
 pub const NUMBERS: usize = 7;
 
@@ -339,6 +343,29 @@ impl Tree {
         self.rate *= turns / (turns + taken);
     }
 }
+/// Plants that a hand pressed aside and let go.
+#[derive(Clone, Copy)]
+pub struct Touch {
+    pub at: [f64; 2],
+    /// Sine of the angle at which grass leans there, and its rate, 1/s.
+    pub lean: [f64; 2],
+    pub rate: [f64; 2],
+}
+impl Touch {
+    /// Let it spring back for `seconds`. Returns whether it still moves. The middle of
+    /// the step counts, so it gains no energy at any length of it.
+    pub fn spring(&mut self, seconds: f64) -> bool {
+        let half = 0.5 * SPRINGS * seconds;
+        for k in 0..2 {
+            let (lean, rate) = (self.lean[k], self.rate[k]);
+            let mean = (rate - half * SPRINGS * lean) / (1. + 2. * SETTLES * half + half * half);
+            self.lean[k] = lean + mean * seconds;
+            self.rate[k] = 2. * mean - rate;
+        }
+        let [[a, b], [c, d]] = [self.lean, self.rate.map(|v| v / SPRINGS)];
+        a * a + b * b + c * c + d * d > 1e-4
+    }
+}
 /// A stem that wind bends.
 #[derive(Clone, Copy)]
 pub struct Beam {
@@ -465,6 +492,23 @@ mod tests {
                 .sway(&mut bend, [f64::from(k % 7) * 3., -4.], 0.1);
             assert!(bend[0].abs() <= 0.45 && bend[1].abs() <= 0.45);
         }
+    }
+
+    #[test]
+    fn grass_springs_back_past_upright_and_settles() {
+        let mut touch = Touch {
+            at: [0.; 2],
+            lean: [0.8, -0.3],
+            rate: [0.; 2],
+        };
+        let (mut least, mut ticks) = (1_f64, 0);
+        while touch.spring(0.1) {
+            least = least.min(touch.lean[0]);
+            ticks += 1;
+        }
+        // e^(-pi z / sqrt(1 - z²)) of it on the other side.
+        assert!((least / 0.8 + 0.73).abs() < 0.05, "{least}");
+        assert!((40..120).contains(&ticks), "{ticks}");
     }
 
     #[test]

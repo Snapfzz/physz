@@ -295,6 +295,9 @@ the grass over. Give each file sent for review its own name.
 - One broken texel in a picture with mipmaps becomes a black block. In the mirror of the river it was
   -32752 on the outline of a tree, in one camera position only, in the software renderer. Freeze the
   camera first, then hide objects one by one, then read the target back. The cause was not found.
-  The water now looks at the sharp mirror there.
+  -32752 is what remains when two of four samples hold the lowest half float, so look for a shader that
+  runs away on an outline. The water now looks at the sharp mirror there.
 - Move wood in the core and let the page draw its pose. What the ground carries along (`follow`) must
   leave it out, or it sinks twice.
+- Twigs of a fallen tree were lifted onto the ground and the limbs that carry them were not, so they
+  hung apart. Move both ends of a limb with the same rule as its twigs, and look at a fallen tree from 5 m.

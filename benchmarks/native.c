@@ -129,8 +129,10 @@ static void forest(void) {
     assert(physz_v1_forest_pass(id, 200) == PHYSZ_OK);
     assert(physz_v1_forest_field(id, "trees", trees, 10 * 2400, &need) == PHYSZ_OK);
     const double cut[] = {trees[0], trees[2], 1, 0.5};
+    const double flood = 40;
     assert(physz_v1_forest_act(id, "fell", cut, 4) == PHYSZ_OK);
-    assert(physz_v1_forest_pass(id, 200) == PHYSZ_OK);
+    assert(physz_v1_forest_act(id, "inflow", &flood, 1) == PHYSZ_OK);
+    assert(physz_v1_forest_pass(id, 800) == PHYSZ_OK);
     assert(physz_v1_forest_save(id, NULL, 0, &need) == PHYSZ_SHORT_BUFFER);
     state = malloc(need);
     assert(state && physz_v1_forest_save(id, state, need, &again) == PHYSZ_OK);

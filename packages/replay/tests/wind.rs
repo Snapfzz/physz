@@ -122,6 +122,20 @@ fn a_thrown_stone_splashes_only_in_water() {
     f.pass(10).unwrap();
 }
 
+#[test]
+fn pressed_plants_spring_back_and_change_nothing_else() {
+    let (mut f, mut same) = (forest(), forest());
+    f.act("brush", &[100., 100., 0.8, 0.]).unwrap();
+    assert!(f.act("brush", &[100., 100., 0.8, 0.8]).is_err());
+    assert_eq!(f.field("pressed").unwrap(), [100., 100., 0.8, 0.]);
+    f.pass(5).unwrap();
+    assert!(f.field("pressed").unwrap()[2] < 0.);
+    f.pass(195).unwrap();
+    assert!(f.field("pressed").unwrap().is_empty());
+    same.pass(200).unwrap();
+    assert!(f.save() == same.save());
+}
+
 /// The script that WASM and C run too. See benchmarks/forest.ts.
 #[test]
 fn same_bits_in_every_build_and_after_a_save() {
@@ -135,7 +149,10 @@ fn same_bits_in_every_build_and_after_a_save() {
         let t = f.field("trees").unwrap();
         f.act("fell", &[f64::from(t[0]), f64::from(t[2]), 1., 0.5])
             .unwrap();
-        f.pass(200).unwrap();
+        f.act("inflow", &[40.]).unwrap();
+        f.pass(800).unwrap();
+        // The bits of wood that drifts count too.
+        assert!(f.read("woodMoving").unwrap() > 5.);
     }
     let state = f.save().unwrap();
     assert!(state == g.save().unwrap());

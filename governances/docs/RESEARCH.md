@@ -4101,6 +4101,7 @@ gap of this review, and the results below are checks of the code, not evidence a
 | Splash of what falls in | Momentum shared with the water driven aside | von Karman 1929 |
 | A falling stem that strikes another | The blow peaks at the pace of the fall times the root of stiffness and inertia. The other stem is torn out above 130 N m per kg | Our estimate, same anchorage as in F110 |
 | Logs, branches and fallen trees | Stiff rods in up to 32 parts with weight, buoyancy, drag and contacts | Balance of forces as in [Braudrick and Grant 2000](https://doi.org/10.1029/1999WR900290). Abstract and extracts only |
+| Plants that a hand presses | First mode of a blade of grass of 25 cm, 5.45/s, with 10% of critical damping | Cantilever. Damping and the 800 kg/m³ of fresh grass are assumptions. How far a touch reaches is drawn |
 | Foam and eddies | Carried by the flow, eddies die as in the k-epsilon model with 0.07 of the depth | Constant 0.09 as in [OpenFOAM](https://doc.openfoam.com/2606/tools/processing/models/turbulence/ras/linear-evm/rtm/kEpsilon). The length is an assumption |
 
 Assumed without a source opened: dead wood 600 kg/m³, fresh 900, drag 1 across a stem and 0.05
@@ -4114,6 +4115,7 @@ wood 15% of critical, foam that lasts 2 s and is full at 2.2 m/s.
 |---|---|
 | Log of 600 kg/m³ on still depth, stream of 0.8 m/s | Floats with 60% under water within 2% of its width, drifts within 0.03 m/s of the stream |
 | Log on a slope with friction 0.6 | Holds at 0.45, slides at 0.75 near g (sin − 0.6 cos) |
+| Log that drifts in still or running water | Takes from the stream the momentum that it gains, to 1e-9 N s |
 | Two logs that meet | Share their momentum to 1e-9 |
 | Log that drifts against a stem | Stops, swings round and goes on |
 | Forest without wind or flood | None of 460 logs and branches moves in 10 s |
@@ -4123,9 +4125,16 @@ wood 15% of critical, foam that lasts 2 s and is full at 2.2 m/s.
 **Seen once.** A tree of 20 m that lay across the river held for some 100 seconds of a rising flood
 of 40 m³/s, then lifted, turned into the stream, drifted about 100 m and stuck.
 
+**Why no stem snaps.** Green pine breaks at about 46 MPa in bending, 85% of that with knots
+([Peltola et al. 2000](https://www.researchgate.net/publication/222912655_Mechanical_stability_of_Scots_pine_Norway_spruce_and_birch_An_analysis_of_tree-pulling_experiments_in_Finland),
+read as a search extract). For the stems of this forest, 60 times as tall as thick, that is 3.8 MN/m²
+times the cube of the width at the foot. Our roots give way at 2.5. So a standing stem is torn out
+before it snaps, at every size. Snapping higher up, and stems that break when they land, are left out.
+
 **Limits of the model.** No stem breaks, bends, rots or soaks. Wood does not spin about its axis, so
-a log that rolls looks as if it slid. Wood that rests slows the water, wood that drifts takes nothing
-from it. A forked log is a straight rod for the laws. Uprooted trees take no soil along and leave no
+a log that rolls looks as if it slid. Wood that rests slows the water, and wood that drifts
+trades momentum with it, cell by cell, but never past its own speed. Where that limit binds a little
+momentum is lost. A forked log is a straight rod for the laws. Uprooted trees take no soil along and leave no
 hole. Limbs are not caught in each other, so jams form at stems, stones and banks only. Whether
 logs start to move at the right depth was not compared with the flume data of Braudrick and Grant.
 

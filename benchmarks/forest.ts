@@ -54,11 +54,11 @@ h.act("wind", Float64Array.of(6, 8));
 h.pass(200);
 const [x, , z] = h.field("trees")!;
 h.act("fell", Float64Array.of(x!, z!, 1, 0.5));
-h.pass(200);
+h.act("inflow", Float64Array.of(40));
+h.pass(800);
 same(h, "0.3");
 const calm = pass(universe("0.3"), 600);
-h.act("inflow", Float64Array.of(40));
-h.pass(900);
+h.pass(300);
 const flood = pass(h, 300);
 console.log(
 	`With wind and wood: same bits in WASM. One second costs ${calm.toFixed(1)} ms calm, ${flood.toFixed(1)} ms in a flood of 40 m³/s and wind of 10 m/s`,

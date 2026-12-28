@@ -104,6 +104,17 @@ pub enum Firm {
     Post { at: V, radius: f64, height: f64 },
 }
 
+/// What wood does to its surroundings within a step.
+pub enum Blow {
+    /// A part enters water at a place, at this speed, and drives this mass of it aside.
+    Enters([f64; 2], f64, f64),
+    /// The stream drags a part along and takes the same impulse back, N s along x and z.
+    /// The last is the speed of that part: water never gets past it by this.
+    Drags([f64; 2], [f64; 2], [f64; 2]),
+    /// The impulse on the stone or stem with this number.
+    Hits(usize, V),
+}
+
 impl Log {
     fn new(length: f64, width: f64, mut parts: Vec<Part>) -> Self {
         let kg = parts.iter().map(|p| p.kg).sum::<f64>();
@@ -306,14 +317,13 @@ impl Log {
         size
     }
 
-    /// One part of a tick. `into` gets each part that enters water: place, speed, kg.
+    /// One part of a tick.
     fn part<G: Fn(f64, f64) -> [f64; 3], W: Fn(f64, f64) -> Option<[f64; 4]>>(
         &mut self,
         world: &World<G, W>,
         firm: &[Firm],
         dt: f64,
-        into: &mut impl FnMut([f64; 2], f64, f64),
-        hits: &mut impl FnMut(usize, V),
+        tells: &mut impl FnMut(Blow),
     ) {
         let place = |log: &Self, s: f64| plus(log.at, log.along, s);
         let mut drives = Vec::with_capacity(self.parts.len());
@@ -329,7 +339,8 @@ impl Log {
                 let down = self.pace(p.s)[1];
                 if at[1] - p.radius - down * dt >= level && down < -0.5 {
                     let water = p.m3 * WATER_KG_M3;
-                    into([at[0], at[2]], -down * p.kg / (p.kg + water), water);
+                    let speed = -down * p.kg / (p.kg + water);
+                    tells(Blow::Enters([at[0], at[2]], speed, water));
                 }
             }
             drives.push(stream);
@@ -351,6 +362,7 @@ impl Log {
                 let off = plus(past, self.along, -on);
                 let face = WATER_KG_M3 * p.radius * each * under * ACROSS;
                 let twigs = 0.5 * WATER_KG_M3 * TWIGS * p.limbs * under;
+                let mut takes = [0.; 2];
                 for (way, share) in [(off, 1.), (self.along.map(|v| v * on), ALONG)] {
                     let fast = long(way);
                     if fast > 1e-9 {
@@ -358,8 +370,11 @@ impl Log {
                         let drag = (face * share + twigs) * fast * dt;
                         let size = drag * fast / (1. + drag * self.gives(p.s, n, heavy));
                         self.hit(p.s, n, size, heavy);
+                        takes = [takes[0] - size * n[0], takes[1] - size * n[2]];
                     }
                 }
+                let ([x, _, z], [u, _, v]) = (place(self, p.s), self.pace(p.s));
+                tells(Blow::Drags([x, z], takes, [u, v]));
             }
             self.hit(p.s, [0., 1., 0.], up * dt, heavy);
         }
@@ -415,7 +430,7 @@ impl Log {
                 if let Some(k) = which
                     && size > 0.
                 {
-                    hits(k, n.map(|v| -v * size));
+                    tells(Blow::Hits(k, n.map(|v| -v * size)));
                 }
             }
         }
@@ -432,16 +447,14 @@ impl Log {
 
 /// Let `seconds` pass. Wood that rests looks around once in ten ticks: it moves when a
 /// tick on its own would move it. `firm` gives what may be met within a distance of a
-/// log, with a number for each. `into` gets what enters water, `hits` the impulse on
-/// what was met. Returns whether any came to lie or left its place.
+/// log, with a number for each. `tells` gets every blow. Returns whether any came to lie or left its place.
 pub fn step<G: Fn(f64, f64) -> [f64; 3], W: Fn(f64, f64) -> Option<[f64; 4]>>(
     logs: &mut [Log],
     world: &World<G, W>,
     firm: impl Fn(&Log, f64) -> Vec<(usize, Firm)>,
     tick: u64,
     seconds: f64,
-    mut into: impl FnMut([f64; 2], f64, f64),
-    mut hits: impl FnMut(usize, V),
+    mut tells: impl FnMut(Blow),
 ) -> bool {
     let dt = seconds / PARTS as f64;
     let mut changed = false;
@@ -457,7 +470,7 @@ pub fn step<G: Fn(f64, f64) -> [f64; 3], W: Fn(f64, f64) -> Option<[f64; 4]>>(
         let stays = |round: &[Firm]| {
             let mut next = log.clone();
             for k in 0..PARTS {
-                next.part(world, round, dt, &mut |_, _, _| {}, &mut |_, _| {});
+                next.part(world, round, dt, &mut |_| {});
                 // What the ground holds is still from the first step on.
                 if k == 1 && next.quick() < 0.1 * SLOW {
                     return true;
@@ -496,8 +509,11 @@ pub fn step<G: Fn(f64, f64) -> [f64; 3], W: Fn(f64, f64) -> Option<[f64; 4]>>(
         .collect();
     for _ in 0..PARTS {
         for (i, near, round) in &moving {
-            logs[*i].part(world, round, dt, &mut into, &mut |k, blow| {
-                hits(near[k].0, blow);
+            logs[*i].part(world, round, dt, &mut |blow| {
+                tells(match blow {
+                    Blow::Hits(k, size) => Blow::Hits(near[k].0, size),
+                    other => other,
+                });
             });
         }
         for ((i, ..), beside) in moving.iter().zip(&beside) {
@@ -601,7 +617,7 @@ mod tests {
         let mut logs = [log];
         for t in 0..ticks {
             let near = |_: &Log, _: f64| firm.iter().copied().enumerate().collect();
-            step(&mut logs, &world, near, t, 0.1, |_, _, _| {}, |_, _| {});
+            step(&mut logs, &world, near, t, 0.1, |_| {});
         }
         let [log] = logs;
         log
@@ -661,6 +677,27 @@ mod tests {
         assert!(past > 0.15, "went into the stem: {past}");
         assert!(log.along[2].abs() > 0.3, "did not swing: {:?}", log.along);
         assert!(log.speed[2] > 0. && log.at[2] < 512.);
+    }
+    #[test]
+    fn a_drifting_log_takes_from_the_stream_what_it_gets() {
+        let mut log = lying(2.);
+        let world = World {
+            ground: |_: f64, _: f64| [0.; 3],
+            water: |_: f64, _: f64| Some([2., 2., 0.3, 0.8]),
+            size: [1000.; 2],
+            gravity: G,
+        };
+        let mut takes = [0.; 2];
+        log.part(&world, &[], 0.01, &mut |blow| {
+            if let Blow::Drags(_, [x, z], _) = blow {
+                takes = [takes[0] + x, takes[1] + z];
+            }
+        });
+        // Half of it lies in the water, which moves along with it.
+        let heavy = log.kg + 0.5 * log.kg / DEAD_KG_M3 * WATER_KG_M3;
+        for (got, gave) in [(log.speed[0], takes[0]), (log.speed[2], takes[1])] {
+            assert!(got > 0. && (got * heavy + gave).abs() < 1e-9);
+        }
     }
     #[test]
     fn two_logs_share_their_momentum() {

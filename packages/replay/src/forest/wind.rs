@@ -2,7 +2,7 @@
 //! bend every tree that stands. The laws are in the core.
 use super::climate::Climate;
 use physz_core::gusts::{Gusts, WAVES};
-use physz_core::trees::{self, Beam, Tree};
+use physz_core::trees::{self, Beam, Touch, Tree};
 
 /// Numbers of a tree in a save, and of the whole wood.
 pub const NUMBERS: usize = 6;
@@ -25,7 +25,12 @@ pub struct Wind {
     top: [f64; 2],
     /// From the state: share of the wind that the gusts add over each column of air.
     adds: Vec<[f64; 2]>,
+    /// Plants that spring back from a hand. Only a picture reads them, so they are not in
+    /// a save.
+    touches: Vec<Touch>,
 }
+/// So many places of pressed plants at once. A new one takes the place of the oldest.
+pub const TOUCHES: usize = 4;
 
 fn around(c: &Climate, [x, z]: [f64; 2]) -> [(usize, f64); 4] {
     let part = |v: f64, most: usize| {
@@ -77,6 +82,7 @@ impl Wind {
             means: vec![[0.; 2]; trees.len()],
             top: [0.; 2],
             adds: vec![[0.; 2]; climate.w * climate.rows],
+            touches: Vec::new(),
         };
         wind.hear(trees, climate);
         wind
@@ -105,6 +111,7 @@ impl Wind {
     pub fn pass(&mut self, trees: &[Tree], climate: &Climate, seconds: f64) {
         self.gusts.pass(self.top, self.tall, seconds);
         self.blow(climate);
+        self.touches.retain_mut(|t| t.spring(seconds));
         for (i, t) in trees.iter().enumerate() {
             let mut bend = self.bends[i];
             if t.holds {
@@ -137,6 +144,22 @@ impl Wind {
             .collect()
     }
 
+    /// Press the plants at a place aside.
+    pub fn press(&mut self, at: [f64; 2], lean: [f64; 2]) {
+        if self.touches.len() == TOUCHES {
+            self.touches.remove(0);
+        }
+        let rate = [0.; 2];
+        self.touches.push(Touch { at, lean, rate });
+    }
+    /// Of each pressed place: x, z, and how far grass leans there.
+    pub fn pressed(&self) -> Vec<f32> {
+        (self.touches.iter())
+            .flat_map(|t| [t.at[0], t.at[1], t.lean[0], t.lean[1]])
+            .map(|v| v as f32)
+            .collect()
+    }
+
     pub fn numbers(&self) -> impl Iterator<Item = f64> + '_ {
         let trees = self.bends.iter().zip(&self.means);
         [self.steps, self.top[0], self.top[1]]
@@ -160,6 +183,7 @@ impl Wind {
     pub fn load(&mut self, (singles, trees): State, climate: &Climate) {
         [self.steps, self.top[0], self.top[1]] = [singles[0], singles[1], singles[2]];
         self.gusts.0.copy_from_slice(&singles[3..]);
+        self.touches.clear();
         for (i, [a, b, c, d, e, f]) in trees.into_iter().enumerate() {
             (self.bends[i], self.means[i]) = ([a, b, c, d], [e, f]);
         }

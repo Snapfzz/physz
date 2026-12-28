@@ -15,7 +15,7 @@ use physz_core::splash;
 use physz_core::stones::{self, Around, Stone};
 use physz_core::surface::{Ground, Surface, Water, cbrt};
 use physz_core::trees::{self, Tree};
-use physz_core::wood::{self, Firm, Log, World};
+use physz_core::wood::{self, Blow, Firm, Log, World};
 use serde_json::{Value, json};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -377,6 +377,10 @@ pub struct Forest {
     /// Wood that lies on the land, then the trees that came down, and which those are.
     wood: Vec<Log>,
     felled: Vec<usize>,
+    /// Scratch: what drifting wood takes from the water of each cell in this tick, N s, and
+    /// the speed of that wood. Empty but for the cells in the list.
+    takes: Vec<[f64; 4]>,
+    taken: Vec<usize>,
     /// From the trees that stand: cohesion of their roots, Pa, and share of each cell
     /// under a crown.
     roots: Vec<f64>,
@@ -494,6 +498,8 @@ impl Forest {
             homes: Vec::new(),
             wood: Vec::new(),
             felled: Vec::new(),
+            takes: vec![[0.; 4]; n],
+            taken: Vec::new(),
             roots: vec![0.; n],
             cover: vec![0.; n],
             stems: Vec::new(),
@@ -758,7 +764,7 @@ impl Forest {
                 cell(z, rows) * w + cell(x, w)
             })
         };
-        // Wood that drifts goes with the water and leaves it as it is.
+        // Wood that drifts pushes the water in `roll`.
         for log in self.wood.iter().filter(|l| l.rests() && !l.left()) {
             for ([x, y, z], radius, part) in log.parts() {
                 if let Some(i) = spot(x, z).filter(|&i| self.manning[i] == river) {
@@ -1125,18 +1131,49 @@ impl Forest {
         };
         let mut blows: Vec<(usize, [f64; 3])> = Vec::new();
         let mut thrown = Vec::new();
+        let (takes, taken) = (&mut self.takes, &mut self.taken);
         let changed = wood::step(
             &mut self.wood,
             &world,
             firm,
             tick,
             TICK_S,
-            |at, speed, kg| thrown.push((at, speed, kg)),
-            |k, blow| match blows.iter_mut().find(|b| b.0 == k) {
-                Some(b) => (0..3).for_each(|a| b.1[a] += blow[a]),
-                None => blows.push((k, blow)),
+            |blow| match blow {
+                Blow::Enters(at, speed, kg) => thrown.push((at, speed, kg)),
+                Blow::Drags([x, z], [a, b], [u, v]) => {
+                    let i = cell(z, rows) * w + cell(x, w);
+                    if takes[i] == [0.; 4] {
+                        taken.push(i);
+                    }
+                    takes[i] = [takes[i][0] + a, takes[i][1] + b, u, v];
+                }
+                Blow::Hits(k, size) => match blows.iter_mut().find(|b| b.0 == k) {
+                    Some(b) => (0..3).for_each(|a| b.1[a] += size[a]),
+                    None => blows.push((k, size)),
+                },
             },
         );
+        for i in std::mem::take(&mut self.taken) {
+            let [a, b, u, v] = std::mem::take(&mut self.takes[i]);
+            if i % w == 0 || i < w || i % w + 1 == w || i + w >= self.film.len() {
+                continue;
+            }
+            for (row, before, size, speed) in [
+                (&mut self.along, i - 1, a, u),
+                (&mut self.across, i - w, b, v),
+            ] {
+                // Half to each side of the cell, and no further than the wood itself goes.
+                let more = 0.5 * size / (WATER_KG_M3 * dx * dx);
+                let most = speed * self.film[i];
+                for j in [i, before] {
+                    row[j] = if more > 0. {
+                        (row[j] + more).min(most.max(row[j]))
+                    } else {
+                        (row[j] + more).max(most.min(row[j]))
+                    };
+                }
+            }
+        }
         for (k, [x, _, z]) in blows {
             if let Some(s) = self.stones.get_mut(k) {
                 // A blow that hardly moves a stone leaves it in its pit.
@@ -1738,6 +1775,13 @@ impl Forest {
                 let under = lie(&self.ground, w, dx, at[0], at[2])[0];
                 self.stones[near].kick(under, [east, south]);
             }
+            // A hand presses the plants at a place aside: sine of the angle along x and z.
+            ("brush", &[x, z, east, south])
+                if x.is_finite() && z.is_finite() && east * east + south * south <= 1. =>
+            {
+                let wind = self.wind.as_mut().ok_or_else(wrong)?;
+                wind.press([x, z], [east, south]);
+            }
             // Wind over the forest, m/s along x and z, until another act.
             ("wind", &[east, south])
                 if self.climate.is_some()
@@ -1925,6 +1969,7 @@ impl Forest {
             }
             "sway" => self.wind.as_ref()?.sway(&self.trees),
             "grass" => self.wind.as_ref()?.grass(self.climate.as_ref()?),
+            "pressed" => self.wind.as_ref()?.pressed(),
             "stones" => self
                 .stones
                 .iter()
@@ -2137,7 +2182,7 @@ impl Forest {
                         law(
                             "Wood that lies, rolls, floats and drifts",
                             "Stiff straight rods with weight, buoyancy, drag across and along, and contacts with friction",
-                            "Logs, branches and trees that came down. They do not break, bend, rot or soak, nor spin about their own axis. The water takes no push from wood that drifts, and flows around wood that rests. Stones and standing trees stop it. A hard blow moves a stone but fells no tree.",
+                            "Logs, branches and trees that came down. They do not break, bend, rot or soak, nor spin about their own axis. Water that drags wood along gives up as much momentum, and flows around wood that rests. Stones and standing trees stop it. A hard blow moves a stone but fells no tree.",
                         ),
                         law(
                             "Foam and eddies",
@@ -2170,6 +2215,11 @@ impl Forest {
                             "1",
                             "sine of the angle at which grass leans along x and z, for each column of air",
                         ),
+                        field(
+                            "pressed",
+                            "m, 1",
+                            "x, z of each place where a hand pressed the plants, and how far they still lean there as a sine along x and z",
+                        ),
                     ],
                 );
                 more(
@@ -2182,6 +2232,7 @@ impl Forest {
                     )],
                 );
                 all["acts"]["toss"] = json!(["x m", "z m", "kg", "m/s"]);
+                all["acts"]["brush"] = json!(["x m", "z m", "sine along x", "sine along z"]);
             }
             all["acts"]["wind"] = json!(["along x m/s", "along z m/s"]);
             all["notModelled"] = json!([

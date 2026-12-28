@@ -67,8 +67,10 @@ impl Froth {
                 self.eddies[i] = self.eddies[i].min(0.5 * v * v);
             }
         }
-        self.was[0].clone_from(&self.air);
-        self.was[1].clone_from(&self.eddies);
+        std::mem::swap(&mut self.was[0], &mut self.air);
+        std::mem::swap(&mut self.was[1], &mut self.eddies);
+        self.air.resize(n, 0.);
+        self.eddies.resize(n, 0.);
         for i in 0..n {
             let h = stream.depth[i];
             if h <= WET_M {

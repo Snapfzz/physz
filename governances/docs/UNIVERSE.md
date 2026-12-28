@@ -141,13 +141,13 @@ How much mist a night leaves depends sharply on the damp of the afternoon: at 72
 
 | Asked by the step | Result |
 |---|---|
-| A stone, a stem, a log, the ground and the water answer a push | Holds. The page sends the push and the core answers. Plants under a metre are drawn and bend with the wind only |
+| A stone, a stem, a log, the ground and the water answer a push | Holds. The page sends the push and the core answers. Ferns, herbs and shrubs lean away from a hand and spring back. Grass around them leans too. They do not feel stones, wood or water |
 | A stem that falls into the river throws water up | Holds, and no water is lost |
 | Wood floats, drifts and catches | Holds in the tests and once by eye with a tree of 20 m. Not compared with a measured flood |
 | Same bits in Rust, WASM and C | One [digest](../../benchmarks/fixtures/forest-v0.3.txt), on Linux x86-64 only |
-| Cost | 34.7 ms for one calm second in WASM on this machine, against 24.1 ms for `forest@0.2`. A flood of 40 m³/s with a wind of 10 m/s costs 112.5 ms. That is over the 20 ms that we want in the owner's browser, where it is not measured |
+| Cost | 39.4 ms for one calm second in WASM on this machine, against 30.6 ms for `forest@0.2` in the same run. A flood of 40 m³/s with a wind of 10 m/s costs 140.3 ms. The machine changes speed from day to day: an earlier build gave 34.7 against 24.1 ms. That is over the 20 ms that we want in the owner's browser, where it is not measured |
 
-**Not built.** Stems do not break. Drifting wood takes nothing from the flow. No stump or hole is left where a tree floated away.
+**Not built.** Stems do not snap, as the roots of this forest give way first. No stump or hole is left where a tree floated away.
 
 ## What we measured
 

@@ -19,7 +19,7 @@ Use a checkout of the repository and run commands from its root. The web build r
 
 ## Fire and Water
 
-Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/forest.html` locally in a WebGL 2 browser. The forest is the default sample. Click a stone, a tree, the ground or the water. The other pages are mini playgrounds, one topic each.
+Run `bun install --frozen-lockfile` and `bun run playground`. Open `dist/forest.html` locally in a browser with WebGPU, such as a current Chrome, Edge or Safari. Without WebGPU it draws with WebGL 2, slowly, and says so. The forest is the default sample. Click a stone, a tree, the ground or the water. The other pages are mini playgrounds, one topic each.
 
 In `dist/elements.html`, select Fire or Water. Each scene keeps its controls and readings while inactive. Pause, reset or change the thermal time scale independently.
 

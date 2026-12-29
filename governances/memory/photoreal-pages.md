@@ -319,3 +319,24 @@ the grass over. Give each file sent for review its own name.
 - A number put into shader text needs its own point: `${5.5}.` became `5.5.`, and one layer of rain
   shipped in 0.0.7 without ever being drawn. The page looked right, so only the console told. Fail a
   page check on every console message of type `error`, and never filter by the words of the message.
+
+## 2026-12-29 · One GLSL source, drawn by WebGPU
+
+- `gpu.ts` gives the WebGPU renderer of three.js our own shaders, and `wgsl.ts` translates them. Write
+  materials as before. A page that adds a light, a material feature or a GLSL function the pair does
+  not know stops with a message that names it. Add it there, not in the page.
+- WebGPU takes eight vertex buffers for one mesh. Pack attributes, or share a buffer. The columns of
+  an instance matrix count as one.
+- WebGPU refuses a picture with a side of zero, and the film halves its pictures. A window so low that
+  the canvas has no height draws nothing until `resize` holds a least size.
+- Headless Chromium needs `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader
+  --use-angle=swiftshader --disable-vulkan-surface --use-webgpu-adapter=swiftshader`. With fewer flags
+  compute works, but the canvas destroys the device at the first frame.
+- Compare moments, not films: open the page with `#hold`, let the same ticks pass, take the picture in
+  the old build and in the new one, and take the mean difference. Paint equally
+  often in both, as painting moves the water. This port differs by 0.4 to 1.4
+  of 255 in still views, and by 5 close to the river, where the water had moved.
+  Hide `navigator.gpu` to see the page without WebGPU.
+- Frame time in the software renderer says nothing about a graphics card. The CPU part can be measured:
+  replace `device.queue.submit` with an empty function after two frames and time `paint`. On the test
+  machine it took 10 ms, against 6 to 7 ms with WebGL, and the largest part is the page reading the ground.

@@ -6,8 +6,8 @@ Accepted 2026-12-29 by the owner. Extends [ADR-005](ADR-005-rust-ownership.md), 
 
 **Decision.**
 
-- Pages are written once, for the WebGPU renderer of three.js. Quality and speed are judged on WebGPU only.
-- A browser without WebGPU runs the same page through the WebGL 2 fallback built into that renderer, under a visible warning about low performance. We write no separate WebGL code. An effect that the fallback cannot draw may be missing there, but the page must open and the physics must be the same.
+- Pages are written once and drawn by the WebGPU renderer of three.js. Quality and speed are judged on WebGPU only.
+- A browser without WebGPU runs the same page with the WebGL 2 renderer of three.js, under a visible warning about low performance. We write no separate WebGL code. An effect that the fallback cannot draw may be missing there, but the page must open and the physics must be the same.
 - Laws stay in Rust on the CPU, on every host. The GPU draws and adds detail that never flows back. Graphics cards may round differently, and two machines must live one history.
 - Unity, Godot and Unreal adapters support the modern renderer of each engine only.
 - The SDK draws nothing, so it still runs without a GPU.
@@ -19,6 +19,6 @@ Accepted 2026-12-29 by the owner. Extends [ADR-005](ADR-005-rust-ownership.md), 
 - One test scene for every host: 256 m of forest, 1,000 bodies in contact, 10,000 at rest, 10 cloths and heavy rain.
 - Unity with URP, Godot with Forward+, Unreal with Shader Model 6, Nanite and Lumen, each as a packaged player on Windows and macOS.
 
-**Consequences.** `ShaderMaterial`, `onBeforeCompile` and `EffectComposer` [do not work](https://threejs.org/manual/pages/webgpurenderer.html) with the WebGPU renderer of three.js, so shaders and film effects are rewritten. Godot [cannot export WebGPU](https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html), so it is a desktop host only. Compute shaders are limited in the fallback, so a page may not depend on one to open. Published pages stay on the present WebGL renderer until their replacement is accepted.
+**Consequences.** `ShaderMaterial`, `onBeforeCompile` and `EffectComposer` [do not work](https://threejs.org/manual/pages/webgpurenderer.html) with the WebGPU renderer of three.js. Rewriting every shader in its node language would change every picture that was accepted, and still leave WebGL 2 with a second path. So the shaders stay in GLSL as the one source. `packages/playground/wgsl.ts` translates them to WGSL when a page opens, and `packages/playground/gpu.ts` hands them to the renderer. It reaches into parts of three.js that are not public, so a new version of three.js needs the picture comparison again. Something it cannot draw stops the page with an error, never a wrong picture. Godot [cannot export WebGPU](https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html), so it is a desktop host only. Compute shaders are limited in the fallback, so a page may not depend on one to open. Published pages stay on the present WebGL renderer until their replacement is accepted.
 
 **Verification.** Without a graphics card, Chromium runs WebGPU in software with `--enable-unsafe-webgpu --enable-features=Vulkan --use-webgpu-adapter=swiftshader`. Use it for shader errors and pictures. Open each page once with the fallback forced, and check the warning, the picture and the console. Frame rate counts only on a physical GPU.

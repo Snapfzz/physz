@@ -108,7 +108,7 @@ export function conifers(
 	const turned = (blown?: number[]): [string, string][] => [
 		[
 			"common",
-			`@\n${blown ? `attribute float who;${swayGlsl}` : ""}attribute vec4 cell,habit;varying float droop;attribute vec4 stem;attribute float near;uniform float limbs;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;`,
+			`@\n${blown ? swayGlsl : ""}attribute vec4 cell,habit;varying float droop;attribute vec4 stem;attribute vec2 near;uniform float limbs;flat varying float gone;flat varying vec4 part,grown;varying vec2 spot;varying vec3 toward,axis;varying vec3 at;varying float rise;flat varying float lies;`,
 		],
 		[
 			"begin_vertex",
@@ -121,8 +121,8 @@ toward=normalize(toward-axis*dot(toward,axis));
 if(stem.w>0.){vec3 level=normalize(cross(axis,vec3(0.,1.,0.))),stay=cos(stem.w)*level+sin(stem.w)*cross(axis,level);
 toward=stay*(dot(stay,toward)<0.?-1.:1.);}
 vec3 transformed=(cross(axis,toward)*position.x*size_.x+axis*position.y*size_.y)/vec3(size_,1.);
-part=cell;grown=habit;gone=near*limbs;spot=uv;rise=position.y*size_.y;droop=0.;
-${blown ? "vec4 sways=swayed(who);transformed+=vec3(sways.x,0.,sways.y)*position.y*position.y/vec3(size_,1.);vec3 over_=cross(axis,toward);droop=dot(sways.zw,over_.xz)*(1.+beats(crowny,habit.w*5.,habit.w*9.+position.y*9.));" : ""}`,
+part=cell;grown=habit;gone=near.x*limbs;spot=vec2(position.x+.5,position.y);rise=position.y*size_.y;droop=0.;
+${blown ? "vec4 sways=swayed(near.y);transformed+=vec3(sways.x,0.,sways.y)*position.y*position.y/vec3(size_,1.);vec3 over_=cross(axis,toward);droop=dot(sways.zw,over_.xz)*(1.+beats(crowny,habit.w*5.,habit.w*9.+position.y*9.));" : ""}`,
 		],
 		place[1],
 	];
@@ -266,19 +266,14 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		"habit",
 		new T.InstancedBufferAttribute(habits, 4),
 	);
+	// The share of the picture that near limbs hide, and the tree it moves with. They
+	// share a buffer, because WebGPU takes eight.
 	const nears = new T.InstancedBufferAttribute(
-		new Float32Array(cells.length / 4),
-		1,
+		new Float32Array(cells.length / 2),
+		2,
 	);
+	for (const [i, who] of whos?.entries() ?? []) nears.setY(i, who);
 	mesh.geometry.setAttribute("near", nears);
-	const who = new T.InstancedBufferAttribute(
-		new Float32Array(cells.length / 4),
-		1,
-	);
-	if (whos) {
-		who.set(whos);
-		mesh.geometry.setAttribute("who", who);
-	}
 	const stem = new T.InstancedBufferAttribute(stems, 4);
 	mesh.geometry.setAttribute("stem", stem);
 	mesh.customDepthMaterial = depth;
@@ -306,7 +301,6 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 				habit as T.InstancedBufferAttribute,
 				stem,
 				nears,
-				who,
 			]) {
 				const was = row.array.slice(),
 					w = row.itemSize;
@@ -319,10 +313,10 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 		/** Hide this share of the picture of each tree from the front of the list. */
 		fade(shares: Float32Array) {
 			const to = nears.array as Float32Array;
-			for (const [i, share] of shares.entries()) to[slot[i]!] = share;
+			for (const [i, share] of shares.entries()) to[2 * slot[i]!] = share;
 			for (const [i, more] of lying)
 				for (let k = 0; k < LYING - 1; k++)
-					to[slot[more + k]!] = shares[i] ?? 0;
+					to[2 * slot[more + k]!] = shares[i] ?? 0;
 			nears.needsUpdate = true;
 		},
 		/** Put the foot of a tree of this length at a height and its stem along a way. */
@@ -343,12 +337,12 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*throug
 					for (const row of [cells, habits])
 						row.copyWithin(4 * mesh.count, 4 * at, 4 * at + 4);
 					habits[4 * mesh.count + 3] += k;
-					who.setX(mesh.count, whos?.[i] ?? i);
+					nears.setY(mesh.count, whos?.[i] ?? i);
 				}
 				mesh.instanceColor!.needsUpdate = true;
 				for (const name of ["cell", "habit"])
 					mesh.geometry.attributes[name].needsUpdate = true;
-				who.needsUpdate = true;
+				nears.needsUpdate = true;
 			}
 			const more = lying.get(i);
 			if (more !== undefined)

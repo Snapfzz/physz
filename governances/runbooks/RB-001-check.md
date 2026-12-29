@@ -25,6 +25,7 @@ Format, lint and type-check what you touched: `cargo clippy -p <crate> --all-tar
 | SDK or playground TypeScript | `node benchmarks/ownership.ts`, `bun run sdk`, the benchmark named after the module: `environment`, `evidence`, `scene`, `cloth`, `world`, `sdk` or `framework` |
 | A playground page | `bun run playground` and the browser check for that page. For a module that `valley.ts`, `splash.ts` or `world.ts` imports, also `node benchmarks/valley-rain.ts`, which loads them without a page |
 | A module several pages draw with, such as `flora.ts`, `fire.ts`, `surfaces.ts` or `loading.ts` | The browser checks of every page that imports it: `valley.ts`, `cape-browser.ts`, `surface.ts` and `visual.ts` |
+| `gpu.ts`, `wgsl.ts` or a shader of the forest | `bun test ./benchmarks/wgsl.test.ts`, then the forest with WebGPU and with `navigator.gpu` hidden, next to the old build ([how](../memory/photoreal-pages.md#2026-12-29--one-glsl-source-drawn-by-webgpu)) |
 | One engine adapter | That engine only: `bun run unity`, `bun run godot` or `bun run unreal:adapter` |
 | The Godot yard | `bash benchmarks/godot/run.sh scene <folder>`, then look at the twelve frames and search the log for `SHADER ERROR`: a shader that fails to compile still leaves frames. It is a picture, not a check of values |
 | The Unity yard | `bun benchmarks/unity.ts scene <folder>` with `UNITY_EDITOR` set, then look at the twelve frames. The run stops on a shader error |

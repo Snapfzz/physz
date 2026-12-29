@@ -3,6 +3,7 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import description from "../replay/universes/forest-0.3.json";
 import { develop } from "./film.ts";
+import { draws } from "./gpu.ts";
 import { step as phase, shown } from "./loading.ts";
 import { gather, woodland } from "./woodland.ts";
 
@@ -13,7 +14,8 @@ const say = (id: string, value: string) => {
 	if (ui(id).textContent !== value) ui(id).textContent = value;
 };
 const canvas = document.querySelector("canvas")!;
-const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+const { renderer, slow } = await draws(canvas);
+ui("slow").hidden = !slow;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene();
@@ -265,7 +267,9 @@ ui("reset").addEventListener("click", () => {
 });
 ui("view").addEventListener("change", () => aim(ui("view").value as View));
 function resize() {
-	const { clientWidth: w, clientHeight: h } = canvas;
+	// WebGPU cannot draw into a picture without pixels, and the film halves this one often.
+	const w = Math.max(64, canvas.clientWidth);
+	const h = Math.max(64, canvas.clientHeight);
 	renderer.setPixelRatio(sharp);
 	renderer.setSize(w, h, false);
 	film.setSize(w, h);

@@ -175,7 +175,7 @@ for (const path of new Bun.Glob("vs/**/*").scanSync({
 	archive[path] = await Bun.file("dist/" + path).bytes();
 archive.LICENSE = await Bun.file("LICENSE").bytes();
 archive["README.txt"] = encode(
-	`PhysZ ${version}. Extract the entire ZIP, then open index.html in a WebGL 2 browser. No server or installation required. The HTML includes the runtime and embedded models. The models/ directory contains matching GLB references. The examples/ folder contains TypeScript excerpts for inspection, not a build workspace. Tripo3D assets, if included, are separate from the code license. Source code: https://github.com/Snapfzz/physz`,
+	`PhysZ ${version}. Extract the entire ZIP, then open index.html in a current browser. The forest draws with WebGPU, and slowly without it. The other pages need WebGL 2. No server or installation required. The HTML includes the runtime and embedded models. The models/ directory contains matching GLB references. The examples/ folder contains TypeScript excerpts for inspection, not a build workspace. Tripo3D assets, if included, are separate from the code license. Source code: https://github.com/Snapfzz/physz`,
 );
 await Bun.write("dist/physz-playground.zip", zipSync(archive, { level: 1 }));
 // The hosted copy reuses every archived file that has no smaller version.

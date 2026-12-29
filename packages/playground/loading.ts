@@ -77,10 +77,7 @@ export async function step(name: string) {
 	await painted();
 }
 
-/** Call after the first draw. Opens the page once the GPU has finished it. */
-export async function shown() {
-	await painted();
-	const gl = document.querySelector("canvas")!.getContext("webgl2")!;
+async function drawn(gl: WebGL2RenderingContext) {
 	const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
 	gl.flush();
 	while (
@@ -89,6 +86,19 @@ export async function shown() {
 	)
 		await painted();
 	gl.deleteSync(fence);
+}
+
+/** Call after the first draw. Opens the page once the GPU has finished it. */
+export async function shown() {
+	await painted();
+	const canvas = document.querySelector("canvas")!;
+	const gl = canvas.getContext("webgl2");
+	if (gl) await drawn(gl);
+	else
+		await canvas
+			.getContext("webgpu")!
+			.getConfiguration()!
+			.device.queue.onSubmittedWorkDone();
 	for (const node of document.querySelectorAll<HTMLElement>("main [inert]"))
 		node.inert = false;
 	document.querySelector("article")!.ariaBusy = "false";

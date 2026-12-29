@@ -97,6 +97,10 @@ export const pages: Page[] = [
 						<time id="tick" className="case" />
 					</State>
 				</div>
+				<output id="slow" hidden>
+					This browser has no WebGPU, so the scene draws slowly. Use a current
+					Chrome, Edge or Safari for full speed.
+				</output>
 				<Readings
 					items={[
 						["River in", "inflow", "—"],

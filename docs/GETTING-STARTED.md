@@ -324,7 +324,7 @@ reflections and repeated instances.
 
 For the [hosted experimental build](https://snapfzz.com/world), choose **PhysZ SDK · Three.js** to inspect the integration or **Models · GLB** to save individual source meshes. Extract the [offline ZIP](https://snapfzz.com/physz-playground.zip) in full and open `index.html`. Keep the `vs/` folder beside the page for Monaco. The SDK examples are for inspection. The bundled HTML runs without a compiler.
 
-To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.8.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
+To try the experimental SDK from an empty project, run `npm install https://snapfzz.com/snapfzz-physz-0.0.9.tgz`. Import `initialize` from `@snapfzz/physz`. This direct archive is separate from the npm registry and holds the build that runs on the site, which can be newer than the registry copy of the same version. [version.json](https://snapfzz.com/version.json) names its commit. Water v1 and solar validation remain open.
 
 ### Recover a fixed-step application
 

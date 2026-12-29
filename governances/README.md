@@ -8,6 +8,7 @@ Snapfzz maintainers review technical changes. The owner approves license selecti
 
 ## Decisions and project memory
 
+- [ADR-014 · The web needs WebGPU, engines use their modern renderer](adrs/ADR-014-webgpu-only.md)
 - [ADR-013 · Usage and governance live apart](adrs/ADR-013-usage-docs.md)
 - [ADR-012 · One set of laws, two builds](adrs/ADR-012-two-builds.md)
 - [ADR-011 · Whole before rich](adrs/ADR-011-whole-before-rich.md) · [Plan of the first universe](docs/UNIVERSE.md)

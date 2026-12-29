@@ -12,7 +12,7 @@ Accepted 2026-12-29 by the owner. Extends [ADR-005](ADR-005-rust-ownership.md), 
 - Unity, Godot and Unreal adapters support the modern renderer of each engine only.
 - The SDK draws nothing, so it still runs without a GPU.
 
-**Proposed, not accepted.** What AAA means in numbers:
+**What AAA means in numbers.** Accepted by the owner the same day. These are targets, and none is measured yet:
 
 - 60 frames a second at 1440p on an RTX 5070 and on the owner's Mac, at 1080p on an RTX 3060, for ten minutes without a frame over 33 ms.
 - PhysZ takes at most 2 ms of CPU in 95% of frames.

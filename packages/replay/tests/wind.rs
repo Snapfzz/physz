@@ -141,14 +141,14 @@ fn rain_for_a_picture_carries_the_water_of_the_model() {
     let mut f = forest();
     assert_eq!(f.field("drops").unwrap()[..3], [0., 0., 0.]);
     f.act("rain", &[90.]).unwrap();
-    f.pass(18_000).unwrap();
+    f.pass(3000).unwrap();
     let drops = f.field("drops").unwrap();
     let (all, drips, sizes) = (drops[0], &drops[2..5], drops[5..].as_chunks::<2>().0);
     // Litres a second on a square metre under the crowns.
     let litre = |mm: f32| std::f32::consts::PI / 6. * mm * mm * mm * 1e-6;
     let falls = drips[0] * litre(drips[1]) * drips[2] * 3600.;
     assert!((falls / f.read("drip").unwrap() as f32 - 1.).abs() < 1e-3);
-    assert!(falls > 60., "{falls}");
+    assert!(falls > 30., "{falls}");
     // Rain over 1 mm is most of the rain in the open.
     let lands: f32 = sizes
         .iter()

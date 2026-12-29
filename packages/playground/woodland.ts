@@ -6,6 +6,7 @@ import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { boughs, type Species, type Tree } from "./boughs.ts";
 import { bursts } from "./burst.ts";
+import { downpour } from "./downpour.ts";
 import {
 	broadleaves,
 	conifers,
@@ -20,7 +21,7 @@ import {
 } from "./flora.ts";
 import { DIMS, mists } from "./mist.ts";
 import { file, model } from "./models.ts";
-import { rainfall } from "./rain.ts";
+import { roof } from "./rain.ts";
 import * as scan from "./scans.ts";
 import { random } from "./stream.ts";
 import {
@@ -696,7 +697,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 	};
 	/** The same for what the forest moves, so the ground does not carry it along. */
 	const stray: typeof herd = (geometry, material) => {
-		const made = crowd(scene, geometry, material, 14, 90);
+		const made = crowd(scene, geometry, material, 14, 90, roof);
 		strays.push(made);
 		return made;
 	};
@@ -716,6 +717,9 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			scene,
 			geometry,
 			skin(material as T.Material, "rock", 0.8),
+			14,
+			500,
+			roof,
 		);
 		return {
 			round,
@@ -1425,11 +1429,16 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 }`;
 	scene.add(lake);
 
-	// Drops end on the river. Splashes on the ground are not drawn.
-	const shower = { value: 0 };
-	const drops = rainfall(uniforms.time, shower, rand, 32);
-	// Its splashes are made for a thin film on something solid.
-	drops.group.children[1]!.visible = false;
+	const drops = downpour(
+		forest,
+		uniforms.time,
+		wind.uniforms.acres,
+		fog.color,
+		`${noiseCode}${heightGlsl}
+float wet(vec2 p){return smoothly(live,p).x-smoothly(still,p).x;}
+float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mottles(p*1.3)-.5)+.03*(mottles(p*6.1)-.5))+plain(p.y);}`,
+		uniforms,
+	);
 	const { jets, circles } = spikes(uniforms, heightGlsl);
 	const pooled = new T.Scene().add(circles);
 	scene.add(drops.group, jets);
@@ -1481,8 +1490,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 	const ranked = new T.Vector3(1e9, 0, 0);
 	/** Where the branches of the near trees were last put up. */
 	const leafed = new T.Vector3(1e9, 0, 0);
-	let shown = -1,
-		stale = 9,
+	let stale = 9,
 		laid = 0,
 		lately = 0,
 		rolls = false,
@@ -1631,6 +1639,7 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			}
 			uniforms.splashes.value = forest.read("splashes")!;
 			wind.take(forest);
+			drops.take(forest);
 			if (dug) key.shadow.needsUpdate = true;
 			if (dug || forest.read("stonesMoving")) {
 				lies = forest.field("stones")!;
@@ -1773,8 +1782,6 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 		},
 		/** Weather of this frame, from 0 clear to 1 closed. */
 		weather(deck: number, mmPerHour: number) {
-			if (mmPerHour !== shown) drops.set(mmPerHour, [1.2, 0, 0.6]);
-			shown = mmPerHour;
 			uniforms.sunlit.value = Math.min(1, beam);
 			uniforms.rain.value = Math.min(1, mmPerHour / 80);
 			key.intensity = strength * beam;
@@ -1860,7 +1867,6 @@ gl_FragColor.rgb=mix(haze.rgb*gl_FragColor.a,gl_FragColor.rgb,exp(-haze.a*range)
 			}
 			renderer.setRenderTarget(null);
 			spray.look(renderer, lately - 0.1 * (1 - part));
-			shower.value = drops.base.value = along(risen, camera.position.z);
 			drops.look(renderer, scene, camera);
 			jets.visible = uniforms.rain.value > 0;
 			jets.material.uniforms.pixels.value = renderer.getDrawingBufferSize(
@@ -2070,20 +2076,21 @@ gl_FragColor=vec4(off/r*cos(200.*r-50.4*age)*(exp(-train*train)-.018)*exp(-age/.
 			transparent: true,
 			depthWrite: false,
 			uniforms: { ...uniforms, pixels: { value: 1 } },
-			vertexShader: `${landing}uniform float pixels;varying vec2 at;varying float age,fade,dry;
+			vertexShader: `${landing}uniform float pixels;varying vec2 at;varying float age,fade;
 void main(){
 gl_Position=vec4(2.);vec2 foot;if(!landed(foot,age)||age>.25)return;age*=4.;
-float top=smoothly(live,foot).x,deep=top-smoothly(still,foot).x;
-// On land a drop leaves only beads.
-dry=step(deep,.03);
-vec3 p=vec3(foot.x,(dry>0.?top-deep+.07*(mottles(foot*1.3)-.5)+.03*(mottles(foot*6.1)-.5)+.004:top)+plain(foot.y),foot.y);float range=distance(p,cameraPosition);
-float wide=max(.03*big,3.*2.*range/(pixels*projectionMatrix[1][1]));
+float top=smoothly(live,foot).x;
+// Splashes on land are in downpour.ts.
+if(top-smoothly(still,foot).x<.03)return;
+vec3 p=vec3(foot.x,top+plain(foot.y),foot.y);float range=distance(p,cameraPosition);
+float wide=max(.03*big,2.*2.*range/(pixels*projectionMatrix[1][1]));
 at=vec2(position.x*2.,position.y+.5);
 vec3 aside=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));
 p+=aside*position.x*wide+vec3(0.,(at.y-.2)*wide,0.);
-fade=min(1.,.045*big/wide)*smoothstep(.25,.6,range)*smoothstep(14.,9.,range);
+// One under a pixel lights only its share of it.
+fade=min(1.,pow(.035*big/wide,2.))*smoothstep(.25,.6,range)*smoothstep(14.,9.,range);
 gl_Position=fade>0.?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.);}`,
-			fragmentShader: `uniform float sunlit;varying vec2 at;varying float age,fade,big,dry;
+			fragmentShader: `uniform float sunlit;varying vec2 at;varying float age,fade,big;
 void main(){
 // Only wide drops raise a jet. No two are as high or as straight.
 float y=at.y-.2,odd=fract(big*173.),tall=(.1+(.15+.5*odd)*smoothstep(.56,.9,big))*4.*age*(1.-age);
@@ -2092,9 +2099,6 @@ float hollow=smoothstep(1.,.35,length(vec2(at.x*1.15,y*5.5)))*smoothstep(1.,.55,
 float stem=smoothstep(.2,.03,abs(at.x+(fract(odd*7.)-.5)*.5*y)+.12*y)*step(0.,y)*smoothstep(tall,tall-.12,y);
 float bead=smoothstep(.13,.05,length(vec2((at.x+(fract(odd*7.)-.5)*.5*y)*.8,y-tall)));
 float light=max(.75*stem,bead)*smoothstep(0.,.15,age);
-if(dry>0.){light=0.;hollow=0.;
-for(int i=0;i<5;i++){float k=float(i)-2.,out_=.8+.2*sin(big*90.+k*5.);
-light=max(light,.7*smoothstep(.1,.03,length(vec2(at.x-.42*k*age*out_,y-(1.7-.22*k*k)*age*(1.-age)*out_)))*(1.-age));}}
 vec3 c=mix(vec3(.02,.022,.022),vec3(.42,.45,.47)*(.8+.6*sunlit),light);
 float a=max(.7*hollow,.55*light)*fade;if(a<.01)discard;gl_FragColor=vec4(c,a);}`,
 		}),

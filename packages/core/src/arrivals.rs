@@ -156,6 +156,69 @@ fn heavy_rain_lands_in_thousands() {
     assert!(landings(-1., 2.).is_none() && landings(10., 0.5).is_none());
 }
 
+/// Rain of `mm_per_h` in still air, for a picture of it. Same laws as [`landings`].
+/// Output: drops over 1 mm in a cubic metre, light that a metre of rain takes out of a
+/// beam (1/m), then `count` drops of equal number as width (mm) and speed (m/s), the
+/// narrowest first. A wide drop takes twice the light that meets it.
+pub fn shower(mm_per_h: f64, count: usize) -> Option<Vec<f64>> {
+    if !(0. ..=500.).contains(&mm_per_h) || !(1..=256).contains(&count) {
+        return None;
+    }
+    let slope = 4.1 * mm_per_h.max(0.01).powf(-0.21);
+    let some = f64::from(mm_per_h > 0.);
+    let mut out = vec![
+        some * 8000. * (-slope).exp() / slope,
+        some * std::f64::consts::PI * 8000e-6 / slope.powi(3),
+    ];
+    for i in 0..count {
+        let wider = 1. - (i as f64 + 0.5) / count as f64;
+        // Drops over 6 mm break up.
+        let mm = (1. - wider.ln() / slope).min(6.);
+        out.extend([mm, terminal_drop(mm).0]);
+    }
+    Some(out)
+}
+
+/// Speed (m/s) of a drop `mm` wide that left a leaf at rest `height_m` ago. Drag grows
+/// with the square of the speed and balances the weight at the speed of rain.
+pub fn dripped(mm: f64, height_m: f64, gravity: f64) -> Option<f64> {
+    if !(1. ..=6.).contains(&mm) || !(height_m >= 0. && gravity > 0.) {
+        return None;
+    }
+    let last = terminal_drop(mm).0;
+    Some(last * (1. - (-2. * gravity * height_m / (last * last)).exp()).sqrt())
+}
+
+#[test]
+fn a_shower_is_the_rain_that_lands() {
+    for rate in [5., 25., 96.] {
+        let all = shower(rate, 256).unwrap();
+        // Number in the air times mean speed is what lands.
+        let mean = all[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|d| d[1])
+            .sum::<f64>()
+            / 256.;
+        let lands = landings(rate, 1.).unwrap();
+        assert!((all[0] * mean / lands - 1.).abs() < 0.01, "{rate}");
+    }
+    // Light lost grows as the rate to the power 0.63.
+    let [a, b] = [10., 100.].map(|r| shower(r, 1).unwrap()[1]);
+    assert!((b / a - 10_f64.powf(0.63)).abs() < 1e-9);
+    assert_eq!(shower(0., 2).unwrap()[..2], [0., 0.]);
+    assert!(shower(-1., 2).is_none() && shower(1., 0).is_none());
+}
+
+#[test]
+fn a_drip_falls_freely_and_then_as_fast_as_rain() {
+    let free = dripped(5., 0.05, 9.81).unwrap();
+    assert!((free / (2_f64 * 9.81 * 0.05).sqrt() - 1.).abs() < 0.01);
+    assert!((dripped(5., 100., 9.81).unwrap() / terminal_drop(5.).0 - 1.).abs() < 1e-6);
+    assert!(dripped(5., -1., 9.81).is_none());
+}
+
 fn terminal_drop(diameter: f64) -> (f64, f64) {
     let speed = 9.65 - 10.3 * (-0.6 * diameter).exp();
     let drop = std::f64::consts::PI / 6. * (diameter * 0.001).powi(3);

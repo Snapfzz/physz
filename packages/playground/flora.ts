@@ -578,6 +578,8 @@ export function crowd(
 	cells = 14,
 	/** Farthest copy that is drawn, in sizes of the scan. */
 	most = 500,
+	/** One more layer that shows them. */
+	layer = 0,
 ) {
 	geometry.computeBoundingSphere();
 	const reach = geometry.boundingSphere!.radius;
@@ -588,6 +590,7 @@ export function crowd(
 			const mesh = new T.InstancedMesh(shape, material, count);
 			mesh.setColorAt(0, new T.Color());
 			mesh.castShadow = mesh.receiveShadow = true;
+			mesh.layers.enable(layer);
 			// Copies come and go, so the box of the first ones would be wrong.
 			mesh.frustumCulled = false;
 			scene.add(mesh);

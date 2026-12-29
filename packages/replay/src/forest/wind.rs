@@ -144,6 +144,15 @@ impl Wind {
             .collect()
     }
 
+    /// Wind with its gusts between the crowns over each column of air, m/s along x and z.
+    pub fn between(&self, climate: &Climate) -> Vec<f32> {
+        let up = trees::MIDDLE * self.tall;
+        (self.adds.iter().enumerate())
+            .flat_map(|(i, gust)| gusty(at(climate, i, up), *gust))
+            .map(|v| v as f32)
+            .collect()
+    }
+
     /// Press the plants at a place aside.
     pub fn press(&mut self, at: [f64; 2], lean: [f64; 2]) {
         if self.touches.len() == TOUCHES {

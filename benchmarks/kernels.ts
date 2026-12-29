@@ -40,7 +40,13 @@ const kernels: Record<
 	sound: (model, yes, no) => sdk.judgeSound(model, yes, no),
 };
 let count = 0;
-for (const name of ["storage-world", "weather", "assess", "environment"])
+for (const name of [
+	"storage-world",
+	"weather",
+	"assess",
+	"environment",
+	"laws",
+])
 	for (const line of readFileSync(`benchmarks/fixtures/${name}-v1.txt`, "utf8")
 		.trim()
 		.split("\n")) {
@@ -49,7 +55,11 @@ for (const name of ["storage-world", "weather", "assess", "environment"])
 			.map((side) => side.trim().split(/\s+/).filter(Boolean));
 		let output: number[] = [];
 		try {
-			output = [...(kernels[kernel](...input.map(Number)) ?? [])];
+			const solve =
+				name === "laws"
+					? (...row: number[]) => sdk.physicalLaw(kernel, ...row)
+					: kernels[kernel];
+			output = [...(solve(...input.map(Number)) ?? [])];
 		} catch (error) {
 			assert(error instanceof RangeError, line);
 		}
@@ -77,5 +87,5 @@ const stone = sdk.plungeRow(0.12, 2650, 2.4, 1.2, 9.81, 3, 4, 16, 6);
 const fell = readFileSync("benchmarks/fixtures/plunge-v1.txt", "utf8");
 assert.deepEqual([...stone], fell.trim().split(/\s+/).map(Number));
 assert.throws(() => sdk.plungeRow(0.12, 900, 2.4, 1.2, 9.81, 3, 4, 16, 6));
-assert.equal(count, 514);
+assert.equal(count, 562);
 console.log("WASM kernels matched", count, "rows");

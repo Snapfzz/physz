@@ -189,6 +189,32 @@ pub fn dripped(mm: f64, height_m: f64, gravity: f64) -> Option<f64> {
     Some(last * (1. - (-2. * gravity * height_m / (last * last)).exp()).sqrt())
 }
 
+/// How a page draws rain with a fixed set of streaks. Input: rain (mm/h), the rain that
+/// uses the whole set (mm/h) and a number of sizes. Output: share of the set in use,
+/// from the drops over 1 mm that land, then per size its speed (m/s) and width (m), the
+/// narrowest first.
+pub fn streaks(mm_per_h: f64, full_mm_per_h: f64, count: usize) -> Option<Vec<f64>> {
+    let whole = landings(full_mm_per_h, 1.)?;
+    let drops = shower(mm_per_h, count)?;
+    let mut out = vec![landings(mm_per_h, 1.)? / whole];
+    for [mm, falls] in drops[2..].as_chunks::<2>().0 {
+        out.extend([*falls, mm / 1000.]);
+    }
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+#[test]
+fn streaks_thin_out_with_the_rain() {
+    assert_eq!(streaks(45., 45., 5).unwrap()[0], 1.);
+    let light = streaks(5., 45., 5).unwrap();
+    let heavy = streaks(90., 45., 5).unwrap();
+    assert!((0.1..0.4).contains(&light[0]) && heavy[0] > 1.);
+    // Heavy rain has wider and faster drops.
+    assert!(light[9] < heavy[9] && light[10] < heavy[10] && light[1] < light[9]);
+    assert_eq!(streaks(0., 45., 1).unwrap()[0], 0.);
+    assert!(streaks(5., 0., 5).is_none());
+}
+
 #[test]
 fn a_shower_is_the_rain_that_lands() {
     for rate in [5., 25., 96.] {

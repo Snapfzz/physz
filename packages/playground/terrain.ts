@@ -50,8 +50,10 @@ export function height(x: number, z: number) {
 			smoothstep(pit(x, z), 0.1, 0.5);
 	}
 	// Soil packed around each post.
-	for (const post of site.cabin ? [] : [-2.9, -1.3, 3])
+	for (const post of site.cabin ? [] : [-2.9, -1.3, 3]) {
+		// host input: the shape of soil around a post.
 		h += 0.04 * Math.exp(-((x - post) ** 2 + z * z) / 0.016);
+	}
 	// The pit is dug into the ground and filled level with the sand track.
 	return h - 0.05 * (1 - smoothstep(pit(x, z), -0.1, 0));
 }

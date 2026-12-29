@@ -1,4 +1,5 @@
 import * as T from "three";
+import { sways } from "./laws.ts";
 import { extend, type Loaded, noise, place } from "./surfaces.ts";
 import { swayGlsl } from "./sway.ts";
 
@@ -392,8 +393,7 @@ export function turf(
 					? `@
 lift=clamp(position.y*4.,0.,1.);
 vec2 root=instanceMatrix[3].xz;
-// host input: flutter of the lawn. Rust gives it once the valley moves.
-transformed.xz+=lift*lift*(.012+.02*length(lean))*vec2(sin(time*2.3+root.x*2.+root.y),cos(time*1.9+root.y*2.3));
+transformed.xz+=lift*lift*(${sways[0]}+${sways[1]}*length(lean))*vec2(sin(time*${sways[2]}+root.x*2.+root.y),cos(time*${sways[3]}+root.y*2.3));
 // Clumps are turned at random. Undo that turn so all of them lean downwind.
 vec3 downwind=vec3(lean.x,0.,lean.y)*mat3(instanceMatrix);
 transformed.xz+=lift*lift*.02*downwind.xz/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`

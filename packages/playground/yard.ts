@@ -1,7 +1,7 @@
 // The picture of a call in First Due. A stage brings the place with its light;
 // this file adds the fire, the hose, the crew and the people. PhysZ says what burns,
 // how the flames and smoke stand, and where the water goes. This file only draws it.
-import { flame } from "@snapfzz/physz/environment.js";
+import { flame, physicalLaw } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { blazes, heightsM, type Seat } from "./blaze.ts";
@@ -20,6 +20,7 @@ export type Props = {
 	monitors: T.Object3D[];
 };
 const { clamp, damp } = T.MathUtils;
+const [radiantShare, , smokeKgPerJ, smokeM2PerKg] = physicalLaw("house-fire");
 const eyeM = 1.68;
 
 /** What a call needs from its place. */
@@ -295,10 +296,9 @@ export async function yard(
 			time.value += seconds;
 			const now = time.value;
 			const { windMps, airC } = incident.call;
-			const ease = 1 - Math.exp(-seconds * 3.2);
 			stage.animate(seconds, now, incident, spraying);
 
-			look.lerp(wish, 1 - Math.exp(-seconds * 2));
+			look.lerp(wish, damp(0, 1, 2, seconds));
 			if (shot) set(shot.pose);
 			else {
 				set(stand());
@@ -316,36 +316,36 @@ export async function yard(
 				const { heated, wetness, releasedW, steamKg } = fire;
 				const { peakW, areaM2, heatJ } = incident.fuels[i];
 				const s = shown[i];
-				// host input: how much of its flames a fire shows.
-				const strength = heated === 1 ? 0.12 + (1.5 * releasedW) / peakW : 0;
-				// They sink as the fuel gets wet, but a fire that burns can always be seen.
-				const showing =
-					strength &&
-					Math.max(0.2, Math.min(1, strength) * (1 - 0.7 * wetness));
-				s.burn += (showing - s.burn) * ease;
-				// host input: how much of the char shows.
-				const spent = 1 - heatJ / incident.fullJ[i];
-				s.char += (Math.min(1, spent * 9) - s.char) * ease * 0.6;
-				s.wet += (Math.max(wetness, incident.soaked[i]) - s.wet) * ease;
-				// What was put out keeps steaming for a while.
-				s.steam = damp(s.steam, 0, 0.45, seconds);
-				if (steamKg > 1e-4) s.steam = Math.min(1, s.steam + seconds * 3.5);
+				const [burn, char, wet, steam, glow, alive, deliveredW, bedRadiusM] =
+					physicalLaw(
+						"shows",
+						seconds,
+						heated,
+						wetness,
+						releasedW,
+						peakW,
+						heatJ,
+						incident.fullJ[i],
+						incident.soaked[i],
+						steamKg,
+						areaM2,
+						s.lit,
+						[s.burn, s.char, s.wet, s.steam, s.glow],
+					);
+				Object.assign(s, { burn, char, wet, steam, glow });
 				stage.states[i].set(s.burn, s.char, s.wet, 0);
-				s.glow += (s.lit - s.glow) * ease;
 				// The gas of one fire in five is solved again for each picture.
 				if (seconds && (drawn + i) % 5 !== 0) return;
-				const alive = s.burn > 0.04 || s.steam > 0.04;
 				const air = alive
 					? flame({
-							// Embers of 20 kW carry the steam of a fire that is out.
-							deliveredW: s.burn > 0.04 ? Math.max(2e4, releasedW) : 2e4,
+							deliveredW,
 							efficiency: 1,
-							radiantShare: 0.3,
-							bedRadiusM: Math.sqrt(areaM2) / 2,
+							radiantShare,
+							bedRadiusM,
 							airC,
 							windMps,
-							smokeKgPerJ: 7e-9,
-							smokeM2PerKg: 8700,
+							smokeKgPerJ,
+							smokeM2PerKg,
 							heightsM,
 						})
 					: undefined;
@@ -354,6 +354,7 @@ export async function yard(
 			});
 			drawn++;
 			gas.fly(now);
+			// host input: the waver of a drawn lamp.
 			const flick = (k: number) =>
 				0.86 +
 				0.12 * Math.sin(now * 9.1 + k * 2) * Math.sin(now * 5.3 + k) +
@@ -432,7 +433,7 @@ export async function yard(
 			2 * Math.PI,
 		);
 		if (pace < 9)
-			root.rotation.y = was + (turned - Math.PI) * (1 - Math.exp(-9 * seconds));
+			root.rotation.y = was + (turned - Math.PI) * damp(0, 1, 9, seconds);
 		const stood = pace < 0.05;
 		crew.play(carrying ? "carry" : stood ? "stand" : "walk");
 		const beat =

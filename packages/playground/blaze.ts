@@ -2,6 +2,7 @@ import type { flame } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import type { Vec } from "./calls.ts";
 import { eddies, soot } from "./fire.ts";
+import { soots, vapour } from "./laws.ts";
 import { random } from "./stream.ts";
 
 // Volumes of flame and smoke for the fires of a building. Each follows the gas
@@ -88,7 +89,7 @@ float fold=(puff(vec3(x*3.7+.4,-A*1.5,z*3.7+.2))+.35*puff(vec3(x*9.,-A*3.6+.3,z*
 if(last.x>1e8)last=vec2(fold,hot);
 float ply=mean(last.x,fold),jump=.5*abs(hot-last.y),next=hot;hot=.5*(hot+last.y);last=vec2(fold,next);
 float s=smoothstep(-.02-jump,.09+jump,hot)*mix(1.,.45,smoothstep(.1,.6,hot))*mix(.16,1.,ply)*smoothstep(-.1,.12,h);
-if(s>0.){float w=dt/L;light+=T*glow(smoothstep(0.,.85,hot)*.9+.05)*(.3+2.4*smoothstep(.05,.8,hot))*s*w*16.;T*=exp(-s*w*9.);}
+if(s>0.){float w=dt/L;light+=T*glow(smoothstep(0.,.85,hot)*.9+.05)*(.3+2.4*smoothstep(.05,.8,hot))*s*w*${soots.wideAdds};T*=exp(-s*w*${soots.wideTakes});}
 if(T<.03)break;}
 result=vec4(light,1.-T);}`;
 
@@ -105,13 +106,13 @@ float r=length(c)/.5;if(r>2.4)continue;
 c.x+=dot(p.xz-foot.xz,along)/L*.6;
 float cloudy=puff(vec3(c.x*.9,-A*.5,c.y*.9))*.55+puff(vec3(c.x*2.3+.4,-A*1.05,c.y*2.3))*.3+puff(vec3(c.x*5.1,-A*2.1,c.y*5.1+.2))*.15;
 // Water that boils off joins the smoke and pales it.
-float white=steam*(exp(-h*.5)+1.6*exp(-h*2.2));
-float s=(b.y*smoothstep(.3,1.3,h/tip)+2.6*white*smoothstep(0.,.12,h))*exp(-r*r)*max(0.,.9+(cloudy-.5)*13.)*smoothstep(${reachM.toFixed(1)},${(reachM * 0.55).toFixed(1)},h);
+float white=steam*${vapour.at("h")};
+float s=(b.y*smoothstep(.3,1.3,h/tip)+${vapour.extinction}*white*smoothstep(0.,.12,h))*exp(-r*r)*max(0.,.9+(cloudy-.5)*13.)*smoothstep(${reachM.toFixed(1)},${(reachM * 0.55).toFixed(1)},h);
 if(s<.002)continue;
 // Soot swallows most light. Sun reaches the skin, the fire lights the foot.
 float shell=smoothstep(.7,.35,cloudy)*.75+.25;
-float pale=clamp(2.6*white/(2.6*white+.5*b.y+.001),0.,1.);
-vec3 seen=sunlight*phase*mix(.075,1.,pale)*shell+sky*mix(.085,.9,pale)*(.5+.5*shell)+lit*exp(-h*.55);
+float pale=clamp(${vapour.extinction}*white/(${vapour.extinction}*white+.5*b.y+.001),0.,1.);
+vec3 seen=sunlight*phase*mix(.075,1.,pale)*shell+sky*mix(.085,.9,pale)*(.5+.5*shell)+lit*exp(-h*${vapour.firelight});
 float k=1.-exp(-s*dt);light+=T*k*seen;T*=1.-k;if(T<.02)break;}
 result=vec4(light,1.-T);}`;
 

@@ -231,6 +231,158 @@ pub fn blaze(input: &[f64]) -> Option<Vec<f64>> {
     out.iter().all(|v| v.is_finite()).then_some(out)
 }
 
+/// Fire in a building, as authored for First Due: radiated share of its heat, radius of
+/// the footprint of a hose stream (m), smoke per joule (kg/J) and its extinction (m²/kg).
+pub const HOUSE: [f64; 4] = [0.3, 0.8, 7e-9, 8700.];
+/// Authored fires: peak release (W), growth (W/s²), heat to burn (J) and seconds in
+/// which the last of it burns off. A room behind a window burns as more than its
+/// opening. Not measured: each stands for a call of the game First Due.
+const FIRES: [(&[u8], [f64; 4]); 10] = [
+    (b"window", [2.8e6, 420., 5e8, 60.]),
+    (b"door", [2.4e6, 420., 4e8, 60.]),
+    (b"balcony", [2.4e6, 420., 4e8, 60.]),
+    (b"roof", [1.6e6, 300., 3e8, 60.]),
+    (b"beam", [8e5, 300., 1.2e8, 60.]),
+    (b"wood", [1.8e6, 500., 4e8, 60.]),
+    (b"cabin", [3e6, 420., 6e8, 60.]),
+    (b"shrub", [1.2e6, 900., 5e7, 60.]),
+    (b"grass", [9e5, 900., 4e7, 60.]),
+    (b"tree", [4e6, 1200., 4e8, 60.]),
+];
+/// One of them, with `fury` times as much to burn.
+pub fn authored(kind: &[u8], fury: f64) -> Option<[f64; 4]> {
+    let [peak, growth, heat, last] = FIRES.iter().find(|(name, _)| *name == kind)?.1;
+    (fury > 0. && fury.is_finite()).then_some([peak * fury, growth * fury, heat * fury, last])
+}
+
+/// Wetness over which fire inside a building does not come out of an opening.
+const SHUT: f64 = 0.3;
+/// Fire that finds its way through rooms nobody modelled. Input: seconds, seconds since
+/// it last broke out, seconds that it needs, then per opening x, y, z (m), heated and
+/// wetness as in [`blaze`]. Output: seconds since it broke out, and the opening it
+/// comes out of now, or -1. That is the dry one nearest to any that burns.
+pub fn breaks_out(input: &[f64]) -> Option<Vec<f64>> {
+    let (&[dt, since, needs], cells) = input.split_first_chunk::<3>()?;
+    let (cells, []) = cells.as_chunks::<5>() else {
+        return None;
+    };
+    if input.iter().any(|v| !v.is_finite()) || dt <= 0. || since < 0. || needs <= 0. {
+        return None;
+    }
+    let burning = || cells.iter().filter(|c| c[3] == 1.);
+    if burning().next().is_none() {
+        return Some(vec![since, -1.]);
+    }
+    if since + dt < needs {
+        return Some(vec![since + dt, -1.]);
+    }
+    let gap = |a: &[f64; 5], b: &[f64; 5]| (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2]);
+    let next = burning()
+        .flat_map(|a| {
+            let dry = cells.iter().enumerate();
+            dry.filter(|(_, b)| b[3] != 1. && b[4] <= SHUT)
+                .map(move |(i, b)| (gap(a, b), i))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    Some(vec![0., next.map_or(-1., |(_, i)| i as f64)])
+}
+
+/// Embers that carry the steam of a fire that is out, W.
+const EMBERS: f64 = 2e4;
+/// What a picture shows of one burning cell. No solver reads it back, and its rates are
+/// by eye. Input: seconds, then of the cell heated, wetness, release (W), peak (W),
+/// heat left and at first (J), the wettest it ever was, water boiled off in this step
+/// (kg), area (m²), radiated heat (W), then the five values shown before: flames, char,
+/// water, steam (0 to 1) and radiated heat (W). Output: those five now, whether any gas
+/// stands over the cell, the release that carries it (W) and the radius of its bed (m).
+pub fn shows(input: &[f64]) -> Option<Vec<f64>> {
+    let &[
+        dt,
+        heated,
+        wet,
+        release,
+        peak,
+        left,
+        full,
+        soaked,
+        boiled,
+        area,
+        radiated,
+        flames,
+        char,
+        water,
+        steam,
+        glow,
+    ] = input
+    else {
+        return None;
+    };
+    if input.iter().any(|v| !v.is_finite() || *v < 0.) || peak == 0. || full == 0. || area == 0. {
+        return None;
+    }
+    let toward = |from: f64, to: f64, share: f64| from + (to - from) * share;
+    let soon = -(-3.2 * dt).exp_m1();
+    // Flames sink as the fuel gets wet, but a fire that burns can always be seen.
+    let burns = if heated == 1. {
+        ((0.12 + 1.5 * release / peak).min(1.) * (1. - 0.7 * wet)).max(0.2)
+    } else {
+        0.
+    };
+    let flames = toward(flames, burns, soon);
+    // The skin is black long before the wood is gone.
+    let char = toward(char, (9. * (1. - left / full)).clamp(0., 1.), 0.6 * soon);
+    let water = toward(water, wet.max(soaked), soon);
+    // What was put out keeps steaming for a while.
+    let mut steam = steam * (-0.45 * dt).exp();
+    if boiled > 1e-4 {
+        steam = (steam + 3.5 * dt).min(1.);
+    }
+    let alive = flames > 0.04;
+    Some(vec![
+        flames,
+        char,
+        water,
+        steam,
+        toward(glow, radiated, soon),
+        f64::from(alive || steam > 0.04),
+        if alive { release.max(EMBERS) } else { EMBERS },
+        area.sqrt() / 2.,
+    ])
+}
+
+#[test]
+fn fire_comes_out_of_the_nearest_dry_opening() {
+    let cells = [
+        0., 0., 0., 1., 0., 1., 0., 0., 0., 0.5, 2., 0., 0., 0.2, 0., 9., 0., 0., 0., 0.,
+    ];
+    let run = |head: [f64; 3], cells: &[f64]| breaks_out(&[&head[..], cells].concat());
+    assert_eq!(run([1., 3., 5.], &cells).unwrap(), [4., -1.]);
+    // The first one is wet, so the next.
+    assert_eq!(run([1., 4., 5.], &cells).unwrap(), [0., 2.]);
+    // Nothing burns, nothing spreads.
+    assert_eq!(run([1., 4., 5.], &cells[5..]).unwrap(), [4., -1.]);
+    assert_eq!(run([1., 4., 5.], &cells[..5]).unwrap(), [0., -1.]);
+    assert!(run([0., 4., 5.], &cells).is_none() && run([1., 4., 5.], &cells[1..]).is_none());
+}
+#[test]
+fn a_picture_follows_its_fire() {
+    let step = |cell: [f64; 10], was: &[f64]| shows(&[&[0.1], &cell[..], was].concat()).unwrap();
+    let mut now = vec![0.; 5];
+    for _ in 0..200 {
+        now = step([1., 0., 2e6, 2e6, 3e8, 4e8, 0., 0., 2., 6e5], &now[..5]);
+    }
+    assert!(now[..2].iter().all(|v| (v - 1.).abs() < 1e-6) && now[3] == 0. && now[5] == 1.);
+    assert!((now[4] / 6e5 - 1.).abs() < 1e-6 && now[6] == 2e6);
+    // Put out: the flames go first, then the steam.
+    now = step([0., 1., 0., 2e6, 3e8, 4e8, 1., 0.1, 2., 0.], &now[..5]);
+    assert!(now[3] > 0.3);
+    for _ in 0..20 {
+        now = step([0., 1., 0., 2e6, 3e8, 4e8, 1., 0., 2., 0.], &now[..5]);
+    }
+    assert!(now[0] < 0.01 && now[3] > 0.1 && now[5] == 1. && now[6] == EMBERS);
+    assert!(shows(&[0.1; 15]).is_none());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

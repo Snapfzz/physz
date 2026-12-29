@@ -388,6 +388,11 @@ pub fn material(profile: &[u8]) -> Option<Vec<f64>> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn law(name: &[u8], input: &[f64]) -> Option<Vec<f64>> {
+    physz_core::laws::law(name, input)
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn cloth_fabric(index: u32) -> Option<Vec<f64>> {
     physz_thermal::cloth::FABRICS
         .get(index as usize)

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { foam, glsl } from "./laws.ts";
 import { noise } from "./surfaces.ts";
 import { entryS, plunges, rocks } from "./world.ts";
 
@@ -10,6 +11,7 @@ const extent = 7,
 const middle = [0, -9.5],
 	half = [7.6, 6.4];
 
+const [opens, lumps, rim, swells, crest, raft] = Array.from(foam, glsl);
 export const plungeGlsl = /* glsl */ `${noise}
 uniform sampler2D stoneHeights;uniform float stoneAge;uniform vec4 stoneAt[2];
 bool covered(vec2 p){vec2 q=abs(p-vec2(${middle}));return stoneAge>0.&&q.x<${half[0]}&&q.y<${half[1]};}
@@ -20,10 +22,12 @@ float sum=0.;
 for(int i=0;i<2;i++){
 float a=stoneAge-stoneAt[i].z,w=stoneAt[i].w,r=distance(p,stoneAt[i].xy)/w;
 if(a<=0.||r>2.6)continue;
-float open=min(1.,sqrt(a/.16));
+float open=min(1.,sqrt(a/${opens}));
 vec2 q=(p-stoneAt[i].xy)/w;
-sum+=w*(.75*exp(-pow((r-open*1.05)/.16,2.))*exp(-a/.22)*(mottle(q*7.+3.)-.25)
-+.5*smoothstep(.1,.5,a)*exp(-a/.8)*exp(-r*r/1.1)*(mottles(q*3.2+vec2(0.,a*1.3))-.5+.45*(mottle(q*11.-a*2.)-.5)));}
+// host input: where lumps sit on the rim and the swell, drawn.
+sum+=w*(.75*exp(-pow((r-open*1.05)/.16,2.))*exp(-a/${lumps})*(mottle(q*7.+3.)-.25)
+// host input: see above.
++.5*smoothstep(.1,.5,a)*exp(-a/${swells})*exp(-r*r/1.1)*(mottles(q*3.2+vec2(0.,a*1.3))-.5+.45*(mottle(q*11.-a*2.)-.5)));}
 return sum;}
 // Elevation and slope of both wave fields. They end before the patch does.
 vec3 swell(vec2 p){
@@ -47,9 +51,11 @@ float sum=0.;
 for(int i=0;i<2;i++){
 float a=stoneAge-stoneAt[i].z,w=stoneAt[i].w,r=distance(p,stoneAt[i].xy)/w;
 if(a<=0.)continue;
-float open=min(1.,sqrt(a/.16));
-sum+=1.1*exp(-pow((r-open*1.08)/.2,2.))*exp(-a/.3)+1.05*smoothstep(.12,.5,a)*exp(-pow(r/(1.05+.55*a),2.))*exp(-a/2.4)
-+.85*smoothstep(.02,.3,raised)*smoothstep(.1,.35,a)*exp(-r*r/2.)*exp(-a/1.1);}
+float open=min(1.,sqrt(a/${opens}));
+// host input: where foam sits on the rim and the raft, drawn.
+sum+=1.1*exp(-pow((r-open*1.08)/.2,2.))*exp(-a/${rim})+1.05*smoothstep(.12,.5,a)*exp(-pow(r/(1.05+.55*a),2.))*exp(-a/${raft})
+// host input: see above.
++.85*smoothstep(.02,.3,raised)*smoothstep(.1,.35,a)*exp(-r*r/2.)*exp(-a/${crest});}
 return .92*smoothstep(.0,.32,sum-.95*grain);}
 `;
 

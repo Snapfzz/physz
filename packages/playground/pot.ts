@@ -25,6 +25,7 @@ float level(vec2 p){
 float h=.00035*(.3+breeze)*(mottle(p*38.+time*vec2(1.1,.7))+.6*mottle(p*71.-time*vec2(.8,1.3))-.8);
 h+=simmer*.0011*(mottle(p*55.+time*vec2(2.1,-1.7))-.5);
 if(boil>0.){
+// host input: lumps of boiling water, drawn noise that moves.
 h+=boil*.011*(mottles(p*17.+vec2(sin(time*2.3),cos(time*1.9))*.5+time*.9)-.45);
 h+=boil*(domes(p,.034,1.7,.75)+.7*domes(p+.3,.016,2.6,.6));}
 return h;}

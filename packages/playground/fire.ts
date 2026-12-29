@@ -5,6 +5,7 @@ import {
 } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
+import { soots } from "./laws.ts";
 import { bedRadiusM, reach, samples } from "./world.ts";
 
 // Draws the mean gas that Rust computes over the fire and the spout. Where the gas
@@ -200,7 +201,7 @@ fold*=14.14;if(last.x>1e8)last=vec2(fold,lit);
 float ply=mean(last.x,fold),jump=.5*abs(lit-last.y);
 float next=lit;lit=.5*(lit+last.y);last=vec2(fold,next);
 float soot=smoothstep(-.02-jump,.09+jump,lit)*mix(1.,.4,smoothstep(.1,.6,lit))*mix(.1,1.,ply)*smoothstep(-.17,-.05,h);
-if(soot>0.){light+=T*glow(smoothstep(0.,.85,lit)*.95+.05)*(.3+2.4*smoothstep(.05,.8,lit))*soot*dt*FLAME;T*=exp(-soot*dt*4.);}
+if(soot>0.){light+=T*glow(smoothstep(0.,.85,lit)*.95+.05)*(.3+2.4*smoothstep(.05,.8,lit))*soot*dt*${soots.adds};T*=exp(-soot*dt*${soots.takes});}
 s=b.y*body*max(0.,1.+(eddy-.5)*4.)*(1.-soot)*smoothstep(.5,1.1,y);}}
 for(int j=0;j<2;j++){
 vec4 mouth=j==0?mouth:hearth;h=p.y-mouth.y;
@@ -222,7 +223,7 @@ light+=T*(1.-exp(-s*dt))*(sunlight*phase+vec3(.34,.42,.52));
 T*=exp(-s*dt);}
 if(T<.02)break;}
 result=vec4(light,1.-T);
-}`.replace("FLAME", "21."),
+}`,
 		}),
 	);
 	mesh.frustumCulled = false;

@@ -11,6 +11,7 @@ vec2 round=vec2(cos(a),sin(a));
 float s=.0125*exp(-low*low)-.0085*exp(-high*high)+.011*(mottles(round*1.6+t*vec2(3.1,2.3)+4.)-.5);
 // The tape draws the hide into short folds.
 float tape=min(abs(p.y+.75),abs(p.y+1.65))-.035;
+// host input: folds that the tape draws, a shape.
 s+=.0035*sin(a*17.+5.*mottle(round*3.))*exp(-pow(max(tape,0.)/.045,2.));
 return s*min(1.,length(p.xz)/.17);}
 `;
@@ -67,6 +68,7 @@ diffuseColor.rgb*=1.-.3*wet-.3*runs;roughnessFactor=mix(roughnessFactor,.16,.8*r
 		`float along=atan(local.z,local.x)*.18-.3;
 float worn=mottles(vec2(along,local.y)*7.),mark=mottles(vec2(along*30.,local.y*9.)+7.),fine=mottles(vec2(along*160.,local.y*70.)),dirt=smoothstep(-1.45,-1.8,local.y+.12*mark);
 diffuseColor.rgb*=mix(.55,1.12,worn);roughnessFactor*=mix(1.2,.8,worn);
+// host input: where gloves scuffed the hide, a shape.
 float scuff=smoothstep(.56,.75,mark*.6+worn*.5)*exp(-pow((local.y+1.25)/.33,2.));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.2,.16),.6*scuff*smoothstep(.38,.62,fine));
 // Old hide cracks along the grain. Hands and floor leave dirt low down.

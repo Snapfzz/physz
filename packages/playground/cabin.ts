@@ -2,6 +2,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Place, Solid, Vec } from "./calls.ts";
+import { coals } from "./laws.ts";
 import { extend, type Loaded, noise, place as placed } from "./surfaces.ts";
 
 // The timber cabin by the lake: every log, shake and pane is a part of its own,
@@ -190,6 +191,7 @@ export function buildCabin(
 	const burning = `uniform vec4 spots[${most}],states[${most}];uniform float time;uniform sampler2D sheets[2];
 vec3 fires(vec3 p){vec3 sum=vec3(0.);
 for(int i=0;i<${cabin.cells.length};i++){vec4 s=spots[i];vec3 d=(p-s.xyz)/s.w;d.y*=d.y>0.?.62:1.25;
+// host input: the shape of a burnt patch around its cell, drawn.
 sum=max(sum,states[i].xyz*exp(-1.1*dot(d,d)));}return sum;}
 // Water taken up, then the film that runs over it.
 vec2 rinsed(vec3 p,vec3 n){
@@ -264,7 +266,7 @@ ${more}`,
 					"emissivemap_fragment",
 					`@
 float hot=smoothstep(.12,.7,burns.x)*charred*(1.-wet);
-totalEmissiveRadiance+=vec3(1.,.13,.012)*hot*(4.5*smoothstep(.88,.99,seam)*smoothstep(.35,.7,mottles(at.xy*4.3+at.z*3.))+.5*pow(smoothstep(.45,1.,mottles(at.xy*3.1+at.z*2.+time*.12)),2.))*(.75+.25*sin(time*4.+at.x*9.+at.y*7.));`,
+totalEmissiveRadiance+=vec3(1.,.13,.012)*hot*(4.5*smoothstep(.88,.99,seam)*smoothstep(.35,.7,mottles(at.xy*4.3+at.z*3.))+.5*pow(smoothstep(.45,1.,mottles(at.xy*3.1+at.z*2.+time*.12)),2.))*${coals.logs("at.x*9.+at.y*7.")};`,
 				],
 			],
 		);

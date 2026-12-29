@@ -1,5 +1,6 @@
 import * as T from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { lake, mirrored } from "./laws.ts";
 import { asset, bitmap } from "./loading.ts";
 
 // Scanned surfaces and photographed light. Presentation only: nothing here
@@ -205,6 +206,7 @@ float crumple(vec2 p){
 vec2 q=p+.03*vec2(mottle(p*9.),mottle(p*9.+5.));
 float h=.0011*mottle(q*vec2(17.,9.))+.0006*mottle(q*vec2(31.,23.)+4.);
 vec2 fold=abs(fract(p/vec2(.31,.37)+.27)-.5)*vec2(.31,.37);
+// host input: the shape of a pressed fold, drawn.
 return h+.0007*exp(-fold.x*fold.x/3e-5)+.0007*exp(-fold.y*fold.y/3e-5);}
 vec2 rumple(vec2 p){
 vec2 e=vec2(.002,0.);
@@ -213,6 +215,7 @@ return -vec2(crumple(p+e)-crumple(p-e),crumple(p+e.yx)-crumple(p-e.yx))/(2.*e.x)
 // solved mesh is too coarse for them.
 vec2 tug(vec2 p,float pitch){
 vec2 d=p-vec2(round(p.x/pitch)*pitch,.011);float r=length(d)+.004,a=atan(d.x,d.y);
+// host input: the shape of creases around a cord, drawn.
 return vec2(d.y,-d.x)/r*cos(a*6.+2.*mottle(p*40.))*.4*exp(-r/.075);}
 // Slope of the wrinkles that take up the committed compression q: its size, along
 // twice the angle of the squeeze. The waves stay fixed in the cloth.
@@ -236,13 +239,12 @@ vec3 caustic(vec3 c,vec3 w){
 float d=level-w.y;if(d<=0.)return c;
 vec2 p=w.xz/6.,e=vec2(1.5/128.,0.);
 float div=(texture2D(slopes,p+e).x-texture2D(slopes,p-e).x+texture2D(slopes,p+e.yx).y-texture2D(slopes,p-e.yx).y)/(12.*e.x);
-return c*mix(1.,clamp(1./max(.3,1.+.25*min(d,.7)*div),.55,2.4),exp(-d*.8)*sunlit);}
+return c*mix(1.,clamp(1./max(.3,1.+${lake.bends}*min(d,.7)*div),.55,2.4),exp(-d*${lake.fades})*sunlit);}
 vec3 submerge(vec3 c,vec3 w){
 float d=level-w.y;if(d<=0.)return c;
-float path=d*(1.25+1./max(.35,normalize(cameraPosition-w).y));
-vec3 t=exp(-path*vec3(.95,.34,.3));
-// A closed cloud deck leaves about a third of the light that lakes scatter back.
-return c*t+vec3(.016,.066,.074)*mix(.32,1.,sunlit)*(1.-t);}
+float path=d*(${lake.down}+1./max(.35,normalize(cameraPosition-w).y));
+vec3 t=exp(-path*${lake.takes});
+return c*t+${lake.deep}*mix(${lake.closed},1.,sunlit)*(1.-t);}
 `;
 
 // Light fades with distance as in Beer's law. Three.js squares the distance.
@@ -652,7 +654,7 @@ reflectedLight.directDiffuse*=1.-.92*under;reflectedLight.directSpecular*=1.-und
 vec3 gaze=normalize(cameraPosition-at);vec4 seat=mirrored*vec4(at,1.);
 // Too shallow for wind waves: the drops stir it.
 vec2 ripple=(texture2D(slopes,at.xz/1.7).xy+texture2D(slopes,at.zx/.6+.3).xy)*.05+texture2D(rings,at.xz/3.3333).xy*.12;
-float fresnel=.02037+.97963*pow(1.-max(gaze.y,.02),5.);
+float fresnel=${mirrored("max(gaze.y,.02)")};
 outgoingLight=mix(outgoingLight,outgoingLight*(1.-fresnel)+fresnel*texture2D(mirror,clamp(seat.xy/seat.w+ripple,.001,.999)).rgb,film*step(level,at.y));`
 				}
 outgoingLight=submerge(caustic(outgoingLight,at),at);

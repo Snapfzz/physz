@@ -9,8 +9,7 @@
 // quantity that it combines, scales or squares is physics. In shader strings it
 // rejects free fall, known constants and radiation from a temperature.
 // `lawsInPage` looks for the shape of a law instead of the name of a quantity: decay,
-// absorption, a thrown arc, a beat in time and roots in a page. `waiting` lists the
-// pages that still hold such laws. Take a page off once its laws are in Rust.
+// absorption, a thrown arc, a beat in time and roots in a page.
 // shortcut: a law written in another shape passes, such as a threshold in smoothstep.
 // Review those by eye.
 import assert from "node:assert/strict";
@@ -252,13 +251,6 @@ for (const good of [
 	"return of.x*sin(time*of.y+a);",
 ])
 	assert.deepEqual(lawsInPage(good), [], good);
-/** Pages and modules that still hold laws or were not sorted yet, 2026-12-29. */
-const waiting = new Set(
-	"alley bag blaze cabin fire gown night plunge pot rain stream surfaces terrain valley yard"
-		.split(" ")
-		.map((name) => name + ".ts"),
-);
-
 const failures: string[] = [];
 function scan(dir: string, test: (source: string, name: string) => string[]) {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -274,13 +266,9 @@ scan("packages/sdk", (text, name) =>
 );
 scan("packages/playground", (text, name) =>
 	/\.tsx?$/.test(name) && !name.startsWith("bake")
-		? [
-				...hostPhysics(text, false, name),
-				...(waiting.has(name) ? [] : lawsInPage(text)),
-			]
+		? [...hostPhysics(text, false, name), ...lawsInPage(text)]
 		: [],
 );
-console.log("Laws still in pages:", [...waiting].join(", "));
 const native =
 	/\b(Mathf?\.(Exp|Log|Pow|Sqrt|Sin|Cos|Tan|Atan2?)|(std::)?(exp|log|pow|sqrt|sin|cos|tan|atan2?|hypot)|FMath::\w+)\s*\(|\b9\.8\d*/;
 for (const dir of ["packages/unity", "packages/godot", "packages/unreal"])

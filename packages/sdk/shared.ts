@@ -48,6 +48,7 @@ import {
 	initSync,
 	jet,
 	landscape,
+	law,
 	MotionBuffer,
 	mass_properties,
 	material,
@@ -355,6 +356,18 @@ export const soundConditions: (model: number) => number = sound_conditions;
 export function materialProfile(key: string): Float64Array {
 	const values = material(new TextEncoder().encode(key));
 	if (!values) throw Error("Unknown material " + key);
+	return values;
+}
+/** A law or a set of numbers for a picture, by name. `laws.rs` lists them. */
+export function physicalLaw(
+	name: string,
+	...input: (number | readonly number[])[]
+): Float64Array {
+	const values = law(
+		new TextEncoder().encode(name),
+		new Float64Array(input.flat()),
+	);
+	if (!values) throw RangeError(`Unknown law ${name} or invalid input`);
 	return values;
 }
 export function fabricValues(index: number): Float64Array {

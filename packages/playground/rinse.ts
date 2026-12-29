@@ -1,10 +1,11 @@
 // Where hose water goes after it lands on the cabin: over the roofs, down the wall
 // and into the ground. PhysZ moves it, this file lays out the sheets and packs what
 // they hold for the shaders.
-import { gloss, rinse } from "@snapfzz/physz/environment.js";
+import { gloss, physicalLaw, rinse } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import type { Incident } from "./brigade.ts";
 import { lowZ, ridgeZ, roofRows, wall, wideM } from "./cabin.ts";
+import { spatter } from "./stream.ts";
 import { plot } from "./terrain.ts";
 
 /** One step of the sheets, s. */
@@ -15,8 +16,10 @@ export function sheet(
 	columns: number,
 	cellM: number,
 	rows: [number, number][],
-	surface: { takesKgPerM2: number; takesS: number; keepsM: number },
+	/** What takes up the water, as `soaks` in Rust names it. */
+	surface: string,
 ) {
+	const [takesKgPerM2, takesS, keepsM] = physicalLaw(`soaks/${surface}`);
 	const data = new Uint16Array(2 * columns * rows.length);
 	const map = new T.DataTexture(
 		data,
@@ -38,7 +41,9 @@ export function sheet(
 				columns,
 				cellM,
 				seconds: tick,
-				...surface,
+				takesKgPerM2,
+				takesS,
+				keepsM,
 				rows,
 				splashes,
 				cells: self.cells,
@@ -62,25 +67,24 @@ export function sheet(
 	};
 	return self;
 }
-const planks = { takesKgPerM2: 0.35, takesS: 2.5, keepsM: 0 };
 
 export function runoff(
 	into: { value: (T.Texture | null)[] },
 	ground: (looks: { wet: number; pooled: number }[]) => void,
 ) {
 	const wide = (2 * wideM) / 60;
-	const roof = sheet(60, wide, roofRows(34), planks);
+	const roof = sheet(60, wide, roofRows(34), "timber");
 	const face = sheet(
 		56,
 		(2 * wall.half) / 56,
 		Array.from({ length: 20 }, () => [(wall.top - wall.foot) / 20, 1]),
-		planks,
+		"timber",
 	);
 	const soil = sheet(
 		plot.columns,
 		plot.cellM,
 		Array.from({ length: plot.rows }, () => [plot.cellM, 0]),
-		{ takesKgPerM2: 9, takesS: 6, keepsM: 0.006 },
+		"trodden-soil",
 	);
 	into.value = [roof.map, face.map];
 	const land = () =>
@@ -119,9 +123,10 @@ export function runoff(
 			const { path, normal, staysKg, splatteredKg, spreadM } = stream;
 			if (!staysKg || kind === "room" || kind === "lake") return;
 			const [x, y, z] = path[path.length - 1];
+			const { awayM, radiusM } = spatter(stream, false);
 			if (kind === "ground") {
 				wets(x, z, Math.max(0.3, spreadM), staysKg);
-				wets(x, z, 1.6, splatteredKg);
+				wets(x, z, radiusM, splatteredKg);
 				return;
 			}
 			// The floor of the porch sheds it all over its front edge.
@@ -146,7 +151,7 @@ export function runoff(
 					staysKg,
 				]);
 			// What flies back falls to the ground in front.
-			wets(x, Math.max(z + 0.9, 1.6), 1.5, splatteredKg);
+			wets(x, Math.max(z + awayM, 1.6), radiusM, splatteredKg);
 		},
 		step(seconds: number) {
 			since += seconds;

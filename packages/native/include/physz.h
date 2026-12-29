@@ -463,6 +463,10 @@ PhysZStatus physz_v1_sound(uint32_t model, uint32_t yes, uint32_t no, uint32_t o
    release height), campfire@1 (share of heat into a pot, radiated share, smoke
    kg/J, its extinction m2/kg). Illustrative values, not measured materials. */
 PhysZStatus physz_v1_material(const uint8_t *profile, uint32_t length, double *out, uint32_t capacity);
+/* A law or a set of numbers for a picture, by name without its terminator. Input and
+   output of each are described at its owner in packages/core/src (laws.rs lists them).
+   input may not be null, also for a law that takes no input. */
+PhysZStatus physz_v1_law(const uint8_t *name, uint32_t letters, const double *input, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_waves(const double *input, uint32_t length, double *out, uint32_t capacity);
 PhysZStatus physz_v1_pressure(const double *input, uint32_t length, double *out, uint32_t capacity);
 /* Same input. Per mode: h, v, initial and final J/m², work and signed remainder J/m². */

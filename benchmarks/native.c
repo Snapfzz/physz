@@ -994,6 +994,12 @@ static void check_rows(const char *path, unsigned expected_rows) {
                                     : physz_v1_sound((uint32_t)in[0], (uint32_t)in[1], (uint32_t)in[2], out);
             assert(status == PHYSZ_OK || out[0] == 77);
             if (!status) { got[0] = out[0]; got[1] = out[1]; }
+        } else if (strstr(path, "laws-v1")) {
+            const uint8_t *name = (const uint8_t *)line;
+            const uint32_t letters = (uint32_t)strlen(line);
+            status = physz_v1_law(name, letters, in, n, got, WIDE);
+            double small = -77;
+            if (m > 1) assert(physz_v1_law(name, letters, in, n, &small, 1) == PHYSZ_SHORT_BUFFER && small == -77);
         } else {
             for (unsigned i = 0; i < sizeof kernels / sizeof *kernels; i++)
                 if (!strcmp(line, kernels[i].name)) {
@@ -1076,6 +1082,7 @@ int main(int argc, char **argv) {
     check_rows("benchmarks/fixtures/weather-v1.txt", 105);
     check_rows("benchmarks/fixtures/assess-v1.txt", 87);
     check_rows("benchmarks/fixtures/environment-v1.txt", 210);
+    check_rows("benchmarks/fixtures/laws-v1.txt", 48);
     check_profiles();
     check_motion_split();
     check_motion_transfer();

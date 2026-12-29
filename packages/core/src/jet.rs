@@ -3,6 +3,8 @@
 //! runs what stays down a wall, a roof or over the ground. Sources, checks and
 //! limits are in RESEARCH.md under "Fire spread and hose streams" and "Hose water
 //! on walls and ground".
+use crate::light::wheel;
+
 const G: f64 = 9.80665;
 /// Water at 20 °C, kg/m³.
 const DENSITY: f64 = 998.2;
@@ -318,6 +320,175 @@ pub fn jet(input: &[f64]) -> Option<Vec<f64>> {
         out.extend(at(time * i as f64 / (n - 1) as f64));
     }
     out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+/// Water that a hose throws back leaves the surface at these shares of the speed it
+/// came with, slowest and fastest. By eye.
+const LEAVES: [f64; 2] = [0.08, 0.25];
+/// How fast that spray gives its speed up to the air, s: what the law of the stream
+/// gives for a jet of 4.5 mm.
+const SPRAY: f64 = YIELD * 0.0045 / INCH;
+
+/// Spray where a stream hits. Input: speed there (m/s), gravity (m/s²), the vertical
+/// part of the normal of the surface, 1 for a lake and 0 for anything firm, height of the
+/// hit over what lies below (m), how many drops, and points per path. Output: how much
+/// the sheet over the surface sags (1/m), how far it reaches (m), how steep it rises and
+/// how far it is torn into separate jets (0 to 1), then where the spray comes down:
+/// distance from the surface (m) and radius (m). Then per drop its seconds in the
+/// air and x, y, z of points at equal times: to the side, up, and away from the
+/// surface. Off a floor, z is any way along it.
+///
+/// A drop with a share f of the speed flies nearly the same path, f² as large and f as
+/// long.
+pub fn spatter(input: &[f64]) -> Option<Vec<f64>> {
+    let &[speed, gravity, up, lake, below, count, points] = input else {
+        return None;
+    };
+    let (n, m) = (count as usize, points as usize);
+    if input.iter().any(|v| !v.is_finite())
+        || speed < 0.
+        || gravity <= 0.
+        || !(-1. ..=1.).contains(&up)
+        || (lake != 0. && lake != 1.)
+        || below < 0.
+        || [n as f64, m as f64] != [count, points]
+        || !(1..=256).contains(&n)
+        || !(2..=64).contains(&m)
+    {
+        return None;
+    }
+    let floor = up > 0.5;
+    // Slow water still leaves, so that a trickle has a splash of its own.
+    let speed = speed.max(4.);
+    let sheet = 0.2 * speed;
+    let mut out = vec![
+        gravity / (2. * sheet * sheet),
+        0.136 * sheet * sheet / gravity,
+        match () {
+            _ if lake == 1. => 1.5,
+            _ if up > 0.8 => 0.75,
+            _ => 0.42,
+        },
+        match () {
+            _ if up > 0.8 => 1.,
+            _ if up > 0.3 => 0.5,
+            _ => 0.,
+        },
+        0.,
+        0.,
+    ];
+    let mut lands = Vec::with_capacity(n);
+    for i in 0..n {
+        let part = |step: f64| (0.5 + i as f64 * step).fract();
+        let (quick, lifts) = (part(0.754_877_7), part(0.569_840_3));
+        let [side, rise] = wheel(part(0.381_966));
+        let way = if floor {
+            [0., 0.8 + lifts, 1.]
+        } else {
+            [side, rise, 0.25 + 0.9 * lifts]
+        };
+        let leaves = speed * (LEAVES[0] + (LEAVES[1] - LEAVES[0]) * quick * quick);
+        let v = way.map(|c| c * leaves / dot(way, way).sqrt());
+        let share = |t: f64| SPRAY * -(-t / SPRAY).exp_m1();
+        let high = |t: f64| (v[1] + gravity * SPRAY) * share(t) - gravity * SPRAY * t;
+        // From the top of its path on a drop only falls.
+        let mut a = if v[1] > 0. {
+            SPRAY * (v[1] / (gravity * SPRAY)).ln_1p()
+        } else {
+            0.
+        };
+        let mut b = a + 0.1;
+        while high(b) > -below {
+            b = 2. * b + 0.1;
+        }
+        for _ in 0..50 {
+            let half = 0.5 * (a + b);
+            if high(half) > -below {
+                a = half
+            } else {
+                b = half
+            }
+        }
+        out.push(b);
+        for k in 0..m {
+            let t = b * k as f64 / (m - 1) as f64;
+            out.extend([v[0] * share(t), high(t), v[2] * share(t)]);
+        }
+        lands.push([v[0] * share(b), v[2] * share(b)]);
+    }
+    let mean = |of: &dyn Fn(&[f64; 2]) -> f64| lands.iter().map(of).sum::<f64>() / n as f64;
+    let away = if floor { 0. } else { mean(&|p| p[1]) };
+    out[4] = away;
+    // An even disc with this spread has twice the mean square for its radius.
+    out[5] = (2. * mean(&|p| p[0].powi(2) + (p[1] - away).powi(2))).sqrt();
+    Some(out)
+}
+
+/// Drops that let go of an edge. Input: their width (mm), height of the edge (m),
+/// gravity (m/s²) and number of points. Output: seconds in the air, then the fall (m)
+/// at equal times. Drag grows with the square of the speed, as in
+/// [`crate::arrivals::dripped`].
+pub fn drips(input: &[f64]) -> Option<Vec<f64>> {
+    let &[mm, height, gravity, points] = input else {
+        return None;
+    };
+    let m = points as usize;
+    if m as f64 != points || !(2..=64).contains(&m) || height <= 0. {
+        return None;
+    }
+    // Far down a drop falls at its last speed.
+    let last = crate::arrivals::dripped(mm, 1e6, gravity)?;
+    let slows = last * last / gravity;
+    let time = last / gravity * (height / slows).exp().acosh();
+    let fall = |t: f64| slows * (gravity * t / last).cosh().ln();
+    let mut out = vec![time];
+    out.extend((0..m).map(|k| fall(time * k as f64 / (m - 1) as f64)));
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+/// What a surface does with the water on it, for [`rinse`]: water taken up (kg/m²), the
+/// time that takes (s) and the depth level ground keeps (m). Assumed, not measured.
+pub fn soaks(surface: &[u8]) -> Option<[f64; 3]> {
+    Some(match surface {
+        b"timber" => [0.35, 2.5, 0.],
+        b"brick" => [0.5, 3., 0.],
+        b"trodden-soil" => [9., 6., 0.006],
+        _ => return None,
+    })
+}
+
+#[test]
+fn spray_flies_and_comes_down() {
+    let wall = spatter(&[28., G, 0., 0., 2., 48., 9.]).unwrap();
+    let rows: Vec<_> = wall[6..].chunks(28).collect();
+    assert_eq!(rows.len(), 48);
+    for row in &rows {
+        // Starts at the hit, leaves the wall and ends on the ground.
+        assert!(row[1..4] == [0.; 3] && row[27] > 0. && (row[26] + 2.).abs() < 1e-9);
+        assert!(row[0] > 0.3 && row[0] < 2.);
+    }
+    assert!(
+        (0.3..2.).contains(&wall[4]) && (0.5..3.).contains(&wall[5]),
+        "{:?}",
+        &wall[..6]
+    );
+    let floor = spatter(&[28., G, 1., 0., 0., 24., 9.]).unwrap();
+    assert!(floor[4] == 0. && floor[5] > 0.5);
+    // More speed throws further.
+    assert!(spatter(&[14., G, 1., 0., 0., 24., 9.]).unwrap()[5] < floor[5]);
+    assert!(spatter(&[28., G, 1., 0., 0., 0., 9.]).is_none() && spatter(&[1.; 5]).is_none());
+}
+#[test]
+fn drips_speed_up_to_the_speed_of_rain() {
+    let out = drips(&[4., 2.62, G, 9.]).unwrap();
+    assert!(out[1] == 0. && (out[9] - 2.62).abs() < 1e-9);
+    // Close to free fall over the height of a porch.
+    let free = (2_f64 * 2.62 / G).sqrt();
+    assert!(out[0] > free && out[0] < 1.06 * free, "{} {free}", out[0]);
+    let speed = crate::arrivals::dripped(4., 2.62, G).unwrap();
+    let k = drips(&[4., 2.62 + 1e-6, G, 2.]).unwrap()[0] - out[0];
+    assert!((1e-6 / k / speed - 1.).abs() < 1e-3);
+    assert!(drips(&[4., 0., G, 9.]).is_none() && drips(&[9., 1., G, 9.]).is_none());
 }
 
 /// Water on a sheet of cells in one step. Input: columns, rows, cell width (m),

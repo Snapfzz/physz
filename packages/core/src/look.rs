@@ -70,6 +70,44 @@ pub fn haze(input: &[f64]) -> Option<Vec<f64>> {
     out.iter().all(|v| v.is_finite()).then_some(out)
 }
 
+/// Extinction of the clear day in the photographs that the scenes stand in, 1/m.
+const CLEAR_DAY: f64 = 0.0013;
+/// Rain under which the cloud deck is closed, mm/h.
+const CLOSES: f64 = 2.;
+/// Daylight under rain. Input: rain (mm/h) and the distance of the far hills (m).
+/// Output: extinction (1/m), share of the hills that is lost to rain, how closed the
+/// cloud deck is, then against a clear day the light of the sun and that of the
+/// photographed sky, the light of the deck and how far a camera opens up. The last
+/// four are by eye.
+pub fn daylight(input: &[f64]) -> Option<Vec<f64>> {
+    let &[rain, _] = input else {
+        return None;
+    };
+    let seen = haze(input)?;
+    let (rains, veil) = (seen[0], seen[1]);
+    let deck = (rain / CLOSES).min(1.).max(veil);
+    Some(vec![
+        CLEAR_DAY + rains,
+        veil,
+        deck,
+        1. - deck,
+        1. - 0.5 * deck - 0.22 * veil,
+        1.5 * deck,
+        1. + 0.6 * deck,
+    ])
+}
+
+#[test]
+fn rain_closes_the_sky() {
+    assert_eq!(
+        daylight(&[0., 600.]).unwrap(),
+        [CLEAR_DAY, 0., 0., 1., 1., 0., 1.]
+    );
+    let wet = daylight(&[30., 600.]).unwrap();
+    assert!(wet[2] == 1. && wet[3] == 0. && wet[0] > CLEAR_DAY);
+    assert!(daylight(&[1.]).is_none() && daylight(&[-1., 600.]).is_none());
+}
+
 #[test]
 fn rain_hides_the_distance() {
     let out = haze(&[25., 0., 1000.]).unwrap();

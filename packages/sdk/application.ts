@@ -248,7 +248,7 @@ export function createApplication(
 	const { plan, indices, graph } = order(plugins);
 	const configuration = {
 		schema: 2,
-		runtime: "0.0.7",
+		runtime: "0.0.8",
 		maxCatchUp,
 		hz,
 		plugins: plan.map((p) => ({

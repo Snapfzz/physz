@@ -148,11 +148,11 @@ if(!wood)reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*(.04+.
 		material,
 		wind,
 		`vec4 sways=swayed(hang.x);vec2 at_=hang.yz+run*position.x;
-float beat=1.+.35*sin(time*5.3+hang.y*91.)+.25*sin(time*8.9+hang.y*57.+hang.z*3.);
+float beat=1.+beats(limby,hang.y*91.,hang.y*57.+hang.z*3.);
 vec3 off_=vec3(sways.x,0.,sways.y)*at_.x*at_.x+vec3(sways.z,0.,sways.w)*at_.y*at_.y/hang.w*beat;
 // The twigs of a branch shake more than the branch.
 float loose=length(sways.zw)*length(position)*length(instanceMatrix[0].xyz);
-off_+=loose*.5*vec3(sin(time*11.+hang.y*133.+position.x*9.),sin(time*9.3+hang.y*71.+position.z*9.),cos(time*10.+hang.z*31.+position.y*9.))*(1.-step(1e-4,dot(run,run)));
+off_+=loose*twiggy.x*vec3(sin(time*twiggy.y+hang.y*133.+position.x*9.),sin(time*twiggy.z+hang.y*71.+position.z*9.),cos(time*twiggy.w+hang.z*31.+position.y*9.))*(1.-step(1e-4,dot(run,run)));
 transformed+=inside(instanceMatrix,off_);`,
 		"attribute vec4 hang;attribute vec2 run;",
 	);

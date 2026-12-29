@@ -35,6 +35,7 @@ pub mod plume;
 pub mod projectile;
 pub mod region;
 pub mod registry;
+pub mod sight;
 pub mod slope;
 pub mod solar;
 pub mod spatial;

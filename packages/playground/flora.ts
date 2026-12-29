@@ -121,12 +121,13 @@ if(stem.w>0.){vec3 level=normalize(cross(axis,vec3(0.,1.,0.))),stay=cos(stem.w)*
 toward=stay*(dot(stay,toward)<0.?-1.:1.);}
 vec3 transformed=(cross(axis,toward)*position.x*size_.x+axis*position.y*size_.y)/vec3(size_,1.);
 part=cell;grown=habit;gone=near*limbs;spot=uv;rise=position.y*size_.y;droop=0.;
-${blown ? "vec4 sways=swayed(who);transformed+=vec3(sways.x,0.,sways.y)*position.y*position.y/vec3(size_,1.);vec3 over_=cross(axis,toward);droop=dot(sways.zw,over_.xz)*(1.+.4*sin(time*4.1+habit.w*5.)+.25*sin(time*7.3+habit.w*9.+position.y*9.));" : ""}`,
+${blown ? "vec4 sways=swayed(who);transformed+=vec3(sways.x,0.,sways.y)*position.y*position.y/vec3(size_,1.);vec3 over_=cross(axis,toward);droop=dot(sways.zw,over_.xz)*(1.+beats(crowny,habit.w*5.,habit.w*9.+position.y*9.));" : ""}`,
 		],
 		place[1],
 	];
 	// Seventeen scans make thousands of trees, so each one tapers, leans, bows and
 	// loses twigs in its own way.
+	// host input: the bow of a stem, a shape.
 	const cut = `float up=spot.y,side=(spot.x-.5)*(1.+grown.x*up*up)+grown.y*up*(1.-up)*(1.+.8*sin(up*9.+grown.w));
 // Limbs bend with the wind, most at their tips.
 side-=2.*droop*side*side;
@@ -391,6 +392,7 @@ export function turf(
 					? `@
 lift=clamp(position.y*4.,0.,1.);
 vec2 root=instanceMatrix[3].xz;
+// host input: flutter of the lawn. Rust gives it once the valley moves.
 transformed.xz+=lift*lift*(.012+.02*length(lean))*vec2(sin(time*2.3+root.x*2.+root.y),cos(time*1.9+root.y*2.3));
 // Clumps are turned at random. Undo that turn so all of them lean downwind.
 vec3 downwind=vec3(lean.x,0.,lean.y)*mat3(instanceMatrix);

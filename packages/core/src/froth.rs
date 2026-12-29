@@ -104,6 +104,19 @@ impl Froth {
         let eddy = (2. / 3. * self.eddies[i]).sqrt();
         eddy / (eddy + stream.speed(i))
     }
+    /// How far a picture breaks the surface into foam, 0 to 1.3: where fast water meets
+    /// eddies, and wherever it is very fast. The speeds are by eye.
+    pub fn breaks(&self, stream: &Stream, i: usize) -> f64 {
+        if stream.depth[i] <= WET_M {
+            return 0.;
+        }
+        let speed = stream.speed(i);
+        let over = |from: f64, to: f64| {
+            let t = ((speed - from) / (to - from)).clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        0.7 * (2. * self.unrest(stream, i)).min(1.) * over(0.3, 1.1) + 0.6 * over(1.3, 2.4)
+    }
 }
 
 #[test]
@@ -138,6 +151,8 @@ fn foam_drifts_with_the_stream_and_bursts_and_eddies_trail_behind_a_stone() {
         unrest[4] == 0. && unrest[5] > 0.15 && unrest[5] < 0.45,
         "{unrest:?}"
     );
+    // It breaks behind the stone and not before it.
+    assert!(froth.breaks(&stream, 49) == 0. && froth.breaks(&stream, 50) > 0.1);
     assert!(unrest[6..].windows(2).all(|p| p[1] < p[0]) && unrest[12] < 0.6 * unrest[5]);
     froth.clear();
     assert_eq!(sum(&froth), 0.);

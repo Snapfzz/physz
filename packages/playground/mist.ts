@@ -2,11 +2,8 @@ import type { Forest } from "@snapfzz/physz/forest.js";
 import * as T from "three";
 import { random } from "./stream.ts";
 
-/** Radius of a drop, m, and light that a kg of them takes out of a beam, m²/kg. */
-const DROP_M = 8e-6;
-export const DIMS = 1.5 / (1000 * DROP_M);
-
-// Draws the mist that the forest publishes, one number per cell of air. The wisps
+// Draws the mist that the forest publishes: for each cell of air the light that a metre
+// takes and how much mist lies towards the sun. The wisps
 // inside a cell are drawn. They only move water around within it.
 export function mists(
 	forest: Forest,
@@ -15,7 +12,7 @@ export function mists(
 	sun: T.Vector3,
 	haze: T.Color,
 ) {
-	const { space } = JSON.parse(forest.about());
+	const { space, sight } = JSON.parse(forest.about());
 	const [across, layers, along] = space.air as [number, number, number];
 	const [columns, rows] = space.cells as [number, number];
 	const side: number = space.airCellM;
@@ -59,6 +56,8 @@ export function mists(
 		sun: { value: sun },
 		beam: { value: new T.Color() },
 		haze: { value: haze },
+		/** How far drops send light on, close to its way. */
+		onward: { value: sight.mistForward as number },
 		shades: { value: null as T.Texture | null },
 		shading: { value: key.shadow.matrix },
 	};
@@ -75,7 +74,7 @@ export function mists(
 #include <packing>
 out vec4 result;
 uniform sampler3D air,wisps;uniform vec3 room,drift,sun,beam,haze;uniform vec2 slant,screen;uniform highp sampler2D behind;
-uniform sampler2D shades;uniform mat4 unproject,shading;uniform float time;
+uniform sampler2D shades;uniform mat4 unproject,shading;uniform float time,onward;
 float lit(vec3 p){vec3 q=(shading*vec4(p,1.)).xyz;
 if(any(greaterThan(abs(q-.5),vec3(.5))))return 1.;
 return step(q.z-.002,unpackRGBAToDepth(texture(shades,q.xy)));}
@@ -84,8 +83,7 @@ vec2 at=gl_FragCoord.xy/screen;
 vec4 solid=unproject*vec4(vec3(at,texture(behind,at).r)*2.-1.,1.);
 vec3 way=solid.xyz/solid.w-cameraPosition;float far=min(length(way),700.);way=normalize(way);
 const int N=32;float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-// Drops send most light on, close to its way.
-float m=dot(way,sun),g=.78,phase=.0796*(.8*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5)+.2);
+float m=dot(way,sun),g=onward,phase=.0796*(.8*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5)+.2);
 vec3 light=vec3(0.);float left=1.,was=0.;
 for(int i=0;i<N;i++){
 float s=(float(i)+jitter)/float(N),t=far*s*s,next=far*pow((float(i)+1.)/float(N),2.);
@@ -98,6 +96,7 @@ vec4 here=texture(air,vec3(flat_,max(h,0.)));
 if(here.r<1e-5)continue;
 vec3 q=p*vec3(1.,2.,1.)-drift;
 float w=.6*texture(wisps,q/430.).r+.4*texture(wisps,q/170.).r;
+// host input: the number is the contrast of drawn wisps.
 float k=1.-exp(-here.r*dt*clamp(1.+3.5*(w-.5),0.,3.));
 vec3 seen=beam*phase*lit(p)*exp(-here.b)+haze;
 light+=left*k*seen;left*=1.-k;if(left<.01)break;}
@@ -107,34 +106,15 @@ result=vec4(light,1.-left);}`,
 	mesh.frustumCulled = false;
 	mesh.userData.scale = 0.5;
 	mesh.visible = false;
-	const shown = new Float32Array(n * layers);
+	const shown = new Float32Array(2 * n * layers);
 	const land = new Float32Array(n);
-	const warmth = [0, 0];
-	/** Layers that stand for the air under the crowns and over them. */
-	const levels = [0, Math.min(layers - 1, Math.round(48 / side))];
 	return {
-		warmth,
 		mesh: mesh as typeof mesh & {
 			material: { uniforms: Record<string, T.IUniform> };
 		},
 		/** Take the mist of this second. `soon` is how far the picture follows. */
-		take(
-			forest: Forest,
-			bed: ArrayLike<number>,
-			soon: number,
-			wind: T.Vector2,
-		) {
-			const now = forest.field("air")!;
-			const mean = (layer: number, part: number) => {
-				let sum = 0;
-				for (let i = layer * n; i < (layer + 1) * n; i++)
-					sum += now[6 * i + part];
-				return sum / n;
-			};
-			levels.forEach((k, i) => {
-				warmth[i] = mean(k, 3);
-			});
-			wind.set(mean(0, 0), mean(0, 2));
+		take(forest: Forest, bed: ArrayLike<number>, soon: number) {
+			const now = forest.field("veil")!;
 			land.fill(0);
 			const [u, v] = [across / columns, along / rows];
 			for (let r = 0, i = 0; r < rows; r++) {
@@ -147,24 +127,17 @@ result=vec4(light,1.-left);}`,
 			}
 			let most = 0;
 			const half = T.DataUtils.toHalfFloat;
-			const up = Math.max(0.1, own.sun.value.y);
-			for (let c = 0; c < n; c++) {
-				let over = 0;
-				for (let k = layers - 1; k >= 0; k--) {
-					const i = k * n + c;
-					shown[i] += (now[6 * i + 5] - shown[i]) * soon;
-					const dims = shown[i] < 1e-4 ? 0 : (shown[i] / 1000) * DIMS;
-					most = Math.max(most, dims);
-					values[4 * i] = half(dims);
-					values[4 * i + 1] = half(land[c]);
-					values[4 * i + 2] = half(
-						Math.min(60, over + (0.5 * dims * side) / up),
-					);
-					over += (dims * side) / up;
-				}
+			for (let i = 0; i < n * layers; i++) {
+				for (const k of [2 * i, 2 * i + 1])
+					shown[k] += (now[k] - shown[k]) * soon;
+				most = Math.max(most, shown[2 * i]);
+				values[4 * i] = half(shown[2 * i]);
+				values[4 * i + 1] = half(land[i % n]);
+				values[4 * i + 2] = half(Math.min(60, shown[2 * i + 1]));
 			}
 			air.needsUpdate = true;
-			mesh.visible = most > 0;
+			// Less than the shader draws.
+			mesh.visible = most > 1e-5;
 		},
 		/** `power` is that of the beam above the mist. */
 		look(

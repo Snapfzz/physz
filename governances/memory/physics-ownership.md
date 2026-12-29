@@ -204,3 +204,20 @@ comparison of both yards.
 Still in a shader: the flame test in `fire.ts` compares the solved gas
 temperature with a fixed excess to decide where fire is drawn, and the profile
 across a plume is a Gaussian drawn around the solved radius.
+
+## 2026-12-29 · A gate that knows names does not know laws
+
+The owner asked a third time for all physics in PhysZ. `ownership.ts` was green while the forest page
+computed light through mist, ring waves, thrown arcs and water colour. It looked for names with units and
+for pages that import `application.js`, and the forest does neither. Of nine snippets modelled on real code it
+missed eight.
+
+The owner then chose that laws which only draw belong in Rust too. `lawsInPage` now looks for the shape
+of a law: decay, an arc, a beat in time, roots. `waiting` in that file lists the pages that still hold laws.
+Take a page off the list in the change that moves its laws, and never add one. A shader may evaluate
+`exp(-rate * path)` for a pixel if Rust gave the rate.
+
+Thresholds in `smoothstep` still pass. Read those by eye.
+
+A refactor that only regroups a product changes the last bit. `VEILS * (mist * AIR * cell)` broke the forest
+digest where `VEILS * mist * AIR * cell` kept it. Run the digest test after moving a formula.

@@ -3924,6 +3924,35 @@ the fine uneven texture and the tilt agree. The clip has more and longer streaks
 afar. One reader compared stills, not motion. Within 5 m the page draws one drop in twenty beyond 2 m.
 Splashes on land show one in ten. Nothing of this feeds back, so histories keep their bits.
 
+### Light and small water for the picture
+
+Question: which laws did the forest page still hold, and who owns them now? Reviewed 2026-12-29.
+
+[sight.rs](../../packages/core/src/sight.rs) and [its forest side](../../packages/replay/src/forest/sight.rs)
+now give every number that the forest page used to compute or hold. Fields and `sight` in `about` list
+them. All are read from the state and act on nothing, so the digests of all three forests are unchanged.
+
+| What | Law | Against the old page |
+|---|---|---|
+| Mist against light | Twice the cross section of the drops, 1.5 m / (ρ r), with the drop radius of the model that lets them sink | Changed. The page took 8 µm everywhere. 1e8 drops in a cubic metre give 6.2 µm at 0.1 g/m³ and 9.8 µm at 0.4 g/m³, so thin mist now hides more |
+| Beam and sky under mist | Decay along the slanted path, and the `VEILS` law that warms the ground | The page held a second copy of that law. Now one |
+| Rings of drops | Waves of 3.14 cm on deep water: ω² = g k + σ k³ / ρ, and the slope of ω over k | Same: 50.4 1/s and 0.184 m/s. The far sheet now fades as the near rings do, and is 1.3 times stronger to keep its brightness |
+| Thrown drops | A body that falls, for 128 shares of speed and angle | Same arc in 16 straight pieces. Which drop gets which share changed |
+| Slant of rain | Wind over the speed of each drop | Same. The far veils now use the same gusts and crowns as the drops, where two sets of numbers stood |
+| Foam, damp ground | Thresholds of the page, now found in each cell | Same thresholds, applied before the smoothing between cells |
+| Colours and takes of water and soil, colour of low sun, haze, flutter of leaves | None. By eye, as before | Same values, owned by Rust. The bed is bent by 1 - 1/n = 0.25 where the page had 0.3 |
+
+Ten pairs of frames before and after differ by at most 1.4 of 255 on average, the most in morning mist.
+They are renders by the processor, not by a graphics card. One reader compared stills, not motion.
+
+Gultepe et al. 2006 fitted the [sight in warm fog](https://ams.confex.com/ams/pdfpapers/103909.pdf) to the
+product of its water and its number of drops, which supports using the number. Our law has one size of drop
+where fog has a range. Only summaries were read. The number of drops, 1e8, is still a choice.
+
+**What a shader still does.** A pixel needs its own path, so shaders take the exponential of a path times a
+number that Rust gave, and read rows of an arc. They hold no number of a law. Noise, foam webs, ripples on
+the stream, moss and the shape of the wet edge at the river are drawn.
+
 ### Stones that water moves
 
 Question: which forces decide whether a river moves a stone, and does a simple balance agree

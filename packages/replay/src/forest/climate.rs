@@ -424,6 +424,11 @@ impl Climate {
             .step_by(self.land.len())
             .map(|i| self.air.parts[5][i])
             .sum::<f64>();
+        self.passes(mist)
+    }
+    /// Share of sunlight that the mist of a column lets through. `mist` is
+    /// the sum of its cells, kg per kg of air.
+    pub fn passes(&self, mist: f64) -> f64 {
         1. / (1. + VEILS * mist * AIR * self.set.cell_m)
     }
     fn holds() -> f64 {

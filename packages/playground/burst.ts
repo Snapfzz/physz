@@ -1,15 +1,28 @@
 import * as T from "three";
 
-// Water that the forest says breaks. Rust gives the height of the fastest drops and
-// their time in the air. How many leave, which way and how large they are is drawn.
+// Water that the forest says breaks. Rust gives the height of the fastest drops, their
+// time in the air, how the others fly against them and how wide they are. How many
+// leave a cell and which way they go is drawn.
 const MOST = 32000;
 
 // Seeded sequences of the page repeat along lines, which shows in thousands of drops.
 const rand = Math.random;
 
+/** Height of a flight at a share of its time, from the row that Rust gives. */
+export const arcGlsl = (count: number) =>
+	`uniform float arc[${count}];float rises(float t){float k=clamp(t,0.,1.)*${count - 1}.;int i=int(min(k,${count - 2}.));return mix(arc[i],arc[i+1],k-float(i));}`;
+
 export function bursts(shared: {
 	sunColor: T.IUniform<T.Color>;
 	sunlit: T.IUniform<number>;
+	/** Height of a flight against its highest, at even times. */
+	arc: T.IUniform<number[]>;
+	/** Height, reach and time of drops against the fastest one, and how coarse. */
+	throws: T.IUniform<T.Vector4[]>;
+	/** Width of a fine drop. Of a coarse one and of a puff, at least and more, m. */
+	fine: T.IUniform<number>;
+	coarse: T.IUniform<number[]>;
+	puffs: T.IUniform<number[]>;
 }) {
 	const quad = new T.InstancedBufferGeometry();
 	const plane = new T.PlaneGeometry(2, 2);
@@ -34,29 +47,25 @@ export function bursts(shared: {
 			transparent: true,
 			depthWrite: false,
 			uniforms: { ...shared, moment, screen },
-			// A drop that leaves with a share f of the speed flies the same arc, f² as
-			// large and f as long.
 			vertexShader: /* glsl */ `
-attribute vec4 home,leap;uniform float moment;uniform vec2 screen;varying vec2 across;varying float cover,stretch,puff;
-float part(float v){return fract(sin(v*91.7)*4375.5);}
+attribute vec4 home,leap;uniform float moment,fine;uniform vec2 screen,coarse,puffs;uniform vec4 throws[${shared.throws.value.length}];${arcGlsl(shared.arc.value.length)}varying vec2 across;varying float cover,stretch,puff;
 void main(){
-float turn=6.2832*leap.z,puff_=part(leap.z*7.+leap.w*3.),fast=.2+.8*leap.w*leap.w,tilt=.75*part(leap.z+leap.w);
-vec2 lean=vec2(sin(tilt),cos(tilt));
-// One in ten is a puff of water too fine to see drop by drop. It stays low.
-puff=step(.9,puff_);fast*=1.-.45*puff;
-float high=leap.x*fast*fast,air=leap.y*fast*lean.y,age=moment-home.w;
+float turn=6.2832*leap.z;vec4 own=throws[int(leap.w*${(shared.throws.value.length - 0.01).toFixed(2)})];
+// A puff is water too fine to see drop by drop. It stays low.
+puff=step(own.w,-.5);
+float high=leap.x*own.x,far=leap.x*own.y,air=leap.y*own.z,age=moment-home.w;
 vec4 at[2];
 for(int k=0;k<2;k++){
 float t=clamp((age-.016*float(k))/max(air,1e-3),0.,1.);
-vec2 way=4.*high*lean.y*t*vec2(lean.x,lean.y*(1.-t));
+vec2 way=vec2(far*t,high*rises(t));
 at[k]=projectionMatrix*viewMatrix*vec4(home.xyz+vec3(cos(turn)*way.x,way.y,sin(turn)*way.x),1.);}
 vec4 c=at[0];
 vec2 run=(c.xy/c.w-at[1].xy/at[1].w)*screen*.5;float trail=length(run);
 run=trail>.01?run/trail:vec2(0.,1.);
 // Many fine drops, some lumps. Large bursts throw larger ones.
-float size=mix(.0014,.003+.004*min(1.,leap.x),pow(part(leap.w*3.1+leap.z),5.));
+float size=mix(fine,coarse.x+coarse.y*min(1.,leap.x),max(own.w,0.));
 float grown=clamp(age/max(air,1e-3),0.,1.);
-if(puff>.5)size=(.05+.16*min(1.,leap.x))*(.4+grown);
+if(puff>.5)size=(puffs.x+puffs.y*min(1.,leap.x))*(.4+grown);
 float wide=size*projectionMatrix[1][1]*screen.y*.5/max(c.w,.1),drawn=max(wide,.75);
 stretch=1.+.5*trail/drawn;if(puff>.5)stretch=min(stretch,1.4);across=position.xy*vec2(1.,stretch);
 gl_Position=c;gl_Position.xy+=(position.x*vec2(run.y,-run.x)+position.y*run*stretch)*drawn/screen*2.*c.w;

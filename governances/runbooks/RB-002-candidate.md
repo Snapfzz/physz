@@ -38,6 +38,14 @@ so a stray `npm publish` cannot run from a checkout.
 5. A published version cannot be replaced. To roll back, move `latest` to the
    previous version with `npm dist-tag add` and deprecate the bad one.
 
+**0.0.8 at da2f3c0, 2026-12-29.** Published as experimental on the owner's
+instruction. `environment.js` adds `physicalLaw`, which gives a picture its laws and
+numbers by name. The list of files is that of 0.0.7. The six scientific gates and the
+size gate, at 24.1%, failed as before. The full check ran on Linux in parts at 87a6979,
+whose tree is the released one. Parity and the C interface passed. The Unity, Godot and
+Unreal checks, the browser checks that need a graphics card and macOS did not run. The
+publish ran from a cloud container that holds the npm key.
+
 **0.0.7 at 5967013, 2026-12-29.** Published as experimental on the owner's
 instruction. `forest@0.3` gives a picture its rain: `wind`, `cover` and `drops`. The
 list of files is that of 0.0.6. The six scientific gates and the size gate, at 23.1%,

@@ -312,3 +312,10 @@ the grass over. Give each file sent for review its own name.
   fall with distance, as more drops share each pixel.
 - A splash that covers less than a pixel must be dimmed by its area. At a fixed least width it becomes noise.
 - Crowns hold a while before they drip. Let it rain for minutes before judging what is under them.
+- `/world` keeps the main thread of a software renderer busy for minutes after it has loaded, so a test
+  that asks the page from outside gets no turn and looks like a page that never loads. Time the end of
+  loading with an observer inside the page, and serve the released build next to the new one before
+  calling either slow. Shared drawing code is quicker to compare alone, with one seed, pixel by pixel.
+- A number put into shader text needs its own point: `${5.5}.` became `5.5.`, and one layer of rain
+  shipped in 0.0.7 without ever being drawn. The page looked right, so only the console told. Fail a
+  page check on every console message of type `error`, and never filter by the words of the message.

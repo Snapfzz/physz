@@ -40,7 +40,7 @@ function failed(event: ErrorEvent | PromiseRejectionEvent) {
 	if (!("loading" in document.body.dataset)) return;
 	const alert = document.querySelector("[role=alert]")!;
 	alert.textContent ||=
-		"The scene could not start. Check that WebGL 2 and hardware acceleration are on, then reload.";
+		"The scene could not start. Check that hardware acceleration is on, then reload.";
 	const cause = "reason" in event ? event.reason : event.error;
 	alert.textContent += ` Reason: ${cause?.message ?? cause?.type ?? "unknown"}`;
 	document.body.dataset.loading = "failed";

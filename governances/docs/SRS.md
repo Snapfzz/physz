@@ -14,13 +14,13 @@ The simulation track covers thermal, mechanical and cloth providers, browser and
 
 ## 2. Interfaces and data requirements
 
-Apply the [input matrix](WORLD-ENTITY.md#what-works-today) by entry point. The workspace release, schema, model and provider revisions are independent.
+Apply the [input matrix](../../docs/WORLD-ENTITY.md#what-works-today) by entry point. The workspace release, schema, model and provider revisions are independent.
 
 | Entry point | Applicable contract |
 |---|---|
 | Thermal preset v1 | DATA-1–3 define the Rust input. Trial settings must be supplied explicitly. CLK-1 specifies the core clock representation. |
 | Application scheduler | APP-1–10 govern composition. CLK-2 governs elapsed dispatch. Each provider validates its command payload and declares how simultaneous inputs combine. |
-| Portable world v2 | WORLD-2–4 and ENTITY-1–4 define the [supported inputs](WORLD-ENTITY.md#portable-description-v2). The simulation clock uses the scheduler limits. The profile supplies the coordinate basis. |
+| Portable world v2 | WORLD-2–4 and ENTITY-1–4 define the [supported inputs](../../docs/WORLD-ENTITY.md#portable-description-v2). The simulation clock uses the scheduler limits. The profile supplies the coordinate basis. |
 | Direct or world-scoped assessment | SCENE, EVID and SOUND apply by model. Assessment does not inherit simulation clock or body requirements. |
 | Replay | DATA-4 describes the complete persisted workload. A host retaining a command recording must also retain its matching configuration and build. |
 
@@ -213,7 +213,7 @@ Under [ADR-007](../adrs/ADR-007-photorealistic-applications.md) these requiremen
 
 ## 11. World and entity contract
 
-The [parameter tables and dependency matrix](WORLD-ENTITY.md) describe the physical requirements. The supported v2 subset in that document defines the current decoder boundary. Unsupported profiles and fields must fail explicitly.
+The [parameter tables and dependency matrix](../../docs/WORLD-ENTITY.md) describe the physical requirements. The supported v2 subset in that document defines the current decoder boundary. Unsupported profiles and fields must fail explicitly.
 
 ### WORLD · F65, F66, F70
 

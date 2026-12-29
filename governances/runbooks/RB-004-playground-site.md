@@ -45,3 +45,22 @@ deployment.
 `wrangler pages deployment list --project-name snapfzz-landing-page` lists
 earlier deployments. Roll back in the dashboard or deploy again from the
 previous commits.
+
+## Rebuild and test Alpine Valley
+
+Rebuild the scanned assets with `PLAYWRIGHT_HOST=/path/to/host bun
+packages/playground/bake.ts <cache directory>`. It downloads CC0 files from
+Poly Haven, checks each MD5 digest and writes `assets/`.
+
+Export `models/alpine.pipe` from the playground directory with Bob
+`fbf9854ed4dabd3878961c0d22536ad9e3d58404` using
+`bob eval --scene --out models/alpine.glb models/alpine.pipe`.
+Bob supplies the props. Unused parts were removed from the GLB and its recipe
+on 2026-12-22 without a new Bob export. Three.js shapes the terrain, places
+the scans and binds both cloth sheets to PhysZ.
+Run `PLAYWRIGHT_HOST=/path/to/host node benchmarks/valley.ts` after
+building to capture the cameras and compare displayed metrics on replay.
+
+The base checkout uses Bob vegetation. To reproduce the optional Tripo3D birch in 0.0.1, copy `models/birch.glb` from the archive into `dist/birch.glb` before building. Check its SHA-256 against `b585ace9c9527f8f7b1b0e74723058c6d026639c09e6ba53a64164e7b009b5d5`. The [leaf renderer](../../packages/playground/birch.ts) uses this asset's UVs and bark colors. The original GLB contains fused clusters. Only the running scene shows the separated blades, veins and matte undersides. No leaf contact or bending is simulated.
+
+For an offline regression test, set `PHYSZ_OFFLINE_DIR` to the extracted folder and rerun the `valley.ts` command above from the same checkout with matching model inputs. The test disables networking and checks replay, model downloads, editor contents and SDK navigation targets.

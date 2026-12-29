@@ -1,6 +1,6 @@
-# World and entity requirements
+# Worlds and entities
 
-[Plan F65–F70](PLAN.md#world-and-entity-contract) · [SRS](SRS.md#11-world-and-entity-contract) · [Assessment rules](WORLD-MODELS.md)
+[Plan F65–F70](../governances/docs/PLAN.md#world-and-entity-contract) · [SRS](../governances/docs/SRS.md#11-world-and-entity-contract) · [Assessment rules](../governances/docs/WORLD-MODELS.md)
 
 ## What works today
 
@@ -16,7 +16,7 @@ Select the entry point by the operation the caller needs. Each interface has a d
 
 Thermal v1 and portable v2 have different clock limits. In v1 the optional second argument of `sdk.create(json, limit)` selects fixed dispatch at zero or omission. Values 1–3600 set the elapsed catch-up limit in ticks per call. That limit is independent of the thermal frequency. In v2 both frequency and catch-up limit are bounded by 3600. The profile supplies the axes. A v1 preset cannot be passed directly to the v2 decoder.
 
-The [one-body fixture](../../benchmarks/fixtures/single-body.json) is an executable example. Its body persists at 293.15 K because no link transfers energy. A second body and a conductance link are needed to observe exchange. Adding mass, gravity or geometry to a thermal v1 body is a schema error.
+The [one-body fixture](../benchmarks/fixtures/single-body.json) is an executable example. Its body persists at 293.15 K because no link transfers energy. A second body and a conductance link are needed to observe exchange. Adding mass, gravity or geometry to a thermal v1 body is a schema error.
 
 ## Portable description v2
 
@@ -75,10 +75,10 @@ A profile must pin its transitive revisions. Never fall back to the newest profi
 
 ### Entity schema
 
-The v2 [Rust registry](../../packages/core/src/registry.rs) resolves provider
+The v2 [Rust registry](../packages/core/src/registry.rs) resolves provider
 requirements for the five supported roles. The SDK translates names to
-the same flags as [native C](../../packages/native/include/physz.h).
-The [shared cases](../../benchmarks/fixtures/entity-providers-v1.txt)
+the same flags as [native C](../packages/native/include/physz.h).
+The [shared cases](../benchmarks/fixtures/entity-providers-v1.txt)
 encode role, capability mask and required provider mask. The test value
 255 means rejection. Zero means a valid evidence entity without a solver.
 
@@ -127,7 +127,7 @@ A physical entity needs identity, a role and at least one capability. The role d
 
 ### What belongs outside the world definition
 
-The world owns state. An observation rule owns a question about that state. Store the region, geometry and water budget in the physical configuration. Supply the threshold, comparison tolerance and reporting scope to the observer. Never require a list of possible disasters for a world to run. A narrative can supply an observed event as evidence without manufacturing its underlying physical history. See [ADR-004](../adrs/ADR-004-observed-phenomena.md).
+The world owns state. An observation rule owns a question about that state. Store the region, geometry and water budget in the physical configuration. Supply the threshold, comparison tolerance and reporting scope to the observer. Never require a list of possible disasters for a world to run. A narrative can supply an observed event as evidence without manufacturing its underlying physical history. See [ADR-004](../governances/adrs/ADR-004-observed-phenomena.md).
 
 ### Worked dynamic example
 
@@ -226,22 +226,6 @@ try {
 ```
 
 Pairs follow entity order. Only spatial spheres participate. A nonnegative integer budget counts pairs. Invalid budgets and overflow reject the query without changing the world. A median split bounds tree depth even for coincident centres. Dense output can still grow quadratically.
-
-### Proposed regional contract
-
-The [regional requirements](SRS.md#region--f79f84) describe future providers. Keep the same application lifecycle. Pass terrain, forcing series and material references through provider configuration. The following design sketch is intentionally outside the current Simulation type.
-
-```ts
-const modules = [
-  { provider: "solar@1", config: { terrain, irradiance, sunDirection } },
-  { provider: "canopy@1", config: { stands, wind, rainfall } },
-  { provider: "catchment@1", config: { terrain, soils, outlets } },
-  { provider: "slope@1", config: { terrain, strength, porePressure } },
-  { provider: "rock-water@1", config: { basin, bed, materials } }
-];
-```
-
-Each forcing carries timestamps, units, coordinates and source revision. Missing coverage must surface explicitly. Swap prescribed inputs for validated simulated providers only when ownership is unambiguous. Keep flood and slope failure labels in passive observers. Checkpoint exchanges at synchronized boundaries. Read the [delivery plan](PLAN.md#regional-worlds-and-feedback) before using this sketch.
 
 ### Experimental hydrostatic query
 
@@ -383,7 +367,7 @@ ordered. A failed column rejects the complete step.
 
 ### Packed guided bed v1
 
-The [Three.js adapter](../../packages/playground/guided-bed.ts) advances one tick in place. Supply one surface origin and an ordered sphere list per cell, all relative to the cell bed. The returned frame includes the four impulses. The Node check uses nine cells and two spheres at 120 Hz. Run `PLAYWRIGHT_HOST=/path/to/host bun benchmarks/browser-motion.ts` after building the SDK. The browser check compares all 43 output values and 15 Three.js position components per tick with Bun. Chromium also draws a diagnostic side view at 200 px per metre. The third cell uses separate scan lines for the sphere and water to avoid occlusion. Firefox and WebKit check transforms only.
+The [Three.js adapter](../packages/playground/guided-bed.ts) advances one tick in place. Supply one surface origin and an ordered sphere list per cell, all relative to the cell bed. The returned frame includes the four impulses. The Node check uses nine cells and two spheres at 120 Hz. Run `PLAYWRIGHT_HOST=/path/to/host bun benchmarks/browser-motion.ts` after building the SDK. The browser check compares all 43 output values and 15 Three.js position components per tick with Bun. Chromium also draws a diagnostic side view at 200 px per metre. The third cell uses separate scan lines for the sphere and water to avoid occlusion. Firefox and WebKit check transforms only.
 
 
 Use `channel::guided_bed_v1`, C `physz_v1_guided_bed` or
@@ -592,7 +576,7 @@ unchanged. Correct the map or pair limit before stepping again. Recreate
 the router after a skipped tick, reset, replacement or membership change.
 The host owns this routing history and must retain assignments for replay.
 
-The [shared fixture](../../benchmarks/fixtures/handoff-v1.txt) exercises
+The [shared fixture](../benchmarks/fixtures/handoff-v1.txt) exercises
 Rust `route_regions`, WASM `routeRegions` and C `physz_v1_route_regions`.
 Use unsigned 32-bit words for region count, body count, binary region
 seeds, one row per body (previous generation, source region, current
@@ -618,7 +602,7 @@ No contact island or remote region is suspended.
 
 ## Representation ownership in Rust
 
-The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable parcel of physical inventory independently of its discretization. A parcel has one owner and one representation at a time. The owner and model revision are nonzero registry keys supplied by the caller. Resolution is expressed in micrometers. A conversion can change the owner, representation, sample count and resolution together.
+The experimental [ledger](../packages/core/src/ledger.rs) tracks a stable parcel of physical inventory independently of its discretization. A parcel has one owner and one representation at a time. The owner and model revision are nonzero registry keys supplied by the caller. Resolution is expressed in micrometers. A conversion can change the owner, representation, sample count and resolution together.
 
 1. Call `Ledger::new(budget, initial)` with unique positive parcel IDs and a fixed component-wise absolute budget. The first boundary is tick zero.
 2. Submit one `Change` per affected parcel to `commit(start, end, changes)`. Start must equal the last committed end. End must be later. Unchanged parcels carry forward. The supplied source owner must match the record.
@@ -626,11 +610,11 @@ The experimental [ledger](../../packages/core/src/ledger.rs) tracks a stable par
 
 Mass, energy and XYZ momentum use signed 64-bit integers in millionths of kg, J and kg·m/s. All providers must agree on energy reference and coordinate frame. Reject out-of-range values before quantizing. Include rounding in the declared uncertainty. Each uncertainty and each absolute residual must independently fit the budget. Residuals use signed 128-bit arithmetic for new inventory minus old inventory minus external input. Exports have negative sign. Failure leaves the clock and all records unchanged.
 
-The [executable example](../../packages/core/tests/ledger.rs) supplies aggregate records. It does not sample droplets, validate the truth of provider fluxes, pair internal exchanges across regions or run a fluid solver. World v2 accepts the same aggregate inputs through its opt-in ledger.
+The [executable example](../packages/core/tests/ledger.rs) supplies aggregate records. It does not sample droplets, validate the truth of provider fluxes, pair internal exchanges across regions or run a fluid solver. World v2 accepts the same aggregate inputs through its opt-in ledger.
 
 ### World v2 conversion transaction
 
-Use canonical decimal strings in the simulation definition and edits so JSON recordings preserve every signed 64-bit word. The first two lines of the [fixture](../../benchmarks/fixtures/ledger-v1.txt) provide the input below. The World clock supplies the one-tick interval, so omit the standalone start and end words.
+Use canonical decimal strings in the simulation definition and edits so JSON recordings preserve every signed 64-bit word. The first two lines of the [fixture](../benchmarks/fixtures/ledger-v1.txt) provide the input below. The World clock supplies the one-tick interval, so omit the standalone start and end words.
 
 ```ts
 const world = createWorld({ ...simulation, parcelLedger: lines[0].split(" ") })
@@ -649,11 +633,11 @@ Each fixed step accepts zero or more conversions alongside entity edits. Publish
 
 Call `world.parcelCounts()` to read an immutable snapshot of the most recent committed ledger totals. It returns `null` without a ledger. Fields are `bodies`, `droplets`, `particles`, `meshElements` and `cells`, all JavaScript `bigint` values. Convert them to decimal strings before JSON export. Counts describe ledger parcels only. Scene entities outside the ledger are excluded. A conversion from one million droplets to 64 cells changes those two totals without simulating individual droplets.
 
-The packed ledger initializes totals once and adjusts them from successful conversion receipts. Reading all five totals takes constant time. The WASM adapter exposes `ledger.counts()`. Rust `PackedLedger::counts` and C `physz_v1_ledger_counts` return ten unsigned 64-bit words in the field order above. Each adjacent pair stores the low word followed by the high word. Reconstruct the total as `low + (high << 64)` using a 128-bit or wider accumulator. The [shared fixture](../../benchmarks/fixtures/ledger-counts-v1.txt) includes 2⁶⁴ + 3 numerical particles.
+The packed ledger initializes totals once and adjusts them from successful conversion receipts. Reading all five totals takes constant time. The WASM adapter exposes `ledger.counts()`. Rust `PackedLedger::counts` and C `physz_v1_ledger_counts` return ten unsigned 64-bit words in the field order above. Each adjacent pair stores the low word followed by the high word. Reconstruct the total as `low + (high << 64)` using a 128-bit or wider accumulator. The [shared fixture](../benchmarks/fixtures/ledger-counts-v1.txt) includes 2⁶⁴ + 3 numerical particles.
 
 ### Packed ledger v1
 
-Rust `PackedLedger`, WASM `createParcelLedger` from `@snapfzz/physz/bindings.js` and the [C ABI](../../packages/native/include/physz.h) share the [four-row example](../../benchmarks/fixtures/ledger-v1.txt). Each row represents a separate input or expected output. Validate values before constructing a BigInt64Array because storage wraps out-of-range integers. Use bigint literals or parse decimal strings directly. The binding restricts IDs to positive signed 64-bit integers.
+Rust `PackedLedger`, WASM `createParcelLedger` from `@snapfzz/physz/bindings.js` and the [C ABI](../packages/native/include/physz.h) share the [four-row example](../benchmarks/fixtures/ledger-v1.txt). Each row represents a separate input or expected output. Validate values before constructing a BigInt64Array because storage wraps out-of-range integers. Use bigint literals or parse decimal strings directly. The binding restricts IDs to positive signed 64-bit integers.
 
 - Create with five budget words followed by one or more 16-word rows of parcel ID and record.
 - Commit with start and end ticks followed by 22-word rows of parcel ID, source owner, next record and five signed flux components.
@@ -664,7 +648,7 @@ A record consists of owner, revision, representation (0 body, 1 droplet, 2 parti
 
 ### Static basin export
 
-A fixed step can ask Rust to derive a transfer from the current cell inventory. In the [World example](../../benchmarks/world.ts), parcel 9 belongs to owner 7 and contains 48000 kg. Its mass uncertainty budget is one milligram. The command supplies width, depth and rim height in meters, density in kg/m³, then prescribed sphere centers and radii in meters. Gravity comes from the world profile. The lower-level C and WASM calls take positive gravity magnitude immediately after density.
+A fixed step can ask Rust to derive a transfer from the current cell inventory. In the [World example](../benchmarks/world.ts), parcel 9 belongs to owner 7 and contains 48000 kg. Its mass uncertainty budget is one milligram. The command supplies width, depth and rim height in meters, density in kg/m³, then prescribed sphere centers and radii in meters. Gravity comes from the world profile. The lower-level C and WASM calls take positive gravity magnitude immediately after density.
 
 ```ts
 world.step([{ basin: {
@@ -677,7 +661,7 @@ This operation requires a stationary cell at its reference temperature with zero
 
 ### Paired static storage
 
-To keep exported water in the modeled domain, supply an existing receiver cell. For example, add parcel 10 owned by 8 with initial inventory 100 kg to the preceding setup. The [World test](../../benchmarks/world.ts) includes the full initial ledger.
+To keep exported water in the modeled domain, supply an existing receiver cell. For example, add parcel 10 owned by 8 with initial inventory 100 kg to the preceding setup. The [World test](../benchmarks/world.ts) includes the full initial ledger.
 
 ```ts
 const frame = world.step([{ basin: {
@@ -693,7 +677,7 @@ For standalone use, pass source ID, source owner, target ID and target owner to 
 
 ### Regional exchange clock
 
-The experimental Rust [Region](../../packages/core/src/region.rs) owns a ledger, integer clock frequency and synchronization period in ticks. Each provider declares an ID, revision, source and recipient parcel, update period and maximum stable interval in clock ticks. The period must divide the synchronization period and fit its stability limit. The caller caps total substeps per synchronization.
+The experimental Rust [Region](../packages/core/src/region.rs) owns a ledger, integer clock frequency and synchronization period in ticks. Each provider declares an ID, revision, source and recipient parcel, update period and maximum stable interval in clock ticks. The period must divide the synchronization period and fit its stability limit. The caller caps total substeps per synchronization.
 
 1. Call `plan()` for a complete interval. Windows are ordered by end tick and then provider ID. Each carries the clock frequency and full provider declaration.
 2. Return one converged exchange per window, including zero transfers. Supply integrated quantities in ledger units, with nonnegative transferred mass and signed energy and momentum. Retain the ordered exchanges for replay.
@@ -702,7 +686,7 @@ The experimental Rust [Region](../../packages/core/src/region.rs) owns a ledger,
 
 The PHYSZRG1 little-endian format records tick, clock rate, synchronization period, providers in ID order, error budget, parcel metadata and uncertainties in ID order, then five signed inventory components per parcel. Restore checks the expected boundary and exact layout against the template. It checks all five totals because this scheduler allows only internal transfers. Use a matching template with the same initial inventory totals. The caller controls file storage, reliable writes and provenance. Matching totals cannot detect all changes that redistribute inventory between parcels. Rust hosts can use `checkpoint_with` and `restore_with` for stateful providers. PHYSZPS1 stores each provider ID and payload length as little-endian u64 followed by its bytes in ID order, then a complete PHYSZRG1 snapshot. Encode each provider at the supplied tick and bump its revision on incompatible schema changes. Decode into detached values, validate their contents and publish the returned region and states together only on success. Persist future forcing separately.
 
-The [executable example](../../packages/core/tests/region.rs) uses prescribed rates. It covers scheduling and accounting only. The engine does not yet derive stability limits or run coupled solver iterations.
+The [executable example](../packages/core/tests/region.rs) uses prescribed rates. It covers scheduling and accounting only. The engine does not yet derive stability limits or run coupled solver iterations.
 
 ### Browser motion handoff
 
@@ -724,7 +708,7 @@ with a host containing Playwright and matching installed browsers.
 
 ### Native motion handoff
 
-The [C ABI](../../packages/native/include/physz.h) moves one complete flight
+The [C ABI](../packages/native/include/physz.h) moves one complete flight
 buffer and its isolated thermal pairs between threads in the same process.
 The host keeps the row-to-entity mapping, generation numbers, future inputs
 and terrain data. The buffer clock starts at zero and advances once per
@@ -744,7 +728,7 @@ after the world started.
    memory until resumed or cancelled. Destroy live handles on their owners.
 
 Rust hosts can move `physz_thermal::WorldState` directly after checking
-`at_boundary(expected_tick)`. The [native test](../../benchmarks/native.c)
+`at_boundary(expected_tick)`. The [native test](../benchmarks/native.c)
 compares a round trip with uninterrupted rotation, translation and heat
 exchange. This transfer excludes collision caches and the rest of World.
 It provides no process restart, remote transport or browser worker support.
@@ -801,7 +785,7 @@ interior mutations and external side effects cannot be rolled back.
 4. Resume from that exact boundary. Retain future forcing at the host
    and supply every missed interval in order. No tick advances while parked.
 
-The [thread test](../../packages/core/tests/region.rs) compares every
+The [thread test](../packages/core/tests/region.rs) compares every
 receipt and encoded boundary to uninterrupted execution. This API covers
 regional exchange inventories and provider payloads in Rust. It does not
 transfer a complete World, rigid contact state, queued inputs or observer
@@ -826,7 +810,7 @@ then the convergence flag (1 for success) and five integrated quantities in
 millionths of SI units (kg, J and three components of kg·m/s). Mass must be
 nonnegative. Submit the array once with `world.step([{ exchanges }])`.
 Use the new plan after each successful step. A failed batch leaves the last
-published frame intact. See the [replay example](../../benchmarks/world.ts)
+published frame intact. See the [replay example](../benchmarks/world.ts)
 for reset and fault handling. Providers supply the quantities externally.
 
 #### Native regional calls
@@ -839,7 +823,7 @@ capacity query returns the required word count through `written` on
 `PHYSZ_SHORT_BUFFER`. Reserve two extra words before the proposed rows for
 the current ledger tick and the next tick. Publish once through
 `physz_v1_ledger_commit`. Discard proposals if the ledger advances.
-See the [C example](../../benchmarks/native.c) and [ABI](../../packages/native/include/physz.h).
+See the [C example](../benchmarks/native.c) and [ABI](../packages/native/include/physz.h).
 
 ### Terrain sky visibility
 
@@ -853,7 +837,7 @@ compare the resulting energy against the application tolerance.
 
 ### World solar heating
 
-The optional [Simulation.solar example](../../benchmarks/world.ts) uses stationary
+The optional [Simulation.solar example](../benchmarks/world.ts) uses stationary
 thermal entities and the thermal-pairs@1 module. Tick zero corresponds
 to startUnixS. The supplied source revision, location, local east-north-up
 directions, irradiance, losses and terrain apply through endUnixS (exclusive).
@@ -877,7 +861,7 @@ within each interval. Live source updates and phase changes remain open.
 
 ### Fixed canopy
 
-The [Rust canopy module](../../packages/core/src/canopy.rs) accepts interval
+The [Rust canopy module](../packages/core/src/canopy.rs) accepts interval
 rain mass and evaporation demand in milligrams. Supply cover in parts per
 million. Interception rounds to the nearest milligram, ties upward. Fill
 available storage, drain excess immediately, then evaporate up to the wet
@@ -894,7 +878,7 @@ motion, turbulence, dissipated heat, latent heat and fracture.
 ### World canopy exchanges
 
 In a ledger-enabled simulation submit `world.step([{ canopy }])` for each
-forced tick. The [fixture](../../benchmarks/world.ts) passes six distinct
+forced tick. The [fixture](../benchmarks/world.ts) passes six distinct
 parcel ID and owner pairs as a flat array of decimal strings in this order.
 
 1. Rain supply
@@ -931,7 +915,7 @@ Water remains a stand inventory. Optional crown sway keeps per-tree motion histo
 Optional `stands[].stems` entries follow the registered tree IDs in order.
 Supply id, heightM (load height), diameterM, youngPa, strengthPa (effective
 bending strength) and a nonempty evidence reference for each. The caller
-verifies material provenance. See the [synthetic controls](../../benchmarks/world.ts).
+verifies material provenance. See the [synthetic controls](../benchmarks/world.ts).
 
 On canopy updates, even with detail reporting off, each stemLoad event
 reports the mean horizontal load's base momentNm, limitNm, displacement
@@ -974,7 +958,7 @@ separate stands for different airflow and check convergence under finer steps.
 ### Catchment routing
 
 In a ledger World call `world.step([{ catchment }])` on a subsequent tick
-after canopy deposition. The [World example](../../benchmarks/world.ts)
+after canopy deposition. The [World example](../benchmarks/world.ts)
 uses five distinct parcel ID and owner pairs in order of surface water,
 soil water, aquifer, reach and outlet. These are resolved stationary water
 cells with zero reference energy and common density. Surface input is the
@@ -1002,7 +986,7 @@ exclude routing cycles within a batch.
 Each reach exports from its starting balance. Imports become available at
 the next step. Individual catchment events report gross flows in command
 order. Conversion events report one net change per parcel. Shared storage
-already includes the imports. See the [two-tributary fixture](../../benchmarks/world.ts).
+already includes the imports. See the [two-tributary fixture](../benchmarks/world.ts).
 
 ### Rectangular channel
 
@@ -1025,7 +1009,7 @@ excludes backwater, flow reversal and overbank spreading.
 
 ### Slope balance
 
-Use the [World example](../../benchmarks/world.ts) with `step([{ slope }])`.
+Use the [World example](../benchmarks/world.ts) with `step([{ slope }])`.
 Specify id, model `infinite-slope@1`, evidence reference, positive riseM,
 runM, verticalDepthM, bulkDensityKgM3, frictionDeg in [0,90), cohesionPa,
 rootCohesionPa, surchargePa and either porePressurePa or groundwater. Pressure is gauge pressure
@@ -1071,7 +1055,7 @@ motion solver and the host supplies geometry beyond the optional horizontal bed.
 
 After handoff, submit a slide edit each fixed tick with the body parcel,
 owner, revision, riseM, runM, friction coefficient and evidence reference.
-See the [World fixture](../../benchmarks/world.ts). The plane descends
+See the [World fixture](../benchmarks/world.ts). The plane descends
 toward +X with Y up. Initial momentum must be zero or aligned downslope.
 A change of direction requires a separate contact model.
 

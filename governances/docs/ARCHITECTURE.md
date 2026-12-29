@@ -32,7 +32,7 @@ Applications declare the laws that apply. PhysZ schedules the systems, validates
 | Web bridge | Rust with wasm-bindgen | Initialize WASM asynchronously and transfer state in batches |
 | Native bridge | Versioned C ABI | Support Unity C#, Godot GDScript via C++ GDExtension and Unreal C++ or Blueprint |
 
-The [offline SDK example](GETTING-STARTED.md#offline-sdk) uses the current ESM surface. A fixed world takes one step per host tick. An elapsed world receives seconds and returns skipped time. Both expose copied temperature arrays in preset order. Command events retain submission order within a tick and are delivered after a host call. Event handlers may enqueue commands strictly beyond the committed tick.
+The [offline SDK example](../../docs/GETTING-STARTED.md#offline-sdk) uses the current ESM surface. A fixed world takes one step per host tick. An elapsed world receives seconds and returns skipped time. Both expose copied temperature arrays in preset order. Command events retain submission order within a tick and are delivered after a host call. Event handlers may enqueue commands strictly beyond the committed tick.
 
 ## Functional state transitions
 
@@ -75,6 +75,22 @@ Follow the [validation runbook](../runbooks/RB-001-check.md) and [workspace rule
 Keep units, time conversion, spatial scope, uncertainty and conservation checks in PhysZ. A climate profile supplies seasonal context. Weather supplies local conditions over intervals. Water models consume precipitation and boundary flows, carrying storage between intervals. Split updates at observation boundaries so a render loop cannot apply a daily total once per frame.
 
 The book application joins HRLWM references with physical inputs and calls the same models as other hosts. Keep manuscript parsing, historical calendars and canon outside the physics core. A direct request and its adapted equivalent must agree before enabling the adapter.
+
+## Regional contract · proposed
+
+The [regional requirements](SRS.md#region--f79f84) describe future providers. Keep the same application lifecycle. Pass terrain, forcing series and material references through provider configuration. The following design sketch is intentionally outside the current [Simulation type](../../docs/WORLD-ENTITY.md#regional-world-api).
+
+```ts
+const modules = [
+  { provider: "solar@1", config: { terrain, irradiance, sunDirection } },
+  { provider: "canopy@1", config: { stands, wind, rainfall } },
+  { provider: "catchment@1", config: { terrain, soils, outlets } },
+  { provider: "slope@1", config: { terrain, strength, porePressure } },
+  { provider: "rock-water@1", config: { basin, bed, materials } }
+];
+```
+
+Each forcing carries timestamps, units, coordinates and source revision. Missing coverage must surface explicitly. Swap prescribed inputs for validated simulated providers only when ownership is unambiguous. Keep flood and slope failure labels in passive observers. Checkpoint exchanges at synchronized boundaries. Read the [delivery plan](PLAN.md#regional-worlds-and-feedback) before using this sketch.
 
 ## Cloth module · proposed
 

@@ -1,11 +1,14 @@
 # Technical governance
 
-[Physical world models](docs/WORLD-MODELS.md) · [Feature plan](docs/PLAN.md) · [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Documentation layout](adrs/ADR-002-docs.md)
+How PhysZ is run. To use PhysZ, read [docs](../docs/GETTING-STARTED.md).
+
+[Physical world models](docs/WORLD-MODELS.md) · [Feature plan](docs/PLAN.md) · [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Documentation layout](adrs/ADR-013-usage-docs.md)
 
 Snapfzz maintainers review technical changes. The owner approves license selection, public API breaks, publication and release. Do not include customer data, secrets or commercial service code here.
 
 ## Decisions and project memory
 
+- [ADR-013 · Usage and governance live apart](adrs/ADR-013-usage-docs.md)
 - [ADR-012 · One set of laws, two builds](adrs/ADR-012-two-builds.md)
 - [ADR-011 · Whole before rich](adrs/ADR-011-whole-before-rich.md) · [Plan of the first universe](docs/UNIVERSE.md)
 - [ADR-010 · PhysZ makes universes](adrs/ADR-010-vision-and-output.md)
@@ -26,7 +29,7 @@ Follow [ADR-004](adrs/ADR-004-observed-phenomena.md). For each new mechanism, id
 
 Branch from current main. Use Conventional Commits such as `test(thermal): cover disconnected bodies`. Include the motivation, affected packages, evidence from [RB-001](runbooks/RB-001-check.md) and rollback in the review. A reviewer other than the author approves changes before merge. Do not approve your own release.
 
-For a new dependency boundary, solver, serialization format or breaking API, propose an RFC in the review with alternatives, risks and acceptance criteria. Record the accepted outcome in adrs/ADR-NNN-topic.md with context, decision and consequences. Supersede merged records by linking a new record. Keep procedures in runbooks/ and current architecture in docs/.
+For a new dependency boundary, solver, serialization format or breaking API, propose an RFC in the review with alternatives, risks and acceptance criteria. Record the accepted outcome in adrs/ADR-NNN-topic.md with context, decision and consequences. Supersede merged records by linking a new record. Keep procedures in runbooks/, current architecture in governances/docs/ and usage in the root docs/.
 
 ## Compatibility and release
 

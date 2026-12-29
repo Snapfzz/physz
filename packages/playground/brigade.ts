@@ -1,6 +1,12 @@
 // The rules of First Due: calls, equipment, crews, pay and reputation. It draws
 // nothing. Fire, heat and water come from the PhysZ core.
-import { blaze, type Fuel, ignition, jet } from "@snapfzz/physz/environment.js";
+import {
+	blaze,
+	type Fuel,
+	ignition,
+	jet,
+	physicalLaw,
+} from "@snapfzz/physz/environment.js";
 
 import {
 	type Call,
@@ -14,24 +20,8 @@ import {
 	type Vec,
 } from "./calls.ts";
 
-type Kind = keyof typeof kinds;
-/** Authored fires: peak W, growth W/s², heat J. A room behind a window burns as
- * more than its opening. */
-const kinds = {
-	window: [2.8e6, 420, 5e8],
-	door: [2.4e6, 420, 4e8],
-	balcony: [2.4e6, 420, 4e8],
-	roof: [1.6e6, 300, 3e8],
-	beam: [8e5, 300, 1.2e8],
-	wood: [1.8e6, 500, 4e8],
-	cabin: [3e6, 420, 6e8],
-	shrub: [1.2e6, 900, 5e7],
-	grass: [9e5, 900, 4e7],
-	tree: [4e6, 1200, 4e8],
-} satisfies Record<string, [number, number, number]>;
 const wood = ignition("southern-pine@1");
-const radiantShare = 0.3;
-const footprintM = 0.8;
+const [radiantShare, footprintM] = physicalLaw("house-fire");
 
 export type Career = {
 	money: number;
@@ -120,8 +110,9 @@ export class Incident {
 		this.left = call.limit;
 		this.tankKg = this.value("tank");
 		this.fuels = place.cells.map(({ kind, at, size, start }) => {
-			const [peakW, growthWPerS2, heatJ] = kinds[kind as Kind].map(
-				(value) => value * call.fury,
+			const [peakW, growthWPerS2, heatJ, burnoutS] = physicalLaw(
+				`fire/${kind}`,
+				call.fury,
 			);
 			return {
 				atM: at,
@@ -129,7 +120,7 @@ export class Incident {
 				peakW,
 				growthWPerS2,
 				heatJ,
-				burnoutS: 60,
+				burnoutS,
 				ignition: wood,
 				heated: start ? 1 : 0,
 				dryW: 0,
@@ -191,21 +182,21 @@ export class Incident {
 		this.tankKg = this.stream.tankKg;
 	}
 	/** Rooms are not modelled. While anything burns, fire comes out of the nearest
-	 * dry opening at a set pace. */
+	 * dry opening at the pace of the call. */
 	private spread(seconds: number) {
-		if (!this.burning) return;
-		this.hidden += seconds;
-		if (this.hidden < this.call.breaks) return;
-		this.hidden = 0;
-		let least = Infinity;
-		let next: Fuel | undefined;
-		for (const a of this.fuels)
-			for (const b of this.fuels) {
-				if (a.heated < 1 || b.heated === 1 || b.wetness > 0.3) continue;
-				const gap = apart(a.atM as Vec, b.atM as Vec);
-				if (gap < least) [least, next] = [gap, b];
-			}
-		if (next) next.heated = 1;
+		const [hidden, next] = physicalLaw(
+			"breaks-out",
+			seconds,
+			this.hidden,
+			this.call.breaks,
+			...this.fuels.map(({ atM, heated, wetness }) => [
+				...atM,
+				heated,
+				wetness,
+			]),
+		);
+		this.hidden = hidden;
+		if (next >= 0) this.fuels[next].heated = 1;
 	}
 	private burn(seconds: number, hitM: Vec, waterKg: number) {
 		this.spread(seconds);

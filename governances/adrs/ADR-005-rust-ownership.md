@@ -19,7 +19,7 @@ Conversions, derived levels, running totals, tick remainders, material constants
 
 ## Amendment 2026-12-29 · Laws that only draw belong to Rust too
 
-The owner asked again for all physical logic in PhysZ and chose the widest scope: every law and every physical number, also where nothing feeds back. This narrows the earlier allowance that a renderer may add such detail. Rust gives the numbers and the curves. A shader may evaluate a decay along its own path for a pixel with a rate from Rust. Noise, textures, shapes, camera, input and game rules stay in the host. Pages move one at a time, the forest first. `waiting` in `benchmarks/ownership.ts` lists the rest.
+The owner asked again for all physical logic in PhysZ and chose the widest scope: every law and every physical number, also where nothing feeds back. This narrows the earlier allowance that a renderer may add such detail. Rust gives the numbers and the curves. A shader may evaluate a decay along its own path for a pixel with a rate from Rust. Noise, textures, shapes, camera, input and game rules stay in the host. Every page has moved. `law` in [laws.rs](../../packages/core/src/laws.rs) hands such numbers out by name, and `benchmarks/ownership.ts` checks all pages without exceptions.
 
 ## Consequences
 

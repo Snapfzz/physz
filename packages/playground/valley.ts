@@ -1,6 +1,6 @@
 import {
 	gloss,
-	haze,
+	physicalLaw,
 	type splash,
 	wetness,
 } from "@snapfzz/physz/environment.js";
@@ -19,6 +19,7 @@ import {
 	saplings,
 	turf,
 } from "./flora.ts";
+import { coals, mirrored } from "./laws.ts";
 import { model } from "./models.ts";
 import { plungeGlsl, stoneSplash } from "./plunge.ts";
 import { rainfall, roof } from "./rain.ts";
@@ -39,9 +40,6 @@ import {
 } from "./surfaces.ts";
 import { bare, basin, height, pit, plot, shoreM, site } from "./terrain.ts";
 import { type campfireAir, rocks as dropped } from "./world.ts";
-
-/** Extinction of the clear day in the photograph, 1/m. */
-const clearDay = 0.0013;
 
 // three.js gives a lamp one shadow map. Let the first lamp use the second map inside
 // its box and skip the second lamp, which only carries that map.
@@ -102,7 +100,7 @@ export async function valley(
 	scene.add(sky);
 	scene.environment = day.environment;
 	scene.environmentRotation.y = day.turn;
-	const fog = new T.FogExp2(0x8fa6bb, clearDay);
+	const fog = new T.FogExp2(0x8fa6bb, physicalLaw("daylight", 0, 600)[0]);
 	// Blue distance under a clear sky, the grey of the cloud deck in rain.
 	const [blue, grey] = [fog.color.clone(), new T.Color(0.33, 0.355, 0.375)];
 	scene.fog = fog;
@@ -269,13 +267,14 @@ mat2 q=mat2(.43,.9,-.9,.43);
 vec2 fine=(texture2D(normalSampler,q*p*5.3).xy)*q+.6*(texture2D(normalSampler,r*p*13.7).xy)*r;
 vec2 slope=texture2D(normalSampler,p).xy+.7*far+.55*fine+pelt.xy;
 // Hose water beats the lake white where it falls and chops it up around that.
+// host input: the shape of the beaten patch, drawn. Its strength is solved.
 vec2 beat=worldPosition.xz-struck.xy;float near_=length(beat),chop=struck.z*exp(-near_*near_/5.);
 if(chop>.004){vec2 c=beat*4.-beat/(near_+.1)*time*5.,g=vec2(.12,0.);float m=mottles(c);slope+=chop*3.4*vec2(mottles(c+g)-m,mottles(c+g.yx)-m)/.12*.35;}
 vec3 stone=swell(worldPosition.xz);slope+=clamp(stone.yz,-1.6,1.6);
 vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
 vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
 float facing=max(dot(n,view),.0);
-float f=.02037+.97963*pow(1.-max(facing,.06),5.);
+float f=${mirrored("max(facing,.06)")};
 vec2 uv=mirrorCoord.xy/mirrorCoord.w;
 // Reflected rays turn by twice the slope. Unresolved slopes stretch the image.
 float turn=.06+.9/(1.+range*.35);
@@ -291,12 +290,13 @@ seen/=sum;
 vec3 h=normalize(view+sunDirection);
 float a=.00035+.00002*range,c=dot(n,h);
 float g=a/(3.14159*pow(c*c*(a-1.)+1.,2.));
-vec3 glint=sunColor*sunlit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
+vec3 glint=sunColor*sunlit*g*.25*${mirrored("max(dot(view,h),0.)")};
 gl_FragColor=vec4(seen*f+min(glint,vec3(40.)),f);
 // Raised water scatters light. Broken water is full of air and turns white.
 float body=.4*smoothstep(.04,.35,stone.x);
 gl_FragColor=mix(gl_FragColor,vec4(.05,.13,.13,1.),body*(1.-f));
 float white=churn(worldPosition.xz,stone.x,mottles(worldPosition.xz*9.+stoneAge*.35)*.6+mottles(worldPosition.xz*27.-stoneAge*.5)*.4);
+// host input: the shape of the beaten patch, drawn.
 if(chop>.004)white=max(white,struck.z*smoothstep(.0,.3,1.25*exp(-near_*near_/.9)-mottles(beat*5.-beat/(near_+.1)*time*2.5)*.75));
 if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sunDirection),0.)+vec3(.2,.27,.32))*(.55+.75*mottles(worldPosition.xz*14.+stoneAge)),1.),white*.93);
 }`;
@@ -435,6 +435,7 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			);
 			const mesh = new T.Mesh(geometry.clone().center(), skin);
 			mesh.scale.setScalar(
+				// host input: brings a scan of a rock to the solved radius.
 				(2 * dropped[i].radiusM) / Math.cbrt(size.x * size.y * size.z),
 			);
 			mesh.castShadow = mesh.receiveShadow = true;
@@ -630,6 +631,7 @@ if(white>0.)gl_FragColor=mix(gl_FragColor,vec4((sunColor*sunlit*.2*max(dot(n,sun
 			const age = 0.5 + 0.7 * noise.noise(x * 0.035, z * 0.035, 23);
 			if (rand() < (d > -7 ? 0.68 : 0.3))
 				plant(x, z, saplings, 0.4 + 1.1 * rand() ** 1.4);
+			// host input: `age` is that of a tree, not a beat.
 			else plant(x, z, firs, 0.42 + 0.5 * age + 0.42 * rand() ** 2);
 		}
 		// Low growth along the banks and the wood's edge.
@@ -824,7 +826,7 @@ float facing_=dot(normalize(vNormal*mat3(viewMatrix)),inward),kept=smoothstep(-.
 float coal=(smoothstep(.9,.995,seam)+.5*smoothstep(.93,.99,split))*(.12+kept)*mottles(skin*24.+5.)+kept*kept*smoothstep(.3,.75,mottles(skin*18.+3.));
 float burnt=smoothstep(.5,.3,length(at.xz)+.12*(mottles(at.xz*14.)-.5));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.012)*(.6+.8*mottles(skin*vec2(40.,16.)))+vec3(.15,.145,.14)*smoothstep(.62,.85,mottles(skin*60.+7.))*smoothstep(.3,.7,mottles(skin*13.)),burnt);
-totalEmissiveRadiance+=vec3(1.,.13,.012)*core*coal*heat*2.2*(.8+.2*sin(time*5.+at.x*30.));`,
+totalEmissiveRadiance+=vec3(1.,.13,.012)*core*coal*heat*2.2*${coals.logs("at.x*30.")};`,
 		{ heat: shared.heat, time: shared.time },
 	);
 	// One piece of firewood along y: bent, knotted, and eaten to a point at its upper end.
@@ -851,6 +853,7 @@ totalEmissiveRadiance+=vec3(1.,.13,.012)*core*coal*heat*2.2*(.8+.2*sin(time*5.+a
 				(1 +
 					0.22 * rough(1.1, 3, 0) +
 					0.1 * rough(2.6, 13, 5) +
+					// host input: the shape of a knot, drawn.
 					0.3 * Math.exp(-3 * bump * bump)) *
 				(1 -
 					burnt * T.MathUtils.clamp(0.55 + 0.9 * rough(1.5, 5, 9), 0.1, 0.9));
@@ -917,7 +920,7 @@ totalEmissiveRadiance+=vec3(1.,.13,.012)*core*coal*heat*2.2*(.8+.2*sin(time*5.+a
 			`float top=normalize(vNormal*mat3(viewMatrix)).y,grain=mottles(at.xz*90.+at.y*70.);
 diffuseColor.rgb=mix(vec3(.01),vec3(.13,.125,.12),smoothstep(.55,.95,top*.6+grain*.5));
 float ember=(1.-smoothstep(.03,.3,length(at.xz)))*smoothstep(.55,-.35,top)*smoothstep(.35,.7,grain);
-totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*(.8+.2*sin(time*3.+at.x*50.+at.z*70.));`,
+totalEmissiveRadiance+=vec3(1.,.19,.025)*ember*heat*5.*${coals.embers("at.x*50.+at.z*70.")};`,
 			{ heat: shared.heat, time: shared.time },
 		);
 		const shapes = lumps.map((g) => instances(camping, g, skin));
@@ -1185,32 +1188,30 @@ normal=normalize(mix(normal,normalize(normalMatrix*normalize(facing)),.8));`,
 			const [x, , z] = camp.windMps;
 			const wind = sway.lean.value.set(x, z);
 			// The photographed mountains begin about 600 m away.
-			const {
-				extinctionPerM,
-				veil: [veil],
-			} = haze(rain, [600]);
+			const [extinction, veil, deck, sun, sky_, clouds, opens] = physicalLaw(
+				"daylight",
+				rain,
+				600,
+			);
 			sky.material.uniforms.veil.value = veil;
 			// A closed cloud deck hides the sun disc, so wet ground has no glare.
-			// host input: the deck is closed at 2 mm/h, whatever the air shows.
-			const deck = Math.max(veil, Math.min(1, rain / 2));
-			key.intensity = strength * (1 - deck);
+			key.intensity = strength * sun;
 			key.shadow.needsUpdate = frames % (cabin ? 12 : 2) === 0;
 			if (cabin) close.shadow.needsUpdate = frames % 3 === 1 || frames < 3;
 			frames++;
-			scene.environmentIntensity = 1 - 0.5 * deck - 0.22 * veil;
-			overcast.intensity = 1.5 * deck;
+			scene.environmentIntensity = sky_;
+			overcast.intensity = clouds;
 			// A camera opens up under cloud.
-			renderer.toneMappingExposure = 1.3 * (1 + 0.6 * deck);
-			// The clear air of the photograph adds to the rain.
-			fog.density = clearDay + extinctionPerM;
+			renderer.toneMappingExposure = 1.3 * opens;
+			fog.density = extinction;
 			fog.color.lerpColors(blue, grey, deck);
-			shared.sunlit.value = 1 - deck;
+			shared.sunlit.value = sun;
 			// Wet ground reads the mirror even when the lake is out of view.
 			lake.frustumCulled = rain === 0;
 			shower.set(rain, camp.windMps);
 			shared.level.value = lake.position.y;
 			shared.time.value = t;
-			shared.heat.value = cabin ? -1 : Math.min(1.1, watts / 3200);
+			shared.heat.value = cabin ? -1 : coals.heat(watts);
 			if ("fire" in camp)
 				fire.animate(t, camp.fire, camp.steam, camp.hiss, camp.airC, wind);
 		},

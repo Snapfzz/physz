@@ -1,5 +1,6 @@
 // The second call: the alley after rain. One sodium lamp lights it, walls pass that
 // light on, and the wet ground mirrors the houses and the fire.
+import { physicalLaw } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
@@ -13,10 +14,12 @@ import {
 	right,
 	seats,
 } from "./alley.ts";
+import { echo, foam, ringGlsl } from "./laws.ts";
 import { file } from "./models.ts";
 import { sheet } from "./rinse.ts";
 import * as scan from "./scans.ts";
 import { extend, type Loaded, loadScans, noise, place } from "./surfaces.ts";
+import { pattern } from "./world.ts";
 import type { Setting } from "./yard.ts";
 
 /** Colour of the lamp and of the sky over a city at night. */
@@ -26,185 +29,35 @@ const near = 5.4;
 const tall = 7.4;
 
 /** Light that reaches a point from all sides after one bounce, on a grid: from the
- * lamp in red and from the sky in green. Solved once, by tracing the large boxes. */
+ * lamp in red and from the sky in green. Rust traces it once through the large boxes. */
 export function gather(blocks: T.Box3[], lamp: T.Vector3) {
 	const cell = 0.3;
 	const low = new T.Vector3(-5.4, -0.3, end - 1.2);
-	const [nx, ny, nz] = [36, 42, 107];
-	const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-	const solid = new Uint8Array(nx * ny * nz);
-	for (const { min, max } of blocks) {
-		const [a, b] = [min, max].map((v) => v.clone().sub(low).divideScalar(cell));
-		for (const k of ["x", "y", "z"] as const) {
-			// A thin slab still fills one layer.
-			const lack = 1 - (b[k] - a[k]);
-			if (lack > 0) {
-				a[k] -= lack / 2;
-				b[k] += lack / 2;
-			}
-		}
-		for (
-			let k = Math.max(0, Math.round(a.z));
-			k < Math.min(nz, Math.round(b.z));
-			k++
-		)
-			for (
-				let j = Math.max(0, Math.round(a.y));
-				j < Math.min(ny, Math.round(b.y));
-				j++
-			)
-				for (
-					let i = Math.max(0, Math.round(a.x));
-					i < Math.min(nx, Math.round(b.x));
-					i++
-				)
-					solid[at(i, j, k)] = 1;
-	}
-	for (let k = 0; k < nz; k++)
-		for (let i = 0; i < nx; i++) solid[at(i, 0, k)] = 1;
-	const source = lamp.clone().sub(low).divideScalar(cell);
-	/** Walks from cell to cell. Returns the cell it stops in and the axis it came by.
-	 * It runs for millions of rays before the first picture, so it makes no arrays. */
-	const hit = { cell: -1, axis: 0, sign: 0 };
-	const walk = (
-		[px, py, pz]: number[],
-		[dx, dy, dz]: number[],
-		far: number,
-	) => {
-		let i = Math.floor(px);
-		let j = Math.floor(py);
-		let k = Math.floor(pz);
-		const [si, sj, sk] = [dx > 0 ? 1 : -1, dy > 0 ? 1 : -1, dz > 0 ? 1 : -1];
-		const [ex, ey, ez] = [Math.abs(1 / dx), Math.abs(1 / dy), Math.abs(1 / dz)];
-		let x = (dx > 0 ? i + 1 - px : px - i) * ex;
-		let y = (dy > 0 ? j + 1 - py : py - j) * ey;
-		let z = (dz > 0 ? k + 1 - pz : pz - k) * ez;
-		for (;;) {
-			let axis = 2;
-			if (x < y && x < z) {
-				if (x > far) return false;
-				axis = 0;
-				i += si;
-				x += ex;
-			} else if (y < z) {
-				if (y > far) return false;
-				axis = 1;
-				j += sj;
-				y += ey;
-			} else {
-				if (z > far) return false;
-				k += sk;
-				z += ez;
-			}
-			if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz)
-				return false;
-			const cell = i + nx * (j + ny * k);
-			if (!solid[cell]) continue;
-			hit.cell = cell;
-			hit.axis = axis;
-			hit.sign = axis === 0 ? -si : axis === 1 ? -sj : -sk;
-			return true;
-		}
-	};
-	const known = new Map<number, number>();
-	/** Lamp light on one face of a solid cell. */
-	const lit = (index: number, axis: number, sign: number) => {
-		const key = 6 * index + 2 * axis + Number(sign > 0);
-		const old = known.get(key);
-		if (old !== undefined) return old;
-		const p = [
-			index % nx,
-			Math.floor(index / nx) % ny,
-			Math.floor(index / nx / ny),
-		];
-		const from = p.map((v, k) => v + (k === axis ? 0.5 + 0.52 * sign : 0.5));
-		const way = [source.x - from[0], source.y - from[1], source.z - from[2]];
-		const long = Math.hypot(...way);
-		const facing = (way[axis] * sign) / long;
-		let light = 0;
-		if (facing > 0) {
-			const d = way.map((v) => v / long || 1e-6);
-			if (!walk(from, d, long - 1.2)) light = facing / (long * cell) ** 2;
-		}
-		known.set(key, light);
-		return light;
-	};
-	const rays = Array.from({ length: 40 }, (_, i) => {
-		const y = 1 - (2 * i + 1) / 40;
-		const r = Math.sqrt(1 - y * y);
-		return [r, y, i * 2.39996];
-	});
-	const albedo = 0.42;
-	let found = new Float32Array(2 * solid.length);
-	for (let k = 0; k < nz; k++)
-		for (let j = 0; j < ny; j++)
-			for (let i = 0; i < nx; i++) {
-				const index = at(i, j, k);
-				if (solid[index]) continue;
-				const spin = ((i * 7 + j * 13 + k * 29) % 16) * 0.3927;
-				let lamplight = 0;
-				let open = 0;
-				for (const [r, y, a] of rays) {
-					const d = [r * Math.cos(a + spin), y, r * Math.sin(a + spin)];
-					if (walk([i + 0.5, j + 0.5, k + 0.5], d, 1e9)) {
-						const { cell, axis, sign } = hit;
-						lamplight += lit(cell, axis, sign);
-						// A little sky comes back from the walls as well.
-						open += 0.06;
-					} else {
-						open += y > 0 ? 1 : 0.25;
-						// The street that the alley leaves has lamps of its own.
-						if (d[2] > 0.3 && y < 0.6) lamplight += 0.035;
-					}
-				}
-				found[2 * index] = (lamplight * albedo) / Math.PI / rays.length;
-				found[2 * index + 1] = open / rays.length;
-			}
-	// Soften the noise, and carry the light half a cell into the walls so that
-	// reading between cells does not draw a dark seam.
-	const full = Uint8Array.from(solid, (v) => 1 - v);
-	for (let pass = 0; pass < 3; pass++) {
-		const next = found.slice();
-		const filled = full.slice();
-		for (let k = 1; k < nz - 1; k++)
-			for (let j = 1; j < ny - 1; j++)
-				for (let i = 1; i < nx - 1; i++) {
-					const index = at(i, j, k);
-					if (pass === 0 && !full[index]) continue;
-					if (pass > 0 && full[index]) continue;
-					let sum = 0;
-					let [a, b] = [0, 0];
-					for (const by of [0, 1, -1, nx, -nx, nx * ny, -nx * ny]) {
-						const w = full[index + by] * (by ? 1 : 2);
-						sum += w;
-						a += w * found[2 * (index + by)];
-						b += w * found[2 * (index + by) + 1];
-					}
-					if (!sum) continue;
-					next[2 * index] = a / sum;
-					next[2 * index + 1] = b / sum;
-					filled[index] = 1;
-				}
-		found = next;
-		full.set(filled);
-	}
+	const cells = [36, 42, 107] as const;
+	const found = physicalLaw(
+		"bounce",
+		cells,
+		cell,
+		lamp.clone().sub(low).toArray(),
+		blocks.flatMap(({ min, max }) =>
+			[min, max].flatMap((v) => v.clone().sub(low).toArray()),
+		),
+	);
 	const map = new T.Data3DTexture(
 		Uint16Array.from(found, (v) => T.DataUtils.toHalfFloat(v)),
-		nx,
-		ny,
-		nz,
+		...cells,
 	);
 	map.format = T.RGFormat;
 	map.type = T.HalfFloatType;
 	map.minFilter = map.magFilter = T.LinearFilter;
 	map.needsUpdate = true;
-	return { map, low, size: new T.Vector3(nx, ny, nz).multiplyScalar(cell) };
+	return { map, low, size: new T.Vector3(...cells).multiplyScalar(cell) };
 }
 
 const ambient = `precision highp sampler3D;uniform sampler3D volume;uniform vec3 volumeLow,volumeSize,lampGlow,skyGlow;uniform vec4 hearths[4];
 vec3 around(vec3 p,vec3 n){vec2 v=texture(volume,(p+n*.27-volumeLow)/volumeSize).rg;vec3 sum=v.r*lampGlow+v.g*skyGlow;
 // Firelight that the walls across throw back into the shadows.
-for(int i=0;i<4;i++){vec3 d=p-hearths[i].xyz;sum+=vec3(1.,.5,.2)*hearths[i].w*.004/(1.+dot(d,d)*.05);}
+for(int i=0;i<4;i++){vec3 d=p-hearths[i].xyz;sum+=vec3(1.,.5,.2)*hearths[i].w*${echo("dot(d,d)")};}
 return sum;}`;
 /** The lamps of the fires are points, but a flame is as wide as a door: its shine
  * spreads out instead of burning one white spot into a wall. */
@@ -255,16 +108,15 @@ export const night: Setting = async ({ renderer, scene, camera, time }) => {
 		({ at, size }) => new T.Vector4(...at, 0.4 + 0.5 * Math.max(...size)),
 	);
 	const states = cells.map(() => new T.Vector4());
-	const planks = { takesKgPerM2: 0.5, takesS: 3, keepsM: 0 };
 	const rows = Array.from({ length: 24 }, (): [number, number] => [
 		tall / 24,
 		1,
 	]);
 	const long = near - end;
 	const walls = [
-		sheet(96, long / 96, rows, planks),
-		sheet(96, long / 96, rows, planks),
-		sheet(28, 8 / 28, rows, planks),
+		sheet(96, long / 96, rows, "brick"),
+		sheet(96, long / 96, rows, "brick"),
+		sheet(28, 8 / 28, rows, "brick"),
 	];
 	const struck = { value: new T.Vector3(0, -50, 0) };
 	const uniforms = {
@@ -291,6 +143,7 @@ export const night: Setting = async ({ renderer, scene, camera, time }) => {
 // Soot climbs, so what burns marks more of the wall above it than below.
 vec3 fires(vec3 p){vec3 sum=vec3(0.);
 for(int i=0;i<${cells.length};i++){vec4 s=spots[i];vec3 d=(p-s.xyz)/s.w;d.y*=d.y>0.?.52:1.2;
+// host input: the shape of a burnt patch around its cell, drawn.
 sum=max(sum,states[i].xyz*exp(-1.2*dot(d,d)));}return sum;}
 vec2 filmed(vec3 p){float y=(${tall.toFixed(2)}-p.y)/${tall.toFixed(2)};if(y<0.)return vec2(0.);
 if(p.z<${(end + 1.3).toFixed(2)}&&abs(p.x)<3.4)return texture2D(films[2],vec2((p.x+4.)/8.,y)).rg;
@@ -305,7 +158,8 @@ float ledge=min(mod(${(-3.35).toFixed(2)}+13.*3.1-at.y+.05,3.1),3.1);
 float streak=mottles(vec2(side*4.3,at.y*.8+side))*.7+.3*mottles(vec2(side*11.,at.y*1.6));
 float grime=${
 		kind === "wall"
-			? "smoothstep(.5,1.05,streak+.4*exp(-ledge*1.6)+.4*smoothstep(1.1,.0,at.y)+.5*patchy)"
+			? // host input: how far grime reaches under a ledge, drawn.
+				"smoothstep(.5,1.05,streak+.4*exp(-ledge*1.6)+.4*smoothstep(1.1,.0,at.y)+.5*patchy)"
 			: "smoothstep(.5,.95,streak+.5*smoothstep(.7,.0,at.y)+.4*patchy)"
 	};
 diffuseColor.rgb*=mix(vec3(1.),${kind === "wall" ? "vec3(.3,.29,.26)" : "vec3(.42,.33,.26)"},grime*${kind === "wall" ? ".85" : ".8"});
@@ -592,12 +446,11 @@ diffuseColor.rgb*=mix(vec3(1.),seen*${kind === "wall" ? "1.9" : "2.4"},${much.to
 		animate(seconds, _, incident, spraying) {
 			for (const [i, { light }] of lamps.entries())
 				uniforms.hearths.value[i].w = light.intensity;
-			// host input: rings where the hose beats the ground fade in a second.
 			const beaten = spraying && incident.hits === "ground";
 			struck.value.y = T.MathUtils.damp(
 				struck.value.y,
 				Number(beaten),
-				3,
+				1 / foam[7],
 				seconds,
 			);
 			// Only a crew on its way changes the shadows.
@@ -793,11 +646,12 @@ function pavement(
 					"common",
 					`@\nvarying vec3 at;uniform sampler2D scanColor,scanDetail,mirrored,flames;uniform mat4 project;uniform vec3 struck;uniform float time;${noise}${ambient}
 float pool;vec3 flat_;
+${ringGlsl(pattern.gravityMps2)}
 // Drops still fall from wires and ledges into the puddles.
 vec2 rings(vec2 p){vec2 sum=vec2(0.);
-for(int k=0;k<2;k++){vec2 q=p*(.9+.5*float(k))+float(k)*5.3,cell=floor(q);float h=hash(cell),t=fract(time*(.23+.2*h)+h*7.);
-vec2 c=fract(q)-.5-.5*(vec2(hash(cell+3.),hash(cell+8.))-.5);float r=length(c)+1e-4,w=r-t*.42;
-sum+=c/r*cos(w*95.)*exp(-w*w*900.)*(1.-t)*(1.-t)*step(.55,hash(cell+floor(time*(.23+.2*h)+h*7.)));}return sum*.22;}`,
+for(int k=0;k<3;k++){float side=1.1-.25*float(k);vec2 q=p/side+float(k)*5.3,cell=floor(q);float h=hash(cell),beat=time*(.5+.4*h)+h*7.,age=fract(beat)/(.5+.4*h);
+vec2 c=(fract(q)-.5-.5*(vec2(hash(cell+3.+floor(beat)),hash(cell+8.+floor(beat)))-.5))*side;float r=length(c)+1e-4;
+sum+=c/r*ringed(r,age)*step(.45,hash(cell+floor(beat)));}return sum*.22;}`,
 				],
 				[
 					"map_fragment",
@@ -812,6 +666,7 @@ diffuseColor.rgb*=1.-.75*max(max(lip,joint),field*.7);
 diffuseColor.rgb*=mix(1.,.82,drain)*mix(.72,1.12,mottles(p*.7));
 // Dirt gathers along the walls.
 float edge=smoothstep(2.3,3.9,abs(p.x));diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.47,.4),edge*mottles(p*2.1+9.));
+// host input: the dip of the lane at its drain, drawn.
 float low=.62*mottles(p*.62+vec2(3.7,1.2))+.38*mottles(p*2.3+5.)-.1*exp(-p.x*p.x/.7)+.1*edge+.12*max(max(lip,joint),0.)*-1.;
 pool=smoothstep(.46,.4,low);
 flat_=vec3((d.xy*2.-1.)*vec2(1.,-1.),0.);
@@ -823,7 +678,8 @@ diffuseColor.rgb*=mix(.33,.14,pool);`,
 				],
 				[
 					"normal_fragment_maps",
-					`vec2 from=at.xz-struck.xz;float away=length(from),beat=max(0.,struck.y)*exp(-away*away/1.6);
+					`// host input: the shape of the beaten patch, drawn. Its strength is solved.
+vec2 from=at.xz-struck.xz;float away=length(from),beat=max(0.,struck.y)*exp(-away*away/1.6);
 vec2 slope=flat_.xy*mix(.55,.02,pool)+rings(at.xz)*pool;
 if(beat>.004){vec2 c=from*5.-from/(away+.1)*time*6.,g=vec2(.12,0.);float m=mottles(c);slope+=beat*3.2*vec2(mottles(c+g)-m,mottles(c+g.yx)-m)/.12*.35;}
 vec3 level=normalize(vec3(-slope.x,1.,-slope.y));normal=normalize(mat3(viewMatrix)*level);`,

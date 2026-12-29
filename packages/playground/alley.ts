@@ -1,3 +1,4 @@
+import { physicalLaw } from "@snapfzz/physz/environment.js";
 // The dead-end alley: narrow houses with steel shutters, balconies and tangled
 // wires around a wet concrete yard. Every slat, bar and bracket is a part of its own.
 // What burns, chars or is wet comes from the page, the light from night.ts.
@@ -1100,10 +1101,9 @@ function wire(into: Pile, p: Vec, q: Vec, sag: number, radius: number) {
 	const from = new T.Vector3(...p);
 	const to = new T.Vector3(...q);
 	const line = new T.CatmullRomCurve3(
-		Array.from({ length: 11 }, (_, i) => {
-			const s = i / 10;
-			const at = from.clone().lerp(to, s);
-			at.y -= 4 * sag * s * (1 - s);
+		Array.from(physicalLaw("hang", 11), (hangs, i) => {
+			const at = from.clone().lerp(to, i / 10);
+			at.y -= sag * hangs;
 			return at;
 		}),
 	);

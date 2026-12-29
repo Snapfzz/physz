@@ -1988,6 +1988,39 @@ mod ffi {
     }
 
     #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn physz_v1_law(
+        name: *const u8,
+        letters: u32,
+        input: *const f64,
+        length: u32,
+        out: *mut f64,
+        capacity: u32,
+    ) -> i32 {
+        boundary(|| {
+            check(name)?;
+            check(input)?;
+            check(out)?;
+            if !(1..=64).contains(&letters) || length as usize > isize::MAX as usize / 8 {
+                return Err(Error::Preset);
+            }
+            // SAFETY: the caller supplies readable bytes and doubles of these lengths.
+            let (name, data) = unsafe {
+                (
+                    std::slice::from_raw_parts(name, letters as usize),
+                    std::slice::from_raw_parts(input, length as usize),
+                )
+            };
+            let values = physz_core::laws::law(name, data).ok_or(Error::Preset)?;
+            if values.len() > capacity as usize {
+                return Err(Error::Short);
+            }
+            // SAFETY: capacity covers every output double.
+            unsafe { out.copy_from_nonoverlapping(values.as_ptr(), values.len()) };
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub unsafe extern "C" fn physz_v1_shot_aim(input: *const [f64; 9], out: *mut u64) -> i32 {
         boundary(|| {
             check(input)?;

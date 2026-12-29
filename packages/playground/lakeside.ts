@@ -4,6 +4,7 @@ import { splash } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import type { Seat } from "./blaze.ts";
 import { buildCabin, cabin, cabinSolids, lowZ, wideM } from "./cabin.ts";
+import { foam } from "./laws.ts";
 import { model } from "./models.ts";
 import { runoff } from "./rinse.ts";
 import { table } from "./splash.ts";
@@ -94,7 +95,7 @@ export const lakeside: Setting = async ({ renderer, scene, camera, time }) => {
 			const [x, , z] = incident.stream.path[incident.stream.path.length - 1];
 			const beaten = spraying && incident.hits === "lake";
 			if (beaten) land.struck.set(x, z, land.struck.z);
-			land.struck.z = damp(land.struck.z, Number(beaten), 2.5, seconds);
+			land.struck.z = damp(land.struck.z, Number(beaten), 1 / foam[6], seconds);
 			const { windMps } = incident.call;
 			if (!waves || seconds) waves = ripple(seconds, windMps, waves);
 			land.waterSlopes(slopes(waves));

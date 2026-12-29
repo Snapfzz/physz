@@ -4194,3 +4194,32 @@ logs start to move at the right depth was not compared with the flume data of Br
 
 **Verdict.** Experimental. Compare flotation and a measured jam before any claim. Independent review
 is due.
+
+## 2026-12-29 · F93/F105/F109 · Laws that draw
+
+The pages of First Due and the valley still computed what they drew. These laws are now in Rust and pages
+ask for them by name ([laws.rs](../../packages/core/src/laws.rs)). No solver reads them back, except the
+authored fires, the uptake of surfaces and the way a fire breaks out, which moved with their values unchanged.
+
+| Law | Change | Basis |
+|---|---|---|
+| Spray where a stream hits, `spatter` | New paths. Drops fly with drag and come down where the arc ends. Before, the page drew arcs without drag and typed in where they landed | Drag of the hose stream (F109) for a drop of 4.5 mm. Speeds of 8 to 25% of the stream and the directions are by eye |
+| Drops off a roof edge, `drips` | Drag added | Quadratic drag to the speed of Atlas et al., the same law as `dripped` |
+| Rain in the valley, `streaks` | Five sizes, each with its own speed and width. Before, all fell alike and only their length varied | `shower` and `landings`, reviewed the same day |
+| Rings on puddles, `ring` | The waves of a landing drop instead of circles of one speed | Dispersion with gravity and surface tension at 3 cm. Width, widening and decay are by eye |
+| Light of one lamp and the sky in a lane, `bounce` | Same method in double precision | One diffuse bounce over a grid. Sums over cells stand for the walls |
+| Daylight under rain, water, soot, steam, coals, foam, lawn | None, values moved | By eye where the source says so |
+
+**Gap.** No measurement of the speed of drops thrown back by a jet at hose scale is recorded here. A search for
+one on this day did not complete. Until one is found, `LEAVES` in
+[jet.rs](../../packages/core/src/jet.rs) stays by eye.
+
+**Checks.** 48 rows in `benchmarks/fixtures/laws-v1.txt`, among them refused input, agree through Rust, WASM
+and C. The old and new light grid of the lane differ by more than 0.1% in 3792 of 323568 values, at worst by
+0.024 against a mean of 0.18. Those are rays that graze an edge of a cell. Frames of the house, the lane and
+the valley, dry and in rain, were laid beside the old ones on a software renderer. One reader compared stills.
+
+**Limits.** All drops of rain in the valley still share one slant, though small ones drift further. The water
+shaders of the Godot and Unity yards keep their own copy of the light that water takes.
+
+**Verdict.** Experimental, for pictures only.

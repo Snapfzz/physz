@@ -58,8 +58,8 @@ with a unit suffix, transcendental `Math` in the SDK and in pages that compose a
 world, known constants, `3600`, arithmetic on `previous`, and math calls in
 engine adapters. A page may only combine lengths and format labels. In shader
 strings it finds free fall, `age*age`, gravity and radiation from a temperature.
-`lawsInPage` finds decay, arcs, beats in time and roots by their shape. Pages in its
-`waiting` list are not checked for these yet. Thresholds in `smoothstep` still pass,
+`lawsInPage` finds decay, arcs, beats in time and roots by their shape. A page
+gets such numbers by name from `packages/core/src/laws.rs`. Thresholds in `smoothstep` still pass,
 so name quantities with units and read the diff yourself, shaders first.
 
 `// host input: <reason>` directly above a line admits that one line. Use it

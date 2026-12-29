@@ -1,4 +1,4 @@
-import { patter } from "@snapfzz/physz/environment.js";
+import { patter, physicalLaw } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import { pattern } from "./world.ts";
 
@@ -7,6 +7,9 @@ import { pattern } from "./world.ts";
 // one in twenty-five of the real drops, and three times as many splashes. Nothing here
 // feeds back into the simulation.
 const drops = 30000,
+	/** Rain that uses every drop, mm/h, and sizes that they come in. */
+	full = 45,
+	sizes = 5,
 	splashes = 3 * drops;
 /** Side of the square of rain around the camera, m. */
 const side = 14;
@@ -125,7 +128,8 @@ export function rainfall(
 		base: { value: 0 },
 		slant,
 		middle,
-		speed: { value: 1 },
+		/** Speed, m/s, width, m, and way fallen so far, m. */
+		sizes: { value: Array.from({ length: sizes }, () => new T.Vector3()) },
 		rate: { value: 0 },
 		roofs: { value: roofs.texture },
 		path: {
@@ -133,16 +137,19 @@ export function rainfall(
 		},
 		pixels: { value: 1 },
 	};
+	let now = 0;
 	const quad = new T.PlaneGeometry(1, 1);
 	const seeds = new T.InstancedBufferAttribute(
 		Float32Array.from({ length: splashes * 4 }, rand),
 		4,
 	);
 	const fall = /* glsl */ `attribute vec4 drop;${slanted}
-uniform float time,level,base,speed,rate,pixels;uniform sampler2D roofs;
+uniform float level,base,rate,pixels;uniform vec3 sizes[${sizes}];uniform sampler2D roofs;
+float speed;
 // Height of this drop, its surface, and where it crosses height zero.
 void follow(out float y,out float floor_,out vec2 foot,out float near){
-float way=drop.z*${high - low}.+speed*time,turn=floor(way/${high - low}.);
+vec3 size=sizes[int(fract(drop.w*97.)*${sizes}.)];speed=size.x;
+float way=drop.z*${high - low}.+size.z,turn=floor(way/${high - low}.);
 y=base+${high}.-(way-turn*${high - low}.);
 // Each round falls somewhere else.
 vec2 spot=fract(drop.xy+turn*vec2(.754877,.569840));
@@ -183,21 +190,22 @@ vec3 along(vec2 foot,float y){return vec3(foot.x-slant.x*y,y,foot.y-slant.y*y);}
 void main(){
 float y,ground,near;vec2 foot;follow(y,ground,foot,near);
 // The surface cuts the streak.
-// Small drops are slower than the solved one and leave shorter streaks.
-float a=max(mix(y,y+speed/60.*(.45+.65*fract(drop.w*97.)),position.y+.5),ground);
+float width=sizes[int(fract(drop.w*97.)*${sizes}.)].y;
+float a=max(mix(y,y+speed/60.,position.y+.5),ground);
 vec3 p=along(foot,a);float range=distance(p,cameraPosition);
 vec3 way=normalize(vec3(-slant.x,1.,-slant.y));
 vec3 wide=normalize(cross(way,p-cameraPosition));
 float pixel=2.*range/(pixels*projectionMatrix[1][1]);
 // The lens of film.ts, set on the camp, blurs what is nearer or farther.
-float broad=max(.002+.018*abs(1.-range/6.),1.6*pixel);
+float broad=max(width+.018*abs(1.-range/6.),1.6*pixel);
 p+=wide*position.x*broad;
 across_=position.x*2.;along_=position.y+.5;
-fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,.002/broad);
+fade=near*step(ground,y+speed/60.)*smoothstep(.35,1.1,range)*min(1.,width/broad);
 // A wide streak spreads the light of one drop. Some drops catch more sky.
 fade*=.6+1.1*fract(drop.w*571.);
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 if(fade<=0.)gl_Position=vec4(2.);}`,
+		// host input: a streak is brightest at its middle, drawn.
 		"varying float fade,across_,along_;void main(){gl_FragColor=vec4(vec3(.6,.64,.68),.34*fade*max(0.,1.-across_*across_)*max(0.,along_*(1.-along_))*4.);}",
 	);
 	// A splash: the ring with its thin wall, then a few beads.
@@ -231,9 +239,15 @@ if(fade<=0.)gl_Position=vec4(2.);}`,
 		/** One committed tick of rain. */
 		set(mmPerHour: number, windMps: [number, number, number]) {
 			group.visible = mmPerHour > 0;
-			uniforms.rate.value = mmPerHour / 45;
-			const { fallMps, drift, path } = patter({ ...drop, windMps });
-			uniforms.speed.value = fallMps;
+			const [share, ...kinds] = physicalLaw("streaks", mmPerHour, full, sizes);
+			uniforms.rate.value = share;
+			const { drift, path } = patter({ ...drop, windMps });
+			const seconds = uniforms.time.value - now;
+			now = uniforms.time.value;
+			for (const [i, size] of uniforms.sizes.value.entries()) {
+				const [speed, wide] = kinds.slice(2 * i);
+				size.set(speed, wide, size.z + speed * seconds);
+			}
 			slant.value.set(...drift);
 			for (const [i, row] of path.entries()) uniforms.path.value[i].set(...row);
 		},

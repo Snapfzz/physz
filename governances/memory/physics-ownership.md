@@ -213,9 +213,10 @@ for pages that import `application.js`, and the forest does neither. Of nine sni
 missed eight.
 
 The owner then chose that laws which only draw belong in Rust too. `lawsInPage` now looks for the shape
-of a law: decay, an arc, a beat in time, roots. `waiting` in that file lists the pages that still hold laws.
-Take a page off the list in the change that moves its laws, and never add one. A shader may evaluate
-`exp(-rate * path)` for a pixel if Rust gave the rate.
+of a law: decay, an arc, a beat in time, roots, in every page. A page gets its numbers by name from `law` in
+`packages/core/src/laws.rs`. Add a name there with a row in `benchmarks/fixtures/laws-v1.txt` instead of a
+number in a page. A shader may evaluate `exp(-rate * path)` for a pixel if Rust gave the rate. A drawn shape,
+such as a fold or a burnt patch, keeps its numbers under a `host input` note that says so.
 
 Thresholds in `smoothstep` still pass. Read those by eye.
 

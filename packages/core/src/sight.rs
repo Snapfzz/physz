@@ -23,6 +23,44 @@ pub fn sun_colour(up: f64) -> [f64; 3] {
     [0., 0.045, 0.12].map(|takes| exp(-takes * longer))
 }
 
+/// Refractive index of water.
+const WATER: f64 = 1.333;
+/// Light in a clear mountain lake: taken out per metre as red, green and blue, the
+/// colour that deep water sends back, the share of that under a closed deck, the way
+/// down against the depth, what a flat surface mirrors straight down, how far a slope
+/// bends a ray against its depth, and how fast the bright lines under waves fade (1/m).
+/// Colour, share and the last are by eye.
+pub fn lake() -> [f64; 11] {
+    let mirrors = ((WATER - 1.) / (WATER + 1.)).powi(2);
+    let bends = 1. - 1. / WATER;
+    [
+        0.95, 0.34, 0.3, 0.016, 0.066, 0.074, 0.32, 1.25, mirrors, bends, 0.8,
+    ]
+}
+/// Sheets of glowing soot as a ray crosses them. For flames of a building, per width of
+/// the flame: light added and taken. For a campfire, per metre: light added and taken.
+/// By eye.
+pub const SOOT: [f64; 4] = [16., 9., 21., 4.];
+/// Steam over wet embers: how fast it thins with height, near and further up (1/m), how
+/// much more there is near, its extinction (1/m), and how fast firelight on smoke fades
+/// with height (1/m). By eye.
+pub const STEAM: [f64; 5] = [2.2, 0.5, 1.6, 2.6, 0.55];
+/// Glow of coals against that of a full fire at a release in watts, then how air stirs
+/// it: share that wavers and turns per second times 2 pi for logs and for embers. By eye.
+pub fn coals(watts: f64) -> [f64; 4] {
+    [(watts / 3200.).min(1.1), 0.2, 5., 3.]
+}
+/// How far tips of a short lawn sway in still air (m) and more per m/s of lean, then
+/// turns per second times 2 pi along and across. By eye.
+pub const LAWN: [f64; 4] = [0.012, 0.02, 2.3, 1.9];
+/// Firelight that walls across a lane throw back: share at the fire, and how it falls off
+/// with the square of the distance (1/m2). By eye.
+pub const ECHO: [f64; 2] = [0.004, 0.05];
+/// Life of white water, s: the rim that a stone throws up opens, its lumps and its foam
+/// fade, the swell of the cavity fades, the crest of its jet fades, the raft of foam
+/// fades. Then foam where a hose beat a lake and waves where it beat a puddle. By eye.
+pub const FOAM: [f64; 8] = [0.16, 0.22, 0.3, 0.8, 1.1, 2.4, 0.4, 1. / 3.];
+
 /// Length of the waves that a rain drop sends out, m, after Craeye et al. (1999).
 const RING_M: f64 = std::f64::consts::PI / 100.;
 /// The ring of waves around a drop that landed: waves in a metre times 2 pi, turns in a

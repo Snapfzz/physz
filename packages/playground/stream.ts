@@ -1,11 +1,41 @@
-import { jet } from "@snapfzz/physz/environment.js";
+import { type jet, physicalLaw } from "@snapfzz/physz/environment.js";
 import * as T from "three";
 import type { Incident } from "./brigade.ts";
+import { pattern } from "./world.ts";
 
 // Draws the water of a nozzle: a rope as clear as glass, the white body it tears
 // into, drops, and what a surface throws back. PhysZ solves the arc, where it ends,
 // how much splatters and the flight of the drops. How the body tears is drawn.
 const points = 33;
+/** Paths of the water that a surface throws back, and the points of each. */
+const arcs = 24;
+const beads = 8;
+/** What a stream throws back where it ends, on ground at height 0. */
+export function spatter(
+	{ path, hitMps, normal }: ReturnType<typeof jet>,
+	lake: boolean,
+) {
+	const row = physicalLaw(
+		"spatter",
+		hitMps,
+		pattern.gravityMps2,
+		normal[1],
+		Number(lake),
+		Math.max(0, path[path.length - 1][1]),
+		arcs,
+		beads,
+	);
+	const [sagPerM, reachM, steep, torn, awayM, radiusM] = row;
+	return {
+		sagPerM,
+		reachM,
+		steep,
+		torn,
+		awayM,
+		radiusM,
+		flights: row.slice(6),
+	};
+}
 /** Repeatable numbers from 0 to 1. */
 export function random(seed: number) {
 	let s = seed * 2654435761;
@@ -94,7 +124,7 @@ float a=cover*flow*smoothstep(.25,1.9,m+1.1*(cave-.5));
 result=vec4(light*a,a);}`;
 
 const burst = `
-uniform vec3 hit,face,run;uniform float share,high_,loose;uniform vec3 stain;
+uniform vec3 hit,face,run;uniform float share,high_,loose,sag,far_;uniform vec3 stain;
 void main(){vec3 o,d;float t0,t1;if(!clip(o,d,t0,t1))discard;
 const int N=34;float dt=(t1-t0)/float(N),t=t0+dt*jitter(),T=1.;vec3 light=vec3(0.);
 vec3 e1=normalize(cross(face,abs(face.y)>.7?vec3(1.,0.,0.):vec3(0.,1.,0.))),e2=cross(face,e1);
@@ -103,9 +133,10 @@ vec2 g=vec2(dot(p,e1),dot(p,e2));float R=length(g)+1e-3;vec2 way=g/R;
 // A slanting stream throws most of its water onwards.
 vec3 onward=normalize(run);float ahead=dot(way,vec2(dot(onward,e1),dot(onward,e2)));float Q=R*(1.-.55*ahead);
 // Sheets of drops race outwards, low over the surface, and sag on their way.
-g.y+=.16*R*R*(1.-abs(face.y))*(e2.y>0.?1.:-1.);
+g.y+=sag*R*R*(1.-abs(face.y))*(e2.y>0.?1.:-1.);
 float slant=y/(.1+high_*R),rush=time*3.1;
-float near=exp(-slant*slant)*exp(-Q/.42)*smoothstep(1.4,.8,length(p))*smoothstep(-.04,.02,y),heart=exp(-dot(p,p)/.022)*1.4;
+// host input: the drawn thickness of the sheet. Its reach is solved.
+float near=exp(-slant*slant)*exp(-Q/far_)*smoothstep(1.4,.8,length(p))*smoothstep(-.04,.02,y),heart=exp(-dot(p,p)/.022)*1.4;
 if(near+heart<.012)continue;
 float ray=puff(vec3(way*.6+.5+.13*rush,R*.7-rush*.55)),clot=puff(vec3(g*1.7-way*rush*.62,y*1.6-rush*(.62*loose-.2))),fine=puff(vec3(g*5.5-way*rush*1.7,mix(y*5.5,y*2.-rush*1.9,loose))),grit=puff(vec3(g*13.-way*rush*3.1,mix(y*13.,y*5.-rush*3.3,loose)));
 float n=.26*ray+.34*clot+.24*fine+.16*grit;
@@ -149,6 +180,14 @@ export function stream(
 		high_: { value: 0.4 },
 		// 1 where the water flies up in separate jets, off the ground and the lake.
 		loose: { value: 0 },
+		/** How the sheet over the surface falls, 1/m, and how far it goes, m. */
+		sag: { value: 0.16 },
+		far_: { value: 0.42 },
+		/** The solved paths and their seconds. */
+		arcs: {
+			value: Array.from({ length: arcs * beads }, () => new T.Vector3()),
+		},
+		lasts: { value: new Array<number>(arcs).fill(1) },
 		stain: { value: new T.Color(1, 1, 1) },
 		bore: { value: 0.02 },
 		glow: { value: 0 },
@@ -330,78 +369,46 @@ vec4 p=viewMatrix*vec4(on(s)+off,1.),q=viewMatrix*vec4(on(min(1.,s+.011/air))+of
 float size=.0012+.0065*pow(seed.y,5.);bright=.7+1.1*fract(seed.w*29.);
 smear(p,q,size,flow*.8*smoothstep(1.2,5.,m)*smoothstep(1.,.98,s));}`,
 	);
-	// Water thrown back where the stream hits. PhysZ solves the arcs of thin, slow
-	// jets once: x to the side, y up, z back towards the nozzle.
-	const beads = 8;
-	const flight = (
-		pumpPa: number,
-		targetM: [number, number, number],
-		groundM: number,
-	) =>
-		jet({
-			pumpPa,
-			hoseM: 1,
-			hoseBoreM: 0.03,
-			nozzleBoreM: 0.0045,
-			nozzleM: [0, 0, 0],
-			targetM,
-			windMps: [0, 0, 0],
-			groundM,
-			points: beads,
-			tankKg: 1,
-			tankSizeKg: 1,
-			supplyKgPerS: 0,
-			open: true,
-			seconds: 1,
-			liftRad: 0,
-		});
-	const arcs = 24;
-	const thrown = Array.from({ length: arcs }, (_, i) => {
-		const turn = i * 2.4;
-		return flight(
-			3000 + 22000 * some() ** 2,
-			[Math.cos(turn), Math.sin(turn), 0.25 + 0.9 * some()],
-			-2.4,
-		);
-	});
-	const table = (made: ReturnType<typeof flight>[]) => ({
-		value: made.flatMap(({ path }) => path.map((p) => new T.Vector3(...p))),
-	});
+	// Water thrown back where the stream hits.
 	const scattered = flying(
-		3600,
-		{
-			arcs: table(thrown),
-			lasts: { value: thrown.map(({ airborneS }) => airborneS) },
-		},
+		5000,
+		{},
 		`uniform float lasts[${arcs}];uniform vec3 arcs[${arcs * beads}],ends[16],face;
 vec3 fly(int arc,float old){float k=clamp(old,0.,.9999)*${beads - 1}.;int i=arc*${beads}+int(k);return mix(arcs[i],arcs[i+1],fract(k));}
 void main(){at=uv;
-int arc=int(seed.z*${arcs}.);float life=lasts[arc],old=fract(seed.x+time/life);
-vec3 from=ends[int(min(15.,old*life*30.))];
-// Off a wall they fly away from it. Off the ground they fly to all sides, and up.
-float turn=face.y>.5?6.2832*seed.w:atan(face.x,face.z)+1.6*(seed.w-.5);
+// A drop with a share of the speed flies the same path, smaller and sooner. A new one
+// leaves every 1.4 s, however long it flies.
+int arc=int(seed.z*${arcs}.);float slower=.7+.3*seed.y,life=lasts[arc]*slower,age=1.4*fract(seed.x+time/1.4),old=age/life;
+vec3 from=ends[int(min(15.,age*30.))];
+// Off a wall they fly away from it. Off the ground they fly to all sides.
+float turn=face.y>.5?6.2832*seed.w:atan(face.x,face.z)+.7*(seed.w-.5);
 mat3 stand=mat3(cos(turn),0.,-sin(turn),0.,1.,0.,sin(turn),0.,cos(turn));
-vec3 a=fly(arc,old),b=fly(arc,min(1.,old+.012/life));float scale=.25+.75*seed.y*seed.y;
-if(face.y>.5){a.y+=1.1*length(a.xz);b.y+=1.1*length(b.xz);}
+vec3 a=fly(arc,old),b=fly(arc,min(1.,old+.012/life));float scale=slower*slower;
 vec3 stray=(fract(seed.yzw*vec3(17.,29.,41.))-.5)*.35*old;
 vec4 p=viewMatrix*vec4(from+stand*a*scale+stray,1.),q=viewMatrix*vec4(from+stand*b*scale+stray,1.);
 float size=.0016+.0085*pow(fract(seed.y*13.),4.);bright=.7+1.1*fract(seed.z*77.);
-smear(p,q,size,flow*share*smoothstep(1.,.75,old)*smoothstep(0.,.03,old));}`,
+smear(p,q,size,step(old,1.)*flow*share*smoothstep(1.,.85,old)*smoothstep(0.,.03,old));}`,
 	);
 	// Threads that leave the edge of the lower roof.
-	const fall = flight(300, [0, -1, 0.02], -edge.at[0]);
+	const [fallS, ...fallenM] = physicalLaw(
+		"drips",
+		4,
+		edge.at[0],
+		pattern.gravityMps2,
+		beads,
+	);
 	const dripping = flying(
 		900,
-		{ fallen: table([fall]), lasts: { value: fall.airborneS } },
-		`uniform float lasts,drips[${edge.columns}];uniform vec3 fallen[${beads}];
-vec3 drop(float old){float k=clamp(old,0.,.9999)*${beads - 1}.;int i=int(k);return mix(fallen[i],fallen[i+1],fract(k));}
+		{ fallenM: { value: fallenM }, fallS: { value: fallS } },
+		`uniform float fallS,drips[${edge.columns}],fallenM[${beads}];
+vec3 drop(float old){float k=clamp(old,0.,.9999)*${beads - 1}.;int i=int(k);return vec3(0.,-mix(fallenM[i],fallenM[i+1],fract(k)),0.);}
 void main(){at=uv;
 // Water leaves the shakes at the same few places.
-float place=(floor(seed.x*70.)+.5+.25*(seed.z-.5))/70.,old=fract(seed.y+time/lasts);
+float place=(floor(seed.x*70.)+.5+.25*(seed.z-.5))/70.,old=fract(seed.y+time/fallS);
 float much=drips[int(place*${edge.columns}.)];
 vec3 from=vec3((2.*place-1.)*${edge.half.toFixed(2)},${edge.at[0].toFixed(2)},${edge.at[1].toFixed(2)});
 vec3 stray=(seed.zwx-.5)*vec3(.02,0.,.05);
-vec4 p=viewMatrix*vec4(from+drop(old)+stray,1.),q=viewMatrix*vec4(from+drop(min(1.,old+.014/lasts))+stray,1.);
+vec4 p=viewMatrix*vec4(from+drop(old)+stray,1.),q=viewMatrix*vec4(from+drop(min(1.,old+.014/fallS))+stray,1.);
 bright=.8+.6*seed.w;smear(p,q,.0022+.002*seed.w,step(fract(seed.w*91.),much*60.)*.85);}`,
 	);
 	const scene = new T.Scene();
@@ -438,7 +445,10 @@ bright=.8+.6*seed.w;smear(p,q,.0022+.002*seed.w,step(fract(seed.w*91.),much*60.)
 				// The arc is solved from the nozzle and drawn from the one in view.
 				v.set(...p).addScaledVector(off, 1 - i / (points - 1));
 				// The picture is drawn more often than the arc is solved.
-				path.value[i].lerp(v, seconds ? 1 - Math.exp(-seconds * 25) : 1);
+				path.value[i].lerp(
+					v,
+					seconds ? T.MathUtils.damp(0, 1, 25, seconds) : 1,
+				);
 			});
 			const [first, last] = [path.value[0], path.value[points - 1]];
 			water.air.value = Math.max(0.05, stream.airborneS);
@@ -469,11 +479,22 @@ bright=.8+.6*seed.w;smear(p,q,.0022+.002*seed.w,step(fract(seed.w*91.),much*60.)
 			}
 			hit.value.copy(last);
 			face.value.set(...stream.normal);
-			const lake = kind === "lake";
-			// Water leaves a floor in separate jets and a wall in one flat sheet.
-			const up = stream.normal[1];
-			water.high_.value = lake ? 1.5 : up > 0.8 ? 0.75 : 0.42;
-			water.loose.value = up > 0.8 ? 1 : up > 0.3 ? 0.5 : 0;
+			if (live) {
+				const back = spatter(stream, kind === "lake");
+				water.high_.value = back.steep;
+				water.loose.value = back.torn;
+				water.sag.value = back.sagPerM;
+				water.far_.value = back.reachM;
+				for (let i = 0; i < arcs; i++) {
+					const at = i * (1 + 3 * beads);
+					water.lasts.value[i] = back.flights[at];
+					for (let k = 0; k < beads; k++)
+						water.arcs.value[i * beads + k].fromArray(
+							back.flights,
+							at + 1 + 3 * k,
+						);
+				}
+			}
 			// host input: colour that wet soil gives the drops it throws up.
 			water.stain.value.set(kind === "ground" ? 0xe2cdb8 : 0xffffff);
 			share.value += (stream.splatterShare - share.value) * (seconds ? 0.3 : 1);

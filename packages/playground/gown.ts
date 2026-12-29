@@ -37,6 +37,7 @@ export function gown(
 		const turn = Math.atan2(x, z);
 		return (
 			top.y -
+			// host input: the cut of the neckline.
 			0.026 * Math.exp(-((turn / 0.32) ** 2)) -
 			0.055 * Math.sin(turn / 2) ** 4
 		);

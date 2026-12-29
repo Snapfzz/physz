@@ -340,3 +340,12 @@ the grass over. Give each file sent for review its own name.
 - Frame time in the software renderer says nothing about a graphics card. The CPU part can be measured:
   replace `device.queue.submit` with an empty function after two frames and time `paint`. On the test
   machine it took 10 ms, against 6 to 7 ms with WebGL, and the largest part is the page reading the ground.
+
+## 2026-12-29 · Leaves that rain moves
+
+- To let minutes of rain pass in a test without a GPU, make the draw calls of WebGL (`drawElements` and its
+  kin) or `GPUQueue.submit` do nothing for a while. A paint of the forest then takes 20 ms instead of seconds,
+  and the page still passes its own time.
+- Scans merge a plant into one mesh. Pieces that share no vertex place can be told apart when the page opens,
+  so a leaf can move without baking the scan anew (`bladed` in `leaves.ts`).
+- WebGPU gives a mesh eight vertex buffers, and the bushes now use all eight. Put the next number into a texture.

@@ -1,4 +1,4 @@
-import { Forest, initSync } from "./forestbridge.js";
+import { Forest, initSync, Leaves } from "./forestbridge.js";
 import { bytes } from "./forestbytes.js";
 
 initSync({
@@ -8,3 +8,5 @@ initSync({
 });
 /** A forest from a description. See governances/docs/UNIVERSE.md. */
 export { Forest };
+/** Leaves that the rain of a forest strikes. Only a picture needs them. */
+export { Leaves };

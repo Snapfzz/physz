@@ -19,9 +19,10 @@ import {
 	turf,
 	youngPines,
 } from "./flora.ts";
+import { foliage, leafAttributes, leafGlsl } from "./leaves.ts";
 import { mists } from "./mist.ts";
 import { file, model } from "./models.ts";
-import { roof } from "./rain.ts";
+import { leafy, roof } from "./rain.ts";
 import * as scan from "./scans.ts";
 import { random } from "./stream.ts";
 import {
@@ -690,6 +691,16 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		celandine: 0.4,
 		dandelion: 0.7,
 	};
+	/** Bend and twist of each leaf of the bushes near the camera. */
+	const shaken = {
+		value: new T.DataTexture(
+			new Float32Array(4),
+			1,
+			1,
+			T.RGBAFormat,
+			T.FloatType,
+		),
+	};
 	const skin = (material: T.Material, name: string, green = 0) => {
 		let made = skins.get(material);
 		if (!made) {
@@ -700,8 +711,9 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			if (soft)
 				blown(
 					made,
-					wind.uniforms,
-					`transformed+=inside(instanceMatrix,leans(instanceMatrix[3].xz,max(0.,position.y)*length(instanceMatrix[1].xyz),${soft.toFixed(2)}));`,
+					name === "bush" ? { ...wind.uniforms, shaken } : wind.uniforms,
+					`${name === "bush" ? leafGlsl : ""}transformed+=inside(instanceMatrix,leans(instanceMatrix[3].xz,max(0.,position.y)*length(instanceMatrix[1].xyz),${soft.toFixed(2)}));`,
+					name === "bush" ? leafAttributes : "",
 				);
 		}
 		return made;
@@ -716,8 +728,9 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		geometry: T.BufferGeometry,
 		material: T.Material,
 		most?: number,
+		layer?: number,
 	) => {
-		const made = crowd(scene, geometry, material, 14, most);
+		const made = crowd(scene, geometry, material, 14, most, layer);
 		crowds.push(made);
 		return made;
 	};
@@ -983,12 +996,14 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 					);
 					return {
 						reach: Math.max(max.x - min.x, max.z - min.z),
+						geometry: part.geometry,
 						size: max.clone().sub(min),
 						set: (loose ? stray : herd)(
 							part.geometry,
 							skin(material as T.Material, name, plants[name] ? 0 : 0.7),
 							// Small herbs are lost in the grass before large ferns are.
 							name in plants && name !== "fern" ? 110 : undefined,
+							name === "bush" ? leafy : undefined,
 						),
 					};
 				}),
@@ -1466,6 +1481,13 @@ float wet(vec2 p){return smoothly(live,p).x-smoothly(still,p).x;}
 float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mottles(p*1.3)-.5)+.03*(mottles(p*6.1)-.5))+plain(p.y);}`,
 		uniforms,
 	);
+	const leaves = foliage(
+		props.bush!,
+		shaken,
+		JSON.parse(forest.about()).space.seed,
+	);
+	/** The forest that the leaves read. */
+	let here = forest;
 	const { jets, circles } = spikes(uniforms, heightGlsl);
 	const pooled = new T.Scene().add(circles);
 	scene.add(drops.group, jets);
@@ -1662,6 +1684,7 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 		/** Take what the forest publishes at this tick, which may be again after an act.
 		 * Water falls into a `hole` before it leaps. */
 		take(forest: Forest, dug = false, hole = dug) {
+			here = forest;
 			lain = lies;
 			if (dug || forest.read("time")! >= aired) {
 				shine(forest, dug ? 1 : 0.25);
@@ -1847,17 +1870,19 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 			// Waves pass in a tick. The camera and the mirror follow the mean of a second.
 			const { value: clock } = uniforms.time;
 			const soon = Math.min(1, Math.max(0, clock - seenAt));
+			const walked = camera.position.distanceTo(sorted) > 0.3;
+			const passed = Math.max(0, clock - seenAt);
 			seenAt = clock;
 			for (let r = 0; r < rows; r++) risen[r]! += (tops[r]! - risen[r]!) * soon;
 			// Shadows cost as much as the rest of the picture, so what moves gets
 			// new ones five times a second.
 			due ||= moved || drifts || grown !== stood;
 			if (due && Math.abs(clock - drawnAt) > 0.2) key.shadow.needsUpdate = true;
-			const walked = camera.position.distanceTo(sorted) > 0.3;
 			if (walked) sorted.copy(camera.position);
 			for (const { set } of kinds) if (walked || moved) set.look(sorted);
 			if (walked || drifts) for (const set of strays) set.look(sorted);
 			if (walked) for (const set of crowds) set.look(sorted);
+			drops.strike(leaves.look(here, camera.position, passed, walked));
 			if (camera.position.distanceTo(ranked) > 6) {
 				ranked.copy(camera.position);
 				for (const { pictures } of sheets) pictures.sort(ranked);

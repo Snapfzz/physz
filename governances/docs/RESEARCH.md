@@ -4223,3 +4223,51 @@ the valley, dry and in rain, were laid beside the old ones on a software rendere
 shaders of the Godot and Unity yards keep their own copy of the light that water takes.
 
 **Verdict.** Experimental, for pictures only.
+
+## 2026-12-29 · F116 · Leaves that rain strikes
+
+Question: how far does rain move a leaf, for how long, and does heavier rain keep it lower?
+Searched on 2026-12-29 for drops on leaves and cantilevers, frequencies and damping of leaves, and water
+held on leaves. The numbers below were worked out from the sources before the code was written. The checks
+of the code were written with it, so [RB-003](../runbooks/RB-003-scientific-review.md) asks for more.
+
+**Chosen.** [leaf.rs](../../packages/core/src/leaf.rs) holds the law of one leaf and
+[leaves.rs](../../packages/replay/src/forest/leaves.rs) finds which drop meets which leaf.
+
+| Law | Built as | Source |
+|---|---|---|
+| Bend and twist | Two damped springs. A cantilever of EI 8 µN m², a leaf of 7 cm, 460 mg and 40 cm², e-fold in 0.7 s, twist 1.75 times as fast | [Bhosale, Esmaili, Bhar and Jung 2020](https://doi.org/10.1088/1748-3190/ab68a8), read in full. Katsura leaves. They saw 0.5 to 1 s and 1.5 to 2 times |
+| Blow of a drop | All of its momentum, with its lever about the foot and about the midrib | Same paper. It says that wet leaves take more than its water-repellent ones. That they take all is an assumption |
+| Other sizes | Tissue as thick as that of the measured leaf, so the pace falls with the square of the length | Assumption |
+| Water that stays | 0.1 mm at 20 mm/h, 0.066 mm more for each e-fold of the rain, at least 0.05 mm. The rest drains with a lag of 3 s | Keim, Skaugset and Weiler 2006, abstract only: 0.05 to 1.1 mm, and about 0.2 mm more at 420 than at 20 mm/h. The 0.1 mm and the lag are choices |
+| Drying | 0.14 mm/h | [Link, Unsworth and Marks 2004](https://research.fs.usda.gov/download/treesearch/24791.pdf), for a whole canopy |
+| Which drop meets which leaf | Drops land by chance at the rate and widths of Marshall and Palmer over 1 mm, along the wind, and strike the first leaf in their way. Drips of 5 mm fall under crowns | Same laws as the rain that is drawn |
+
+A second measurement disagrees on damping: pepper leaves lose
+[11 to 15% of critical](https://www.mdpi.com/2311-7524/12/12/1484), against 6% here.
+
+**Checks.** `cargo test -p physz-core --lib leaf` and `cargo test --release -p physz-replay --test leaves`.
+
+| Case | Result |
+|---|---|
+| The paper's drop, 25 mg at 1.4 m/s, on its leaf | Tip moves 4.7 mm, 0.07 of the length, where the paper saw 0.01 to 0.1. The blade gets 1.3 µJ, where the paper saw up to 2.5 |
+| Sag from water alone on that leaf when level, at 5, 25 and 100 mm/h | 8°, 18° and 30° |
+| Mean bend of an open leaf of 7 cm in the forest at the same rates, with its spread | 6° ± 3°, 19° ± 5°, 36° ± 10° |
+| A leaf right under another in straight rain | Gets no drop |
+| Load spread along the blade against a beam, while small | Within 5% |
+| The same forest with and without leaves | Same save, bit for bit |
+
+Rain pushes with 0.05 Pa at 25 mm/h, a few hundredths of the weight of the water that stays. So the sag
+comes mostly from held water, and the trembling from single drops.
+
+**Cost.** WASM in Node on a cloud machine, eight bushes of 340 leaves at 2.2 times the scan, 60 pictures a second.
+Half of the pictures took less than 0.03 ms without rain, 0.17 ms at 25 mm/h and 0.31 ms at 100 mm/h, and 95% less than
+0.05, 0.19 and 0.35 ms. This leaves out the page that copies the bends to the GPU. No graphics card was tried.
+
+**Limits.** Only the leaves of the round-leaved bush move, on the 8 nearest within 9 m. Others of its kind
+within the range of full detail move alike. A leaf does not hand its water to the one under it, so sheltered
+leaves stay too dry. Twigs do not give way: by our estimate a blow moves them 1 to 2 mm. The spring is linear
+and was measured to a tenth of the length only. Drops under 1 mm are left out. The leaves are not in a save
+and not in the C interface. No film of a wet leaf in rain was compared.
+
+**Verdict.** Experimental, for pictures only.

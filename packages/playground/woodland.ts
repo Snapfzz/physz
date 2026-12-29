@@ -5,7 +5,7 @@ import { Water } from "three/addons/objects/Water.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { boughs, type Species, type Tree } from "./boughs.ts";
-import { bursts } from "./burst.ts";
+import { arcGlsl, bursts } from "./burst.ts";
 import { downpour } from "./downpour.ts";
 import {
 	broadleaves,
@@ -19,7 +19,7 @@ import {
 	turf,
 	youngPines,
 } from "./flora.ts";
-import { DIMS, mists } from "./mist.ts";
+import { mists } from "./mist.ts";
 import { file, model } from "./models.ts";
 import { roof } from "./rain.ts";
 import * as scan from "./scans.ts";
@@ -61,6 +61,10 @@ const rain = {
 const POOL_M = 5;
 const streamGlsl = /* glsl */ `
 uniform sampler2D waves,rings,near_;uniform float rain;uniform vec2 pool;
+/** What water does to light, from Rust. Takes are per metre, those of soil per kg/m³. */
+uniform vec3 waterTakes,waterColour,soilTakes,soilColour;uniform float soilHalf,sunPath,mirrors,bends_,wetKeeps;
+/** Speeds at which ripples begin and are full, m/s. */
+uniform vec2 ripples_;
 /** Soil in the water, kg/m³. */
 float silt;
 // Each layer lies at its own angle and starts elsewhere on every beat, so the
@@ -82,33 +86,39 @@ for(int k=0;k<2;k++){float c=k==0?a:b,part=k==0?1.-w:w;
 vec2 q=p-v*(fract(c)-.5)*2.4+fract(floor(c)*vec2(.754,.569)+float(k)*.31)*${rain.tile.toFixed(1)};
 sum+=part*(texture2D(rings,q/${rain.tile.toFixed(1)}).xy+texture2D(rings,r*q/${(rain.tile * 1.17).toFixed(3)}+.4).xy*r);}
 return met+(1.-here)*sum/sqrt(w*w+(1.-w)*(1.-w));}
-// Slope of the surface and share of foam.
-vec3 stream(vec2 p,vec2 v,float stir){
-float speed=length(v),haste=smoothstep(.1,1.5,speed);
+// Slope of the surface.
+vec2 stream(vec2 p,vec2 v,float stir){
+float haste=smoothstep(ripples_.x,ripples_.y,length(v));
 // Smooth tongues lie between rough patches. Both stay where the bed makes them.
 float calm=smoothstep(-.5,.7,texture2D(waves,mat2(.8,.6,-.6,.8)*p/19.).z+.6*stir);
 vec2 s=(carried(p,v,3.7,1.9)*(.012+.09*haste)+carried(p,v,1.3,1.1)*(.01+.12*haste)*mix(.35,1.,calm)
 +carried(p,v*.9,.47,.6)*(.006+.12*haste+.1*stir*haste)*calm
 // Waves that stand still over the stones below them.
 +texture2D(waves,mat2(.6,-.8,.8,.6)*p/2.9).xy*mat2(.6,-.8,.8,.6)*.1*haste);
-// Foam only where the water breaks.
-float broken=.7*stir*smoothstep(.3,1.1,speed)+.6*smoothstep(1.3,2.4,speed);
+return s+pelted(p,v);}
+// Share of foam where the water breaks this far.
+float foamed(vec2 p,vec2 v,float broken){
+if(broken<.02)return 0.;
 float froth=.6*drift(p,v,1.7,1.3).z+.5*drift(p,v,.6,.7).z;
-float foam=broken<.02?0.:smoothstep(2.1-1.6*broken,3.9-1.6*broken,froth);
-return vec3(s+pelted(p,v),foam);}
+return smoothstep(2.1-1.6*broken,3.9-1.6*broken,froth);}
 // Light under a stream that runs off leaf litter: tannin takes the blue first.
 vec3 steep(vec3 c,float depth,vec3 w,float sun){
 if(depth<=0.)return c;
-float path=depth*(1.2+1./max(.4,normalize(cameraPosition-w).y));
+float path=depth*(sunPath+1./max(.4,normalize(cameraPosition-w).y));
 // Soil hides the bed and throws brown light back.
-vec3 t=exp(-path*(vec3(.52,.78,1.15)+silt*vec3(20.,27.,37.)));
-return c*t+mix(vec3(.022,.016,.008),vec3(.2,.165,.115),silt/(silt+.04))*(.35+.65*sun)*(1.-t);}
+vec3 t=exp(-path*(waterTakes+silt*soilTakes));
+return c*t+mix(waterColour,soilColour,silt/(silt+soilHalf))*(.35+.65*sun)*(1.-t);}
 `;
 
-/** A sheet of rings that repeats. Every drop starts a short train of waves near
- * 3 cm, the length that Craeye et al. (1999) measured. Its crests move at 0.25 m/s and
- * the train at 0.18 m/s, as gravity and surface tension give. Trains add up. */
-const ringsGlsl = /* glsl */ `
+/** The waves around a drop that landed some seconds ago, at a distance. Rust gives their
+ * length and speed, and how the train widens and fades. */
+const ringWaves = /* glsl */ `
+uniform vec3 ringRuns,ringLasts;
+float ringTrain(float r,float age){return (r-ringRuns.z*age)/(ringLasts.x+ringLasts.y*age);}
+float ringed(float r,float age){float train=ringTrain(r,age);
+return cos(ringRuns.x*r-ringRuns.y*age)*exp(-train*train-age/ringLasts.z)*sqrt(.02/max(r,.02))*smoothstep(0.,.006,r);}`;
+/** A sheet of rings that repeats. Trains add up. */
+const ringsGlsl = /* glsl */ `${ringWaves}
 uniform float time,rain;varying vec2 at;${noiseCode}
 void main(){
 const float side=${(rain.tile / rain.drops).toFixed(3)},count=${rain.drops.toFixed(1)},life=${rain.lifeS.toFixed(1)};
@@ -117,9 +127,8 @@ for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
 vec2 c=own+vec2(i,j),id=mod(c,count);float t=time/life+hash(id+3.7),beat=mod(floor(t),997.);
 if(hash(id+beat*1.31+41.)>rain)continue;
 vec2 d=(p-c-vec2(hash(id+beat*.73),hash(id.yx+beat*.91+17.)))*side;
-float r=max(length(d),1e-4),age=fract(t)*life,wide=.014+.045*age;
-float train=(r-.184*age)/wide,big=.22+1.5*pow(hash(id-beat*.37+7.),4.);
-sum+=d/r*cos(200.*r-50.4*age)*exp(-train*train-age/.5)*big*.42*sqrt(.02/max(r,.02))*smoothstep(0.,.006,r)*smoothstep(.14,.1,r);}
+float r=max(length(d),1e-4),age=fract(t)*life,big=.22+1.5*pow(hash(id-beat*.37+7.),4.);
+sum+=d/r*ringed(r,age)*big*.54*smoothstep(.14,.1,r);}
 gl_FragColor=vec4(sum,0.,1.);}`;
 
 export async function gather(renderer: T.WebGLRenderer) {
@@ -210,9 +219,19 @@ export function woodland(
 	scene: T.Scene,
 	forest: Forest,
 ) {
-	const { cells, cellM } = JSON.parse(forest.about()).space as {
-		cells: [number, number];
-		cellM: number;
+	const {
+		space: { cells, cellM },
+		sight: { water: water_, ring, arc, throws, thrownM },
+	} = JSON.parse(forest.about()) as {
+		space: { cells: [number, number]; cellM: number };
+		/** What light and small water do. PhysZ gives it, nothing here changes it. */
+		sight: {
+			water: Record<string, number | number[]>;
+			ring: Record<string, number>;
+			arc: number[];
+			throws: [number, number, number, number][];
+			thrownM: { fine: number; coarse: number[]; puff: number[] };
+		};
 	};
 	const [columns, rows] = cells;
 	const n = columns * rows;
@@ -320,14 +339,14 @@ export function woodland(
 	let live = map(),
 		older = map();
 	const stir = new Float32Array(n);
-	/** Bubbles in the water of each cell, 0 to 255. */
-	const white = new Uint8Array(n);
+	/** Bubbles in the water of each cell, and how far its surface breaks. */
+	const white = new Uint8Array(2 * n);
 	const froth = () => {
 		const made = new T.DataTexture(
-			new Uint8Array(n),
+			new Uint8Array(2 * n),
 			columns,
 			rows,
-			T.RedFormat,
+			T.RGFormat,
 		);
 		made.minFilter = made.magFilter = T.LinearFilter;
 		made.unpackAlignment = 1;
@@ -342,7 +361,7 @@ export function woodland(
 			depthBuffer: false,
 		});
 	const waters = mixed(T.HalfFloatType, T.RGBAFormat),
-		foams = mixed(T.UnsignedByteType, T.RedFormat);
+		foams = mixed(T.UnsignedByteType, T.RGFormat);
 	const mixer = new FullScreenQuad(
 		new T.ShaderMaterial({
 			uniforms: {
@@ -398,10 +417,28 @@ export function woodland(
 		rings: { value: sheet.texture },
 		near_: { value: swell.texture },
 		pool: { value: new T.Vector2() },
+		waterTakes: { value: water_.takesPerM },
+		waterColour: { value: water_.colour },
+		soilTakes: { value: water_.soilTakesM2Kg },
+		soilColour: { value: water_.soilColour },
+		soilHalf: { value: water_.soilHalfKgM3 },
+		sunPath: { value: water_.sunPath },
+		mirrors: { value: water_.mirrors },
+		bends_: { value: water_.bends },
+		wetKeeps: { value: water_.wetKeeps },
+		ripples_: { value: water_.ripplesMps },
+		ringRuns: { value: [ring.wavesPerM, ring.turnsPerS, ring.trainMps] },
+		ringLasts: { value: [ring.wideM, ring.widensMps, ring.fadesS] },
+		arc: { value: arc },
 	};
 	const pond = new FullScreenQuad(
 		new T.ShaderMaterial({
-			uniforms: { time: uniforms.time, rain: uniforms.rain },
+			uniforms: {
+				time: uniforms.time,
+				rain: uniforms.rain,
+				ringRuns: uniforms.ringRuns,
+				ringLasts: uniforms.ringLasts,
+			},
 			vertexShader:
 				"varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}",
 			fragmentShader: ringsGlsl,
@@ -444,43 +481,31 @@ float plain(float z){return slant.x+slant.y*z;}`;
 		dome = 1,
 		/** The same above the mist. */
 		aloft = [1, 1];
+	/** Beam and light of the sky in the photographs that light the scene, W/m². */
+	const noon = [900, 155] as const;
 	const breeze = new T.Vector2(),
 		shone = new T.Vector3(),
 		pale = key.color.clone();
 	/** Follow the hour, the light and the mist of the forest. */
 	const shine = (forest: Forest, soon: number) => {
 		const up = forest.read("sunUp")!;
+		// Shadows as long as the forest have no map to stand in.
 		if (up > 0.02)
 			sun
 				.set(forest.read("sunEast")!, up, forest.read("sunSouth")!)
 				.normalize();
-		// Shadows as long as the forest have no map to stand in.
-		const [flat, sky] = [forest.read("sunlight")!, forest.read("skylight")!];
-		const low = Math.max(up, 0.1);
-		aloft = [flat / low / 900, (sky + 0.1 * flat) / 155];
-		// Mist turns the beam into light from everywhere and sends some back up.
-		const mean = forest.read("mist")! / (cells[0] * cellM) ** 2;
-		const straight = Math.exp((-DIMS * mean) / low);
-		const passes = 1 / (1 + 20 * mean);
-		beam = aloft[0] * straight;
-		dome = (sky * passes + flat * (0.1 + Math.max(0, passes - straight))) / 155;
-		// Low light has lost its blue on the way through the air.
-		const long = 1 / Math.max(up, 0.06) - 1.25;
-		key.color
-			.copy(pale)
-			.multiply(
-				new T.Color(
-					1,
-					Math.exp(-0.045 * Math.max(0, long)),
-					Math.exp(-0.12 * Math.max(0, long)),
-				),
-			);
+		const [over, under, sky, below, ...tint] = forest.field("light")!;
+		aloft = [over! / noon[0], sky! / noon[1]];
+		beam = under! / noon[0];
+		dome = below! / noon[1];
+		key.color.copy(pale).multiply(new T.Color(...tint));
+		breeze.set(forest.read("breezeEast")!, forest.read("breezeSouth")!);
 		if (shone.distanceTo(sun) > 0.004) {
 			shone.copy(sun);
 			face();
 			key.shadow.needsUpdate = true;
 		}
-		mist.take(forest, bed, soon, breeze);
+		mist.take(forest, bed, soon);
 	};
 
 	// Ground
@@ -531,7 +556,7 @@ brim=smoothly(live,here).x+plain(here.y);shore=smoothly(still,here).y;`,
 varying vec3 at,upward;varying float brim,shore;uniform float sunlit;
 uniform sampler2D litterC,litterD,mossC,mossD,pebblesC,pebblesD,dirtC,dirtD;
 ${noiseCode}${heightGlsl}${streamGlsl}
-vec3 landD;float damp,depth;vec3 film;
+vec3 landD;float damp,depth;vec2 film;
 void take(sampler2D C,sampler2D D,vec2 p,float w,inout vec3 c,inout vec3 d,inout float sum){
 if(w<.01)return;
 mat2 r=mat2(.8,.6,-.6,.8);vec2 q=r*p*.83+.37;float k=smoothstep(.42,.58,mottles(p*1.3));
@@ -543,13 +568,14 @@ w=pow(w*(.35+min(1.,2.2*dot(one,vec3(.33)))),3.);c+=w*one;d+=w*e;sum+=w;}`,
 					"map_fragment",
 					`vec4 run=smoothly(live,at.xz),land=smoothly(still,at.xz);
 silt=max(0.,run.w);depth=brim-at.y;
-film=vec3(0.);vec2 p=at.xz;
+film=vec2(0.);vec2 p=at.xz;
 if(depth>0.){film=stream(at.xz,run.yz,max(0.,land.z));
 // The surface bends the view of the bed.
-p+=film.xy*min(depth,.8)*.3;}
+p+=film*min(depth,.8)*bends_;}
 float wander=mottles(p*.9+3.),fine=mottles(p*5.+8.);
 float stony=smoothstep(.5,.16,shore+.5*(wander-.5)+.2*(fine-.5));
 float steepness=1.-normalize(upward).y,raw=smoothstep(.15,.7,-land.z+.3*(fine-.5));stony*=1.-raw;
+// host input: where moss is drawn along the water.
 float mossy=(1.-stony)*smoothstep(.5,.62,.55*mottles(p*.33+11.)+.3*wander+.15*fine+.22*exp(-shore*shore/3.)-.5*steepness)*(1.-raw);
 float bare_=(1.-stony)*(1.-mossy)*max(raw,smoothstep(.12,.32,steepness+.2*(fine-.5)));
 vec3 c=vec3(0.),d=vec3(0.);float total=0.;
@@ -564,8 +590,8 @@ c*=mix(vec3(1.),vec3(.66,.56,.45),stony);
 c*=mix(.72,1.12,mottles(p*.21+5.));
 // Seen from afar, herbs and hummocks too small to draw leave dark gaps.
 c*=mix(1.,mix(.5,1.25,smoothstep(.28,.72,.6*mottles(p*1.7)+.4*fine)),(1.-stony)*smoothstep(9.,35.,length(vViewPosition)));
-damp=max(smoothstep(.62,.97,land.w),smoothstep(.16,.0,at.y-brim-.05*fine));
-c*=mix(1.,.42,damp);
+damp=max(land.w,smoothstep(.16,.0,at.y-brim-.05*fine));
+c*=mix(1.,wetKeeps,damp);
 diffuseColor.rgb=c;`,
 				],
 				[
@@ -580,17 +606,17 @@ normal=normalize((viewMatrix*vec4(up,0.)).xyz);`,
 				[
 					"aomap_fragment",
 					// The hollows between leaves and pebbles see less of the sky.
-					"float hollow=clamp(.45+1.3*dot(diffuseColor.rgb,vec3(.5))/max(.05,mix(1.,.42,damp)),.4,1.);reflectedLight.indirectDiffuse*=hollow;reflectedLight.indirectSpecular*=hollow;",
+					"float hollow=clamp(.45+1.3*dot(diffuseColor.rgb,vec3(.5))/max(.05,mix(1.,wetKeeps,damp)),.4,1.);reflectedLight.indirectDiffuse*=hollow;reflectedLight.indirectSpecular*=hollow;",
 				],
 				[
 					"opaque_fragment",
 					`if(depth>0.){vec2 e=vec2(.05,0.);
-// Each point of the surface bends sunlight by a quarter of its slope. Where the
+// Each point of the surface bends sunlight by a share of its slope. Where the
 // bent rays meet on the bed, it is bright. Shade has no such light to gather, and
 // the width of the sun blurs what the finest waves would draw.
 vec2 v=run.yz;float gather_=(carried(at.xz+e,v,1.9,1.1).x-carried(at.xz-e,v,1.9,1.1).x+carried(at.xz+e.yx,v,1.9,1.1).y-carried(at.xz-e.yx,v,1.9,1.1).y)/(2.*e.x);
 float swell=.04+.12*smoothstep(.1,1.5,length(v));
-outgoingLight+=reflectedLight.directDiffuse*(clamp(.95/max(.3,abs(1.-.25*min(depth,.5)*swell*gather_)),.75,1.9)-1.)*smoothstep(0.,.1,depth);}
+outgoingLight+=reflectedLight.directDiffuse*(clamp(.95/max(.3,abs(1.-bends_*min(depth,.5)*swell*gather_)),.75,1.9)-1.)*smoothstep(0.,.1,depth);}
 outgoingLight=steep(outgoingLight,depth,at,sunlit);
 @`,
 				],
@@ -617,7 +643,7 @@ vec3 lie=inverseTransformDirection(normalize(vNormal),viewMatrix);
 float grown=${green.toFixed(2)}*smoothstep(.35,.8,lie.y+.9*(mottles(at.xz*2.3+at.y)-.5)+.5*(mottles(at.xz*11.)-.5))*smoothstep(-.02,-.25,below);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.062,.016)*(.3+1.2*mottles(at.xz*31.+at.y*17.)),grown);
 float wetness=max(smoothstep(-.14,.0,below+.09*(mottle(at.xz*7.+at.y*5.)-.5)),.75*rain);
-diffuseColor.rgb*=mix(1.,.42,wetness);
+diffuseColor.rgb*=mix(1.,wetKeeps,wetness);
 roughnessFactor=below>0.?1.:mix(max(roughnessFactor,.8),.25+.3*mottle(at.xz*19.+at.y*23.),wetness*(1.-.7*grown));`,
 			],
 			[
@@ -1155,6 +1181,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			// The foot widens into its roots, so it gets most of the rows.
 			const y = p.getY(i) ** 2 / 9,
 				a = Math.atan2(p.getZ(i), p.getX(i));
+			// host input: shape of roots at the foot of a stem.
 			const wide = 1 + (0.9 + 0.5 * Math.sin(3 * a + 1)) * Math.exp(-y * 2.6);
 			p.setXYZ(i, p.getX(i) * wide, y, p.getZ(i) * wide);
 		}
@@ -1379,11 +1406,10 @@ void main(){
 vec2 p=worldPosition.xz;vec4 run=smoothly(live,p);
 if(over<-.3)discard;
 vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
-vec3 film=stream(p,run.yz,max(0.,smoothly(still,p).z));
-vec2 slope=film.xy;
+vec2 slope=stream(p,run.yz,max(0.,smoothly(still,p).z));
 vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
 float facing=max(dot(n,view),.0);
-float f=.02037+.97963*pow(1.-max(facing,.05),5.);
+float f=mirrors+(1.-mirrors)*pow(1.-max(facing,.05),5.);
 // The mirror shows the wood from below. Follow each reflected ray to the trees and
 // look there. Waves finer than a pixel spread the rays along the view.
 vec3 seen=vec3(0.);float sum=0.,spread_=.018+.1*smoothstep(4.,45.,range)*smoothstep(0.,1.2,length(run.yz))+.07*rain*smoothstep(2.,14.,range);
@@ -1411,13 +1437,14 @@ seen=mix(vec3(.045,.04,.032)*(.5+.5*sunlit),seen,smoothstep(1.,5.,far));
 float lit=sunlit*getShadowMask();
 vec3 h=normalize(view+sunDirection);float a=.006+.0001*range,c=dot(n,h);
 float g=a/(3.14159*pow(c*c*(a-1.)+1.,2.));
-vec3 glint=sunColor*lit*g*.25*(.02+.98*pow(1.-max(dot(view,h),0.),5.));
+vec3 glint=sunColor*lit*g*.25*(mirrors+(1.-mirrors)*pow(1.-max(dot(view,h),0.),5.));
 // The film thins out to nothing at its edge.
 float edge=smoothstep(0.,.02,over);
 gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
 // Broken water: a milky body of small bubbles, and on it foam that the stream pulls
 // into webs. As it thins, the body goes first and strings are left.
-float air=max(film.z*.8,texture2D(foam,p/extent.xy).r)*smoothstep(.04,.2,over);
+vec2 breaks=texture2D(foam,p/extent.xy).rg;
+float air=max(foamed(p,run.yz,breaks.g*1.3)*.8,breaks.r)*smoothstep(.04,.2,over);
 if(air>.01){
 air*=.55+.9*mottles(p*1.7);
 float beat=fract(time/1.6),other=fract(beat+.5);
@@ -1445,6 +1472,11 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 	const spray = bursts({
 		sunColor: water.uniforms.sunColor as T.IUniform<T.Color>,
 		sunlit: uniforms.sunlit as T.IUniform<number>,
+		arc: uniforms.arc,
+		throws: { value: throws.map((row) => new T.Vector4(...row)) },
+		fine: { value: thrownM.fine },
+		coarse: { value: thrownM.coarse },
+		puffs: { value: thrownM.puff },
 	});
 	scene.add(spray.mesh);
 	// More ferns in the wood behind. They come last, so all else keeps its place.
@@ -1625,8 +1657,6 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 		},
 		river,
 		mist: mist.mesh,
-		/** Warmth of the air under and over the crowns, C. */
-		warmth: mist.warmth,
 		/** How much an eye opens for the light of this moment. */
 		opens: () => Math.min(8, (1.5 / (0.05 + 0.6 * dome + 0.9 * beam)) ** 0.8),
 		/** Take what the forest publishes at this tick, which may be again after an act.
@@ -1666,7 +1696,8 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 			}
 			if (dug) stood = grown;
 			const flow = forest.field("flow")!;
-			const froth = forest.field("foam")!;
+			const froth = forest.field("foam")!,
+				breaks = forest.field("broken")!;
 			// The ground follows at most twice a second, and without stones under way
 			// only every two seconds of the forest.
 			const now = forest.read("time")!;
@@ -1684,6 +1715,7 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 					for (let i = 0; i < n; i++)
 						if (Math.abs(bed[i]! - drawn[i]!) > SHIFT_M) drawn[i] = bed[i]!;
 				}
+				const wet = forest.field("damp")!;
 				for (let r = 0, i = 0; r < rows; r++) {
 					const river = along(level, (r + 0.5) * cellM);
 					for (let c = 0; c < columns; c++, i++) {
@@ -1692,7 +1724,7 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 						// Below zero where soil came or went, so moss and litter are gone.
 						sent[4 * i + 2] =
 							stir[i] || -Math.min(1, Math.abs(bed[i] - first[i]) * 8);
-						sent[4 * i + 3] = flow[4 * i + 3];
+						sent[4 * i + 3] = wet[i]!;
 					}
 				}
 				half(sent, still.image.data as Uint16Array<ArrayBuffer>);
@@ -1704,7 +1736,8 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 			}
 			for (let i = 0; i < n; i++) {
 				const [high, air] = [broken[2 * i]!, broken[2 * i + 1]!];
-				white[i] = 255 * froth[2 * i]!;
+				white[2 * i] = 255 * froth[2 * i]!;
+				white[2 * i + 1] = (255 / 1.3) * breaks[i]!;
 				if (!high) continue;
 				const [x, z] = [(i % columns) + 0.5, Math.floor(i / columns) + 0.5];
 				near.set(x * cellM, 0, z * cellM);
@@ -1780,16 +1813,17 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 				older.needsUpdate = true;
 			}
 		},
-		/** Weather of this frame, from 0 clear to 1 closed. */
-		weather(deck: number, mmPerHour: number) {
+		/** Weather of this frame: cloud from 0 clear to 1 closed, sight lost in a metre,
+		 * and rain against a downpour. */
+		weather(deck: number, dims: number, pelt: number) {
 			uniforms.sunlit.value = Math.min(1, beam);
-			uniforms.rain.value = Math.min(1, mmPerHour / 80);
+			uniforms.rain.value = pelt;
 			key.intensity = strength * beam;
 			sky.material.uniforms.gain.value = aloft[1];
 			sky.material.uniforms.veil.value = 0.4 + 0.6 * deck;
 			scene.environmentIntensity = 0.6 * dome;
 			fog.color.copy(clear).lerp(grey, deck).multiplyScalar(dome);
-			fog.density = 0.0016 + 0.006 * deck;
+			fog.density = dims;
 			haze.value.set(fog.color.r, fog.color.g, fog.color.b, fog.density);
 		},
 		/** Put the fine ground, the mirror and the shadows where the camera looks. */
@@ -1885,6 +1919,7 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 			const reachM = Math.min(
 				150,
 				26 *
+					// host input: steps of the reach of the shadow map.
 					1.25 ** Math.max(0, Math.ceil(Math.log(far / 16) / Math.log(1.25))),
 			);
 			// Whole texels keep still shadows still.
@@ -2005,9 +2040,7 @@ function ripples(rand: () => number) {
 /** Where a drop lands: a dark hollow, then a jet that rises and drops a bead, and rings
  * that run out from it. Jets stand on the river around the camera. Seen from afar each is
  * a dark speck with a bright tip, as in films of rain on rivers. The rings add up in a
- * texture, so they cross and cancel as small waves do. Their waves are near 3 cm long,
- * the length that Craeye et al. (1999) measured. Crests move at 0.25 m/s and the train at
- * 0.18 m/s, as gravity and surface tension give. */
+ * texture, so they cross and cancel as small waves do. */
 function spikes(uniforms: Record<string, T.IUniform>, heightGlsl: string) {
 	/** Drops close by and further off. */
 	const [thick, thin] = [36000, 24000];
@@ -2056,17 +2089,17 @@ return true;}
 			blendSrc: T.OneFactor,
 			blendDst: T.OneFactor,
 			uniforms,
-			vertexShader: `${landing}varying vec2 off;varying float age;
+			vertexShader: `${landing}${ringWaves}varying vec2 off;varying float age;
 void main(){
 gl_Position=vec4(2.);vec2 foot;if(!landed(foot,age))return;
-float reach=.184*age+2.*(.012+.045*age);
+float reach=ringRuns.z*age+2.*(ringLasts.x+ringLasts.y*age);
 off=position.xy*2.*reach;
 gl_Position=vec4((foot+off-pool)/${(POOL_M / 2).toFixed(2)},0.,1.);}`,
-			fragmentShader: `varying vec2 off;varying float age,big;
+			fragmentShader: `${ringWaves}varying vec2 off;varying float age,big;
 void main(){
-float r=max(length(off),1e-4),wide=.012+.045*age,train=(r-.184*age)/wide;
-if(abs(train)>2.)discard;
-gl_FragColor=vec4(off/r*cos(200.*r-50.4*age)*(exp(-train*train)-.018)*exp(-age/.3)*(.3+big-.55)*.75*sqrt(.02/max(r,.02))*smoothstep(0.,.006,r)*smoothstep(.75,.55,age),0.,0.);}`,
+float r=max(length(off),1e-4);
+if(abs(ringTrain(r,age))>2.)discard;
+gl_FragColor=vec4(off/r*ringed(r,age)*(.3+big-.55)*.75*smoothstep(.75,.55,age),0.,0.);}`,
 		}),
 	);
 	circles.frustumCulled = false;
@@ -2090,10 +2123,10 @@ p+=aside*position.x*wide+vec3(0.,(at.y-.2)*wide,0.);
 // One under a pixel lights only its share of it.
 fade=min(1.,pow(.035*big/wide,2.))*smoothstep(.25,.6,range)*smoothstep(14.,9.,range);
 gl_Position=fade>0.?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.);}`,
-			fragmentShader: `uniform float sunlit;varying vec2 at;varying float age,fade,big;
+			fragmentShader: `uniform float sunlit;${arcGlsl(uniforms.arc!.value.length)}varying vec2 at;varying float age,fade,big;
 void main(){
 // Only wide drops raise a jet. No two are as high or as straight.
-float y=at.y-.2,odd=fract(big*173.),tall=(.1+(.15+.5*odd)*smoothstep(.56,.9,big))*4.*age*(1.-age);
+float y=at.y-.2,odd=fract(big*173.),tall=(.1+(.15+.5*odd)*smoothstep(.56,.9,big))*rises(age);
 // The hollow lies flat, so it shows as a thin ellipse.
 float hollow=smoothstep(1.,.35,length(vec2(at.x*1.15,y*5.5)))*smoothstep(1.,.55,age);
 float stem=smoothstep(.2,.03,abs(at.x+(fract(odd*7.)-.5)*.5*y)+.12*y)*step(0.,y)*smoothstep(tall,tall-.12,y);

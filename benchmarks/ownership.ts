@@ -8,8 +8,11 @@
 // A page may combine lengths to draw, and format a value for a label. Any other
 // quantity that it combines, scales or squares is physics. In shader strings it
 // rejects free fall, known constants and radiation from a temperature.
-// shortcut: quantities named without a unit and clock seconds pass, and so do
-// other laws in a shader. Review those by eye.
+// `lawsInPage` looks for the shape of a law instead of the name of a quantity: decay,
+// absorption, a thrown arc, a beat in time and roots in a page. `waiting` lists the
+// pages that still hold such laws. Take a page off once its laws are in Rust.
+// shortcut: a law written in another shape passes, such as a threshold in smoothstep.
+// Review those by eye.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -181,6 +184,81 @@ for (const good of [
 ])
 	assert.deepEqual(hostPhysics(good, false), [], good);
 
+const number = String.raw`\d*\.?\d+`;
+const laws: [string, RegExp][] = [
+	// 1 / (1 + 20 * mist)
+	[
+		"loss with its own number",
+		new RegExp(
+			String.raw`(?<![\w.])1\.?\s*/\s*\(\s*1\.?\s*\+\s*${number}\s*\*`,
+		),
+	],
+	// t * (1 - t), as a thrown thing flies
+	["arc of a flight", /\b(\w+)\s*\*\s*\(\s*1\.?0*\s*-\s*\1\s*\)/],
+	// 200.*r-50.4*age and sin(time*4.7)
+	[
+		"beat with its own number",
+		new RegExp(
+			String.raw`(?<![\w.])${number}\s*\*\s*(age|time)\b|\b(sin|cos)\([^;\n]*\btime\s*\*\s*${number}`,
+		),
+	],
+	// lean * 6.5 / size.y, a speed typed in
+	[
+		"share of a typed number",
+		new RegExp(String.raw`\*\s*${number}\s*/\s*size\b`),
+	],
+	["law in the page", /\bMath\.(exp|expm1|log|log2|log10|pow|cbrt)\(/],
+];
+/** exp(-age/.3) and exp(-path*(vec3(.52,.78,1.15)+x)), but not exp(-r*r) or exp(-takes*m). */
+function decays(line: string) {
+	for (const { index } of line.matchAll(/\bexp\(/g)) {
+		let end = index + 4;
+		for (let open = 1; open && end < line.length; end++)
+			open += line[end] === "(" ? 1 : line[end] === ")" ? -1 : 0;
+		if (
+			/(?<![\w.])(?!1\.?0*(?![\w.]))\d*\.?\d/.test(line.slice(index + 4, end))
+		)
+			return true;
+	}
+	return false;
+}
+/** Laws in a page and its shaders. A `host input` note on the line before admits one. */
+export const lawsInPage = (text: string) =>
+	text.split("\n").flatMap((line, i, lines) => {
+		if (/^\s*(\/\/|\*|\/\*)/.test(line)) return [];
+		const hit = decays(line)
+			? "decay with its own number"
+			: laws.find(([, law]) => law.test(line))?.[0];
+		const reason = /\/\/ host input: (.+)$/.exec(lines[i - 1] ?? "")?.[1];
+		if (hit && reason) console.log("host input", `${i + 1}: ${reason}`);
+		return hit && !reason
+			? [`${i + 1}: ${hit}: ${line.trim().slice(0, 90)}`]
+			: [];
+	});
+// Each of these stood in the forest while the gate was green.
+for (const bad of [
+	"const straight = Math.exp((-DIMS * mean) / low);",
+	"const passes = 1 / (1 + 20 * mean);",
+	"vec3 t=exp(-path*(vec3(.52,.78,1.15)+silt*vec3(20.,27.,37.)));",
+	"sum+=d/r*cos(200.*r-50.4*age)*exp(-train*train-age/.5);",
+	"vec2 way=4.*high*lean.y*t*vec2(lean.x,lean.y*(1.-t));float y=t*(1.-t);",
+	"way*=1.+.4*sin(time*4.7+dot(root,p));",
+	"vec2 aslant=lean*6.5/size.y;",
+])
+	assert(lawsInPage(bad).length, "Gate missed " + bad);
+for (const good of [
+	"vec3 t=exp(-path*(waterTakes+silt*soilTakes));",
+	"float veil=1.-exp(-takes*deep*dense);",
+	"return of.x*sin(time*of.y+a);",
+])
+	assert.deepEqual(lawsInPage(good), [], good);
+/** Pages and modules that still hold laws or were not sorted yet, 2026-12-29. */
+const waiting = new Set(
+	"alley bag blaze cabin fire gown night plunge pot rain stream surfaces terrain valley yard"
+		.split(" ")
+		.map((name) => name + ".ts"),
+);
+
 const failures: string[] = [];
 function scan(dir: string, test: (source: string, name: string) => string[]) {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -196,9 +274,13 @@ scan("packages/sdk", (text, name) =>
 );
 scan("packages/playground", (text, name) =>
 	/\.tsx?$/.test(name) && !name.startsWith("bake")
-		? hostPhysics(text, false, name)
+		? [
+				...hostPhysics(text, false, name),
+				...(waiting.has(name) ? [] : lawsInPage(text)),
+			]
 		: [],
 );
+console.log("Laws still in pages:", [...waiting].join(", "));
 const native =
 	/\b(Mathf?\.(Exp|Log|Pow|Sqrt|Sin|Cos|Tan|Atan2?)|(std::)?(exp|log|pow|sqrt|sin|cos|tan|atan2?|hypot)|FMath::\w+)\s*\(|\b9\.8\d*/;
 for (const dir of ["packages/unity", "packages/godot", "packages/unreal"])

@@ -23,7 +23,9 @@ Everything that decides a physical number or a verdict about one:
 - validity ranges, thresholds, quantiles, interval coverage, evidence verdicts
 
 A host may pack inputs, choose a scenario, hold handles, select evidence by
-name, format text and draw. A renderer may add detail that never feeds back.
+name, format text and draw. A law that only draws belongs in Rust too (owner, 2026-12-29):
+light in mist or water, waves, arcs, flutter. A shader may take `exp(-rate * path)` for
+a pixel, but the rate comes from Rust. Noise, textures and shapes are drawing.
 
 ## Steps
 
@@ -55,9 +57,10 @@ An identical port needs no new scientific review. A changed result does
 with a unit suffix, transcendental `Math` in the SDK and in pages that compose a
 world, known constants, `3600`, arithmetic on `previous`, and math calls in
 engine adapters. A page may only combine lengths and format labels. In shader
-strings it finds free fall, `age*age`, gravity and radiation from a temperature,
-and no other law. It cannot see a quantity named without its unit, so name
-quantities with units and read the diff yourself, shaders first.
+strings it finds free fall, `age*age`, gravity and radiation from a temperature.
+`lawsInPage` finds decay, arcs, beats in time and roots by their shape. Pages in its
+`waiting` list are not checked for these yet. Thresholds in `smoothstep` still pass,
+so name quantities with units and read the diff yourself, shaders first.
 
 `// host input: <reason>` directly above a line admits that one line. Use it
 only for an authored input or a declaration check. If the line computes a
@@ -73,6 +76,7 @@ result, move it. Do not rename a variable to get past the gate.
 | `wetGround` in valley.ts | drawing code, no unit in any name | film depth and saturation per cell, missed by the gate |
 | `world.ts` and `hillside` | every kernel in Rust, gate green | rain rate to depth, gust timer, wave spectrum, rain on the lake, drop fall speed in GLSL |
 | rain on the camp | new `hearth` kernel in Rust, gate green | heat into the pot, bed area, ember heat, cloth wetness, pot depth, wet thresholds, and the splash arcs, ring and slant in GLSL |
+| forest page | reads fields only, gate green | light through mist, ring waves, thrown arcs, slant of drops, water colour, flutter |
 | Godot scene draft | adapter call for the flight | cos and sin of the launch, ball height |
 
 A new kernel is where this starts. Its first caller needs one more number and

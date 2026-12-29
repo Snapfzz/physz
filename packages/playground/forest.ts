@@ -72,15 +72,15 @@ let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
 	clock = 0,
 	owed = 0,
 	deck = forest.read("cloud")!,
+	haze = forest.read("haze")!,
 	last = performance.now();
 function readings() {
 	const read = (name: string) => forest.read(name)!;
 	// host input: hours to the seconds of a clock face.
 	const s = Math.round(read("hour") * 3600);
 	say("tick", new Date(s * 1000).toISOString().slice(11, 19));
-	const [under, over] = land.warmth;
-	say("under", `${under.toFixed(1)} °C`);
-	say("over", `${over.toFixed(1)} °C`);
+	say("under", `${read("warmthUnder").toFixed(1)} °C`);
+	say("over", `${read("warmthOver").toFixed(1)} °C`);
 	say("mist", `${Math.round(read("mist")).toLocaleString("en")} kg`);
 	say("inflow", `${read("inflow").toFixed(1)} m³/s`);
 	say("outflow", `${read("outflow").toFixed(1)} m³/s`);
@@ -110,9 +110,11 @@ function pass(ticks: number) {
 }
 function paint(seconds: number) {
 	clock += seconds;
-	const rain = ui("rain").valueAsNumber;
-	deck += (forest.read("cloud")! - deck) * Math.min(1, seconds * 0.8);
-	land.weather(deck, rain);
+	// The picture follows the sky slowly.
+	const soon = Math.min(1, seconds * 0.8);
+	deck += (forest.read("cloud")! - deck) * soon;
+	haze += (forest.read("haze")! - haze) * soon;
+	land.weather(deck, haze, forest.read("pelt")!);
 	if (view === "river" && playing) {
 		gone += seconds * 0.55;
 		// The camera keeps the turn that the visitor gave it.

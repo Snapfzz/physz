@@ -158,6 +158,20 @@ fn rain_for_a_picture_carries_the_water_of_the_model() {
     assert!(sizes.is_sorted_by(|a, b| a[0] < b[0] && a[1] < b[1]));
     let cover = f.field("cover").unwrap();
     assert!(cover.contains(&0.) && cover.contains(&0.9));
+    // Every drop leans as the wind over its own speed.
+    let slants = f.field("slants").unwrap();
+    let blows = f.field("wind").unwrap();
+    let mean = blows.iter().step_by(2).sum::<f32>() / (blows.len() / 2) as f32;
+    let each = slants[2..].as_chunks::<2>().0;
+    assert_eq!(each.len(), 17);
+    for (lean, falls) in each.iter().zip(drops[4..].iter().step_by(2)) {
+        assert!((slants[0] * lean[0] - mean / falls).abs() < 1e-4);
+    }
+    let through = f.field("through").unwrap();
+    assert!((cover.iter().zip(&through)).all(|(c, t)| (1. - 0.6 * c - t).abs() < 1e-6));
+    let sheets = f.field("sheets").unwrap();
+    assert!((sheets.iter().sum::<f32>() / sheets.len() as f32 - 1.).abs() < 0.1);
+    assert_eq!(f.read("pelt"), Some(1.));
     let wind = f.field("wind").unwrap();
     assert_eq!(wind.len(), f.field("grass").unwrap().len());
     assert!(wind.iter().any(|v| *v != wind[0]));
@@ -189,4 +203,40 @@ fn same_bits_in_every_build_and_after_a_save() {
     let expected = include_str!("../../../benchmarks/fixtures/forest-v0.3.txt").trim();
     assert_eq!(format!("{hash:016x}"), expected);
     assert!(Forest::open(&TEXT.replace("forest@0.3", "forest@0.1")).is_err());
+}
+
+#[test]
+fn light_for_a_picture_agrees_with_the_air() {
+    let f = forest();
+    let [beam, below, sky, under, ..] = f.field("light").unwrap()[..] else {
+        panic!()
+    };
+    assert!(beam >= below && below > 0. && under > 0.);
+    // The same sun as on flat ground.
+    let low = f.read("sunUp").unwrap().max(0.1);
+    assert!((f64::from(beam) * low - f.read("sunlight").unwrap()).abs() < 1e-2);
+    let [air, veil] = ["air", "veil"].map(|name| f.field(name).unwrap());
+    let (air, veil) = (air.as_chunks::<6>().0, veil.as_chunks::<2>().0);
+    assert_eq!(air.len(), veil.len());
+    assert!(
+        air.iter()
+            .zip(veil)
+            .all(|(a, v)| (a[5] > 0.) == (v[0] > 0.))
+    );
+    let n = f.field("wind").unwrap().len() / 2;
+    // Light that reaches the lowest cell has met all the mist above.
+    assert!((n..veil.len()).all(|i| veil[i - n][1] >= veil[i][1]));
+    println!(
+        "{beam} {below} {sky} {under} W/m2, most mist {:?}",
+        veil.iter().map(|v| v[0]).fold(0., f32::max)
+    );
+    let warm = air[..n].iter().map(|a| f64::from(a[3])).sum::<f64>() / n as f64;
+    assert!((warm - f.read("warmthUnder").unwrap()).abs() < 1e-3);
+    let about: serde_json::Value = serde_json::from_str(&f.about()).unwrap();
+    for row in about["fields"].as_array().unwrap() {
+        assert!(f.field(row["name"].as_str().unwrap()).is_some(), "{row}");
+    }
+    for row in about["reads"].as_array().unwrap() {
+        assert!(f.read(row["name"].as_str().unwrap()).is_some(), "{row}");
+    }
 }

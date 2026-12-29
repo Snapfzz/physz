@@ -13,6 +13,10 @@ const DRAG: f64 = 0.2;
 const EDDY: f64 = 0.17;
 /// Drops in a m³ of mist. Fewer drops are larger and fall faster.
 const DROPS: f64 = 1e8;
+/// Radius of the drops in so much mist, m.
+pub fn drop_m(kg_m3: f64) -> f64 {
+    cbrt(kg_m3 / (DROPS * 4. / 3. * std::f64::consts::PI * 1000.))
+}
 /// Air crosses at most this share of a cell in one step.
 const COURANT: f64 = 0.85;
 /// Share of the speed on the faces that is taken from the middles each second. It
@@ -470,7 +474,7 @@ impl Air {
             if mist[i] <= 0. {
                 continue;
             }
-            let size = cbrt(AIR * mist[i] / (DROPS * 4. / 3. * std::f64::consts::PI * 1000.));
+            let size = drop_m(AIR * mist[i]);
             let down = mist[i] * (1.19e8 * size * size * seconds / room.cell_m).min(1.);
             mist[i] -= down;
             if i < n {

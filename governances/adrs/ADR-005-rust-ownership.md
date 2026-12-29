@@ -17,6 +17,10 @@ A solver implemented only in a host SDK would require a JavaScript runtime or a 
 
 Conversions, derived levels, running totals, tick remainders, material constants and verdicts belong to the Rust owner together with the solver. New code never starts in the SDK as migration work. `benchmarks/ownership.ts` runs in `bun run lint` and rejects such arithmetic in the SDK, playground and engine adapters. A `host input` comment admits one line that only builds an authored input. Follow the [procedure](../../.claude/skills/physz-rust-ownership/SKILL.md).
 
+## Amendment 2026-12-29 · Laws that only draw belong to Rust too
+
+The owner asked again for all physical logic in PhysZ and chose the widest scope: every law and every physical number, also where nothing feeds back. This narrows the earlier allowance that a renderer may add such detail. Rust gives the numbers and the curves. A shader may evaluate a decay along its own path for a pixel with a rate from Rust. Noise, textures, shapes, camera, input and game rules stay in the host. Pages move one at a time, the forest first. `waiting` in `benchmarks/ownership.ts` lists the rest.
+
 ## Consequences
 
 Start with the smallest vertical slice. For ENTITY-3 use sphere and box mass properties before moving world integration and scheduling. Reuse existing crates where possible. A new directory alone establishes no capability. Replacing the shared runtime with parallel SDK implementations requires a superseding decision.

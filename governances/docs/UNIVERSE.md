@@ -147,7 +147,7 @@ How much mist a night leaves depends sharply on the damp of the afternoon: at 72
 | Same bits in Rust, WASM and C | One [digest](../../benchmarks/fixtures/forest-v0.3.txt), on Linux x86-64 only |
 | Cost | 39.4 ms for one calm second in WASM on this machine, against 30.6 ms for `forest@0.2` in the same run. A flood of 40 m³/s with a wind of 10 m/s costs 140.3 ms. The machine changes speed from day to day: an earlier build gave 34.7 against 24.1 ms. That is over the 20 ms that we want in the owner's browser, where it is not measured |
 
-**Since then.** On 2026-12-29 rain came to the whole view, not only to the river. Drops have the widths and speeds of measured rain, the wind of the forest tilts them, crowns catch them and drip, and they splash on ground, stones and logs. [Laws and what is set by eye](RESEARCH.md#rain-that-swells-the-river).
+**Since then.** On 2026-12-29 rain came to the whole view, not only to the river. Drops have the widths and speeds of measured rain, the wind of the forest tilts them, crowns catch them and drip, and they splash on ground, stones and logs. [Laws and what is set by eye](RESEARCH.md#rain-that-swells-the-river). The same day the page gave up its last laws: light in mist and water, rings, thrown drops and flutter [come from Rust](RESEARCH.md#light-and-small-water-for-the-picture), so an engine can draw the forest without copying a formula.
 
 **Not built.** Stems do not snap, as the roots of this forest give way first. No stump or hole is left where a tree floated away.
 

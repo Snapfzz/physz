@@ -3,6 +3,7 @@
 //! that something falls into is thrown up and aside, and wood lies, rolls and drifts. A host opens a description, acts on it, lets time pass and reads it. It never learns the order of the laws.
 mod climate;
 mod land;
+mod sight;
 mod wind;
 
 use climate::{Climate, Setting};
@@ -1888,7 +1889,7 @@ impl Forest {
             }
             "stonesMoving" => self.moving as f64,
             "groundWater" => (self.top.iter().sum::<f64>() + self.sub.iter().sum::<f64>()) * area,
-            _ => return None,
+            _ => return self.seen(name),
         })
     }
 
@@ -1982,13 +1983,8 @@ impl Forest {
                 self.cover.iter().map(|&v| v as f32).collect()
             }
             "drops" => {
-                let high = DRIPS_FROM * self.wind.as_ref()?.tall;
                 let mut all = shower(self.rain_mm_h, SIZES)?;
-                let falls = dripped(DRIP_MM, high, self.plan.gravity)?;
-                // As many a cubic metre as carry down what the crowns lose.
-                let litres = self.read("drip")? / 3600.;
-                let drop = std::f64::consts::PI / 6. * DRIP_MM * DRIP_MM * DRIP_MM * 1e-6;
-                all.splice(2..2, [litres / drop / falls, DRIP_MM, falls]);
+                all.splice(2..2, self.drips()?);
                 all.into_iter().map(|v| v as f32).collect()
             }
             "stones" => self
@@ -2026,8 +2022,17 @@ impl Forest {
                     .map(|k| (k - physz_core::light::ZERO_C) as f32)
                     .collect()
             }
-            _ => return None,
+            _ => return self.sight(name),
         })
+    }
+    /// Drips from the crowns: number in a cubic metre, width, mm, and speed, m/s.
+    fn drips(&self) -> Option<[f64; 3]> {
+        let high = DRIPS_FROM * self.wind.as_ref()?.tall;
+        let falls = dripped(DRIP_MM, high, self.plan.gravity)?;
+        // As many a cubic metre as carry down what the crowns lose.
+        let litres = self.read("drip")? / 3600.;
+        let drop = std::f64::consts::PI / 6. * DRIP_MM * DRIP_MM * DRIP_MM * 1e-6;
+        Some([litres / drop / falls, DRIP_MM, falls])
     }
 
     /// What this universe holds, its laws, and what it leaves out.
@@ -2085,6 +2090,7 @@ impl Forest {
             "notModelled": ["sun, air and evaporation", "growth, animals and soil life", "wind", "snow, ice and fire"],
         });
         if let Some(c) = &self.climate {
+            all["sight"] = self.optics();
             let law = |law: &str, source: &str, limits: &str| json!({ "law": law, "source": source, "limits": limits });
             let more = |all: &mut Value, key: &str, rows: Vec<Value>| {
                 if let Some(list) = all[key].as_array_mut() {
@@ -2156,6 +2162,16 @@ impl Forest {
                     field("skylight", "W/m2", "from the sky on flat open ground"),
                     field("cloud", "1", "share of the sky"),
                     field("mist", "kg", "water in the air as drops"),
+                    field("warmthUnder", "C", "mean of the lowest air"),
+                    field("warmthOver", "C", "mean of the air 48 m up"),
+                    field(
+                        "breezeEast",
+                        "m/s",
+                        "mean of the lowest air, with breezeSouth",
+                    ),
+                    field("breezeSouth", "m/s", ""),
+                    field("haze", "1/m", "loss of sight in air without mist"),
+                    field("pelt", "1", "rain against a downpour of 80 mm/h, at most 1"),
                 ],
             );
             more(
@@ -2173,6 +2189,17 @@ impl Forest {
                         "share of the beam and of the light of the sky that reaches the ground",
                     ),
                     field("warmth", "C", "of the ground"),
+                    field(
+                        "light",
+                        "W/m2, 1",
+                        "beam above the mist and below it, facing the sun. Light from everywhere above and below. Red, green and blue of the beam",
+                    ),
+                    field(
+                        "veil",
+                        "1/m, 1",
+                        "of each cell of air: light that a metre of its mist takes, and how much mist lies between its middle and the sun",
+                    ),
+                    field("damp", "1", "how wet the ground looks"),
                 ],
             );
             if self.wind.is_some() {
@@ -2248,6 +2275,26 @@ impl Forest {
                             "along x and z with its gusts, between the crowns, for each column of air",
                         ),
                         field("cover", "1", "share of the rain that crowns catch"),
+                        field(
+                            "through",
+                            "1",
+                            "share of the drops over 1 mm that pass the crowns",
+                        ),
+                        field(
+                            "sheets",
+                            "1",
+                            "how gusts crowd the rain over each column of air",
+                        ),
+                        field(
+                            "slants",
+                            "1",
+                            "way along x and z of the middle drop for each metre it falls. Then of drips and the 16 drops: slant against that one, and size of the splash",
+                        ),
+                        field(
+                            "broken",
+                            "1",
+                            "how far fast water and eddies break the surface, up to 1.3",
+                        ),
                         field(
                             "drops",
                             "1/m3, 1/m, mm, m/s",

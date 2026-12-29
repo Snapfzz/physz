@@ -88,3 +88,46 @@ fn a_flood_takes_logs_and_a_fallen_tree_along_and_a_save_brings_them_back() {
     assert!(g.load(&bad).is_err());
     assert!(g.load(&late[..late.len() - 8]).is_err());
 }
+
+#[test]
+fn a_crown_in_the_river_slows_the_water_backs_it_up_and_sends_it_round() {
+    for inflow in [1.8, 12.] {
+        let mut same = open();
+        same.act("inflow", &[inflow]).unwrap();
+        same.pass(900).unwrap();
+        let mut f = open();
+        f.load(&same.save().unwrap()).unwrap();
+        // This one stands 12 m from the middle, so its limbs reach the water and its stem does not.
+        f.act("fell", &[116.862434, 99.70029, 1., 0.]).unwrap();
+        same.pass(400).unwrap();
+        f.pass(400).unwrap();
+        let [was, now] = [("flow", &same), ("flow", &f)].map(|(name, of)| of.field(name).unwrap());
+        let deep = |x: usize, z: usize| was[4 * (z * 256 + x)];
+        let speed = |f: &[f32], x: usize, z: usize| {
+            let i = 4 * (z * 256 + x);
+            f[i + 1].hypot(f[i + 2])
+        };
+        // Its limbs begin 11 m from the foot.
+        let wet = |z: usize| (117..140).filter(move |&x| deep(x, z) > 0.1);
+        let mean = |f: &[f32], from: usize, to: usize| {
+            let of = wet(100).filter(|x| (from..to).contains(x));
+            let (sum, n) = of.fold((0., 0.), |(s, n), x| (s + speed(f, x, 100), n + 1.));
+            sum / n
+        };
+        let slows = mean(&now, 129, 140) / mean(&was, 129, 140);
+        let round = mean(&now, 117, 128) / mean(&was, 117, 128);
+        let (rise, n) = wet(97).fold((0., 0.), |(s, n), x| {
+            (s + now[4 * (97 * 256 + x)] - deep(x, 97), n + 1.)
+        });
+        let rise = rise / n;
+        println!(
+            "{inflow} m3/s: in the crown {slows:.2}, beside it {round:.2} of the speed, {:.1} cm higher upstream, {} moving",
+            100. * rise,
+            f.read("woodMoving").unwrap()
+        );
+        assert!((0.4..0.95).contains(&slows) && round > slows + 0.05);
+        assert!((0.002..0.4).contains(&rise));
+        #[cfg(feature = "instruments")]
+        assert!(f.residual().abs() < 1e-6, "{} m³", f.residual());
+    }
+}

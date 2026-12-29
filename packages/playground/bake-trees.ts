@@ -311,6 +311,7 @@ export function split(folder: string, id: string, branches: Branch[]): Tree[] {
 			.flatMap(limb)
 			.sort((a, b) => b[6]! - a[6]!);
 		if (/small/.test(id)) tree.limbs.push(...forks(tree.limbs));
+		tree.limbs = borne(tree.limbs);
 		trees.push(tree);
 	}
 	return trees;
@@ -336,6 +337,49 @@ function held() {
 		return holds;
 	};
 }
+/** The thickest limbs first, each one after the limb that it grows on, so that the first
+ * part of the list hangs together. A foot that falls short of its limb is drawn up to it. */
+export function borne(limbs: number[][]) {
+	// The stem bears those that start near the axis. Then the closest one joins each time.
+	const grown = limbs.map((limb) => ({
+		limb,
+		foot: limb.slice(0, 3),
+		gap: Math.hypot(limb[0]!, limb[2]!),
+		bears: limb[6]!,
+		after: 0,
+		on: undefined as unknown,
+	}));
+	type Limb = (typeof grown)[number];
+	const left = new Set(grown);
+	while (left.size) {
+		const next = [...left].reduce((a, b) => (b.gap < a.gap ? b : a));
+		left.delete(next);
+		next.after = grown.length - left.size;
+		const [a, b, c, d, e, f] = [...next.foot, ...next.limb.slice(3)] as Six;
+		const [u, v, w] = [d - a, e - b, f - c];
+		for (const one of left) {
+			const [x, y, z] = one.limb as Six;
+			const k = Math.min(
+				1,
+				Math.max(
+					0,
+					((x - a) * u + (y - b) * v + (z - c) * w) /
+						(u * u + v * v + w * w || 1),
+				),
+			);
+			const at = [a + k * u, b + k * v, c + k * w] as Point;
+			const gap = Math.hypot(at[0] - x, at[1] - y, at[2] - z);
+			if (gap < one.gap) Object.assign(one, { gap, foot: at, on: next });
+		}
+	}
+	for (const { bears, on } of grown)
+		for (let k = on as Limb | undefined; k; k = k.on as Limb | undefined)
+			k.bears = Math.max(k.bears, bears);
+	return grown
+		.sort((a, b) => b.bears - a.bears || a.after - b.after)
+		.map(({ foot, limb }) => [...foot, ...limb.slice(3)]);
+}
+type Six = [number, number, number, number, number, number];
 /** Where a stem forks, its arms are pieces of their own that start a little above. */
 function forks(limbs: number[][]) {
 	const arms = limbs.filter((l) => l[6]! > 0.024);

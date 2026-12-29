@@ -6,7 +6,7 @@ import * as T from "three";
 const WIDE = 64;
 
 export const swayGlsl = /* glsl */ `
-uniform highp sampler2D bends;uniform sampler2D meadow;uniform vec2 acres;uniform float time;uniform vec4 grassy,limby,crowny,twiggy;uniform vec4 pressed[4];
+uniform highp sampler2D bends;uniform sampler2D meadow;uniform vec2 acres;uniform float time;uniform vec4 grassy,limby,crowny,twiggy,tugged;uniform vec4 pressed[4];
 // Of a tree: how far its top is off, m, and its limbs, as a share of their length.
 vec4 swayed(float who){int i=int(who+.5);return texelFetch(bends,ivec2(i%${WIDE},i/${WIDE}),0);}
 // Flutter: how strong and how fast two beats are that come and go.
@@ -80,6 +80,7 @@ export function winds(forest: Forest, time: T.IUniform<number>) {
 			limby: { value: flutter.limbs! },
 			crowny: { value: flutter.crowns! },
 			twiggy: { value: flutter.twigs! },
+			tugged: { value: flutter.tugged! },
 			pressed: { value: pressed },
 		},
 		take(forest: Forest) {

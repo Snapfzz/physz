@@ -407,6 +407,19 @@ pub fn limb(wind: [f64; 2]) -> [f64; 2] {
     let speed = (wind[0] * wind[0] + wind[1] * wind[1]).sqrt();
     wind.map(|v| LIMB * speed * v / (1. + speed / FOLDS_MPS))
 }
+/// Farthest that a limb trails in a stream, as a share of its length. By eye.
+const TRAILS: f64 = 0.5;
+/// How far the tip of a limb under water trails in a stream, as a share of its length:
+/// the bend in air with the density of water, and limbs that fold as `wood` has them.
+pub fn trails(speed: f64) -> f64 {
+    let bend = LIMB * WATER_KG_M3 / AIR * speed * speed * crate::wood::folds(speed);
+    bend / (1. + (bend / TRAILS) * (bend / TRAILS)).sqrt()
+}
+/// Pace of a limb under water against that in air: it takes as much water along as it
+/// displaces.
+pub fn slows() -> f64 {
+    (FRESH_KG_M3 / (FRESH_KG_M3 + WATER_KG_M3)).sqrt()
+}
 /// How far a blade of grass leans in the wind 4 m above it, as the sine of its angle, along x and z.
 pub fn blade(wind: [f64; 2]) -> [f64; 2] {
     let speed = (wind[0] * wind[0] + wind[1] * wind[1]).sqrt();

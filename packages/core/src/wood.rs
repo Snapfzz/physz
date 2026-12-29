@@ -11,8 +11,13 @@ const WATER_KG_M3: f64 = 1000.;
 /// Drag of a cylinder across its axis, and the share of it along the axis.
 const ACROSS: f64 = 1.;
 const ALONG: f64 = 0.05;
-/// Drag area of the limbs of a crown per kg of them, m²/kg: twigs 5 mm thick.
+/// Drag area of the limbs of a crown per kg of them in a stream of 1 m/s, m²/kg: twigs
+/// 5 mm thick. The area falls with the root of the speed as limbs fold: Fathi-Moghadam
+/// and Kouwen saw the power 0.46 for pines, spruce and cedar in water.
 const TWIGS: f64 = 0.2;
+const FOLDS_FROM_MPS: f64 = 0.1;
+/// Strips side by side into which a round of the crown is cut to meet the water.
+const STRIPS: usize = 4;
 /// Bobbing wood makes waves that carry its energy off: damping as a share of critical.
 const WAVES: f64 = 0.15;
 /// Friction on ground: a bare log rolls aside, one with limbs or along its axis slides.
@@ -57,7 +62,8 @@ fn long(a: V) -> f64 {
 }
 
 /// A part of a log: place along it from its centre of mass, m, radius there, mass and
-/// volume, reach of the limbs that hold it off the ground, and their mass.
+/// volume, reach of the limbs that hold it off the ground, their mass, and the radius of
+/// the crown there.
 #[derive(Clone, Copy, Debug)]
 struct Part {
     s: f64,
@@ -66,6 +72,19 @@ struct Part {
     m3: f64,
     clear: f64,
     limbs: f64,
+    crown: f64,
+}
+/// Drag area of limbs in a stream against that at 1 m/s.
+pub fn folds(speed: f64) -> f64 {
+    1. / speed.max(FOLDS_FROM_MPS).sqrt()
+}
+/// Limbs of a crown that share one upright strip: the middle of the strip, half its
+/// height, m, and their drag area at 1 m/s, m².
+#[derive(Clone, Copy, Debug)]
+pub struct Limbs {
+    pub at: V,
+    pub half: f64,
+    pub area: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -153,6 +172,7 @@ impl Log {
             m3,
             clear: 0.,
             limbs: 0.,
+            crown: 0.,
         });
         let size = long(along);
         Self {
@@ -180,6 +200,7 @@ impl Log {
                 m3: (kg + limbs) / FRESH_KG_M3,
                 clear: 0.4 * tree.crown * full,
                 limbs,
+                crown: tree.crown * full,
             }
         });
         let mut log = Self::new(tree.height, tree.width, parts.collect());
@@ -250,6 +271,26 @@ impl Log {
         self.parts
             .iter()
             .map(move |p| (plus(self.at, self.along, p.s), p.radius, each))
+    }
+    /// The limbs of a part, strip by strip.
+    fn strips(&self, p: &Part) -> impl Iterator<Item = Limbs> + use<> {
+        let [x, _, z] = self.along;
+        let flat = (x * x + z * z).sqrt().max(1e-9);
+        let aside = [-z / flat, 0., x / flat];
+        let (middle, crown, all) = (plus(self.at, self.along, p.s), p.crown, TWIGS * p.limbs);
+        let off = |k: usize| (2. * k as f64 + 1.) / STRIPS as f64 - 1.;
+        let high = move |k: usize| (1. - off(k) * off(k)).sqrt();
+        let sum: f64 = (0..STRIPS).map(high).sum();
+        let count = if p.limbs > 0. { STRIPS } else { 0 };
+        (0..count).map(move |k| Limbs {
+            at: plus(middle, aside, off(k) * crown),
+            half: high(k) * crown,
+            area: all * high(k) / sum,
+        })
+    }
+    /// All limbs, for what stands in the water.
+    pub fn limbs(&self) -> impl Iterator<Item = Limbs> + '_ {
+        self.parts.iter().flat_map(|p| self.strips(p))
     }
     fn pace(&self, s: f64) -> V {
         plus(self.speed, cross(self.spin, self.along), s)
@@ -361,13 +402,12 @@ impl Log {
                 let on = dot(past, self.along);
                 let off = plus(past, self.along, -on);
                 let face = WATER_KG_M3 * p.radius * each * under * ACROSS;
-                let twigs = 0.5 * WATER_KG_M3 * TWIGS * p.limbs * under;
                 let mut takes = [0.; 2];
                 for (way, share) in [(off, 1.), (self.along.map(|v| v * on), ALONG)] {
                     let fast = long(way);
                     if fast > 1e-9 {
                         let n = way.map(|v| v / fast);
-                        let drag = (face * share + twigs) * fast * dt;
+                        let drag = face * share * fast * dt;
                         let size = drag * fast / (1. + drag * self.gives(p.s, n, heavy));
                         self.hit(p.s, n, size, heavy);
                         takes = [takes[0] - size * n[0], takes[1] - size * n[2]];
@@ -377,6 +417,24 @@ impl Log {
                 tells(Blow::Drags([x, z], takes, [u, v]));
             }
             self.hit(p.s, [0., 1., 0.], up * dt, heavy);
+            // Water runs through the limbs that hang in it, also where the stem is dry.
+            for l in self.strips(&p) {
+                let [x, y, z] = l.at;
+                let Some([level, _, u, v]) = (world.water)(x, z) else {
+                    continue;
+                };
+                let under = ((level - y) / (2. * l.half) + 0.5).clamp(0., 1.);
+                let past = plus([u, 0., v], self.pace(p.s), -1.);
+                let fast = long(past);
+                if under > 0. && fast > 1e-9 {
+                    let n = past.map(|v| v / fast);
+                    let drag = 0.5 * WATER_KG_M3 * l.area * under * folds(fast) * fast * dt;
+                    let size = drag * fast / (1. + drag * self.gives(p.s, n, heavy));
+                    self.hit(p.s, n, size, heavy);
+                    let [u, _, v] = self.pace(p.s);
+                    tells(Blow::Drags([x, z], [-size * n[0], -size * n[2]], [u, v]));
+                }
+            }
         }
         // A tree with limbs neither rolls nor slides easily.
         let limbs = self.parts.iter().any(|p| p.limbs > 0.);
@@ -677,6 +735,39 @@ mod tests {
         assert!(past > 0.15, "went into the stem: {past}");
         assert!(log.along[2].abs() > 0.3, "did not swing: {:?}", log.along);
         assert!(log.speed[2] > 0. && log.at[2] < 512.);
+    }
+    #[test]
+    fn a_stream_pushes_the_limbs_that_hang_in_it_under_a_dry_stem() {
+        let mut tree = Tree::standing([500., 500.], 0., 24.);
+        (tree.holds, tree.lean, tree.way) = (false, [1., 0.], [1., 0.]);
+        let mut log = Log::felled(&tree);
+        log.at[1] = 2.;
+        // The water ends a metre below the stem.
+        let push = |speed: f64| {
+            let world = World {
+                ground: |_: f64, _: f64| [-50., 0., 0.],
+                water: |_: f64, _: f64| Some([1., 1., 0., speed]),
+                size: [1000.; 2],
+                gravity: G,
+            };
+            let (mut next, mut takes) = (log.clone(), 0.);
+            let dt = 1e-4;
+            next.part(&world, &[], dt, &mut |blow| {
+                if let Blow::Drags(_, [_, z], _) = blow {
+                    takes += z;
+                }
+            });
+            assert!((takes + next.kg * next.speed[2]).abs() < 1e-9);
+            next.kg * next.speed[2] / dt
+        };
+        let limbs: f64 = log.limbs().map(|l| l.area).sum();
+        let whole = TWIGS * (CROWN - 1.) * tree.stem_kg();
+        assert!((limbs / whole - 1.).abs() < 0.06, "{limbs} {whole}");
+        // Limbs fold, so twice the speed pushes 2^1.5 times as hard.
+        let [slow, fast] = [0.5, 1.].map(push);
+        println!("{slow:.0} N at 0.5 m/s, {fast:.0} N at 1 m/s on {limbs:.0} m2");
+        assert!((fast / slow - 2_f64.powf(1.5)).abs() < 0.01);
+        assert!(fast > 0.02 * 500. * limbs && fast < 0.5 * 500. * limbs);
     }
     #[test]
     fn a_drifting_log_takes_from_the_stream_what_it_gets() {

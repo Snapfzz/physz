@@ -301,6 +301,10 @@ the grass over. Give each file sent for review its own name.
   leave it out, or it sinks twice.
 - Twigs of a fallen tree were lifted onto the ground and the limbs that carry them were not, so they
   hung apart. Move both ends of a limb with the same rule as its twigs, and look at a fallen tree from 5 m.
+- Never cut a list of limbs by thickness alone: the thin limb that bears a thick one goes first.
+  `borne` in `bake-trees.ts` keeps each limb after its bearer.
+- Before drawing what a thing does to the water, print the flow with and without it. The river passed
+  under fallen trees for days because the laws only knew the stem, which lies above the water.
 
 ## 2026-12-29 · Rain
 

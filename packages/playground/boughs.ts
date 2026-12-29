@@ -11,6 +11,8 @@ const LIES = 0.985;
 /** Farthest tree with branches, m, and most branches at once. */
 const FAR = 46,
 	MOST = 60000;
+/** Branches this close together part the water as one, m. */
+const CLUMP = 0.4;
 /** Up to here a branch is made of its twigs, m. Farther on it is one bent picture. */
 const CLOSE = 11;
 
@@ -81,7 +83,10 @@ type Grown = { matrix: Float32Array; hang: Float32Array; tint: Float32Array }[];
 export function boughs(
 	sheet: Loaded,
 	height: (x: number, z: number) => number,
-	wind: Record<string, T.IUniform>,
+	/** Of the wind and of the water. */
+	moves: Record<string, T.IUniform>,
+	/** Reads the water: `smoothly`, `plain` and `parted`. */
+	waterGlsl: string,
 ) {
 	const material = extend(
 		new T.MeshStandardMaterial({
@@ -146,21 +151,42 @@ if(!wood)reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*(.04+.
 	// Limbs go with their stem and bend more toward their tips, as a beam does.
 	blown(
 		material,
-		wind,
+		moves,
 		`vec4 sways=swayed(hang.x);vec2 at_=hang.yz+run*position.x;
 float beat=1.+beats(limby,hang.y*91.,hang.y*57.+hang.z*3.);
-vec3 off_=vec3(sways.x,0.,sways.y)*at_.x*at_.x+vec3(sways.z,0.,sways.w)*at_.y*at_.y/hang.w*beat;
+vec3 off_=vec3(sways.x,0.,sways.y)*at_.x*at_.x+vec3(sways.z,0.,sways.w)*at_.y*at_.y/abs(hang.w)*beat;
+// Limbs of a fallen tree trail in the stream where they are under water.
+if(hang.w<0.){vec3 spot=(instanceMatrix*vec4(transformed,1.)).xyz;vec4 flows=smoothly(live,spot.xz);
+float fast=length(flows.yz);
+off_.xz+=flows.yz/max(fast,1e-3)*parted(fast).x*at_.y*at_.y/abs(hang.w)*smoothstep(-.02,.15,flows.x+plain(spot.z)-spot.y)*(1.+beats(tugged,hang.y*91.,hang.y*57.+hang.z*3.));}
 // The twigs of a branch shake more than the branch.
 float loose=length(sways.zw)*length(position)*length(instanceMatrix[0].xyz);
 off_+=loose*twiggy.x*vec3(sin(time*twiggy.y+hang.y*133.+position.x*9.),sin(time*twiggy.z+hang.y*71.+position.z*9.),cos(time*twiggy.w+hang.z*31.+position.y*9.))*(1.-step(1e-4,dot(run,run)));
 transformed+=inside(instanceMatrix,off_);`,
-		"attribute vec4 hang;attribute vec2 run;",
+		`attribute vec4 hang;attribute vec2 run;${waterGlsl}`,
 	);
+	const turn = new T.Matrix4(),
+		copy = new T.Matrix4(),
+		[east, south, from, to, way, side, up] = Array.from(
+			{ length: 7 },
+			() => new T.Vector3(),
+		);
 	/** Foot of each branch in the space of its scan. */
 	const feet = plan.branches.map(({ whole: { card, wide } }) => {
 		const i = 3 * Math.floor(wide / 2);
 		return card.slice(i, i + 3);
 	});
+	/** The middle of its far end from there. */
+	const tips = plan.branches.map(({ whole: { card, wide } }, n) => {
+		const i = card.length - 3 * Math.ceil(wide / 2);
+		return new T.Vector3().fromArray(card, i).sub(from.fromArray(feet[n]!));
+	});
+	/** Across its middle. */
+	const spans = plan.branches.map(({ whole: { card, wide } }) =>
+		from
+			.fromArray(card, 3 * wide)
+			.distanceTo(to.fromArray(card, 3 * (2 * wide - 1))),
+	);
 	const crowd = (geometry: T.BufferGeometry, most: number) => {
 		const mesh = new T.InstancedMesh(geometry, material, most);
 		const row = (name: string, size: number) => {
@@ -187,12 +213,6 @@ transformed+=inside(instanceMatrix,off_);`,
 	const bare = crowd(wood(), 24000);
 	const all = [...kinds.flat(), bare];
 
-	const turn = new T.Matrix4(),
-		copy = new T.Matrix4(),
-		[east, south, from, to, way, side, up] = Array.from(
-			{ length: 7 },
-			() => new T.Vector3(),
-		);
 	const over = new T.Quaternion();
 	const scans = (tree: Tree) => {
 		const { tall, young } = species[tree.species];
@@ -263,7 +283,8 @@ transformed+=inside(instanceMatrix,off_);`,
 			}
 			const [matrix, hang, tint] = lists[n!]!;
 			matrix!.push(...copy.elements);
-			hang!.push(i, high, out, wide);
+			// Below zero where the river can reach it.
+			hang!.push(i, high, out, lies ? -wide : wide);
 			// Needles deep in the crown and low in it get less sky.
 			const lit =
 				shade *
@@ -344,7 +365,8 @@ transformed+=inside(instanceMatrix,off_);`,
 		bare.mesh.setMatrixAt(at, copy);
 		bare.mesh.instanceColor!.setXYZ(at, 0.7, 0.7, 0.7);
 		bare.share.setXYZW(at, 0, shown, 1, taper);
-		bare.hang.setXYZW(at, i, run[0]! / tall, run[1]!, 0.16 * tall);
+		const wide = (stem.y < LIES ? -0.16 : 0.16) * tall;
+		bare.hang.setXYZW(at, i, run[0]! / tall, run[1]!, wide);
 		bare.run.setXY(at, (run[2]! - run[0]!) / tall, run[3]! - run[1]!);
 	};
 	return {
@@ -402,7 +424,7 @@ transformed+=inside(instanceMatrix,off_);`,
 						0.2,
 						shown,
 					);
-				// The list starts with the thickest limb.
+				// Any first part of the list hangs together.
 				const most = Math.ceil(scan.limbs.length * Math.min(1, (9 / far) ** 2));
 				for (const limb of scan.limbs.slice(0, Math.max(60, most)))
 					stick(
@@ -433,6 +455,53 @@ transformed+=inside(instanceMatrix,off_);`,
 				}
 			}
 			return shares;
+		},
+		/** Where fallen trees near the eye come through the water: east, south, half the
+		 * width and the tree, for each clump of branches and each part of a stem. */
+		pierce(trees: Tree[], level: (x: number, z: number) => number) {
+			const found: number[] = [];
+			for (const [i, { grown, stem }] of kept) {
+				const tree = trees[i];
+				if (!tree || tree.stem.y >= LIES || !stem.equals(tree.stem)) continue;
+				const clumps = new Map<string, number[]>();
+				/** A thing between two places, this wide to each side. */
+				const cross = (half: number) => {
+					const part =
+						(level(from.x, from.z) - from.y) / (to.y - from.y || 1e-9);
+					if (!(part > 0 && part < 1)) return;
+					from.lerp(to, part);
+					const cell = `${Math.floor(from.x / CLUMP)},${Math.floor(from.z / CLUMP)}`;
+					const was = clumps.get(cell);
+					// The widest stands for all of them.
+					if (!was || was[2]! < half)
+						clumps.set(cell, [from.x, from.z, Math.min(half, CLUMP), i]);
+				};
+				for (const [n, { matrix }] of grown.entries())
+					for (let k = 0; k < matrix.length; k += 16) {
+						copy.fromArray(matrix, k);
+						from.setFromMatrixPosition(copy);
+						to.copy(tips[n]!).applyMatrix4(copy);
+						// Twigs leave gaps, so half of a branch parts the water.
+						cross(
+							0.25 * spans[n]! * side.setFromMatrixColumn(copy, 0).length(),
+						);
+					}
+				for (let k = 0; k < bare.mesh.count; k++) {
+					if (bare.hang.getX(k) !== i) continue;
+					bare.mesh.getMatrixAt(k, copy);
+					from.setFromMatrixPosition(copy);
+					to.setFromMatrixColumn(copy, 0).add(from);
+					cross(2 * side.setFromMatrixColumn(copy, 1).length());
+				}
+				for (const clump of clumps.values()) found.push(...clump);
+				for (let far = 0; far < tree.tall; far += CLUMP) {
+					from.copy(tree.foot).addScaledVector(tree.stem, far);
+					const r = 0.5 * tree.width * (1 - far / tree.tall);
+					const off = Math.abs(from.y - level(from.x, from.z));
+					if (off < r) found.push(from.x, from.z, Math.max(0.5 * CLUMP, r), i);
+				}
+			}
+			return found;
 		},
 	};
 }

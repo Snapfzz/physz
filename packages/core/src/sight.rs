@@ -3,7 +3,9 @@
 //! these numbers and holds none of its own. Sources are in RESEARCH.md under "Light
 //! and small water for the picture".
 use crate::air::drop_m;
+use crate::froth::whitens;
 use crate::light::{exp, wheel};
+use crate::trees::trails;
 
 const DENSITY: f64 = 1000.;
 const TENSION: f64 = 0.0728;
@@ -75,6 +77,26 @@ pub fn ring(gravity: f64) -> [f64; 6] {
     [k, turns, train, 0.012, 0.045, 0.3]
 }
 
+/// Slowest stream in which waves can stand still, m/s: (4 g T / rho)^(1/4).
+fn least(gravity: f64) -> f64 {
+    (4. * gravity * TENSION / DENSITY).sqrt().sqrt()
+}
+/// What a stream does at a twig or stem that breaks its surface, at even steps of speed
+/// from 0 to `most`, m/s: how far limbs trail, as a share of their length, how high the
+/// water piles up before it, m (Bernoulli), length over 2 pi of the waves that stand still
+/// there, m (deep water), and the foam behind it. The share of eddies in that foam is by eye.
+pub fn parts(count: usize, most: f64, gravity: f64) -> Vec<[f64; 4]> {
+    let slow = least(gravity);
+    (0..count)
+        .map(|i| most * i as f64 / (count.max(2) - 1) as f64)
+        .map(|v| {
+            let waves = if v > slow { v * v / gravity } else { 0. };
+            let rise = v * v / (2. * gravity);
+            [trails(v), rise, waves, whitens(v, 0.5)]
+        })
+        .collect()
+}
+
 /// Height of a thrown thing against its highest, at even times of its flight.
 pub fn arc(count: usize) -> Vec<f64> {
     let last = (count.max(2) - 1) as f64;
@@ -141,4 +163,18 @@ fn thrown_drops_fly_as_bodies_that_fall() {
         assert!((high * rise * arc[4] - (up * t - 0.5 * 9.81 * t * t)).abs() < 1e-9);
         assert!((-1. ..=1.).contains(&coarse));
     }
+}
+#[test]
+fn water_parts_with_the_waves_that_can_stand_in_it() {
+    let rows = parts(17, 4., 9.81);
+    assert_eq!(rows[0], [0.; 4]);
+    // 1 m/s stops in 51 mm of head, and waves of 0.64 m stand in it.
+    let [bend, rise, waves, _] = rows[4];
+    assert!((rise - 0.051).abs() < 1e-3 && (std::f64::consts::TAU * waves - 0.64).abs() < 0.01);
+    assert!((0.2..0.5).contains(&bend));
+    assert!((least(9.81) - 0.231).abs() < 1e-3);
+    assert!(
+        rows.windows(2)
+            .all(|r| r[1][0] > r[0][0] && r[1][3] >= r[0][3])
+    );
 }

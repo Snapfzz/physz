@@ -40,9 +40,18 @@ so a stray `npm publish` cannot run from a checkout.
 
 ### Consumer check
 
-The F92 check used a fresh directory with an empty package manifest. Install with scripts disabled, run the [consumer module](../../docs/GETTING-STARTED.md#install-from-npm), uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-zGQcynxtqdHKcFYvwhPIPoCcA3q1kCC7g0yKWYaPVTtpSs8gmt8P0PnWDN18E/KAaW2UIX5+MAk0KpYBsiWCMg==`.
+The F92 check used a fresh directory with an empty package manifest. Install with scripts disabled, run the [consumer module](../../docs/GETTING-STARTED.md#install-from-npm), uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-loqUU1vrwJ5le6tqiDL0BRaWhgPofDwMldWSg0oyJZxvhmVlKT5PBRg6Sh6+7JXu8up5UGvgNjpLVpNWqxL7rA==`.
 
 ### Release record
+
+**0.0.9 at 1a43274, 2026-12-29.** Published as experimental on the owner's
+instruction. `forest.js` adds `Leaves`, the leaves that rain strikes. The list of files
+is that of 0.0.8. The six scientific gates and the size gate, at 23.9%, failed as before.
+The full check ran on Linux in parts at 6b85fde, whose tree is the released one. All of it
+passed but Clippy, which Rust 1.100.1 fails on loops in `air.rs` that 0.0.8 has too. Parity
+and the C interface passed. Solver parity wants an Orbit checkout and did not run. Nor did
+the Unity, Godot and Unreal checks, the browser checks that need a graphics card and macOS.
+The publish ran from a cloud container that holds the npm key.
 
 **0.0.8 at da2f3c0, 2026-12-29.** Published as experimental on the owner's
 instruction. `environment.js` adds `physicalLaw`, which gives a picture its laws and

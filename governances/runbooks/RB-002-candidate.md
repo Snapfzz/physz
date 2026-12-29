@@ -40,9 +40,17 @@ so a stray `npm publish` cannot run from a checkout.
 
 ### Consumer check
 
-The F92 check used a fresh directory with an empty package manifest. Install with scripts disabled, run the [consumer module](../../docs/GETTING-STARTED.md#install-from-npm), uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-loqUU1vrwJ5le6tqiDL0BRaWhgPofDwMldWSg0oyJZxvhmVlKT5PBRg6Sh6+7JXu8up5UGvgNjpLVpNWqxL7rA==`.
+The F92 check used a fresh directory with an empty package manifest. Install with scripts disabled, run the [consumer module](../../docs/GETTING-STARTED.md#install-from-npm), uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-7FUyKrH0i/14daM0YxzN9aIkFAinTN34j+fbP3a5U1HvTtCdnFV/Di9j4JdN2n4F8yJfGzCK9cUbkak/m+bw+A==`.
 
 ### Release record
+
+**0.0.10 at d839d86, 2026-12-29.** Published as experimental on the owner's
+instruction. Leaves of all low plants move under rain and drip onto each other. The list of
+files is that of 0.0.9. The six scientific gates, the size gate at 24.1% and Clippy on
+`air.rs` failed as before. The rest of the full check ran on Linux in parts at 94bd7a8, whose
+tree is the released one, and passed, with parity and the C interface. Solver parity, the Unity,
+Godot and Unreal checks, browser checks that need a graphics card and macOS did not run.
+The publish ran from a cloud container that holds the npm key.
 
 **0.0.9 at 1a43274, 2026-12-29.** Published as experimental on the owner's
 instruction. `forest.js` adds `Leaves`, the leaves that rain strikes. The list of files

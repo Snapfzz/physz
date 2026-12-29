@@ -2,16 +2,23 @@ import { type Forest, Leaves } from "@snapfzz/physz/forest.js";
 import * as T from "three";
 import type { crowd } from "./flora.ts";
 
-// Leaves of the bushes near the camera, struck by rain. Rust says how far each one bends
+// Leaves of the plants near the camera, struck by rain. Rust says how far each one bends
 // and twists and where drops land. This finds the leaves in the scan and draws them.
-/** What counts as a leaf in the scan of a bush: length and breadth, m. */
-const LONG = [0.015, 0.08] as const,
-	WIDE = 0.012;
+/** What counts as a leaf in a scan: at least so long and broad, m, so broad for its
+ * length, with so much surface in its outline, and at most so many times as long as the
+ * middle one. Stems and twigs are not. */
+const LONG = 0.015,
+	WIDE = 0.012,
+	BROAD = 0.15,
+	FULL = 0.24,
+	USUAL = 2.5;
+/** Leaves in a row of the picture that holds their bends. */
+const ROW = 256;
 
 /** Bends a vertex about the foot of its leaf, as `Blade::point` in leaf.rs does. */
 export const leafGlsl = `if(dot(tip,tip)>0.){
 mat3 grow=mat3(instanceMatrix);vec3 mid=grow*tip;float far=length(mid);mid/=far;
-vec2 bend=texelFetch(shaken,ivec2(int(blade.w+.5),int(stand+.5)),0).xy;
+int leaf=int(blade.w+stand+.5);vec2 bend=texelFetch(shaken,ivec2(leaf%${ROW},leaf/${ROW}),0).xy;
 vec3 off=grow*(transformed-blade.xyz),face=grow*objectNormal,level=cross(mid,vec3(0.,-1.,0.));
 float flat_=length(level),share=clamp(dot(off,mid)/far,0.,1.);
 off=spun(off,mid,bend.y);face=spun(face,mid,bend.y);
@@ -46,6 +53,14 @@ export function bladed(geometry: T.BufferGeometry) {
 	const corner = (k: number) => index?.getX(k) ?? k;
 	for (let k = 0; k < (index?.count ?? position.count); k += 3)
 		for (const j of [1, 2]) root[top(corner(k + j))] = top(corner(k));
+	/** Twice the surface of each piece, m². */
+	const cover = new Map<number, number>();
+	for (let k = 0; k < (index?.count ?? position.count); k += 3) {
+		const [a, b, c] = [0, 1, 2].map((j) => at(corner(k + j)));
+		const key = top(corner(k));
+		const more = b!.sub(a!).cross(c!.sub(a!)).length();
+		cover.set(key, (cover.get(key) ?? 0) + more);
+	}
 	const pieces = new Map<number, number[]>();
 	for (let i = 0; i < position.count; i++) {
 		const key = top(i);
@@ -55,8 +70,13 @@ export function bladed(geometry: T.BufferGeometry) {
 		tip = new Float32Array(3 * position.count);
 	const rows: number[][] = [];
 	const wood: T.Vector3[] = [];
-	const found: { of: number[]; ends: T.Vector3[]; side: T.Vector3 }[] = [];
-	for (const of of pieces.values()) {
+	const likely: {
+		of: number[];
+		long: number;
+		ends: T.Vector3[];
+		side: T.Vector3;
+	}[] = [];
+	for (const [key, of] of pieces) {
 		const points = of.map(at);
 		const pair = (from: T.Vector3[]) => {
 			// The farthest from any point is one end, and the farthest from that the other.
@@ -75,10 +95,21 @@ export function bladed(geometry: T.BufferGeometry) {
 			),
 		);
 		const side = across[1].clone().sub(across[0]).multiplyScalar(0.5);
-		const leaf = long > LONG[0] && long < LONG[1] && 2 * side.length() > WIDE;
-		if (leaf) found.push({ of, ends: [a, b], side });
+		const broad = 2 * side.length();
+		const leaf =
+			long > LONG &&
+			broad > Math.max(WIDE, BROAD * long) &&
+			cover.get(key)! > 2 * FULL * long * broad;
+		if (leaf) likely.push({ of, long, ends: [a, b], side });
 		else wood.push(...points);
 	}
+	const middle = likely.map((l) => l.long).sort((a, b) => a - b)[
+		likely.length >> 1
+	];
+	const found = likely.filter((l) => l.long < USUAL * middle!);
+	for (const l of likely) if (!found.includes(l)) wood.push(...l.of.map(at));
+	// Fronds of a fern have no twig. They meet over the middle of the scan.
+	if (!wood.length) wood.push(new T.Vector3());
 	for (const { of, ends, side } of found) {
 		// It hangs on the end that is nearer to a twig.
 		const near = (p: T.Vector3) =>
@@ -97,14 +128,15 @@ export function bladed(geometry: T.BufferGeometry) {
 	return rows;
 }
 
-/** The leaves of all bushes. Each kind has its scan and its copies. */
+/** The leaves of all plants. Each kind has its scan and its copies. */
 export function foliage(
 	kinds: { geometry: T.BufferGeometry; set: ReturnType<typeof crowd> }[],
 	shaken: T.IUniform<T.DataTexture>,
 	seed: number,
 ) {
-	const blades = kinds.flatMap(({ geometry }, kind) =>
-		bladed(geometry).flatMap((row) => [kind, ...row]),
+	const grown = kinds.map(({ geometry }) => bladed(geometry));
+	const blades = grown.flatMap((rows, kind) =>
+		rows.flatMap((row) => [kind, ...row]),
 	);
 	/** Where the plants of each kind begin in the list of all. */
 	const first: number[] = [];
@@ -117,21 +149,17 @@ export function foliage(
 			return [0, 4, 8, 12].flatMap((k) => m.slice(k, k + 3));
 		}).flatMap((row) => [kind, ...row]);
 	});
+	const kindOf = (plant: number) =>
+		first.filter((from) => from <= plant).length - 1;
 	const leaves = Leaves.grow(
 		Float64Array.from(blades),
 		Float64Array.from(plants),
 		seed,
 	);
-	const [rows, wide] = leaves.size() as unknown as [number, number];
+	const rows = Math.ceil(leaves.most() / ROW);
 	shaken.value.dispose();
-	const bends = new Float32Array(4 * wide * rows);
-	shaken.value = new T.DataTexture(
-		bends,
-		wide,
-		rows,
-		T.RGBAFormat,
-		T.FloatType,
-	);
+	const bends = new Float32Array(4 * ROW * rows);
+	shaken.value = new T.DataTexture(bends, ROW, rows, T.RGBAFormat, T.FloatType);
 	const stands = kinds.map(({ geometry, set }) => {
 		const stand = new T.InstancedBufferAttribute(
 			new Float32Array(set.places.length / 16),
@@ -151,15 +179,18 @@ export function foliage(
 				other = leaves.near(forest, eye.x, eye.y, eye.z) || other;
 			}
 			if (other) {
-				const row = new Map(
-					[...leaves.rows()].slice(kinds.length).map((p, i) => [p, i]),
-				);
+				/** Where the leaves of each plant begin. */
+				const own = new Map<number, number>();
+				let from = 0;
+				const shared = [...leaves.rows()].map((plant, i) => {
+					const at = from;
+					if (i >= kinds.length) own.set(plant, at);
+					from += grown[kindOf(plant)]!.length;
+					return at;
+				});
 				for (const [kind, { set }] of kinds.entries()) {
-					for (const [k, i] of set.full.entries()) {
-						const own = row.get(first[kind]! + i);
-						stands[kind]!.array[k] =
-							own === undefined ? kind : kinds.length + own;
-					}
+					for (const [k, i] of set.full.entries())
+						stands[kind]!.array[k] = own.get(first[kind]! + i) ?? shared[kind]!;
 					stands[kind]!.needsUpdate = true;
 				}
 			}
@@ -171,10 +202,10 @@ export function foliage(
 			}
 			shaken.value.needsUpdate = true;
 			const drops = leaves.drops();
-			return Array.from({ length: drops.length / 8 }, (_, i) => {
-				const [plant, x, y, z, ...rest] = drops.subarray(8 * i, 8 * i + 8);
+			return Array.from({ length: drops.length / 9 }, (_, i) => {
+				const [plant, x, y, z, ...rest] = drops.subarray(9 * i, 9 * i + 9);
 				// The ground may have carried the plant along since it was planted.
-				const kind = first.filter((from) => from <= plant!).length - 1;
+				const kind = kindOf(plant!);
 				const at = 16 * (plant! - first[kind]!) + 12;
 				const { places } = kinds[kind]!.set;
 				return [

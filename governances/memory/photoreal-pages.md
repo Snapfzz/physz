@@ -349,3 +349,7 @@ the grass over. Give each file sent for review its own name.
 - Scans merge a plant into one mesh. Pieces that share no vertex place can be told apart when the page opens,
   so a leaf can move without baking the scan anew (`bladed` in `leaves.ts`).
 - WebGPU gives a mesh eight vertex buffers, and the bushes now use all eight. Put the next number into a texture.
+- Tell a leaf from a twig in a scan by its surface over its length times breadth: leaves have over 0.24, twigs under
+  0.17. A bent twig is as broad as a leaf, so length and breadth alone take twigs for leaves.
+- The browser clock ticks in 0.1 ms. To time something shorter take the mean of some hundred calls, not the middle one.
+- Native `costs` in `tests/leaves.rs` reads about half of what the page takes. Time the page.

@@ -1,5 +1,5 @@
 //! Leaves under the rain of forest@0.3: they shake and hang lower in heavier rain, upper
-//! ones shelter lower ones, and the forest does not notice them.
+//! ones shelter lower ones and drip on them, and the forest does not notice them.
 use physz_replay::forest::Forest;
 use physz_replay::forest::leaves::Leaves;
 
@@ -56,8 +56,14 @@ fn leaves_hang_lower_and_shake_more_in_heavier_rain() {
             continue;
         }
         assert!(free[0] > before[0] + 3. && free[1] > before[1]);
-        // The rain falls straight here, so the lower one only gets what misses the upper.
-        assert!(under[1] < 0.5 * top[1] && (top[0] / free[0] - 1.).abs() < 0.3);
+        // The rain falls straight here, so the lower one only gets what drips from the
+        // upper one. In light rain that is next to nothing.
+        assert!(under[0] < top[0] && (top[0] / free[0] - 1.).abs() < 0.3);
+        assert!(if rain < 10. {
+            under[0] < 1.
+        } else {
+            under[0] > 5.
+        });
         before = free;
     }
 }
@@ -75,7 +81,9 @@ fn each_leaf_moves_by_its_own_drops_and_the_forest_stays_the_same() {
         }
     }
     assert_eq!(f.save().unwrap(), same.save().unwrap());
-    assert_eq!(l.rows().len(), l.size()[0] as usize);
+    // A leaf that nobody follows would stay as it is.
+    assert_eq!(l.bends().len(), 2 * 3 * l.rows().len());
+    assert!(l.rows().len() > 25 && l.bends().len() <= 2 * l.most() as usize);
     let bends = l.bends();
     let same = (bends.as_chunks::<2>().0.iter().enumerate())
         .filter(|(i, b)| i % 3 == 0 && b[..] == bends[6..8])
@@ -83,7 +91,7 @@ fn each_leaf_moves_by_its_own_drops_and_the_forest_stays_the_same() {
     assert_eq!(same, 1, "two plants moved alike");
     let drops = l.drops();
     assert!(!drops.is_empty() && drops.iter().all(|v| v.is_finite()));
-    for d in drops.as_chunks::<8>().0 {
+    for d in drops.as_chunks::<9>().0 {
         assert!((-0.2..=0.1).contains(&d[4]) && (0.2..1.1).contains(&d[2]) && d[5] >= 1.);
     }
     // Away from all plants only the one that stands for the far ones is left.

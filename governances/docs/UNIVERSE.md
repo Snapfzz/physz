@@ -149,7 +149,7 @@ How much mist a night leaves depends sharply on the damp of the afternoon: at 72
 
 **Since then.** On 2026-12-29 rain came to the whole view, not only to the river. Drops have the widths and speeds of measured rain, the wind of the forest tilts them, crowns catch them and drip, and they splash on ground, stones and logs. [Laws and what is set by eye](RESEARCH.md#rain-that-swells-the-river). The same day the page gave up its last laws: light in mist and water, rings, thrown drops and flutter [come from Rust](RESEARCH.md#light-and-small-water-for-the-picture), so an engine can draw the forest without copying a formula.
 
-Rain also moves the leaves of the bushes near the camera. Each drop that strikes one passes its momentum on, and water that stays weighs the leaf down, more in heavier rain. [Law, sources and limits](RESEARCH.md#2026-12-29--f116--leaves-that-rain-strikes).
+Rain also moves the leaves of bushes, ferns and flowers near the camera. Each drop that strikes one passes its momentum on, and water that stays weighs the leaf down, more in heavier rain. What it cannot keep drips from its tip onto the next leaf. [Law, sources and limits](RESEARCH.md#2026-12-29--f116--leaves-that-rain-strikes).
 
 **Not built.** Stems do not snap, as the roots of this forest give way first. No stump or hole is left where a tree floated away.
 

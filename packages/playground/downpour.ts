@@ -226,7 +226,7 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 			new Float32Array(4 * strikes),
 			4,
 		),
-		kinds = new T.InstancedBufferAttribute(new Float32Array(3 * strikes), 3);
+		kinds = new T.InstancedBufferAttribute(new Float32Array(4 * strikes), 4);
 	landing.setAttribute("lands", lands);
 	landing.setAttribute("kind", kinds);
 	landing.instanceCount = 0;
@@ -238,7 +238,7 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 				depthWrite: false,
 				side: T.DoubleSide,
 				uniforms,
-				vertexShader: `attribute vec4 lands;attribute vec3 kind;uniform float pixels;uniform vec2 lean;${vertexShader}`,
+				vertexShader: `attribute vec4 lands,kind;uniform float pixels;uniform vec2 lean;${vertexShader}`,
 				fragmentShader,
 			}),
 		);
@@ -251,9 +251,10 @@ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 			`varying float fade,across_,along_,odd;
 void main(){
 gl_Position=vec4(2.);
-float high=lands.w*kind.y,length_=kind.y*${shutter.toFixed(5)};
-if(high<-length_||high>${last})return;
-vec3 way=normalize(vec3(-lean.x,1.,-lean.y));
+// A drip speeds up from rest and falls straight.
+bool drips=kind.w>0.;float left=max(lands.w,0.),high=lands.w*kind.y-.5*kind.w*left*left,length_=max(kind.x*.001,(kind.y-kind.w*left)*${shutter.toFixed(5)});
+if(high<-length_||(!drips&&high>${last}))return;
+vec3 way=drips?vec3(0.,1.,0.):normalize(vec3(-lean.x,1.,-lean.y));
 vec3 p=lands.xyz+way*max(0.,high+length_*(position.y+.5));float range=distance(p,cameraPosition);
 vec3 wide=normalize(cross(way,p-cameraPosition));
 float pixel=2.*range/(pixels*projectionMatrix[1][1]),width=kind.x*.001,broad=max(width,1.3*pixel);
@@ -328,12 +329,13 @@ gl_FragColor=vec4(glow,min(.7,veil*(.6+${stand.toFixed(1)}*streaks))*edge);}`,
 	const size = new T.Vector2();
 	return {
 		group,
-		/** Show the drops on leaves: place, seconds until each lands, width, speed, splash. */
+		/** Show the drops on leaves: place, seconds until each lands, width, speed, splash,
+		 * and how fast it still speeds up. */
 		strike(rows: number[][]) {
 			const count = Math.min(strikes, rows.length);
 			for (let i = 0; i < count; i++) {
 				lands.array.set(rows[i]!.slice(0, 4), 4 * i);
-				kinds.array.set(rows[i]!.slice(4), 3 * i);
+				kinds.array.set(rows[i]!.slice(4), 4 * i);
 			}
 			lands.needsUpdate = kinds.needsUpdate = true;
 			landing.instanceCount = count;

@@ -4238,8 +4238,10 @@ of the code were written with it, so [RB-003](../runbooks/RB-003-scientific-revi
 |---|---|---|
 | Bend and twist | Two damped springs. A cantilever of EI 8 µN m², a leaf of 7 cm, 460 mg and 40 cm², e-fold in 0.7 s, twist 1.75 times as fast | [Bhosale, Esmaili, Bhar and Jung 2020](https://doi.org/10.1088/1748-3190/ab68a8), read in full. Katsura leaves. They saw 0.5 to 1 s and 1.5 to 2 times |
 | Blow of a drop | All of its momentum, with its lever about the foot and about the midrib | Same paper. It says that wet leaves take more than its water-repellent ones. That they take all is an assumption |
-| Other sizes | Tissue as thick as that of the measured leaf, so the pace falls with the square of the length | Assumption |
-| Water that stays | 0.1 mm at 20 mm/h, 0.066 mm more for each e-fold of the rain, at least 0.05 mm. The rest drains with a lag of 3 s | Keim, Skaugset and Weiler 2006, abstract only: 0.05 to 1.1 mm, and about 0.2 mm more at 420 than at 20 mm/h. The 0.1 mm and the lag are choices |
+| Other sizes | Tissue as thick as that of the measured leaf. Stiffness grows with the length to the power 2.98, so fronds stand and sway slowly | [Niklas 1991](https://scilit.com/publications/229f40e599fe7d5825e9d4b2f65a7ee8), for stalks of simple leaves, seen in a search extract only. That whole blades and fronds follow it is an assumption |
+| Fronds | Leaflets fill half of the outline of a blade longer than 25 cm | Choice |
+| Water that stays | 0.1 mm at 20 mm/h, 0.066 mm more for each e-fold of the rain, at least 0.05 mm. The rest runs to the tip with a lag of 3 s | Keim, Skaugset and Weiler 2006, abstract only: 0.05 to 1.1 mm, and about 0.2 mm more at 420 than at 20 mm/h. The 0.1 mm and the lag are choices |
+| Drips from the tip | Water at the tip lets go in drops of 5 mm. The blade springs up, and the drip falls on the first leaf under the tip or on the ground | The size is that of the drips under crowns. That all water leaves at the tip is an assumption |
 | Drying | 0.14 mm/h | [Link, Unsworth and Marks 2004](https://research.fs.usda.gov/download/treesearch/24791.pdf), for a whole canopy |
 | Which drop meets which leaf | Drops land by chance at the rate and widths of Marshall and Palmer over 1 mm, along the wind, and strike the first leaf in their way. Drips of 5 mm fall under crowns | Same laws as the rain that is drawn |
 
@@ -4252,22 +4254,28 @@ A second measurement disagrees on damping: pepper leaves lose
 |---|---|
 | The paper's drop, 25 mg at 1.4 m/s, on its leaf | Tip moves 4.7 mm, 0.07 of the length, where the paper saw 0.01 to 0.1. The blade gets 1.3 µJ, where the paper saw up to 2.5 |
 | Sag from water alone on that leaf when level, at 5, 25 and 100 mm/h | 8°, 18° and 30° |
-| Mean bend of an open leaf of 7 cm in the forest at the same rates, with its spread | 6° ± 3°, 19° ± 5°, 36° ± 10° |
-| A leaf right under another in straight rain | Gets no drop |
+| Mean bend of an open leaf of 7 cm in the forest at the same rates, with its spread | 6° ± 3°, 19° ± 5°, 33° ± 10° |
+| A leaf right under another in straight rain | Hardly wet at 5 mm/h, 9° ± 9° at 25 mm/h and 31° ± 9° at 100 mm/h, all from drips |
+| Drips of one leaf in steady rain | 24 a minute. It springs up after each, and water is kept to 0.03 mg |
+| A frond of 80 by 24 cm that rises at 45° | Sways 0.9 times a second and sags 12°, 32° and 58° at 5, 25 and 100 mm/h. No measured frond was found to compare |
+| Steps of 1/60 s against 1/120 s | Mean bends within 0.6° |
 | Load spread along the blade against a beam, while small | Within 5% |
 | The same forest with and without leaves | Same save, bit for bit |
 
 Rain pushes with 0.05 Pa at 25 mm/h, a few hundredths of the weight of the water that stays. So the sag
 comes mostly from held water, and the trembling from single drops.
 
-**Cost.** WASM in Node on a cloud machine, eight bushes of 340 leaves at 2.2 times the scan, 60 pictures a second.
-Half of the pictures took less than 0.03 ms without rain, 0.17 ms at 25 mm/h and 0.31 ms at 100 mm/h, and 95% less than
-0.05, 0.19 and 0.35 ms. This leaves out the page that copies the bends to the GPU. No graphics card was tried.
+**Cost.** Chromium on a cloud machine, on the forest page by the river, 60 pictures a second. On average the leaves
+take 0.05 ms a picture without rain, 0.18 ms at 25 mm/h and 0.28 ms at 100 mm/h. The limit we set was 0.2 ms, so heavy
+rain misses it. Most of that goes into drawing the size and speed of each drop. This leaves out the page that copies the
+bends to the GPU. No graphics card was tried.
 
-**Limits.** Only the leaves of the round-leaved bush move, on the 8 nearest within 9 m. Others of its kind
-within the range of full detail move alike. A leaf does not hand its water to the one under it, so sheltered
-leaves stay too dry. Twigs do not give way: by our estimate a blow moves them 1 to 2 mm. The spring is linear
-and was measured to a tenth of the length only. Drops under 1 mm are left out. The leaves are not in a save
-and not in the C interface. No film of a wet leaf in rain was compared.
+**Limits.** Leaves of bushes, ferns, nettles, celandine, dandelions and shrubs move, 1700 of them at most, on the nearest
+plants within 9 m. Others within the range of full detail move as one plant of their kind. Grass, leaves of trees and
+wood do not move under drops. A frond bends as one blade, so its leaflets do not tremble alone. Leaves are found in a scan by
+their shape, and a few slim ones pass for twigs. Drips do not splash into smaller ones on the next leaf.
+Twigs do not give way: by our estimate a blow moves them 1 to 2 mm. The spring is linear and was measured to a tenth
+of the length only. Drops under 1 mm are left out. The leaves are not in a save and not in the C interface. No film of
+a wet leaf in rain was compared.
 
 **Verdict.** Experimental, for pictures only.

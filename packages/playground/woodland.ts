@@ -691,7 +691,7 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 		celandine: 0.4,
 		dandelion: 0.7,
 	};
-	/** Bend and twist of each leaf of the bushes near the camera. */
+	/** Bend and twist of each leaf of the plants near the camera. */
 	const shaken = {
 		value: new T.DataTexture(
 			new Float32Array(4),
@@ -711,9 +711,9 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 			if (soft)
 				blown(
 					made,
-					name === "bush" ? { ...wind.uniforms, shaken } : wind.uniforms,
-					`${name === "bush" ? leafGlsl : ""}transformed+=inside(instanceMatrix,leans(instanceMatrix[3].xz,max(0.,position.y)*length(instanceMatrix[1].xyz),${soft.toFixed(2)}));`,
-					name === "bush" ? leafAttributes : "",
+					{ ...wind.uniforms, shaken },
+					`${leafGlsl}transformed+=inside(instanceMatrix,leans(instanceMatrix[3].xz,max(0.,position.y)*length(instanceMatrix[1].xyz),${soft.toFixed(2)}));`,
+					leafAttributes,
 				);
 		}
 		return made;
@@ -1003,7 +1003,8 @@ outgoingLight=steep(outgoingLight,flood.x+plain(at.z)-at.y,at,sunlit);
 							skin(material as T.Material, name, plants[name] ? 0 : 0.7),
 							// Small herbs are lost in the grass before large ferns are.
 							name in plants && name !== "fern" ? 110 : undefined,
-							name === "bush" ? leafy : undefined,
+							// Low herbs would stop the drops that splash around them.
+							["bush", "nettle", "fern"].includes(name) ? leafy : undefined,
 						),
 					};
 				}),
@@ -1482,7 +1483,7 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 		uniforms,
 	);
 	const leaves = foliage(
-		props.bush!,
+		Object.keys(plants).flatMap((name) => props[name]!),
 		shaken,
 		JSON.parse(forest.about()).space.seed,
 	);

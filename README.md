@@ -2,9 +2,19 @@
 
 **A physics framework for photorealistic, cinematic and hyperrealistic applications.**
 
-[Playground](https://snapfzz.com/forest) · [Getting started](governances/docs/GETTING-STARTED.md) · [Roadmap](governances/docs/PLAN.md) · [Benchmarks and evaluations](benchmarks/README.md)
+[Playground](https://snapfzz.com/forest) · [Use PhysZ](#use-physz) · [How the project is run](governances/README.md) · [Benchmarks and evaluations](benchmarks/README.md)
 
 PhysZ helps developers describe a physical world, run it over time and check the results against its rules. A game might need to know when two objects stop exchanging heat. A science tool might replay the same experiment and compare it with theory. Both should be able to use the same model.
+
+## Use PhysZ
+
+```sh
+npm install --save-exact @snapfzz/physz
+```
+
+- [Getting started](docs/GETTING-STARTED.md): install, first scenes, SDK examples
+- [Worlds and entities](docs/WORLD-ENTITY.md): input format and the entry point for each operation
+- [Assess a scene](docs/SCENE-ASSESSMENT.md): check a claim without a simulation
 
 ## Vision
 

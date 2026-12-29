@@ -26,7 +26,7 @@ so a stray `npm publish` cannot run from a checkout.
 2. Copy `*.js`, `*.d.ts`, `*.wasm`, `README.md`, `LICENSE` and
    `THIRD_PARTY_NOTICES` from `dist/sdk` with its `package.json` to a staging
    directory. Delete `private` there and run `npm pack`. Install the archive in
-   an empty project and run the [consumer module](../docs/GETTING-STARTED.md#registry-verification).
+   an empty project and run the [consumer module](../../docs/GETTING-STARTED.md#install-from-npm).
 3. Move the archive to linux-dev, which holds the npm key. Load
    `~/.config/solo-engineer/env` and give npm a temporary `--userconfig` that
    reads `${NPMJS_API_KEY}` by name. Never write the key itself to a file.
@@ -37,6 +37,12 @@ so a stray `npm publish` cannot run from a checkout.
    compare the integrity value, and remove both staging directories.
 5. A published version cannot be replaced. To roll back, move `latest` to the
    previous version with `npm dist-tag add` and deprecate the bad one.
+
+### Consumer check
+
+The F92 check used a fresh directory with an empty package manifest. Install with scripts disabled, run the [consumer module](../../docs/GETTING-STARTED.md#install-from-npm), uninstall, verify that the package directory is absent, then reinstall and repeat. Both trials returned 0.09286237309170656 m. The npm distribution integrity was `sha512-zGQcynxtqdHKcFYvwhPIPoCcA3q1kCC7g0yKWYaPVTtpSs8gmt8P0PnWDN18E/KAaW2UIX5+MAk0KpYBsiWCMg==`.
+
+### Release record
 
 **0.0.8 at da2f3c0, 2026-12-29.** Published as experimental on the owner's
 instruction. `environment.js` adds `physicalLaw`, which gives a picture its laws and

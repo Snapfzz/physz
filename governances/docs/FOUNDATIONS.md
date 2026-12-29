@@ -17,7 +17,7 @@ for the state of every feature. Revisit [model evidence](RESEARCH.md) before tun
 - [x] F104 / PHOTO-3 · Cloth, Throw and Boxing use the same scans. Boxing takes its light from one captured gym.
 - [ ] F104 / PHOTO-3 · Record texel density per surface.
 - [x] F104 / PHOTO-3 · Campfire and Elements show the scanned valley. The generated backdrops `embers.png` and `alpine.png` are removed.
-- [x] F102 / PHOTO-1 · [List every visible effect](GETTING-STARTED.md#alpine-valley-preview) in Alpine Valley with its committed state or mark it decorative.
+- [x] F102 / PHOTO-1 · [List every visible effect](../../docs/GETTING-STARTED.md#alpine-valley-preview) in Alpine Valley with its committed state or mark it decorative.
 - [x] F105 / PHOTO-4 · [Select a flame, smoke and steam model](RESEARCH.md#fire-and-steam-plumes) driven by supplied heat, committed evaporation and wind.
 - [x] F105 / PHOTO-4 · Weaken and quench the campfire in rain, and check it in [valley-rain](../../benchmarks/valley-rain.ts).
 - [ ] F105 / PHOTO-4 · Check the wind tilt and a campfire against measurements, and obtain an independent review.
@@ -261,7 +261,7 @@ Keep release estimates open under the [evidence policy](../ESTIMATES.md). Repeat
 
 ## Cross-domain evidence
 
-The original checklist above covers the thermal path. This register separates executable checks from remaining acceptance work. Consult the [plan](PLAN.md) for dependencies and the [input contract](WORLD-ENTITY.md) for the minimum per mode.
+The original checklist above covers the thermal path. This register separates executable checks from remaining acceptance work. Consult the [plan](PLAN.md) for dependencies and the [input contract](../../docs/WORLD-ENTITY.md) for the minimum per mode.
 
 | Scope | Evidence | Boundary |
 |---|---|---|

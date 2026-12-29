@@ -132,7 +132,9 @@ for (let n = 1; n <= graph.size; n++)
 for (const file of [
 	"PLAN.md",
 	"SRS.md",
-	"WORLD-ENTITY.md",
+	"../../docs/GETTING-STARTED.md",
+	"../../docs/SCENE-ASSESSMENT.md",
+	"../../docs/WORLD-ENTITY.md",
 	"FOUNDATIONS.md",
 	"RESEARCH.md",
 	"../runbooks/RB-003-scientific-review.md",

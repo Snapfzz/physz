@@ -190,7 +190,7 @@ In order of what they bring. The first three are decided by the design of the un
 Three things we will not do:
 
 - **Compute less where nobody looks.** The camera would then change history ([ADR-004](../adrs/ADR-004-observed-phenomena.md)). A law may be coarser by the kind of thing it treats, never by the view.
-- **Laws on the GPU** ([ADR-014](../adrs/ADR-014-webgpu-only.md)). Graphics cards round differently, so two machines would live two histories. The GPU draws and adds detail that never flows back.
+- **Laws on the GPU** ([ADR-014](../adrs/ADR-014-webgpu-default.md)). Graphics cards round differently, so two machines would live two histories. The GPU draws and adds detail that never flows back.
 - **Compiler settings as a cure.** Link-time optimisation and SIMD left the present Valley at about 5 ms per tick in three alternating runs. The loops have to be laid out for it first.
 
 ## Time, taken from the commits

@@ -2,7 +2,7 @@
 
 ## Install from npm
 
-Run `npm install --save-exact @snapfzz/physz@0.0.9`. Both `latest` and `experimental` resolved to this version on 2026-12-29. A registry tag does not indicate scientific acceptance.
+Run `npm install --save-exact @snapfzz/physz@0.0.10`. Both `latest` and `experimental` resolved to this version on 2026-12-29. A registry tag does not indicate scientific acceptance.
 
 ```ts
 import { initialize } from "@snapfzz/physz";

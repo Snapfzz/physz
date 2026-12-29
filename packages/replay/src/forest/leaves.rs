@@ -1,24 +1,25 @@
 //! Leaves of the plants near an eye, and the drops that strike them. They read the rain,
 //! the wind and the crowns of a forest and change nothing in it, so they are not in a save.
 //! The law of one leaf is in the core. A drop strikes the first leaf in its way, so upper
-//! leaves shelter those under them.
+//! leaves shelter those under them, and what drips from their tips falls on these.
 use super::Forest;
 use super::sight::{Falls, crown};
 use physz_core::arrivals::{landings, lands, thins};
 use physz_core::field::uniform;
 use physz_core::leaf::{Blade, Leaf, keeps};
+use std::collections::HashMap;
 use std::f64::consts::PI;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
-/// Plants that move at once, each by its own drops, and how far they may be, m. Those
-/// beyond all move as one plant of their kind.
-const MOST: usize = 8;
+/// Leaves that move at once, each by its own drops, and how far their plants may be, m.
+/// Those beyond all move as one plant of their kind.
+const MOST: usize = 1700;
 const FAR_M: f64 = 9.;
 /// Every drop is shown on plants this near, m, and farther off fewer, as each covers less.
 const SHOWN_M: f64 = 2.5;
 /// One step, s.
-const STEP_S: f64 = 1. / 120.;
+const STEP_S: f64 = 1. / 60.;
 /// Most time that one call passes, s. A page that slept does not catch up.
 const LONGEST_S: f64 = 0.25;
 /// Drops are known this long before they land, and stay as long after for a picture, s.
@@ -30,13 +31,17 @@ const CELL_M: f64 = 0.015;
 const TURNS: f64 = 0.1;
 /// Speed of a drop of middle width, 2 mm, that gives the rain its slope, m/s.
 const MIDDLE_MPS: f64 = 6.5;
+/// A blade longer than this, m, is a frond, and leaflets fill this share of its outline.
+/// Choices.
+const FROND: [f64; 2] = [0.25, 0.5];
 /// Numbers of a blade: its kind of plant, then foot, tip and side, m.
 const BLADE: usize = 10;
 /// Numbers of a plant: its kind, three columns that turn and scale it, and its place, m.
 const PLANT: usize = 13;
 /// Numbers of a drop: its plant, where it lands from there, m, the time until then, s,
-/// its width, mm, its speed, m/s, and the size of its splash.
-const DROP: usize = 8;
+/// its width, mm, its speed then, m/s, the size of its splash, and how fast it still
+/// speeds up, m/s², which rain does not.
+const DROP: usize = 9;
 
 type Way = [f64; 3];
 struct Plant {
@@ -55,11 +60,12 @@ fn kg(mm: f64) -> f64 {
     PI / 6. * mm * mm * mm * 1e-6
 }
 struct Fall {
-    leaf: usize,
-    at: [f64; 2],
+    /// Which leaf and where on it, or where on the ground.
+    to: Result<(usize, [f64; 2]), Way>,
     left: f64,
     mm: f64,
     speed: Way,
+    pull: f64,
 }
 /// A plant that moves.
 struct Stand {
@@ -70,6 +76,8 @@ struct Stand {
     leaves: Vec<Leaf>,
     /// Of each cell that rain meets: the leaf and where on it.
     open: Vec<(usize, [f64; 2])>,
+    /// Under the tip of each leaf: the next leaf and where on it.
+    under: Vec<Option<(usize, [f64; 2])>>,
     /// Slope of the rain that these cells are for.
     slope: [f64; 2],
     /// Drops until the next one, in drops.
@@ -106,9 +114,11 @@ impl Leaves {
             let [foot, tip, side] = [foot, tip, side].map(|v| p.out(v));
             let size = |v: Way| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
             // `new` measured every plant, so a blade that fails here cannot come up.
-            if let Some(b) = Blade::new(tip, side, 0.5 * PI * size(tip) * size(side)) {
+            let full = if size(tip) > FROND[0] { FROND[1] } else { 1. };
+            let area = 0.5 * PI * size(tip) * size(side) * full;
+            if let Some(b) = Blade::new(tip, side, area) {
                 feet.push(foot);
-                blades.push(b);
+                blades.push(b.over(foot[1]));
             }
         }
         let wet = self.stands.get(p.kind);
@@ -122,6 +132,7 @@ impl Leaves {
             blades,
             leaves,
             open: Vec::new(),
+            under: Vec::new(),
             slope: [f64::MAX; 2],
             due,
             shown: 0.,
@@ -135,6 +146,7 @@ impl Leaves {
         let g = forest.plan.gravity;
         let rain = landings(falls.mm_h, 1.).unwrap_or(0.);
         let (kept, slope) = (keeps(falls.mm_h), thins(falls.mm_h));
+        let (drip, drip_mm) = (kg(falls.drips[1]), falls.drips[1]);
         let mut drawn = self.drawn;
         let mut chance = || {
             drawn = drawn.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -162,23 +174,42 @@ impl Leaves {
                     continue;
                 }
                 s.falls.push(Fall {
-                    leaf,
-                    at,
+                    to: Ok((leaf, at)),
                     left: AHEAD_S,
                     mm,
                     speed,
+                    pull: 0.,
                 });
             }
             for f in &mut s.falls {
                 let flies = f.left > 0.;
                 f.left -= STEP_S;
-                if flies && f.left <= 0. {
-                    s.blades[f.leaf].strike(&mut s.leaves[f.leaf], kg(f.mm), f.speed, f.at);
+                if let (true, true, Ok((leaf, at))) = (flies, f.left <= 0., f.to) {
+                    s.blades[leaf].strike(&mut s.leaves[leaf], kg(f.mm), f.speed, at);
                 }
             }
             s.falls.retain(|f| f.left > -AFTER_S);
-            for (b, l) in s.blades.iter().zip(&mut s.leaves) {
-                b.swing(l, kept, g, STEP_S);
+            for i in 0..s.blades.len() {
+                let drips = s.blades[i].swing(&mut s.leaves[i], kept, drip, g, STEP_S);
+                for _ in 0..drips {
+                    let from = s.on(i, [s.blades[i].size[0], 0.]);
+                    let to = s.under.get(i).copied().flatten();
+                    let low = to.map_or(0., |(leaf, at)| s.on(leaf, at)[1]);
+                    // Air hardly slows so short a fall.
+                    let left = (2. * (from[1] - low).max(0.) / g).sqrt();
+                    let speed = [0., -g * left, 0.];
+                    if uniform(chance()) < s.shown {
+                        s.falls.push(Fall {
+                            to: to.ok_or([from[0], 0., from[2]]),
+                            left,
+                            mm: drip_mm,
+                            speed,
+                            pull: g,
+                        });
+                    } else if let Some((leaf, at)) = to {
+                        s.blades[leaf].strike(&mut s.leaves[leaf], drip, speed, at);
+                    }
+                }
             }
         }
         self.drawn = drawn;
@@ -186,9 +217,23 @@ impl Leaves {
     }
 }
 impl Stand {
-    /// Find the first leaf over each cell of the ground, seen along the rain.
+    /// A place on a leaf as it is bent now, m from the foot of the plant.
+    fn on(&self, leaf: usize, at: [f64; 2]) -> Way {
+        let p = self.blades[leaf].point(&self.leaves[leaf], at[0], at[1]);
+        [0, 1, 2].map(|k| p[k] + self.feet[leaf][k])
+    }
+    /// Find the first leaf over each cell of the ground, seen along the rain, and the next
+    /// one under each tip.
     fn find(&mut self, slope: [f64; 2]) {
         self.slope = slope;
+        let square = |v: f64| (v / CELL_M).floor() as i32;
+        let mut tips: HashMap<[i32; 2], Vec<(usize, f64)>> = HashMap::new();
+        for (i, b) in self.blades.iter().enumerate() {
+            let [x, y, z] = self.on(i, [b.size[0], 0.]);
+            (tips.entry([square(x), square(z)]).or_default()).push((i, y - CELL_M));
+        }
+        let mut next = vec![f64::MIN; self.blades.len()];
+        self.under = vec![None; self.blades.len()];
         let mut points = Vec::new();
         let (mut low, mut high) = ([f64::MAX; 2], [f64::MIN; 2]);
         for (i, (b, l)) in self.blades.iter().zip(&self.leaves).enumerate() {
@@ -204,6 +249,11 @@ impl Stand {
                 let at = [0.5 * long * (1. + u), 0.5 * wide * v];
                 let p = b.point(l, at[0], at[1]);
                 let [x, y, z] = [0, 1, 2].map(|k| p[k] + self.feet[i][k]);
+                for &(tip, over) in tips.get(&[square(x), square(z)]).into_iter().flatten() {
+                    if tip != i && y < over && y > next[tip] {
+                        (next[tip], self.under[tip]) = (y, Some((i, at)));
+                    }
+                }
                 let foot = [x + slope[0] * y, z + slope[1] * y];
                 for k in 0..2 {
                     low[k] = low[k].min(foot[k]);
@@ -300,7 +350,11 @@ impl Leaves {
             .filter(|(d, _)| *d < FAR_M * FAR_M)
             .collect();
         order.sort_by(|a, b| a.0.total_cmp(&b.0));
-        order.truncate(MOST);
+        let mut leaves = 0;
+        order.retain(|(_, i)| {
+            leaves += self.kinds[self.plants[*i].kind].len();
+            leaves <= MOST
+        });
         let first = self.kinds.len();
         let before = self.stands.len();
         let mut at = 0;
@@ -352,27 +406,21 @@ impl Leaves {
             self.step(forest);
         }
     }
-    /// The plant of each row of `bends`. The first rows, one for each kind, are for all
-    /// plants of that kind that no other row names.
+    /// The plants of `bends`, in their order. The first ones, one for each kind, are for
+    /// all plants of that kind that come no more.
     pub fn rows(&self) -> Vec<u32> {
         self.stands.iter().map(|s| s.plant as u32).collect()
     }
-    /// Rows at most, and leaves in the longest.
-    pub fn size(&self) -> Vec<u32> {
-        let most = self.kinds.iter().map(Vec::len).max().unwrap_or(0);
-        vec![(self.kinds.len() + MOST) as u32, most as u32]
+    /// Leaves in `bends` at most.
+    pub fn most(&self) -> u32 {
+        (self.kinds.iter().map(Vec::len).sum::<usize>() + MOST) as u32
     }
-    /// Bend and twist of each leaf now, rad, a row for each plant.
+    /// Bend and twist of each leaf now, rad, plant after plant.
     pub fn bends(&self) -> Vec<f32> {
-        let wide = 2 * self.size()[1] as usize;
-        let mut out = vec![0.; wide * self.stands.len()];
-        for (row, s) in out.chunks_exact_mut(wide.max(1)).zip(&self.stands) {
-            for (to, l) in row.as_chunks_mut::<2>().0.iter_mut().zip(&s.leaves) {
-                *to = [l.bend + self.owed * l.bends, l.twist + self.owed * l.twists]
-                    .map(|v| v as f32);
-            }
-        }
-        out
+        let all = self.stands.iter().flat_map(|s| &s.leaves);
+        all.flat_map(|l| [l.bend + self.owed * l.bends, l.twist + self.owed * l.twists])
+            .map(|v| v as f32)
+            .collect()
     }
     /// Drops that are about to land on a leaf or just did. See `DROP`.
     pub fn drops(&self) -> Vec<f32> {
@@ -380,8 +428,7 @@ impl Leaves {
         for s in &self.stands[self.kinds.len()..] {
             out.reserve(DROP * s.falls.len());
             for f in &s.falls {
-                let p = s.blades[f.leaf].point(&s.leaves[f.leaf], f.at[0], f.at[1]);
-                let [x, y, z] = [0, 1, 2].map(|k| p[k] + s.feet[f.leaf][k]);
+                let [x, y, z] = f.to.map_or_else(|v| v, |(leaf, at)| s.on(leaf, at));
                 let row = [
                     s.plant as f64,
                     x,
@@ -391,6 +438,7 @@ impl Leaves {
                     f.mm,
                     -f.speed[1],
                     crown(f.mm),
+                    f.pull,
                 ];
                 out.extend(row.map(|v| v as f32));
             }

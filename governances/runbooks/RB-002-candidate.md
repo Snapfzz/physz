@@ -44,6 +44,14 @@ The F92 check used a fresh directory with an empty package manifest. Install wit
 
 ### Release record
 
+**0.0.11 at d656119, 2026-12-29.** Published as experimental on the owner's
+instruction. Water parts around the limbs of a fallen tree and bends them. The list of
+files is that of 0.0.10. The six scientific gates, the size gate at 24.1% and Clippy on
+`air.rs` failed as before. The rest of the full check ran on Linux at 5099bb7, whose tree is
+the released one, and passed, with parity and the C interface. Solver parity, the Unity, Godot and Unreal
+checks, browser checks that need a graphics card and macOS did not run. The publish ran
+from a cloud container that holds the npm key.
+
 **0.0.10 at d839d86, 2026-12-29.** Published as experimental on the owner's
 instruction. Leaves of all low plants move under rain and drip onto each other. The list of
 files is that of 0.0.9. The six scientific gates, the size gate at 24.1% and Clippy on

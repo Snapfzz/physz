@@ -18,6 +18,8 @@ const high = 7,
 	low = -2;
 /** Objects on this layer stop the rain. */
 export const roof = 2;
+/** Objects on this one do too, and their own drops land on them, as those of leaves.ts. */
+export const leafy = 3;
 /** The drops that PhysZ solves, falling on a film of half a millimetre. */
 export const drop = {
 	diameterMm: 2,
@@ -41,20 +43,22 @@ export function survey(
 		minFilter: T.NearestFilter,
 		magFilter: T.NearestFilter,
 	});
-	const material = new T.ShaderMaterial({
-		side: T.DoubleSide,
-		uniforms: { slant, middle },
-		vertexShader: `${slanted}varying float y;void main(){vec4 p=vec4(position,1.);
+	/** `mark` tells what stops the rain: 1 for a roof, -1 for leaves. */
+	const seen = (mark: string) =>
+		new T.ShaderMaterial({
+			side: T.DoubleSide,
+			uniforms: { slant, middle },
+			vertexShader: `${slanted}varying float y;void main(){vec4 p=vec4(position,1.);
 #ifdef USE_INSTANCING
 p=instanceMatrix*p;
 #endif
 p=modelMatrix*p;y=p.y;
 gl_Position=vec4((p.xz+slant*p.y-middle)/${(side / 2).toFixed(1)},-p.y/60.,1.);}`,
-		fragmentShader: "varying float y;void main(){gl_FragColor=vec4(y);}",
-	});
+			fragmentShader: `varying float y;void main(){gl_FragColor=vec4(y,y,y,${mark});}`,
+		});
+	const [roofs, leaves] = [seen("1."), seen("-1.")];
 	const above = new T.OrthographicCamera(-side, side, side, -side, 1, 90);
 	above.up.set(0, 0, -1);
-	above.layers.set(roof);
 	const ahead = new T.Vector3();
 	return {
 		texture: target.texture,
@@ -70,13 +74,20 @@ gl_Position=vec4((p.xz+slant*p.y-middle)/${(side / 2).toFixed(1)},-p.y/60.,1.);}
 			);
 			above.position.set(middle.value.x, 40, middle.value.y);
 			above.lookAt(middle.value.x, 0, middle.value.y);
-			const { autoUpdate } = renderer.shadowMap;
+			const { autoUpdate } = renderer.shadowMap,
+				{ autoClear } = renderer;
 			renderer.shadowMap.autoUpdate = false;
-			scene.overrideMaterial = material;
+			scene.overrideMaterial = roofs;
+			above.layers.set(roof);
 			renderer.setRenderTarget(target);
 			renderer.setClearColor(0x000000, 0);
 			renderer.clear();
 			renderer.render(scene, above);
+			renderer.autoClear = false;
+			scene.overrideMaterial = leaves;
+			above.layers.set(leafy);
+			renderer.render(scene, above);
+			renderer.autoClear = autoClear;
 			renderer.setRenderTarget(null);
 			scene.overrideMaterial = null;
 			renderer.shadowMap.autoUpdate = autoUpdate;

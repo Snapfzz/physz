@@ -593,7 +593,10 @@ export function crowd(
 			return mesh;
 		});
 	let meshes: T.InstancedMesh[] = [];
+	const full: number[] = [];
 	return {
+		/** The copies that are drawn in full now, in the order of their mesh. */
+		full,
 		/** Matrix of each copy, 16 numbers. */
 		places,
 		add(dummy: T.Object3D, shade = 1) {
@@ -605,6 +608,7 @@ export function crowd(
 			if (!shades.length) return;
 			if (!meshes.length) meshes = pair(shades.length);
 			for (const mesh of meshes) mesh.count = 0;
+			full.length = 0;
 			for (let i = 0; i < shades.length; i++) {
 				const m = 16 * i;
 				const size =
@@ -617,6 +621,7 @@ export function crowd(
 				if (far > most * size) continue;
 				const mesh = meshes[far > 9 * size ? 1 : 0];
 				const k = mesh.count++;
+				if (mesh === meshes[0]) full.push(i);
 				for (let j = 0; j < 16; j++)
 					mesh.instanceMatrix.array[16 * k + j] = places[m + j];
 				mesh.instanceColor!.array.fill(shades[i], 3 * k, 3 * k + 3);

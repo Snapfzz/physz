@@ -21,6 +21,9 @@ const over = 6;
 const splashes = 60000;
 /** One drop in so many is a drip where crowns are. */
 const drips = 12;
+/** Drops that land on moving leaves: most at once, and the last of their way, m. */
+const strikes = 4096,
+	last = 0.4;
 /** Seconds that the shutter is open, as in a film. */
 const shutter = 1 / 48;
 /** Middle and depth of each veil, m, and how far single streaks stand out in it. So many
@@ -127,7 +130,9 @@ vec2 at=(foot-middle)/${boxes[1][0]}.+.5;
 vec4 hit=all(lessThan(abs(at-.5),vec2(.5)))?texture2D(roofs,at):vec4(0.);
 vec2 land=foot-lean*(base-1.5);land=foot-lean*floor_(land);
 ends=floor_(land);pool=wet(land);
-if(hit.a!=0.&&hit.r>ends){ends=hit.r;pool=0.;}
+if(hit.a!=0.&&hit.r>ends){ends=hit.r;pool=0.;
+// The last of the way to a leaf belongs to the drop that moves it.
+if(hit.a<0.){ends+=${last};pool=1.;}}
 // Leaves catch rain. What they let through is finer rain and drips.
 vec2 crown=texture2D(cover,land/acres).rg;
 // Gusts bring rain in sheets.
@@ -164,6 +169,10 @@ vec3 along(vec2 foot,float y){return vec3(foot.x-lean.x*y,y,foot.y-lean.y*y);}
 		return mesh;
 	};
 	const [near, far] = boxes;
+	const streakGlsl = `uniform vec3 glow;varying float fade,across_,along_,odd;void main(){
+// A drop trembles as it falls, so its streak is not even.
+float even=.8+.2*sin(along_*(9.+20.*odd)+odd*40.);
+gl_FragColor=vec4(glow,min(.6,fade*even)*(1.-across_*across_)*smoothstep(0.,.12,along_)*smoothstep(1.,.88,along_));}`;
 	const streaks = layer(
 		near[1] + far[1],
 		`varying float fade,across_,along_,odd;
@@ -189,10 +198,7 @@ across_=position.x*2.;along_=position.y+.5;odd=fract(drop.w*571.7+drop.x*31.);
 fade=width/length_*min(1.,width/broad)*(3.+9.*odd*odd)*smoothstep(.3,.9,range);
 fade*=close?smoothstep(${(near[0] / 2).toFixed(2)},${(near[0] / 3).toFixed(2)},range):smoothstep(1.2,2.2,range)*smoothstep(${far[0]}.,6.,range);
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-		`uniform vec3 glow;varying float fade,across_,along_,odd;void main(){
-// A drop trembles as it falls, so its streak is not even.
-float even=.8+.2*sin(along_*(9.+20.*odd)+odd*40.);
-gl_FragColor=vec4(glow,min(.6,fade*even)*(1.-across_*across_)*smoothstep(0.,.12,along_)*smoothstep(1.,.88,along_));}`,
+		streakGlsl,
 	);
 	const crowns = layer(
 		splashes,
@@ -212,6 +218,67 @@ p+=wide*at.x*big+vec3(0.,at.y*big,0.);
 gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 		crownGlsl,
 	);
+	// Drops on the leaves that move. Rust says where and when each one lands.
+	const landing = new T.InstancedBufferGeometry();
+	landing.index = quad.index;
+	landing.setAttribute("position", quad.attributes.position!);
+	const lands = new T.InstancedBufferAttribute(
+			new Float32Array(4 * strikes),
+			4,
+		),
+		kinds = new T.InstancedBufferAttribute(new Float32Array(3 * strikes), 3);
+	landing.setAttribute("lands", lands);
+	landing.setAttribute("kind", kinds);
+	landing.instanceCount = 0;
+	const hits = (vertexShader: string, fragmentShader: string) => {
+		const mesh = new T.Mesh(
+			landing,
+			new T.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				side: T.DoubleSide,
+				uniforms,
+				vertexShader: `attribute vec4 lands;attribute vec3 kind;uniform float pixels;uniform vec2 lean;${vertexShader}`,
+				fragmentShader,
+			}),
+		);
+		mesh.frustumCulled = false;
+		mesh.renderOrder = 5;
+		return mesh;
+	};
+	const strike = [
+		hits(
+			`varying float fade,across_,along_,odd;
+void main(){
+gl_Position=vec4(2.);
+float high=lands.w*kind.y,length_=kind.y*${shutter.toFixed(5)};
+if(high<-length_||high>${last})return;
+vec3 way=normalize(vec3(-lean.x,1.,-lean.y));
+vec3 p=lands.xyz+way*max(0.,high+length_*(position.y+.5));float range=distance(p,cameraPosition);
+vec3 wide=normalize(cross(way,p-cameraPosition));
+float pixel=2.*range/(pixels*projectionMatrix[1][1]),width=kind.x*.001,broad=max(width,1.3*pixel);
+p+=wide*position.x*broad;
+across_=position.x*2.;along_=position.y+.5;odd=fract(dot(lands.xz,vec2(57.,31.)));
+fade=width/length_*min(1.,width/broad)*(3.+9.*odd*odd)*smoothstep(.3,.9,range);
+gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+			streakGlsl,
+		),
+		hits(
+			`varying vec2 at;varying float age,seed,fade,grain;
+void main(){
+gl_Position=vec4(2.);age=-lands.w;if(age<0.||age>${life})return;
+seed=fract(dot(lands.xz,vec2(57.,31.)))*91.;
+vec3 p=lands.xyz;float range=distance(p,cameraPosition);
+vec3 wide=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));
+at=vec2(position.x*2.,position.y+.5);
+grain=2.*range/(pixels*projectionMatrix[1][1]);
+fade=smoothstep(.3,.8,range)*smoothstep(.8,2.4,kind.x);
+float big=${reach}*kind.z;
+p+=wide*at.x*big+vec3(0.,at.y*big,0.);
+gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+			crownGlsl,
+		),
+	];
 	// The veils. Streaks are columns around the camera, each with its own drops.
 	const tube = new T.CylinderGeometry(1, 1, 2, 48, 1, true);
 	const curtains = veils.map(([away, deep, stand], i) => {
@@ -255,12 +322,23 @@ gl_FragColor=vec4(glow,min(.7,veil*(.6+${stand.toFixed(1)}*streaks))*edge);}`,
 		mesh.renderOrder = 4 - 0.1 * i;
 		return mesh;
 	});
-	const group = new T.Group().add(...curtains, crowns, streaks);
+	const group = new T.Group().add(...curtains, crowns, streaks, ...strike);
 	group.visible = false;
 	const aim = new T.Vector2();
 	const size = new T.Vector2();
 	return {
 		group,
+		/** Show the drops on leaves: place, seconds until each lands, width, speed, splash. */
+		strike(rows: number[][]) {
+			const count = Math.min(strikes, rows.length);
+			for (let i = 0; i < count; i++) {
+				lands.array.set(rows[i]!.slice(0, 4), 4 * i);
+				kinds.array.set(rows[i]!.slice(4), 3 * i);
+			}
+			lands.needsUpdate = kinds.needsUpdate = true;
+			landing.instanceCount = count;
+			for (const mesh of strike) mesh.visible = count > 0;
+		},
 		take(forest: Forest) {
 			const drops = forest.field("drops")!;
 			group.visible = drops[0]! > 0 || drops[2]! > 0;

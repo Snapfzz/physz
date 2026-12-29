@@ -179,6 +179,44 @@ pub fn shower(mm_per_h: f64, count: usize) -> Option<Vec<f64>> {
     Some(out)
 }
 
+/// How fast wide drops get rare in rain of `mm_per_h`, 1/mm, for [`lands`].
+pub fn thins(mm_per_h: f64) -> f64 {
+    4.1 * mm_per_h.max(0.01).powf(-0.21)
+}
+/// Width (mm) and speed (m/s) of one drop over 1 mm that lands in rain that `thins`,
+/// drawn with a key. Same laws as [`landings`]: wide drops are rare in the air, and
+/// faster, so more of them land.
+pub fn lands(slope: f64, key: u64) -> [f64; 2] {
+    for k in 0..64 {
+        let [a, b] = [2 * k, 2 * k + 1].map(|k| crate::field::uniform(key ^ (k << 56)));
+        // Drops over 6 mm break up.
+        let mm = (1. - a.ln() / slope).min(6.);
+        let speed = terminal_drop(mm).0;
+        if b * 9.65 < speed {
+            return [mm, speed];
+        }
+    }
+    [1., terminal_drop(1.).0]
+}
+
+#[test]
+fn single_drops_add_up_to_the_rain() {
+    let (rate, n) = (25., 200_000);
+    let (mut wide, mut water) = (0., 0.);
+    for key in 0..n {
+        let [mm, speed] = lands(thins(rate), key);
+        assert!((1. ..=6.).contains(&mm) && speed > 3.9);
+        wide += f64::from(mm > 2.) / n as f64;
+        water += mm * mm * mm / n as f64;
+    }
+    let all = landings(rate, 1.).unwrap();
+    assert!((wide / (landings(rate, 2.).unwrap() / all) - 1.).abs() < 0.03);
+    // Water in the drops that land each second against the rate.
+    let falls = all * std::f64::consts::PI / 6. * water * 1e-9 * 3.6e6;
+    println!("{falls:.1} of {rate} mm/h in drops over 1 mm");
+    assert!((0.7..1.1).contains(&(falls / rate)));
+}
+
 /// Speed (m/s) of a drop `mm` wide that left a leaf at rest `height_m` ago. Drag grows
 /// with the square of the speed and balances the weight at the speed of rain.
 pub fn dripped(mm: f64, height_m: f64, gravity: f64) -> Option<f64> {

@@ -9,7 +9,7 @@ pub(crate) fn mix(mut x: u64) -> u64 {
     x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
     x ^ (x >> 31)
 }
-pub(crate) fn uniform(key: u64) -> f64 {
+pub fn uniform(key: u64) -> f64 {
     ((mix(key) >> 12) as f64 + 0.5) / 4503599627370496.
 }
 

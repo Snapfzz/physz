@@ -3,6 +3,7 @@
 //! that something falls into is thrown up and aside, and wood lies, rolls and drifts. A host opens a description, acts on it, lets time pass and reads it. It never learns the order of the laws.
 mod climate;
 mod land;
+pub mod leaves;
 mod sight;
 mod wind;
 

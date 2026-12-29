@@ -28,7 +28,47 @@ fn between([from, to]: [f64; 2], v: f64) -> f64 {
     t * t * (3. - 2. * t)
 }
 
+/// Size of the splash of a drop against that of one of 2 mm.
+pub(super) fn crown(mm: f64) -> f64 {
+    (mm / 2.).clamp(0.6, 1.8)
+}
+/// Rain and what the wind makes of it, for leaves near the ground.
+pub(super) struct Falls {
+    pub mm_h: f64,
+    /// Mean wind that carries the drops, m/s along x and z.
+    pub wind: [f64; 2],
+    sheets: Vec<f32>,
+    /// Drips on a square metre under a full crown each second, their width, mm, and speed, m/s.
+    pub drips: [f64; 3],
+}
+
 impl Forest {
+    pub(super) fn falls(&self) -> Option<Falls> {
+        let blows = self.wind.as_ref()?.between(self.climate.as_ref()?);
+        let mean = |axis: usize| {
+            let all = blows.iter().skip(axis).step_by(2);
+            2. * all.map(|v| f64::from(*v)).sum::<f64>() / blows.len() as f64
+        };
+        let [many, mm, speed] = self.drips()?;
+        Some(Falls {
+            mm_h: self.rain_mm_h,
+            wind: [mean(0), mean(1)],
+            sheets: self.sight("sheets")?,
+            drips: [many * speed, mm, speed],
+        })
+    }
+    /// Shares of the rain and of the drips that reach plants at a place.
+    pub(super) fn reaches(&self, falls: &Falls, [x, z]: [f64; 2]) -> [f64; 2] {
+        let part = |v: f64, cell: f64, most: usize| ((v / cell).max(0.) as usize).min(most - 1);
+        let (w, dx) = (self.plan.columns, self.plan.cell_m);
+        let cover = self.cover[part(z, dx, self.plan.rows) * w + part(x, dx, w)];
+        let dense = self.climate.as_ref().map_or(1., |c| {
+            let cell = c.room().cell_m;
+            f64::from(falls.sheets[part(z, cell, c.rows) * c.w + part(x, cell, c.w)])
+        });
+        [dense * (1. - STOPS * cover), cover]
+    }
+
     pub(super) fn seen(&self, name: &str) -> Option<f64> {
         let c = self.climate.as_ref()?;
         let layer = |k: usize, of: &dyn Fn(usize) -> f64| {
@@ -130,7 +170,7 @@ impl Forest {
                 let mut out = vec![mean(0) / middle, mean(1) / middle];
                 for [mm, falls] in std::iter::once(&[dripping[1], dripping[2]]).chain(sizes) {
                     // Wide drops throw more up where they land.
-                    out.extend([middle / falls, (mm / 2.).clamp(0.6, 1.8)]);
+                    out.extend([middle / falls, crown(*mm)]);
                 }
                 small(out)
             }

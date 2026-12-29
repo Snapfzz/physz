@@ -393,8 +393,9 @@ pub struct Forest {
     /// under a crown.
     roots: Vec<f64>,
     cover: Vec<f64>,
-    /// Stems in the river: cell, height of the lower side, width and length there.
-    stems: Vec<(usize, [f64; 3])>,
+    /// Stems and limbs in the river: cell, height of the lower side, height, width of the
+    /// face, and whether they fold in a fast stream.
+    stems: Vec<(usize, [f64; 3], bool)>,
     /// Water on the crowns, m. One store, or one under each column of air.
     wet_crowns: Vec<f64>,
     climate: Option<Climate>,
@@ -776,7 +777,15 @@ impl Forest {
         for log in self.wood.iter().filter(|l| l.rests() && !l.left()) {
             for ([x, y, z], radius, part) in log.parts() {
                 if let Some(i) = spot(x, z).filter(|&i| self.manning[i] == river) {
-                    self.stems.push((i, [y - radius, 2. * radius, part]));
+                    self.stems.push((i, [y - radius, 2. * radius, part], false));
+                }
+            }
+            for l in log.limbs() {
+                let [x, y, z] = l.at;
+                if let Some(i) = spot(x, z).filter(|&i| self.manning[i] == river) {
+                    let tall = 2. * l.half;
+                    self.stems
+                        .push((i, [y - l.half, tall, l.area / tall], true));
                 }
             }
         }
@@ -811,6 +820,7 @@ impl Forest {
                         } else {
                             [low - 0.5 * t.width, t.width, part]
                         },
+                        false,
                     ));
                 }
             }
@@ -828,16 +838,29 @@ impl Forest {
     /// Roughness of the river with the stems in it, at the water of this moment.
     fn rough(&self) -> Vec<(usize, f64)> {
         let (dx, g) = (self.plan.cell_m, self.plan.gravity);
-        self.stems
-            .iter()
-            .filter(|s| self.film[s.0] > 0.)
-            .map(|&(i, [low, tall, long])| {
+        self.faces()
+            .map(|(i, face)| {
                 let h = self.film[i];
-                let wet = (self.bed[i] + h - low.max(self.bed[i])).clamp(0., tall);
                 // Drag of a round stem as a friction slope, added to that of the bed.
-                (i, wet * long / (dx * dx * h) * h * cbrt(h) / (2. * g))
+                (i, face / (dx * dx * h) * h * cbrt(h) / (2. * g))
             })
             .collect()
+    }
+    /// Cells with stems or limbs in the water and their wet face there, m².
+    fn faces(&self) -> impl Iterator<Item = (usize, f64)> + '_ {
+        let stream = self.stream();
+        self.stems.iter().filter(|s| self.film[s.0] > 0.).map(
+            move |&(i, [low, tall, long], limbs)| {
+                let h = self.film[i];
+                let wet = (self.bed[i] + h - low.max(self.bed[i])).clamp(0., tall);
+                let folds = if limbs && wet > 0. {
+                    wood::folds(stream.speed(i))
+                } else {
+                    1.
+                };
+                (i, wet * long * folds)
+            },
+        )
     }
 
     /// Water takes soil from the faces of the banks and carries it.
@@ -1351,11 +1374,6 @@ impl Forest {
             let high = (s.at[1] + s.radius).min(self.bed[i] + self.film[i]);
             (self.film[i] > 0. && high > low).then_some((i, 1.6 * s.radius * (high - low)))
         });
-        let stems = self.stems.iter().map(|&(i, [low, tall, long])| {
-            let h = self.film[i];
-            let wet = (self.bed[i] + h - low.max(self.bed[i])).clamp(0., tall);
-            (i, wet * long)
-        });
         // Water that stays whole makes no foam.
         let breaks = |i| {
             let speed = self.breaks(i);
@@ -1365,7 +1383,7 @@ impl Forest {
                 0.
             }
         };
-        froth.step(&self.stream(), breaks, stones.chain(stems), TICK_S);
+        froth.step(&self.stream(), breaks, stones.chain(self.faces()), TICK_S);
         self.froth = froth;
     }
 
@@ -2232,7 +2250,7 @@ impl Forest {
                         law(
                             "Wood that lies, rolls, floats and drifts",
                             "Stiff straight rods with weight, buoyancy, drag across and along, and contacts with friction",
-                            "Logs, branches and trees that came down. They do not break, bend, rot or soak, nor spin about their own axis. Water that drags wood along gives up as much momentum, and flows around wood that rests. Stones and standing trees stop it. A hard blow moves a stone but fells no tree.",
+                            "Logs, branches and trees that came down. They do not break, bend, rot or soak, nor spin about their own axis. Water that drags wood or its limbs along gives up as much momentum, and flows around and through what rests. Limbs fold in it and do not break. Stones and standing trees stop it. A hard blow moves a stone but fells no tree.",
                         ),
                         law(
                             "Foam and eddies",

@@ -5,7 +5,7 @@
 /// Shallower water carries neither, m.
 const WET_M: f64 = 0.05;
 /// Mean time until a bubble rises and bursts in fresh water, s.
-const BURST_S: f64 = 2.;
+pub const BURST_S: f64 = 2.;
 /// Water that meets at this speed is white all over, m/s.
 const WHITE_MPS: f64 = 2.2;
 /// Drag of a stone or stem, all of which goes into eddies.
@@ -32,7 +32,7 @@ pub struct Stream<'a> {
 }
 impl Stream<'_> {
     /// Mean speed in a cell, m/s.
-    fn speed(&self, i: usize) -> f64 {
+    pub fn speed(&self, i: usize) -> f64 {
         let w = self.columns;
         let mean = |row: &[f64], j: Option<usize>| 0.5 * (row[i] + j.map_or(row[i], |j| row[j]));
         let x = mean(self.along, (!i.is_multiple_of(w)).then(|| i - 1));
@@ -110,13 +110,16 @@ impl Froth {
         if stream.depth[i] <= WET_M {
             return 0.;
         }
-        let speed = stream.speed(i);
-        let over = |from: f64, to: f64| {
-            let t = ((speed - from) / (to - from)).clamp(0., 1.);
-            t * t * (3. - 2. * t)
-        };
-        0.7 * (2. * self.unrest(stream, i)).min(1.) * over(0.3, 1.1) + 0.6 * over(1.3, 2.4)
+        whitens(stream.speed(i), self.unrest(stream, i))
     }
+}
+/// Foam of water at a speed, m/s, with this unrest, 0 to 1.3.
+pub fn whitens(speed: f64, unrest: f64) -> f64 {
+    let over = |from: f64, to: f64| {
+        let t = ((speed - from) / (to - from)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    0.7 * (2. * unrest).min(1.) * over(0.3, 1.1) + 0.6 * over(1.3, 2.4)
 }
 
 #[test]

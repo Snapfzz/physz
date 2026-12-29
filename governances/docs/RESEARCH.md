@@ -4279,3 +4279,56 @@ of the length only. Drops under 1 mm are left out. The leaves are not in a save 
 a wet leaf in rain was compared.
 
 **Verdict.** Experimental, for pictures only.
+
+## 2026-12-29 · F116 · Water that parts around a fallen tree
+
+Question: why does a stream ignore a tree that falls across it, and what would it do?
+Searched on 2026-12-29 for drag of conifers in water, jams of wood, wakes of porous patches and how plants
+bend in flow. The numbers for limbs were chosen before the new code ran. The checks were written with it.
+
+**What was wrong.** Measured on the version before with 24 trees felled across the river: at 1.8 and
+12 m³/s the water changed by 0.000. A stiff stem lies like a bridge on the banks, 0.2 to 1.3 m above the
+water, and only its limbs reach in. The laws let only stems meet water.
+
+**Chosen.**
+
+| Law | Built as | Source |
+|---|---|---|
+| Limbs and water push each other | Quadratic drag on the drag area of the limbs under water, strip by strip along the stem. What limbs that rest take from the stream, the cell loses. Wood that moves trades momentum with it | Same balance as for stems (F116 above) |
+| Drag area of limbs | 0.2 m² per kg at 1 m/s, as before | See the comparison below |
+| Limbs fold | The area falls with the root of the speed, above 0.1 m/s | [Fathi-Moghadam and Kouwen](https://scialert.net/fulltext/?doi=ja.2007.194.198) and Kouwen and Fathi-Moghadam 2000, J. Hydraul. Eng. 126(10): friction of cedar, spruce and pines falls with the speed to the power 0.46. The formula was read in a search extract, not in the paper |
+| Limbs trail and shake | The bend of a limb in the wind with the density of water, at most half of its length. It shakes 0.69 times as fast as in air, for the water it takes along | Bend from the law for wind. The limit and the strength of the shaking are by eye |
+| Water piles up before a branch | v²/2g | Bernoulli |
+| Waves that stand behind it | Length 2 pi v²/g, none below 0.23 m/s | Dispersion with gravity and surface tension. The wedge is Kelvin's, 19.5 degrees to each side |
+| Foam behind it | The law of foam in the stream with eddies at half of the depth law | The half is by eye |
+
+**Compared.** The friction above gives a drag area of about 0.9 m² for each m³ of canopy at 1 m/s. The crown
+here has about 73 m² over 36 m² of ground and some 2 m of depth, about 1. Same order, no more than that. The guide of the
+[Bureau of Reclamation 2014](https://www.usbr.gov/pn/fcrps/documents/lwm.pdf) gives piles of debris a drag coefficient of 1.0 to 1.8 on their outline.
+
+**Checks.** `cargo test -p physz-core --lib` with `wood`, `trees`, `froth` and `sight`, and
+`cargo test --release -p physz-replay --features instruments --test wood`.
+
+| Case | Result |
+|---|---|
+| One tree felled across, 1.8 m³/s | Water in the crown runs at 0.89 of its speed without the tree and beside it at 1.13. It stands 4.5 cm higher upstream |
+| The same at 12 m³/s | 0.81, 1.17 and 13.7 cm |
+| Limbs in the stream under a dry stem | Pushed with 1.9 kN at 0.5 m/s and 5.5 kN at 1 m/s |
+| Water in the books | Closed within 1e-6 m³ |
+| The forest without a tree in the water | The same bits as before |
+
+**Limbs that hung in the air.** The page drew the 60 thickest limbs of a tree from afar, and the limbs that bear them were
+often not among them. The list now puts each limb after the one that bears it, so any first part of it
+hangs together. Up to 44 of 60 limbs were loose before, none is now.
+
+**Seen on the page.** At 12 m³/s waves spread in a wedge from the branches, with white water behind them. At
+1.8 m³/s the stream passes the branches at 0.3 to 0.6 m/s, so the water rises there by 1 to 2 cm and the wake is faint.
+Stills only, on a software renderer.
+
+**Limits.** The stem stays a stiff rod. Water in a cell of 1 m has one speed, so the parting around single branches is
+drawn and the laws do not feel it. Leaves caught by branches, sieving of drift wood, scour under the crown and the
+lift of limbs apart from their stem are left out. No measured tree in a river was compared.
+[Follett, Schalko and Nepf 2020](https://doi.org/10.1029/2020GL089346) on jams as porous walls and
+[Chen et al. 2012](https://doi.org/10.1029/2012WR012224) on wakes of porous patches were read as abstracts only, and would be next.
+
+**Verdict.** Experimental. Independent review is due.

@@ -3,7 +3,7 @@
 //! and computes no law again.
 use super::{Forest, SIZES};
 use physz_core::arrivals::shower;
-use physz_core::{light, sight};
+use physz_core::{froth, light, sight, trees};
 use serde_json::{Value, json};
 
 /// Rain of this rate counts as a downpour that wets and stirs all it can, mm/h.
@@ -197,7 +197,13 @@ impl Forest {
             "arc": sight::arc(17),
             "throws": sight::throws(128),
             "thrownM": { "fine": 0.0014, "coarse": [0.003, 0.004], "puff": [0.05, 0.16] },
+            // How a stream parts at what breaks its surface, by its speed.
+            "parting": {
+                "rows": sight::parts(17, 4., self.plan.gravity), "mostMps": 4.,
+                "bubblesS": froth::BURST_S,
+            },
             "flutter": {
+                "tugged": [0.2, 5.3 * trees::slows(), 0.15, 8.9 * trees::slows()],
                 "grass": [0.4, 4.7, 0.2, 9.1], "limbs": [0.35, 5.3, 0.25, 8.9],
                 "crowns": [0.4, 4.1, 0.25, 7.3], "twigs": [0.5, 11., 9.3, 10.],
             },

@@ -60,6 +60,8 @@ const rain = {
 };
 /** Side of the square around the camera where every drop is drawn, m. */
 const POOL_M = 5;
+/** Side of the square ahead of the camera where the water parts around branches, m. */
+const TRAIL_M = 24;
 const streamGlsl = /* glsl */ `
 uniform sampler2D waves,rings,near_;uniform float rain;uniform vec2 pool;
 /** What water does to light, from Rust. Takes are per metre, those of soil per kg/m³. */
@@ -111,6 +113,12 @@ vec3 t=exp(-path*(waterTakes+silt*soilTakes));
 return c*t+mix(waterColour,soilColour,silt/(silt+soilHalf))*(.35+.65*sun)*(1.-t);}
 `;
 
+/** What parts the water here: slope, eddies and foam. Many slopes in one place level off. */
+const trailGlsl = /* glsl */ `
+uniform sampler2D trail_;uniform vec3 trailAt;
+vec4 aside_(vec2 p){vec2 q=(p-trailAt.xy)/trailAt.z;
+vec4 t=texture2D(trail_,q+.5)*smoothstep(.5,.45,max(abs(q.x),abs(q.y)));t.xy/=1.+length(t.xy);return t;}
+`;
 /** The waves around a drop that landed some seconds ago, at a distance. Rust gives their
  * length and speed, and how the train widens and fades. */
 const ringWaves = /* glsl */ `
@@ -222,7 +230,7 @@ export function woodland(
 ) {
 	const {
 		space: { cells, cellM },
-		sight: { water: water_, ring, arc, throws, thrownM },
+		sight: { water: water_, ring, arc, throws, thrownM, parting },
 	} = JSON.parse(forest.about()) as {
 		space: { cells: [number, number]; cellM: number };
 		/** What light and small water do. PhysZ gives it, nothing here changes it. */
@@ -232,6 +240,7 @@ export function woodland(
 			arc: number[];
 			throws: [number, number, number, number][];
 			thrownM: { fine: number; coarse: number[]; puff: number[] };
+			parting: { rows: number[][]; mostMps: number; bubblesS: number };
 		};
 	};
 	const [columns, rows] = cells;
@@ -403,6 +412,8 @@ export function woodland(
 		anisotropy: 8,
 		depthBuffer: false,
 	});
+	/** Around what parts the water near the camera: slope of the water, foam and eddies. */
+	const trail = swell.clone();
 	const uniforms = {
 		still: { value: still },
 		live: { value: waters.texture },
@@ -431,6 +442,12 @@ export function woodland(
 		ringRuns: { value: [ring.wavesPerM, ring.turnsPerS, ring.trainMps] },
 		ringLasts: { value: [ring.wideM, ring.widensMps, ring.fadesS] },
 		arc: { value: arc },
+		parting: { value: parting.rows.map((row) => new T.Vector4(...row)) },
+		partMost: { value: parting.mostMps },
+		bubblesS: { value: parting.bubblesS },
+		trail_: { value: trail.texture },
+		/** Middle and side of the square that it shows. */
+		trailAt: { value: new T.Vector3(0, 0, TRAIL_M) },
 	};
 	const pond = new FullScreenQuad(
 		new T.ShaderMaterial({
@@ -447,6 +464,11 @@ export function woodland(
 	);
 	const heightGlsl = `${landGlsl}uniform vec2 slant;
 float plain(float z){return slant.x+slant.y*z;}`;
+	const last = parting.rows.length - 1;
+	const partedGlsl = `uniform vec4 parting[${last + 1}];uniform float partMost;
+/** What a stream this fast does where something breaks its surface: how far limbs trail, how
+ * high it piles up, how long the waves are that stand there, and how it foams. */
+vec4 parted(float v){float i=min(v/partMost,1.)*${last}.;int a=int(min(i,${last - 1}.));return mix(parting[a],parting[a+1],i-float(a));}`;
 
 	// Sun and sky. The lamp of the alpine day lights the wood, and the light under
 	// real trees by the Monbach fills its shade.
@@ -556,7 +578,7 @@ brim=smoothly(live,here).x+plain(here.y);shore=smoothly(still,here).y;`,
 					`@
 varying vec3 at,upward;varying float brim,shore;uniform float sunlit;
 uniform sampler2D litterC,litterD,mossC,mossD,pebblesC,pebblesD,dirtC,dirtD;
-${noiseCode}${heightGlsl}${streamGlsl}
+${noiseCode}${heightGlsl}${streamGlsl}${trailGlsl}
 vec3 landD;float damp,depth;vec2 film;
 void take(sampler2D C,sampler2D D,vec2 p,float w,inout vec3 c,inout vec3 d,inout float sum){
 if(w<.01)return;
@@ -570,7 +592,7 @@ w=pow(w*(.35+min(1.,2.2*dot(one,vec3(.33)))),3.);c+=w*one;d+=w*e;sum+=w;}`,
 					`vec4 run=smoothly(live,at.xz),land=smoothly(still,at.xz);
 silt=max(0.,run.w);depth=brim-at.y;
 film=vec2(0.);vec2 p=at.xz;
-if(depth>0.){film=stream(at.xz,run.yz,max(0.,land.z));
+if(depth>0.){film=stream(at.xz,run.yz,max(0.,land.z))+aside_(at.xz).xy;
 // The surface bends the view of the bed.
 p+=film*min(depth,.8)*bends_;}
 float wander=mottles(p*.9+3.),fine=mottles(p*5.+8.);
@@ -1355,7 +1377,13 @@ gl_FragColor=vec4(vec3(clamp(.5+8.*(open-.54+.05*smoothstep(1.2,.2,smoothly(stil
 		solid.push(stems, leaves);
 	}
 
-	const limbs = boughs(scans.branches, height, wind.uniforms);
+	const limbs = boughs(
+		scans.branches,
+		height,
+		{ ...uniforms, ...wind.uniforms },
+		// The wind brings the time.
+		`${heightGlsl.replace("uniform float time;", "")}${partedGlsl}`,
+	);
 	sunk(limbs.material);
 	scene.add(limbs.group);
 
@@ -1413,7 +1441,7 @@ varying vec4 worldPosition;varying float over;
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
-${noiseCode}${heightGlsl}${streamGlsl}
+${noiseCode}${heightGlsl}${streamGlsl}${trailGlsl}
 float webs(vec2 p,float air){
 vec2 q=p+.16*vec2(mottle(p*4.),mottle(p*4.+7.))+.04*vec2(mottle(p*17.),mottle(p*17.+3.));
 float strings=1.-abs(2.*mottle(q*5.)-1.),fine=1.-abs(2.*mottle(q*13.+4.)-1.);
@@ -1422,7 +1450,8 @@ void main(){
 vec2 p=worldPosition.xz;vec4 run=smoothly(live,p);
 if(over<-.3)discard;
 vec3 view=eye-worldPosition.xyz;float range=length(view);view/=range;
-vec2 slope=stream(p,run.yz,max(0.,smoothly(still,p).z));
+vec4 parts=aside_(p);
+vec2 slope=stream(p,run.yz,min(1.,max(0.,smoothly(still,p).z)+parts.b))+parts.xy;
 vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
 float facing=max(dot(n,view),.0);
 float f=mirrors+(1.-mirrors)*pow(1.-max(facing,.05),5.);
@@ -1460,7 +1489,7 @@ gl_FragColor=vec4(seen*f+min(glint,vec3(8.)),f)*edge;
 // Broken water: a milky body of small bubbles, and on it foam that the stream pulls
 // into webs. As it thins, the body goes first and strings are left.
 vec2 breaks=texture2D(foam,p/extent.xy).rg;
-float air=max(foamed(p,run.yz,breaks.g*1.3)*.8,breaks.r)*smoothstep(.04,.2,over);
+float air=max(foamed(p,run.yz,min(2.,breaks.g*1.3+parts.a))*.8,breaks.r)*smoothstep(.04,.2,over);
 if(air>.01){
 air*=.55+.9*mottles(p*1.7);
 float beat=fract(time/1.6),other=fract(beat+.5);
@@ -1491,6 +1520,8 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 	let here = forest;
 	const { jets, circles } = spikes(uniforms, heightGlsl);
 	const pooled = new T.Scene().add(circles);
+	const wakes = wake(uniforms, `${heightGlsl}${partedGlsl}`);
+	const parted = new T.Scene().add(wakes.mesh);
 	scene.add(drops.group, jets);
 	const spray = bursts({
 		sunColor: water.uniforms.sunColor as T.IUniform<T.Color>,
@@ -1552,6 +1583,10 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 		/** A shadow is out of date, and when the shadows were last drawn. */
 		due = false,
 		drawnAt = -1,
+		/** When the places where branches part the water were last sought. */
+		partedAt = -1,
+		/** The last picture of parted water shows some. */
+		trails = false,
 		seenAt = 0,
 		/** Second of the forest at which the air is looked at again. */
 		aired = 0,
@@ -1889,29 +1924,57 @@ float floor_(vec2 p){return max(smoothly(live,p).x,smoothly(still,p).x+.07*(mott
 				for (const { pictures } of sheets) pictures.sort(ranked);
 			}
 			// They fade over metres, so a step of one is soon enough.
-			if (stirred || camera.position.distanceTo(leafed) > 1) {
+			const leafs = stirred || camera.position.distanceTo(leafed) > 1;
+			if (leafs) {
 				stirred = false;
 				leafed.copy(camera.position);
 				const shares = limbs.grow(poses, sorted);
 				for (const { pictures, of } of sheets)
 					pictures.fade(Float32Array.from(of, (i) => shares[i] ?? 0));
 			}
+			// The river rises and falls slowly, so once a second will do for it.
+			if (leafs || Math.abs(clock - partedAt) > 1) {
+				partedAt = clock;
+				wakes.put(
+					limbs.pierce(poses, (x, z) => {
+						const top =
+							surface[Math.floor(z / cellM) * columns + Math.floor(x / cellM)]!;
+						return top > height(x, z) ? top : Number.NaN;
+					}),
+					(i) =>
+						[0, 2].map((k) => 10 * (grown[10 * i + k] - stood[10 * i + k])),
+				);
+			}
+			camera.getWorldDirection(near).setY(0).normalize();
+			const add = (scene: T.Scene, to: T.WebGLRenderTarget) => {
+				const clear = renderer.getClearColor(new T.Color()),
+					alpha = renderer.getClearAlpha();
+				renderer.setClearColor(0, 0);
+				renderer.setRenderTarget(to);
+				renderer.clear();
+				renderer.render(scene, camera);
+				renderer.setRenderTarget(null);
+				renderer.setClearColor(clear, alpha);
+			};
 			if (uniforms.rain.value > 0) {
 				renderer.setRenderTarget(sheet);
 				pond.render(renderer);
-				camera.getWorldDirection(near).setY(0).normalize();
 				uniforms.pool.value.set(
 					camera.position.x + near.x * 2.2,
 					camera.position.z + near.z * 2.2,
 				);
-				const clear = renderer.getClearColor(new T.Color()),
-					alpha = renderer.getClearAlpha();
-				renderer.setClearColor(0, 0);
-				renderer.setRenderTarget(swell);
-				renderer.clear();
-				renderer.render(pooled, camera);
-				renderer.setRenderTarget(null);
-				renderer.setClearColor(clear, alpha);
+				add(pooled, swell);
+			}
+			if (wakes.mesh.visible || trails) {
+				// Whole pixels keep what stands still.
+				const step = TRAIL_M / trail.width;
+				uniforms.trailAt.value.set(
+					step * Math.round((camera.position.x + near.x * 9) / step),
+					step * Math.round((camera.position.z + near.z * 9) / step),
+					TRAIL_M,
+				);
+				add(parted, trail);
+				trails = wakes.mesh.visible;
 			}
 			roofing?.(renderer);
 			const { uniforms: mix } = mixer.material as T.ShaderMaterial;
@@ -2165,6 +2228,82 @@ float a=max(.7*hollow,.55*light)*fade;if(a<.01)discard;gl_FragColor=vec4(c,a);}`
 	mesh.frustumCulled = false;
 	mesh.renderOrder = 3;
 	return { jets: mesh, circles };
+}
+/** Water parts around a branch or stem that comes through it: it piles up in front, sinks
+ * behind, and waves that stand still spread from there in a wedge, with foam and eddies
+ * between them. Rust says how high, how long and how white by the speed of the stream.
+ * Kelvin's wedge gives the shape. The sums of all of them go into one texture. */
+function wake(uniforms: Record<string, T.IUniform>, waterGlsl: string) {
+	const MOST = 1024;
+	const geometry = new T.InstancedBufferGeometry();
+	const quad = new T.PlaneGeometry(1, 1);
+	geometry.index = quad.index;
+	geometry.setAttribute("position", quad.attributes.position!);
+	const row = (name: string, size: number) => {
+		const list = new T.InstancedBufferAttribute(
+			new Float32Array(size * MOST),
+			size,
+		);
+		geometry.setAttribute(name, list);
+		return list;
+	};
+	const [clump, rides] = [row("clump", 3), row("rides", 2)];
+	const mesh = new T.Mesh(
+		geometry,
+		new T.ShaderMaterial({
+			transparent: true,
+			depthTest: false,
+			depthWrite: false,
+			blending: T.CustomBlending,
+			blendSrc: T.OneFactor,
+			blendDst: T.OneFactor,
+			// The foam of two branches is not twice as thick.
+			blendEquationAlpha: T.MaxEquation,
+			uniforms,
+			vertexShader: `attribute vec3 clump;attribute vec2 rides;uniform vec3 trailAt;uniform float bubblesS;
+varying vec2 at_,ahead;varying vec4 does;varying float wide,lasts,ends;
+${waterGlsl}
+void main(){
+gl_Position=vec4(2.);
+vec2 v=smoothly(live,clump.xy).yz-rides;float fast=length(v);if(fast<.1)return;
+ahead=v/fast;wide=clump.z;does=parted(fast);lasts=max(.1,fast*bubblesS);
+float long_=clamp(3.*lasts,6.*wide,4.),front=3.*wide;
+ends=position.x+.5;at_=vec2(mix(-front,long_,position.x+.5),position.y*2.*(2.5*wide+.4*long_));
+gl_Position=vec4((clump.xy+at_.x*ahead+at_.y*vec2(-ahead.y,ahead.x)-trailAt.xy)/trailAt.z*2.,0.,1.);}`,
+			fragmentShader: `varying vec2 at_,ahead;varying vec4 does;varying float wide,lasts,ends;
+void main(){
+float s=at_.x,n=at_.y,side=n<0.?-1.:1.,r2=wide*wide;
+// Piled up in front, sunk behind, no steeper than water stands.
+float high=min(does.y,.5*wide);
+vec2 slope=-2.*high/r2*(vec2(s+wide,n)*exp(-((s+wide)*(s+wide)+n*n)/r2)-.6*vec2(s-wide,n)*exp(-((s-wide)*(s-wide)+n*n)/r2));
+float past=max(0.,s+wide),fades=exp(-past/lasts)*smoothstep(1.,.6,ends);
+if(does.z>0.){
+// Crests of the wedge stand 55 degrees off the stream, and are 2/3 as far apart as those across it.
+float gap=(abs(n)-wide*.7-.354*past)/(.8*does.z+.12*past+.03);
+float turns=1.5/does.z*(.816*past+.577*abs(n));
+slope+=.5*min(1.,high/.02)*exp(-gap*gap)*fades*step(0.,s+wide)*cos(turns)*vec2(.816,.577*side);}
+float lee=n/(wide*.9+.12*max(0.,s));
+float within=exp(-lee*lee)*smoothstep(-wide,wide,s)*fades;
+// host input: foam is thickest right behind the branch, drawn. Its strength is solved.
+gl_FragColor=vec4(ahead*slope.x+vec2(-ahead.y,ahead.x)*slope.y,.6*min(1.,high/.02)*within,does.w*within*(1.+3.*exp(-max(0.,s)/(3.*wide))));}`,
+		}),
+	);
+	mesh.frustumCulled = false;
+	mesh.visible = false;
+	return {
+		mesh,
+		/** Take the places and how fast the tree at each of them moves. */
+		put(found: number[], moves: (tree: number) => number[]) {
+			const count = Math.min(MOST, found.length / 4);
+			for (let i = 0; i < count; i++) {
+				clump.array.set(found.slice(4 * i, 4 * i + 3), 3 * i);
+				rides.array.set(moves(found[4 * i + 3]!), 2 * i);
+			}
+			clump.needsUpdate = rides.needsUpdate = true;
+			geometry.instanceCount = count;
+			mesh.visible = count > 0;
+		},
+	};
 }
 function lump(noise: ImprovedNoise, k: number) {
 	const ball = new T.IcosahedronGeometry(1, 2);

@@ -7,7 +7,7 @@ mod wind;
 
 use climate::{Climate, Setting};
 use land::Shape;
-use physz_core::arrivals::landings;
+use physz_core::arrivals::{dripped, landings, shower};
 use physz_core::banks::{self, Bank, CARRIES_M};
 use physz_core::froth::{Froth, Stream};
 use physz_core::ground::{self, Soil};
@@ -25,6 +25,12 @@ use wind::Wind;
 const SPRAYS_M: f64 = 0.05;
 /// Drops wider than this throw a jet that the eye sees, mm.
 const SPLASH_MM: f64 = 2.;
+/// Widths of rain drops that a picture gets.
+const SIZES: usize = 16;
+/// Width of a drop that hangs from a leaf until it falls, mm, and the height it falls
+/// from as a share of the wood. Both by choice.
+const DRIP_MM: f64 = 5.;
+const DRIPS_FROM: f64 = 0.5;
 const NAMES: [&str; 3] = ["forest@0.1", "forest@0.2", "forest@0.3"];
 /// One tick moves surface water by a tenth of a second.
 pub const TICK_S: f64 = 0.1;
@@ -1970,6 +1976,21 @@ impl Forest {
             "sway" => self.wind.as_ref()?.sway(&self.trees),
             "grass" => self.wind.as_ref()?.grass(self.climate.as_ref()?),
             "pressed" => self.wind.as_ref()?.pressed(),
+            "wind" => self.wind.as_ref()?.between(self.climate.as_ref()?),
+            "cover" => {
+                self.wind.as_ref()?;
+                self.cover.iter().map(|&v| v as f32).collect()
+            }
+            "drops" => {
+                let high = DRIPS_FROM * self.wind.as_ref()?.tall;
+                let mut all = shower(self.rain_mm_h, SIZES)?;
+                let falls = dripped(DRIP_MM, high, self.plan.gravity)?;
+                // As many a cubic metre as carry down what the crowns lose.
+                let litres = self.read("drip")? / 3600.;
+                let drop = std::f64::consts::PI / 6. * DRIP_MM * DRIP_MM * DRIP_MM * 1e-6;
+                all.splice(2..2, [litres / drop / falls, DRIP_MM, falls]);
+                all.into_iter().map(|v| v as f32).collect()
+            }
             "stones" => self
                 .stones
                 .iter()
@@ -2018,6 +2039,7 @@ impl Forest {
             "space": {
                 "cells": [self.plan.columns, self.plan.rows],
                 "cellM": self.plan.cell_m,
+                "seed": self.plan.shape.seed,
                 "axes": "x east, z downstream, y up, metres",
             },
             "time": { "tickS": TICK_S, "surfaceWaterS": TICK_S, "groundS": TURN_S },
@@ -2219,6 +2241,17 @@ impl Forest {
                             "pressed",
                             "m, 1",
                             "x, z of each place where a hand pressed the plants, and how far they still lean there as a sine along x and z",
+                        ),
+                        field(
+                            "wind",
+                            "m/s",
+                            "along x and z with its gusts, between the crowns, for each column of air",
+                        ),
+                        field("cover", "1", "share of the rain that crowns catch"),
+                        field(
+                            "drops",
+                            "1/m3, 1/m, mm, m/s",
+                            "rain drops over 1 mm in open air, light that a metre of rain takes, then drips from crowns: number, width, speed. Then width and speed of 16 rain drops of equal number",
                         ),
                     ],
                 );

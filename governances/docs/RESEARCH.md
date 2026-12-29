@@ -3883,8 +3883,8 @@ Read in a search summary, not in the paper. They are drawn, not solved.
 [rain in a forest](https://mixkit.co/free-stock-video/heavy-rain-in-the-forest-9670/). The clips are
 not in the repository. In them each landing drop is a dark speck with a bright tip, a few strong
 rings stand out of a fine texture, flood water is pale khaki and streaks are long and faint.
-The page now draws these. Still missing: white water where a flood meets stones, drips from
-the trees, and the brightness of an open sky. One reader compared stills, not motion.
+The page now draws these. Still missing: white water where a flood meets stones and the
+brightness of an open sky. One reader compared stills, not motion.
 
 **How many drops land.** Reviewed 2026-12-25. The page drew 42 splashes on a square metre each second
 in the heaviest rain, a number that nobody had checked. `landings` in
@@ -3894,10 +3894,35 @@ times the fall speed of Atlas et al. 1973. At 96 mm/h about 1,600 drops over 2 m
 carries within a quarter of the rain that was asked for. Within 2 m of the camera the page draws them
 all, further off about one in ten. Limits: the law is a mean over steady rain and overstates small
 drops. That 2 mm is where a splash becomes visible, and how high the jets rise, are our assumptions.
-Drops on top of stones are not drawn.
 Each drop near the camera now sends out its own train of waves from where it lands, and the trains add
 up in one texture, so they cross and cancel. All trains share one wave length of 3 cm. Real ones
 hold a range of lengths, and how steep a train starts was set by eye.
+
+**Rain for the whole view.** Reviewed 2026-12-29. The forest page hung its rain on the height of the
+river. On a bank 10 m higher none fell, and all streaks had one width and one tilt. Now PhysZ gives what
+the picture needs and the page only draws it (`wind`, `cover` and `drops` of `forest@0.3`):
+
+- *Drops in the air.* `shower` in [arrivals.rs](../../packages/core/src/arrivals.rs) splits the law of
+  Marshall and Palmer over 1 mm into 16 drops of equal number, each with the speed of Atlas et al. At 100 mm/h that
+  is 1,080 drops in a cubic metre, 1 to 3 mm wide, at 4 to 8 m/s. Number times speed gives `landings`
+  within 1%.
+- *Light.* A metre of rain takes twice the cross section of its drops, as for all drops much wider than
+  the wave length. That is 0.66% a metre at 100 mm/h.
+- *Drips.* Crowns pass on what they cannot hold as drops of 5 mm that fall from half the height of the
+  wood, with drag that grows with the square of the speed. They carry the water of the model's `drip`
+  within 0.1%. The width is a choice. Under a yellow poplar half of the water fell in drops over
+  [5.4 mm without leaves and 3.3 mm with leaves](https://agu.confex.com/agu/fm14/webprogram/Paper13941.html), and a
+  study of beech splits its drips [at 5.5 mm](https://meetingorganizer.copernicus.org/EGU23/EGU23-2558.html).
+  Abstracts read, not the papers.
+- *Chance.* Each drop has its place from the seed of the forest. Gusts and crowns of the model make rain
+  dense here and thin there, and the wind of the model tilts it, small drops more.
+
+By eye: how bright a streak is (3 to 12 times its true cover, as drops gather the light of the sky), how far
+single streaks stand out, how eddies crowd drops, that crowns thin fine rain by up to 60%, and how high splashes on
+land rise. Beside the [clip of rain in a forest](https://mixkit.co/free-stock-video/heavy-rain-in-the-forest-9670/)
+the fine uneven texture and the tilt agree. The clip has more and longer streaks, as its lens looks from
+afar. One reader compared stills, not motion. Within 5 m the page draws one drop in twenty beyond 2 m.
+Splashes on land show one in ten. Nothing of this feeds back, so histories keep their bits.
 
 ### Stones that water moves
 

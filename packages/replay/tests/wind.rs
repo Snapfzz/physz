@@ -136,6 +136,33 @@ fn pressed_plants_spring_back_and_change_nothing_else() {
     assert!(f.save() == same.save());
 }
 
+#[test]
+fn rain_for_a_picture_carries_the_water_of_the_model() {
+    let mut f = forest();
+    assert_eq!(f.field("drops").unwrap()[..3], [0., 0., 0.]);
+    f.act("rain", &[90.]).unwrap();
+    f.pass(18_000).unwrap();
+    let drops = f.field("drops").unwrap();
+    let (all, drips, sizes) = (drops[0], &drops[2..5], drops[5..].as_chunks::<2>().0);
+    // Litres a second on a square metre under the crowns.
+    let litre = |mm: f32| std::f32::consts::PI / 6. * mm * mm * mm * 1e-6;
+    let falls = drips[0] * litre(drips[1]) * drips[2] * 3600.;
+    assert!((falls / f.read("drip").unwrap() as f32 - 1.).abs() < 1e-3);
+    assert!(falls > 60., "{falls}");
+    // Rain over 1 mm is most of the rain in the open.
+    let lands: f32 = sizes
+        .iter()
+        .map(|d| all / 16. * litre(d[0]) * d[1] * 3600.)
+        .sum();
+    assert!((0.6..1.2).contains(&(lands / 90.)), "{lands}");
+    assert!(sizes.is_sorted_by(|a, b| a[0] < b[0] && a[1] < b[1]));
+    let cover = f.field("cover").unwrap();
+    assert!(cover.contains(&0.) && cover.contains(&0.9));
+    let wind = f.field("wind").unwrap();
+    assert_eq!(wind.len(), f.field("grass").unwrap().len());
+    assert!(wind.iter().any(|v| *v != wind[0]));
+}
+
 /// The script that WASM and C run too. See benchmarks/forest.ts.
 #[test]
 fn same_bits_in_every_build_and_after_a_save() {

@@ -301,3 +301,14 @@ the grass over. Give each file sent for review its own name.
   leave it out, or it sinks twice.
 - Twigs of a fallen tree were lifted onto the ground and the limbs that carry them were not, so they
   hung apart. Move both ends of a limb with the same rule as its twigs, and look at a fallen tree from 5 m.
+
+## 2026-12-29 · Rain
+
+- Hang what fills the air on the camera, never on the river or another height of the scene. The rain
+  looked right from the water and was absent on every bank. Look from the river, from a bank and from
+  under a crown, with calm air and with a storm.
+- Lay a still beside a film before tuning. Real heavy rain is thousands of thin faint streaks in uneven
+  patches. A few sharp lines read as scratches, and bright dashes far away read as snow: contrast has to
+  fall with distance, as more drops share each pixel.
+- A splash that covers less than a pixel must be dimmed by its area. At a fixed least width it becomes noise.
+- Crowns hold a while before they drip. Let it rain for minutes before judging what is under them.

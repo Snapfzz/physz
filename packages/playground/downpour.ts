@@ -8,7 +8,7 @@ import { crownGlsl, drop, life, reach, survey } from "./rain.ts";
 // the crowns that catch rain and what drips from them. Where each drop is comes from the
 // seed of the forest and is drawn. Nothing here feeds back.
 //
-// Close by single drops fall. Beyond, too many cross each pixel to tell apart, so three
+// Close by single drops fall. Beyond, too many cross each pixel to tell apart, so two
 // veils stand around the camera and take the light that so much rain takes.
 /** Sides of the two boxes of drops, m, and drops in each. The small one holds nearly all
  * drops over 1.5 mm in the heaviest rain, the wide one one in twenty. */
@@ -26,7 +26,6 @@ const shutter = 1 / 48;
 /** Middle and depth of each veil, m, and how far single streaks stand out in it. So many
  * drops share a pixel far away that none does. Set by eye. */
 const veils = [
-	[5.5, 4, 7],
 	[11, 9, 1.8],
 	[30, 45, 0],
 ] as const;
